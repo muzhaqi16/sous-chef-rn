@@ -995,12 +995,93 @@
       }
     },
     {
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "Over the trailing day at each point: cooks confirmed with the pantry, and per cook the ingredients that needed a look and the ones the person changed (`recipe_consumption_confirmed`, `looked_count`, `changed_count`).",
+      "id": 26,
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "interval": "1h",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | looked_count != \"\" [1d]))",
+          "refId": "A",
+          "queryType": "range",
+          "legendFormat": "Cooks",
+          "step": "6h"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | looked_count != \"\" | unwrap looked_count [1d])) / sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | looked_count != \"\" [1d]))",
+          "refId": "B",
+          "queryType": "range",
+          "legendFormat": "Needed a look, per cook",
+          "step": "6h"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | looked_count != \"\" | unwrap changed_count [1d])) / sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | looked_count != \"\" [1d]))",
+          "refId": "C",
+          "queryType": "range",
+          "legendFormat": "Changed, per cook",
+          "step": "6h"
+        }
+      ],
+      "title": "Cook Sheet",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      }
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 46
+        "y": 53
       },
       "id": 17,
       "panels": [],
@@ -1054,7 +1135,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 47
+        "y": 54
       }
     },
     {
@@ -1104,7 +1185,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 47
+        "y": 54
       }
     },
     {
@@ -1154,7 +1235,7 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 47
+        "y": 54
       }
     },
     {
@@ -1204,7 +1285,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 47
+        "y": 54
       }
     },
     {
@@ -1253,7 +1334,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 51
+        "y": 58
       }
     },
     {
@@ -1302,7 +1383,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 51
+        "y": 58
       }
     },
     {
@@ -1361,7 +1442,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 51
+        "y": 58
       }
     },
     {
@@ -1420,7 +1501,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 59
+        "y": 66
       }
     }
   ],

@@ -4,10 +4,10 @@
 #   rather than spreading this, because a named spread would mask them from
 #   its direct field reads under `dataMasking`)
 #
-# The six fields are ONE FACT, not six: a selection carrying the flag alone
-# says nothing of the amounts beside it. One definition keeps every record
-# whole; the `partialPurchaseInfo` lint entry reads the record from here and
-# enforces it for any selection that does not spread this.
+# Its fields are ONE FACT: a selection carrying the flag alone says nothing of
+# the amounts beside it. One definition keeps every record whole; the
+# `partialPurchaseInfo` lint entry reads the record from here and enforces it
+# for any selection that does not spread this.
 fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
   isPurchased
   # When this line's purchase reached the pantry. Part of the purchase record
@@ -37,6 +37,11 @@ fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
       displayName
       avatar
     }
+  }
+  # Where it was bought: the store its tick stated, else the list's.
+  store {
+    id
+    name
   }
 }
 

@@ -31,10 +31,12 @@ import {
   AddItemToShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { startTrip } from '#features/shoppingList/store/tripStore';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { isRecord } from '#utils/isRecord';
 import { SearchResults, type SearchResultsProps } from '../SearchResults';
@@ -285,6 +287,7 @@ const ticksSent = (server: EdgeServer) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetSessionScopedStores();
   useStore.setState({ isOnline: true, apiReachable: true });
 });
 
@@ -305,9 +308,10 @@ describe('a scan in store mode', () => {
     expect(screen.getByText(t('barcode.price.usual'))).toBeTruthy();
   });
 
-  it("shows the shelf price at each store, the list's store tagged, and similar products beside it", async () => {
+  it('shows the shelf price at each store, the one shopped tagged, and similar products beside it', async () => {
+    startTrip('list-1', { id: 's-aldi', name: 'ALDI' });
     const { server } = openStore({
-      listStore: { id: 's-aldi', name: 'ALDI' },
+      listStore: { id: 's-ge', name: 'Giant Eagle' },
       server: shelfPrices(shop(), { similar: true }),
     });
     await server.answered(StoreShelfPricesDocument);
@@ -319,7 +323,7 @@ describe('a scan in store mode', () => {
     expect(
       within(
         screen.getByTestId(catalogTestIDs.storeShelfPrice('s-aldi')),
-      ).getByText(tCatalog('storeShelfPrices.listStore')),
+      ).getByText(tCatalog('storeShelfPrices.shoppedStore')),
     ).toBeTruthy();
     expect(
       screen.getByText(tCatalog('storeShelfPrices.similarTitle')),
@@ -536,10 +540,22 @@ describe('putting it in the cart', () => {
 });
 
 describe('the price sheet', () => {
-  it('records what it took, and closes once the product is in the cart', async () => {
-    const { server } = openStore({ lines: [matchedLine()] });
+  it('records what it took where the trip is, and closes once the product is in the cart', async () => {
+    startTrip('list-1', { id: 's-ge', name: 'Giant Eagle' });
+    const { server } = openStore({
+      lines: [matchedLine()],
+      listStore: { id: 's-aldi', name: 'ALDI' },
+    });
 
-    await confirmPrice();
+    await enterPrice();
+    expect(
+      screen.getByText(
+        tShoppingList('shoppingListScreens.boughtAt', {
+          store: 'Giant Eagle',
+        }),
+      ),
+    ).toBeTruthy();
+    await press(t('labels.save'));
     await server.answered(UpdateShoppingListItemDocument);
 
     expect(ticksSent(server)).toEqual([
@@ -550,6 +566,7 @@ describe('the price sheet', () => {
             money: { amount: '3.5', currencyCode: 'USD' },
             per: { value: 1, unit: { id: JAR.id } },
           },
+          storeId: 's-ge',
         }),
       }),
     ]);

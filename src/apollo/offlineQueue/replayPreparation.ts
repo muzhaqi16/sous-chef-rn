@@ -113,7 +113,7 @@ function rowUnitRef(
 
 /**
  * The input with each unit restated for the server as it stands. A batch
- * line's units go by symbol on every attempt: its refusal does not say which
+ * line's units go by symbol from the first replay: its refusal does not say which
  * reference failed, so waiting for one would lose the line.
  */
 export const withCurrentUnits: ReplayPreparer = (mutation, context) => {

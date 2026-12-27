@@ -14,6 +14,7 @@ export type CatalogSource =
   | 'TRADER_JOES'
   | 'USDA'
   | 'USER_CREATED'
+  | 'WEBSITE'
   | 'WHOLE_FOODS';
 
 /** `catalogRecipesByIngredients` refuses a request naming more. */

@@ -54,7 +54,10 @@ const DEBOUNCE_MS = 300;
 const EVERY_KIND_OF_SHOP = Object.values(StorePlaceCategory);
 
 interface StoreSearchOptions {
-  /** The household whose stores read as added, and come first offline. */
+  /**
+   * The household whose stores read as added, and come first offline and
+   * before a term is typed.
+   */
   household?: { homeId: string | null };
   /** Where nearby stores are found from, nearest first; a term narrows them. */
   place?: StoreSearchPlace | null;
@@ -184,20 +187,24 @@ export function useStoreSearch({
     }
   }
 
-  // Offline, the household's own stores come first, narrowed by the term.
+  const term = byName.searchTerm.trim();
+  // Offline, and in a field until a term is long enough to search, the device
+  // answers: the household's own stores first, narrowed by the term. A field
+  // that offers no chains can't take one the household keeps whole.
+  const deviceAnswers =
+    isOffline || (!place && listBeforeTyping && term.length < MIN_TERM);
   const usualHeld =
-    isOffline && usualStores
+    deviceAnswers && usualStores
       ? filterByTerm(usualStores, byName.searchTerm, [
           ({ choice }) => (choice.store ?? choice.chain).name,
-        ])
+        ]).filter(({ choice }) => chains || choice.store)
       : [];
   const usualKeys = new Set(usualHeld.map(option => option.key));
 
-  const options: FoundOption[] = isOffline
+  const options: FoundOption[] = deviceAnswers
     ? [...usualHeld, ...stores.filter(option => !usualKeys.has(option.key))]
     : [...chainsNamed.values(), ...stores];
   const pending = place ? nearby.loading : byName.searchPending;
-  const term = byName.searchTerm.trim();
   const refusal = place?.zip ? getTopLevelGraphQLError(nearby.error) : null;
 
   return {
@@ -206,7 +213,7 @@ export function useStoreSearch({
     clearTerm: () => {
       byName.setSearchTerm('');
     },
-    /** Chains first, then stores and places; offline, the stores held. */
+    /** Chains first, then stores and places; the stores held while the device answers. */
     options,
     /** The attribution a listed place carries; shown while one is listed. */
     credit: places?.find(row => row.credit)?.credit ?? null,

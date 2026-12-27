@@ -12,14 +12,14 @@ import {
 import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
-import { useSelectedHomeId } from '#store/useAppStore';
 import {
   HouseholdUsualUnitPriceDocument,
   StorePriceMemoryDocument,
   UseStorePriceMemory_ItemFragmentDoc,
   type HouseholdUsualUnitPriceQueryVariables,
 } from './useStorePriceMemory.generated';
-import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
+import { useScanHomeId } from './useScanHomeId';
+import { useShoppedStore } from '#features/shoppingList/hooks/useShoppedStore';
 import { unitLabel } from '#utils/formatQuantity';
 import {
   type UnitIndex,
@@ -77,7 +77,7 @@ export function useStorePriceMemory(
 ) {
   const { t } = useTranslation('barcode');
   const units = useUnitIndex();
-  const homeId = useSelectedHomeId();
+  const homeId = useScanHomeId(listId);
   const shown = listId && homeId ? { listId, homeId } : null;
   // The scan's lookup stores these with the item and the list in store mode,
   // so this asks only for an item that came another way.
@@ -97,7 +97,7 @@ export function useStorePriceMemory(
     from: shown ? { __typename: 'Item', id: itemId } : null,
     variables: { homeId: shown?.homeId ?? '' },
   });
-  const { shoppingList: shopped } = useShoppingListDetails(shown?.listId);
+  const { store } = useShoppedStore(shown?.listId);
   const summary = paid.complete ? paid.data.householdPriceSummary : undefined;
   // A list line counting in a unit of its own: the usual per one of that.
   const ownUnit =
@@ -146,7 +146,6 @@ export function useStorePriceMemory(
   }
 
   const comparison = paid.complete ? paid.data.priceComparison : undefined;
-  const store = shopped ? shopped.targetStore : undefined;
   const rows = (comparison?.rows ?? []).filter(
     row =>
       row.hasMinimumSample &&

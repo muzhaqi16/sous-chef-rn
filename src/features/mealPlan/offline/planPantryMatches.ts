@@ -9,6 +9,8 @@ interface PantryAsked {
   pantryId: string;
   /** The home whose pantries say which basics are missing. */
   homeId: string | null;
+  /** The person's date, which the server judges the stock for. */
+  today: string;
 }
 
 /** A recipe at the servings a meal cooks it for. */
@@ -17,13 +19,19 @@ type RecipeAsked = Pick<RecipeMatches, 'recipeId' | 'servings'>;
 /** One recipe's matches; null when they could not all be read. */
 async function readMatches(
   client: ApolloClient,
-  { pantryId, homeId }: PantryAsked,
+  { pantryId, homeId, today }: PantryAsked,
   { recipeId, servings }: RecipeAsked,
 ): Promise<RecipeMatches | null> {
   try {
     const { data, error } = await client.query({
       query: PlanPantryMatchesDocument,
-      variables: { pantryId, recipeId, servingsToCook: servings, homeId },
+      variables: {
+        pantryId,
+        recipeId,
+        servingsToCook: servings,
+        homeId,
+        today,
+      },
       // The stock as it stands now, read once and kept nowhere.
       fetchPolicy: 'no-cache',
     });
@@ -39,6 +47,7 @@ async function readMatches(
           {
             stacks: match.stock.stacks.map(({ pantryItem, heldQuantity }) => ({
               id: pantryItem.id,
+              confidence: pantryItem.stockConfidence,
               held: heldQuantity && {
                 quantity: heldQuantity.value,
                 unitId: heldQuantity.unitId,

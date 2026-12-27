@@ -3,6 +3,7 @@ fragment PantryItemUsageReaders on PantryItemUsage {
   id
   adjustmentKind
   adjustmentReason
+  isEstimated
   pantryItem {
     id
     version

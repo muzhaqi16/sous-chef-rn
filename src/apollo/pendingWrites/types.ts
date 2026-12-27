@@ -35,6 +35,13 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
    * whole. Else its subject orders it.
    */
   orderedBy?: (write: PendingWrite<TInputs>) => string | undefined;
+  /**
+   * The writes whose result this one carries on at the server. One refused on
+   * a row this names takes this with it, or the elements of a batch that name
+   * the row, unsent, if it was made before the refusal; one made since is the
+   * person's answer to it, and goes.
+   */
+  restsOn?: readonly DocumentNode[];
   /** False when a refusal hands the write back to a retry of its own. */
   recoverable?: false;
   /** How a stale write learns what became of it; absent, the person decides. */
@@ -87,6 +94,7 @@ export type ConflictRow = Pick<ConflictRead, 'typename' | 'query'>;
 export interface RegisteredWrite {
   subject?: WriteSubject;
   orderedBy?(write: PendingWrite): string | undefined;
+  restsOn?: readonly DocumentNode[];
   recoverable?: false;
   conflict?: RegisteredConflict;
   settlesFromFeed?: true;

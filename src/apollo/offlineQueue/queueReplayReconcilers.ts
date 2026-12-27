@@ -7,6 +7,7 @@ import {
   REFUSED_ROW_NARROWERS,
   REPLAY_RECONCILERS,
 } from './replayRegistry';
+import { failedPlaces } from './failedElements';
 import { isRecord } from '#utils/isRecord';
 import type { OperationVariables } from '@apollo/client';
 import { getApolloClient } from '#apollo/clientRegistry';
@@ -83,21 +84,27 @@ export const settleConvergedReplay = (
   runReconciler(CONVERGED_REPLAYS, operationName, variables, undefined);
 };
 
-/**
- * The refused rows of a batch answer, as the entry they become; null where
- * the operation keeps the entry whole or the narrowing failed.
- */
-export function narrowToRefusedRows(
+/** The refused rows of a batch answer, as the entry they become. */
+export const narrowToRefusedRows = (
   mutation: QueuedMutation,
   payload: unknown,
+): NarrowedEntry | null => narrowToPlaces(mutation, failedPlaces(payload));
+
+/**
+ * A batch's elements at `places`, as the entry they become; null where the
+ * operation keeps the entry whole or the narrowing failed.
+ */
+export function narrowToPlaces(
+  mutation: QueuedMutation,
+  places: ReadonlySet<number>,
 ): NarrowedEntry | null {
   const narrow = REFUSED_ROW_NARROWERS[mutation.operationName];
   if (!narrow) return null;
   try {
-    return narrow(mutation, payload);
+    return narrow(mutation, places);
   } catch (error) {
     errorService.reportError(error, {
-      operation: `Queue refused-row narrowing failed for ${mutation.operationName}`,
+      operation: `Queue batch narrowing failed for ${mutation.operationName}`,
     });
     return null;
   }

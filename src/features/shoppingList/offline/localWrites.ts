@@ -20,7 +20,7 @@ import {
 } from '#apollo/offlineQueue/replayPreparation';
 import { adoptAnsweredStack } from '#entities/pantryItem/answeredStack';
 import {
-  keepFailedElements,
+  keepElements,
   keptIds,
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
@@ -42,10 +42,14 @@ import { restatedFigures } from './lineFigures';
 import { landLines } from './landedLines';
 import { inTheLineUnit } from './replayPreparers';
 import { isRecord } from '#utils/isRecord';
-import { boughtQuantity } from '#entities/shoppingList/domain/listLine';
+import {
+  awaitsPantry,
+  boughtQuantity,
+} from '#entities/shoppingList/domain/listLine';
 import type { LocalShoppingListItem } from '#entities/shoppingList/items';
 import type {
   AddRowsInputs,
+  CorrectStoreInputs,
   CreateListInputs,
   MoveToPantryInputs,
   RemoveRowsInputs,
@@ -61,6 +65,7 @@ import {
   BulkRemoveItemsFromShoppingListDocument,
   CancelShoppingListRecurrenceDocument,
   CompleteShoppingListDocument,
+  CorrectPurchasedItemsStoreDocument,
   UpdateShoppingListRecurrenceDocument,
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
@@ -113,8 +118,8 @@ import {
   localLineQuantity,
 } from '#entities/shoppingList/lineQuantity';
 
-// What each write changes in the replica's rows. Answers land as rows, so
-// none has a `commit`.
+// What each write changes in the replica's rows. An answer lands as rows; a
+// store correction's states no line, so it alone has a `commit`.
 
 /** New lines and lists, complete in the row's shape, taken as the write is made. */
 type CompletedLines = {
@@ -253,8 +258,8 @@ function addLines(
 const inputOf = (variables: OperationVariables): Record<string, unknown> =>
   isRecord(variables.input) ? variables.input : {};
 
-/** The lines a removal names: one `id`, or a batch's `ids`. */
-function removedIds(variables: OperationVariables): string[] {
+/** The lines a write names: one `id`, or a batch's `ids`. */
+function lineIdsOf(variables: OperationVariables): string[] {
   const { id, ids } = inputOf(variables);
   if (typeof id === 'string') return [id];
   return Array.isArray(ids)
@@ -277,7 +282,13 @@ const addRowsMutator: RowMutator<AddRowsInputs & CompletedLines> = {
  */
 function purchasedAs(
   line: ShoppingListItemRow,
-  { isPurchased, paid, now }: NonNullable<UpdateRowInputs['purchase']>,
+  {
+    isPurchased,
+    paid,
+    store,
+    by,
+    now,
+  }: NonNullable<UpdateRowInputs['purchase']>,
 ): ShoppingListItemFields['purchaseInfo'] {
   if (!isPurchased) return SHOPPING_LIST_ITEM_DEFAULTS.fields.purchaseInfo;
   return {
@@ -286,6 +297,8 @@ function purchasedAs(
       isPurchased,
       purchasedAt: now,
       movedToPantryAt: null,
+      purchasedBy: by ?? null,
+      store: store ?? null,
     }),
     ...paid,
   };
@@ -343,12 +356,12 @@ const updateRowMutator: RowMutator<UpdateRowInputs> = {
 
 const removeRowsMutator: RowMutator<RemoveRowsInputs> = {
   removes: ({ variables }) =>
-    removedIds(variables).map(id => ({
+    lineIdsOf(variables).map(id => ({
       table: SHOPPING_LIST_ITEM_TABLE.name,
       id,
     })),
   apply: (edit, { variables, inputs: { listId } }) => {
-    const lines = removedIds(variables).flatMap(id => {
+    const lines = lineIdsOf(variables).flatMap(id => {
       const line = edit.read(SHOPPING_LIST_ITEM_TABLE, id);
       return line ? [line] : [];
     });
@@ -359,6 +372,47 @@ const removeRowsMutator: RowMutator<RemoveRowsInputs> = {
       -lines.length,
       -lines.filter(line => line.isPurchased).length,
     );
+  },
+};
+
+/** The lines a batch's answer refused. */
+const refusedLineIds = (data: unknown): string[] =>
+  elementResultsOf(extractMutationPayload(data))
+    .filter(isRefusedElement)
+    .flatMap(({ shoppingListItemId: id }) =>
+      typeof id === 'string' ? [id] : [],
+    );
+
+/**
+ * Bought lines not yet in the pantry were bought at another store: what was
+ * bought, for how much and when, stays.
+ */
+const correctStoreMutator: RowMutator<CorrectStoreInputs> = {
+  apply: (edit, { variables, inputs: { store } }) => {
+    for (const id of lineIdsOf(variables)) {
+      const line = edit.read(SHOPPING_LIST_ITEM_TABLE, id);
+      if (line && awaitsPantry(line)) {
+        edit.patch(SHOPPING_LIST_ITEM_TABLE, id, {
+          purchaseInfo: { ...line.purchaseInfo, store },
+        });
+      }
+    }
+  },
+  commit: ({ read }, { variables, inputs: { store } }, data) => {
+    const refused = refusedLineIds(data);
+    return lineIdsOf(variables).flatMap(id => {
+      const line = refused.includes(id)
+        ? null
+        : read(SHOPPING_LIST_ITEM_TABLE, id);
+      return line && awaitsPantry(line)
+        ? [
+            {
+              table: SHOPPING_LIST_ITEM_TABLE.name,
+              row: { id, purchaseInfo: { ...line.purchaseInfo, store } },
+            },
+          ]
+        : [];
+    });
   },
 };
 
@@ -510,7 +564,11 @@ const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
             read,
             context,
             moved.pantryItemId,
-            row,
+            {
+              ...row,
+              store: read.read(SHOPPING_LIST_ITEM_TABLE, moved.lineId)
+                ?.purchaseInfo.store,
+            },
             now,
           ),
           ownsRows: context.ownsRows,
@@ -542,7 +600,7 @@ export const addItemToShoppingListWrite = defineRowWrite(
     rows: addRowsMutator,
     prepare: withCurrentUnits,
     mergeReporter: reconcileShoppingAddReplay,
-    refusedRows: keepFailedElements('items', (inputs, { kept }) => {
+    refusedRows: keepElements('items', (inputs, { kept }) => {
       const ids = keptIds(kept, 'id');
       return {
         ...inputs,
@@ -563,10 +621,10 @@ export const createShoppingListWrite = defineRowWrite(
     ),
     prepare: withCurrentUnits,
     mergeReporter: reconcileShoppingCreateReplay,
-    refusedRows: (mutation, payload) => {
+    refusedRows: (mutation, places) => {
       const listId: unknown = inputOf(mutation.variables).id;
       if (typeof listId !== 'string') return null;
-      const narrowed = keepFailedElements('items', (inputs, { kept }) => {
+      const narrowed = keepElements('items', (inputs, { kept }) => {
         const ids = keptIds(kept, 'id');
         return {
           listId,
@@ -574,7 +632,7 @@ export const createShoppingListWrite = defineRowWrite(
           lines: rowsAmong(inputs.lines, ids),
           now: inputs.now,
         };
-      })(mutation, payload);
+      })(mutation, places);
       if (!narrowed) return null;
       // A create resent for a list that exists is refused, so its lines go on
       // as an add to it.
@@ -618,6 +676,14 @@ export const removeItemFromShoppingListWrite = defineRowWrite(
 export const bulkRemoveItemsFromShoppingListWrite = defineRowWrite(
   BulkRemoveItemsFromShoppingListDocument,
   { subject: { key: 'ids', deletes: true }, rows: removeRowsMutator },
+);
+export const correctPurchasedItemsStoreWrite = defineRowWrite(
+  CorrectPurchasedItemsStoreDocument,
+  {
+    subject: { key: 'ids' },
+    rows: correctStoreMutator,
+    refusedRows: keepElements('ids', inputs => inputs),
+  },
 );
 export const updateShoppingListWrite = defineRowWrite(
   UpdateShoppingListDocument,
@@ -676,10 +742,14 @@ export const moveToPantryInputs = (
   now: new Date().toISOString(),
 });
 
+/** A moved line's stock names the store its purchase does. */
+const RESTS_ON_STORE = [CorrectPurchasedItemsStoreDocument];
+
 export const moveShoppingItemToPantryWrite = defineRowWrite(
   MoveShoppingItemToPantryDocument,
   {
     subject: { key: 'pantryItemId', mints: true },
+    restsOn: RESTS_ON_STORE,
     rows: moveToPantryMutator,
     // `pantryItemId` is a HINT, honoured only when the move creates a stack:
     // a pantry that already stocks the item restocks that stack, by its id.
@@ -792,6 +862,7 @@ const movePurchasedMutator: RowMutator<
             }),
             // Its price is for one of the line's own unit, as the amount is.
             costPerUnit: paid && moneyOf(paid.money),
+            store: line.purchaseInfo.store,
           };
           return [completeLocalStack(read, context, pantryItemId, row, now)];
         },
@@ -817,21 +888,17 @@ const movePurchasedMutator: RowMutator<
       ? linesMovedBy(variables, stackRows).map(({ lineId }) => lineKey(lineId))
       : [],
   // A line that failed is still on the server's list.
-  keeps: (_write, data) =>
-    elementResultsOf(extractMutationPayload(data))
-      .filter(isRefusedElement)
-      .flatMap(({ shoppingListItemId: id }) =>
-        typeof id === 'string' ? [lineKey(id)] : [],
-      ),
+  keeps: (_write, data) => refusedLineIds(data).map(lineKey),
 };
 
 export const movePurchasedItemsToPantryWrite = defineRowWrite(
   MovePurchasedItemsToPantryDocument,
   {
     subject: { key: 'lines', rowKey: 'pantryItemId', mints: true },
+    restsOn: RESTS_ON_STORE,
     rows: movePurchasedMutator,
     mergeReporter: reconcileBatchMoveReplay,
-    refusedRows: keepFailedElements('lines', (inputs, { kept }) => ({
+    refusedRows: keepElements('lines', (inputs, { kept }) => ({
       ...inputs,
       stackRows: rowsAmong(inputs.stackRows, keptIds(kept, 'pantryItemId')),
     })),
@@ -846,6 +913,7 @@ export const LIST_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updateShoppingListItemWrite,
   removeItemFromShoppingListWrite,
   bulkRemoveItemsFromShoppingListWrite,
+  correctPurchasedItemsStoreWrite,
   updateShoppingListWrite,
   completeShoppingListWrite,
   markShoppingListAsActiveWrite,

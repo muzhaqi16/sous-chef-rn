@@ -55,11 +55,11 @@ const namesNoUnit = () =>
 
 const openForm = (props: FormProps = {}, server = namesNoUnit()) =>
   renderOnDevice(
-    <FieldRendererProvider renderers={catalogFieldRenderers}>
-      <InFormSheet>
+    <InFormSheet>
+      <FieldRendererProvider renderers={catalogFieldRenderers}>
         <AddItemForm onSubmit={onSubmit} onClose={onClose} {...props} />
-      </InFormSheet>
-    </FieldRendererProvider>,
+      </FieldRendererProvider>
+    </InFormSheet>,
     {
       seed: [
         theReference({

@@ -912,6 +912,7 @@ describe('sending the phone’s rows to an account', () => {
                   quantity: 12,
                   price: dollars(0.25),
                   on: '2026-11-30T18:00:00.000Z',
+                  at: { id: 's-aldi', name: 'ALDI' },
                 },
                 stockedAt: MOVED,
               }),
@@ -961,7 +962,7 @@ describe('sending the phone’s rows to an account', () => {
           isRecord(input) && input.id === id ? [input.purchase] : [],
         );
 
-    it('goes as bought and in the pantry, with its price, and its stock names it', async () => {
+    it('goes as bought and in the pantry, with its price and store, and its stock names it', async () => {
       const server = movedLines();
 
       await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
@@ -998,6 +999,7 @@ describe('sending the phone’s rows to an account', () => {
             },
             purchasedAt: '2026-11-30T18:00:00.000Z',
             movedToPantryAt: MOVED,
+            storeId: 's-aldi',
           },
         },
         {

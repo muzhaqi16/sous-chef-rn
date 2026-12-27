@@ -4,6 +4,7 @@ import { useStore } from '#store';
 import { QueueStatus } from '../types';
 import { classifyError, ReplayNotPreparedError } from '../queueErrorPolicy';
 import { makeCache } from '#apollo/cache';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   queuedMutationFor,
@@ -116,18 +117,41 @@ describe('a replay that cannot be prepared on the device', () => {
     manager = new QueueManager();
   });
 
-  it('is raised as a prepared-failure, not as a bare Error', async () => {
+  it('waits for the next drain, unsent, unless the server refused it as it went', async () => {
     // The device's units cannot be read while the replay is prepared.
     holdRetiredUnit();
     heldReplica()?.close();
     const entry = shoppingQuantityEntry();
     manager['staleReferenceRetried'].add(entry.id);
-    const executeMutation = manager['executeMutation'].bind(manager);
 
-    await expect(executeMutation(entry)).rejects.toBeInstanceOf(
-      ReplayNotPreparedError,
-    );
+    const result = await manager['processMutation'](entry);
+
+    expect(result).toMatchObject({
+      deferred: true,
+      error: { code: 'REPLAY_NOT_PREPARED' },
+    });
     expect(mockClient.mutate).not.toHaveBeenCalled();
+
+    mockClient.mutate.mockResolvedValue({
+      data: {
+        updateShoppingListItem: {
+          __typename: 'ValidationError',
+          code: ErrorCode.ValidationFailed,
+          message: 'refused',
+        },
+      },
+    });
+    const refused = await manager['processMutation']({
+      ...entry,
+      pendingWrite: { id: 'write-1', inputs: {} },
+      sent: { key: 'write-1', variables: entry.variables },
+    });
+
+    expect(refused).toMatchObject({
+      success: false,
+      error: { type: 'unknown', retryable: false },
+    });
+    expect(mockClient.mutate).toHaveBeenCalledTimes(1);
   });
 
   it('restates a quantity edit by its unit symbol once a refusal named the unit retired', async () => {
@@ -136,7 +160,7 @@ describe('a replay that cannot be prepared on the device', () => {
     const entry = shoppingQuantityEntry();
     manager['staleReferenceRetried'].add(entry.id);
 
-    await manager['executeMutation'](entry);
+    await manager['processMutation'](entry);
 
     expect(mockClient.mutate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -224,7 +248,6 @@ describe('a replay that cannot be prepared on the device', () => {
 
   it('sends an entry that needs no lookup', async () => {
     // Nothing is read to prepare a create, so an empty cache is no obstacle.
-    const executeMutation = manager['executeMutation'].bind(manager);
     mockClient.mutate.mockResolvedValue({ data: {} });
 
     const create = makeQueuedMutation({
@@ -238,7 +261,9 @@ describe('a replay that cannot be prepared on the device', () => {
       },
     });
 
-    await expect(executeMutation(create)).resolves.toBeDefined();
+    const { success } = await manager['processMutation'](create);
+
+    expect(success).toBe(true);
   });
 });
 
@@ -317,7 +342,7 @@ describe('an edit to a row that has left the cache', () => {
   it('is sent as queued', async () => {
     const manager = new QueueManager();
 
-    await manager['executeMutation'](queuedToggle('t-1', true));
+    await manager['processMutation'](queuedToggle('t-1', true));
 
     expect(mockClient.mutate).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -114,6 +114,17 @@ export function stackHeldIn(
   return null;
 }
 
+/** `share` of a measure, in both its readings. */
+export const shareOfMeasure = (measure: Measure, share: number): Measure => {
+  const { value, metric, imperial } = measure;
+  return {
+    ...measure,
+    value: snapStock(value * share),
+    metric: { ...metric, value: snapStock(metric.value * share) },
+    imperial: { ...imperial, value: snapStock(imperial.value * share) },
+  };
+};
+
 /**
  * An amount in a stack's own unit, by what is inside it, where that is how the
  * stack is shown (a bag and a bit is 0.825 kg); null for one shown by its count.
@@ -130,12 +141,5 @@ export function insideOf(
   const byCount =
     amountLeft.unitId === unitId || amountLeft.unitId === displayUnit?.id;
   if (byCount || heldQuantity <= 0) return null;
-  const share = amount / heldQuantity;
-  const { value, metric, imperial } = amountLeft;
-  return {
-    ...amountLeft,
-    value: snapStock(value * share),
-    metric: { ...metric, value: snapStock(metric.value * share) },
-    imperial: { ...imperial, value: snapStock(imperial.value * share) },
-  };
+  return shareOfMeasure(amountLeft, amount / heldQuantity);
 }

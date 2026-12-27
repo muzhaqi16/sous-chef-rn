@@ -7,7 +7,10 @@ import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { StyleSheet } from 'react-native-unistyles';
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
+import {
+  FLASHLIST_DEFAULTS,
+  MVCP_DISABLED,
+} from '#constants/flashListDefaults';
 import { TemplateCard } from './TemplateCard';
 import {
   TemplateBrowserProvider,
@@ -152,6 +155,7 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
             <FlashList
               renderScrollComponent={BottomSheetScrollable}
               data={templates}
+              maintainVisibleContentPosition={MVCP_DISABLED}
               renderItem={renderTemplate}
               keyExtractor={keyExtractor}
               getItemType={getTemplateItemType}

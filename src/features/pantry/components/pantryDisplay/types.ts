@@ -57,6 +57,8 @@ export interface PantryContentProps {
   onRefresh?: () => void;
 
   onAddItem?: () => void;
+  /** Why the member may not add, which the greyed action says. */
+  addDisabledReason?: string;
 
   noHomeSelected?: boolean;
   noHomes?: boolean;
@@ -87,6 +89,8 @@ export interface PantryEmptyStateProps {
   locationFilter: LocationFilter;
   tabs: ChipOption<LocationFilter>[];
   onAddItem?: () => void;
+  /** Why the member may not add, which the greyed action says. */
+  addDisabledReason?: string;
   noHomeSelected?: boolean;
   noHomes?: boolean;
   noPantries?: boolean;

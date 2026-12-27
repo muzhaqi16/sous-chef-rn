@@ -6,6 +6,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import { theReference } from '#/test-utils/builders/reference';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
@@ -24,6 +25,7 @@ import { kitTestIDs } from '#components/testIDs';
 import { translateIn } from '#i18n';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import { isRecord } from '#utils/isRecord';
@@ -530,6 +532,37 @@ describe('a list add', () => {
         results: [],
       },
     });
+
+  it('offers that the food is gone when the pantry still holds some', async () => {
+    const home = { id: 'home-1', name: 'Home' };
+    const { server } = openResults({
+      props: LIST,
+      server: onTheList(),
+      seed: [
+        aHome({ ...home, pantries: ['pantry-1'] }),
+        aPantry({
+          id: 'pantry-1',
+          homeId: home.id,
+          selected: true,
+          items: [aPantryItem({ id: 'stack-1', item: { id: MILK.id } })],
+        }),
+        aShoppingList({ id: 'list-1', home }),
+        theReference({ units: [PIECE] }),
+      ],
+    });
+
+    await pressAdd(addLabel.shoppingList());
+    await server.answered(AddItemToShoppingListDocument);
+
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('addItemSheet.added', { name: MILK.name }),
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: translateIn('pantry')('pantryScreen.stockCheckGone'),
+        }),
+      }),
+    );
+  });
 
   // The record carries the pack's brand and size to the line.
   it("names the record, and neither brand nor size of the scan's", async () => {

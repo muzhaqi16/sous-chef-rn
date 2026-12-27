@@ -31,6 +31,8 @@ export interface ListItemProps {
   /** Max lines for the title before truncating. Defaults to 2. */
   titleNumberOfLines?: number;
   subtitle?: string | React.ReactNode;
+  /** Max lines for a text subtitle before truncating. Defaults to 1. */
+  subtitleNumberOfLines?: number;
   onPress?: () => void;
   /** A pressable row's second action, such as a folder's manage menu. */
   onLongPress?: () => void;
@@ -64,6 +66,7 @@ const ListItemComponent: React.FC<ListItemProps> = ({
   title,
   titleNumberOfLines = 2,
   subtitle,
+  subtitleNumberOfLines = 1,
   onPress,
   onLongPress,
   selected,
@@ -115,7 +118,10 @@ const ListItemComponent: React.FC<ListItemProps> = ({
         </ListItemTitle>
         {!!subtitle &&
           (typeof subtitle === 'string' ? (
-            <ListItemSubtitle purchased={isPurchased}>
+            <ListItemSubtitle
+              purchased={isPurchased}
+              numberOfLines={subtitleNumberOfLines}
+            >
               {subtitle}
             </ListItemSubtitle>
           ) : (
@@ -196,15 +202,16 @@ const ListItemTitle: React.FC<{
 
 const ListItemSubtitle: React.FC<{
   purchased: boolean;
+  numberOfLines: number;
   children: React.ReactNode;
-}> = ({ purchased, children }) => {
+}> = ({ purchased, numberOfLines, children }) => {
   const variantStyles2 = styles.useVariants({ purchased });
   const enlarged = useTextEnlarged();
   return (
     <Text
       role={rowType.subtitle}
       style={variantStyles2.subtitle}
-      numberOfLines={enlarged ? 2 : 1}
+      numberOfLines={enlarged ? numberOfLines + 1 : numberOfLines}
       ellipsizeMode="tail"
     >
       {children}

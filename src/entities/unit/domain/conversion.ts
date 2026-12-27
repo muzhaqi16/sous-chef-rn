@@ -57,3 +57,19 @@ export function sumOf(
     ? null
     : { quantity: larger.quantity + added, unitId: larger.unitId };
 }
+
+/** `amounts` added up, one for each unit that converts to none before it. */
+export function addedUp(
+  amounts: readonly Amount[],
+  units: MeasuringUnits,
+): readonly Amount[] {
+  const totals: Amount[] = [];
+  for (const amount of amounts) {
+    const at = totals.findIndex(total => sumOf(total, amount, units) !== null);
+    const total = totals[at];
+    const sum = total && sumOf(total, amount, units);
+    if (sum) totals[at] = sum;
+    else totals.push(amount);
+  }
+  return totals;
+}

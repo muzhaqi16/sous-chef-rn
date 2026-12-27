@@ -1,4 +1,9 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   aRecipe,
@@ -9,6 +14,7 @@ import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
 import { translateIn } from '#i18n';
+import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { recipeDetailScreens } from '../registration';
 
@@ -30,6 +36,13 @@ const searchFor = (term: string) =>
     term,
   );
 
+/** Presses the bin of the first recipe listed. */
+const deleteFirst = async () => {
+  const [bin] = screen.getAllByLabelText(t('recipes.deleteRecipeA11y'));
+  if (!bin) throw new Error('no recipe to delete');
+  await userEvent.setup().press(bin);
+};
+
 const BOS_SOUP = aRecipe({
   id: 'r-3',
   name: 'Soup',
@@ -41,7 +54,7 @@ afterEach(() => {
 });
 
 describe('MyRecipes', () => {
-  it("lists the person's recipes the device holds, offline too, and no one else's", () => {
+  it("lists the person's recipes the device holds, offline too, and no one else's, less one they delete", async () => {
     goOffline();
     openMine([
       aRecipe({ id: 'r-1', name: 'Pasta' }),
@@ -52,6 +65,23 @@ describe('MyRecipes', () => {
     expect(screen.getByText('Pasta')).toBeOnTheScreen();
     expect(screen.getByText('Salad')).toBeOnTheScreen();
     expect(screen.queryByText('Soup')).toBeNull();
+
+    await deleteFirst();
+    // Asked first, naming it: nothing goes until the answer.
+    const [, asked, buttons] =
+      jest.mocked(alertService.alert).mock.lastCall ?? [];
+    expect(asked).toBe(
+      t('labels.areYouSureYouWantToDeleteThisCannotBeUndone', {
+        name: 'Pasta',
+      }),
+    );
+    expect(screen.getByText('Pasta')).toBeOnTheScreen();
+
+    await act(async () => {
+      buttons?.find(({ text }) => text === t('labels.delete'))?.onPress?.();
+    });
+    expect(screen.queryByText('Pasta')).toBeNull();
+    expect(screen.getByText('Salad')).toBeOnTheScreen();
   });
 
   it('waits while the device does not hold every recipe', () => {

@@ -345,7 +345,8 @@ export const SHOPPING_LIST_DEVICE_UPLOADS = {
     },
     after: ['shopping_list', 'store'],
     sends: (line, { rowsOf }) => {
-      const { isPurchased, purchasedAt, movedToPantryAt } = line.purchaseInfo;
+      const { isPurchased, purchasedAt, movedToPantryAt, store } =
+        line.purchaseInfo;
       const bought = isPurchased
         ? boughtOf(line, packageOfLine(rowsOf, line.id))
         : null;
@@ -368,6 +369,8 @@ export const SHOPPING_LIST_DEVICE_UPLOADS = {
                     ...bought,
                     purchasedAt,
                     movedToPantryAt,
+                    // One the account does not have is recorded as none.
+                    storeId: store?.id,
                   },
                 },
               }),

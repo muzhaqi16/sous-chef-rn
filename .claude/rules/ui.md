@@ -51,7 +51,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A screen shows each count once.
 - A miss offline is never an answer: data the device does not hold is `useDataState`'s `offline`, never "none", "not found" or empty days; a search with no held match says so through `useNoMatchCopy`.
 - A tip shown unasked waits for a clear screen; a guide the user started passes `startedByUser`.
-- A recipe is cooked only from the Meal Plan, by completing its meal (`PlannedMealCook`); the recipe screen shows its cooking history and offers no cook (`docs/meal-planning.md` § Completing a meal).
+- A recipe is cooked only by completing its planned meal, on Plan or Today, through `usePlannedMealCook` and `PlannedMealCook`; the recipe screen shows its cooking history and offers no cook (`docs/meal-planning.md` § Completing a meal).
 
 ## Spacing (§ Spacing)
 

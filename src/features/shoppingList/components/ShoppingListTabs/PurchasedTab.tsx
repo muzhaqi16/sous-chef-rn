@@ -35,7 +35,6 @@ const PurchasedTabComponent: React.FC = () => {
     onScrollEndDrag,
     onMomentumScrollEnd,
     scrollEventThrottle,
-    listHeaderComponent,
   } = useShoppingListData('purchased');
   // PERFORMANCE: Defer heavy SortableShoppingList render until after navigation completes
   // This ensures smooth screen transitions by showing skeletons during navigation animation
@@ -105,7 +104,6 @@ const PurchasedTabComponent: React.FC = () => {
           onScrollEndDrag={onScrollEndDrag}
           onMomentumScrollEnd={onMomentumScrollEnd}
           scrollEventThrottle={scrollEventThrottle}
-          listHeaderComponent={listHeaderComponent}
           onFirstContentLayout={handleFirstContentLayout}
         />
       </View>

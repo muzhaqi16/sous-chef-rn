@@ -53,15 +53,17 @@ const stringIn = (source: unknown, field: string): string | undefined => {
   return typeof value === 'string' && value !== '' ? value : undefined;
 };
 
-function enteredIn(fields: unknown): string[] {
-  if (!isRecord(fields)) return [];
-  return Object.entries(fields).flatMap(([field, value]) => {
-    if (NOT_ENTERED.has(field)) return [];
-    if (typeof value === 'number') return [formatQuantity(value)];
-    if (typeof value === 'string' && value !== '') return [value];
-    const named = stringIn(value, 'name');
-    return named ? [named] : [];
-  });
+/** The values a change stated, and the store it said its rows were bought at. */
+function enteredIn({ fields, store }: Record<string, unknown>): string[] {
+  return Object.entries({ ...(isRecord(fields) && fields), store }).flatMap(
+    ([field, value]) => {
+      if (NOT_ENTERED.has(field)) return [];
+      if (typeof value === 'number') return [formatQuantity(value)];
+      if (typeof value === 'string' && value !== '') return [value];
+      const named = stringIn(value, 'name');
+      return named ? [named] : [];
+    },
+  );
 }
 
 function reasonOf(entry: QueuedMutation): NotSavedReason {
@@ -86,7 +88,7 @@ export function useChangesNotSaved() {
         (isTranslationKey(resourceKey, 'profile')
           ? t(resourceKey)
           : t('changesNotSaved.aChange')),
-      entered: enteredIn(entry.pendingWrite?.inputs.fields),
+      entered: enteredIn(entry.pendingWrite?.inputs ?? {}),
       reason,
       canRetry: reason === 'conflict' || reason === 'refused',
     };
@@ -98,3 +100,7 @@ export function useChangesNotSaved() {
     discard: discardRefusedChange,
   };
 }
+
+/** How many other changes wait for this one, and go where it goes. */
+export const useChangesWaitingOn = (id: string): number =>
+  useSyncExternalStore(subscribe, () => queueStore.getFollowerCount(id));

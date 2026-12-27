@@ -186,8 +186,8 @@ interface StockCheckSheetProps {
   onDismiss: () => void;
   /** The stacks to check, as a reminder names them; else the pantry's doubtful ones. */
   pantryItemIds?: readonly string[];
-  /** A round was recorded or queued, whatever the server refused of it. */
-  onSaved?: () => void;
+  /** A round was recorded or queued: the stacks whose answers were, less those the server refused. */
+  onSaved?: (recordedIds: readonly string[]) => void;
 }
 
 type StockCheck = ReturnType<typeof useStockCheck>;
@@ -197,7 +197,7 @@ type StockCheckFormProps = Pick<
   'rows' | 'asking' | 'state' | 'retry' | 'answer'
 > & {
   onDismiss: () => void;
-  onSaved?: () => void;
+  onSaved?: StockCheckSheetProps['onSaved'];
   /** What a check with nothing left to ask says. */
   empty?: EmptyStateProps;
 };
@@ -265,7 +265,13 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
     }
     const { refused, unsent } = await answer(answered);
     if (unsent.length === answered.length) return;
-    onSaved?.();
+    const failed = new Set([
+      ...unsent,
+      ...refused.map(({ pantryItemId }) => pantryItemId),
+    ]);
+    onSaved?.(
+      answered.flatMap(({ row }) => (failed.has(row.id) ? [] : [row.id])),
+    );
     if (refused.length === 0 && unsent.length === 0) {
       onDismiss();
       return;

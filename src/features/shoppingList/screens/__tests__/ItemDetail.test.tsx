@@ -14,6 +14,7 @@ import {
   aListLine,
   aShoppingList,
   type ShoppingListLineSeed,
+  type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { kitTestIDs } from '#components/testIDs';
@@ -24,15 +25,20 @@ import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated'
 import { translateIn } from '#i18n';
 import {
   AddedContext,
+  ErrorCode,
   ItemImageStatus,
   Priority,
 } from '#graphql/generated/schemaTypes';
+import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
+import { CorrectPurchasedItemsStoreDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { SearchStoresDocument } from '#operations/store/store.generated';
 
 const t = translateIn('shoppingList');
 const tCatalog = translateIn('catalog');
 
 const ME = 'u1';
+const MYSELF = { id: ME, name: 'Test User' };
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
 /** Two loaves of bread to buy at Costco, typed in by me, naming no catalog item. */
@@ -71,6 +77,14 @@ describe('ShoppingListItemDetail', () => {
       },
     );
 
+  interface DetailOptions {
+    server?: EdgeServer;
+    pricesOn?: boolean;
+    imagesOn?: boolean;
+    /** The list's own fields, such as its store and who may do what. */
+    list?: Partial<ShoppingListSeed>;
+  }
+
   /**
    * The detail, open on `line` in a list the feed read in full, signed in as
    * me with prices on unless said.
@@ -81,8 +95,8 @@ describe('ShoppingListItemDetail', () => {
       server = new EdgeServer(),
       pricesOn = true,
       imagesOn = true,
-      listStore = undefined as { id: string; name: string } | undefined,
-    } = {},
+      list,
+    }: DetailOptions = {},
   ) {
     renderDetail({
       seed: [
@@ -98,7 +112,7 @@ describe('ShoppingListItemDetail', () => {
             { id: 'u-gal', symbol: 'gal' },
           ],
         }),
-        aShoppingList({ id: 'sl1', lines: [line], store: listStore }),
+        aShoppingList({ id: 'sl1', lines: [line], ...list }),
       ],
       link: server.link,
     });
@@ -109,12 +123,30 @@ describe('ShoppingListItemDetail', () => {
   const openBeforeTheList = () =>
     renderDetail({ seed: [anAccount({ id: ME })] });
 
-  it('opens the line’s edit', () => {
-    openDetail(bread());
-
-    fireEvent.press(
-      screen.getByTestId(shoppingListTestIDs.itemDetailEditButton),
+  it('opens the line’s edit, and tells whoever may not edit the list’s items', () => {
+    const sharedWithMe = (canEditItems: boolean) => ({
+      owner: undefined,
+      collaborators: [{ personId: ME, canMarkPurchased: true, canEditItems }],
+    });
+    const edit = () =>
+      screen.getByTestId(shoppingListTestIDs.itemDetailEditButton);
+    openDetail(bread(), { list: sharedWithMe(false) });
+    expect(edit()).toBeDisabled();
+    fireEvent.press(edit());
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('shoppingListScreen.noEditPermission'),
     );
+
+    act(() =>
+      seedDevice(
+        aShoppingList({
+          id: 'sl1',
+          lines: [bread()],
+          ...sharedWithMe(true),
+        }),
+      ),
+    );
+    fireEvent.press(edit());
 
     expect(
       screen.getByText(
@@ -289,7 +321,7 @@ describe('ShoppingListItemDetail', () => {
           priceAt('s-aldi', 'ALDI', 1.99),
           priceAt('s-ge', 'Giant Eagle', 2.49),
         ]),
-        listStore: { id: 's-ge', name: 'Giant Eagle' },
+        list: { store: { id: 's-ge', name: 'Giant Eagle' } },
       });
       await pricesShown(server);
       expect(screen.getByText(t('storeShelfPrices.title'))).toBeTruthy();
@@ -421,6 +453,152 @@ describe('ShoppingListItemDetail', () => {
     openDetail(bread());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(screen.queryByText('Purchased by')).toBeNull();
+  });
+
+  describe('the store it was bought at', () => {
+    const ALDI = { id: 'store-a', name: 'ALDI' };
+    const GIANT_EAGLE = { id: 'store-g', name: 'Giant Eagle' };
+    const SAM = { id: 'u2', name: 'Sam' };
+    const MINE: Partial<ShoppingListSeed> = { owner: MYSELF };
+    /** A list of someone else's, where I may tick lines and nothing more. */
+    const TICK_ONLY: Partial<ShoppingListSeed> = {
+      owner: undefined,
+      collaborators: [{ personId: ME, canMarkPurchased: true }],
+    };
+
+    const boughtBy = (by: { id: string; name: string }, at?: typeof ALDI) =>
+      bread({ purchase: { quantity: 2, price: usd(3.5), by, at } });
+
+    const named = (store: string) =>
+      screen.queryByText(t('shoppingListScreens.boughtAt', { store }));
+
+    const findingGiantEagle = () =>
+      new EdgeServer().answers(SearchStoresDocument, {
+        storesConnection: { edges: [{ node: GIANT_EAGLE }], totalCount: 1 },
+      });
+
+    /** The server's answer to the change: taken, or refused for the line. */
+    const answers = (
+      refused?: ErrorCode,
+    ): AnswerOf<typeof CorrectPurchasedItemsStoreDocument> => ({
+      correctPurchasedItemsStore: {
+        __typename: 'CorrectPurchasedItemsStorePayload',
+        converged: false,
+        results: [
+          {
+            shoppingListItemId: 'si1',
+            didSucceed: !refused,
+            failure: refused
+              ? { code: refused, message: 'A receipt backs this purchase' }
+              : null,
+          },
+        ],
+        shoppingList: { id: 'sl1' },
+      },
+    });
+
+    async function changeToGiantEagle(server: EdgeServer) {
+      fireEvent.press(screen.getByTestId(shoppingListTestIDs.itemDetailStore));
+      fireEvent.changeText(
+        screen.getByTestId(shoppingListTestIDs.itemDetailStoreField),
+        'Gia',
+      );
+      await server.answered(SearchStoresDocument);
+      fireEvent.press(screen.getByText(GIANT_EAGLE.name));
+    }
+
+    it.each([
+      ['another’s, by whoever may edit the list', boughtBy(SAM, ALDI), MINE],
+      [
+        'one’s own, by someone who may only tick',
+        boughtBy(MYSELF, ALDI),
+        TICK_ONLY,
+      ],
+    ])('is corrected on a tick that is %s', async (_, line, list) => {
+      const server = openDetail(line, {
+        server: findingGiantEagle().answers(
+          CorrectPurchasedItemsStoreDocument,
+          answers(),
+        ),
+        list,
+      });
+      expect(named('ALDI')).toBeTruthy();
+
+      await changeToGiantEagle(server);
+      await server.answered(CorrectPurchasedItemsStoreDocument);
+
+      expect(named('Giant Eagle')).toBeTruthy();
+      expect(server.requestsFor(CorrectPurchasedItemsStoreDocument)).toEqual([
+        {
+          input: {
+            shoppingListId: 'sl1',
+            ids: ['si1'],
+            storeId: GIANT_EAGLE.id,
+          },
+        },
+      ]);
+      // What was paid stays as it was.
+      expect(screen.getByText('$7.00')).toBeTruthy();
+    });
+
+    it.each([
+      ['another’s tick, for someone who may only tick', {}, TICK_ONLY],
+      [
+        'a line already in the pantry',
+        { stockedAt: '2026-12-01T10:00:00.000Z' },
+        MINE,
+      ],
+    ])('is only shown on %s', (_, stocked, list) => {
+      openDetail(
+        bread({ purchase: { quantity: 2, by: SAM, at: ALDI }, ...stocked }),
+        { list },
+      );
+
+      expect(named('ALDI')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /ALDI/ })).toBeNull();
+    });
+
+    it('shows its earlier store again when the change is refused, saying so', async () => {
+      const server = openDetail(boughtBy(SAM, ALDI), {
+        server: findingGiantEagle().answers(
+          CorrectPurchasedItemsStoreDocument,
+          answers(ErrorCode.ValidationFailed),
+        ),
+        list: MINE,
+      });
+
+      await changeToGiantEagle(server);
+      await server.answered(CorrectPurchasedItemsStoreDocument);
+
+      expect(named('ALDI')).toBeTruthy();
+      expect(named('Giant Eagle')).toBeNull();
+      expect(alertService.alert).toHaveBeenCalledWith(
+        expect.any(String),
+        t('shoppingListScreens.storeNotCorrected'),
+      );
+    });
+
+    it('shows a change at once, before the server has it', async () => {
+      const server = openDetail(boughtBy(SAM, ALDI), {
+        server: findingGiantEagle().holds(CorrectPurchasedItemsStoreDocument),
+        list: MINE,
+      });
+
+      await changeToGiantEagle(server);
+
+      expect(named('Giant Eagle')).toBeTruthy();
+    });
+
+    it.each([
+      ['offers to add one with prices on', true],
+      ['says nothing with prices off', false],
+    ])('of a line with none, %s', (_, pricesOn) => {
+      openDetail(boughtBy(SAM), { pricesOn, list: MINE });
+
+      expect(
+        screen.queryByText(t('shoppingListScreens.addBoughtAt')) !== null,
+      ).toBe(pricesOn);
+    });
   });
 
   it('shows notes', () => {

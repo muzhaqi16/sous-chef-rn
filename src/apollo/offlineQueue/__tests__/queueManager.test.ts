@@ -104,6 +104,7 @@ const mockPendingWrites = {
   confirm: jest.fn(),
   conflictOf: jest.fn(),
   drop: jest.fn(),
+  reopen: jest.fn(),
   restore: jest.fn(),
   sendPolicyOf: jest.fn(() => ({})),
 };
@@ -873,8 +874,8 @@ describe('QueueManager', () => {
 
     it('holds a dependent behind a deferred entry and drains an unrelated one', async () => {
       // createA fails with a one-off 5xx and is deferred back to PENDING;
-      // updateA depends on createA, so replaying it (or createB) ahead of the
-      // un-synced createA would be out-of-order.
+      // updateA depends on createA, as does the cook that draws on its stack, so
+      // replaying either ahead of the un-synced createA would be out-of-order.
       const createA = makeMutation({
         id: 'mut-create-a',
         ...queuedMutationFor(CreatePantryItemDocument),
@@ -885,6 +886,17 @@ describe('QueueManager', () => {
         ...queuedMutationFor(AdjustPantryItemQuantityDocument),
         variables: { input: { id: 'a', newQuantity: 2, reason: 'used' } },
       });
+      const cookWithA = makeMutation({
+        id: 'mut-cook-a',
+        ...queuedMutationFor(MarkRecipeAsCookedDocument),
+        variables: {
+          input: {
+            id: 'cook-1',
+            recipeId: 'recipe-1',
+            ingredientsUsed: [{ recipeIngredientId: 'i-1', pantryItemId: 'a' }],
+          },
+        },
+      });
       const createB = makeMutation({
         id: 'mut-create-b',
         ...queuedMutationFor(CreatePantryItemDocument),
@@ -893,6 +905,7 @@ describe('QueueManager', () => {
       (queueStore.getPendingMutationsForUser as jest.Mock).mockReturnValue([
         createA,
         updateA,
+        cookWithA,
         createB,
       ]);
 
@@ -914,10 +927,9 @@ describe('QueueManager', () => {
 
       await manager.processQueue();
 
-      // updateA names the id createA mints, so it waits. createB is a different
+      // Both name the id createA mints, so they wait. createB is a different
       // entity and has no reason to: global FIFO would have stranded it.
       expect(processed).toEqual(['mut-create-a', 'mut-create-b']);
-      expect(processed).not.toContain('mut-update-a');
     });
 
     it('holds a write behind a deferred one it shares an order with', async () => {
@@ -2174,15 +2186,9 @@ describe('QueueManager', () => {
   // -------------------------------------------------------------------------
 
   // -------------------------------------------------------------------------
-  // executeMutation - replay as queued
+  // processMutation - what a replay sends, and what its answer settles
   // -------------------------------------------------------------------------
-  describe('executeMutation', () => {
-    let executeMutation: (mutation: QueuedMutation) => Promise<unknown>;
-
-    beforeEach(() => {
-      executeMutation = manager['executeMutation'].bind(manager);
-    });
-
+  describe('a replay', () => {
     it('replays a queued write as its own document', async () => {
       mockClient.mutate.mockResolvedValue({
         data: {
@@ -2199,7 +2205,7 @@ describe('QueueManager', () => {
           input: { id: 'item-1', itemName: 'Oat milk', version: 2 },
         },
       });
-      await executeMutation(mutation);
+      await manager['processMutation'](mutation);
       jest.useFakeTimers();
 
       expect(mockClient.mutate).toHaveBeenCalledWith(
@@ -2501,7 +2507,7 @@ describe('QueueManager', () => {
       );
     });
 
-    it('throws when mutate returns an error', async () => {
+    it('fails when mutate returns an error', async () => {
       mockClient.mutate.mockResolvedValue({
         error: new Error('Server error'),
       });
@@ -2511,8 +2517,13 @@ describe('QueueManager', () => {
         ...queuedMutationFor(CreatePantryItemDocument),
         variables: { input: { id: 'item-1', pantryId: 'pan-1' } },
       });
-      await expect(executeMutation(mutation)).rejects.toThrow('Server error');
+      const result = await manager['processMutation'](mutation);
       jest.useFakeTimers();
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { message: 'Server error' },
+      });
     });
   });
 

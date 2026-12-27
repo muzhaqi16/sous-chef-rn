@@ -28,6 +28,7 @@ import {
   refuseReach,
 } from '#/test-utils/builders/feed';
 import { useStore } from '#store';
+import { toastService } from '#services/toastService';
 import {
   ACTIVATION_REACHED,
   RECIPE_OPENED,
@@ -285,13 +286,10 @@ describe('the + menu', () => {
 
     await pressAdd();
 
-    const reason = t('moveToPantry.cannotAddBody', { home: 'Smith Home' });
-    expect(addMenuEntries()).toEqual([
-      `${t('labels.searchToAdd')}, ${reason}`,
-      `${t('labels.scanBarcode')}, ${reason}`,
-      `${t('labels.scanReceipt')}, ${reason}`,
-      `${t('labels.addManually')}, ${reason}`,
-    ]);
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('moveToPantry.cannotAddBody', { home: 'Smith Home' }),
+    );
+    expect(screen.queryByRole('menuitem')).not.toBeOnTheScreen();
   });
 });
 
@@ -401,10 +399,14 @@ describe('the list', () => {
     expect(screen.getByText(t('labels.addItems'))).toBeTruthy();
   });
 
-  it('offers a guest no add from an empty pantry', async () => {
+  it('tells a guest why they may not add from an empty pantry', async () => {
     renderPantryTab({ pantries: [{ ...kitchen, items: [] }], role: 'GUEST' });
 
-    expect(screen.queryByText(t('labels.addItems'))).toBeNull();
+    fireEvent.press(screen.getByText(t('labels.addItems')));
+
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('moveToPantry.cannotAddBody', { home: 'Smith Home' }),
+    );
   });
 
   it("orders the stacks by the account's sort", async () => {

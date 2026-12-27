@@ -6,12 +6,13 @@ import type { LinePurchase, ListedLine } from './domain/listLine';
 import { measureOf } from './lineQuantity';
 import type { ShoppingListItemRow } from './listRows.generated';
 
-/** Whether a line is bought, by whom, and what it cost. */
+/** Whether a line is bought, by whom, where, and what it cost. */
 export const linePurchaseOf = ({
   isPurchased,
   movedToPantryAt,
   purchasedAt,
   purchasedBy,
+  store,
   unitPrice,
   purchasedQuantity,
 }: ShoppingListItemRow['purchaseInfo']): LinePurchase => ({
@@ -19,6 +20,7 @@ export const linePurchaseOf = ({
   movedToPantryAt,
   purchasedAt,
   purchasedBy,
+  store,
   purchasedPrice: unitPrice && moneyOf(unitPrice.money),
   purchasedQuantity: purchasedQuantity?.value ?? null,
 });

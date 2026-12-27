@@ -162,6 +162,25 @@ const readCollaborators = (store: RowStore, listId: string) =>
 // A position's kind is the feed's string.
 const LIST_KIND: string = SyncScopeKind.ShoppingList;
 
+/** Whether a read of the reach leaves the list out, with no create of it waiting. */
+const isOutOfReach = (
+  reach: ReadonlySet<string> | null,
+  listId: string,
+): boolean =>
+  reach !== null && !reach.has(listId) && !queueStore.holdsCreateFor(listId);
+
+/**
+ * Calls `gone` on each later read of the reach that leaves the list out, the
+ * feed's own retries included; returns what stops it.
+ */
+export function watchListGone(listId: string, gone: () => void): () => void {
+  const store = heldReplica();
+  if (!store) return () => undefined;
+  return store.watch([REACH_TABLE], () => {
+    if (isOutOfReach(reachOf(store, LIST_KIND), listId)) gone();
+  });
+}
+
 /**
  * The account's lists from the row store, as `useShoppingListsLite` lists them.
  * They are `held` once the reach is read and every list in it read in full:
@@ -227,12 +246,7 @@ export function useRowListDetail(listId: string | null) {
     open => reachOf(open, LIST_KIND),
     null,
   );
-  const notFound =
-    !!listId &&
-    !list &&
-    reach !== null &&
-    !reach.has(listId) &&
-    !queueStore.holdsCreateFor(listId);
+  const notFound = !!listId && !list && isOutOfReach(reach, listId);
   return {
     shoppingList: list ? detailOf(list, chains, home) : null,
     collaborators: collaborators.map(collaboratorOf),

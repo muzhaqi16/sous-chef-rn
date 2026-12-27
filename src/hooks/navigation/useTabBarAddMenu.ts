@@ -6,6 +6,7 @@ import {
   type ParamListBase,
 } from '@react-navigation/native';
 import {
+  opensAddMenu,
   useTabBarSetters,
   type TabBarAddAction,
 } from '#context/TabBarActionsContext';
@@ -41,9 +42,8 @@ function focusedTab(navigation: Navigable): string | null {
 
 /**
  * Runs an add another tab asked for: the named action, else the only one. One
- * still loading waits for the actions to change. One that cannot run says why:
- * in the menu when there are several, alone when there is one, since the bar
- * draws no menu for a single action.
+ * still loading waits for the actions to change. One that cannot run says why,
+ * in the menu when the `+` opens one and alone when it does not.
  */
 function startPendingAdd(
   pending: PendingTabAdd,
@@ -60,8 +60,9 @@ function startPendingAdd(
     return 'done';
   }
   if (action?.pending) return 'waiting';
-  if (actions.length > 1) openMenu();
-  else if (action?.disabledReason) toastService.info(action.disabledReason);
+  const refusal = (action ?? actions[0])?.disabledReason;
+  if (opensAddMenu(actions)) openMenu();
+  else if (refusal) toastService.info(refusal);
   return 'done';
 }
 
@@ -70,7 +71,7 @@ function startPendingAdd(
  * removed on unmount, so it survives the tab's blur; blur only closes it.
  */
 export const useTabBarAddMenu = (actions: readonly TabBarAddAction[]) => {
-  const { setAddMenu, setAddMenuOpen } = useTabBarSetters();
+  const { setAddMenu, openAddMenu, closeAddMenu } = useTabBarSetters();
   const { navigation } = useAppNavigation();
   const isFocused = useIsFocused();
   const handedOver = usePendingTabAdd();
@@ -85,7 +86,7 @@ export const useTabBarAddMenu = (actions: readonly TabBarAddAction[]) => {
     return () => {
       // Leaving the tab drops its own add, still waiting or not.
       if (pendingTabAdd()?.tab === focused) dropPendingTabAdd();
-      setAddMenuOpen(false);
+      if (focused) closeAddMenu(focused);
     };
   });
 
@@ -104,9 +105,7 @@ export const useTabBarAddMenu = (actions: readonly TabBarAddAction[]) => {
   useEffect(() => {
     const pending = pendingTabAdd();
     if (!isFocused || !tab || pending?.tab !== tab) return;
-    const outcome = startPendingAdd(pending, actions, () =>
-      setAddMenuOpen(true),
-    );
+    const outcome = startPendingAdd(pending, actions, () => openAddMenu(tab));
     if (outcome === 'done') dropPendingTabAdd();
-  }, [isFocused, tab, handedOver, actions, setAddMenuOpen]);
+  }, [isFocused, tab, handedOver, actions, openAddMenu]);
 };

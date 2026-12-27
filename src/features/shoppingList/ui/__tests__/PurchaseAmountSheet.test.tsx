@@ -7,8 +7,13 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { translateIn } from '#i18n';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { SearchStoresDocument } from '#operations/store/store.generated';
 import { requirePlatform } from '#platform/install';
 import { alertService } from '#services/alertService';
 import { PurchaseAmountSheet } from '../PurchaseAmountSheet';
@@ -37,6 +42,8 @@ const buildProps = (
   visible: true,
   item: makeItem(),
   currency: 'USD',
+  store: null,
+  homeId: null,
   onClose: jest.fn(),
   onConfirm: jest.fn(),
   loading: false,
@@ -44,17 +51,29 @@ const buildProps = (
 });
 
 /** The sheet for a person with prices on, unless `pricesOn` says otherwise. */
-const render = (ui: React.ReactElement, pricesOn = true) =>
-  renderOnDevice(ui, { seed: [anAccount({ id: 'user-1', pricesOn })] });
+const render = (
+  ui: React.ReactElement,
+  pricesOn = true,
+  server = new EdgeServer(),
+) =>
+  renderOnDevice(ui, {
+    seed: [anAccount({ id: 'user-1', pricesOn })],
+    link: server.link,
+  });
 
 /**
  * The component seeds its inputs only when `visible` transitions false -> true
  * (or the item id changes), so render hidden first, then make it visible.
  */
-const renderWithInit = (props: PurchaseAmountSheetProps, pricesOn = true) => {
+const renderWithInit = (
+  props: PurchaseAmountSheetProps,
+  pricesOn = true,
+  server?: EdgeServer,
+) => {
   const view = render(
     <PurchaseAmountSheet {...props} visible={false} />,
     pricesOn,
+    server,
   );
   view.rerender(<PurchaseAmountSheet {...props} visible={true} />);
   return view;
@@ -172,7 +191,7 @@ describe('PurchaseAmountSheet', () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
     await confirm();
-    expect(onConfirm).toHaveBeenCalledWith(2, null);
+    expect(onConfirm).toHaveBeenCalledWith(2, null, null);
   });
 
   it('hands the entered total to onConfirm as typed — no per-unit maths here', async () => {
@@ -181,7 +200,7 @@ describe('PurchaseAmountSheet', () => {
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '3');
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '7.50');
     await confirm();
-    expect(onConfirm).toHaveBeenCalledWith(3, 7.5);
+    expect(onConfirm).toHaveBeenCalledWith(3, 7.5, null);
   });
 
   // Prices can be gathered before they are shown: the field, with no guess.
@@ -206,7 +225,7 @@ describe('PurchaseAmountSheet', () => {
     expect(screen.queryByText('Total paid')).toBeNull();
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '3');
     await confirm();
-    expect(onConfirm).toHaveBeenCalledWith(3, null);
+    expect(onConfirm).toHaveBeenCalledWith(3, null, null);
   });
 
   it('passes null price to onConfirm when the price input is cleared', async () => {
@@ -215,7 +234,7 @@ describe('PurchaseAmountSheet', () => {
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '9.98');
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '');
     await confirm();
-    expect(onConfirm).toHaveBeenCalledWith(2, null);
+    expect(onConfirm).toHaveBeenCalledWith(2, null, null);
   });
 
   it('confirms via the header checkmark action', async () => {
@@ -223,7 +242,7 @@ describe('PurchaseAmountSheet', () => {
     renderWithInit(buildProps({ onConfirm }));
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '9.98');
     await confirm();
-    expect(onConfirm).toHaveBeenCalledWith(2, 9.98);
+    expect(onConfirm).toHaveBeenCalledWith(2, 9.98, null);
   });
 
   it('cancels via the header close button', () => {
@@ -265,6 +284,74 @@ describe('PurchaseAmountSheet', () => {
     );
     await confirm();
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('the store it is bought at', () => {
+  const ALDI = { id: 's-aldi', name: 'ALDI' };
+  const boughtAtAldi = t('shoppingListScreens.boughtAt', { store: 'ALDI' });
+  const addStore = t('shoppingListScreens.addBoughtAt');
+  const storeLine = () =>
+    screen.queryByTestId(shoppingListTestIDs.purchaseStore);
+
+  it('is shown filled in, and one picked instead goes with this item', async () => {
+    const server = new EdgeServer().answers(SearchStoresDocument, {
+      storesConnection: {
+        edges: [{ node: { id: 's-ge', name: 'Giant Eagle' } }],
+      },
+    });
+    const onConfirm = jest.fn();
+    const onClose = jest.fn();
+    renderWithInit(
+      buildProps({ store: ALDI, onConfirm, onClose }),
+      true,
+      server,
+    );
+    expect(screen.getByText(boughtAtAldi)).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.purchaseStore));
+    const field = screen.getByTestId(shoppingListTestIDs.purchaseStoreField);
+    // A name typed alone is no store.
+    fireEvent.changeText(field, 'Giant');
+    await server.answered(SearchStoresDocument);
+    await confirm();
+    expect(onConfirm).toHaveBeenLastCalledWith(2, null, null);
+
+    fireEvent.press(screen.getByText('Giant Eagle'));
+    expect(
+      screen.getByText(
+        t('shoppingListScreens.boughtAt', { store: 'Giant Eagle' }),
+      ),
+    ).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText(t('labels.close')));
+    expect(onClose).not.toHaveBeenCalled();
+
+    await confirm();
+    expect(onConfirm).toHaveBeenLastCalledWith(2, null, {
+      id: 's-ge',
+      name: 'Giant Eagle',
+    });
+  });
+
+  it.each([
+    ['with prices off and none known, nothing', false, null, null],
+    ['with prices off, the one known', false, ALDI, boughtAtAldi],
+    [
+      'with prices on and none known, the offer to add one',
+      true,
+      null,
+      addStore,
+    ],
+  ])('shows, %s', async (_, pricesOn, store, shown) => {
+    const onConfirm = jest.fn();
+    renderWithInit(buildProps({ store, onConfirm }), pricesOn);
+
+    if (shown) expect(storeLine()).toHaveTextContent(shown);
+    else expect(storeLine()).toBeNull();
+
+    await confirm();
+    expect(onConfirm).toHaveBeenCalledWith(2, null, null);
   });
 });
 
@@ -353,7 +440,7 @@ describe('an unusable quantity is refused, not substituted', () => {
       expect(screen.queryByTestId('purchase-quantity-error')).toBeNull(),
     );
     await confirm();
-    expect(onConfirm).toHaveBeenCalledWith(4, null);
+    expect(onConfirm).toHaveBeenCalledWith(4, null, null);
   });
 });
 
@@ -387,7 +474,7 @@ describe('a total paid that is no amount', () => {
       expect(screen.queryByTestId('purchase-price-error')).toBeNull(),
     );
     await confirm();
-    expect(onConfirm).toHaveBeenCalledWith(2, 3.49);
+    expect(onConfirm).toHaveBeenCalledWith(2, 3.49, null);
   });
 });
 

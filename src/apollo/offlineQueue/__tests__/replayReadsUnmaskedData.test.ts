@@ -17,7 +17,6 @@ import {
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { QueueManager } from '../queueManager';
-import { BatchRowRefusedError } from '../queueErrorPolicy';
 import { queueStore } from '../queueStore';
 
 /**
@@ -123,9 +122,8 @@ describe('a replayed batch add with a refused row', () => {
     queueStore.addMutation(entry);
     pendingWritesOf(mockClient.cache).restore(queueStore.getPendingWrites());
 
-    await expect(
-      new QueueManager()['executeMutation'](entry),
-    ).rejects.toBeInstanceOf(BatchRowRefusedError);
+    const { success } = await new QueueManager()['processMutation'](entry);
+    expect(success).toBe(false);
     queueStore.removeMutation(entry.id);
 
     expect(totalItems()).toBe(4);
@@ -186,7 +184,7 @@ describe('a replayed batch add the server merged into an existing row', () => {
     const shown = () => heldLine('row-minted') !== null;
     expect(shown()).toBe(true);
 
-    await new QueueManager()['executeMutation'](entry);
+    await new QueueManager()['processMutation'](entry);
     queueStore.removeMutation(entry.id);
 
     expect(shown()).toBe(false);

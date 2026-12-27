@@ -31,6 +31,8 @@ export interface EmptyStateProps {
     icon?: IconName;
     /** Shown but not tappable; the `hint` says why. */
     disabled?: boolean;
+    /** Why it can't run: it dims, and a tap says it. */
+    disabledReason?: string;
     /** Measures the button for a spotlight: `useMeasuredRect`'s ref and `measure`. */
     measure?: { ref: React.Ref<ViewInstance>; onLayout: () => void };
     testID?: string;
@@ -42,6 +44,8 @@ export interface EmptyStateProps {
     onPress: () => void;
     /** Optional leading icon, mirroring `action`. */
     icon?: IconName;
+    /** As `action`'s. */
+    disabledReason?: string;
     testID?: string;
   };
 
@@ -177,6 +181,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             size="medium"
             icon={action.icon}
             disabled={action.disabled}
+            disabledReason={action.disabledReason}
             testID={action.testID}
           >
             {action.label}
@@ -189,6 +194,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           variant="outline"
           size="medium"
           icon={secondaryAction.icon}
+          disabledReason={secondaryAction.disabledReason}
           testID={secondaryAction.testID}
         >
           {secondaryAction.label}
@@ -200,6 +206,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           variant="ghost"
           size="medium"
           icon={tertiaryAction.icon}
+          disabledReason={tertiaryAction.disabledReason}
           testID={tertiaryAction.testID}
         >
           {tertiaryAction.label}

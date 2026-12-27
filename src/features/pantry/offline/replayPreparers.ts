@@ -2,10 +2,8 @@ import {
   withCurrentUnits,
   type ReplayPreparer,
 } from '#apollo/offlineQueue/replayPreparation';
-import type { RefusedRowsNarrower } from '#apollo/offlineQueue/types';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import { heldRow } from '#replica/useRow';
-import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
 
 /**
@@ -46,61 +44,4 @@ export const retryStockCheckAsItStands: ReplayPreparer = ({
     return held ? { ...entry, version: held.version } : entry;
   });
   return Promise.resolve({ ...variables, input: { ...input, entries } });
-};
-
-/** The stacks whose entries a stock check's answer refused. */
-const refusedStacks = (payload: unknown): ReadonlySet<string> =>
-  new Set(
-    (isRecord(payload) && Array.isArray(payload.results)
-      ? payload.results
-      : []
-    ).flatMap((result: unknown) =>
-      isRecord(result) &&
-      result.didSucceed === false &&
-      typeof result.pantryItemId === 'string'
-        ? [result.pantryItemId]
-        : [],
-    ),
-  );
-
-const aboutRefused =
-  (refused: ReadonlySet<string>) =>
-  (row: unknown): boolean =>
-    isRecord(row) &&
-    typeof row.pantryItemId === 'string' &&
-    refused.has(row.pantryItemId);
-
-/**
- * A stock check whose answer refused rows keeps only those, as a write with an
- * id of its own, which is its key: the API answers a resend of the first key
- * with what that send did, so the refused rows would never apply, and a row
- * that landed is not counted again over what changed since.
- */
-export const keepRefusedStockCheckRows: RefusedRowsNarrower = (
-  { variables, pendingWrite },
-  payload,
-) => {
-  const refused = refusedStacks(payload);
-  const input: unknown = variables.input;
-  if (refused.size === 0 || !isRecord(input) || !Array.isArray(input.entries)) {
-    return null;
-  }
-  const rows: unknown = pendingWrite?.inputs.rows;
-  return {
-    variables: {
-      ...variables,
-      input: {
-        ...input,
-        entries: input.entries.filter(aboutRefused(refused)),
-      },
-    },
-    pendingWrite: pendingWrite && {
-      ...pendingWrite,
-      id: generateId(),
-      inputs: {
-        ...pendingWrite.inputs,
-        rows: Array.isArray(rows) ? rows.filter(aboutRefused(refused)) : rows,
-      },
-    },
-  };
 };

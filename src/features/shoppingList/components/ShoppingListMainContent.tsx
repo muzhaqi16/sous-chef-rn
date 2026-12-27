@@ -16,6 +16,7 @@ import { ListTemplate } from '#features/shoppingList/components/ListTemplate';
 import { AlertBanner } from '#components/molecules/AlertBanner';
 import { Reveal } from '#components/atoms/Reveal';
 import { SearchBar } from '#components/molecules/SearchBar';
+import { MoveAllSheet } from '#features/shoppingList/components/moveToPantry/MoveAllSheet';
 import { ShoppingListTabs } from '#features/shoppingList/components/ShoppingListTabs/ShoppingListTabs';
 import {
   SpotlightCoachMark,
@@ -30,6 +31,8 @@ import type { useShoppingListScreen } from '#features/shoppingList/screens/useSh
 import { useShoppingListActions } from '#features/shoppingList/hooks/useShoppingListActions';
 import type { ListShareOffer } from '#features/shoppingList/hooks/useListShareOffer';
 import { useBatchMoveToPantry } from '#features/shoppingList/hooks/useBatchMoveToPantry';
+import { useStoreCorrection } from '#features/shoppingList/hooks/useStoreCorrection';
+import type { StoreCorrection } from '#features/shoppingList/domain/boughtByStore';
 import { useShoppingListSelectorModal } from '#features/shoppingList/components/useShoppingListSelectorModal';
 import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
 import {
@@ -40,6 +43,7 @@ import {
   useShoppingListModalActions,
   useAnyShoppingListSheetVisible,
 } from '#features/shoppingList/context/ShoppingListModalsContext';
+import { ListLeftOffContext } from '#features/shoppingList/context/ListLeftOffContext';
 import { useUser, useIsApiUnavailable } from '#store/useAppStore';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
@@ -53,6 +57,7 @@ import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEn
 import { Telemetry } from '#services/telemetry';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { DataStateView } from '#components/organisms/DataStateView';
+import { useAddRefusal } from '#features/shoppingList/hooks/useAddRefusal';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { useDataState } from '#hooks/app/useDataState';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
@@ -69,6 +74,8 @@ const STORE_MODE_RELEASED = '2026-10-20T00:00:00Z';
  */
 export interface ShoppingListMainContentProps {
   screenData: ReturnType<typeof useShoppingListScreen>;
+  /** The card that offers to check food the list may not need. */
+  stockCheck: React.ReactElement | null;
   shareOffer: ListShareOffer;
   /** Told how the offer stands once it has slid open or shut. */
   onShareOfferRest: (open: boolean) => void;
@@ -79,7 +86,7 @@ export interface ShoppingListMainContentProps {
 // (and would be defeated anyway by `screenData` being a fresh object each render).
 export const ShoppingListMainContent: React.FC<
   ShoppingListMainContentProps
-> = ({ screenData, shareOffer, onShareOfferRest }) => {
+> = ({ screenData, stockCheck, shareOffer, onShareOfferRest }) => {
   const { t } = useTranslation('shoppingList');
   const {
     state: {
@@ -127,7 +134,9 @@ export const ShoppingListMainContent: React.FC<
     openPurchaseAmount,
     openMoveToPantry,
   } = useShoppingListModalActions();
-  const anySheetVisible = useAnyShoppingListSheetVisible();
+  const [moveAllOpen, setMoveAllOpen] = useState(false);
+  const anySheetVisible = useAnyShoppingListSheetVisible() || moveAllOpen;
+  const drawLeftOff = ListLeftOffContext.useValue();
 
   const {
     toReceiptScan,
@@ -146,7 +155,7 @@ export const ShoppingListMainContent: React.FC<
   });
   const [storeModeRect, setStoreModeRect] = useState<TargetRect | null>(null);
   const budgetAndPricesEnabled = useBudgetAndPricesEnabled();
-  const { scrollTabBarHidden, setAddMenuOpen } = useTabBarSetters();
+  const { scrollTabBarHidden, openAddMenu } = useTabBarSetters();
   const { isOverlayOpen } = useTabBarState();
 
   // ── Scroll direction tracking (tab bar hide on scroll down) ──
@@ -222,6 +231,18 @@ export const ShoppingListMainContent: React.FC<
       purchasedItems: toPutAway,
       canRemoveItems: permissions.canRemoveItems,
     });
+
+  const storeCorrection = useStoreCorrection(currentListId);
+  // A store refused stops here, before anything moves, and the sheet stays open.
+  const handleMoveAll = async (corrections: readonly StoreCorrection[]) => {
+    for (const correction of corrections) {
+      const { lineIds, store } = correction;
+      if (!(await storeCorrection.correct(lineIds, store))) return correction;
+    }
+    setMoveAllOpen(false);
+    await batchMoveToPantry();
+    return null;
+  };
 
   // --- Selector Hook ---
   const {
@@ -361,6 +382,8 @@ export const ShoppingListMainContent: React.FC<
     </View>
   );
 
+  const addDisabledReason = useAddRefusal(permissions);
+
   const customListProps = {
     leadingControls,
     // Actions
@@ -375,7 +398,7 @@ export const ShoppingListMainContent: React.FC<
     // Only offer "Move All to Pantry" when the list is linked to a home — the
     // server rejects the batch move otherwise (no home means no target pantry).
     onBatchMoveToPantry: currentListDetails?.canMoveToPantry
-      ? batchMoveToPantry
+      ? () => setMoveAllOpen(true)
       : undefined,
     // State
     listId: currentListId,
@@ -388,6 +411,15 @@ export const ShoppingListMainContent: React.FC<
     // Data
     unpurchasedItems,
     purchasedItems,
+    toBuyHeader: searchQuery.trim() ? null : stockCheck,
+    toBuyFooter:
+      currentListId && !searchQuery.trim()
+        ? drawLeftOff({
+            listId: currentListId,
+            toBuyIds: unpurchasedItems.map(({ id }) => id),
+            addDisabledReason,
+          })
+        : null,
     showImages,
     totalCountUnpurchased,
     totalCountPurchased,
@@ -409,13 +441,7 @@ export const ShoppingListMainContent: React.FC<
     scrollEventThrottle: 16,
   };
 
-  // Only a KNOWN refusal says there is no permission: while the answer is
-  // unresolved that is a claim the app cannot make yet, even to the list's owner.
-  const addRefusal = permissions.resolved
-    ? t('shoppingListScreen.noAddPermission')
-    : t('labels.loading');
   // Every way to add is one tap from here, as on Recipes.
-  const addDisabledReason = permissions.canAddItems ? undefined : addRefusal;
   // An add handed over from Today waits for this, not for the refusal.
   const addPending = !permissions.resolved;
   // With no list to add to, the + makes one, as the empty state offers: its
@@ -557,12 +583,14 @@ export const ShoppingListMainContent: React.FC<
   const emptyStateConfig = {
     icon: 'cart-outline',
     title: t('shoppingListScreen.emptyTitle'),
-    description: t('shoppingListScreen.emptyDescription'),
-    // The floating +'s menu, which also says why a member may not add.
+    description: permissions.canAddItems
+      ? t('shoppingListScreen.emptyDescription')
+      : undefined,
     action: {
       label: t('labels.addItem'),
       icon: 'add',
-      onPress: () => setAddMenuOpen(true),
+      onPress: () => openAddMenu('ShoppingList'),
+      disabledReason: addDisabledReason,
     },
   };
 
@@ -706,7 +734,15 @@ export const ShoppingListMainContent: React.FC<
         );
       })()}
 
-      {/* Modals are rendered inside ShoppingListModalsProvider */}
+      {/* The other sheets are rendered inside ShoppingListModalsProvider. */}
+      <MoveAllSheet
+        visible={moveAllOpen}
+        lines={toPutAway}
+        homeId={storeCorrection.homeId}
+        canCorrect={storeCorrection.canCorrect}
+        onClose={() => setMoveAllOpen(false)}
+        onConfirm={handleMoveAll}
+      />
     </Screen>
   );
 };

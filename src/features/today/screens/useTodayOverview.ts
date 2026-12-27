@@ -16,6 +16,7 @@ import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingLi
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
 import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnreadNotificationCount';
 import { useMealIsOver } from '#features/mealPlan/hooks/useMealIsOver';
+import { usePlannedMealCook } from '#features/mealPlan/hooks/usePlannedMealCook';
 import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
 
 /** How many of Recipes' pantry suggestions Today previews. */
@@ -62,9 +63,11 @@ export function useTodayOverview() {
     hasResult: plansHaveResult,
     loading: plansLoading,
   } = useMealPlans();
-  const { meals: planMeals, mealPlan: activePlan } = useMealPlan(
-    currentPlan?.id ?? null,
-  );
+  const {
+    meals: planMeals,
+    mealPlan: activePlan,
+    refetch: refetchPlan,
+  } = useMealPlan(currentPlan?.id ?? null);
   // Meals the device does not hold are not the same as nothing planned.
   const mealsState = useDataState({
     loading: plansLoading,
@@ -88,6 +91,11 @@ export function useTodayOverview() {
       mealTypeLabel: group.label,
       recipeId: item.recipe?.id ?? null,
     }));
+  const { toggle: toggleMeal, cook } = usePlannedMealCook({
+    mealPlan: activePlan,
+    meals: meals.map(({ item }) => item),
+    refetch: refetchPlan,
+  });
 
   const suggestions = usePantrySuggestions(isFocused, {
     fetchPolicy: 'cache-first',
@@ -155,6 +163,10 @@ export function useTodayOverview() {
     meals,
     /** Today holds meals `meals` leaves out: done, passed, or past the preview. */
     moreMeals: dayMeals.length > meals.length,
+    /** Ticks one of `meals`; absent for a person who may not edit the plan. */
+    toggleMeal,
+    /** The cook a ticked recipe meal opens, for `PlannedMealCook`. */
+    cook,
     mealsState,
     // The plans are the feed's: it reads them again.
     retryMeals: readFeedAgain,

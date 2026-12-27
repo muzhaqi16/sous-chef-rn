@@ -1,12 +1,13 @@
 # One planned recipe against the pantry: every stack that serves each line, in
-# the order a cook draws them, with what each holds in the line's unit, and the
-# lines the home lacks, pantry basics left out. A recipe's lines fit in one page
-# of 100, and a line's stacks in one of 100.
+# the order a cook draws them, with what each holds in the line's unit and how
+# sure the server is of it, and the lines the home lacks, pantry basics left
+# out. A recipe's lines fit in one page of 100, and a line's stacks in one of 100.
 query PlanPantryMatches(
   $pantryId: ID!
   $recipeId: ID!
   $servingsToCook: Float!
   $homeId: ID
+  $today: LocalDate!
 ) {
   recipeIngredientMatches(
     pantryId: $pantryId
@@ -25,6 +26,10 @@ query PlanPantryMatches(
         pantryItem {
           version
           id
+          stockConfidence(today: $today) {
+            level
+            reasons
+          }
         }
       }
     }

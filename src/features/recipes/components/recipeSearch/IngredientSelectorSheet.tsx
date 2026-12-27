@@ -5,6 +5,7 @@ import { useTranslation } from '#i18n';
 import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
 import { Sheet } from '#components/templates/Sheet';
 import { FlashList } from '@shopify/flash-list';
+import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { StyleSheet } from 'react-native-unistyles';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { useOpening } from '#hooks/ui/useOpening';
@@ -139,6 +140,7 @@ const IngredientSelector: React.FC<{
         <FlashList
           renderScrollComponent={BottomSheetScrollable}
           data={shownPantryItems}
+          maintainVisibleContentPosition={MVCP_DISABLED}
           keyExtractor={ingredientKeyExtractor}
           getItemType={getItemType}
           renderItem={renderIngredientItem}

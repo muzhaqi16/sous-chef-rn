@@ -14,9 +14,12 @@ import {
   dependencyIdsOf,
   holdsBack,
   localWriteOf,
+  pendingWriteOf,
   queuedSubject,
   withoutSubjects,
 } from './queuedSubject';
+import { heldAsSent } from './prepareReplay';
+import { OPERATION_ID_REUSED_CODE } from './queueErrorPolicy';
 import { MUTATION_DOCUMENTS } from '#graphql/generated/mutationDocuments.generated';
 import { isOwnKey } from '#domain/isOwnKey';
 import { isRecord } from '#utils/isRecord';
@@ -45,6 +48,19 @@ function isTerminal(status: QueueStatus): boolean {
   );
 }
 
+/**
+ * A refused write as it can go again: under a new key where the server holds
+ * its own with other input, which it would refuse every time.
+ */
+const withUsableKey = (refused: QueuedMutation): QueuedMutation =>
+  refused.pendingWrite && refused.lastError?.code === OPERATION_ID_REUSED_CODE
+    ? {
+        ...refused,
+        pendingWrite: { ...refused.pendingWrite, id: generateId() },
+        sent: undefined,
+      }
+    : refused;
+
 const isOlderThan = (
   { agedFrom, createdAt }: Pick<QueuedMutation, 'agedFrom' | 'createdAt'>,
   ageMs: number,
@@ -66,16 +82,6 @@ const UNDELIVERED: readonly QueueStatus[] = [
   QueueStatus.PROCESSING,
   QueueStatus.AUTH_ERROR,
 ];
-
-const pendingWriteOf = ({
-  pendingWrite,
-  operationName,
-  mutation,
-  variables,
-}: QueuedMutation): PendingWrite[] =>
-  pendingWrite
-    ? [{ ...pendingWrite, operationName, document: mutation, variables }]
-    : [];
 
 /** The memoized id sets the queue derives; any queue change drops them all. */
 type IdSet = 'pending' | 'unconfirmed' | 'undelivered';
@@ -273,9 +279,10 @@ export class QueueStore {
 
   /**
    * Drops the pending (or re-auth-parked, non-minting) writes to the rows a
-   * delete removes: left queued, each holds the delete behind it. A row the
-   * server never had leaves the delete, which goes once it names none. Returns
-   * whether it settled the enqueue.
+   * delete removes. The delete follows the rest: a create that went out, whose
+   * row the server may hold, and one a later unsent write still needs, such as
+   * a list's with lines queued for it. A row the server never had leaves the
+   * delete, which goes once it names none. Returns whether it settled the enqueue.
    */
   private supersedeByDelete(
     queue: QueuedMutation[],
@@ -287,16 +294,23 @@ export class QueueStore {
     const kept: QueuedMutation[] = [];
     let oldest = Infinity;
     const mintedHere = new Set<string>();
-    for (const m of queue) {
+    // Newest first, as a write is queued after what it needs.
+    const needed = new Set<string>();
+    for (const m of [...queue].reverse()) {
       const { subjectIds, mintedIds } = queuedSubject(m);
+      const mayHaveLanded = mintedIds.length > 0 && heldAsSent(m) !== undefined;
       const superseded =
         m.userId === deletion.userId &&
+        !mayHaveLanded &&
         (m.status === QueueStatus.PENDING ||
           (m.status === QueueStatus.AUTH_ERROR && mintedIds.length === 0)) &&
         subjectIds.length > 0 &&
-        subjectIds.every(id => deletedIds.has(id));
+        subjectIds.every(id => deletedIds.has(id) && !needed.has(id));
       if (!superseded) {
-        kept.push(m);
+        kept.unshift(m);
+        if (UNDELIVERED.includes(m.status)) {
+          dependencyIdsOf(m).forEach(id => needed.add(id));
+        }
         continue;
       }
       oldest = Math.min(oldest, m.agedFrom ?? m.createdAt);
@@ -404,6 +418,13 @@ export class QueueStore {
       ...narrowed,
       ...(mutation && { mutation, operationName: operationNameOf(mutation) }),
     });
+  }
+
+  /** A batch as the entries it parts into, saved at once: a killed app loses no row. */
+  part(mutationId: string, parts: readonly QueuedMutation[]): void {
+    this.saveQueue(
+      this.loadQueue().flatMap(m => (m.id === mutationId ? parts : [m])),
+    );
   }
 
   private patch(
@@ -768,6 +789,11 @@ export class QueueStore {
     return rows;
   }
 
+  /** How many writes a retry or a discard of a refused entry takes along. */
+  getFollowerCount(id: string): number {
+    return this.refusedWith(id).filter(m => m.heldBy === id).length;
+  }
+
   /** A refused entry and the entries following it, oldest first. */
   private refusedWith(id: string): QueuedMutation[] {
     return this.loadQueue()
@@ -784,15 +810,12 @@ export class QueueStore {
    * record. Returns the writes to show again.
    */
   reopen(id: string): PendingWrite[] {
-    const reopened = this.refusedWith(id);
-    const order = new Map(reopened.map((m, index) => [m.id, index]));
     const now = Date.now();
-    this.saveQueue(
-      this.loadQueue().map(m => {
-        const place = order.get(m.id);
-        if (place === undefined) return m;
-        return {
-          ...m,
+    const reopened = new Map(
+      this.refusedWith(id).map((m, place): [string, QueuedMutation] => [
+        m.id,
+        {
+          ...withUsableKey(m),
           status: QueueStatus.PENDING,
           createdAt: now + place,
           updatedAt: now,
@@ -804,10 +827,11 @@ export class QueueStore {
           lastError: undefined,
           processedAt: undefined,
           heldBy: undefined,
-        };
-      }),
+        },
+      ]),
     );
-    return reopened.flatMap(pendingWriteOf);
+    this.saveQueue(this.loadQueue().map(m => reopened.get(m.id) ?? m));
+    return [...reopened.values()].flatMap(pendingWriteOf);
   }
 
   /** Gone with its followers, none of them sent. */

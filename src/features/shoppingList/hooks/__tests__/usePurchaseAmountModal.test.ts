@@ -73,12 +73,13 @@ describe('usePurchaseAmountModal', () => {
     });
     await act(async () => {
       // 3 for 7.50 in all: the API stores 2.50 for one.
-      await sheet.current.confirm(3, 7.5);
+      await sheet.current.confirm(3, 7.5, null);
     });
 
     expect(recordPurchase).toHaveBeenCalledWith('line-1', {
       purchasedQuantity: 3,
       purchasedPrice: 2.5,
+      picked: null,
     });
     expect(sheet.current.visible).toBe(false);
     expect(sheet.current.isLoading).toBe(false);
@@ -91,7 +92,7 @@ describe('usePurchaseAmountModal', () => {
       sheet.current.openForItem('line-1');
     });
     await act(async () => {
-      await sheet.current.confirm(3, 7.5);
+      await sheet.current.confirm(3, 7.5, null);
     });
 
     expect(sheet.current.selectedItem?.id).toBe('line-1');

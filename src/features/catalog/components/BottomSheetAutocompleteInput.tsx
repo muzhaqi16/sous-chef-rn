@@ -7,6 +7,7 @@ import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { FlashList } from '@shopify/flash-list';
+import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { StyleSheet } from 'react-native-unistyles';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
@@ -39,6 +40,11 @@ interface BottomSheetAutocompleteInputProps<T> {
   title: string;
   searchPlaceholder: string;
   minSearchLength?: number;
+  /**
+   * Focusing the field opens the picker on what it lists before a term is
+   * typed. Not for a field that is cleared in place, which it would cover.
+   */
+  opensOnFocus?: boolean;
   snapPoint?: string;
 
   // Data and rendering
@@ -81,6 +87,7 @@ export function BottomSheetAutocompleteInput<T>({
   title,
   searchPlaceholder,
   minSearchLength = 2,
+  opensOnFocus = false,
   // Taller than the ~70% hosts this is usually pushed over, so it reads as a
   // separate stacked surface. It cannot clear every host (several reach 85-95%),
   // hence the prop: override `snapPoint` at those call sites.
@@ -110,13 +117,14 @@ export function BottomSheetAutocompleteInput<T>({
   const { t } = useTranslation('catalog');
   const field = useLabelledField({ label, required, error });
   const [userDismissed, setUserDismissed] = useState(false);
-  const [hasInteracted, setHasInteracted] = useState(false);
+  /** What the field asked its rows for: a list to look through, or a term. */
+  const [asked, setAsked] = useState<'none' | 'focused' | 'typed'>('none');
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const [searchTerm, setSearchTerm] = useState(value || '');
 
   const handleDismiss = () => {
     setUserDismissed(true);
-    setHasInteracted(false);
+    setAsked('none');
     setShowAutocomplete(false);
     onModalClose?.();
   };
@@ -142,9 +150,9 @@ export function BottomSheetAutocompleteInput<T>({
   // already had. Connectivity gates the network leg, inside the search hook.
   const shouldAutoOpen =
     (data.length > 0 || !!footer) &&
-    searchTerm.length >= minSearchLength &&
+    (opensOnFocus || searchTerm.length >= minSearchLength) &&
     !userDismissed &&
-    hasInteracted;
+    asked !== 'none';
   if (shouldAutoOpen && !showAutocomplete) {
     setShowAutocomplete(true);
   }
@@ -159,11 +167,27 @@ export function BottomSheetAutocompleteInput<T>({
 
   // The modal closes only on explicit user action: select, backdrop tap, or return.
 
-  const handleTextChange = (text: string) => {
-    setHasInteracted(true);
+  const startSearch = (by: 'focused' | 'typed') => {
+    setAsked(by);
     setUserDismissed(false);
+  };
+
+  // The search opens empty, as its rows do: the value held is no term typed.
+  const handleFocus = () => {
+    startSearch('focused');
+    setSearchTerm('');
+  };
+
+  const handleTextChange = (text: string) => {
+    startSearch('typed');
     onChangeText(text);
     setSearchTerm(text);
+  };
+
+  /** Left with nothing typed, it wants no rows; a typed term is still to pick. */
+  const handleEndEditing = () => {
+    if (asked === 'focused') setAsked('none');
+    onEndEditing?.();
   };
 
   const handleBottomSheetTextChange = (text: string) => {
@@ -175,7 +199,7 @@ export function BottomSheetAutocompleteInput<T>({
   // Every exit closes the picker the same way; only what happens BEFORE differs.
   const dismissPicker = () => {
     setUserDismissed(true);
-    setHasInteracted(false);
+    setAsked('none');
     setShowAutocomplete(false);
     onModalClose?.();
   };
@@ -282,7 +306,8 @@ export function BottomSheetAutocompleteInput<T>({
         style={[styles.fieldInput, error && styles.fieldInputError]}
         value={value}
         onChangeText={handleTextChange}
-        onEndEditing={onEndEditing}
+        onFocus={opensOnFocus ? handleFocus : undefined}
+        onEndEditing={handleEndEditing}
         placeholder={placeholder}
         testID={testID}
         autoCapitalize={autoCapitalize}
@@ -325,6 +350,7 @@ export function BottomSheetAutocompleteInput<T>({
           <FlashList
             renderScrollComponent={BottomSheetScrollable}
             data={data}
+            maintainVisibleContentPosition={MVCP_DISABLED}
             keyExtractor={keyExtractor}
             getItemType={getItemType}
             renderItem={renderAutocompleteItem}

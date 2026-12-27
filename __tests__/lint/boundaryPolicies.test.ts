@@ -168,8 +168,7 @@ const CASES: Case[] = [
   },
   {
     label: "gorhom's text input in a sheet",
-    filePath:
-      'src/features/recipes/components/modals/IngredientMatchingSheet.tsx',
+    filePath: 'src/features/recipes/ui/CookMealSheet.tsx',
     code: `import { BottomSheetTextInput as x } from '@gorhom/bottom-sheet';\n${VALUE_USE}`,
     blocked: true,
   },
@@ -181,8 +180,7 @@ const CASES: Case[] = [
   },
   {
     label: 'a sheet rendering the wrapped modal itself',
-    filePath:
-      'src/features/recipes/components/modals/IngredientMatchingSheet.tsx',
+    filePath: 'src/features/recipes/ui/CookMealSheet.tsx',
     code: `import { useStandardBottomSheet as x } from '#hooks/ui/useStandardBottomSheet';\n${VALUE_USE}`,
     blocked: true,
   },
@@ -200,8 +198,7 @@ const CASES: Case[] = [
   },
   {
     label: 'the raw keyboard scroller in a sheet',
-    filePath:
-      'src/features/recipes/components/modals/IngredientMatchingSheet.tsx',
+    filePath: 'src/features/recipes/ui/CookMealSheet.tsx',
     code: `import { x } from '#components/atoms/BottomSheetKeyboardAwareScrollView';\n${VALUE_USE}`,
     blocked: true,
   },

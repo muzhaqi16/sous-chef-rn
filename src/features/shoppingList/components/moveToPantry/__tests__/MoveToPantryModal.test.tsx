@@ -29,6 +29,7 @@ import { UnitType } from '#graphql/generated/schemaTypes';
 import { PIECE_REF } from '#entities/unit/domain/unit';
 import { translateIn } from '#i18n';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
+import { SearchStoresDocument } from '#operations/store/store.generated';
 import { useStore } from '#store';
 import { localizeNumericHint } from '#utils/formatters/number';
 
@@ -100,7 +101,27 @@ const defaultProps = {
   selectedPantryId: 'p1',
   onClose: jest.fn(),
   onConfirm: jest.fn().mockResolvedValue(true),
+  // Nobody may correct a store, and prices are off.
+  storeCorrection: {
+    homeId: null,
+    canCorrect: () => false,
+    showsStore: () => false,
+  },
 };
+
+const ALDI = { id: 'store-1', name: 'ALDI' };
+const GIANT_EAGLE = { id: 'store-2', name: 'Giant Eagle' };
+
+/** Someone who may correct where the line was bought, with prices on. */
+const mayCorrect = {
+  homeId: null,
+  canCorrect: () => true,
+  showsStore: () => true,
+};
+
+/** The milk, bought: at `store`, or with none recorded. */
+const boughtAt = (store?: typeof ALDI) =>
+  milk({ bought: true, purchase: { quantity: 2, at: store } });
 
 /** The sheet open on `line`, on a device holding it on list-1. */
 const renderSheet = (
@@ -319,18 +340,85 @@ describe('MoveToPantryModal', () => {
     });
   });
 
-  it('asks whether the line leaves the list right after the amount', () => {
-    renderSheet();
+  it('asks whether the line leaves the list right after the amount, then where it was bought', () => {
+    renderSheet({ storeCorrection: mayCorrect }, boughtAt(ALDI));
 
     const tree = JSON.stringify(screen.toJSON());
     const at = [
       t('labels.quantity'),
       t('moveToPantry.removeFromShopping'),
+      t('shoppingListScreens.boughtAt', { store: ALDI.name }),
       t('moveToPantry.packageSizeHint'),
       t('moveToPantry.storageType'),
     ].map(label => tree.indexOf(`"${label}`));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  describe('the store it was bought at', () => {
+    const storeLine = () =>
+      screen.queryByTestId(shoppingListTestIDs.moveToPantryStore);
+
+    it('is named with no way to change it for someone who may not', () => {
+      renderSheet(
+        { storeCorrection: { ...mayCorrect, canCorrect: () => false } },
+        boughtAt(ALDI),
+      );
+
+      expect(
+        screen.getByText(
+          t('shoppingListScreens.boughtAt', { store: ALDI.name }),
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /ALDI/ })).toBeNull();
+    });
+
+    it('is corrected as the move is confirmed', async () => {
+      server.answers(SearchStoresDocument, {
+        storesConnection: { edges: [{ node: GIANT_EAGLE }], totalCount: 1 },
+      });
+      const onConfirm = jest.fn().mockResolvedValue(true);
+      renderSheet({ onConfirm, storeCorrection: mayCorrect }, boughtAt(ALDI));
+
+      fireEvent.press(
+        screen.getByTestId(shoppingListTestIDs.moveToPantryStore),
+      );
+      fireEvent.changeText(
+        screen.getByTestId(shoppingListTestIDs.moveToPantryStoreField),
+        'Gia',
+      );
+      await server.answered(SearchStoresDocument);
+      fireEvent.press(screen.getByText(GIANT_EAGLE.name));
+
+      expect(
+        screen.getByText(
+          t('shoppingListScreens.boughtAt', { store: GIANT_EAGLE.name }),
+        ),
+      ).toBeTruthy();
+      expect(onConfirm).not.toHaveBeenCalled();
+
+      await confirm();
+      expect(onConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ correctedStore: GIANT_EAGLE }),
+      );
+    });
+
+    it.each([
+      ['offered', mayCorrect, true],
+      ['left out', defaultProps.storeCorrection, false],
+    ])(
+      'is never waited for: %s, a line with none moves with none',
+      async (_, storeCorrection, offered) => {
+        const onConfirm = jest.fn().mockResolvedValue(true);
+        renderSheet({ onConfirm, storeCorrection }, boughtAt());
+        expect(storeLine() !== null).toBe(offered);
+
+        await confirm();
+
+        expect(onConfirm).toHaveBeenCalledTimes(1);
+        expect(onConfirm.mock.calls[0][0]).not.toHaveProperty('correctedStore');
+      },
+    );
   });
 
   it('shows quantity as 1 when no quantity is set', () => {

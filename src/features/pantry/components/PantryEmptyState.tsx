@@ -17,6 +17,7 @@ export function PantryEmptyState({
   locationFilter,
   tabs,
   onAddItem,
+  addDisabledReason,
   noHomeSelected,
   noHomes,
   noPantries,
@@ -128,6 +129,7 @@ export function PantryEmptyState({
             ? {
                 label: t('labels.addItem'),
                 onPress: onAddItem,
+                disabledReason: addDisabledReason,
               }
             : undefined
         }
@@ -158,7 +160,11 @@ export function PantryEmptyState({
       style={styles.emptyState}
       action={
         onAddItem
-          ? { label: t('labels.addItems'), onPress: onAddItem }
+          ? {
+              label: t('labels.addItems'),
+              onPress: onAddItem,
+              disabledReason: addDisabledReason,
+            }
           : undefined
       }
     />

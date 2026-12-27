@@ -32,7 +32,7 @@ import type {
 import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { toShownNutrition } from '#domain/nutrition';
-import { useIsApiUnavailable, useSelectedHomeId } from '#store/useAppStore';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import {
   type CategoryIndex,
   useCategoryIndex,
@@ -44,6 +44,7 @@ import {
   useUnitIndex,
 } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { useScanHomeId } from './useScanHomeId';
 
 // `format` is the scanner's normalized barcode format; an empty or unknown one
 // (a deep link's) falls through to `undefined` and the API auto-detects.
@@ -171,14 +172,14 @@ interface LabelledError {
 
 /**
  * `pantryId` is where an add from the result lands, so the lookup can report the
- * unit that pantry would count the item in. `pricesListId` is the list store
- * mode shops with prices shown, whose store the comparison is read for.
+ * unit that pantry would count the item in. `list` is the one the scan is for,
+ * `withPrices` where store mode shops it with prices shown.
  */
 export const useSearchResults = (
   barcode: string,
   format?: string,
   pantryId?: string,
-  pricesListId?: string,
+  list?: { id: string; withPrices: boolean },
 ) => {
   const { t } = useTranslation('barcode');
   const upcFormat = mapVisionCameraFormatToUpcFormat(format);
@@ -191,16 +192,17 @@ export const useSearchResults = (
   const [addNewItem, { loading: addingItem }] = useMutation(CreateItemDocument);
   // The household's dietary alerts ride the lookup when there is a household,
   // and in store mode its prices and the list's store they are compared at.
-  const homeId = useSelectedHomeId();
+  const homeId = useScanHomeId(list?.id);
+  const withPrices = !!list?.withPrices;
   const homeVariables = homeId
     ? {
         homeId,
         withHome: true,
-        withPrices: !!pricesListId,
+        withPrices,
       }
     : {};
   // A store's shelf price is no household's, so it rides with or without one.
-  const withShelfPrices = useFeatureFlag('storeShelfPrices') && !!pricesListId;
+  const withShelfPrices = useFeatureFlag('storeShelfPrices') && withPrices;
 
   const {
     data: upcData,

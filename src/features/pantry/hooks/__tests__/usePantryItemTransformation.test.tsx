@@ -172,6 +172,10 @@ describe('formatAmountLeft', () => {
     ['2 bags', reading(2, 'bags')],
     ['1 doz', reading(1, 'doz')],
     ['9 cans', reading(9, 'cans')],
+    // Of a pack of ten: a tablespoon used, two cans used by volume, all but a drop.
+    ['9 3/4 cans', reading(9.933_333_192, 'cans')],
+    ['8 cans', reading(7.999_997_873, 'cans')],
+    ['1/8 can', reading(0.004, 'can')],
     ['1 lb', reading(1, 'lb', UnitType.Weight)],
     ['1/2 box', reading(0.5, 'box')],
     ['2 1/4 boxes', reading(2.25, 'box')],

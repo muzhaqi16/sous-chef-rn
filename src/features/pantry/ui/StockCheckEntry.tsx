@@ -3,28 +3,29 @@ import { useTranslation } from '#i18n';
 import { ItemCard } from '#components/organisms/ItemCard';
 import { Icon } from '#components/atoms/Icon';
 import { RowGroup } from '#components/atoms/RowGroup';
-import { pantryTestIDs } from '../testIDs';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 
 /**
  * The way into a stock check: a row card like any entry that opens something
  * (Today's "Nothing planned"), in the list's own colours, with a settings
- * row's disclosure chevron so it reads as an entry, not a pantry item. It
- * heads the list it is about and scrolls away with it, and swipes to Not now
- * like a row's own actions; `useStockCheckEntry` holds the count, the sheet
- * it opens and what Not now puts away.
+ * row's disclosure chevron so it reads as an entry, not an item. It heads the
+ * list it is about and scrolls away with it, and swipes to Not now like a
+ * row's own actions. Whoever draws it holds the sheet it opens.
  */
 export const StockCheckEntry: React.FC<{
   count: number;
+  /** What the check is for, where that is not the stock itself. */
+  subtitle?: string;
   onPress: () => void;
   onNotNow: () => void;
-}> = ({ count, onPress, onNotNow }) => {
+}> = ({ count, subtitle, onPress, onNotNow }) => {
   const { t } = useTranslation('pantry');
   return (
     <RowGroup>
       <ItemCard
         id="stock-check"
         title={t('pantryScreen.stockCheckEntry', { count })}
-        subtitle={t('pantryScreen.stockCheckTitle')}
+        subtitle={subtitle ?? t('pantryScreen.stockCheckTitle')}
         onPress={onPress}
         rightElement={
           <Icon name="chevron-forward" size="sm" tone="textSecondary" />

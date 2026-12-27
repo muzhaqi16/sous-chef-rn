@@ -84,13 +84,14 @@ export interface ShoppingListLineSeed {
   packageSize?: { weight: number; unit: string };
   /**
    * What was bought, when it was ticked: how many, the price of one, who
-   * bought it and on which day.
+   * bought it, on which day and at which store.
    */
   purchase?: {
     quantity?: number;
     price?: Money;
     by?: LinePersonSeed;
     on?: string;
+    at?: { id: string; name: string };
   };
   /** The moment it went into a pantry; a stocked line was bought. */
   stockedAt?: string;
@@ -390,6 +391,7 @@ const lineRow = ({
       unitPrice: purchase?.price ? priceRow(purchase.price, lineUnit) : null,
       purchasedBy: purchase?.by ? personRow(purchase.by) : null,
       purchasedAt: purchase?.on ?? null,
+      store: purchase?.at ? { __typename: 'Store', ...purchase.at } : null,
     },
     image: photo
       ? {

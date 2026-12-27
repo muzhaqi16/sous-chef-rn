@@ -91,7 +91,12 @@ export const SearchResultsScreen: React.FC<
       format,
       pantryId,
       // Store mode's prices ride the lookup only where they show.
-      source === 'storeMode' && showPrices ? shoppingListId : undefined,
+      shoppingListId
+        ? {
+            id: shoppingListId,
+            withPrices: source === 'storeMode' && showPrices,
+          }
+        : undefined,
     );
 
   // Pop SearchResults and return to the scanner beneath it.

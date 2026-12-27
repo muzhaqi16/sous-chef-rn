@@ -48,6 +48,7 @@
     "failedToReactivate": "No se pudo reactivar la lista",
     "failedToArchive": "No se pudo archivar la lista",
     "failedToClear": "No se pudieron borrar los artículos",
+    "failedToTakeOffChecked": "No se pudieron quitar de la lista los alimentos revisados",
     "failedToSetDefault": "No se pudo establecer la lista predeterminada",
     "recurringSection": "Recurrente",
     "recurringPatternLabel": "Se repite",
@@ -182,6 +183,9 @@
     "priorityHigh": "Alta",
     "store": "Tienda preferida",
     "storePlaceholder": "ej., Costco",
+    "boughtAt": "Comprado en {{store}}",
+    "addBoughtAt": "Añade dónde lo compraste",
+    "storeNotCorrected": "No se guardó esa tienda. Un artículo de un ticket o que ya está en la despensa conserva la suya.",
     "packageSizeCleared": "Este artículo ya estaba en la lista con otro tamaño de paquete, así que la línea ya no guarda ninguno.",
     "aisles": {
       "all": "Todos los pasillos",
@@ -218,6 +222,7 @@
       "estimate": "≈ {{price}} por comprar",
       "estimatePartial_one": "≈ {{price}} por {{priced}} de {{count}} artículo por comprar",
       "estimatePartial_other": "≈ {{price}} por {{priced}} de {{count}} artículos por comprar",
+      "pricesOf": "precios de {{store}}",
       "cart": "En el carrito",
       "allDone": "Todo está en el carrito",
       "allDoneHint": "Pulsa {{done}} cuando hayas pagado.",
@@ -249,11 +254,13 @@
     "lastSeen": "Visto por última vez el {{date}}",
     "atListStore": "{{price}} en la tienda de tu lista",
     "cheaperBy": "{{amount}} más barato",
-    "dearerBy": "{{amount}} más caro"
+    "dearerBy": "{{amount}} más caro",
+    "shopHere": "Comprar aquí"
   },
   "purchaseHistory": {
     "quantityLabel": "Cantidad:",
     "priceLabel": "Precio:",
+    "storeLabel": "Tienda:",
     "purchasedBy": "Comprado por:",
     "totalPurchases": "Total de compras:",
     "emptyTitle": "Sin historial de compras",
@@ -311,6 +318,7 @@
     "emptyTitle": "Sin artículos en esta lista",
     "emptyDescription": "Añade algunos artículos para empezar",
     "noAddPermission": "No tienes permiso para añadir artículos a esta lista",
+    "noEditPermission": "No tienes permiso para editar los artículos de esta lista",
     "shareOfferTitle": "¿Compras con alguien?",
     "shareOfferBody": "Comparte esta lista para añadir y marcar artículos en equipo."
   },
@@ -414,6 +422,9 @@
     "noItemsMoved": "No se pudo mover ningún artículo a la despensa",
     "noPantryTitle": "No hay despensa disponible",
     "noPantryBody": "Primero crea una despensa en tu hogar.",
+    "fromStore": "{{items}} de {{store}}",
+    "fromNoStore": "{{items}} sin tienda",
+    "changeStoreOfAll": "Cambiar la tienda de todos estos",
     "queued": "En cola: los artículos se moverán a tu despensa cuando vuelvas a estar en línea",
     "alreadyThereSuffix_one": " ({{count}} ya estaba)",
     "alreadyThereSuffix_other": " ({{count}} ya estaban)",

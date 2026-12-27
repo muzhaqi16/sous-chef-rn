@@ -16,6 +16,7 @@ import type { Aisle } from '#entities/shoppingList/domain/aisle';
 import type {
   BoughtProduct,
   PurchaseAmounts,
+  PurchaseStore,
 } from '#entities/shoppingList/domain/purchase';
 import {
   SHOPPING_LIST_ITEM_TABLE,
@@ -40,17 +41,26 @@ import {
   type PurchaseTrackingInput,
   type UpdateShoppingListInput,
 } from '#graphql/generated/schemaTypes';
+import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
+import {
+  continueTrip,
+  useTripsLoaded,
+} from '#features/shoppingList/store/tripStore';
+import { Telemetry } from '#services/telemetry';
+import { useUser } from '#store/useAppStore';
 import { useTranslation } from '#i18n';
 import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import { heldReplica } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
 import { chunked } from '#utils/chunked';
 import { parseFractionalInput } from '#utils/fractionUtils';
+import { presentFailure } from '#utils/errors/presentFailure';
 import { startSpan } from '#utils/measureMarks';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import {
   bulkRemoveItemsFromShoppingListWrite,
+  correctPurchasedItemsStoreWrite,
   removeItemFromShoppingListWrite,
   updateShoppingListItemWrite,
   updateShoppingListWrite,
@@ -60,6 +70,7 @@ import { figureIn, unitIndexIn } from '#entities/unit/unitData';
 import { refusedAsUnconvertible } from '#apollo/utils/unnamedUnit';
 import { editedLineFields, localUnitPrice } from './editedLineFields';
 import { restatedFigures } from './lineFigures';
+import { shoppedStoreNow } from './shoppedStore';
 import {
   currencyAmountInputOf,
   unitPriceInputOf,
@@ -144,14 +155,23 @@ const inLineUnit = (
     ? { ...update, inputs: { ...update.inputs, inLineUnit: true } }
     : update;
 
+type PurchaseInputs = NonNullable<UpdateRowInputs['purchase']>;
+
+/** A purchase's store as the line's row holds it. */
+const storeRow = ({
+  id,
+  name,
+}: PurchaseStore): NonNullable<PurchaseInputs['store']> => ({
+  __typename: 'Store',
+  id,
+  name,
+});
+
 /** What a purchase states it took and paid, as the line's row holds it. */
 function paidOf({
   purchasedQuantity,
   unitPrice,
-}: PurchaseTrackingInput): Pick<
-  NonNullable<UpdateRowInputs['purchase']>,
-  'paid'
-> {
+}: PurchaseTrackingInput): Pick<PurchaseInputs, 'paid'> {
   const bought =
     purchasedQuantity && flexibleQuantityValue(purchasedQuantity.value);
   if (!bought && !unitPrice) return {};
@@ -168,14 +188,25 @@ function paidOf({
 const tracked = (
   line: ShoppingListItemRow,
   purchaseTracking: PurchaseTrackingInput & { isPurchased: boolean },
+  {
+    store = null,
+    by,
+  }: { store?: PurchaseStore | null; by?: PurchaseInputs['by'] } = {},
 ): LineUpdate => ({
-  input: { purchaseTracking },
+  input: {
+    purchaseTracking: {
+      ...purchaseTracking,
+      ...(store && { storeId: store.id }),
+    },
+  },
   inputs: {
     purchase: {
       listId: line.listId,
       isPurchased: purchaseTracking.isPurchased,
       now: new Date().toISOString(),
       ...paidOf(purchaseTracking),
+      ...(store && { store: storeRow(store) }),
+      by,
     },
   },
 });
@@ -191,28 +222,70 @@ export function usePurchaseListLine() {
   // The server does not hold an update carrying only `purchaseTracking` to its
   // `version`, so a tick replays over a reorder.
   const send = useLineUpdate({ fallback: t('errors.updateItemFailed') });
+  const pricesOn = useBudgetAndPricesEnabled();
+  const user = useUser();
+  const userId = user?.id ?? null;
+  useTripsLoaded();
+
+  /**
+   * `line` bought at the store shopped now, which the tick always states: sent
+   * later, it stands whatever the list's store has become.
+   */
+  const boughtNow = (
+    line: ShoppingListItemRow,
+    purchase: Omit<PurchaseTrackingInput, 'isPurchased' | 'storeId'> = {},
+    picked?: PurchaseStore | null,
+  ): LineUpdate => {
+    const { listId } = line;
+    const { store, source } = shoppedStoreNow(
+      listId,
+      { userId, pricesOn },
+      picked,
+    );
+    continueTrip(listId);
+    if (!line.isPurchased) {
+      Telemetry.trackEvent('item_purchased', { store_source: source });
+    }
+    return tracked(
+      line,
+      { ...purchase, isPurchased: true },
+      {
+        store,
+        by: user && {
+          __typename: 'User',
+          id: user.id,
+          displayName: user.displayName ?? null,
+          profile: null,
+        },
+      },
+    );
+  };
 
   return {
     /** The flag alone: the server refuses amounts beside an un-tick. */
     toggleBought: (lineId: string) =>
       send(lineId, line => {
-        const isPurchased = !line.isPurchased;
-        startSpan(`${isPurchased ? 'bought' : 'toBuy'}:${lineId}`);
-        return tracked(line, { isPurchased });
+        startSpan(`${line.isPurchased ? 'toBuy' : 'bought'}:${lineId}`);
+        return line.isPurchased
+          ? tracked(line, { isPurchased: false })
+          : boughtNow(line);
       }),
     /** Puts a line in the cart and never takes it out, however often it is sent. */
     markBought: (lineId: string, product?: BoughtProduct) =>
       send(lineId, line => {
         startSpan(`bought:${lineId}`);
-        return tracked(line, {
-          isPurchased: true,
-          ...(product && { purchasedItem: purchasedItem(product) }),
-        });
+        return boughtNow(
+          line,
+          product && { purchasedItem: purchasedItem(product) },
+        );
       }),
-    /** Puts a line in the cart with what was bought, priced in the list's currency. */
+    /**
+     * Puts a line in the cart with what was bought, priced in the list's
+     * currency, at the store `picked` for it alone, else the one shopped.
+     */
     recordPurchase: (
       lineId: string,
-      { purchasedQuantity, purchasedPrice }: PurchaseAmounts,
+      { purchasedQuantity, purchasedPrice, picked }: PurchaseAmounts,
       product?: BoughtProduct,
     ) =>
       send(lineId, line => {
@@ -220,23 +293,26 @@ export function usePurchaseListLine() {
         const unit = lineUnitOf(line);
         return inLineUnit(
           line,
-          tracked(line, {
-            isPurchased: true,
-            purchasedQuantity: { value: purchasedQuantity, unit },
-            ...(purchasedPrice !== null && {
-              unitPrice: unitPriceInputOf(
-                {
-                  amount: purchasedPrice,
-                  currencyCode: resolveCurrency(
-                    heldRow(SHOPPING_LIST_TABLE, line.listId)?.currencyCode,
-                    preferred,
-                  ),
-                },
-                unit,
-              ),
-            }),
-            ...(product && { purchasedItem: purchasedItem(product) }),
-          }),
+          boughtNow(
+            line,
+            {
+              purchasedQuantity: { value: purchasedQuantity, unit },
+              ...(purchasedPrice !== null && {
+                unitPrice: unitPriceInputOf(
+                  {
+                    amount: purchasedPrice,
+                    currencyCode: resolveCurrency(
+                      heldRow(SHOPPING_LIST_TABLE, line.listId)?.currencyCode,
+                      preferred,
+                    ),
+                  },
+                  unit,
+                ),
+              }),
+              ...(product && { purchasedItem: purchasedItem(product) }),
+            },
+            picked,
+          ),
         );
       }),
   };
@@ -366,22 +442,71 @@ export function useEditLineFields() {
     );
 }
 
-/** The API's cap on the lines one removal names: more go in several. */
-const LINES_PER_REMOVAL = 200;
+/**
+ * Rewriting the note the app itself put on a line. Nobody asked for it, so a
+ * refusal puts the old one back and says nothing.
+ */
+export function useRewriteLineNote() {
+  const { t } = useTranslation('shoppingList');
+  const send = useLineUpdate({
+    fallback: t('errors.updateItemFailed'),
+    present: 'none',
+  });
+  return (lineId: string, notes: string) =>
+    send(lineId, () => ({ input: { notes }, inputs: { fields: { notes } } }));
+}
+
+/** The API's cap on the lines one write names: more go in several. */
+const LINES_PER_WRITE = 200;
+
+/**
+ * Correcting where bought lines were bought. Each shows its store at once; one
+ * the server refuses goes back to its own, and the person is told. Resolves
+ * whether every line's change stands.
+ */
+export function useCorrectPurchaseStore() {
+  const { t } = useTranslation('shoppingList');
+  const body = t('shoppingListScreens.storeNotCorrected');
+  const correct = useLocalWrite(correctPurchasedItemsStoreWrite, {
+    fallback: body,
+    // The code's own copy asks to check what was typed, and nothing was.
+    copy: { VALIDATION_FAILED: { title: t('labels.error'), body } },
+  });
+
+  return async (
+    listId: string,
+    lineIds: readonly string[],
+    store: PurchaseStore,
+  ): Promise<boolean> => {
+    for (const ids of chunked(lineIds, LINES_PER_WRITE)) {
+      const { status, refusedElement } = await correct.send(
+        { input: { shoppingListId: listId, ids, storeId: store.id } },
+        { store: storeRow(store) },
+      );
+      if (refusedElement) presentFailure(refusedElement);
+      if (!stands(status) || refusedElement) return false;
+    }
+    Telemetry.trackEvent('purchase_store_corrected', {
+      item_count: lineIds.length,
+    });
+    return true;
+  };
+}
 
 /**
  * Taking lines off a list. They leave it at once; a refusal puts them back and
  * says why. Unlocked: the server ignores a line already gone, so a replay is
- * safe. Each resolves whether the removal stands.
+ * safe. Each resolves whether the removal stands. `refused` says what several
+ * lines were taken off for; absent, the list was being cleared.
  */
-export function useRemoveListLines() {
+export function useRemoveListLines({ refused }: { refused?: string } = {}) {
   const { t } = useTranslation('shoppingList');
   const removeOne = useLocalWrite(removeItemFromShoppingListWrite, {
     fallback: t('errors.deleteItemFailed'),
     removal: true,
   });
   const removeMany = useLocalWrite(bulkRemoveItemsFromShoppingListWrite, {
-    fallback: t('shoppingListScreens.failedToClear'),
+    fallback: refused ?? t('shoppingListScreens.failedToClear'),
   });
 
   return {
@@ -391,7 +516,7 @@ export function useRemoveListLines() {
       ),
     /** The lines named, never a filter: a replay removes none added since. */
     removeLines: async (listId: string, lineIds: readonly string[]) => {
-      for (const ids of chunked(lineIds, LINES_PER_REMOVAL)) {
+      for (const ids of chunked(lineIds, LINES_PER_WRITE)) {
         const { status } = await removeMany.send(
           { input: { shoppingListId: listId, ids } },
           { listId },

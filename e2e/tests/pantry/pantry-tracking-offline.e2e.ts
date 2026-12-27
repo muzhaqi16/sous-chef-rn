@@ -18,6 +18,7 @@ import { launchAppWithFabricWorkaround } from '../../init';
 import { generateItemName } from '../../helpers/data';
 import {
   returnFromField,
+  waitForButtonReady,
   waitForModalClosed,
   waitForModalReady,
 } from '../../helpers/waitFor';
@@ -242,14 +243,17 @@ describe('Pantry tracking when delivery goes wrong', () => {
     const servings = element(by.id(recipesTestIDs.cookServings));
     await servings.replaceText('4');
     await returnFromField(servings, element(by.id(recipesTestIDs.cookConfirm)));
-    await element(by.id(recipesTestIDs.cookConfirm)).tap();
-    await waitForModalReady(recipesTestIDs.cookReviewConfirm, WAIT);
+    await waitForButtonReady(
+      recipesTestIDs.cookConfirm,
+      t('cookSheet.cooked'),
+      WAIT,
+    );
 
     // The API records the cook; the network goes before its answer.
     const lost = proxy.loseNextAnswer(COOK);
-    await element(by.id(recipesTestIDs.cookReviewConfirm)).tap();
+    await element(by.id(recipesTestIDs.cookConfirm)).tap();
     await lost;
-    await waitForModalClosed(recipesTestIDs.cookReviewConfirm, WAIT);
+    await waitForModalClosed(recipesTestIDs.cookConfirm, WAIT);
 
     // A cold start with no network reads what the device holds: 4 servings of
     // a 2-serving recipe draw twice its 2 eggs and 8 fl oz.

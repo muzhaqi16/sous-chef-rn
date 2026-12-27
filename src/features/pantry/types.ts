@@ -90,8 +90,13 @@ export interface UsageRecord {
   usageUnit?: UnitLabelSource | null;
   /** On a purchase, what was paid, in its own currency; null when unknown. */
   totalCost?: Money | null;
-  /** A recount stated in a unit, read in both systems; null on every other row. */
+  /**
+   * The amount as stated, read in both systems, where the stack moved by
+   * another: a recount's, or a recipe's drawn on an estimate.
+   */
   statedAmount?: MeasureShape | null;
+  /** The use is an estimate the person confirmed for `statedAmount`. */
+  isEstimated?: boolean;
 }
 
 /** The units a recount was typed in, where not the stack's own. */

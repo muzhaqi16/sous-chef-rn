@@ -20,7 +20,9 @@ import { useShoppingListManagement } from '../hooks/useShoppingListManagement';
 import { useShoppingListTransformMulti } from './useShoppingListTransform';
 import { useShoppingListPermissions } from '../hooks/useShoppingListPermissions';
 import { useShoppingListActions } from '../hooks/useShoppingListActions';
+import { useShoppedStore } from '../hooks/useShoppedStore';
 import { useEditList } from '../offline/listWrites';
+import { startTrip } from '../store/tripStore';
 import { useAisleView } from './useAisleView';
 
 /** An aisle, every aisle, or what is already in the cart. */
@@ -32,16 +34,19 @@ export interface StoreModeEstimate {
   /** How many of the lines left carry a price. */
   priced: number;
   lines: number;
+  /** Whose prices they are, while the trip is at another store. */
+  pricedAt: string | null;
 }
 
 /** Store mode's line of what is left to buy, from the list's cost to go. */
 function estimateOf(
   cost: ListCostToGo | null,
   format: FormatCurrency,
+  pricedAt: string | null,
 ): StoreModeEstimate | null {
   const price = cost && formatCostToGo(cost, format);
   return cost && price
-    ? { price, priced: cost.pricedLines, lines: cost.lines }
+    ? { price, priced: cost.pricedLines, lines: cost.lines, pricedAt }
     : null;
 }
 
@@ -82,11 +87,13 @@ export function useStoreMode(listId: string) {
   } = useShoppingListManagement(listId);
 
   const costToGo = useListCostToGo(listId);
+  const { store: shopped, homeId } = useShoppedStore(listId);
+  const listStore = shoppingList?.targetStore ?? null;
   const { unpurchasedItems: lines, purchasedItems: cart } =
     useShoppingListTransformMulti({ rawUnpurchasedItems, rawPurchasedItems });
   const { aisleEntries, routeNote } = useAisleView(
     listId,
-    shoppingList?.targetStore?.id ?? null,
+    shopped?.id ?? null,
     lines,
   );
   const aisles = aisleEntries.filter(isAisleHeader);
@@ -112,7 +119,10 @@ export function useStoreMode(listId: string) {
   const { t } = useTranslation('shoppingList');
   const money = useFormatCurrency();
   const { pickStore } = useEditList();
+  /** Moves the trip there; a list kept for no store yet is kept for it too. */
   const chooseStore = async (store: { id: string; name: string }) => {
+    startTrip(listId, store);
+    if (listStore || !permissions.canEditList) return;
     if (!(await pickStore(listId, store))) {
       toastService.error(t('errors.saveSettingsFailed'));
     }
@@ -121,8 +131,9 @@ export function useStoreMode(listId: string) {
   return {
     state: {
       listName: shoppingList?.name ?? null,
-      storeName: shoppingList?.targetStore?.name ?? null,
-      canChooseStore: permissions.canEditList,
+      storeName: shopped?.name ?? null,
+      homeId,
+      canChooseStore: permissions.canMarkPurchased,
       tab,
       rows: rowsFor(tab, aisleEntries, cart),
       hasMore: tab === 'cart' ? hasMorePurchased : hasMoreUnpurchased,
@@ -132,7 +143,12 @@ export function useStoreMode(listId: string) {
       lineCount: lines.length,
       cartCount: totalCountPurchased,
       totalCount: totalCountUnpurchased + totalCountPurchased,
-      estimate: estimateOf(costToGo, money),
+      // The lines are priced for the list's store, wherever the trip is.
+      estimate: estimateOf(
+        costToGo,
+        money,
+        listStore && listStore.id !== shopped?.id ? listStore.name : null,
+      ),
       routeNote,
       permissions,
       /** Every loaded line, for the sheets the rows open. */

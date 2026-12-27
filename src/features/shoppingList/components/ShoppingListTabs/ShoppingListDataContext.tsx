@@ -31,6 +31,8 @@ export interface ShoppingListTabData {
   onViewPurchased?: () => void;
   // Scrollable header content — rendered above the list as ListHeaderComponent
   listHeaderComponent?: React.ReactElement | null;
+  /** The list's last row, after its items. */
+  listFooterComponent?: React.ReactElement | null;
 }
 
 interface ShoppingListDataState {

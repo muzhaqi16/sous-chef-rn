@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import {
@@ -367,42 +367,58 @@ it('is offline, never an empty check, when the device holds no answer', async ()
 });
 
 // A reminder can name stacks in two pantries of a home: a check belongs to
-// one pantry, so each pantry's answers go as a check of their own.
+// one pantry, so each pantry's answers go as a check of their own. The pantry's
+// own check is asked for again, without what was answered.
 it('answers named stacks in two pantries as one check each', async () => {
   const peas = aPantryItem({ id: 'peas', name: 'Peas', version: 5 });
-  const server = new EdgeServer()
+  const server = naming(milk, eggs)
     .answers(StockCheckOfStacksDocument, {
       pantryItemsByIds: named(milk, peas),
     })
-    .answers(RecordPantryStockCheckDocument, { recordPantryStockCheck: null });
+    .answers(
+      RecordPantryStockCheckDocument,
+      recorded([{ id: 'milk' }, { id: 'peas' }]),
+    );
   const { result } = renderHookOnDevice(
-    () => useStockCheckOf(['milk', 'peas']),
+    () => ({ check: useStockCheckOf(['milk', 'peas']), own: useStockCheck() }),
     {
       seed: [
         anAccount(),
         aHome({ id: 'h1', pantries: ['P1', 'P2'] }),
-        aPantry({ id: 'P1', name: PANTRY_NAMES.P1, items: [milk] }),
+        aPantry({
+          id: 'P1',
+          name: PANTRY_NAMES.P1,
+          selected: true,
+          items: [milk, eggs],
+        }),
         aPantry({ id: 'P2', name: PANTRY_NAMES.P2, items: [peas] }),
       ],
       link: server.link,
     },
   );
   await server.answered(StockCheckOfStacksDocument);
-  const [milkRow, peasRow] = result.current.rows;
+  await server.answered(StockToConfirmDocument);
+  const ownIds = () => result.current.own.rows.map(({ id }) => id);
+  expect(ownIds()).toEqual(['milk', 'eggs']);
+  const [milkRow, peasRow] = result.current.check.rows;
   if (!milkRow || !peasRow) throw new Error('the reminder names both stacks');
+  server.answers(StockToConfirmDocument, {
+    pantry: { id: 'P1', version: 1, stockToConfirm: named(eggs) },
+  });
 
-  await answer(result.current, [
-    { row: milkRow, choice: { answer: 'USED_UP' } },
-    { row: peasRow, choice: { answer: 'STILL_HAVE' } },
+  await answer(result.current.check, [
+    { row: milkRow, choice: { answer: 'STILL_HAVE' } },
+    { row: peasRow, choice: { answer: 'USED_UP' } },
   ]);
 
   expect(sentChecks(server)).toMatchObject([
-    { pantryId: 'P1', entries: [{ pantryItemId: 'milk', answer: 'USED_UP' }] },
     {
-      pantryId: 'P2',
-      entries: [{ pantryItemId: 'peas', answer: 'STILL_HAVE' }],
+      pantryId: 'P1',
+      entries: [{ pantryItemId: 'milk', answer: 'STILL_HAVE' }],
     },
+    { pantryId: 'P2', entries: [{ pantryItemId: 'peas', answer: 'USED_UP' }] },
   ]);
+  await waitFor(() => expect(ownIds()).toEqual(['eggs']));
 });
 
 // Still good: a stack whose date has come is vouched for, and its date moves

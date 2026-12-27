@@ -919,7 +919,9 @@ query GetPantryItemUsageHistory(
             amount
             currencyCode
           }
-          # A recount stated in a unit, as stated ("2.5 lb" on a gram stack).
+          # As stated, where the stack moved by another amount: a recount's
+          # "2.5 lb" on a gram stack, a recipe's "1 tbsp" drawn on an estimate.
+          isEstimated
           statedAmount {
             value
             unitId

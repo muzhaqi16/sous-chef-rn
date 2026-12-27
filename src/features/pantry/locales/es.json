@@ -1,4 +1,8 @@
 {
+  "goneOffer": {
+    "stillHeld": "Tu despensa indica que aún te queda.",
+    "done": "Se marcó que ya no tienes {{name}}"
+  },
   "stillGood": {
     "title": "¿Sigue en buen estado?",
     "body": "Comprueba su aspecto y olor. La carne y el pescado crudos pueden no ser seguros aunque parezcan estar bien. Nunca cambies la fecha de la leche infantil ni una fecha de caducidad de seguridad.",
@@ -223,7 +227,8 @@
     "purposeCooking": "Cocinar",
     "purposeTransfer": "Traslado",
     "useAll": "Usar todo",
-    "optionalDetails": "Detalles opcionales"
+    "optionalDetails": "Detalles opcionales",
+    "estimated": "Estimado"
   },
   "pantryAction": {
     "useByDefault": "Consumir antes de",

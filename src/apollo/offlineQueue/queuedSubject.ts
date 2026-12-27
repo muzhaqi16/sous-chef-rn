@@ -8,6 +8,7 @@ import type {
 import type { QueuedMutation, RowAdoption } from './types';
 import { isRecord } from '#utils/isRecord';
 import { versionOf } from '#apollo/utils/returnedVersion';
+import type { PendingWrite } from '#replica/pendingWrite';
 import type { Holds } from '#replica/rowTables';
 
 export interface QueuedSubject {
@@ -27,6 +28,17 @@ export const localWriteOf = (
   const name = getOperationAST(mutation)?.name?.value;
   return name === undefined ? undefined : LOCAL_WRITES[name];
 };
+
+/** The pending write a queued entry carries, for an operation with one. */
+export const pendingWriteOf = ({
+  pendingWrite,
+  operationName,
+  mutation,
+  variables,
+}: QueuedMutation): PendingWrite[] =>
+  pendingWrite
+    ? [{ ...pendingWrite, operationName, document: mutation, variables }]
+    : [];
 
 /**
  * What a write's descriptor states of its subject. Unstated, the input's name
@@ -223,30 +235,72 @@ export const PARENT_REFERENCE_KEYS = [
 /** An input key naming a parent the drain waits for. */
 export type ParentReferenceKey = (typeof PARENT_REFERENCE_KEYS)[number];
 
+/** Names the write's own row, or the stack a nested entry draws on: a cook's. */
+const STACK_KEY = 'pantryItemId' satisfies SubjectIdKey;
+
+/** The ids `value` states under `keys`, at any depth. */
+function idsUnder(value: unknown, keys: readonly string[]): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((element: unknown) => idsUnder(element, keys));
+  }
+  if (!isRecord(value)) return [];
+  return [
+    ...keys.map(key => value[key]).filter(isId),
+    ...Object.values(value).flatMap(field => idsUnder(field, keys)),
+  ];
+}
+
 /**
  * What a write waits on: the parents it attaches to at any depth (a batch
- * row, `meal.recipeId`, a purchase's `receipt.storeId`), and the entity it is
- * derived from (a fork's source recipe).
+ * row, `meal.recipeId`, a purchase's `receipt.storeId`), the stacks a cook
+ * draws on, and the entity it is derived from (a fork's source recipe).
  */
 export function dependencyIdsOf(write: {
   mutation: DocumentNode;
   variables?: QueuedMutation['variables'];
 }): string[] {
-  const ids = new Set<string>(queuedSubject(write).sourceIds);
-  const collect = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      value.forEach(collect);
-      return;
-    }
-    if (!isRecord(value)) return;
-    for (const key of PARENT_REFERENCE_KEYS) {
-      const id = value[key];
-      if (typeof id === 'string' && id) ids.add(id);
-    }
-    Object.values(value).forEach(collect);
+  const input: unknown = write.variables?.input;
+  const { subjectIds, sourceIds } = queuedSubject(write);
+  const drawn = idsUnder(input, [STACK_KEY]).filter(
+    id => !subjectIds.includes(id),
+  );
+  return [
+    ...new Set([
+      ...sourceIds,
+      ...idsUnder(input, PARENT_REFERENCE_KEYS),
+      ...drawn,
+    ]),
+  ];
+}
+
+/**
+ * What a batch names, told apart: what the whole write needs, and what each
+ * listed entry does, its own row first. Null for a write of one row.
+ */
+export function batchNamesOf({
+  mutation,
+  variables,
+  orderedBy,
+}: Pick<QueuedMutation, 'mutation' | 'variables' | 'orderedBy'>): {
+  shared: string[];
+  entries: string[][];
+} | null {
+  const fields: unknown = variables.input;
+  if (!isRecord(fields)) return null;
+  const { key = 'id', rowKey = 'id' } = subjectOf(mutation);
+  const listed = fields[key];
+  if (!Array.isArray(listed)) return null;
+  const withoutEntries = { input: { ...fields, [key]: [] } };
+  return {
+    shared: [
+      ...dependencyIdsOf({ mutation, variables: withoutEntries }),
+      ...[orderedBy].filter(isId),
+    ],
+    entries: listed.map((entry: unknown) => [
+      ...[entryId(entry, rowKey)].filter(isId),
+      ...idsUnder(entry, [...PARENT_REFERENCE_KEYS, STACK_KEY]),
+    ]),
   };
-  collect(write.variables?.input);
-  return [...ids];
 }
 
 function replaceId(value: unknown, from: string, to: string): unknown {

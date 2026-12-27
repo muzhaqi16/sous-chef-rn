@@ -283,6 +283,8 @@
     "reasonGone": "Non esiste più, quindi si può solo scartare.",
     "reasonExpired": "Questa modifica è troppo vecchia per inviarla in sicurezza, quindi si può solo scartare.",
     "reasonRefused": "Il server non ha accettato questa modifica.",
+    "waiting_one": "{{count}} altra modifica dipende da questa, quindi la tua scelta vale per entrambe.",
+    "waiting_other": "Altre {{count}} modifiche dipendono da questa, quindi la tua scelta vale per tutte.",
     "discardTitle": "Scartare questa modifica?",
     "discardBody": "La tua modifica a {{name}} andrà persa definitivamente.",
     "emptyTitle": "Niente in sospeso",

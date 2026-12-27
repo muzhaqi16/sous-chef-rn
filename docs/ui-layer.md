@@ -593,13 +593,13 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   sheet. `isOverlayOpen` in `TabBarActionsContext`, set only by selectors, is
   what a tour the user started pauses on.
 - **Tips** (`ui.md` § Screens and headers). `useTutorialSequence` pauses an
-  unprompted tour on any backdrop claim (`useOverlayBackdropPresence()`), the
-  keyboard and the app leaving the foreground, and allows one unprompted tour a
-  session (`tutorialSession`), none in the session onboarding finished. A
-  sequence passing `startedByUser` (the Getting started card) pauses only on
-  its caller's `isPaused` (focus, `isOverlayOpen`), since it opens sheets of
-  its own, and runs with Show tutorials off. Not now puts a tour away until the
-  next session; End marks every step shown.
+  unprompted tour on whatever covers the screen (`useOverlayOpen()`: a sheet, a
+  dialog, the `+`'s menu), the keyboard and the app leaving the foreground, and
+  allows one unprompted tour a session (`tutorialSession`), none in the session
+  onboarding finished. A sequence passing `startedByUser` (the Getting started
+  card) pauses only on its caller's `isPaused` (focus, `isOverlayOpen`), since
+  it opens sheets of its own, and runs with Show tutorials off. Not now puts a
+  tour away until the next session; End marks every step shown.
 - **`ThemedTextInput` in a sheet.** A plain RN `TextInput` leaves the sheet
   blind to the keyboard: gorhom's keyboard handling waits on its own input's
   focus. `BottomSheetTextInput` throws outside a sheet, so `ThemedTextInput`
@@ -618,8 +618,11 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   keyboard (2026-11-30): Adjust Quantity, the barcode Add Item form's
   Description and its lowest field (SKU) all sat above the keyboard with the
   header in view; the lowest field sat flush on it, brought there by Android's
-  own scroll-to-focus. iOS has no such scroll, so a field below what gorhom's
-  shrink leaves visible is checked on iOS.
+  own scroll-to-focus. iOS scrolls to a field only as it takes focus, before
+  gorhom shrinks the content, so there `useFocusedFieldInView` scrolls to it
+  once the shrunk scroll view lays out (iPhone 18 Pro simulator, 2026-12-27:
+  Generate shopping list's name and Add ingredient's Notes both end just above
+  the keyboard).
 - **An `extend` sheet's one stop.** gorhom locks its content below its top
   stop, so from a lower one it moves the sheet and a keyboard-aware scroll
   overshoots by that move. `BottomSheetFormScrollView` is a gorhom-registered
@@ -756,7 +759,10 @@ The rules are in `ui.md` § Forms; the mechanisms:
   keyboard-aware scroller brings it into view, only through that ref. A kit
   input takes it as `ref` (`FormInput`, `FractionInput`, `FormTextArea`,
   `EditableCounter`, `BaseInput`), an inline autocomplete as
-  `chaining.inputRef`; a `modal` autocomplete is a button and takes none.
+  `chaining.inputRef`; a `modal` autocomplete is a button and takes none. A
+  section with no input gives it a `focus` that scrolls the page to itself
+  through `useScrollToView`, which `Screen` provides (`RecipeFormSection`): a
+  tap in the iOS title bar, Save included, scrolls the page to its top.
 - **A cap in the resolver's `context`** (what a stack holds, what a batch can
   give): `trigger` re-runs the field when the cap moves after a submit, so a
   shown message follows it (`ConsumePantryItemModal`,
@@ -858,14 +864,17 @@ tab's query are explained in [`architecture.md`](architecture.md) § Navigation:
 `useTabBarAddMenu(actions)` (`ui.md` § Screens and headers) gives a tab's `+`
 its add actions. With two or more the `+` opens `AddMenu`
 (`src/app/FloatingTabBar/`): labelled entries above the `+`, which turns into
-the close control. One action runs on press; one that cannot run dims the `+`,
-is read with its `disabledReason`, and shows it on the press, as an entry shows
-it under its label.
+the close control. One action runs on press. When none can run for one same
+reason (`opensAddMenu`), the `+` is dimmed, read with that `disabledReason`,
+and says it on the press; an entry refused among others shows its own under its
+label.
 
 - **Per tab, not per focus.** A menu is keyed by the tab the hook finds at
   focus: the focused route of the nearest tab navigator. It is removed on
-  unmount, and blur only closes it. The tab bar's active tab can lag a lazily
-  mounted tab's first focus, so the menu never reads it.
+  unmount, and blur only closes it. The tab bar's active tab can lag the
+  screen's focus, so the menu never reads it, and which tab's menu is open is
+  held by name: the bar reporting its tab closes any other tab's, never the one
+  that tab's screen has just opened (`openAddMenu`).
 - **Its own scrim.** `GlobalBackdrop` renders after the whole navigation tree,
   so a claim would paint over the `+`. The menu draws its own scrim at the
   bar's layer, ordered bar → scrim → entries → `+`, and handles Android back

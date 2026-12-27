@@ -1,4 +1,4 @@
-import { skipToken, useQuery } from '@apollo/client/react';
+import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
 import type {
   StockConfidence,
   StockDoubtReason,
@@ -11,8 +11,8 @@ import { useToday } from '#hooks/app/useToday';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { readingOf, type ReadingSystem } from '#domain/measure';
-import { formatReading } from '#utils/formatQuantity';
+import type { ReadingSystem } from '#domain/measure';
+import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import {
   stillGoodMove,
   suggestedFreeze,
@@ -27,6 +27,7 @@ import type {
   StockCheckChoice,
 } from '#features/pantry/domain/stockCheck';
 import {
+  forgetStockToConfirm,
   useRecordStockCheck,
   useStacksLeftToCheck,
 } from '#features/pantry/offline/stockCheckData';
@@ -104,7 +105,7 @@ const toStockCheckRow = (
   freeze: suggestedFreeze(stack, today),
   seen: stack.seen,
   name: stack.name,
-  amount: formatReading(readingOf(stack.amountLeft, system)),
+  amount: formatAmountLeft(stack, system),
   unitSymbol: stack.unitSymbol,
   contents: stack.contents,
   ...(confirmed
@@ -144,8 +145,9 @@ export type AnsweredRow = Pick<
 /**
  * Sends the answered rows only, each against what the household saw of it:
  * one check per pantry the rows are in, as a check belongs to one pantry.
+ * `onAnswered` runs for each pantry whose check the server recorded.
  */
-export function useStockCheckAnswer() {
+function useAnswerRows(onAnswered?: (pantryId: string) => void) {
   const { t } = useTranslation('pantry');
   const record = useRecordStockCheck();
 
@@ -153,7 +155,7 @@ export function useStockCheckAnswer() {
     pantryId: string,
     answers: readonly { row: AnsweredRow; choice: StockCheckChoice }[],
   ): Promise<StockCheckAnswered> => {
-    const { sent, refused } = await record(
+    const { sent, isAnswered, refused } = await record(
       pantryId,
       answers.map(({ row, choice }) => ({
         id: row.id,
@@ -163,6 +165,7 @@ export function useStockCheckAnswer() {
         choice,
       })),
     );
+    if (isAnswered) onAnswered?.(pantryId);
     return {
       unsent: sent ? [] : answers.map(({ row }) => row.id),
       refused: refused.map(({ pantryItemId, kind, code, field }) => ({
@@ -189,6 +192,15 @@ export function useStockCheckAnswer() {
     }
     return { refused, unsent };
   };
+}
+
+/**
+ * Answers given outside the pantry's own check, which then asks again what is
+ * left: it would otherwise ask about these stacks for the rest of the day.
+ */
+export function useStockCheckAnswer() {
+  const { cache } = useApolloClient();
+  return useAnswerRows(pantryId => forgetStockToConfirm(cache, pantryId));
 }
 
 /**
@@ -235,7 +247,9 @@ export function useStockCheck(enabled = true): StockCheckSource {
       ? `${variables.today}:${variables.pantryId}`
       : null,
   );
-  const answer = useStockCheckAnswer();
+  // A saved round puts this check away for the day, and one with a refused row
+  // stays open on the rows it has.
+  const answer = useAnswerRows();
 
   // The subject guard: an answer for another pantry or day is not this one's.
   const held = data?.pantry?.id === pantryId ? data?.pantry : null;

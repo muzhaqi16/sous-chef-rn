@@ -1228,7 +1228,7 @@ const GRAPHQL_FIXTURES: Fixture[] = [
       'fragment A on ShoppingListItem { id purchaseInfo { ...ShoppingListItemPurchaseInfoFragment } }',
       'fragment B on ShoppingListItem { id purchaseInfo { isPurchased } }',
       'fragment C on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt } }',
-      'fragment D on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedQuantity unitPrice purchasedAt purchasedBy { id } } }',
+      'fragment D on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedQuantity unitPrice purchasedAt purchasedBy { id } store { id name } } }',
     ],
   },
   {

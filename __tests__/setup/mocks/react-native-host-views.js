@@ -27,7 +27,7 @@ const emptyRect = () => ({
 });
 
 // A plain method, not a `jest.fn`: Jest 29's `restoreAllMocks` empties every mock.
-for (const host of ['View', 'TextInput']) {
+for (const host of ['View', 'TextInput', 'ScrollView']) {
   const { prototype } = jest.requireActual(
     `@react-native/jest-preset/jest/mocks/${host}`,
   ).default;
@@ -35,3 +35,8 @@ for (const host of ['View', 'TextInput']) {
     return emptyRect();
   };
 }
+
+// A scroll view starts at its top, and Jest never moves it.
+jest.requireActual(
+  '@react-native/jest-preset/jest/mocks/ScrollView',
+).default.prototype.scrollTop = 0;

@@ -278,6 +278,42 @@ describe('BottomSheetAutocompleteInput', () => {
     expect(screen.getByText('Search Ingredients')).toBeTruthy();
   });
 
+  it('stays shut for rows that come once it is left with nothing typed', () => {
+    const onEndEditing = jest.fn();
+    const picker = (data: TestItem[]) => (
+      <BottomSheetAutocompleteInput
+        {...defaultProps}
+        data={data}
+        opensOnFocus
+        onEndEditing={onEndEditing}
+      />
+    );
+    const view = render(picker([]));
+    const input = screen.getByPlaceholderText('Type ingredient name...');
+    fireEvent(input, 'focus');
+
+    fireEvent(input, 'endEditing');
+    view.rerender(picker(testItems));
+    expect(onEndEditing).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Search Ingredients')).toBeNull();
+
+    fireEvent(input, 'focus');
+    expect(screen.getByText('Search Ingredients')).toBeTruthy();
+  });
+
+  it('opens on the matches of a typed term that come once its field is left', () => {
+    const picker = (data: TestItem[]) => (
+      <BottomSheetAutocompleteInput {...defaultProps} data={data} />
+    );
+    const view = render(picker([]));
+    const input = screen.getByPlaceholderText('Type ingredient name...');
+    fireEvent.changeText(input, 'ap');
+
+    fireEvent(input, 'endEditing');
+    view.rerender(picker(testItems));
+    expect(screen.getByText('Search Ingredients')).toBeTruthy();
+  });
+
   describe('footer', () => {
     const footer = (onPress = jest.fn()) => ({
       content: React.createElement('Text', null, 'Add kiwi'),

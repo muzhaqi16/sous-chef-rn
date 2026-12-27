@@ -35,11 +35,14 @@ const retry = () => screen.queryByText(t('labels.retry'));
 const discard = () => screen.queryByText(t('labels.discard'));
 
 describe('ChangesNotSavedScreen', () => {
-  it('names a change by the list it was to, and says why it was not saved', async () => {
-    await openRefused({ code: 'VERSION_CONFLICT' });
+  it('names a change by the list it was to, says why it was not saved and what waits for it', async () => {
+    await openRefused({ code: 'VERSION_CONFLICT', waiting: 2 });
 
     expect(screen.getByText('Boycott')).toBeTruthy();
     expect(screen.getByText(t('changesNotSaved.reasonConflict'))).toBeTruthy();
+    expect(
+      screen.getByText(t('changesNotSaved.waiting', { count: 2 })),
+    ).toBeTruthy();
     expect(retry()).toBeTruthy();
   });
 

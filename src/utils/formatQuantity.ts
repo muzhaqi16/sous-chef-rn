@@ -1,25 +1,13 @@
-import Fraction from 'fraction.js';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { firstNonBlank } from '#domain/firstNonBlank';
-import { parseStoredQuantityText } from '#domain/quantityText';
+import {
+  cookingFraction,
+  parseStoredQuantityText,
+  QUANTITY_DECIMALS,
+  SAME_QUANTITY_TOLERANCE,
+} from '#domain/quantityText';
 import type { MeasureReadingShape } from '#domain/measure';
 import { getResolvedLanguage, isTranslationKey, t } from '#i18n';
-
-/** Every quantity the app renders or seeds is at most this precise: 1/8 is 0.125. */
-const MAX_DECIMALS = 3;
-
-// Cooking-friendly denominators; anything else falls back to a decimal, so no
-// list reads "7/10 cup".
-const COOKING_DENOMINATORS = new Set([2, 3, 4, 6, 8]);
-
-// Two quantities equal to `MAX_DECIMALS` places are the same quantity, so a
-// float32 round trip (the API echoes 1/3 as 0.33333334) still reads 1/3.
-const SAME_QUANTITY_TOLERANCE = 0.5 * 10 ** -MAX_DECIMALS;
-
-// Seeds the fraction as an integer PAIR: fraction.js's float constructor
-// searches for an exact rational, and that search costs 273 ms for 0.33333334
-// on device. Six digits is three orders past what this file displays.
-const SCALE = 1e6;
 
 /**
  * At most 3 decimals, trailing zeros stripped, in the device's separator:
@@ -27,7 +15,7 @@ const SCALE = 1e6;
  */
 export function formatQuantity(value: number): string {
   if (Number.isInteger(value)) return value.toString();
-  return formatNumberForInput(Number(value.toFixed(MAX_DECIMALS)));
+  return formatNumberForInput(Number(value.toFixed(QUANTITY_DECIMALS)));
 }
 
 /**
@@ -63,17 +51,6 @@ export function formatQuantityAsFraction(
   return fraction
     ? fraction.toFraction(notation === 'mixed')
     : formatQuantity(qty);
-}
-
-/** The cooking fraction equal to the value to three places, or null when none is. */
-function cookingFraction(qty: number): Fraction | null {
-  const scaled = Math.round(qty * SCALE);
-  // A quantity this large has no cooking fraction to find anyway.
-  if (!Number.isSafeInteger(scaled)) return null;
-  const simplified = new Fraction(scaled, SCALE).simplify(
-    SAME_QUANTITY_TOLERANCE,
-  );
-  return COOKING_DENOMINATORS.has(Number(simplified.d)) ? simplified : null;
 }
 
 export interface QuantityDisplayOptions {
@@ -143,7 +120,7 @@ function readsAsOne(
   notation: QuantityNotation,
 ): boolean {
   if (quantity == null) return true;
-  const size = Number(Math.abs(quantity).toFixed(MAX_DECIMALS));
+  const size = Number(Math.abs(quantity).toFixed(QUANTITY_DECIMALS));
   if (size > 0 && size < 1) {
     if (formatQuantityAsFraction(size, notation).includes('/')) return true;
   }
@@ -259,7 +236,7 @@ export function isUnchangedQuantity(edited: number, stored: number): boolean {
 
 /**
  * Seeds a text field the user edits: a cooking fraction only where it equals the
- * value to `MAX_DECIMALS` places, else the number rounded there, written with
+ * value to `QUANTITY_DECIMALS` places, else the number rounded there, written with
  * the device's decimal separator.
  */
 export function formatQuantityForInput(

@@ -14,10 +14,16 @@ import { answerScope, reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
 import type { LaidOut } from '#/test-utils/builders/layout';
 import {
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
   addMenuEntries,
   pressAdd,
   renderTabOnDevice,
 } from '#/test-utils/builders/homeTabs';
+import { theReference } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
@@ -32,10 +38,16 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  MembershipRole,
+  UnitType,
+} from '#graphql/generated/schemaTypes';
 import { hintKey } from '#entities/account/domain/tutorialProgress';
 import {
   startTutorialSession,
@@ -47,7 +59,9 @@ import { Telemetry } from '#services/telemetry';
 import { FIRST_SHOP_STEP } from '#features/shoppingList/context/useFirstShopTour';
 import {
   AddItemToShoppingListDocument,
+  CorrectPurchasedItemsStoreDocument,
   GetShoppingListSuggestionsDocument,
+  MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListItemDocument,
@@ -59,7 +73,10 @@ import {
   ItemSuggestionsDocument,
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
+import { SearchStoresDocument } from '#operations/store/store.generated';
+import { isRecord } from '#utils/isRecord';
 import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
+import { startTrip } from '#features/shoppingList/store/tripStore';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
@@ -133,6 +150,41 @@ const purchasedTab = () =>
 
 let server = new EdgeServer();
 
+const closeLabel = translateIn('common')('labels.close');
+
+/** Asks, on the bought tab, for everything bought to go to the pantry. */
+function openMoveAll() {
+  fireEvent.press(purchasedTab());
+  fireEvent.press(
+    screen.getByTestId(shoppingListTestIDs.batchMoveToPantryButton),
+  );
+}
+
+const confirmMoveAll = () =>
+  userEvent
+    .setup()
+    .press(screen.getByTestId(shoppingListTestIDs.moveAllConfirm));
+
+const idsOf = (input: unknown): string[] =>
+  isRecord(input) && Array.isArray(input.ids) ? input.ids.map(String) : [];
+
+/** The lines each move of everything bought sent. */
+const movedLines = () =>
+  server
+    .requestsFor(MovePurchasedItemsToPantryDocument)
+    .map(({ input }) =>
+      isRecord(input) && Array.isArray(input.lines)
+        ? input.lines.map((line: unknown) =>
+            isRecord(line) ? line.shoppingListItemId : undefined,
+          )
+        : [],
+    );
+
+const correctionsSent = () =>
+  server
+    .requestsFor(CorrectPurchasedItemsStoreDocument)
+    .map(({ input }) => input);
+
 /**
  * A sheet asks for what only an open one reads, which the server leaves
  * unanswered: the add sheet its suggestions, the move sheet the line's purchase.
@@ -175,6 +227,8 @@ interface Visit {
   role?: MembershipRole;
   storeMode?: boolean;
   pricesOn?: boolean;
+  /** What the home's pantry holds. */
+  stocked?: PantryItemSeed[];
   /** The first-shop steps the account was shown before. */
   shown?: readonly string[];
 }
@@ -197,6 +251,7 @@ async function openListTab({
   role = MembershipRole.Owner,
   storeMode = false,
   pricesOn = false,
+  stocked = [],
   shown,
 }: Visit = {}) {
   useStore.setState({ selectedShoppingListId: selected });
@@ -219,7 +274,20 @@ async function openListTab({
             tutorialProgressKeys: seenBefore(shown),
           },
         }),
+        theReference({
+          units: [{ id: PIECE_ID, symbol: 'pc', type: UnitType.Count }],
+        }),
         aHome({ ...FAMILY, role, pantries: ['p1'] }),
+        ...(stocked.length > 0
+          ? [
+              aPantry({
+                id: 'p1',
+                homeId: FAMILY.id,
+                selected: true,
+                items: stocked,
+              }),
+            ]
+          : []),
         ...(lists.length === 0 && !holdLists ? [noShoppingLists] : []),
         ...lists
           .filter(({ id }) => held.includes(id))
@@ -254,8 +322,54 @@ const STOCKED_BEANS = aListLine({
   stockedAt: '2026-12-01T10:00:00.000Z',
 });
 
+const ALDI = { id: 'store-1', name: 'ALDI' };
+const GIANT_EAGLE = { id: 'store-2', name: 'Giant Eagle' };
+const ME = { id: USER_ID, name: 'Me' };
+const SAM = { id: 'u2', name: 'Sam' };
+
+const bought = (
+  id: string,
+  name: string,
+  at?: typeof ALDI,
+  by: typeof ME = SAM,
+) => aListLine({ id, name, bought: true, purchase: { by, at } });
+
+/** The server finds Giant Eagle, and corrects every line but `refused`. */
+const correcting = (refused: readonly string[] = []) =>
+  server
+    .holds(MovePurchasedItemsToPantryDocument)
+    .answers(SearchStoresDocument, {
+      storesConnection: { edges: [{ node: GIANT_EAGLE }], totalCount: 1 },
+    })
+    .answersFrom(CorrectPurchasedItemsStoreDocument, ({ input }) => ({
+      correctPurchasedItemsStore: {
+        __typename: 'CorrectPurchasedItemsStorePayload',
+        converged: false,
+        results: idsOf(input).map(id => ({
+          shoppingListItemId: id,
+          didSucceed: !refused.includes(id),
+          failure: refused.includes(id)
+            ? {
+                code: ErrorCode.ValidationFailed,
+                message: 'A receipt backs this purchase',
+              }
+            : null,
+        })),
+        shoppingList: { id: 'list-1' },
+      },
+    }));
+
+/** Picks Giant Eagle in the field the line `opener` opens. */
+async function pickGiantEagle(opener: string, field: string) {
+  fireEvent.press(screen.getByTestId(opener));
+  fireEvent.changeText(screen.getByTestId(field), 'Gia');
+  await server.answered(SearchStoresDocument);
+  fireEvent.press(screen.getByText(GIANT_EAGLE.name));
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
+  resetSessionScopedStores();
   server = new EdgeServer()
     .holds(GetShoppingListSuggestionsDocument)
     .holds(MoveToPantryPurchaseInfoDocument);
@@ -321,7 +435,7 @@ describe('a list', () => {
   });
 
   it('is opened on the list a link names', async () => {
-    await openListTab({ params: { listId: 'list-2' } });
+    await openListTab({ params: { listId: 'list-2' }, selected: null });
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
   });
@@ -354,9 +468,28 @@ describe('a line', () => {
     });
   });
 
+  it('is bought at the store the trip left in store mode is at, not the list’s', async () => {
+    server.holds(UpdateShoppingListItemDocument);
+    startTrip('list-1', { id: 's-ge', name: 'Giant Eagle' });
+    await openListTab({
+      lists: [{ ...GROCERIES, store: { id: 's-aldi', name: 'ALDI' } }],
+      lines: [MILK],
+    });
+
+    fireEvent.press(
+      screen.getByTestId(shoppingListTestIDs.itemCheckbox('line-1')),
+    );
+    await server.requested(UpdateShoppingListItemDocument);
+
+    expect(server.requestsFor(UpdateShoppingListItemDocument)).toMatchObject([
+      { input: { purchaseTracking: { isPurchased: true, storeId: 's-ge' } } },
+    ]);
+  });
+
   it('records what was bought from a long-press, ticking nothing first', async () => {
     server.holds(UpdateShoppingListItemDocument);
     await openListTab({
+      lists: [{ ...GROCERIES, store: { id: 's-aldi', name: 'ALDI' } }],
       lines: [aListLine({ id: 'line-1', name: 'Milk', quantity: 2 })],
     });
 
@@ -369,6 +502,9 @@ describe('a line', () => {
     );
     // Seeded from the line only once its sheet opens.
     expect(quantity.props.value).toBe('2');
+    expect(
+      screen.getByText(t('shoppingListScreens.boughtAt', { store: 'ALDI' })),
+    ).toBeTruthy();
     fireEvent.changeText(quantity, '3');
     fireEvent.press(
       controlNear(
@@ -385,6 +521,7 @@ describe('a line', () => {
         purchaseTracking: {
           isPurchased: true,
           purchasedQuantity: { value: 3, unit: { id: PIECE_ID } },
+          storeId: 's-aldi',
         },
       },
     });
@@ -436,6 +573,53 @@ describe('the bought lines', () => {
     );
 
     await expect(moveSheetOpened()).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['moves with the store corrected on its form', false],
+    ['stays when that store is refused, and moves at its own next', true],
+  ])('%s', async (_, refused) => {
+    correcting(refused ? ['line-9'] : [])
+      .answers(MoveToPantryPurchaseInfoDocument, {
+        shoppingListItem: {
+          id: 'line-9',
+          version: 1,
+          purchasesConnection: { edges: [] },
+        },
+      })
+      .holds(MoveShoppingItemToPantryDocument);
+    await server.release(MoveToPantryPurchaseInfoDocument);
+    await openListTab({ lines: [bought('line-9', 'Oats', ALDI)] });
+    fireEvent.press(purchasedTab());
+    fireEvent.press(
+      screen.getByTestId(shoppingListTestIDs.itemMoveToPantry('line-9')),
+    );
+    await server.answered(MoveToPantryPurchaseInfoDocument);
+
+    await pickGiantEagle(
+      shoppingListTestIDs.moveToPantryStore,
+      shoppingListTestIDs.moveToPantryStoreField,
+    );
+    expect(correctionsSent()).toEqual([]);
+    const confirm = () =>
+      userEvent.setup().press(
+        within(screen.getByTestId(kitTestIDs.sheetBar)).getByRole('button', {
+          name: t('moveToPantry.title'),
+        }),
+      );
+    await confirm();
+    await server.answered(CorrectPurchasedItemsStoreDocument);
+
+    expect(correctionsSent()).toEqual([
+      { shoppingListId: 'list-1', ids: ['line-9'], storeId: GIANT_EAGLE.id },
+    ]);
+    expect(server.requestsFor(MoveShoppingItemToPantryDocument)).toHaveLength(
+      refused ? 0 : 1,
+    );
+
+    if (refused) await confirm();
+    await server.requested(MoveShoppingItemToPantryDocument);
+    expect(correctionsSent()).toHaveLength(1);
   });
 
   // Only a list in a home has a pantry to move to.
@@ -599,41 +783,177 @@ describe('the tabs', () => {
     await openListTab({ lines: [MILK, BOUGHT_OATS, STOCKED_BEANS] });
     expect(moveAllButton()).not.toBeOnTheScreen();
 
-    fireEvent.press(purchasedTab());
-    fireEvent.press(
-      screen.getByTestId(shoppingListTestIDs.batchMoveToPantryButton),
-    );
-    const [title, body, buttons] =
-      jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
-    expect([title, body]).toEqual([
-      t('shoppingListTabs.moveAllTitle'),
-      t('shoppingListTabs.moveAllBody', { count: 1 }),
-    ]);
-    // Nothing is lost by it, so it is not asked as a destructive action.
+    openMoveAll();
     expect(
-      buttons?.find(button => button.text === t('shoppingListTabs.moveAll'))
-        ?.style,
-    ).toBe('default');
-    await answerAlert(t('labels.cancel'));
+      screen.getByText(t('shoppingListTabs.moveAllBody', { count: 1 })),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: closeLabel }));
     expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toEqual([]);
     expect(moveAllButton()).toBeEnabled();
 
-    fireEvent.press(
-      screen.getByTestId(shoppingListTestIDs.batchMoveToPantryButton),
-    );
-    await answerAlert(t('shoppingListTabs.moveAll'));
+    openMoveAll();
+    await confirmMoveAll();
     await server.requested(MovePurchasedItemsToPantryDocument);
 
-    const [sent] = server.requestsFor(MovePurchasedItemsToPantryDocument);
-    expect(sent).toMatchObject({
-      input: {
-        shoppingListId: 'list-1',
-        lines: [expect.objectContaining({ shoppingListItemId: 'line-9' })],
-      },
-    });
+    expect(movedLines()).toEqual([['line-9']]);
     expect(
       screen.getByTestId(shoppingListTestIDs.batchMoveToPantryButton),
     ).toBeDisabled();
+  });
+});
+
+describe('the move of everything bought', () => {
+  const EGGS_AT_ALDI = bought('line-1', 'Eggs', ALDI);
+  const MILK_AT_ALDI = bought('line-2', 'Milk', ALDI, ME);
+
+  const from = (items: number, store: string) =>
+    screen.queryByText(t('moveToPantry.fromStore', { items, store }));
+  const fromNone = (items: number) =>
+    screen.queryByText(t('moveToPantry.fromNoStore', { items }));
+  /** The line in the sheet that opens the store of `lineId`, once its store's lines show. */
+  const storeOf = (lineId: string) =>
+    screen.queryByTestId(shoppingListTestIDs.moveAllLineStore(lineId));
+
+  it.each([
+    {
+      what: 'each store with its count, whoever bought there',
+      lines: [
+        EGGS_AT_ALDI,
+        MILK_AT_ALDI,
+        bought('line-3', 'Oats', GIANT_EAGLE),
+      ],
+      shows: () => [from(2, 'ALDI'), from(1, 'Giant Eagle')],
+    },
+    {
+      what: 'the lines with no store',
+      lines: [EGGS_AT_ALDI, bought('line-3', 'Oats')],
+      shows: () => [from(1, 'ALDI'), fromNone(1)],
+    },
+    {
+      what: 'none already in the pantry',
+      lines: [
+        EGGS_AT_ALDI,
+        aListLine({
+          id: 'line-3',
+          name: 'Beans',
+          bought: true,
+          purchase: { by: SAM, at: ALDI },
+          stockedAt: '2026-12-01T10:00:00.000Z',
+        }),
+      ],
+      shows: () => [from(1, 'ALDI')],
+    },
+  ])('names $what', async ({ lines, shows }) => {
+    await openListTab({ lines });
+
+    openMoveAll();
+
+    expect(shows()).not.toContain(null);
+  });
+
+  it.each([
+    ['nothing of stores with prices off', false],
+    ['the offer to say where with prices on', true],
+  ])('shows, when no line names a store, %s', async (_, pricesOn) => {
+    await openListTab({
+      lines: [bought('line-1', 'Eggs'), bought('line-2', 'Milk')],
+      pricesOn,
+    });
+
+    openMoveAll();
+
+    expect(
+      screen.getByText(t('shoppingListTabs.moveAllBody', { count: 2 })),
+    ).toBeTruthy();
+    expect(fromNone(2) !== null).toBe(pricesOn);
+  });
+
+  it('corrects the store of one line, then moves them all', async () => {
+    correcting();
+    await openListTab({ lines: [EGGS_AT_ALDI, MILK_AT_ALDI] });
+    openMoveAll();
+    fireEvent.press(screen.getByText('2 from ALDI'));
+
+    await pickGiantEagle(
+      shoppingListTestIDs.moveAllLineStore('line-1'),
+      shoppingListTestIDs.moveAllLineStoreField('line-1'),
+    );
+    expect([from(1, 'ALDI'), from(1, 'Giant Eagle')]).not.toContain(null);
+    expect(server.requestsFor(CorrectPurchasedItemsStoreDocument)).toEqual([]);
+
+    await confirmMoveAll();
+    await server.requested(MovePurchasedItemsToPantryDocument);
+
+    expect(correctionsSent()).toEqual([
+      { shoppingListId: 'list-1', ids: ['line-1'], storeId: GIANT_EAGLE.id },
+    ]);
+    expect(movedLines()).toEqual([['line-1', 'line-2']]);
+  });
+
+  it('corrects every line of a store at once', async () => {
+    correcting();
+    await openListTab({ lines: [EGGS_AT_ALDI, MILK_AT_ALDI] });
+    openMoveAll();
+    fireEvent.press(screen.getByText('2 from ALDI'));
+
+    await pickGiantEagle(
+      shoppingListTestIDs.moveAllStore(ALDI.id),
+      shoppingListTestIDs.moveAllStoreField(ALDI.id),
+    );
+    expect(from(2, 'Giant Eagle')).toBeTruthy();
+    await confirmMoveAll();
+    await server.requested(MovePurchasedItemsToPantryDocument);
+
+    expect(correctionsSent()).toEqual([
+      {
+        shoppingListId: 'list-1',
+        ids: ['line-1', 'line-2'],
+        storeId: GIANT_EAGLE.id,
+      },
+    ]);
+  });
+
+  it('moves nothing and stays open when a store is refused, saying so', async () => {
+    correcting(['line-1']);
+    await openListTab({ lines: [EGGS_AT_ALDI, MILK_AT_ALDI] });
+    openMoveAll();
+    fireEvent.press(screen.getByText('2 from ALDI'));
+    await pickGiantEagle(
+      shoppingListTestIDs.moveAllLineStore('line-1'),
+      shoppingListTestIDs.moveAllLineStoreField('line-1'),
+    );
+
+    await confirmMoveAll();
+    await server.answered(CorrectPurchasedItemsStoreDocument);
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      expect.any(String),
+      t('shoppingListScreens.storeNotCorrected'),
+    );
+    expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toEqual([]);
+
+    // Its store is as it was, so the next confirm moves everything.
+    expect(from(2, 'ALDI')).toBeTruthy();
+    await confirmMoveAll();
+    await server.requested(MovePurchasedItemsToPantryDocument);
+    expect(correctionsSent()).toHaveLength(1);
+    expect(movedLines()).toEqual([['line-1', 'line-2']]);
+  });
+
+  it('lets a guest change the store of what they ticked alone', async () => {
+    await openListTab({
+      lines: [EGGS_AT_ALDI, MILK_AT_ALDI],
+      role: MembershipRole.Guest,
+    });
+    openMoveAll();
+
+    fireEvent.press(screen.getByText('2 from ALDI'));
+
+    expect(storeOf('line-2')).toBeTruthy();
+    expect(storeOf('line-1')).toBeNull();
+    expect(
+      screen.queryByTestId(shoppingListTestIDs.moveAllStore(ALDI.id)),
+    ).toBeNull();
   });
 });
 
@@ -925,7 +1245,7 @@ describe('the + menu', () => {
     ).toBeTruthy();
   });
 
-  it('searches the catalog for the list’s search, and clears it on an add', async () => {
+  it('searches the catalog for the list’s search, and clears it on an add, offering that a food the pantry still lists is gone', async () => {
     server
       .answers(ItemSuggestionsDocument, {
         itemSuggestions: [
@@ -939,7 +1259,10 @@ describe('the + menu', () => {
       })
       // The search the typing pauses for, left unanswered.
       .holds(SearchItemsSemanticDocument);
-    await openListTab({ lines: [EGGS] });
+    await openListTab({
+      lines: [EGGS],
+      stocked: [aPantryItem({ id: 'stack-1', item: { id: 'item-milk' } })],
+    });
     const search = screen.getByTestId(shoppingListTestIDs.searchInput);
     await userEvent.setup().type(search, 'Mil');
 
@@ -955,6 +1278,12 @@ describe('the + menu', () => {
       input: expect.objectContaining({ query: 'Mil' }),
     });
     expect(search.props.value).toBe('');
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('addItemSheet.added', { name: 'Milk' }),
+      expect.objectContaining({
+        detail: translateIn('pantry')('goneOffer.stillHeld'),
+      }),
+    );
   });
 
   it('makes a new list with no list to add to', async () => {
@@ -981,13 +1310,29 @@ describe('the + menu', () => {
     expect(addMenuEntries()).toEqual(ADDS);
   });
 
-  it('says why a guest may not add', async () => {
-    await openListTab({ role: MembershipRole.Guest });
+  it('says why a guest may not add, from the + and from Add item, with no menu over the list', async () => {
+    const reason = t('shoppingListScreen.noAddPermission');
+    const becomes = (role: MembershipRole) =>
+      act(() => seedDevice(aHome({ ...FAMILY, role, pantries: ['p1'] })));
+    const listRead = () => screen.queryByText(t('labels.addItem'));
+    await openListTab();
+    await pressAdd();
+    expect(listRead()).toBeNull();
+
+    // The menu open as they became one is gone, and stays so if they are not.
+    becomes(MembershipRole.Guest);
+    expect(listRead()).toBeVisible();
+    becomes(MembershipRole.Owner);
+    expect(listRead()).toBeVisible();
+    becomes(MembershipRole.Guest);
 
     await pressAdd();
+    expect(toastService.info).toHaveBeenLastCalledWith(reason);
 
-    const reason = t('shoppingListScreen.noAddPermission');
-    expect(addMenuEntries()).toEqual(ADDS.map(label => `${label}, ${reason}`));
+    jest.mocked(toastService.info).mockClear();
+    fireEvent.press(screen.getByText(t('labels.addItem')));
+    expect(toastService.info).toHaveBeenLastCalledWith(reason);
+    expect(screen.queryByRole('menuitem')).not.toBeOnTheScreen();
   });
 });
 

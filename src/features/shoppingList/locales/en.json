@@ -48,6 +48,7 @@
     "failedToReactivate": "Failed to reactivate list",
     "failedToArchive": "Failed to archive list",
     "failedToClear": "Failed to clear items",
+    "failedToTakeOffChecked": "Couldn't take the food you checked off the list",
     "failedToSetDefault": "Failed to set default list",
     "recurringSection": "Recurring",
     "recurringPatternLabel": "Repeats",
@@ -182,6 +183,9 @@
     "priorityHigh": "High",
     "store": "Preferred store",
     "storePlaceholder": "e.g., Costco",
+    "boughtAt": "Bought at {{store}}",
+    "addBoughtAt": "Add where you bought it",
+    "storeNotCorrected": "That store wasn't saved. An item on a receipt or already in the pantry keeps its store.",
     "packageSizeCleared": "This item was already on the list with a different package size, so the line no longer records one.",
     "aisles": {
       "all": "All aisles",
@@ -218,6 +222,7 @@
       "estimate": "≈ {{price}} to go",
       "estimatePartial_one": "≈ {{price}} for {{priced}} of the {{count}} item to go",
       "estimatePartial_other": "≈ {{price}} for {{priced}} of the {{count}} items to go",
+      "pricesOf": "{{store}} prices",
       "cart": "In cart",
       "allDone": "Everything's in the cart",
       "allDoneHint": "Tap {{done}} once you have checked out.",
@@ -249,11 +254,13 @@
     "lastSeen": "Last seen {{date}}",
     "atListStore": "{{price}} at your list's store",
     "cheaperBy": "{{amount}} cheaper",
-    "dearerBy": "{{amount}} more"
+    "dearerBy": "{{amount}} more",
+    "shopHere": "Shop here"
   },
   "purchaseHistory": {
     "quantityLabel": "Quantity:",
     "priceLabel": "Price:",
+    "storeLabel": "Store:",
     "purchasedBy": "Purchased by:",
     "totalPurchases": "Total purchases:",
     "emptyTitle": "No purchase history",
@@ -311,6 +318,7 @@
     "emptyTitle": "No items in this list",
     "emptyDescription": "Add some items to get started",
     "noAddPermission": "You don't have permission to add items to this list",
+    "noEditPermission": "You don't have permission to edit items on this list",
     "shareOfferTitle": "Shopping with someone?",
     "shareOfferBody": "Share this list to add and check off items together."
   },
@@ -414,6 +422,9 @@
     "noItemsMoved": "No items could be moved to pantry",
     "noPantryTitle": "No pantry available",
     "noPantryBody": "Please create a pantry in your home first.",
+    "fromStore": "{{items}} from {{store}}",
+    "fromNoStore": "{{items}} with no store",
+    "changeStoreOfAll": "Change the store of all of these",
     "queued": "Queued — items will move to your pantry when you're back online",
     "alreadyThereSuffix_one": " ({{count}} was already there)",
     "alreadyThereSuffix_other": " ({{count}} were already there)",

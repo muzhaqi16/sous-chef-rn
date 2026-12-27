@@ -8,7 +8,7 @@
  */
 import type { DocumentNode } from 'graphql';
 import type {
-  RefusedRowsNarrower,
+  BatchNarrower,
   ReplayReconciler,
 } from '#apollo/offlineQueue/types';
 import type { ReplayPreparer } from '#apollo/offlineQueue/replayPreparation';
@@ -104,7 +104,7 @@ export const FEATURE_REPLAY_PREPARATIONS: ByOperation<ReplayPreparer> = [
 ];
 
 /** Batches whose refused rows become a write of their own. */
-export const FEATURE_REFUSED_ROWS: ByOperation<RefusedRowsNarrower> = [
+export const FEATURE_REFUSED_ROWS: ByOperation<BatchNarrower> = [
   ...declared('refusedRows'),
 ];
 

@@ -116,7 +116,7 @@ it('replays this build’s document after a restart and applies the answer', asy
     throw new Error('queued entry was not persisted');
   expect(reloaded.mutation).toBe(UpdateHomeDocument);
 
-  await new QueueManager()['executeMutation'](reloaded);
+  await new QueueManager()['processMutation'](reloaded);
 
   expect(update.fired).toEqual([{ input: { id: 'home-1', name: 'After' } }]);
   expect(

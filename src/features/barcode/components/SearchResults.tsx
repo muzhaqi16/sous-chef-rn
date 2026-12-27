@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { useTranslation } from '#i18n';
 import { ProductResultCard } from './ProductResultCard';
 import { ActionButtons } from './ActionButtons';
@@ -9,6 +10,7 @@ import { useAddScannedItem } from '#features/barcode/hooks/useAddScannedItem';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import type { BarcodeSource, ScanAmount } from '#features/barcode/types';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
+import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
 import { View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -16,6 +18,7 @@ import { useSetPendingPantryScrollToTop } from '#store/useAppStore';
 import { useUnitIndex, useUnits } from '#entities/unit/unitData';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
+import { useGoneOffer } from '#features/pantry/hooks/useGoneOffer';
 import { useHeldStacks } from '#features/pantry/hooks/useHeldStacks';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { reportValidationErrors } from '#utils/validation/common';
@@ -30,7 +33,10 @@ import {
   scanAmountSchema,
   type ScanAmountFormValues,
 } from './scanAmountFormConfig';
-import { useStoreModeCart } from '#features/shoppingList/hooks/useStoreModeCart';
+import {
+  useStoreModeCart,
+  type SheetPurchase,
+} from '#features/shoppingList/hooks/useStoreModeCart';
 import { PurchaseAmountSheet } from '#features/shoppingList/ui/PurchaseAmountSheet';
 import { useProductDietaryAlerts } from '#features/barcode/hooks/useProductDietaryAlerts';
 import { HouseholdAlertsSection } from './HouseholdAlertsSection';
@@ -41,7 +47,7 @@ import { StoreShelfPriceSection } from './StoreShelfPriceSection';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useListAsksPrice } from '#features/shoppingList/hooks/useListAsksPrice';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
-import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
+import { useShoppedStore } from '#features/shoppingList/hooks/useShoppedStore';
 import { useProductOrigin } from '#features/barcode/hooks/useProductOrigin';
 import { ProductOriginSection } from './ProductOriginSection';
 import { useProductBrandListings } from '#features/barcode/hooks/useProductBrandListings';
@@ -120,6 +126,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     pantryId,
     shoppingListId,
   });
+  const offerGone = useGoneOffer();
   const units = useUnits() ?? [];
   const unitIndex = useUnitIndex();
   // Live: the pantry may finish loading, or a member add one, while open.
@@ -153,7 +160,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     source === 'storeMode' ? shoppingListId : undefined,
     item,
   );
-  const household = useProductDietaryAlerts(item.id);
+  const household = useProductDietaryAlerts(item.id, shoppingListId);
   const origin = useProductOrigin(item.id, item.brandParentName);
   // Mounted per scan: a second read of the same lists asks nothing.
   const brandLists = useBrandLists();
@@ -181,14 +188,11 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     sheetUnit ?? item.trackingUnit,
     listCurrency,
   );
-  const { shoppingList: storeModeList } = useShoppingListDetails(
-    storeModeListId ?? undefined,
-  );
-  const shelfPrices = useStoreShelfPrices(
-    item.id,
-    storeModeListId,
-    storeModeList?.targetStore?.id,
-  );
+  const shopped = useShoppedStore(storeModeListId);
+  const shelfPrices = useStoreShelfPrices(item.id, storeModeListId, {
+    storeId: shopped.store?.id,
+    as: 'shoppedStore',
+  });
 
   const onPantryAdded = () => {
     setIsAdded(true);
@@ -205,9 +209,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
    * Ticks the line the scan fulfils, else adds the product and ticks it;
    * whether the product reached the cart.
    */
-  const addToCart = async (
-    paid: { quantity: number; totalPrice: number | null } | null,
-  ): Promise<boolean> => {
+  const addToCart = async (paid: SheetPurchase | null): Promise<boolean> => {
     const lineId = cart.line?.id ?? (await addToShoppingList(item)).rowId;
     if (!lineId) {
       alertService.alert(t('labels.error'), t('errors.addItemFailedRetry'));
@@ -250,6 +252,18 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
               t('errors.addItemFailedRetry'),
             );
             return;
+          }
+          // An empty pack is what a person scans on to a list.
+          const offer = offerGone({
+            listId: shoppingListId,
+            itemId: item.id,
+            name: item.name,
+          });
+          if (offer) {
+            toastService.success(
+              t('addItemSheet.added', { name: item.name }),
+              offer,
+            );
           }
           setIsAdded(true);
           onScanAnother();
@@ -318,11 +332,16 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     addItem(null, null);
   };
 
-  const handlePrice = (quantity: number, totalPrice: number | null) => {
+  const handlePrice = (
+    quantity: number,
+    totalPrice: number | null,
+    picked: PurchaseStore | null,
+  ) => {
     void executeWithLoadingState(
       async () => {
         // A failed add keeps the sheet open with what was typed.
-        if (await addToCart({ quantity, totalPrice })) setIsAskingPrice(false);
+        if (await addToCart({ quantity, totalPrice, picked }))
+          setIsAskingPrice(false);
       },
       setIsLoading,
       reportAddFailure,
@@ -478,6 +497,8 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
             }
           }
           currency={listCurrency}
+          store={shopped.store}
+          homeId={shopped.homeId}
           onClose={() => setIsAskingPrice(false)}
           onConfirm={handlePrice}
           loading={isLoading}

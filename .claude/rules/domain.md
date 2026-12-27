@@ -19,5 +19,5 @@ the source), written once as pure functions.
 - Shopping-list ownership is `ownerships` via `isShoppingListOwner`, never the collaborator `role`.
 - A vacuous suggestion payload is refused; whether an empty array counts as a change depends on the field; photos stay out of it (`media.photoUploads` attaches uploads as PENDING with the suggestion); see `buildSuggestibleItemChanges`.
 - Route catalog writes on `Item.canEdit`/`canSuggest`, never `visibility`; `canEdit: false` doesn't imply suggest.
-- A tick records the purchase price at the list's `targetStoreId`, never the line's `preferredStoreId`, which stays the "buy it at X" hint.
+- A tick states the store it was bought at, which `purchaseStoreOf` picks: the one picked for the item, else the trip's, else the list's `targetStoreId`, else, with prices on, the usual store used last. The price is recorded there, never at the line's `preferredStoreId`, which stays the "buy it at X" hint. The API reads it only as the line becomes purchased; `correctPurchasedItemsStore` changes it until the line is in the pantry.
 - An estimate is never a paid price: an untouched price field ticks unpriced; "to go" is the line's estimate, else `suggestedPrice`; a receipt `DISCOUNT` with `appliesTo: null` is never subtracted.

@@ -9,6 +9,7 @@ import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHa
 import { createQueueLink } from '#apollo/offlineQueue/queueLink';
 import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
+import { QueueStatus } from '#apollo/offlineQueue/types';
 import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { UpdateBrandListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import { updateBrandListWrite } from '#features/profile/offline/localWrites';
@@ -16,6 +17,7 @@ import type { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { attachReplicaForSeeds } from '../listRowSeed';
+import { makeQueuedMutation } from '../queuedMutation';
 import { aRefusal } from './edgeServer';
 import type { EdgeServer } from './renderOnDevice';
 import { openDevice } from './seed';
@@ -37,6 +39,8 @@ export interface RefusedChange extends MadeChange {
   code: TopLevelErrorCode;
   /** How long ago it was made; one past the replay window is never replayed. */
   madeDaysAgo?: number;
+  /** How many later changes wait for it. */
+  waiting?: number;
 }
 
 /** The device's client with its queue in front of `server`, as the app's. */
@@ -110,7 +114,7 @@ export async function aWaitingWrite(
  */
 export async function aRefusedWrite(
   server: EdgeServer,
-  { code, madeDaysAgo = 0, ...change }: RefusedChange,
+  { code, madeDaysAgo = 0, waiting = 0, ...change }: RefusedChange,
 ): Promise<void> {
   const client = deviceOver(server);
   server.fails(
@@ -127,6 +131,14 @@ export async function aRefusedWrite(
   }
   server.fails(UpdateBrandListDocument, aRefusal(code));
   await queueManager.whenIdle();
+  const [refused] = queueStore.getRefused();
+  if (!refused) return;
+  for (let place = 0; place < waiting; place += 1) {
+    const { id, userId } = refused;
+    queueStore.addMutation(
+      makeQueuedMutation({ userId, status: QueueStatus.REFUSED, heldBy: id }),
+    );
+  }
 }
 
 // A pass the test started ends first; with no token, none starts.

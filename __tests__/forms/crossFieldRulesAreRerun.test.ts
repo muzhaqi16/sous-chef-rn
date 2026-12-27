@@ -138,6 +138,7 @@ const FORM_OWNERS: Record<string, string> = {
     'src/features/mealPlan/components/GenerateShoppingListSheet.tsx',
   correctWeightSchema:
     'src/features/pantry/components/modals/CorrectPackageSizeModal.tsx',
+  packageSizeSchema: 'src/features/recipes/components/PackageSizeSheet.tsx',
   reportContentSchema: 'src/features/profile/ui/ReportContentSheet.tsx',
 };
 

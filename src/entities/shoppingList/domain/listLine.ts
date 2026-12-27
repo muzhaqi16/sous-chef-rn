@@ -8,6 +8,7 @@ import type { Measure, UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { ShownNutritionValues } from '#domain/nutrition';
 import type { Aisle } from './aisle';
+import type { PurchaseStore } from './purchase';
 
 /** A line on a list, as the list shows it. */
 export interface ShoppingListLine {
@@ -72,13 +73,14 @@ export interface LinePerson {
   } | null;
 }
 
-/** Whether a line is bought, by whom, and what it cost. */
+/** Whether a line is bought, by whom, where, and what it cost. */
 export interface LinePurchase {
   readonly isPurchased: boolean;
   /** When it went into a pantry; a stocked line shows it. */
   readonly movedToPantryAt: string | null;
   readonly purchasedAt: string | null;
   readonly purchasedBy: LinePerson | null;
+  readonly store: PurchaseStore | null;
   readonly purchasedPrice: Money | null;
   readonly purchasedQuantity: number | null;
 }

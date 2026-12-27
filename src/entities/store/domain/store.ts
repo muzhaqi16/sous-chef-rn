@@ -62,6 +62,25 @@ export const isCompared = (
   (lastUsedAt !== null && Date.parse(lastUsedAt) >= since) ||
   (store !== null && listed.has(store.id));
 
+/**
+ * The store used last among the usual stores compared since `since`; null
+ * where none was used. A whole chain is no store to have been at.
+ */
+export function lastUsedStoreOf(
+  usual: readonly UsualStore[],
+  since: number,
+  listed: ReadonlySet<string>,
+): Store | null {
+  let last: { store: Store; at: number } | null = null;
+  for (const entry of usual) {
+    const { store, lastUsedAt } = entry;
+    if (!store || !lastUsedAt || !isCompared(entry, since, listed)) continue;
+    const at = Date.parse(lastUsedAt);
+    if (!last || at > last.at) last = { store, at };
+  }
+  return last && last.store;
+}
+
 type Ranked = {
   isPinned: boolean;
   compared: boolean;

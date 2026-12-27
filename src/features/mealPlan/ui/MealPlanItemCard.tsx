@@ -125,8 +125,8 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
   );
   const handlePress = onPress ? () => onPress(item.id) : undefined;
 
-  // A read-only row mounts no swipe gesture, so it sits in any scroll host.
-  if (!onToggleCompleted && !onDelete) {
+  // With nothing to swipe to it mounts no gesture, so it sits in any scroll host.
+  if (!onDelete) {
     return (
       <RowCard>
         <ListItem
@@ -149,11 +149,9 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
         itemId={item.id}
         accessibilityLabel={accessibilityLabel}
         onPress={handlePress}
-        rightActions={
-          onDelete
-            ? [deleteAction(t('labels.delete'), () => onDelete(item.id))]
-            : undefined
-        }
+        rightActions={[
+          deleteAction(t('labels.delete'), () => onDelete(item.id)),
+        ]}
         onSwipeableWillOpen={onSwipeableWillOpen}
         onSwipeableClose={onSwipeableClose}
       >

@@ -1,4 +1,8 @@
 {
+  "goneOffer": {
+    "stillHeld": "Nella dispensa ne risulta ancora.",
+    "done": "Segnato che non hai più {{name}}"
+  },
   "stillGood": {
     "title": "È ancora buono?",
     "body": "Controlla aspetto e odore. Carne e pesce crudi possono non essere sicuri anche se sembrano a posto. Non spostare mai la data del latte in polvere per neonati o una data “da consumare entro”.",
@@ -223,7 +227,8 @@
     "purposeCooking": "Cucina",
     "purposeTransfer": "Trasferimento",
     "useAll": "Usa tutto",
-    "optionalDetails": "Dettagli facoltativi"
+    "optionalDetails": "Dettagli facoltativi",
+    "estimated": "Stimato"
   },
   "pantryAction": {
     "useByDefault": "Da consumare entro",

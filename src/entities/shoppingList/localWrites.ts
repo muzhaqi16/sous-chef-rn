@@ -30,6 +30,10 @@ export type UpdateRowInputs = {
         'purchasedQuantity' | 'unitPrice'
       >
     >;
+    /** Where it is bought; unstated for a purchase at no known store. */
+    store?: ShoppingListItemRow['purchaseInfo']['store'];
+    /** Who buys it. */
+    by?: ShoppingListItemRow['purchaseInfo']['purchasedBy'];
   };
   /** The row as the person saw it. */
   baseline?: RowFields;
@@ -41,6 +45,11 @@ export type UpdateRowInputs = {
 };
 
 export type RemoveRowsInputs = { listId: string };
+
+/** Where bought lines were bought after all. */
+export type CorrectStoreInputs = {
+  store: NonNullable<ShoppingListItemRow['purchaseInfo']['store']>;
+};
 
 /**
  * A line's fields as its conflict read states them: an amount by its figure

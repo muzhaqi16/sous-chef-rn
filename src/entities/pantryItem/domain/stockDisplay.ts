@@ -1,4 +1,10 @@
-import type { UnitType } from '#domain/measure';
+import {
+  readingOf,
+  type MeasureReadingShape,
+  type MeasureShape,
+  type ReadingSystem,
+  type UnitType,
+} from '#domain/measure';
 
 type UnitShape = { id: string; symbol: string };
 
@@ -22,6 +28,9 @@ const FRACTION_WINDOW = 0.002;
 
 /** How far a held count may sit from a whole one and still be it. */
 const WHOLE_WINDOW = 1e-6;
+
+/** How far a count left may sit from a whole one and read as it: no one sees a hundredth of a can. */
+const SEEN_WINDOW = 0.01;
 
 const STOCK_NOISE_SCALE = 1e9;
 
@@ -213,6 +222,30 @@ export function amountLeftOf<Shown, Inside>({
     quantity: nearestCommonFraction(held, commonFractions),
     unit: shown.unit,
   };
+}
+
+/**
+ * What is left as a person reads it: a count is whole or a common fraction,
+ * never a decimal (9 3/4 cans, not 9.933), and any left is never none.
+ */
+export function leftAsRead(
+  quantity: number,
+  type: UnitType | null | undefined,
+): number {
+  if (type !== 'COUNT') return quantity;
+  const whole = wholeWithin(quantity, SEEN_WINDOW);
+  return whole !== null && whole > 0
+    ? whole
+    : nearestCommonFraction(quantity, null);
+}
+
+/** A stack's amount left in the reader's system, as every screen shows it. */
+export function leftReadingOf<R extends MeasureReadingShape>(
+  { amountLeft }: { readonly amountLeft: MeasureShape<R> },
+  system: ReadingSystem,
+): R {
+  const reading = readingOf(amountLeft, system);
+  return { ...reading, value: leftAsRead(reading.value, reading.type) };
 }
 
 /**

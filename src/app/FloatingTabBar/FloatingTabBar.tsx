@@ -11,6 +11,7 @@ import Animated, {
 import { StyleSheet } from 'react-native-unistyles';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import {
+  opensAddMenu,
   useTabBarHeight,
   useTabBarState,
   useTabBarSetters,
@@ -47,7 +48,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   navigation,
   tabs,
 }) => {
-  const { showAddButton, addButtonConfig, addMenu, isAddMenuOpen } =
+  const { showAddButton, addButtonConfig, addMenu, isAddMenuOpen, activeTab } =
     useTabBarState();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isNarrow = windowWidth < NARROW_WIDTH;
@@ -77,7 +78,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const {
     setActiveTab,
     setAddButtonRect,
-    setAddMenuOpen,
+    openAddMenu,
+    closeAddMenu,
     setTabBarHeight,
     scrollTabBarHidden,
   } = useTabBarSetters();
@@ -90,33 +92,33 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
 
   const showNavigationLabels = useShowNavigationLabels();
 
-  // A menu of one is its action; of two or more, the `+` opens it.
-  const [onlyAction] = addMenu ?? [];
-  const hasMenu = !!addMenu && addMenu.length > 1;
-  const isMenuShown = hasMenu && isAddMenuOpen;
+  // With no menu to open, the `+` is its first action, or why none can run.
+  const [firstAction] = addMenu ?? [];
+  const hasMenu = !!addMenu && opensAddMenu(addMenu);
   const menuProgress = useSharedValue(0);
   // The scrim fades on its own: the `+`'s under-damped spring would swing its
   // opacity past open and back several times before it settles.
   const menuFade = useSharedValue(0);
   useEffect(() => {
-    menuProgress.set(withSpring(isMenuShown ? 1 : 0, motion.spring.SNAPPY));
+    menuProgress.set(withSpring(isAddMenuOpen ? 1 : 0, motion.spring.SNAPPY));
     menuFade.set(
-      withTiming(isMenuShown ? 1 : 0, {
-        duration: isMenuShown
+      withTiming(isAddMenuOpen ? 1 : 0, {
+        duration: isAddMenuOpen
           ? SHEET.BACKDROP_FADE_IN
           : SHEET.BACKDROP_FADE_OUT,
       }),
     );
-  }, [isMenuShown, menuProgress, menuFade]);
-  const closeAddMenu = () => setAddMenuOpen(false);
+  }, [isAddMenuOpen, menuProgress, menuFade]);
+  const closeMenu = () => closeAddMenu(activeTab);
 
   const handleAddPress = () => {
     if (hasMenu) {
-      setAddMenuOpen(!isAddMenuOpen);
-    } else if (onlyAction?.disabledReason) {
-      toastService.info(onlyAction.disabledReason);
+      if (isAddMenuOpen) closeMenu();
+      else openAddMenu(activeTab);
+    } else if (firstAction?.disabledReason) {
+      toastService.info(firstAction.disabledReason);
     } else {
-      onlyAction?.onPress();
+      firstAction?.onPress();
     }
   };
   const {
@@ -261,8 +263,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
       ]}
       testID={kitTestIDs.tabBar}
       // Behind the open add menu, like the screen (`BehindAddMenu`).
-      importantForAccessibility={isMenuShown ? 'no-hide-descendants' : 'auto'}
-      accessibilityElementsHidden={isMenuShown}
+      importantForAccessibility={isAddMenuOpen ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={isAddMenuOpen}
       onLayout={event => {
         setTabBarHeight(Math.round(event.nativeEvent.layout.height));
       }}
@@ -316,7 +318,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         onPress={handleAddPress}
         icon={addButtonConfig.icon}
         iconLibrary={addButtonConfig.iconLibrary}
-        disabledReason={hasMenu ? undefined : onlyAction?.disabledReason}
+        disabledReason={hasMenu ? undefined : firstAction?.disabledReason}
         {...(hasMenu && { menuOpen: isAddMenuOpen, menuProgress })}
       />
     </Animated.View>
@@ -331,7 +333,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         fade={menuFade}
         buttonBottom={floatingButtonStyle.bottom}
         buttonRightStyle={addButtonOffsetStyle}
-        onClose={closeAddMenu}
+        onClose={closeMenu}
       />
     ) : null;
 

@@ -42,7 +42,7 @@ import {
 } from './pantryDisplay/renderItem';
 import { PantryEmptyState } from './PantryEmptyState';
 import { PantryListSkeletonOverlay } from './PantryListSkeletonOverlay';
-import { StockCheckEntry } from './StockCheckEntry';
+import { StockCheckEntry } from '../ui/StockCheckEntry';
 import { useStockCheckEntry } from './useStockCheckEntry';
 import { StockCheckSheet } from '../ui/StockCheckSheet';
 import type { PantryContentProps } from './pantryDisplay/types';
@@ -69,6 +69,7 @@ export const PantryContent = ({
   onItemFreeze,
   onItemStillGood,
   onAddItem,
+  addDisabledReason,
   onRefresh,
   refreshing = false,
   loading = false,
@@ -333,6 +334,7 @@ export const PantryContent = ({
                         locationFilter={locationFilter}
                         tabs={resolvedTabs}
                         onAddItem={onAddItem}
+                        addDisabledReason={addDisabledReason}
                         noHomeSelected={noHomeSelected}
                         noHomes={noHomes}
                         noPantries={noPantries}

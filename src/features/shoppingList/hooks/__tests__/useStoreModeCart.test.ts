@@ -143,7 +143,11 @@ describe('useStoreModeCart', () => {
     const cart = renderCart({ toBuy: [peanutButter()], server });
 
     act(() => {
-      void cart.current.tick('pb', { quantity: 2, totalPrice: 7 });
+      void cart.current.tick('pb', {
+        quantity: 2,
+        totalPrice: 7,
+        picked: null,
+      });
     });
     await server.receives(UpdateShoppingListItemDocument);
 

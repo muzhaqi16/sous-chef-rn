@@ -229,17 +229,3 @@ export interface ReviewChanges {
   readonly rating?: number;
   readonly comment?: string;
 }
-
-/** How the pantry covers one of a recipe's lines, as the server matched it. */
-export interface IngredientMatch {
-  readonly ingredientId: string;
-  /** The pantry covers the line, and the stack matched holds all of it alone. */
-  readonly isAvailable: boolean;
-  /** Null when the recipe states no amount. */
-  readonly suggestedQuantity: number | null;
-  readonly suggestedUnit: IngredientUnit | null;
-  /** The stack the server picked; null when the pantry holds none. */
-  readonly matchedStackId: string | null;
-  /** Every other stack that serves the line, in the order a cook draws them. */
-  readonly alternativeStackIds: readonly string[];
-}

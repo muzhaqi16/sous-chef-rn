@@ -380,6 +380,8 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
             swipe={press}
             title={itemName}
             subtitle={subtitle}
+            // A note says why it is listed; its price still shows beside it.
+            subtitleNumberOfLines={note ? 2 : 1}
             trailingActions={trailingActions}
             leftElement={leftElement}
             checkboxElement={checkboxElement}

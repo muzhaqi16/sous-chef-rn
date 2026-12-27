@@ -12,7 +12,7 @@ import {
   FEATURE_REFUSED_ROWS,
   FEATURE_SETTLED_REPLAYS,
 } from '#features/registry.data';
-import type { RefusedRowsNarrower, ReplayReconcilerTable } from './types';
+import type { BatchNarrower, ReplayReconcilerTable } from './types';
 
 export const MERGE_REPORTERS: ReplayReconcilerTable = byOperation(
   FEATURE_MERGE_REPORTERS,
@@ -30,7 +30,7 @@ export const CONVERGED_REPLAYS: ReplayReconcilerTable = byOperation(
   FEATURE_CONVERGED_REPLAYS,
 );
 
-export const REFUSED_ROW_NARROWERS: Record<string, RefusedRowsNarrower> =
+export const REFUSED_ROW_NARROWERS: Record<string, BatchNarrower> =
   byOperation(FEATURE_REFUSED_ROWS);
 
 export const MERGED_QUANTITY_OVERWRITES: Record<

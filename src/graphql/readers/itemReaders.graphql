@@ -97,6 +97,7 @@ fragment ItemReaders on Item {
   quickAddUnit {
     id
   }
+  rootId
   shelfLifeDays
   shelfLifeOpenedDays
   shownNutrition {

@@ -45,8 +45,15 @@ import {
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import type { LaidOut } from '#/test-utils/builders/layout';
-import { FeatureFlagName } from '#graphql/generated/schemaTypes';
+import {
+  FeatureFlagName,
+  MembershipRole,
+} from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
+import {
+  MarkRecipeAsCookedDocument,
+  RecipeIngredientMatchesDocument,
+} from '#features/recipes/graphql/recipe.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { MealTimesDocument } from '#features/mealPlan/hooks/useMealIsOver.generated';
 import { todayTestIDs } from '#features/today/testIDs';
@@ -92,6 +99,12 @@ const TODAY = todayKey();
 const ME = 'user-1';
 
 const KITCHEN = aHome({ id: 'h1', name: 'Test Home', pantries: ['p1'] });
+const GUEST_KITCHEN = aHome({
+  id: 'h1',
+  name: 'Test Home',
+  pantries: ['p1'],
+  role: MembershipRole.Guest,
+});
 const CABIN = aHome({ id: 'h2', name: 'Cabin' });
 
 /** Signed in since before Getting started shipped, so the tiles show. */
@@ -103,10 +116,11 @@ const COOK = {
   createdAt: '2026-01-05T09:00:00Z',
 };
 
-/** A plan covering today, holding `meals`. */
-const thisWeek = (meals: readonly PlannedMeal[]) =>
+/** A plan covering today, holding `meals`; the person's own unless `shared`. */
+const thisWeek = (meals: readonly PlannedMeal[], shared: boolean) =>
   aMealPlan({
     id: 'mp1',
+    ...(shared ? { ownerId: 'user-2', homeId: 'h1' } : {}),
     startsOn: addDaysToKey(TODAY, -1),
     endsOn: addDaysToKey(TODAY, 5),
     meals,
@@ -204,8 +218,8 @@ interface Suggesting {
 }
 
 /**
- * What the server answers: every flag it owns on, Recipes' suggestions, and
- * when the person eats.
+ * What the server answers: every flag it owns on, Recipes' suggestions, when
+ * the person eats, and no stack for any ingredient of a cook.
  */
 function serving(
   { count = 5, coverage = 80, held = false }: Suggesting,
@@ -236,6 +250,7 @@ function serving(
         },
       })),
     })
+    .answers(RecipeIngredientMatchesDocument, { recipeIngredientMatches: [] })
     .answers(MealTimesDocument, {
       me: {
         id: ME,
@@ -254,6 +269,8 @@ interface Visit {
   plans?: 'week' | 'none' | 'unread';
   /** This week's meals. */
   meals?: readonly PlannedMeal[];
+  /** The person is a guest in the kitchen's home, whose plan this week's is. */
+  guest?: boolean;
   unread?: number;
   /**
    * The homes the device holds: the kitchen's, it and a cabin, none, none read
@@ -277,6 +294,7 @@ async function openToday({
   due,
   plans = 'week',
   meals = MEALS,
+  guest = false,
   unread = 0,
   homes = 'kitchen',
   stock = STOCKED,
@@ -285,7 +303,7 @@ async function openToday({
   layout,
 }: Visit = {}) {
   const household: Record<NonNullable<Visit['homes']>, readonly Seed[]> = {
-    kitchen: [KITCHEN, stocked(stock)],
+    kitchen: [guest ? GUEST_KITCHEN : KITCHEN, stocked(stock)],
     two: [CABIN, KITCHEN, stocked(stock)],
     none: [noHomes],
     unread: [],
@@ -310,7 +328,7 @@ async function openToday({
       seed: [
         ...household[homes],
         lists === 'weekly' ? WEEKLY : noShoppingLists,
-        ...(plans === 'week' ? [thisWeek(meals)] : []),
+        ...(plans === 'week' ? [thisWeek(meals, guest)] : []),
         ...(plans === 'none' ? [noMealPlans] : []),
         ...PLANNED_RECIPES,
         ...Array.from({ length: unread }, (_, index) =>
@@ -638,6 +656,40 @@ describe("today's meals", () => {
     expect(screen.getByTestId(todayTestIDs.mealRow('mi1'))).toBeTruthy();
     expect(
       screen.queryByTestId(todayTestIDs.mealsSeeAll),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('cooks a ticked meal in the cook sheet, and leaves it out from then on', async () => {
+    await openToday();
+    const user = userEvent.setup();
+
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mi1')),
+    );
+    await server.answered(RecipeIngredientMatchesDocument);
+    await user.press(screen.getByTestId(recipesTestIDs.cookConfirm));
+    await server.requested(MarkRecipeAsCookedDocument);
+
+    expect(server.requestsFor(MarkRecipeAsCookedDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          recipeId: 'r1',
+          mealPlanItemId: 'mi1',
+        }),
+      }),
+    ]);
+    expect(
+      screen.queryByTestId(todayTestIDs.mealRow('mi1')),
+    ).not.toBeOnTheScreen();
+    expect(screen.getByTestId(todayTestIDs.nothingLeft)).toBeVisible();
+  });
+
+  it('offers no tick on a plan the person may only read', async () => {
+    await openToday({ guest: true });
+
+    expect(screen.getByTestId(todayTestIDs.mealRow('mi1'))).toBeTruthy();
+    expect(
+      screen.queryByTestId(mealPlanTestIDs.itemCompleteToggle('mi1')),
     ).not.toBeOnTheScreen();
   });
 

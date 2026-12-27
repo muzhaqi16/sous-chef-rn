@@ -110,7 +110,7 @@ export const useOverlayBackdropPresence = (): boolean => {
   return internal?.isVisible ?? false;
 };
 
-// Surfaces that draw their own scrim in a native Modal (a Dialog, an alert),
+// Surfaces that draw their own scrim (a Dialog, an alert, the `+`'s menu),
 // counted apart from the dim so they move none of the chrome the dim moves.
 let modalsShown = 0;
 const modalListeners = new Set<() => void>();

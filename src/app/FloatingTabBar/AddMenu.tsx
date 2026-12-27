@@ -17,6 +17,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
+import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
 import { SHEET } from '#constants/animations';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { motion } from '#theme/motion';
@@ -52,6 +53,7 @@ export const AddMenu: React.FC<AddMenuProps> = ({
 }) => {
   const firstEntryRef = useRef<ViewInstance>(null);
   const scrollerRef = useRef<ScrollViewInstance>(null);
+  useModalPresence(open);
 
   useEffect(() => {
     if (!open) return;

@@ -88,8 +88,10 @@ interface ShoppingListTabsProps {
   batchMoveToPantryLoading?: boolean;
   /** The bought lines a move sends: the whole list's, whatever the search shows. */
   toPutAwayCount?: number;
-  // Rendered inside FlashList so the RefreshControl sits in the right place.
-  listHeaderComponent?: React.ReactElement | null;
+  /** What heads what is to buy, and scrolls with it. */
+  toBuyHeader?: React.ReactElement | null;
+  /** The last row of what is to buy, after its items. */
+  toBuyFooter?: React.ReactElement | null;
   searchQuery?: string;
   // Collapsible scroll handlers — threaded to FlashList via data context.
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -157,7 +159,8 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   onScrollEndDrag,
   onMomentumScrollEnd,
   scrollEventThrottle,
-  listHeaderComponent,
+  toBuyHeader,
+  toBuyFooter,
   showImages,
 }) => {
   const { t } = useTranslation('shoppingList');
@@ -218,34 +221,6 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     onSwipeableClose,
   };
 
-  const confirmAction = (
-    title: string,
-    message: string,
-    confirmText: string,
-    onConfirm: () => void,
-    destructive = true,
-  ) => {
-    alertService.alert(title, message, [
-      { text: t('labels.cancel'), style: 'cancel' },
-      {
-        text: confirmText,
-        style: destructive ? 'destructive' : 'default',
-        onPress: onConfirm,
-      },
-    ]);
-  };
-
-  const handleBatchMoveToPantryWithConfirmation = () => {
-    if (toPutAwayCount === 0 || !onBatchMoveToPantry) return;
-    confirmAction(
-      t('shoppingListTabs.moveAllTitle'),
-      t('shoppingListTabs.moveAllBody', { count: toPutAwayCount }),
-      t('shoppingListTabs.moveAll'),
-      onBatchMoveToPantry,
-      false,
-    );
-  };
-
   const isSearching = !!searchQuery?.trim();
 
   // The ids asked about are the ids removed: a line added while the question is
@@ -258,17 +233,23 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     );
     const count = lineIds.length;
     if (count === 0) return;
-    confirmAction(
+    alertService.alert(
       shoppingTabActive
         ? t('shoppingListTabs.clearShoppingTitle')
         : t('shoppingListTabs.clearPurchasedTitle'),
       shoppingTabActive
         ? t('shoppingListTabs.clearShoppingBody', { count })
         : t('shoppingListTabs.clearPurchasedBody', { count }),
-      t('shoppingListTabs.clearAll'),
-      () => {
-        void onClearLines?.(lineIds);
-      },
+      [
+        { text: t('labels.cancel'), style: 'cancel' },
+        {
+          text: t('shoppingListTabs.clearAll'),
+          style: 'destructive',
+          onPress: () => {
+            void onClearLines?.(lineIds);
+          },
+        },
+      ],
     );
   };
 
@@ -336,7 +317,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
           size="small"
           icon="archive-outline"
           title={t('shoppingListTabs.moveAllTitle')}
-          onPress={handleBatchMoveToPantryWithConfirmation}
+          onPress={onBatchMoveToPantry}
           disabled={allPutAway}
           loading={batchMoveToPantryLoading}
           testID={shoppingListTestIDs.batchMoveToPantryButton}
@@ -370,7 +351,8 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     onScrollEndDrag: shoppingTabActive ? onScrollEndDrag : undefined,
     onMomentumScrollEnd: shoppingTabActive ? onMomentumScrollEnd : undefined,
     scrollEventThrottle,
-    listHeaderComponent,
+    listHeaderComponent: toBuyHeader,
+    listFooterComponent: toBuyFooter,
     onViewPurchased: isFinished ? () => jumpTo('purchased') : undefined,
   };
 
@@ -390,7 +372,6 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     onScrollEndDrag: shoppingTabActive ? undefined : onScrollEndDrag,
     onMomentumScrollEnd: shoppingTabActive ? undefined : onMomentumScrollEnd,
     scrollEventThrottle,
-    listHeaderComponent,
   };
 
   const tabData = {

@@ -14,9 +14,11 @@ import { openSwipeAction, tapBarBack } from '../../helpers/actions';
 import { getAuthTokens } from '../../helpers/tokenProvider';
 import { launchAppWithFabricWorkaround } from '../../init';
 import { generateItemName } from '../../helpers/data';
+import { t } from '../../helpers/i18n';
 import {
   retry,
   returnFromField,
+  waitForButtonReady,
   waitForModalClosed,
   waitForModalReady,
 } from '../../helpers/waitFor';
@@ -281,10 +283,13 @@ describe('Pantry tracking', () => {
     const servings = element(by.id(recipesTestIDs.cookServings));
     await servings.replaceText('4');
     await returnFromField(servings, element(by.id(recipesTestIDs.cookConfirm)));
+    await waitForButtonReady(
+      recipesTestIDs.cookConfirm,
+      t('cookSheet.cooked'),
+      WAIT,
+    );
     await element(by.id(recipesTestIDs.cookConfirm)).tap();
-    await waitForModalReady(recipesTestIDs.cookReviewConfirm, WAIT);
-    await element(by.id(recipesTestIDs.cookReviewConfirm)).tap();
-    await waitForModalClosed(recipesTestIDs.cookReviewConfirm, WAIT);
+    await waitForModalClosed(recipesTestIDs.cookConfirm, WAIT);
 
     // 4 servings of a 2-serving recipe: twice its 2 eggs and 8 fl oz.
     jestExpect(await stackOnServer(cookEggs.id)).toEqual({

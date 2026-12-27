@@ -9,6 +9,7 @@ import { useTranslation } from '#i18n';
 import { Icon } from '#components/atoms/Icon';
 import { PasswordInput } from '#components/molecules/PasswordInput';
 import { Button } from '#components/molecules/Button';
+import { ErrorState } from '#components/molecules/ErrorState';
 import { Loading } from '#components/molecules/Loading';
 import { holdsSessionTokens } from '#store/sessionAccessors';
 import { authService } from '#services/authService';
@@ -88,13 +89,19 @@ interface ResetPasswordForm {
 }
 
 export const ResetPasswordScreen: React.FC = () => {
-  const { t } = useTranslation('auth');
   const route = useRoute();
+  const { token } = (route.params ?? {}) as Partial<ResetPasswordRouteParams>;
+  // Another link opened over this one is checked, and filled in, from the start.
+  return <ResetPasswordForLink key={token} token={token} />;
+};
+
+const ResetPasswordForLink: React.FC<Partial<ResetPasswordRouteParams>> = ({
+  token,
+}) => {
+  const { t } = useTranslation('auth');
   const { goBack } = useAppNavigation();
   const { replaceWithLogin } = useAuthNavigation();
   const isLoggedOut = useIsLoggedOut();
-
-  const { token } = (route.params ?? {}) as Partial<ResetPasswordRouteParams>;
 
   const { resetPassword, validateToken } = useResetPassword();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -103,6 +110,9 @@ export const ResetPasswordScreen: React.FC = () => {
   // 'checking' until the server has ruled on the token; 'done' once the reset
   // has gone through.
   const [stage, setStage] = useState<'checking' | 'form' | 'done'>('checking');
+  // Why the server gave no ruling on the token; null while it is asked.
+  const [uncheckedReason, setUncheckedReason] = useState<string | null>(null);
+  const [checkAttempt, setCheckAttempt] = useState(0);
 
   const form = useForm<ResetPasswordForm>({
     resolver: yupResolver(resetPasswordSchema),
@@ -135,22 +145,26 @@ export const ResetPasswordScreen: React.FC = () => {
     let cancelled = false;
 
     const check = async () => {
-      // An unreachable server is NOT proof the link is good. Fail closed: show
-      // the invalid-link view, let them try again.
-      const accepted = await validateToken(token);
+      const ruling = await validateToken(token);
       if (cancelled) return;
 
-      if (accepted) setStage('form');
-      else setIsTokenRejected(true);
+      if (ruling.status === 'accepted') setStage('form');
+      else if (ruling.status === 'rejected') setIsTokenRejected(true);
+      else setUncheckedReason(ruling.body);
     };
 
-    // `validateToken` settles a failure as `false`, so the check never rejects.
+    // `validateToken` settles a failure as an outcome, so the check never rejects.
     void check();
 
     return () => {
       cancelled = true;
     };
-  }, [token, hasValidTokenFormat, validateToken]);
+  }, [token, hasValidTokenFormat, validateToken, checkAttempt]);
+
+  const checkAgain = () => {
+    setUncheckedReason(null);
+    setCheckAttempt(attempt => attempt + 1);
+  };
 
   const handleTokenRejected = () => {
     setIsTokenRejected(true);
@@ -269,6 +283,21 @@ export const ResetPasswordScreen: React.FC = () => {
             {isLoggedOut ? t('auth.backToSignIn') : t('labels.goBack')}
           </Button>
         </View>
+      </Screen>
+    );
+  }
+
+  if (uncheckedReason !== null) {
+    return (
+      <Screen header={{ close: goBack }} scroll="none">
+        <ErrorState
+          icon="cloud-offline-outline"
+          severity="warning"
+          title={t('dataState.errorTitle')}
+          message={uncheckedReason}
+          onRetry={checkAgain}
+          alignment="center"
+        />
       </Screen>
     );
   }

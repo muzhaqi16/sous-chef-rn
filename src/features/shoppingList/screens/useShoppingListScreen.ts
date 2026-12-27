@@ -6,7 +6,6 @@ import { isShoppingListOwner } from '#features/shoppingList/utils/ownershipHelpe
 import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';
 import { useViewerHomeRoles } from '#features/home/hooks/useViewerMembership';
 import { resolveImageUrl } from '#utils/imageUtils';
-import { isResourceAccessLostError } from '#apollo/utils/graphqlErrors';
 import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
 import { useShoppingListsQuery } from '../hooks/useShoppingListsQuery';
 import { useShoppingListSelection } from '../hooks/useShoppingListSelection';
@@ -25,15 +24,8 @@ export function useShoppingListScreen() {
     refetch: refetchLists,
   } = useShoppingListsQuery();
 
-  // Lists whose read came back FORBIDDEN, or null (deleted/unshared), this
-  // session. Excluded from selection so auto-select can't re-pick a list the user
-  // lost access to while its (cache-only) entry lingers before the lite query drops it.
-  const [deniedListIds, setDeniedListIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-
   const { currentListId, currentList, setSelectedShoppingListId } =
-    useShoppingListSelection(lists, deniedListIds);
+    useShoppingListSelection(lists);
 
   const {
     unpurchasedItems: filteredUnpurchasedItems,
@@ -41,7 +33,6 @@ export function useShoppingListScreen() {
     rawUnpurchasedItems,
     rawPurchasedItems,
     shoppingList: currentListDetails,
-    listNotFound,
     detailsLoading,
     loading: itemsLoading,
     error,
@@ -60,20 +51,6 @@ export function useShoppingListScreen() {
     toggleItem,
     recordPurchase,
   } = useShoppingListManagement(currentListId);
-
-  // Access loss arrives two ways: revoked access is a FORBIDDEN `error`, while a
-  // deleted/unshared list resolves to null data (`listNotFound`). Recording the
-  // id lets selection auto-pick the next valid list, instead of the
-  // previousData fallback holding a stale, inaccessible one on screen.
-  // Adjusting state during render, not an effect.
-  if (
-    currentListId &&
-    !deniedListIds.has(currentListId) &&
-    (listNotFound || isResourceAccessLostError(error))
-  ) {
-    const deniedId = currentListId;
-    setDeniedListIds(prev => new Set(prev).add(deniedId));
-  }
 
   // Turning images off waits for pull-to-refresh; turning them on is immediate.
   const showImagesPreference = useShowShoppingListImages();

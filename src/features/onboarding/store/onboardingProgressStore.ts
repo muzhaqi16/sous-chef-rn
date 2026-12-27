@@ -2,7 +2,11 @@ import { create } from 'zustand';
 import { createJSONStorage } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
+import {
+  hydrateWhenStarted,
+  persistStore,
+  storeLoaded,
+} from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 
 /** A question step onboarding can reopen at after the app restarts. */
@@ -185,19 +189,9 @@ export const useOnboardingAnswers = () =>
 export const useOnboardingReceiptItems = () =>
   useOnboardingProgressStore(state => state.receiptItems);
 
-/**
- * Resolves once the device copy has loaded. A write before then is saved over
- * it, and a read sees the defaults: with inline requires this module first
- * loads at its first use, so its hydration is still running then.
- */
-const progressLoaded = async (): Promise<void> => {
-  const stored = useOnboardingProgressStore.persist;
-  if (!stored.hasHydrated()) await stored.rehydrate();
-};
-
 /** The furthest question reached, read from the device; null before any. */
 export async function storedResumableStep(): Promise<ResumableOnboardingStep | null> {
-  await progressLoaded();
+  await storeLoaded(useOnboardingProgressStore);
   return useOnboardingProgressStore.getState().reachedStep;
 }
 
@@ -205,6 +199,6 @@ export async function storedResumableStep(): Promise<ResumableOnboardingStep | n
 export async function recordReachedStep(
   step: ResumableOnboardingStep,
 ): Promise<void> {
-  await progressLoaded();
+  await storeLoaded(useOnboardingProgressStore);
   useOnboardingProgressStore.getState().recordReachedStep(step);
 }

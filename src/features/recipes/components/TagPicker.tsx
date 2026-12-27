@@ -6,6 +6,7 @@ import { TextLink } from '#components/atoms/TextLink';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
 import { FlashList } from '@shopify/flash-list';
+import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
@@ -113,6 +114,7 @@ const TagPickerContent: React.FC<TagPickerContentProps> = ({
         <FlashList
           renderScrollComponent={BottomSheetScrollable}
           data={filteredTags}
+          maintainVisibleContentPosition={MVCP_DISABLED}
           renderItem={renderTagItem}
           getItemType={getItemType}
           keyExtractor={(item: string) => item}

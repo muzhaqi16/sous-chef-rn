@@ -11,6 +11,7 @@ import {
 import { liveSessionUserId, sessionAccessToken } from '#store/sessionAccessors';
 import { queueStore } from './queueStore';
 import type {
+  NarrowedEntry,
   QueuedMutation,
   ProcessingResult,
   QueueConfig,
@@ -24,10 +25,11 @@ import {
   type RemovalKeptHandler,
   type RowAdoption,
 } from './types';
-import { prepareReplay } from './prepareReplay';
+import { goingOutAs, heldAsSent, prepareReplay } from './prepareReplay';
 import type { FeedApplied } from '#apollo/feed/types';
 import { lastCleanAnswerAt } from './serverAnswers';
 import {
+  narrowToPlaces,
   narrowToRefusedRows,
   overwritesMergedQuantity,
   reconcileReplaySuccess,
@@ -36,11 +38,14 @@ import {
   settleGoneReplay,
 } from './queueReplayReconcilers';
 import {
+  batchNamesOf,
   deletesItsSubject,
   dependencyIdsOf,
   holdsBack,
   inputOnSurvivingRow,
+  localWriteOf,
   mentionsId,
+  pendingWriteOf,
   queuedSubject,
   restatedVersions,
   statedVersions,
@@ -56,6 +61,7 @@ import {
   calculateRetryDelay,
   classifyReplayResult,
   isClientFault,
+  leavesKeyUnspent,
   ReplayRejectedError,
   ReplayNotPreparedError,
   BatchRowDeferredError,
@@ -74,6 +80,7 @@ import { withinMs } from '#utils/withinMs';
 import { sleep } from '#utils/backoff';
 import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
+import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
 import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
 import { withJitter } from '#apollo/utils/rateLimit';
@@ -102,6 +109,26 @@ const MAX_WRITE_FAULTS = 5;
 const MIN_FAULT_SPAN_MS = 60 * 60 * 1000;
 /** A row busier than this while resending is the person's to decide. */
 const MAX_CONFLICT_RESENDS = 2;
+
+/** Whether the server reads the two as one input: each goes out as JSON. */
+const isSameInput = (
+  one: OperationVariables | undefined,
+  other: OperationVariables | undefined,
+): boolean => JSON.stringify(one) === JSON.stringify(other);
+
+/** The entry a batch becomes once narrowed to the rows that failed. */
+const narrowedTo = (
+  entry: QueuedMutation,
+  { mutation = entry.mutation, ...rest }: NarrowedEntry,
+): QueuedMutation => ({
+  ...entry,
+  ...rest,
+  mutation,
+  operationName: operationNameOf(mutation),
+});
+
+/** The refused entry that holds a row `ids` names, if one does. */
+type HolderOf = (ids: readonly string[]) => string | undefined;
 
 /** The write whose answer moved others, and whose queue they are in. */
 type WriteAt = Pick<QueuedMutation, 'id' | 'userId'>;
@@ -332,10 +359,10 @@ export class QueueManager {
         .flatMap(held => this.getAllEntityIds(held)),
     );
     let refusedRows = queueStore.getRefusedRows(userId);
-    for (const mutation of mutations) {
+    for (const queued of mutations) {
       // An adoption earlier in this drain settled it (a dropped removal, a
       // withdrawn overwrite); the snapshot still lists it.
-      if (this.settledByAdoption.has(mutation.id)) continue;
+      if (this.settledByAdoption.has(queued.id)) continue;
 
       // Stop replaying the moment the server becomes unreachable — the rest
       // of the queue stays PENDING for the next drain.
@@ -349,18 +376,18 @@ export class QueueManager {
         break;
       }
 
+      // An earlier replay may have moved this write onto the version it
+      // returned, or onto the row a merged create survives as.
+      const variables = this.rewrittenThisDrain.get(queued.id);
+      const current = variables ? { ...queued, variables } : queued;
+      const mutation = this.withoutHeld(current, refusedRows);
+      if (mutation !== current) {
+        refusedRows = queueStore.getRefusedRows(userId);
+      }
+      if (!mutation) continue;
+
       const entityIds = this.getAllEntityIds(mutation);
       const dependencyIds = dependencyIdsOf(mutation);
-      const heldBy = [...entityIds, ...dependencyIds]
-        .map(id => refusedRows.get(id))
-        .find(id => id !== undefined);
-      if (heldBy) {
-        this.followRefused(mutation, heldBy);
-        for (const id of queuedSubject(mutation).mintedIds) {
-          refusedRows.set(id, heldBy);
-        }
-        continue;
-      }
       if ([...entityIds, ...dependencyIds].some(id => blockedIds.has(id))) {
         // Depends on an entry that has not landed; blocked itself, so anything
         // downstream of IT waits too.
@@ -372,12 +399,7 @@ export class QueueManager {
       }
 
       try {
-        // An earlier replay may have moved this write onto the version it
-        // returned, or onto the row a merged create survives as.
-        const variables = this.rewrittenThisDrain.get(mutation.id);
-        const result = await this.processMutation(
-          variables ? { ...mutation, variables } : mutation,
-        );
+        const result = await this.processMutation(mutation);
         if (result.success) succeeded++;
         else failed++;
 
@@ -419,17 +441,24 @@ export class QueueManager {
     mutation: QueuedMutation,
   ): Promise<ProcessingResult> {
     const mutationId = mutation.id;
+    const isResend = heldAsSent(mutation) !== undefined;
+    let sending = mutation;
 
     try {
+      const variables = await this.replayVariables(mutation);
+      // Saved before it goes, so whatever ends this attempt unanswered, the
+      // next one sends the same input under the key.
+      sending = goingOutAs(mutation, variables);
       queueStore.updateMutation(mutationId, {
         status: QueueStatus.PROCESSING,
+        ...(sending.sent && { sent: sending.sent }),
       });
 
       logger.info(
         `⚡ Queue: Processing ${mutation.operationName} (${mutationId})`,
       );
 
-      const result = await this.executeWithTimeout(mutation);
+      const result = await this.executeWithTimeout(sending, variables);
 
       queueStore.updateMutation(mutationId, {
         status: QueueStatus.SUCCESS,
@@ -451,28 +480,89 @@ export class QueueManager {
         `❌ Queue: Mutation ${mutationId} failed:`,
         error instanceof Error ? error.message : String(error),
       );
-      return await this.handleMutationError(mutation, error);
+      const restated = isResend
+        ? await this.restatedAfter(sending, error)
+        : null;
+      if (restated) return await this.processMutation(restated);
+      return await this.handleMutationError(
+        leavesKeyUnspent(error) ? this.withKeyUnspent(sending) : sending,
+        error,
+      );
     }
   }
 
-  /**
-   * Replays a queued write as the canonical mutation it was queued as, with
-   * what the device knows better now restated (`prepareReplay`).
-   */
-  private async executeMutation(
+  /** What a write replays with, restated by what the device knows better now. */
+  private async replayVariables(
     mutation: QueuedMutation,
-  ): Promise<Record<string, unknown> | undefined> {
-    const client = requireApolloClient();
-    // A failure while preparing is this device's state, not a verdict: a bare
-    // Error here classifies as a refusal and withdraws the write.
-    let variables: OperationVariables;
+  ): Promise<OperationVariables> {
     try {
-      variables = await prepareReplay(mutation, {
+      return await prepareReplay(mutation, {
         unitsRefreshed: this.staleReferenceRetried.has(mutation.id),
       });
     } catch (error) {
+      // This device's state, not a verdict: a bare Error classifies as a
+      // refusal and withdraws the write.
       throw new ReplayNotPreparedError(mutation.operationName, error);
     }
+  }
+
+  /** The write with nothing held under its key, so its next send is restated. */
+  private withKeyUnspent(mutation: QueuedMutation): QueuedMutation {
+    if (!mutation.sent) return mutation;
+    queueStore.updateMutation(mutation.id, { sent: undefined });
+    return { ...mutation, sent: undefined };
+  }
+
+  /**
+   * What goes again of a write resent as it went out and refused, whole or in
+   * its failed rows: null where the device would send the same again or can't
+   * tell, or where the refusal has a recovery of its own.
+   */
+  private async restatedAfter(
+    resent: QueuedMutation,
+    error: unknown,
+  ): Promise<QueuedMutation | null> {
+    const pendingWrites = pendingWritesOf(requireApolloClient().cache);
+    const { type } = classifyError(error);
+    const recoversItself =
+      type === 'conflict'
+        ? pendingWrites.conflictOf(resent.operationName) !== undefined
+        : type !== 'unknown';
+    if (recoversItself) return null;
+    if (error instanceof BatchRowRefusedError) {
+      const { narrowed, rowsAsSent } = error;
+      if (!narrowed) return null;
+      const input = await this.restatedInput(narrowed);
+      if (!input || isSameInput(input, rowsAsSent)) return null;
+      // Still to send, so its rows show until it lands.
+      this.reopenNarrowed(narrowed);
+      return narrowed;
+    }
+    if (!leavesKeyUnspent(error)) return null;
+    const unsent = this.withKeyUnspent(resent);
+    const input = await this.restatedInput(unsent);
+    return !input || isSameInput(input, heldAsSent(resent)) ? null : unsent;
+  }
+
+  /** Null where the device can't build it: the refusal then stands. */
+  private restatedInput(
+    mutation: QueuedMutation,
+  ): Promise<OperationVariables | null> {
+    return this.replayVariables(mutation).catch(() => null);
+  }
+
+  private reopenNarrowed(narrowed: QueuedMutation): void {
+    pendingWritesOf(requireApolloClient().cache).reopen(
+      pendingWriteOf(narrowed),
+    );
+  }
+
+  /** Replays a queued write as the canonical mutation it was queued as. */
+  private async executeMutation(
+    mutation: QueuedMutation,
+    variables: OperationVariables,
+  ): Promise<Record<string, unknown> | undefined> {
+    const client = requireApolloClient();
     // One subject moves from the version it sent, or by one with none; the
     // rows of a list each from the version their entry states.
     const [entityId, ...otherSubjects] = queuedSubject(mutation).subjectIds;
@@ -584,20 +674,15 @@ export class QueueManager {
     const narrowed = narrowToRefusedRows(mutation, payload);
     if (narrowed) queueStore.narrow(mutation.id, narrowed);
     if (refusedRowCode !== null) {
-      throw new BatchRowRefusedError(mutation.operationName, refusedRowCode);
+      throw new BatchRowRefusedError(
+        mutation.operationName,
+        refusedRowCode,
+        narrowed && narrowedTo(mutation, narrowed),
+        narrowToRefusedRows({ ...mutation, variables }, payload)?.variables,
+      );
     }
     // Still to send, so its rows show until it lands.
-    if (narrowed?.pendingWrite) {
-      const document = narrowed.mutation ?? mutation.mutation;
-      pendingWrites.reopen([
-        {
-          ...narrowed.pendingWrite,
-          operationName: operationNameOf(document),
-          document,
-          variables: narrowed.variables,
-        },
-      ]);
-    }
+    if (narrowed) this.reopenNarrowed(narrowedTo(mutation, narrowed));
     throw new BatchRowDeferredError(mutation.operationName, failedRowCode);
   }
 
@@ -847,11 +932,123 @@ export class QueueManager {
     });
   }
 
-  /** A write on a refused create's row goes with it, unsent and unreported. */
+  /**
+   * What of a write goes now: all of it where no refused entry holds a row it
+   * names. A held write follows that entry, unsent and unreported; a batch only
+   * by the elements held, so the rest goes and a retry or a discard of the
+   * entry takes its own.
+   */
+  private withoutHeld(
+    mutation: QueuedMutation,
+    refusedRows: ReadonlyMap<string, string>,
+  ): QueuedMutation | undefined {
+    const held = this.heldRowsOf(mutation, refusedRows);
+    const holderOf: HolderOf = ids =>
+      ids.map(id => held.get(id)).find(id => id !== undefined);
+    const heldBy = holderOf([
+      ...this.getAllEntityIds(mutation),
+      ...dependencyIdsOf(mutation),
+    ]);
+    if (!heldBy) return mutation;
+
+    const parts = this.partedByHolder(mutation, holderOf);
+    if (!parts) {
+      this.followRefused(mutation, heldBy);
+      return undefined;
+    }
+    queueStore.part(mutation.id, parts);
+    this.rewrittenThisDrain.delete(mutation.id);
+    const rest = parts.find(part => !part.heldBy);
+    if (rest) this.reopenNarrowed(rest);
+    this.dropPendingWrite(mutation);
+    return rest;
+  }
+
+  /**
+   * The rows a refused entry holds back from a write, each to that entry: those
+   * a refused create was to make, and those of a write this one rests on
+   * (`LocalWrite.restsOn`), refused since it was made. The latest holds a row.
+   */
+  private heldRowsOf(
+    mutation: QueuedMutation,
+    refusedRows: ReadonlyMap<string, string>,
+  ): ReadonlyMap<string, string> {
+    const bases = localWriteOf(mutation.mutation)?.restsOn?.map(
+      operationNameOf,
+    );
+    if (!bases) return refusedRows;
+    const held = queueStore
+      .getMutationsForUser(mutation.userId, QueueStatus.REFUSED)
+      .filter(
+        refused =>
+          bases.includes(refused.operationName) &&
+          (refused.processedAt ?? 0) >= mutation.createdAt,
+      )
+      .flatMap(refused =>
+        queuedSubject(refused).subjectIds.map((id): [string, string] => [
+          id,
+          refused.heldBy ?? refused.id,
+        ]),
+      );
+    return new Map([...held, ...refusedRows]);
+  }
+
+  /**
+   * A batch as one entry for each that holds some of its elements, and one for
+   * the rest. Null where it stays whole: one entry holds all of it, it went out
+   * and its key stands for what it sent, or it has a retry of its own.
+   */
+  private partedByHolder(
+    mutation: QueuedMutation,
+    holderOf: HolderOf,
+  ): QueuedMutation[] | null {
+    const named = batchNamesOf(mutation);
+    if (
+      !named ||
+      holderOf(named.shared) ||
+      heldAsSent(mutation) ||
+      localWriteOf(mutation.mutation)?.recoverable === false
+    ) {
+      return null;
+    }
+    const placesOf = new Map<string | undefined, Set<number>>();
+    named.entries.forEach((ids, place) => {
+      const holder = holderOf(ids);
+      const places = placesOf.get(holder) ?? new Set();
+      placesOf.set(holder, places.add(place));
+    });
+    if (placesOf.size < 2) return null;
+
+    const parts: QueuedMutation[] = [];
+    for (const [heldBy, places] of placesOf) {
+      const narrowed = narrowToPlaces(mutation, places);
+      if (!narrowed) return null;
+      const part = narrowedTo(mutation, narrowed);
+      parts.push(
+        heldBy
+          ? {
+              ...part,
+              id: generateId(),
+              status: QueueStatus.REFUSED,
+              processedAt: Date.now(),
+              heldBy,
+            }
+          : part,
+      );
+    }
+    return parts;
+  }
+
+  /** A write that needs what a refused one made goes with it, unsent and unreported. */
   private followRefused(mutation: QueuedMutation, heldBy: string): void {
     queueStore.markRefused(mutation.id, mutation.lastError, { heldBy });
-    const writeId = mutation.pendingWrite?.id;
-    if (writeId) pendingWritesOf(requireApolloClient().cache).drop(writeId);
+    this.dropPendingWrite(mutation);
+  }
+
+  private dropPendingWrite({ pendingWrite }: QueuedMutation): void {
+    if (pendingWrite) {
+      pendingWritesOf(requireApolloClient().cache).drop(pendingWrite.id);
+    }
   }
 
   /**
@@ -1215,10 +1412,11 @@ export class QueueManager {
 
   private async executeWithTimeout(
     mutation: QueuedMutation,
+    variables: OperationVariables,
   ): Promise<Record<string, unknown> | undefined> {
     const ms = this.config.processingTimeoutMs;
     const result = await withinMs(
-      this.executeMutation(mutation),
+      this.executeMutation(mutation, variables),
       ms,
       TIMED_OUT,
     );

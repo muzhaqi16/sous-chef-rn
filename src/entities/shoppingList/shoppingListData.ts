@@ -1,12 +1,14 @@
-import { asc, desc, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { readInRow } from '#apollo/feed/readInRow';
+import type { Amount } from '#domain/measure';
 import { toShownNutrition } from '#domain/nutrition';
+import type { NamedFood } from '#domain/sameFood';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
-import { useRow } from '#replica/useRow';
+import { heldRow, useRow } from '#replica/useRow';
 import type { EditedLine, LineDetail, ListedLine } from './domain/listLine';
 import type { ShoppingList } from './domain/shoppingList';
 import {
@@ -126,6 +128,44 @@ const heldWhole = (row: object) => absentFieldsOf(row).size === 0;
 export function useShoppingList(id: string | null): ShoppingList | null {
   const row = useRow(SHOPPING_LIST_TABLE, id);
   return row ? toShoppingList(row) : null;
+}
+
+/** The home a held list belongs to, read once with no watcher; null for none. */
+export const heldListHomeId = (id: string): string | null =>
+  heldRow(SHOPPING_LIST_TABLE, id)?.homeId ?? null;
+
+/** A line left to buy: the food it names, how much of it, and its note. */
+interface LineToBuy extends NamedFood {
+  readonly id: string;
+  readonly amount: Amount | null;
+  readonly notes: string | null;
+}
+
+/** The lines a held list has left to buy, read once with no watcher. */
+export function heldLinesToBuy(listId: string): readonly LineToBuy[] {
+  const store = heldReplica();
+  if (!store) return [];
+  return rowDb(store)
+    .select()
+    .from(shoppingListItemRows)
+    .where(
+      and(
+        eq(shoppingListItemRows.listId, listId),
+        eq(shoppingListItemRows.isPurchased, false),
+      ),
+    )
+    .all()
+    .filter(heldWhole)
+    .map(({ id, item, itemName, quantity, notes }) => ({
+      id,
+      itemId: item?.id ?? null,
+      name: itemName ?? '',
+      amount: quantity && {
+        quantity: quantity.value,
+        unitId: quantity.unitId,
+      },
+      notes,
+    }));
 }
 
 /** One line the device holds, live, as its cell shows it; null until it holds all of it. */

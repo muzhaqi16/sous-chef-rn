@@ -7,19 +7,20 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import type { IngredientFormState } from '#features/recipes/types';
 import { Text } from '#components/atoms/Text';
-import { SectionHeader } from '#components/atoms/SectionHeader';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { formatQuantityDisplay } from '#utils/formatQuantity';
+import {
+  RecipeFormSection,
+  type RecipeFormSectionProps,
+} from './RecipeFormSection';
 
-interface RecipeIngredientListProps {
+interface RecipeIngredientListProps extends RecipeFormSectionProps {
   ingredients: IngredientFormState[];
   onEditIngredient: (ingredient: IngredientFormState) => void;
   onRemoveIngredient: (id: string) => void;
   onAddIngredient: () => void;
   /** Offers Paste ingredients; absent, the list shows only Add ingredient. */
   onPasteIngredients?: () => void;
-  /** The section's own refusal — an empty list, or a blank entry in it. */
-  error?: string;
 }
 
 /** "2 cups · sifted": the amount and the handling, whichever are stated. */
@@ -42,13 +43,15 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
   onAddIngredient,
   onPasteIngredients,
   error,
+  ref,
 }) => {
   const { t } = useTranslation('recipes');
   return (
-    <View>
-      <SectionHeader variant="title" style={styles.sectionTitle}>
-        {t('recipes.ingredientsCount', { count: ingredients.length })}
-      </SectionHeader>
+    <RecipeFormSection
+      ref={ref}
+      title={t('recipes.ingredientsCount', { count: ingredients.length })}
+      error={error}
+    >
       {ingredients.map(ingredient => (
         // Remove sits beside the edit press, never in it: a press is one
         // accessible element, which would swallow the button.
@@ -99,19 +102,11 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
           </Text>
         </AppPressable>
       ) : null}
-      {!!error && (
-        <Text role="error" tone="error" style={styles.sectionError}>
-          {error}
-        </Text>
-      )}
-    </View>
+    </RecipeFormSection>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  sectionTitle: {
-    marginBottom: theme.spacing.sm,
-  },
   ingredientRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -142,9 +137,6 @@ const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.border,
     borderStyle: 'dashed',
     marginTop: theme.spacing.sm,
-  },
-  sectionError: {
-    marginTop: theme.spacing.xs,
   },
   addText: {
     marginLeft: theme.spacing.sm,

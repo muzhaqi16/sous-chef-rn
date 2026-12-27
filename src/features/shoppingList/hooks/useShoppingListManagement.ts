@@ -10,11 +10,8 @@ import { useShoppingListItemMutations } from './mutations/useShoppingListItemMut
  * lists so no query fires for a deleted one.
  */
 export function useShoppingListManagement(currentListId: string | undefined) {
-  const {
-    shoppingList,
-    notFound: listNotFound,
-    loading: detailsLoading,
-  } = useShoppingListItemsQuery(currentListId);
+  const { shoppingList, loading: detailsLoading } =
+    useShoppingListItemsQuery(currentListId);
 
   const {
     state: {
@@ -74,7 +71,6 @@ export function useShoppingListManagement(currentListId: string | undefined) {
     rawUnpurchasedItems: unpurchasedItems,
     rawPurchasedItems: purchasedItems,
     shoppingList,
-    listNotFound, // Server returned null for the list (deleted/unshared)
     loading,
     detailsLoading,
     error,

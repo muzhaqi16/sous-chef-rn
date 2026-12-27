@@ -18,6 +18,8 @@ import {
   useListTracksPrices,
 } from '#features/shoppingList/hooks/useListAsksPrice';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { useShoppedStore } from '#features/shoppingList/hooks/useShoppedStore';
+import { useStoreCorrection } from '#features/shoppingList/hooks/useStoreCorrection';
 
 /**
  * The sheets open from all over the screen and are read back in one place, so
@@ -78,14 +80,17 @@ export function ShoppingListModalsProvider({
   // Long-press takes a price with prices off, so prices can be gathered.
   const tracksPrices = useListTracksPrices(currentListId);
   const listCurrency = useListCurrency(currentListId);
+  const shopped = useShoppedStore(currentListId);
   const purchaseAmount = usePurchaseAmountModal({
     items,
     recordPurchase,
   });
 
+  const storeCorrection = useStoreCorrection(currentListId);
   const moveToPantry = useMoveToPantryModal({
     currentListId,
     items,
+    correctStore: storeCorrection.correct,
   });
 
   const moveToAisle = useMoveToAisleModal();
@@ -129,6 +134,7 @@ export function ShoppingListModalsProvider({
         onClose={moveToPantry.close}
         onConfirm={moveToPantry.confirm}
         askPrice={asksPrice}
+        storeCorrection={storeCorrection}
       />
 
       <AddToShoppingListSheet
@@ -152,6 +158,8 @@ export function ShoppingListModalsProvider({
         visible={purchaseAmount.visible}
         item={purchaseAmount.selectedItem}
         currency={listCurrency}
+        store={shopped.store}
+        homeId={shopped.homeId}
         onClose={purchaseAmount.close}
         onConfirm={purchaseAmount.confirm}
         loading={purchaseAmount.isLoading}

@@ -6,7 +6,6 @@ import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import { DuplicatePlanSheet } from '#features/mealPlan/components/DuplicatePlanSheet';
 import { GenerateShoppingListSheet } from '#features/mealPlan/components/GenerateShoppingListSheet';
 import { MealPlanSettingsSheet } from '#features/mealPlan/components/MealPlanSettingsSheet';
-import { PlannedMealCook } from '#features/mealPlan/components/PlannedMealCook';
 import { SaveAsTemplateSheet } from '#features/mealPlan/components/SaveAsTemplateSheet';
 import { TemplateSheets } from '#features/mealPlan/components/TemplateSheets';
 import { useDuplicateMealPlan } from '#features/mealPlan/hooks/useDuplicateMealPlan';
@@ -17,6 +16,7 @@ import type { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPla
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import type { ActiveMealPlan } from '#features/mealPlan/screens/useActiveMealPlan';
 import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
+import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useSetSelectedMealPlanId } from '#store/useAppStore';
@@ -24,7 +24,6 @@ import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 export type MealPlanSheet =
   | { type: 'addMeal'; mealType?: MealType }
-  | { type: 'cook' }
   | { type: 'saveTemplate' }
   | { type: 'templates' }
   | { type: 'shoppingList' }
@@ -139,15 +138,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         loading={duplicating}
       />
 
-      <PlannedMealCook
-        meal={items.pendingCook}
-        visible={active?.type === 'cook'}
-        onClose={() => close('cook')}
-        onComplete={items.markCooked}
-        onMealChanged={() => {
-          void plan.refetch();
-        }}
-      />
+      <PlannedMealCook {...items.cook} />
     </>
   );
 };

@@ -28,6 +28,9 @@ import {
 import { heldEntry } from '#utils/heldEntry';
 import { moneyOf } from '#entities/currency/moneyData';
 
+/** Why a store's row is tagged: the list is kept for it, or is shopped there. */
+export type ShelfPriceTag = 'listStore' | 'shoppedStore';
+
 /** One store's shelf price for an item, worded for its row. */
 export interface StoreShelfPriceRow {
   storeId: string;
@@ -44,7 +47,7 @@ export interface StoreShelfPriceRow {
   lastSeen: string | null;
   aisle: string | null;
   isCheapest: boolean;
-  isListStore: boolean;
+  tag: ShelfPriceTag | null;
 }
 
 /** Another product of the item's kind at one store, worded for its row. */
@@ -128,7 +131,7 @@ const PRICE_HISTORY_DAYS = 90;
 const SHORT_HISTORY_DAYS = 30;
 
 /** Where a row stands among the others, which its own fields cannot say. */
-type RowMarks = Pick<StoreShelfPriceRow, 'isCheapest' | 'isListStore'>;
+type RowMarks = Pick<StoreShelfPriceRow, 'isCheapest' | 'tag'>;
 
 function rowOf(
   node: StorePrice,
@@ -274,13 +277,13 @@ export const hasShelfPrices = (prices: {
  * order: current prices cheapest first, then the stale; then another product
  * of its kind at each of the household's stores, where it lacks the item or
  * costs less per unit. Nothing is asked or shown without a list, with Budget
- * & prices off, or with the build's `storeShelfPrices` off. The list's store,
- * `listStoreId`, is tagged when the list names one.
+ * & prices off, or with the build's `storeShelfPrices` off. The row of
+ * `tagged`, when it names a store, is tagged as what it is.
  */
 export function useStoreShelfPrices(
   itemId: string | undefined,
   listId: string | null | undefined,
-  listStoreId: string | undefined,
+  tagged: { storeId: string | undefined; as: ShelfPriceTag },
 ) {
   const { t } = useTranslation('catalog');
   const decimalsOf = useCurrencyDecimals();
@@ -322,7 +325,7 @@ export function useStoreShelfPrices(
           // The server ranks current prices first, so a stale first row means
           // none is current.
           isCheapest: index === 0 && node.isCurrent && prices.length > 1,
-          isListStore: node.store.id === listStoreId,
+          tag: node.store.id === tagged.storeId ? tagged.as : null,
         },
         t,
         decimalsOf,

@@ -538,7 +538,7 @@ describe('the lines and the pantry, as the move shows them', () => {
     expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toEqual([]);
   });
 
-  it('adds a line to the stack held of its food without an account, at the price paid', async () => {
+  it('adds a line to the stack held of its food without an account, at the price paid and the store it was bought at', async () => {
     const { result } = renderHookOnDevice(
       () => ({
         mover: useBatchMoveToPantry({
@@ -575,7 +575,10 @@ describe('the lines and the pantry, as the move shows them', () => {
                 name: 'milk',
                 quantity: 3,
                 bought: true,
-                purchase: { price: { amount: 1.5, currencyCode: 'USD' } },
+                purchase: {
+                  price: { amount: 1.5, currencyCode: 'USD' },
+                  at: { id: 'store-1', name: 'ALDI' },
+                },
               }),
             ],
           }),
@@ -595,6 +598,7 @@ describe('the lines and the pantry, as the move shows them', () => {
       expect.objectContaining({
         quantity: 3,
         costPerUnit: { amount: 1.5, currencyCode: 'USD' },
+        storeName: 'ALDI',
       }),
     );
   });

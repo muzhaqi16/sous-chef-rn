@@ -20,6 +20,8 @@ import {
   useShoppingListSearchQuery,
 } from './ShoppingListDataContext';
 import { useShoppingListModalActions } from '#features/shoppingList/context/ShoppingListModalsContext';
+import { useAddRefusal } from '#features/shoppingList/hooks/useAddRefusal';
+import { useShoppingListItemPermissions } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { useTabBarSetters } from '#context/TabBarActionsContext';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { motion } from '#theme/motion';
@@ -45,6 +47,7 @@ const ShoppingTabComponent: React.FC = () => {
     onMomentumScrollEnd,
     scrollEventThrottle,
     listHeaderComponent,
+    listFooterComponent,
     onViewPurchased,
   } = useShoppingListData('shopping');
   // Defers the heavy list render past the navigation animation.
@@ -69,17 +72,18 @@ const ShoppingTabComponent: React.FC = () => {
   const { t } = useTranslation('shoppingList');
   const searchQuery = useShoppingListSearchQuery();
   const { openAddItemSheet } = useShoppingListModalActions();
-  const { setAddMenuOpen } = useTabBarSetters();
+  const { openAddMenu } = useTabBarSetters();
+  const addDisabledReason = useAddRefusal(useShoppingListItemPermissions());
 
   const displayQuery =
     searchQuery.length > 30 ? searchQuery.slice(0, 30) + '...' : searchQuery;
   const noMatch = useNoMatchCopy(displayQuery, !hasMore);
 
-  // The floating +'s menu, which also says why a member may not add.
   const addItem: EmptyStateProps['secondaryAction'] = {
     label: t('labels.addItem'),
     icon: 'add',
-    onPress: () => setAddMenuOpen(true),
+    onPress: () => openAddMenu('ShoppingList'),
+    disabledReason: addDisabledReason,
   };
 
   const emptyComponent = searchQuery.trim() ? (
@@ -87,11 +91,15 @@ const ShoppingTabComponent: React.FC = () => {
       icon="search-outline"
       title={noMatch.title}
       description={
-        noMatch.description ?? t('shoppingListScreens.searchAddPrompt')
+        noMatch.description ??
+        (addDisabledReason
+          ? undefined
+          : t('shoppingListScreens.searchAddPrompt'))
       }
       action={{
         label: t('labels.addItem'),
         onPress: openAddItemSheet,
+        disabledReason: addDisabledReason,
       }}
     />
   ) : onViewPurchased ? (
@@ -110,7 +118,11 @@ const ShoppingTabComponent: React.FC = () => {
     <EmptyState
       icon={<ShoppingEmptyIllustration size="medium" />}
       title={t('shoppingListScreens.emptyTitle')}
-      description={t('shoppingListScreens.emptyDescription')}
+      description={
+        addDisabledReason
+          ? undefined
+          : t('shoppingListScreens.emptyDescription')
+      }
       action={addItem}
     />
   );
@@ -146,6 +158,7 @@ const ShoppingTabComponent: React.FC = () => {
           onMomentumScrollEnd={onMomentumScrollEnd}
           scrollEventThrottle={scrollEventThrottle}
           listHeaderComponent={listHeaderComponent}
+          listFooterComponent={listFooterComponent}
           onFirstContentLayout={handleFirstContentLayout}
         />
       </View>

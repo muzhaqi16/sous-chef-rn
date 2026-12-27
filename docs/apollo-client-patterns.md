@@ -400,7 +400,7 @@ it. A one-shot `client.query` needs no opt-out; nothing re-runs it.
 observable's current policy, which the global `nextFetchPolicy: 'cache-first'`
 has already switched, and `execute` takes only `variables` and `context` (4.0).
 A lazy query that re-issues to refresh sets `nextFetchPolicy: 'network-only'` on
-the hook (`useRecipeIngredientMatching`); a time-to-live warmer uses
+the hook (`useHomeInvitations`); a time-to-live warmer uses
 `client.query({ fetchPolicy: 'network-only' })` through `fromServer`
 (`src/apollo/utils/fromServer.ts`), which returns nothing while the API is
 unavailable so a cached answer is never stamped fresh. Probe:

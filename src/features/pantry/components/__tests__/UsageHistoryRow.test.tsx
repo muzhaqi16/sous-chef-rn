@@ -131,7 +131,7 @@ describe('UsageHistoryRow', () => {
   });
 
   // A recount typed as "2.5 lb" on a gram stack says so, in the reader's system.
-  describe('a recount stated in a unit', () => {
+  describe('an amount stated in a unit', () => {
     const reading = (
       value: number,
       unitId: string,
@@ -162,6 +162,20 @@ describe('UsageHistoryRow', () => {
       expect(
         screen.getByText(t('adjustQuantity.countedAs', { amount })),
       ).toBeTruthy();
+    });
+
+    it('is what an estimated use of a cook shows, marked as one', () => {
+      showRow({
+        ...recount,
+        purpose: 'COOKING',
+        adjustmentKind: null,
+        quantityUsed: 0.094,
+        usageUnit: { symbol: 'carton' },
+        isEstimated: true,
+      });
+      expect(screen.getByText('-2.5 lb')).toBeTruthy();
+      expect(screen.getByText(t('consumeItem.estimated'))).toBeTruthy();
+      expect(screen.queryByText(/carton|Counted/)).toBeNull();
     });
 
     it('says nothing of the kind on any other row', () => {

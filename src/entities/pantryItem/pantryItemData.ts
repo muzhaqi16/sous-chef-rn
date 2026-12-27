@@ -316,6 +316,33 @@ const heldWhole = (row: object) => absentFieldsOf(row).size === 0;
 const STACK_TABLES = [PANTRY_ITEM_TABLE.name, UNIT_TABLE.name];
 const BATCH_TABLES = [PANTRY_ITEM_BATCH_TABLE.name, UNIT_TABLE.name];
 
+/** The rows of `ids` held whole, in that order. */
+const readStacks = (
+  store: RowStore,
+  ids: readonly string[],
+): PantryItemRow[] => {
+  const byId = new Map(
+    rowDb(store)
+      .select()
+      .from(pantryItemRows)
+      .where(inArray(pantryItemRows.id, [...ids]))
+      .all()
+      .map(row => [row.id, row]),
+  );
+  return ids.flatMap(id => {
+    const row = byId.get(id);
+    return row && heldWhole(row) ? [row] : [];
+  });
+};
+
+/** The stacks of `ids` the device holds whole, read once with no watcher. */
+export function pantryItemsNow(ids: readonly string[]): readonly PantryItem[] {
+  const store = heldReplica();
+  if (!store || ids.length === 0) return [];
+  const units = unitIndexIn(store);
+  return readStacks(store, ids).map(row => toPantryItem(row, units));
+}
+
 /** The stacks of `ids` the device holds whole, live, in that order. */
 export function usePantryItems(ids: readonly string[]): readonly PantryItem[] {
   return useTableRead<MappedRows<PantryItem>>(
@@ -324,19 +351,12 @@ export function usePantryItems(ids: readonly string[]): readonly PantryItem[] {
     `pantryItems:${ids.join(',')}`,
     (store, previous) => {
       const units = unitIndexIn(store);
-      const byId = new Map(
-        rowDb(store)
-          .select()
-          .from(pantryItemRows)
-          .where(inArray(pantryItemRows.id, [...ids]))
-          .all()
-          .map(row => [row.id, row]),
+      return mapRows(
+        readStacks(store, ids),
+        previous,
+        row => toPantryItem(row, units),
+        units,
       );
-      const rows = ids.flatMap(id => {
-        const row = byId.get(id);
-        return row && heldWhole(row) ? [row] : [];
-      });
-      return mapRows(rows, previous, row => toPantryItem(row, units), units);
     },
     NO_MAPPED_ROWS,
   ).values;
@@ -684,6 +704,16 @@ export function findHeldPantryItemDuplicate(
   }
   return null;
 }
+
+/** A pantry's stacks of `itemId` that hold some of it, oldest first, read once with no watcher. */
+export const heldStackIdsOf = (
+  pantryId: string | null | undefined,
+  itemId: string,
+): string[] =>
+  heldStacksIn(pantryId)
+    .filter(stack => stack.itemId === itemId && stack.heldQuantity.value > 0)
+    .sort(byOldest)
+    .map(stack => stack.id);
 
 const unitOf = (stack: PantryItemRow, units: UnitIndex): HeldUnit | null => {
   const unit = units.get(stack.trackingUnit.id);

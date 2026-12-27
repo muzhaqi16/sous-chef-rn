@@ -36,6 +36,7 @@ const purchase = {
   unitPrice: usd(2.5),
   totalPrice: usd(5),
   unitLabel: 'kg',
+  storeName: null,
   purchasedBy: purchaser('Sam'),
 } satisfies ItemPurchase;
 
@@ -277,6 +278,20 @@ describe('PurchaseHistoryScreen', () => {
     ).toBeTruthy();
     // Neither the sum of all three nor their mean.
     expect(screen.queryByText(/12\.00/)).toBeNull();
+  });
+
+  it('names the store of each purchase that has one', async () => {
+    await showHistory([
+      { ...purchase, storeName: 'ALDI' },
+      { ...purchase, id: 'p8', storeName: 'Giant Eagle' },
+      { ...purchase, id: 'p9' },
+    ]);
+
+    expect(screen.getByText('ALDI')).toBeTruthy();
+    expect(screen.getByText('Giant Eagle')).toBeTruthy();
+    expect(screen.getAllByText(t('purchaseHistory.storeLabel'))).toHaveLength(
+      2,
+    );
   });
 
   it('names who recorded the purchase', async () => {

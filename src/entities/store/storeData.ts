@@ -6,7 +6,7 @@ import {
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useUser } from '#store/useAppStore';
 import {
@@ -15,10 +15,16 @@ import {
 } from '#entities/storeChain/storeChainData';
 import { heldEntry } from '#utils/heldEntry';
 import { STORE_CHAIN_TABLE } from '#entities/storeChain/storeChainRows.generated';
-import type { Store, UsualStore } from './domain/store';
+import {
+  comparedSince,
+  lastUsedStoreOf,
+  type Store,
+  type UsualStore,
+} from './domain/store';
 import {
   readHeldStores,
   readUsualStores,
+  storeOwnerOf,
   useStoreOwner as useOwnerOf,
   USUAL_STORE_READS,
   type HeldStore,
@@ -143,3 +149,48 @@ export const useListedStoreIds = (
     open => (owner ? listedOf(open, owner) : NONE),
     NONE,
   );
+
+const readLastUsedStore = (
+  open: RowStore,
+  homeId: string | null,
+  userId: string | null,
+): Store | null => {
+  const owner = storeOwnerOf(open, homeId, userId);
+  const usual = owner && readUsualStores(open, owner);
+  if (!usual) return null;
+  const chains = chainIndexIn(open);
+  return lastUsedStoreOf(
+    usual.map(row => toUsualStore(row, chains)),
+    comparedSince(Date.now()),
+    listedOf(open, owner),
+  );
+};
+
+/**
+ * The store used last, of the usual ones a list of `homeId`'s, or one in no
+ * home, is compared with; null while none is held.
+ */
+export function useLastUsedStore(homeId: string | null): Store | null {
+  const userId = useUser()?.id ?? null;
+  return useTableRead(
+    heldReplica(),
+    [
+      ...USUAL_STORE_READS,
+      STORE_CHAIN_TABLE.name,
+      SHOPPING_LIST_TABLE.name,
+      REACH_TABLE,
+    ],
+    `last-used-store:${homeId ?? ''}:${userId ?? ''}`,
+    open => readLastUsedStore(open, homeId, userId),
+    null,
+  );
+}
+
+/** `useLastUsedStore` as it is now, outside React. */
+export const heldLastUsedStore = (
+  homeId: string | null,
+  userId: string | null,
+): Store | null => {
+  const store = heldReplica();
+  return store && readLastUsedStore(store, homeId, userId);
+};

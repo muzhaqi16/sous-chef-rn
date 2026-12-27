@@ -196,6 +196,7 @@ because a write restored from the queue carries a deserialized document.
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Queue settings (`LocalWrite`) | `subject`                                                                                       | Names the row, where it is not the input's `id`, and whether it is minted or deleted  |
 |                               | `orderedBy`                                                                                     | Names what the write stays in order behind, when its input names no row               |
+|                               | `restsOn`                                                                                       | Names the writes whose refusal, on a row its input names, keeps that row back unsent  |
 |                               | `recoverable`, `conflict`, `settlesFromFeed`                                                    | How a refusal, a stale write, a feed pull and a resend settle it                      |
 | Row mutator (`RowMutator`)    | `capture`                                                                                       | Once, as the write is made: reads from the rows what its caller did not pass          |
 |                               | `apply`                                                                                         | When made, over every newer server copy, after a restart: shows the change            |
@@ -340,9 +341,11 @@ or `_`), with `skipQueueLink`, so the queue never holds them. A list holding an
 amount is put in its own currency, with its budget, before its lines go: the API
 makes it in the account's and refuses an amount in another. The phone records
 that currency with the list's first price or budget (`priceListIn`). The list's
-store and price tracking go before its lines too, as a purchase is recorded at
-the list's store. Its schedule, template, completion or archiving goes once
-every table is sent, at the version the account reads for it.
+store and price tracking go before its lines too, as a purchase that names no
+store is recorded at the list's. A line sends the store it was bought at, and
+one the account does not have is recorded as none. Its schedule, template,
+completion or archiving goes once every table is sent, at the version the
+account reads for it.
 
 A line moved to the pantry goes as bought and already there. Lists go before the
 pantry, so that the stock a line became can name it (`shoppingListItemId`): the
@@ -509,8 +512,8 @@ row's absolute count ahead of the answer:
   A confirmation does not force the level HIGH: the answer reads the stack's confidence again. The sheet
   keeps its answers in component state only, so a session end leaves nothing behind (REL-03).
 
-**Cooking.** A recipe is cooked one way, from its page or a planned meal: `useRecipeCookingActions`
-under `RecipeCookFlow`. The review scales each draw once, by servings / `Recipe.servings`, and the
+**Cooking.** A recipe is cooked one way, from its planned meal: `useRecipeCookingActions`
+under `CookMealSheet`. The sheet scales each draw once, by servings / `Recipe.servings`, and the
 confirm sends one `markRecipeAsCooked` with `shouldUseExactStacks`, the stacks drawn and a cooking-log id minted
 once and queued with it, so a replay converges on that log and draws nothing twice. Its row mutator
 (`cookRows`) draws what the device can prove at once, as a use does; a draw only the server can
@@ -651,8 +654,10 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   server. A create or a plain edit could replay safely; one rule covers every change.
   Two rewrites happen at **enqueue time** in `queueStore.addMutation`: the latest move per item wins,
   and a delete supersedes the pending or parked non-create writes whose only subject is the deleted
-  row (a create minted on the device goes with it, and neither is sent). Writes to one entity queued
-  from the same base `version` are replayed in turn: once one lands, the next is moved onto the
+  row (a create minted on the device goes with it, and neither is sent), but a create that went out,
+  whose row the server may hold, and one a later queued write needs: a list deleted with lines queued
+  for it is created, filled and deleted in turn. Writes to
+  one entity queued from the same base `version` are replayed in turn: once one lands, the next is moved onto the
   version the server returned instead of conflicting with its sibling. A converged answer is the row
   as it stands, so past one step it carries another device's change: the writes behind it keep their
   version and meet that as a conflict. A create the server merged into
@@ -746,8 +751,15 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   `cleanupTerminal` and eviction pass it by, and the sign-out warning counts it. It belongs to its
   account as a queued write does: it survives a session end, and a deliberate sign-out or a change of
   account clears it. Writes on a refused create's row follow it unsent (`heldBy`): the list shows the
-  parent, and its retry or discard takes them along. `retryRefusedChange` returns the entries to
-  `PENDING`, newest, with `overwrites` set, and shows them on their rows again; on a conflict such a write
+  parent, and its retry or discard takes them along. So does a write that `restsOn` a refused one, as a
+  move to the pantry does on a store correction of its lines, if it was made before the refusal; one made
+  since is sent. A batch follows only by the elements held, parted by the entry that holds them
+  (`partedByHolder`, over the write's `refusedRows` narrower): the rest goes at once, and each held part
+  settles with its own parent. It follows whole where it needs the held row itself, has no narrower or
+  a retry of its own, or went out before, as its key stands for what it sent. The list says how many
+  changes wait for each. `retryRefusedChange` returns the entries to
+  `PENDING`, newest, with `overwrites` set, and shows them on their rows again (one refused with
+  `OPERATION_ID_REUSED` under a new key, as the server refuses its old one each time); on a conflict such a write
   goes out at the row's version with no comparison, as the person chose it (a stock check's entries each
   go at the version of the stack the device holds, `retryStockCheckAsItStands`). The toast and the list
   name the change the same way (`nameOfChange`). A retry that finds the row
@@ -771,12 +783,15 @@ A queued write replays as the canonical mutation it was queued as — the API's 
 What a replay restates is only what the device knows better by then. `prepareReplay`
 (`src/apollo/offlineQueue/prepareReplay.ts`) looks the operation up in `REPLAY_PREPARATIONS`
 (`preparationRegistry.ts`), which also names the writes `queueLink` takes offline without the caller's
-`localFirst` opt-in:
+`localFirst` opt-in. Every send, a replay's too, is recorded as it went out (`sent`) and goes again the
+same until it is answered: the API refuses other input under a key it may hold. A resend the server
+refuses, whole or in some of its rows, left the key unspent, so it is restated once where the device
+would state it otherwise by then, such as at the version the row has now.
 
 - **Units** (`withCurrentUnits`, `replayPreparation.ts`): every `UnitRefInput` the input holds, however
   deep (each sits under a field named `unit` or `…Unit`), has its symbol captured when the write is
   queued (`replayInputs['unit:<id>']`, else read from the held units), since an id the vocabulary repair
-  retired cannot be re-resolved and a symbol can. A batch line always sends its units by symbol. A single
+  retired cannot be re-resolved and a symbol can. A batch line's replay names its units by symbol. A single
   row whose symbol was captured keeps its ids until a refusal names one retired, since an id still names
   a unit renamed since, which its captured symbol no longer does.
 - **A shopping line's unit** (`inTheLineUnit`, `features/shoppingList/offline/`): an add with no
