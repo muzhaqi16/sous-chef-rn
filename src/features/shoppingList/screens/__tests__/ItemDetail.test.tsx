@@ -123,9 +123,25 @@ describe('ShoppingListItemDetail', () => {
   const openBeforeTheList = () =>
     renderDetail({ seed: [anAccount({ id: ME })] });
 
-  it('opens the line’s edit', () => {
-    openDetail(bread());
+  it('opens the line’s edit, for whoever may edit the list’s items', () => {
+    const sharedWithMe = (canEditItems: boolean) => ({
+      owner: undefined,
+      collaborators: [{ personId: ME, canMarkPurchased: true, canEditItems }],
+    });
+    openDetail(bread(), { list: sharedWithMe(false) });
+    expect(
+      screen.queryByTestId(shoppingListTestIDs.itemDetailEditButton),
+    ).toBeNull();
 
+    act(() =>
+      seedDevice(
+        aShoppingList({
+          id: 'sl1',
+          lines: [bread()],
+          ...sharedWithMe(true),
+        }),
+      ),
+    );
     fireEvent.press(
       screen.getByTestId(shoppingListTestIDs.itemDetailEditButton),
     );

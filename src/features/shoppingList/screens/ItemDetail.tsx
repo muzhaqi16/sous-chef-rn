@@ -20,6 +20,7 @@ import { entryGallery } from '#features/catalog/ui/entryGallery';
 import { hasNutritionData } from '#domain/nutrition';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
+import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { useStoreCorrection } from '#features/shoppingList/hooks/useStoreCorrection';
 import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
 import { CachedImage } from '#components/atoms/CachedImage';
@@ -42,7 +43,8 @@ import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { purchaseDay } from '#domain/dateKey';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { useUsesWithoutAccount } from '#store/useAppStore';
+import { useUserId, useUsesWithoutAccount } from '#store/useAppStore';
+import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
@@ -127,6 +129,10 @@ const ShoppingListItemDetailContent: React.FC<
     listId,
   );
   const { shoppingList } = useShoppingListDetails(listId);
+  const { canEditItems } = useShoppingListPermissions(
+    shoppingList,
+    useUserId(),
+  );
   const boughtAt = useStoreCorrection(listId);
   const shelfPrices = useStoreShelfPrices(item?.item?.id, listId, {
     storeId: shoppingList?.targetStore?.id,
@@ -265,12 +271,16 @@ const ShoppingListItemDetailContent: React.FC<
         onBack={() => goBack()}
         title={item.itemName ?? ''}
         actions={[
-          {
-            icon: 'create-outline',
-            accessibilityLabel: t('labels.edit'),
-            onPress: handleEdit,
-            testID: shoppingListTestIDs.itemDetailEditButton,
-          },
+          ...(canEditItems
+            ? [
+                {
+                  icon: 'create-outline',
+                  accessibilityLabel: t('labels.edit'),
+                  onPress: handleEdit,
+                  testID: shoppingListTestIDs.itemDetailEditButton,
+                } satisfies HeaderAction,
+              ]
+            : []),
           ...reportPhoto.actions,
         ]}
         renderHero={
