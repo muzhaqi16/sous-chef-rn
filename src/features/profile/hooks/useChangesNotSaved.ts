@@ -100,3 +100,7 @@ export function useChangesNotSaved() {
     discard: discardRefusedChange,
   };
 }
+
+/** How many other changes wait for this one, and go where it goes. */
+export const useChangesWaitingOn = (id: string): number =>
+  useSyncExternalStore(subscribe, () => queueStore.getFollowerCount(id));

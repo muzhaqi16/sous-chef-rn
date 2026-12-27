@@ -34,9 +34,13 @@ import {
   asQueued,
   withCurrentUnits,
 } from '#apollo/offlineQueue/replayPreparation';
+import {
+  keepElements,
+  keptIds,
+  rowsAmong,
+} from '#apollo/offlineQueue/failedElements';
 import { adoptAnsweredStack } from '#entities/pantryItem/answeredStack';
 import {
-  keepRefusedStockCheckRows,
   preparePantryItemCreate,
   retryStockCheckAsItStands,
 } from './replayPreparers';
@@ -1021,7 +1025,14 @@ export const recordPantryStockCheckWrite = defineRowWrite(
     subject: { key: 'entries', rowKey: 'pantryItemId' },
     rows: stockCheckRows,
     prepare: retryStockCheckAsItStands,
-    refusedRows: keepRefusedStockCheckRows,
+    refusedRows: keepElements('entries', (inputs, { kept }) => ({
+      ...inputs,
+      rows: rowsAmong(
+        inputs.rows,
+        keptIds(kept, 'pantryItemId'),
+        'pantryItemId',
+      ),
+    })),
   },
 );
 export const deletePantryItemWrite = defineRowWrite(DeletePantryItemDocument, {

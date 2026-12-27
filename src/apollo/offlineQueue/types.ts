@@ -206,7 +206,7 @@ export type ReplayReconciler = (
 export type ReplayReconcilerTable = Record<string, ReplayReconciler>;
 
 /**
- * The failed elements of a batch as a write of their own. `mutation` names
+ * Some elements of a batch as a write of their own. `mutation` names
  * another document where they cannot go on as the first: a list create's lines
  * become an add to the list it made, as a create resent for it is refused.
  */
@@ -218,10 +218,11 @@ export type NarrowedEntry = Pick<
 };
 
 /**
- * A batch whose answer refused rows, as the entry those rows become: a write
- * of its own, so a retry never re-sends a row that landed. Null keeps it whole.
+ * A batch narrowed to its elements at `places`, as the entry they become: a
+ * write of its own, so a retry of the refused ones never re-sends a row that
+ * landed. Null keeps it whole.
  */
-export type RefusedRowsNarrower = (
+export type BatchNarrower = (
   mutation: QueuedMutation,
-  payload: unknown,
+  places: ReadonlySet<number>,
 ) => NarrowedEntry | null;

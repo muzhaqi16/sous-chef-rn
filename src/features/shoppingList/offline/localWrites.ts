@@ -20,7 +20,7 @@ import {
 } from '#apollo/offlineQueue/replayPreparation';
 import { adoptAnsweredStack } from '#entities/pantryItem/answeredStack';
 import {
-  keepFailedElements,
+  keepElements,
   keptIds,
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
@@ -600,7 +600,7 @@ export const addItemToShoppingListWrite = defineRowWrite(
     rows: addRowsMutator,
     prepare: withCurrentUnits,
     mergeReporter: reconcileShoppingAddReplay,
-    refusedRows: keepFailedElements('items', (inputs, { kept }) => {
+    refusedRows: keepElements('items', (inputs, { kept }) => {
       const ids = keptIds(kept, 'id');
       return {
         ...inputs,
@@ -621,10 +621,10 @@ export const createShoppingListWrite = defineRowWrite(
     ),
     prepare: withCurrentUnits,
     mergeReporter: reconcileShoppingCreateReplay,
-    refusedRows: (mutation, payload) => {
+    refusedRows: (mutation, places) => {
       const listId: unknown = inputOf(mutation.variables).id;
       if (typeof listId !== 'string') return null;
-      const narrowed = keepFailedElements('items', (inputs, { kept }) => {
+      const narrowed = keepElements('items', (inputs, { kept }) => {
         const ids = keptIds(kept, 'id');
         return {
           listId,
@@ -632,7 +632,7 @@ export const createShoppingListWrite = defineRowWrite(
           lines: rowsAmong(inputs.lines, ids),
           now: inputs.now,
         };
-      })(mutation, payload);
+      })(mutation, places);
       if (!narrowed) return null;
       // A create resent for a list that exists is refused, so its lines go on
       // as an add to it.
@@ -682,7 +682,7 @@ export const correctPurchasedItemsStoreWrite = defineRowWrite(
   {
     subject: { key: 'ids' },
     rows: correctStoreMutator,
-    refusedRows: keepFailedElements('ids', inputs => inputs),
+    refusedRows: keepElements('ids', inputs => inputs),
   },
 );
 export const updateShoppingListWrite = defineRowWrite(
@@ -898,7 +898,7 @@ export const movePurchasedItemsToPantryWrite = defineRowWrite(
     restsOn: RESTS_ON_STORE,
     rows: movePurchasedMutator,
     mergeReporter: reconcileBatchMoveReplay,
-    refusedRows: keepFailedElements('lines', (inputs, { kept }) => ({
+    refusedRows: keepElements('lines', (inputs, { kept }) => ({
       ...inputs,
       stackRows: rowsAmong(inputs.stackRows, keptIds(kept, 'pantryItemId')),
     })),

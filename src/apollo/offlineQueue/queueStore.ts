@@ -420,6 +420,13 @@ export class QueueStore {
     });
   }
 
+  /** A batch as the entries it parts into, saved at once: a killed app loses no row. */
+  part(mutationId: string, parts: readonly QueuedMutation[]): void {
+    this.saveQueue(
+      this.loadQueue().flatMap(m => (m.id === mutationId ? parts : [m])),
+    );
+  }
+
   private patch(
     mutationId: string,
     updates: Partial<Omit<QueuedMutation, 'id' | 'userId'>>,
@@ -780,6 +787,11 @@ export class QueueStore {
       }
     }
     return rows;
+  }
+
+  /** How many writes a retry or a discard of a refused entry takes along. */
+  getFollowerCount(id: string): number {
+    return this.refusedWith(id).filter(m => m.heldBy === id).length;
   }
 
   /** A refused entry and the entries following it, oldest first. */

@@ -1,7 +1,7 @@
 import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import type {
-  RefusedRowsNarrower,
+  BatchNarrower,
   ReplayReconciler,
 } from '#apollo/offlineQueue/types';
 import type { ReplayPreparer } from '#apollo/offlineQueue/replayPreparation';
@@ -64,7 +64,7 @@ export interface ReplayHooks {
   /** A replay a `NotFoundError` makes moot. */
   gone?: ReplayReconciler;
   /** A batch whose refused rows become a write of their own. */
-  refusedRows?: RefusedRowsNarrower;
+  refusedRows?: BatchNarrower;
   /**
    * Overwrites the quantity a merged create combined, so moved onto the
    * surviving row it is withdrawn as a conflict: always, or only when its

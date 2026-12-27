@@ -11,6 +11,7 @@ import { EmptyState } from '#components/molecules/EmptyState';
 import { SubScreen } from '#components/templates/SubScreen';
 import {
   useChangesNotSaved,
+  useChangesWaitingOn,
   type ChangeNotSaved,
   type NotSavedReason,
 } from '#features/profile/hooks/useChangesNotSaved';
@@ -24,6 +25,17 @@ const REASON_KEYS = {
   gone: 'changesNotSaved.reasonGone',
   refused: 'changesNotSaved.reasonRefused',
 } satisfies Record<NotSavedReason, TranslationKey<'profile'>>;
+
+/** Says what a retry or a discard of the change takes along. */
+const WaitingChanges: React.FC<{ changeId: string }> = ({ changeId }) => {
+  const { t } = useTranslation('profile');
+  const count = useChangesWaitingOn(changeId);
+  return count > 0 ? (
+    <Text role="caption" tone="secondary">
+      {t('changesNotSaved.waiting', { count })}
+    </Text>
+  ) : null;
+};
 
 /** What the server would not take, each to retry or discard. */
 const ChangesNotSavedScreen: React.FC = () => {
@@ -69,6 +81,7 @@ const ChangesNotSavedScreen: React.FC = () => {
                     <Text role="caption" tone="secondary">
                       {t(REASON_KEYS[change.reason])}
                     </Text>
+                    <WaitingChanges changeId={change.id} />
                     <View style={styles.actions}>
                       {!!change.canRetry && (
                         <Button

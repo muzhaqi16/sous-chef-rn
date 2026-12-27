@@ -1,4 +1,6 @@
 import { ApolloClient } from '@apollo/client';
+import type { DocumentNode } from 'graphql';
+import type { LocalInputs } from '#replica/pendingWrite';
 import { MockLink } from '@apollo/client/testing';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
@@ -15,7 +17,15 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import {
+  heldLine,
+  holdListsInReplica,
+  homeShoppingList,
+  landLines,
+  landLists,
+  landPurchaseRecord,
+  listLine,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import {
   makeQueuedMutation,
@@ -24,9 +34,11 @@ import {
 import { useStore } from '#store';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import {
+  CorrectPurchasedItemsStoreDocument,
   CreateShoppingListDocument,
   UpdateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
 import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
 import {
   registerQueueFailureHandler,
@@ -398,7 +410,7 @@ describe('a version conflict', () => {
   });
 });
 
-describe('a refused add', () => {
+describe('a refused change others wait for', () => {
   const NEW_LIST = 'list-new';
   const refused = () =>
     recordMock(CreateShoppingListDocument, {
@@ -498,6 +510,148 @@ describe('a refused add', () => {
 
     expect(queueStore.getRefusedCount()).toBe(0);
     expect(queueStore.getMutation(EDIT_OF_ADD)).toBeNull();
+  });
+
+  it('keeps back only the lines of a batch it holds, each settled with its own', async () => {
+    const LINES = ['milk', 'eggs', 'rice'];
+    const NOW = '2026-12-01T12:00:00.000Z';
+    const correction = (line: string, didSucceed: boolean) =>
+      recordMock(CorrectPurchasedItemsStoreDocument, {
+        data: {
+          correctPurchasedItemsStore: {
+            __typename: 'CorrectPurchasedItemsStorePayload',
+            results: [
+              {
+                shoppingListItemId: line,
+                didSucceed,
+                failure: didSucceed
+                  ? null
+                  : { code: ErrorCode.ValidationFailed },
+              },
+            ],
+          },
+        },
+        maxUsageCount: 1,
+      });
+    const moved = (line: string) =>
+      recordMock(MovePurchasedItemsToPantryDocument, {
+        data: {
+          movePurchasedItemsToPantry: {
+            __typename: 'MovePurchasedItemsToPantryPayload',
+            results: [
+              {
+                shoppingListItemId: line,
+                didSucceed: true,
+                failure: null,
+                pantryItem: { id: `stack-${line}`, pantryId: 'pantry-1' },
+                shoppingListItem: {
+                  id: line,
+                  shoppingList: { id: 'list-1' },
+                  purchaseInfo: { isPurchased: true, movedToPantryAt: NOW },
+                },
+              },
+            ],
+          },
+        },
+        maxUsageCount: 1,
+      });
+    const moves = [moved('rice'), moved('milk')];
+    const client = serverAnswers(
+      correction('milk', false),
+      correction('eggs', false),
+      correction('milk', true),
+      ...moves,
+    );
+    landLists([homeShoppingList('list-1', 'Groceries')]);
+    landListSeed({
+      __typename: 'Pantry',
+      id: 'pantry-1',
+      homeId: 'h1',
+      isDefault: true,
+    });
+    landLines(
+      'list-1',
+      LINES.map(id => listLine(id, id, { bought: true, quantity: 1 })),
+    );
+    LINES.forEach(id => landPurchaseRecord(id));
+    const madeAt = Date.now();
+    const queue = (
+      id: string,
+      place: number,
+      document: DocumentNode,
+      input: Record<string, unknown>,
+      inputs: LocalInputs,
+    ) => {
+      const writes = pendingWritesOf(client.cache);
+      const variables = { input: { shoppingListId: 'list-1', ...input } };
+      const write = writes.begin(document, variables, inputs);
+      writes.markQueued(write.id);
+      queueStore.addMutation(
+        makeQueuedMutation({
+          id,
+          createdAt: madeAt + place,
+          ...queuedMutationFor(document),
+          variables,
+          pendingWrite: { id: write.id, inputs: write.inputs },
+        }),
+      );
+    };
+    ['milk', 'eggs'].forEach((line, place) =>
+      queue(
+        `${ADD}-${line}`,
+        place,
+        CorrectPurchasedItemsStoreDocument,
+        { ids: [line], storeId: 'store-1' },
+        { store: { __typename: 'Store', id: 'store-1', name: 'Corner shop' } },
+      ),
+    );
+    queue(
+      `${ADD}-move`,
+      2,
+      MovePurchasedItemsToPantryDocument,
+      {
+        today: '2026-12-01',
+        shouldRemoveFromList: false,
+        lines: LINES.map(line => ({
+          shoppingListItemId: line,
+          pantryItemId: `stack-${line}`,
+        })),
+      },
+      { now: NOW },
+    );
+    /** What each move sent, in turn. */
+    const sent = () => moves.map(({ fired }) => fired);
+    const only = (line: string) => [
+      {
+        input: expect.objectContaining({
+          lines: [{ shoppingListItemId: line, pantryItemId: `stack-${line}` }],
+        }),
+      },
+    ];
+    const inPantry = () => LINES.filter(id => heldStack(`stack-${id}`));
+
+    await drain();
+
+    expect(sent()).toEqual([only('rice'), []]);
+    expect(inPantry()).toEqual(['rice']);
+    expect(heldLine('milk')?.purchaseInfo.movedToPantryAt).toBeNull();
+    expect(queueStore.getRefused().map(({ id }) => id)).toEqual([
+      `${ADD}-milk`,
+      `${ADD}-eggs`,
+    ]);
+    expect(queueStore.getFollowerCount(`${ADD}-milk`)).toBe(1);
+
+    await retryRefusedChange(`${ADD}-milk`);
+
+    expect(sent()).toEqual([only('rice'), only('milk')]);
+    expect(inPantry()).toEqual(['milk', 'rice']);
+
+    discardRefusedChange(`${ADD}-eggs`);
+    await drain();
+
+    expect(sent()).toEqual([only('rice'), only('milk')]);
+    expect(queueStore.getPendingCount()).toBe(0);
+    expect(queueStore.getRefusedCount()).toBe(0);
   });
 });
 

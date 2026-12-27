@@ -283,6 +283,8 @@
     "reasonGone": "Kjo nuk ekziston më, prandaj mund vetëm ta hidhni.",
     "reasonExpired": "Ky ndryshim është shumë i vjetër për t'u dërguar në mënyrë të sigurt, prandaj mund vetëm ta hidhni.",
     "reasonRefused": "Serveri nuk e pranoi këtë ndryshim.",
+    "waiting_one": "{{count}} ndryshim tjetër varet nga ky, ndaj zgjedhja juaj vlen për të dy.",
+    "waiting_other": "{{count}} ndryshime të tjera varen nga ky, ndaj zgjedhja juaj vlen për të gjitha.",
     "discardTitle": "Ta hidhni këtë ndryshim?",
     "discardBody": "Ndryshimi juaj te {{name}} do të humbasë përgjithmonë.",
     "emptyTitle": "Asgjë në pritje",

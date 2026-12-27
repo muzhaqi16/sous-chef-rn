@@ -36,7 +36,7 @@ import {
   type RegisteredRowWrite,
 } from '#apollo/pendingWrites/defineRowWrite';
 import {
-  keepFailedElements,
+  keepElements,
   keptIds,
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
@@ -278,7 +278,7 @@ export const createReceiptCheckInWrite = defineRowWrite(
     rows: checkInRows,
     // A failed line joins the receipt in a request of its own: the store its
     // first send added stays added.
-    refusedRows: keepFailedElements('lines', (inputs, { kept, places }) => ({
+    refusedRows: keepElements('lines', (inputs, { kept, places }) => ({
       ...inputs,
       newStore: undefined,
       lines: Array.isArray(inputs.lines)

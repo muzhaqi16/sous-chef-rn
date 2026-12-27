@@ -5,10 +5,10 @@ import {
   elementResultsOf,
   isRefusedElement,
 } from '#apollo/utils/mutationPayload';
-import type { RefusedRowsNarrower } from './types';
+import type { BatchNarrower } from './types';
 
 /** The places in the request of the elements a batch answer failed. */
-function failedPlaces(payload: unknown): ReadonlySet<number> {
+export function failedPlaces(payload: unknown): ReadonlySet<number> {
   return new Set(
     elementResultsOf(payload).flatMap((result: unknown, at: number) =>
       isRefusedElement(result)
@@ -18,7 +18,7 @@ function failedPlaces(payload: unknown): ReadonlySet<number> {
   );
 }
 
-/** What a narrowed batch keeps: its failed elements, and their places in the first. */
+/** What a narrowed batch keeps: its elements, and their places in the first. */
 export interface KeptElements {
   kept: readonly unknown[];
   places: ReadonlySet<number>;
@@ -33,27 +33,30 @@ export const keptIds = (kept: readonly unknown[], field: string): Set<string> =>
     }),
   );
 
-/** The rows of `rows` whose `id` is in `ids`; anything else as it was. */
-export const rowsAmong = (rows: unknown, ids: ReadonlySet<string>): unknown =>
+/** The rows of `rows` whose `field` is in `ids`; anything else as it was. */
+export const rowsAmong = (
+  rows: unknown,
+  ids: ReadonlySet<string>,
+  field = 'id',
+): unknown =>
   Array.isArray(rows)
-    ? rows.filter(
-        row => isRecord(row) && typeof row.id === 'string' && ids.has(row.id),
-      )
+    ? rows.filter((row: unknown) => {
+        const id = isRecord(row) ? row[field] : undefined;
+        return typeof id === 'string' && ids.has(id);
+      })
     : rows;
 
 /**
- * A batch narrowed to the elements under `key` its answer failed, matched by
- * place, as a write with an id of its own, which is its key: a resend under
- * the first key answers them as they failed. `inputsOf` keeps what the local
- * rows need of them.
+ * A batch narrowed to the elements under `key` at the places given, as a write
+ * with an id of its own, which is its key: a resend under the first key answers
+ * what that send did. `inputsOf` keeps what the local rows need of them.
  */
-export const keepFailedElements =
+export const keepElements =
   (
     key: string,
     inputsOf: (inputs: LocalInputs, elements: KeptElements) => LocalInputs,
-  ): RefusedRowsNarrower =>
-  ({ variables, pendingWrite }, payload) => {
-    const places = failedPlaces(payload);
+  ): BatchNarrower =>
+  ({ variables, pendingWrite }, places) => {
     const input: unknown = variables.input;
     const elements: unknown = isRecord(input) ? input[key] : undefined;
     if (places.size === 0 || !isRecord(input) || !Array.isArray(elements)) {

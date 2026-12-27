@@ -283,6 +283,8 @@
     "reasonGone": "This no longer exists, so it can only be discarded.",
     "reasonExpired": "This change is too old to send safely, so it can only be discarded.",
     "reasonRefused": "The server wouldn't accept this change.",
+    "waiting_one": "{{count}} other change depends on this one, so your choice applies to both.",
+    "waiting_other": "{{count}} other changes depend on this one, so your choice applies to them too.",
     "discardTitle": "Discard this change?",
     "discardBody": "Your change to {{name}} will be gone for good.",
     "emptyTitle": "Nothing waiting",

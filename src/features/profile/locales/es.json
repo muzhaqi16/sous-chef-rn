@@ -283,6 +283,8 @@
     "reasonGone": "Esto ya no existe, así que solo se puede descartar.",
     "reasonExpired": "Este cambio es demasiado antiguo para enviarlo con seguridad, así que solo se puede descartar.",
     "reasonRefused": "El servidor no aceptó este cambio.",
+    "waiting_one": "{{count}} cambio más depende de este, así que tu decisión se aplica a ambos.",
+    "waiting_other": "{{count}} cambios más dependen de este, así que tu decisión se aplica a todos.",
     "discardTitle": "¿Descartar este cambio?",
     "discardBody": "Tu cambio en {{name}} se perderá para siempre.",
     "emptyTitle": "Nada pendiente",
