@@ -48,6 +48,7 @@
     "failedToReactivate": "Impossibile riattivare la lista",
     "failedToArchive": "Impossibile archiviare la lista",
     "failedToClear": "Impossibile svuotare gli articoli",
+    "failedToTakeOffChecked": "Impossibile togliere dalla lista gli alimenti controllati",
     "failedToSetDefault": "Impossibile impostare la lista predefinita",
     "recurringSection": "Ricorrente",
     "recurringPatternLabel": "Si ripete",

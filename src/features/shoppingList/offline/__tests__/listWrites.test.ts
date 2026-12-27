@@ -981,7 +981,7 @@ describe('removing lines', () => {
   });
 
   /** The lines the list shows, to buy then bought, and the removals. */
-  const onLines = (server: EdgeServer) =>
+  const onLines = (server: EdgeServer, refused?: string) =>
     renderHookOnDevice(
       () => {
         const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
@@ -989,7 +989,7 @@ describe('removing lines', () => {
           shown: [...state.unpurchased.items, ...state.purchased.items].map(
             line => line.id,
           ),
-          write: useRemoveListLines(),
+          write: useRemoveListLines({ refused }),
         };
       },
       { seed: [stocked], link: server.link },
@@ -1126,25 +1126,37 @@ describe('removing lines', () => {
     expect(lines.current.shown).toEqual(['line-2']);
   });
 
-  it('puts refused lines back, and says so once', async () => {
-    const lines = onLines(
-      new EdgeServer().answers(BulkRemoveItemsFromShoppingListDocument, {
-        bulkRemoveItemsFromShoppingList: {
-          __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
-          message: 'nope',
-          issues: [{ path: 'ids' }],
-        },
-      }),
-    );
+  it.each([
+    [
+      'of a list being cleared',
+      undefined,
+      t('shoppingListScreens.failedToClear'),
+    ],
+    ['taken off for a reason', 'Not taken off', 'Not taken off'],
+  ])(
+    'puts refused lines %s back, and says so once',
+    async (_, refused, said) => {
+      const lines = onLines(
+        new EdgeServer().answers(BulkRemoveItemsFromShoppingListDocument, {
+          bulkRemoveItemsFromShoppingList: {
+            __typename: 'ValidationError',
+            code: ErrorCode.ValidationFailed,
+            message: 'nope',
+            issues: [{ path: 'ids' }],
+          },
+        }),
+        refused,
+      );
 
-    let stands: boolean | undefined;
-    await act(async () => {
-      stands = await lines.current.write.removeLines('list-1', ['line-1']);
-    });
+      let stands: boolean | undefined;
+      await act(async () => {
+        stands = await lines.current.write.removeLines('list-1', ['line-1']);
+      });
 
-    expect(stands).toBe(false);
-    expect(lines.current.shown).toEqual(['line-1', 'line-2', 'line-9']);
-    expect(alertService.alert).toHaveBeenCalledTimes(1);
-  });
+      expect(stands).toBe(false);
+      expect(lines.current.shown).toEqual(['line-1', 'line-2', 'line-9']);
+      expect(alertService.alert).toHaveBeenCalledTimes(1);
+      expect(alertService.alert).toHaveBeenCalledWith(t('labels.error'), said);
+    },
+  );
 });

@@ -496,16 +496,17 @@ export function useCorrectPurchaseStore() {
 /**
  * Taking lines off a list. They leave it at once; a refusal puts them back and
  * says why. Unlocked: the server ignores a line already gone, so a replay is
- * safe. Each resolves whether the removal stands.
+ * safe. Each resolves whether the removal stands. `refused` says what several
+ * lines were taken off for; absent, the list was being cleared.
  */
-export function useRemoveListLines() {
+export function useRemoveListLines({ refused }: { refused?: string } = {}) {
   const { t } = useTranslation('shoppingList');
   const removeOne = useLocalWrite(removeItemFromShoppingListWrite, {
     fallback: t('errors.deleteItemFailed'),
     removal: true,
   });
   const removeMany = useLocalWrite(bulkRemoveItemsFromShoppingListWrite, {
-    fallback: t('shoppingListScreens.failedToClear'),
+    fallback: refused ?? t('shoppingListScreens.failedToClear'),
   });
 
   return {

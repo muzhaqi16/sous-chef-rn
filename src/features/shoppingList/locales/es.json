@@ -48,6 +48,7 @@
     "failedToReactivate": "No se pudo reactivar la lista",
     "failedToArchive": "No se pudo archivar la lista",
     "failedToClear": "No se pudieron borrar los artículos",
+    "failedToTakeOffChecked": "No se pudieron quitar de la lista los alimentos revisados",
     "failedToSetDefault": "No se pudo establecer la lista predeterminada",
     "recurringSection": "Recurrente",
     "recurringPatternLabel": "Se repite",

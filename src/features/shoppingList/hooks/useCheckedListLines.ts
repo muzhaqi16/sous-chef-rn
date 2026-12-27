@@ -1,3 +1,4 @@
+import { useTranslation } from '#i18n';
 import {
   useRemoveListLines,
   useRewriteLineNote,
@@ -5,7 +6,10 @@ import {
 
 /** What a check of the food at home changes on a list, for any feature. */
 export function useCheckedListLines() {
-  const { removeLines } = useRemoveListLines();
+  const { t } = useTranslation('shoppingList');
+  const { removeLines } = useRemoveListLines({
+    refused: t('shoppingListScreens.failedToTakeOffChecked'),
+  });
   const rewriteNote = useRewriteLineNote();
   return {
     /** Resolves whether every line named left the list; a refusal is presented. */

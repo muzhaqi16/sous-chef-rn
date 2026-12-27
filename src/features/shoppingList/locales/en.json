@@ -48,6 +48,7 @@
     "failedToReactivate": "Failed to reactivate list",
     "failedToArchive": "Failed to archive list",
     "failedToClear": "Failed to clear items",
+    "failedToTakeOffChecked": "Couldn't take the food you checked off the list",
     "failedToSetDefault": "Failed to set default list",
     "recurringSection": "Recurring",
     "recurringPatternLabel": "Repeats",

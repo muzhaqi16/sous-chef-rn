@@ -48,6 +48,7 @@
     "failedToReactivate": "Nuk u riaktivizua lista",
     "failedToArchive": "Nuk u arkivua lista",
     "failedToClear": "Nuk u pastruan dot artikujt",
+    "failedToTakeOffChecked": "Ushqimet e kontrolluara nuk u hoqën dot nga lista",
     "failedToSetDefault": "Nuk u vendos lista e parazgjedhur",
     "recurringSection": "E përsëritshme",
     "recurringPatternLabel": "Përsëritet",
