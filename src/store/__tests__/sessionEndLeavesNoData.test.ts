@@ -156,6 +156,9 @@ describe('a session end leaves no data belonging to the previous person', () => 
         lineIds: ['line-1'],
         atHome: [],
         toCheck: [],
+        pantryId: null,
+        inDoubt: [],
+        isCheckOffered: false,
         isPartlyChecked: false,
       })),
     );

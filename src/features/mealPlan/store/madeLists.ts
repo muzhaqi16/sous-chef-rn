@@ -22,7 +22,8 @@ const useMadeListsStore = create<MadeListsState>()(
     name: 'sous-chef-made-lists',
     storage: createJSONStorage(() => zustandStorage),
     skipHydration: true,
-    version: 1,
+    version: 2,
+    migrate: () => ({ lists: {} }),
   }),
 );
 
@@ -33,8 +34,23 @@ registerSessionScopedStore('madeLists', () =>
 );
 
 /** What making the list decided, live; undefined for one no plan made here. */
-export const useMadeList = (listId: string): MadeList | undefined =>
-  useMadeListsStore(state => state.lists[listId]);
+export const useMadeList = (listId: string | null): MadeList | undefined =>
+  useMadeListsStore(state => (listId ? state.lists[listId] : undefined));
+
+/** What making the list decided, as it is now. */
+export const madeListNow = (listId: string): MadeList | undefined =>
+  useMadeListsStore.getState().lists[listId];
+
+/** Notes that the person saw the list's check offered; false where they had. */
+export function noteCheckOffered(listId: string): boolean {
+  const { lists } = useMadeListsStore.getState();
+  const made = lists[listId];
+  if (!made || made.isCheckOffered) return false;
+  useMadeListsStore.setState({
+    lists: { ...lists, [listId]: { ...made, isCheckOffered: true } },
+  });
+  return true;
+}
 
 /** Sets what making the list decided, from what is kept of it now. */
 export async function updateMadeList(

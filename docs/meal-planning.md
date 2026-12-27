@@ -374,6 +374,8 @@ lines. The first that applies is said:
 | doubted, too little even so                 | May have 2.21 lb of the 3 lb needed          |
 | too little                                  | Have 100 g of the 400 g needed               |
 | all of it goes to another ingredient        | Have 100 g, needed for another ingredient    |
+| enough, but the line asks for more besides  | Have 1 kg                                    |
+| checked, and gone                           | None left at home                            |
 
 "Needed" is what every meal needs, not what is left to buy. An amount reads as the
 pantry holds it, with what it converts to beside it when the decision rests on that
@@ -387,10 +389,29 @@ passing stays as the last row of the list, "3 already at home" (`ui/ListLeftOff.
 while the list has some of that plan's food to buy. It opens each food by name with what
 is held and needed, and an add for when the pantry is wrong. `store/madeLists.ts` keeps
 this per list on the device that made it, for the 20 made last, until the session ends.
-The shopping list draws the row through `ListLeftOffContext`, as navigation hands it over
-(`ShoppingListStack.tsx`): it may not import the meal plan. The counts are of
+The shopping list draws the row and the check below through `ListLeftOffContext` and
+`ListStockCheckContext`, as navigation hands them over (`ShoppingListStack.tsx`): it may
+not import the meal plan. The counts are of
 ingredients: one in two units is two lines, which the API merges into one with the
 second amount in its note, as the phone does without an account.
+
+**What may be at home** (`hooks/useListStockCheck.ts`, `ui/ListStockCheck.tsx`): a list
+with doubted food on it is headed by the Pantry list's stock check card, with a count of
+those foods, which opens the stock check for up to five stacks at a time. `madeLists.ts` keeps
+what each of those foods still needed, the last day it is needed, and its stacks as they
+were. It is offered only where it can be answered: `pantryTrackingFoundation` is on, the
+API is up, the pantry the list was made against is selected, and the person may edit
+that pantry and take lines off the list. Store mode never shows it. Not now puts it away
+for the food it asked about, and the offer to share the list waits for it.
+
+Once a round is saved, `domain/checkedFood.ts` gives each food its answered stacks again,
+as the device's rows hold them now, under the rule that made the list; no answer has a
+rule of its own. A stack that was refused or not answered stays in doubt. Food that is
+now covered comes off the list and joins what is at home, marked Confirmed. Only a line
+this list-making added, still at the amount it was added with, comes off, and none is
+reduced. A line that stays has its note rewritten from the table above, unless somebody
+changed the note. A toast says how many came off, and a removal the server refuses puts
+the food back in doubt.
 
 The derive runs on a WHOLE source only. A plan the device does not hold, or one naming
 a recipe it cannot read, is refused with a toast and nothing is sent, and so is a plan

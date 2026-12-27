@@ -88,8 +88,8 @@ interface ShoppingListTabsProps {
   batchMoveToPantryLoading?: boolean;
   /** The bought lines a move sends: the whole list's, whatever the search shows. */
   toPutAwayCount?: number;
-  // Rendered inside FlashList so the RefreshControl sits in the right place.
-  listHeaderComponent?: React.ReactElement | null;
+  /** What heads what is to buy, and scrolls with it. */
+  toBuyHeader?: React.ReactElement | null;
   /** The last row of what is to buy, after its items. */
   toBuyFooter?: React.ReactElement | null;
   searchQuery?: string;
@@ -159,7 +159,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   onScrollEndDrag,
   onMomentumScrollEnd,
   scrollEventThrottle,
-  listHeaderComponent,
+  toBuyHeader,
   toBuyFooter,
   showImages,
 }) => {
@@ -351,7 +351,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     onScrollEndDrag: shoppingTabActive ? onScrollEndDrag : undefined,
     onMomentumScrollEnd: shoppingTabActive ? onMomentumScrollEnd : undefined,
     scrollEventThrottle,
-    listHeaderComponent,
+    listHeaderComponent: toBuyHeader,
     listFooterComponent: toBuyFooter,
     onViewPurchased: isFinished ? () => jumpTo('purchased') : undefined,
   };
@@ -372,7 +372,6 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     onScrollEndDrag: shoppingTabActive ? undefined : onScrollEndDrag,
     onMomentumScrollEnd: shoppingTabActive ? undefined : onMomentumScrollEnd,
     scrollEventThrottle,
-    listHeaderComponent,
   };
 
   const tabData = {

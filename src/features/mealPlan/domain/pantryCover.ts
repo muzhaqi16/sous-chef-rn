@@ -27,6 +27,8 @@ export interface ServingStack {
   readonly id: string;
   /** What it holds, as the pantry shows it. */
   readonly shown: Amount;
+  /** The same, by what its packages hold where that is known: what it holds later is set against it. */
+  readonly held: Amount;
   /** What it holds in the unit needed; null when nothing says how the two compare. */
   readonly available: number | null;
   readonly expiresOn: string | null;
@@ -141,16 +143,21 @@ function isInDoubt(stack: HeldStack, confidence: JudgedStock | null): boolean {
   );
 }
 
-const servingStack = (
+/** A stack of the pantry, holding `available` in the unit needed. */
+export const servingStack = (
   stack: HeldStack,
   available: number | null,
   system: ReadingSystem,
   confidence: JudgedStock | null = null,
 ): ServingStack => {
   const { value: quantity, unitId } = leftReadingOf(stack, system);
+  const { remaining } = stack;
   return {
     id: stack.id,
     shown: { quantity, unitId },
+    held: remaining
+      ? { quantity: remaining.value, unitId: remaining.unitId }
+      : { quantity: stack.heldQuantity, unitId: stack.unitId },
     available,
     expiresOn: stack.expiresOn,
     expiryKind: stack.expiryKind,

@@ -1,5 +1,6 @@
 import type { Amount } from '#domain/measure';
 import type { Unit } from '#entities/unit/domain/unit';
+import type { LeftOffFood } from '#features/mealPlan/domain/deriveShoppingListFromMealPlan';
 import type { HeldFood } from '#features/mealPlan/domain/heldFood';
 import type { WhyListed } from '#features/mealPlan/domain/whyListed';
 import type { Translate } from '#i18n/types';
@@ -44,13 +45,25 @@ const heldText = (
 /** The note on a list's line for a food the pantry holds some of. */
 export const whyListedText = (why: WhyListed, wording: Wording): string =>
   wording.t(`generateShoppingList.why.${why.why}`, {
-    held: heldText(why.held, wording),
+    held: 'held' in why ? heldText(why.held, wording) : '',
     needed: 'needed' in why ? amountsText(why.needed, wording) : '',
   });
 
 /** What is held and needed of a food left off a list; null when neither is known. */
 export function leftOffText(
-  food: { held: HeldFood; needed: readonly Amount[] },
+  food: Pick<LeftOffFood, 'held' | 'isConfirmed' | 'needed'>,
+  wording: Wording,
+): string | null {
+  const amounts = heldAndNeededText(food, wording);
+  return food.isConfirmed
+    ? [amounts, wording.t('generateShoppingList.confirmed')]
+        .filter(Boolean)
+        .join(' · ')
+    : amounts;
+}
+
+function heldAndNeededText(
+  food: Pick<LeftOffFood, 'held' | 'needed'>,
   wording: Wording,
 ): string | null {
   const { t } = wording;

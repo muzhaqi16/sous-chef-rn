@@ -126,7 +126,9 @@
       "tooLittleEvenIfThere": "Mund të kesh {{held}} nga {{needed}} që duhen",
       "pastDate": "Ke {{held}}, por i ka kaluar data",
       "pastDateByThen": "Ke {{held}}, por nuk mban deri në atë vakt",
-      "usedElsewhere": "Ke {{held}}, për një përbërës tjetër"
+      "usedElsewhere": "Ke {{held}}, për një përbërës tjetër",
+      "enough": "Ke {{held}}",
+      "noneLeft": "Nuk ka mbetur më në shtëpi"
     },
     "heldAbout": "{{held}} (rreth {{converted}})",
     "heldAndNeeded": "Ke {{held}}, të duhen {{needed}}",
@@ -137,6 +139,11 @@
     "atHomeHeading": "Tashmë në shtëpi",
     "toCheckHeading": "Kontrollo që ke",
     "leftOffAdded": "{{name}} është në listë",
+    "confirmed": "Konfirmuar",
+    "mayBeAtHome": "Mund të kesh tashmë në shtëpi",
+    "cameOff_one": "{{count}} artikull u hoq nga lista",
+    "cameOff_other": "{{count}} artikuj u hoqën nga lista",
+    "nothingCameOff": "Asgjë nuk u hoq nga lista",
     "defaultName": "Listë blerjesh për {{name}}",
     "pantryNotChecked": "Qilari yt nuk u zbrit — hap qilarin një herë që të jetë i disponueshëm.",
     "pantryPartlyChecked": "U kontrollua vetëm një pjesë e qilarit, ndaj në listë mund të ketë artikuj që i ke tashmë."

@@ -126,7 +126,9 @@
       "tooLittleEvenIfThere": "May have {{held}} of the {{needed}} needed",
       "pastDate": "Have {{held}}, but it's past its date",
       "pastDateByThen": "Have {{held}}, but it won't keep until the meal",
-      "usedElsewhere": "Have {{held}}, needed for another ingredient"
+      "usedElsewhere": "Have {{held}}, needed for another ingredient",
+      "enough": "Have {{held}}",
+      "noneLeft": "None left at home"
     },
     "heldAbout": "{{held}} (about {{converted}})",
     "heldAndNeeded": "Have {{held}}, need {{needed}}",
@@ -137,6 +139,11 @@
     "atHomeHeading": "Already at home",
     "toCheckHeading": "Check that you have",
     "leftOffAdded": "{{name}} is on the list",
+    "confirmed": "Confirmed",
+    "mayBeAtHome": "May already be at home",
+    "cameOff_one": "{{count}} item came off the list",
+    "cameOff_other": "{{count}} items came off the list",
+    "nothingCameOff": "Nothing came off the list",
     "defaultName": "Shopping list for {{name}}",
     "pantryNotChecked": "Your pantry was not deducted — open the pantry once so it is available.",
     "pantryPartlyChecked": "Only part of your pantry was checked, so some items you already have may be on the list."

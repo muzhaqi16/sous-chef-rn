@@ -28,7 +28,9 @@ import {
   type PantryCover,
   type RecipeMatches,
 } from '#features/mealPlan/domain/pantryCover';
+import { afterCheck } from '#features/mealPlan/domain/checkedFood';
 import type { HeldFood } from '#features/mealPlan/domain/heldFood';
+import { madeListAfter } from '#features/mealPlan/domain/madeList';
 import type { WhyListed } from '#features/mealPlan/domain/whyListed';
 import type { Amount } from '#domain/measure';
 import { quantityIn } from '#entities/unit/domain/conversion';
@@ -88,6 +90,7 @@ const heldAs = ({ counted, about, uncounted }: HeldFood) => {
 
 /** Why a food is listed, with its amounts, whatever the wording. */
 const reason = (listed: WhyListed) => {
+  if (listed.why === 'noneLeft') return listed.why;
   const needed = 'needed' in listed ? ` of ${amounts(listed.needed)}` : '';
   return `${listed.why}: ${heldAs(listed.held)}${needed}`;
 };
@@ -110,9 +113,10 @@ const deriveWhole = (
 
 /** The list, its foods left off by name. */
 const derive = (...from: Parameters<typeof deriveWhole>) => {
-  const { atHome, toCheck, ...listed } = deriveWhole(...from);
+  const { lines, toBuy, atHome, toCheck } = deriveWhole(...from);
   return {
-    ...listed,
+    lines,
+    toBuy,
     atHome: atHome.map(({ name }) => name),
     toCheck: toCheck.map(({ name }) => name),
   };
@@ -826,7 +830,12 @@ describe('stock the server judges', () => {
       expect(toCheck.map(({ name, held }) => [name, heldAs(held)])).toEqual([
         ['rice', '1000 g'],
       ]);
-      expect(rest).toEqual({ lines: [], toBuy: [], atHome: [] });
+      expect(rest).toEqual({
+        lines: [],
+        toBuy: [],
+        atHome: [],
+        inDoubt: [],
+      });
     },
   );
 });
@@ -965,6 +974,115 @@ describe('why a food the pantry holds some of is listed', () => {
     expect(shared(500)).toEqual([[300, 'tooLittle: 100 g of 400 g']]);
     expect(shared(400)).toEqual([[400, 'usedElsewhere: 400 g']]);
   });
+});
+
+describe('food in doubt, once it is checked', () => {
+  const rice = (held: number, fields: Parameters<typeof stack>[2] = {}) =>
+    stack('rice', held, { unit: GRAM, ...fields });
+  const doubted = {
+    level: 'LOW',
+    reasons: ['NOT_CONFIRMED_RECENTLY'],
+  } as const;
+
+  it.each<{
+    found: string;
+    /** The stock in doubt behind the 300 g of rice the list asks for. */
+    stock?: HeldStack;
+    /** What the check leaves of it, where that is not all. */
+    left?: readonly HeldStack[];
+    /** More of it, which nobody doubts. */
+    sure?: HeldStack;
+    /** The line by then, where it is not as it was added. */
+    line?: { id?: string; amount: Amount };
+    /** Its row's reason once checked; null where it comes off the list. */
+    stays: string | null;
+  }>([
+    { found: 'all of it is there', stays: null },
+    { found: 'enough is left', left: [rice(400)], stays: null },
+    {
+      found: 'too little is left',
+      left: [rice(100)],
+      stays: 'tooLittle: 100 g of 300 g',
+    },
+    {
+      found: 'too little is left, beside some nobody doubts',
+      sure: rice(50, { id: 'sure' }),
+      left: [rice(100)],
+      stays: 'tooLittle: 150 g of 350 g',
+    },
+    { found: 'it is gone', left: [], stays: 'noneLeft' },
+    {
+      found: 'its amount does not compare',
+      stock: rice(1, { unit: PIECE }),
+      stays: 'uncompared: 1 pc',
+    },
+    {
+      found: 'it joined a line that was there',
+      line: { id: 'earlier', amount: grams(1300) },
+      stays: 'enough: 1000 g',
+    },
+    {
+      found: 'someone raised the amount',
+      line: { amount: grams(2000) },
+      stays: 'enough: 1000 g',
+    },
+  ])(
+    'comes off the list only where it is enough for what the plan asked: $found',
+    ({ stock = rice(1000), left = [stock], sure, line: changed, stays }) => {
+      const held = sure ? [sure, stock] : [stock];
+      const needed = 300 + (sure?.heldQuantity ?? 0);
+      const derived = deriveWhole(
+        [cook('r')],
+        [recipe('r', [line('rice', needed, { unit: GRAM })])],
+        serverCover(
+          [
+            matched(
+              'r',
+              {
+                rice: {
+                  stacks: held.map(each => ({
+                    ...inGrams(each),
+                    confidence: each === sure ? null : doubted,
+                  })),
+                },
+              },
+              ['rice'],
+            ),
+          ],
+          holding(held),
+        ),
+      );
+      const [added] = derived.lines;
+      const listed = {
+        id: added!.id,
+        name: 'rice',
+        itemId: 'item-rice',
+        amount: grams(300),
+        notes: added!.notes ?? null,
+        ...changed,
+      };
+      const made = madeListAfter(
+        undefined,
+        derived,
+        { pantryId: 'pantry-1', isPartlyChecked: false },
+        [listed],
+      );
+
+      const { off, notes, inDoubt } = afterCheck(made.inDoubt, {
+        recordedIds: new Set([stock.id]),
+        pantry: holding(sure ? [sure, ...left] : left),
+        toBuy: [listed],
+        today: TODAY,
+        noteOf: reason,
+      });
+
+      expect({ off: off.map(({ lineId }) => lineId), notes, inDoubt }).toEqual({
+        off: stays === null ? [listed.id] : [],
+        notes: stays === null ? [] : [{ lineId: listed.id, note: stays }],
+        inDoubt: [],
+      });
+    },
+  );
 });
 
 it('counts an amount the recipe does not state as at home with any of it held', () => {

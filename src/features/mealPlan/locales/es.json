@@ -126,7 +126,9 @@
       "tooLittleEvenIfThere": "Quizá tengas {{held}} y necesitas {{needed}}",
       "pastDate": "Tienes {{held}}, pero ya pasó su fecha",
       "pastDateByThen": "Tienes {{held}}, pero no aguantará hasta ese plato",
-      "usedElsewhere": "Tienes {{held}}, para otro ingrediente"
+      "usedElsewhere": "Tienes {{held}}, para otro ingrediente",
+      "enough": "Tienes {{held}}",
+      "noneLeft": "No queda nada en casa"
     },
     "heldAbout": "{{held}} (aprox. {{converted}})",
     "heldAndNeeded": "Tienes {{held}}, necesitas {{needed}}",
@@ -137,6 +139,11 @@
     "atHomeHeading": "Ya en casa",
     "toCheckHeading": "Comprueba que tienes",
     "leftOffAdded": "{{name}} está en la lista",
+    "confirmed": "Confirmado",
+    "mayBeAtHome": "Quizá ya tengas en casa",
+    "cameOff_one": "{{count}} artículo salió de la lista",
+    "cameOff_other": "{{count}} artículos salieron de la lista",
+    "nothingCameOff": "No salió nada de la lista",
     "defaultName": "Lista de la compra para {{name}}",
     "pantryNotChecked": "No se descontó tu despensa: abre la despensa una vez para tenerla disponible.",
     "pantryPartlyChecked": "Solo se revisó parte de tu despensa, así que algunos artículos que ya tienes pueden estar en la lista."

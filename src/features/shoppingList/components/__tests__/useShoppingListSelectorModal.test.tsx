@@ -31,6 +31,7 @@ import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shopp
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { GoneOffer } from '#features/pantry/ui/GoneOffer';
+import type { ListStockCheckSource } from '#features/shoppingList/context/ListStockCheckContext';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
 
@@ -103,6 +104,7 @@ type Answer = (server: EdgeServer) => EdgeServer;
 
 /** No plan made these lists on this device. */
 const NothingLeftOff = () => null;
+const NothingToCheck: ListStockCheckSource = ({ children }) => children(null);
 
 /** The list tab, on Groceries, its switcher opened. */
 async function openSwitcher(
@@ -123,7 +125,11 @@ async function openSwitcher(
   renderOnDevice(
     <TabBarActionsProvider>
       <OverlayProbe />
-      <ShoppingListMain AddOffer={GoneOffer} LeftOff={NothingLeftOff} />
+      <ShoppingListMain
+        AddOffer={GoneOffer}
+        LeftOff={NothingLeftOff}
+        StockCheck={NothingToCheck}
+      />
     </TabBarActionsProvider>,
     {
       screens: { ListSettings: standIn, ShareList: standIn },

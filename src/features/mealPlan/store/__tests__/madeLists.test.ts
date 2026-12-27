@@ -6,6 +6,9 @@ const made = (lineId: string): MadeList => ({
   lineIds: [lineId],
   atHome: [],
   toCheck: [],
+  pantryId: null,
+  inDoubt: [],
+  isCheckOffered: false,
   isPartlyChecked: false,
 });
 
@@ -16,7 +19,7 @@ describe('what making a list decided', () => {
   it('is kept beside the lists made before, and in place of the oldest', async () => {
     await zustandStorage.setItem(
       'sous-chef-made-lists',
-      JSON.stringify({ state: { lists: { earlier: made('a') } }, version: 1 }),
+      JSON.stringify({ state: { lists: { earlier: made('a') } }, version: 2 }),
     );
     const { updateMadeList, useMadeList } = firstUse();
     const kept = (listId: string) =>

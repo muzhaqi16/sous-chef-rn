@@ -28,6 +28,10 @@ import {
   ListLeftOffContext,
   type ListLeftOffSource,
 } from '#features/shoppingList/context/ListLeftOffContext';
+import {
+  ListStockCheckContext,
+  type ListStockCheckSource,
+} from '#features/shoppingList/context/ListStockCheckContext';
 import { FirstShopTourProvider } from '#features/shoppingList/context/FirstShopTourContext';
 import { useTabBarState } from '#context/TabBarActionsContext';
 import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
@@ -60,18 +64,9 @@ const ShoppingListMainInner: React.FC = () => {
 
   // --- Screen Data Hook ---
   const screenData = useShoppingListScreen();
-  const { addButtonRect, isOverlayOpen } = useTabBarState();
   const isFocused = useIsFocused();
   const overlayOpen = useOverlayOpen();
-  const shareOffer = useListShareOffer({
-    listId: screenData.state.currentListId,
-    toBuy: screenData.state.totalCountUnpurchased,
-    // Items are added from a sheet over the list: the offer waits for it.
-    inView: isFocused && !overlayOpen,
-  });
-  // As the offer last came to rest: until it does again, the rows slide with it.
-  const [offerRests, setOfferRests] = useState(shareOffer.open);
-
+  const drawStockCheck = ListStockCheckContext.useValue();
   // --- Lifecycle: optimistic restoration, cache persistence, perf tracking ---
   useTabScreenLifecycle({
     screenName: 'ShoppingListMain',
@@ -84,6 +79,39 @@ const ShoppingListMainInner: React.FC = () => {
       has_lists: screenData.state.lists.length > 0,
     }),
   });
+
+  // Items are added from a sheet over the list: an offer on it waits for that.
+  const inView = isFocused && !overlayOpen;
+  return drawStockCheck({
+    listId: screenData.state.currentListId ?? null,
+    toBuyIds: screenData.state.rawUnpurchasedItems.map(({ id }) => id),
+    inView,
+    children: stockCheck => (
+      <ShoppingListMainBody
+        screenData={screenData}
+        stockCheck={stockCheck}
+        isFocused={isFocused}
+        inView={inView}
+      />
+    ),
+  });
+};
+
+/** The list under its offers: the stock check first, as it is of no use once the person has left. */
+const ShoppingListMainBody: React.FC<{
+  screenData: ReturnType<typeof useShoppingListScreen>;
+  stockCheck: React.ReactElement | null;
+  isFocused: boolean;
+  inView: boolean;
+}> = ({ screenData, stockCheck, isFocused, inView }) => {
+  const { addButtonRect, isOverlayOpen } = useTabBarState();
+  const shareOffer = useListShareOffer({
+    listId: screenData.state.currentListId,
+    toBuy: screenData.state.totalCountUnpurchased,
+    inView: inView && !stockCheck,
+  });
+  // As the offer last came to rest: until it does again, the rows slide with it.
+  const [offerRests, setOfferRests] = useState(shareOffer.open);
 
   return (
     <FirstShopTourProvider
@@ -106,6 +134,7 @@ const ShoppingListMainInner: React.FC = () => {
       >
         <ShoppingListMainContent
           screenData={screenData}
+          stockCheck={stockCheck}
           shareOffer={shareOffer}
           onShareOfferRest={setOfferRests}
         />
@@ -186,7 +215,8 @@ const ShoppingListMainFallback: React.FC = () => {
 export const ShoppingListMain: React.FC<{
   AddOffer: ListAddOfferSource;
   LeftOff: ListLeftOffSource;
-}> = ({ AddOffer, LeftOff }) => {
+  StockCheck: ListStockCheckSource;
+}> = ({ AddOffer, LeftOff, StockCheck }) => {
   const { t } = useTranslation('shoppingList');
   return (
     <ShoppingListErrorBoundary>
@@ -200,10 +230,14 @@ export const ShoppingListMain: React.FC<{
               <ListLeftOffContext.Provider
                 value={props => <LeftOff {...props} />}
               >
-                <DeferredScreen
-                  fallback={<ShoppingListMainFallback />}
-                  component={ShoppingListMainInner}
-                />
+                <ListStockCheckContext.Provider
+                  value={props => <StockCheck {...props} />}
+                >
+                  <DeferredScreen
+                    fallback={<ShoppingListMainFallback />}
+                    component={ShoppingListMainInner}
+                  />
+                </ListStockCheckContext.Provider>
               </ListLeftOffContext.Provider>
             </ListAddOfferContext.Provider>
           )}

@@ -3,7 +3,11 @@ import { addedUp, type MeasuringUnits } from '#entities/unit/domain/conversion';
 import { heldOf, roughly, type HeldFood, type StackForNeed } from './heldFood';
 import { isGoodOn, type ServingStack } from './pantryCover';
 
-/** Why a food the pantry holds some of is on a made list all the same. */
+/**
+ * Why a food the pantry holds some of is on a made list all the same. The last
+ * two only a check of the food finds: there is enough, but somebody asked for
+ * more of it, and there is none.
+ */
 export type WhyListed =
   | {
       readonly why:
@@ -11,17 +15,19 @@ export type WhyListed =
         | 'enoughIfThere'
         | 'pastDate'
         | 'pastDateByThen'
-        | 'usedElsewhere';
+        | 'usedElsewhere'
+        | 'enough';
       readonly held: HeldFood;
     }
   | {
       readonly why: 'tooLittle' | 'tooLittleEvenIfThere';
       readonly held: HeldFood;
       readonly needed: readonly Amount[];
-    };
+    }
+  | { readonly why: 'noneLeft' };
 
 /** What a need took of a stack, as a share of the stack and in the unit needed. */
-interface Draw {
+export interface Draw {
   readonly stack: ServingStack;
   readonly share: number;
   readonly taken: Amount;
@@ -49,7 +55,7 @@ const saysHeld = ({ stack, neededUnitId }: StackForNeed): number =>
   neededUnitId === null ? 0 : stack.available === null ? 1 : 2;
 
 /** Each stack once, beside the need it compares with where one does. */
-const distinct = (
+export const distinct = (
   needs: readonly ServedNeed[],
   stacksOf: (need: ServedNeed) => readonly ServingStack[],
 ): StackForNeed[] => {
@@ -93,6 +99,17 @@ export const heldFor = (
     { statesNeed: true },
   );
 
+/** The share of each stack the needs took. */
+export const sharesTaken = (
+  needs: readonly ServedNeed[],
+): ReadonlyMap<string, number> => {
+  const shares = new Map<string, number>();
+  for (const { stack, share } of needs.flatMap(({ draws }) => draws)) {
+    shares.set(stack.id, (shares.get(stack.id) ?? 0) + share);
+  }
+  return shares;
+};
+
 /**
  * What the meals took: the stacks whole where they took all of each, else the
  * amount alone, as the rest is another food's or past its date by then.
@@ -102,10 +119,7 @@ function takenFor(
   needed: readonly Amount[],
   units: MeasuringUnits,
 ): HeldFood {
-  const shares = new Map<string, number>();
-  for (const { stack, share } of needs.flatMap(({ draws }) => draws)) {
-    shares.set(stack.id, (shares.get(stack.id) ?? 0) + share);
-  }
+  const shares = sharesTaken(needs);
   const uncompared = distinct(needs, ({ good, isCovered }) =>
     isCovered ? [] : good.filter(({ available }) => available === null),
   );

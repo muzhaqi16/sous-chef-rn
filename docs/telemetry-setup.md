@@ -412,6 +412,13 @@ table's first column here names a metric.
   offer to share a list nobody else sees yet, each once per list for an
   account while it stays signed in on the phone (a sign-out forgets which
   lists were offered). A share that follows is a `list_invite_shared`.
+- **list_stock_check_shown** / **list_stock_check_taken** `{foods}`: the offer, on
+  a list made from a plan, to check the food on it that may be at home. Shown
+  is counted once each time a list is made, on the device that made it; taken
+  counts each opening. `foods` is how many foods the offer covers.
+- **list_stock_check_saved** `{foods_checked, foods_taken_off}`: a round of that
+  check with an answer recorded: the foods answered, and those that came off
+  the list as enough is at home.
 - **getting_started_item_done** `{item: stock|shop|cook|plan}`: a step of
   Today's Getting started card, once per account, as the step is added to the
   account's tutorial progress (`useGettingStarted`). A step that progress

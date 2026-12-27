@@ -442,6 +442,20 @@ export function useEditLineFields() {
     );
 }
 
+/**
+ * Rewriting the note the app itself put on a line. Nobody asked for it, so a
+ * refusal puts the old one back and says nothing.
+ */
+export function useRewriteLineNote() {
+  const { t } = useTranslation('shoppingList');
+  const send = useLineUpdate({
+    fallback: t('errors.updateItemFailed'),
+    present: 'none',
+  });
+  return (lineId: string, notes: string) =>
+    send(lineId, () => ({ input: { notes }, inputs: { fields: { notes } } }));
+}
+
 /** The API's cap on the lines one write names: more go in several. */
 const LINES_PER_WRITE = 200;
 

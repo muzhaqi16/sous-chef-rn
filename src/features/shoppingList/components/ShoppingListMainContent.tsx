@@ -74,6 +74,8 @@ const STORE_MODE_RELEASED = '2026-10-20T00:00:00Z';
  */
 export interface ShoppingListMainContentProps {
   screenData: ReturnType<typeof useShoppingListScreen>;
+  /** The card that offers to check food the list may not need. */
+  stockCheck: React.ReactElement | null;
   shareOffer: ListShareOffer;
   /** Told how the offer stands once it has slid open or shut. */
   onShareOfferRest: (open: boolean) => void;
@@ -84,7 +86,7 @@ export interface ShoppingListMainContentProps {
 // (and would be defeated anyway by `screenData` being a fresh object each render).
 export const ShoppingListMainContent: React.FC<
   ShoppingListMainContentProps
-> = ({ screenData, shareOffer, onShareOfferRest }) => {
+> = ({ screenData, stockCheck, shareOffer, onShareOfferRest }) => {
   const { t } = useTranslation('shoppingList');
   const {
     state: {
@@ -407,6 +409,7 @@ export const ShoppingListMainContent: React.FC<
     // Data
     unpurchasedItems,
     purchasedItems,
+    toBuyHeader: searchQuery.trim() ? null : stockCheck,
     toBuyFooter:
       currentListId && !searchQuery.trim()
         ? drawLeftOff({

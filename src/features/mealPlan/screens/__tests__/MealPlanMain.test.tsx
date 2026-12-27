@@ -1,5 +1,11 @@
 import { Dimensions } from 'react-native';
-import { act, screen, userEvent, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import { addDays } from 'date-fns';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
@@ -26,6 +32,7 @@ import { noShoppingLists } from '#/test-utils/builders/shoppingList';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import type { StockCheckAnswer } from '#entities/pantryItem/domain/stockCheck';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -42,19 +49,29 @@ import {
   UpdateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { CreateMealTemplateDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
+import { PlanPantryMatchesDocument } from '#features/mealPlan/offline/planPantryMatches.generated';
 import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
 import {
   AddItemToShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   CreateShoppingListDocument,
+  UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  RecordPantryStockCheckDocument,
+  StockCheckOfStacksDocument,
+} from '#features/pantry/hooks/useStockCheck.generated';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanDetailScreens } from '#features/mealPlan/screens/registration';
 import { navigationRef } from '#services/NavigationService';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const t = translateIn('mealPlan');
+const tPantry = translateIn('pantry');
 const tRecipes = translateIn('recipes');
 
 const ME = 'user-1';
@@ -339,6 +356,227 @@ describe('the meal plan tab', () => {
     expect(
       screen.queryByRole('button', { name: /already at home/ }),
     ).toBeNull();
+  });
+
+  describe('made with food the server doubts', () => {
+    /** An ingredient of the planned meal, and the doubted stack of it at home. */
+    interface Ingredient {
+      name: string;
+      needs: [quantity: number, unit: string];
+      /** What the server says the stack holds in the unit needed. */
+      atHome?: { quantity: number; unit: string; held: number };
+    }
+    const RICE: Ingredient = {
+      name: 'Rice',
+      needs: [300, 'g'],
+      atHome: { quantity: 1, unit: 'kg', held: 1000 },
+    };
+    const stackOf = ({ name }: Ingredient) => `stack-${name}`;
+    const DOUBTED = {
+      level: 'LOW' as const,
+      reasons: ['NOT_CONFIRMED_RECENTLY' as const],
+      lastConfirmedAt: null,
+    };
+
+    /** The list made from a plan that needs `ingredients`, on its screen. */
+    const makeList = async (ingredients: readonly Ingredient[]) => {
+      const server = new EdgeServer()
+        // The queue takes each write to the list, whose own rows stand.
+        .answers(CreateShoppingListDocument, { createShoppingList: null })
+        .answers(UpdateShoppingListItemDocument, {
+          updateShoppingListItem: null,
+        })
+        .answers(BulkRemoveItemsFromShoppingListDocument, {
+          bulkRemoveItemsFromShoppingList: null,
+        })
+        .answers(PlanPantryMatchesDocument, {
+          recipeIngredientMatches: ingredients.map(ingredient => ({
+            ingredient: { id: `ri-${ingredient.name}` },
+            stock: ingredient.atHome
+              ? {
+                  stacks: [
+                    {
+                      heldQuantity: {
+                        value: ingredient.atHome.held,
+                        unitId: `unit-${ingredient.needs[1]}`,
+                      },
+                      pantryItem: {
+                        id: stackOf(ingredient),
+                        stockConfidence: DOUBTED,
+                      },
+                    },
+                  ],
+                }
+              : { stacks: [] },
+          })),
+          recipe: {
+            id: 'recipe-1',
+            missingIngredientsConnection: {
+              edges: ingredients.map(({ name }) => ({
+                node: { id: `ri-${name}` },
+              })),
+            },
+          },
+        })
+        .answers(StockCheckOfStacksDocument, {
+          pantryItemsByIds: ingredients
+            .filter(({ atHome }) => atHome)
+            .map(ingredient => ({
+              id: stackOf(ingredient),
+              version: 1,
+              stockConfidence: DOUBTED,
+            })),
+        });
+      await openPlans(server, {
+        cookSheet: true,
+        seed: [
+          theKitchenUnits(),
+          noShoppingLists,
+          aRecipe({
+            id: 'recipe-1',
+            name: 'Lasagna',
+            servings: 3,
+            lines: ingredients.map(({ name, needs: [quantity, unit] }) => ({
+              id: `ri-${name}`,
+              name,
+              quantity,
+              unit,
+              item: { id: `item-${name}` },
+            })),
+          }),
+          aHome({ id: 'h1', pantries: ['pantry-1'] }),
+          aPantry({
+            id: 'pantry-1',
+            selected: true,
+            items: ingredients.flatMap(ingredient =>
+              ingredient.atHome
+                ? [
+                    aPantryItem({
+                      id: stackOf(ingredient),
+                      name: ingredient.name,
+                      item: { id: `item-${ingredient.name}` },
+                      quantity: ingredient.atHome.quantity,
+                      unit: { symbol: ingredient.atHome.unit, type: 'WEIGHT' },
+                    }),
+                  ]
+                : [],
+            ),
+          }),
+        ],
+      });
+      const user = userEvent.setup();
+      await user.press(
+        screen.getByLabelText(t('mealPlanMain.generateShoppingListLabel')),
+      );
+      await user.press(
+        screen.getByRole('button', {
+          name: t('generateShoppingList.generate'),
+        }),
+      );
+      return { server, user };
+    };
+
+    const offerOf = (count: number) =>
+      tPantry('pantryScreen.stockCheckEntry', { count });
+
+    it('offers to check it, and takes off what is at home after all', async () => {
+      const LENTILS: Ingredient = {
+        name: 'Lentils',
+        needs: [400, 'g'],
+        atHome: { quantity: 500, unit: 'g', held: 500 },
+      };
+      const FLOUR: Ingredient = {
+        name: 'Flour',
+        needs: [200, 'g'],
+        atHome: { quantity: 1, unit: 'kg', held: 1000 },
+      };
+      const { server, user } = await makeList([RICE, LENTILS, FLOUR]);
+      const left = { value: 100, unitId: 'unit-g' };
+      server.answers(RecordPantryStockCheckDocument, {
+        recordPantryStockCheck: {
+          __typename: 'RecordPantryStockCheckPayload',
+          pantry: { id: 'pantry-1', homeId: 'h1', stockToConfirm: [] },
+          results: [
+            {
+              pantryItemId: stackOf(LENTILS),
+              didSucceed: true,
+              failure: null,
+              pantryItem: {
+                id: stackOf(LENTILS),
+                itemName: 'Lentils',
+                quantity: { value: 100 },
+                heldQuantity: left,
+                amountLeft: { ...left, metric: left, imperial: left },
+                trackingUnit: { id: 'unit-g' },
+                packageSize: null,
+                remaining: null,
+                expiresOn: null,
+                version: 2,
+              },
+            },
+            {
+              pantryItemId: stackOf(FLOUR),
+              didSucceed: false,
+              failure: { code: 'VERSION_CONFLICT', issues: [] },
+              pantryItem: null,
+            },
+          ],
+        },
+      });
+      const answer = (ingredient: Ingredient, picked: StockCheckAnswer) =>
+        user.press(
+          screen.getByTestId(
+            pantryTestIDs.stockCheckAnswer(stackOf(ingredient), picked),
+          ),
+        );
+
+      await user.press(await screen.findByText(offerOf(3)));
+      await answer(RICE, 'STILL_HAVE');
+      await answer(LENTILS, 'STILL_HAVE');
+      await answer(LENTILS, 'SOME_LEFT');
+      fireEvent.changeText(
+        screen.getByTestId(pantryTestIDs.stockCheckLeft(stackOf(LENTILS))),
+        '100',
+      );
+      await answer(FLOUR, 'USED_UP');
+      await user.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
+      await server.answered(RecordPantryStockCheckDocument);
+
+      expect(toastService.success).toHaveBeenLastCalledWith(
+        t('generateShoppingList.cameOff', { count: 1 }),
+      );
+      expect(screen.getByText('Have 100 g of the 400 g needed')).toBeVisible();
+      expect(
+        screen.getByText('May have 1 kg, enough if still there'),
+      ).toBeVisible();
+      expect(screen.getByText(offerOf(1))).toBeVisible();
+      await user.press(
+        screen.getByRole('button', { name: /1 already at home, Rice/ }),
+      );
+      expect(
+        screen.getByText('Have 1 kg, need 300 g · Confirmed'),
+      ).toBeVisible();
+    });
+
+    it('offers to share the list once the check is put away', async () => {
+      const others = ['Milk', 'Eggs', 'Bread', 'Oats'].map(
+        (name): Ingredient => ({ name, needs: [1, 'pc'] }),
+      );
+      await makeList([RICE, ...others]);
+      expect(await screen.findByText(offerOf(1))).toBeVisible();
+      expect(screen.queryByTestId(shoppingListTestIDs.shareOffer)).toBeNull();
+
+      fireEvent(
+        screen.getByLabelText(new RegExp(offerOf(1))),
+        'accessibilityAction',
+        { nativeEvent: { actionName: 'notNow' } },
+      );
+
+      expect(
+        await screen.findByTestId(shoppingListTestIDs.shareOffer),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText(offerOf(1))).toBeNull();
+    });
   });
 
   describe('with no plan', () => {

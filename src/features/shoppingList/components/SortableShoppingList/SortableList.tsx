@@ -212,6 +212,7 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
                       contentContainerStyle,
                     ]}
                     ListHeaderComponent={ListHeaderComponent ?? undefined}
+                    ListHeaderComponentStyle={styles.listHeader}
                     ListFooterComponent={ListFooterComponent ?? undefined}
                     ListEmptyComponent={ListEmptyComponent ?? undefined}
                     onEndReached={onEndReached}
@@ -257,6 +258,9 @@ const styles = StyleSheet.create(theme => ({
   // No lead-in: it sits under `ListWithControls`, whose controls hold the gap.
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
+  },
+  listHeader: {
+    paddingBottom: theme.layout.stackGap,
   },
   container: {
     flex: 1,
