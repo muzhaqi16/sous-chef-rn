@@ -334,7 +334,7 @@ describe('the meal plan tab', () => {
         }),
       );
     await openAtHome();
-    expect(screen.getByText('Have 1 kg, need 300 g')).toBeVisible();
+    expect(screen.getByText('Had 1 kg, need 300 g')).toBeVisible();
 
     // Refused, it is among the food at home again.
     await addRice();
@@ -352,7 +352,7 @@ describe('the meal plan tab', () => {
         ],
       }),
     );
-    expect(screen.queryByText('Have 1 kg, need 300 g')).toBeNull();
+    expect(screen.queryByText('Had 1 kg, need 300 g')).toBeNull();
     expect(
       screen.queryByRole('button', { name: /already at home/ }),
     ).toBeNull();
@@ -594,7 +594,7 @@ describe('the meal plan tab', () => {
         screen.getByRole('button', { name: /1 already at home, Rice/ }),
       );
       expect(
-        screen.getByText('Have 1 kg, need 300 g · Confirmed'),
+        screen.getByText('Had 1 kg, need 300 g · Confirmed'),
       ).toBeVisible();
     });
 

@@ -387,9 +387,10 @@ check. The list opens on the Shopping tab under one toast with the two counts an
 them, what to check and, when the check was partial, that it was. What the toast says in
 passing stays as the last row of the list, "3 already at home" (`ui/ListLeftOff.tsx`),
 while the list has some of that plan's food to buy. It opens each food by name with what
-is held and needed, and an add for when the pantry is wrong. With no food left off, that
-the check was partial ends the list in its place. `store/madeLists.ts` keeps
-this per list on the device that made it, for the 20 made last, until the session ends.
+was held when it was checked and what is needed, and an add for when the pantry was wrong.
+With no food left off, that the check was partial ends the list in its place.
+`store/madeLists.ts` keeps this per list on the device that made it, for the 20 made
+last, until the session ends.
 The shopping list draws the row and the check below through `ListLeftOffContext` and
 `ListStockCheckContext`, as navigation hands them over (`ShoppingListStack.tsx`): it may
 not import the meal plan. The counts are of
@@ -406,9 +407,10 @@ that pantry and take lines off the list. Adding a plan's food with no pantry loo
 the list's pantry, and the food in doubt there, as they were. Store mode never shows it. Not now puts it away
 for the food it asked about, and the offer to share the list waits for it.
 
-Once a round is saved, `domain/checkedFood.ts` gives each food its answered stacks again,
-as the device's rows hold them now, under the rule that made the list; no answer has a
-rule of its own. A stack that was refused or not answered stays in doubt. Food that is
+Once a round is saved, `domain/checkedFood.ts` gives each food its stacks again, as the
+device's rows hold them now, under the rule that made the list; no answer has a rule of
+its own. What the stock nobody doubted has lost since is asked of the answered stacks
+too. A stack that was refused or not answered stays in doubt. Food that is
 now covered comes off the list and joins what is at home, marked Confirmed. Only a line
 this list-making added, still at the amount it was added with, comes off, and none is
 reduced. A line that stays has its note rewritten from the table above, unless somebody

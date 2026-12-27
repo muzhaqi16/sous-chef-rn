@@ -1053,6 +1053,10 @@ describe('food in doubt, once it is checked', () => {
     left?: readonly HeldStack[];
     /** More of it, which nobody doubts. */
     sure?: HeldStack;
+    /** What is left of that by the check, where that is not all. */
+    sureLeft?: readonly HeldStack[];
+    /** More in doubt that the check did not ask about, then and by the check. */
+    unasked?: readonly [then: HeldStack, now: HeldStack];
     /** The line by then, where it is not as it was added. */
     line?: { id?: string; amount: Amount };
     /** Its row's reason once checked; null where it comes off the list. */
@@ -1070,6 +1074,26 @@ describe('food in doubt, once it is checked', () => {
       sure: rice(50, { id: 'sure' }),
       left: [rice(100)],
       stays: 'tooLittle: 150 g of 350 g',
+    },
+    {
+      found: 'enough is left, also for some nobody doubted that is used since',
+      sure: rice(200, { id: 'sure' }),
+      sureLeft: [rice(100, { id: 'sure' })],
+      left: [rice(400)],
+      stays: null,
+    },
+    {
+      found: 'too little is left for some nobody doubted that is used up since',
+      sure: rice(200, { id: 'sure' }),
+      sureLeft: [],
+      left: [rice(300)],
+      stays: 'tooLittle: 300 g of 500 g',
+    },
+    {
+      found: 'too little is left, with more to ask about that is used since',
+      left: [rice(100)],
+      unasked: [rice(500, { id: 'other' }), rice(50, { id: 'other' })],
+      stays: 'tooLittleEvenIfThere: 150 g of 300 g',
     },
     { found: 'it is gone', left: [], stays: 'noneLeft' },
     {
@@ -1089,8 +1113,17 @@ describe('food in doubt, once it is checked', () => {
     },
   ])(
     'comes off the list only where it is enough for what the plan asked: $found',
-    ({ stock = rice(1000), left = [stock], sure, line: changed, stays }) => {
-      const held = sure ? [sure, stock] : [stock];
+    ({
+      stock = rice(1000),
+      left = [stock],
+      sure,
+      sureLeft = sure ? [sure] : [],
+      unasked,
+      line: changed,
+      stays,
+    }) => {
+      const [unaskedThen, unaskedNow] = unasked ?? [];
+      const held = [sure, stock, unaskedThen].filter(each => !!each);
       const needed = 300 + (sure?.heldQuantity ?? 0);
       const derived = deriveWhole(
         [cook('r')],
@@ -1131,16 +1164,26 @@ describe('food in doubt, once it is checked', () => {
 
       const { off, notes, inDoubt } = afterCheck(made.inDoubt, {
         recordedIds: new Set([stock.id]),
-        pantry: holding(sure ? [sure, ...left] : left),
+        pantry: holding([
+          ...sureLeft,
+          ...left,
+          ...(unaskedNow ? [unaskedNow] : []),
+        ]),
         toBuy: [listed],
         today: TODAY,
         noteOf: reason,
       });
 
-      expect({ off: off.map(({ lineId }) => lineId), notes, inDoubt }).toEqual({
+      expect({
+        off: off.map(({ lineId }) => lineId),
+        notes,
+        leftToAsk: inDoubt.flatMap(({ stacks }) =>
+          stacks.flatMap(({ id, isInDoubt }) => (isInDoubt ? [id] : [])),
+        ),
+      }).toEqual({
         off: stays === null ? [listed.id] : [],
         notes: stays === null ? [] : [{ lineId: listed.id, note: stays }],
-        inDoubt: [],
+        leftToAsk: unasked ? ['other'] : [],
       });
     },
   );

@@ -1,5 +1,8 @@
 import type { Amount } from '#domain/measure';
-import { quantityIn } from '#entities/unit/domain/conversion';
+import {
+  quantityIn,
+  type MeasuringUnits,
+} from '#entities/unit/domain/conversion';
 import {
   takeFrom,
   type LineInDoubt,
@@ -12,6 +15,7 @@ import {
   heldFor,
   neededInAll,
   whyListed,
+  type Draw,
   type ServedNeed,
   type WhyListed,
 } from './whyListed';
@@ -26,7 +30,7 @@ export interface LineToBuy {
 interface CheckedRound {
   /** The stacks whose answers were recorded. */
   readonly recordedIds: ReadonlySet<string>;
-  /** The pantry as those answers left it. */
+  /** The pantry as those answers left it, with every stack the foods name. */
   readonly pantry: HeldPantry;
   readonly toBuy: readonly LineToBuy[];
   readonly today: string;
@@ -42,8 +46,8 @@ interface CheckOutcome {
   readonly inDoubt: readonly FoodToConfirm[];
 }
 
-/** A checked stack as it is now; none once it is gone. */
-function checkedStack(
+/** A stack as it is now, in doubt no more; none once it is gone. */
+function stackNow(
   stack: StackInDoubt,
   { stacks, units, system }: HeldPantry,
 ): StackInDoubt[] {
@@ -60,6 +64,64 @@ function checkedStack(
       freeShare,
     },
   ];
+}
+
+/** What stock nobody doubted gives now of what the meals took of it. */
+interface SureStock {
+  readonly kept: readonly Draw[];
+  /** What the meals took that is gone since. */
+  readonly lost: readonly Amount[];
+}
+
+function sureStockNow(draws: readonly Draw[], pantry: HeldPantry): SureStock {
+  const kept: Draw[] = [];
+  const lost: Amount[] = [];
+  // What no draw has taken yet of each stack, as a share of what it held then.
+  const free = new Map<string, number>();
+  for (const { stack, share, taken } of draws) {
+    const [now] = stackNow({ ...stack, freeShare: 1 }, pantry);
+    const part =
+      now?.available && stack.available ? now.available / stack.available : 0;
+    const freeShare = free.get(stack.id) ?? part;
+    const took = Math.min(share, freeShare);
+    free.set(stack.id, freeShare - took);
+    const quantity = (taken.quantity * took) / share;
+    if (now && took > 0) {
+      kept.push({
+        stack: now,
+        share: took / part,
+        taken: { ...taken, quantity },
+      });
+    }
+    const gone = taken.quantity - quantity;
+    if (gone > taken.quantity * COVERED_WITHIN) {
+      lost.push({ ...taken, quantity: gone });
+    }
+  }
+  return { kept, lost };
+}
+
+/**
+ * What the checked stacks are asked for, and what they can't be: one answer
+ * speaks for one amount, so what the sure stock lost counts where it adds to it.
+ */
+function askedOf(
+  lines: readonly LineInDoubt[],
+  lost: readonly Amount[],
+  units: MeasuringUnits,
+): { asked: Amount | null; others: readonly (Amount | null)[] } {
+  const [first, ...rest] = lines.map(line => line.stillNeeded);
+  let asked = first ?? null;
+  const others = [...rest];
+  for (const amount of lost) {
+    const more = asked && quantityIn(amount, asked.unitId, units);
+    if (asked && more !== null) {
+      asked = { ...asked, quantity: asked.quantity + more };
+    } else {
+      others.push(amount);
+    }
+  }
+  return { asked, others };
 }
 
 /** Whether the list asks for just what `added` put on it. */
@@ -83,7 +145,7 @@ const removableLine = (
   return toBuy.find(line => line.id === added.id && isAsAdded(added, line));
 };
 
-/** A need the stacks were not asked for: one answer speaks for one amount. */
+/** A need the stacks were not asked for. */
 const unserved = (needed: Amount | null): ServedNeed => ({
   needed,
   isCovered: false,
@@ -95,8 +157,8 @@ const unserved = (needed: Amount | null): ServedNeed => ({
 
 /**
  * What a round of answers changes on the list it was asked from. Food comes
- * off once what its checked stacks hold now, still good on the last day a meal
- * needs it, reaches what the meals still need; no answer has a rule of its
+ * off once what its stacks hold now, the checked ones still good on the last
+ * day a meal needs it, reaches what the meals need; no answer has a rule of its
  * own. A line somebody else has a say in stays, and so does its amount.
  */
 export function afterCheck(
@@ -113,19 +175,21 @@ export function afterCheck(
       continue;
     }
     const stacks = food.stacks.flatMap(stack =>
-      recordedIds.has(stack.id) || !stack.isInDoubt
-        ? checkedStack(stack, pantry)
-        : [stack],
+      stackNow(stack, pantry).map(now => ({
+        ...now,
+        isInDoubt: stack.isInDoubt && !recordedIds.has(stack.id),
+      })),
     );
-    const [first, ...others] = food.lines.map(line => line.stillNeeded);
+    const sure = sureStockNow(food.sureDraws, pantry);
+    const { asked, others } = askedOf(food.lines, sure.lost, units);
     const served = takeFrom(
       { stacks },
-      first ?? null,
+      asked,
       food.neededUntil,
       new Map(stacks.map(({ id, freeShare }) => [id, freeShare])),
     );
     const needs: ServedNeed[] = [
-      ...food.sureDraws.map(draw => ({
+      ...sure.kept.map(draw => ({
         ...unserved(draw.taken),
         isCovered: true,
         good: [draw.stack],

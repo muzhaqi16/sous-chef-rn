@@ -139,7 +139,11 @@ export function useListStockCheck({ listId, toBuyIds, inView }: ListToCheck) {
       recordedIds,
       pantry: {
         stacks: pantryItemsNow(
-          before.flatMap(({ stacks }) => stacks.map(({ id }) => id)),
+          before.flatMap(({ stacks, sureDraws }) =>
+            [...stacks, ...sureDraws.map(({ stack }) => stack)].map(
+              ({ id }) => id,
+            ),
+          ),
         ),
         units,
         system,
