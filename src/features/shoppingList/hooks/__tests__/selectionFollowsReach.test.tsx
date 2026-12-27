@@ -1,3 +1,4 @@
+import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   answerReach,
@@ -39,5 +40,13 @@ it('falls back to the default list when the selected one is no longer shared', a
   await reachRead(server, 2);
 
   expect(useStore.getState().selectedShoppingListId).toBe('list-1');
+  expect(result.current.currentListId).toBe('list-1');
+
+  // An old link names it still.
+  act(() => {
+    useStore.setState({ selectedShoppingListId: 'list-2' });
+  });
+  await reachRead(server, 3);
+
   expect(result.current.currentListId).toBe('list-1');
 });

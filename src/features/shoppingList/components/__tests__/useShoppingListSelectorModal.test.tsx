@@ -6,6 +6,11 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
+import {
+  answerReach,
+  answerScope,
+  reachRead,
+} from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
@@ -13,7 +18,11 @@ import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { CollaboratorRole, ErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  CollaboratorRole,
+  ErrorCode,
+  SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
 import {
   TabBarActionsProvider,
   useTabBarState,
@@ -82,6 +91,13 @@ const HOLIDAY_INVITE = {
   shoppingList: { id: 'list-9', name: 'Holiday' },
 };
 
+/** The list it joins, which only the server holds until then. */
+const HOLIDAY = aShoppingList({
+  id: 'list-9',
+  name: 'Holiday',
+  owner: { id: 'user-3', name: 'Kim' },
+});
+
 /** How the server answers the switcher's writes. */
 type Answer = (server: EdgeServer) => EdgeServer;
 
@@ -113,6 +129,7 @@ async function openSwitcher(
       screens: { ListSettings: standIn, ShareList: standIn },
       seed: [...HOMES, GROCERIES, PARTY, CAMPING],
       link: server.link,
+      feed: true,
     },
   );
   fireEvent.press(screen.getByTestId(shoppingListTestIDs.listSelectorButton));
@@ -235,21 +252,38 @@ describe('the switcher', () => {
 
 describe('an invitation in the switcher', () => {
   it('opens the list once accepted', async () => {
+    const reached = [
+      { kind: SyncScopeKind.Home, id: 'h1' },
+      { kind: SyncScopeKind.Home, id: 'h2' },
+      { kind: SyncScopeKind.ShoppingList, id: 'list-1' },
+      { kind: SyncScopeKind.ShoppingList, id: 'list-2' },
+      { kind: SyncScopeKind.ShoppingList, id: 'list-3' },
+    ];
     const server = await openSwitcher(
-      answering =>
-        answering.answers(AcceptShoppingListInviteDocument, {
+      answering => {
+        answerScope(answering, HOLIDAY);
+        answerReach(answering, reached);
+        return answering.answers(AcceptShoppingListInviteDocument, {
           acceptShoppingListInvite: {
             __typename: 'AcceptShoppingListInvitePayload',
             shoppingList: { id: 'list-9' },
           },
-        }),
+        });
+      },
       [HOLIDAY_INVITE],
     );
+    await reachRead(server);
 
+    answerReach(server, [
+      ...reached,
+      { kind: SyncScopeKind.ShoppingList, id: 'list-9' },
+    ]);
     fireEvent.press(screen.getByText(t('labels.accept')));
     await server.answered(AcceptShoppingListInviteDocument);
+    await reachRead(server, 2);
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-9');
+    expect(row('Holiday')).toBeVisible();
   });
 });
 

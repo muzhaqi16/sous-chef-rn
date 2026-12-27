@@ -1,28 +1,19 @@
 import { useEffect, useState } from 'react';
 import { selectedShoppingListId as selectionNow } from '#store/accessors';
-import { useShoppingListState } from '#store/useAppStore';
+import { useIsApiUnavailable, useShoppingListState } from '#store/useAppStore';
 import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
+import { readFeedAgain } from '#hooks/data/feedState';
 import { useActiveShoppingListId } from './useActiveShoppingListId';
-
-const EMPTY_DENIED: ReadonlySet<string> = new Set();
 
 /**
  * Selection over ALL the user's lists. Auto-select fills a null selection (a
- * delete just nulls the id); a PENDING id, created but not yet queried,
- * suppresses it, and a DENIED id (FORBIDDEN or null read) is excluded for good.
+ * delete just nulls the id) and replaces one the lists lack; a PENDING id,
+ * picked but not among them yet, holds it off until the feed has read again.
  */
-export function useShoppingListSelection(
-  allLists: ListSummary[],
-  deniedListIds: ReadonlySet<string> = EMPTY_DENIED,
-) {
+export function useShoppingListSelection(lists: ListSummary[]) {
   const { selectedShoppingListId, setSelectedShoppingListId } =
     useShoppingListState();
-
-  // Exclude lists the user has lost access to but whose cache entry hasn't been
-  // dropped from the lite query yet. Skip the filter allocation when none denied.
-  const lists = deniedListIds.size
-    ? allLists.filter(l => !deniedListIds.has(l.id))
-    : allLists;
+  const offline = useIsApiUnavailable();
 
   const activeListId = useActiveShoppingListId(lists);
   const isInLists = activeListId === selectedShoppingListId;
@@ -47,6 +38,18 @@ export function useShoppingListSelection(
   if (pendingId && lists.some(l => l.id === pendingId)) {
     setPendingId(null);
   }
+
+  // A list just joined comes with this read; one it still leaves out is gone.
+  useEffect(() => {
+    if (!pendingId || offline) return;
+    let waiting = true;
+    void readFeedAgain().then(({ error }) => {
+      if (waiting && !error) setPendingId(null);
+    });
+    return () => {
+      waiting = false;
+    };
+  }, [pendingId, offline]);
 
   // Auto-select when lists load and current selection is invalid. Never over
   // a pending user selection: the cache hasn't caught up yet.
