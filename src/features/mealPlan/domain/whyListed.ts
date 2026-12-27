@@ -44,6 +44,10 @@ export interface ServedNeed {
 /** Below this share, what is left is float noise, not food. */
 export const COVERED_WITHIN = 1e-6;
 
+/** How well a stack's entry tells what it holds: a need in its unit does best. */
+const saysHeld = ({ stack, neededUnitId }: StackForNeed): number =>
+  neededUnitId === null ? 0 : stack.available === null ? 1 : 2;
+
 /** Each stack once, beside the need it compares with where one does. */
 const distinct = (
   needs: readonly ServedNeed[],
@@ -53,8 +57,9 @@ const distinct = (
   for (const need of needs) {
     for (const stack of stacksOf(need)) {
       const known = byId.get(stack.id);
-      if (known && known.stack.available !== null) continue;
-      byId.set(stack.id, { stack, neededUnitId: need.needed?.unitId ?? null });
+      const entry = { stack, neededUnitId: need.needed?.unitId ?? null };
+      if (known && saysHeld(known) >= saysHeld(entry)) continue;
+      byId.set(stack.id, entry);
     }
   }
   return [...byId.values()];
@@ -70,13 +75,19 @@ export const neededInAll = (
     units,
   ).map(amount => roughly(amount, units));
 
-/** What the pantry holds for a food it covers. */
+/**
+ * What the pantry holds for a food left off the list. One to check counts the
+ * stacks in doubt too: they are what there is to check.
+ */
 export const heldFor = (
   needs: readonly ServedNeed[],
   units: MeasuringUnits,
+  { isToCheck }: { isToCheck: boolean },
 ): HeldFood =>
   heldOf(
-    distinct(needs, ({ good }) => good.filter(({ isInDoubt }) => !isInDoubt)),
+    distinct(needs, ({ good }) =>
+      isToCheck ? good : good.filter(({ isInDoubt }) => !isInDoubt),
+    ),
     neededInAll(needs, units),
     units,
     { statesNeed: true },

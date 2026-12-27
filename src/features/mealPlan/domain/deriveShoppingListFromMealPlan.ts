@@ -337,11 +337,11 @@ export function deriveShoppingListFromMealPlan(
     ];
     const isListed = stated.length > 0 || (!!unmeasured && item.isLacking);
     if (!isListed) {
-      const isUnsure = !!unmeasured || item.isUnheldBasic;
-      (isUnsure ? toCheck : atHome).push({
+      const isToCheck = !!unmeasured || item.isUnheldBasic;
+      (isToCheck ? toCheck : atHome).push({
         name,
         itemId,
-        held: heldFor(needs, units),
+        held: heldFor(needs, units, { isToCheck }),
         needed: neededInAll(needs, units),
         source: item.source,
       });

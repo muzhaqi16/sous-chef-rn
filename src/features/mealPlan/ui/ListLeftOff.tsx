@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { Icon } from '#components/atoms/Icon';
 import { QuickAddButton } from '#components/atoms/QuickAddButton';
 import { RowCard } from '#components/atoms/RowCard';
 import { RowGroup } from '#components/atoms/RowGroup';
@@ -112,9 +111,6 @@ const LeftOffRow: React.FC<
             title={counts.join(' · ')}
             subtitle={foods.map(({ name }) => name).join(', ')}
             leftIcon="home-outline"
-            rightElement={
-              <Icon name="chevron-forward" size="sm" tone="textSecondary" />
-            }
             onPress={() => setIsOpen(true)}
           />
         </RowCard>
