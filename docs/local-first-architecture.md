@@ -654,8 +654,9 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   server. A create or a plain edit could replay safely; one rule covers every change.
   Two rewrites happen at **enqueue time** in `queueStore.addMutation`: the latest move per item wins,
   and a delete supersedes the pending or parked non-create writes whose only subject is the deleted
-  row (a create minted on the device goes with it, and neither is sent). Writes to one entity queued
-  from the same base `version` are replayed in turn: once one lands, the next is moved onto the
+  row (a create minted on the device goes with it, and neither is sent), but one a later queued write
+  needs: a list deleted with lines queued for it is created, filled and deleted in turn. Writes to
+  one entity queued from the same base `version` are replayed in turn: once one lands, the next is moved onto the
   version the server returned instead of conflicting with its sibling. A converged answer is the row
   as it stands, so past one step it carries another device's change: the writes behind it keep their
   version and meet that as a conflict. A create the server merged into

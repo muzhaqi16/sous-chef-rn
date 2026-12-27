@@ -10,6 +10,9 @@ import { ForkRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
+  CreateShoppingListDocument,
+  DeleteShoppingListDocument,
+  MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -466,6 +469,56 @@ describe('QueueStore', () => {
           'create',
           'delete',
         ]);
+      });
+
+      it('keeps what a later write needs, so the delete follows both', () => {
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'list',
+            ...queuedMutationFor(CreateShoppingListDocument),
+            variables: { input: { id: 'list-new', name: 'Weekly' } },
+            createdAt: 1_000,
+          }),
+        );
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'line',
+            ...queuedMutationFor(AddItemToShoppingListDocument),
+            variables: {
+              input: {
+                shoppingListId: 'list-new',
+                items: [{ id: 'sli-new', itemName: 'Milk' }],
+              },
+            },
+            createdAt: 2_000,
+          }),
+        );
+        store.addMutation(toggle('bought', 'sli-new', 3_000));
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'move',
+            ...queuedMutationFor(MoveShoppingItemToPantryDocument),
+            variables: {
+              input: { id: 'sli-new', pantryItemId: 'stack-new' },
+            },
+            createdAt: 4_000,
+          }),
+        );
+        store.addMutation(toggle('after', 'sli-new', 5_000));
+
+        store.addMutation(remove('delete', 'sli-new'));
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'delete-list',
+            ...queuedMutationFor(DeleteShoppingListDocument),
+            variables: { input: { id: 'list-new' } },
+            createdAt: 9_500,
+          }),
+        );
+
+        expect(
+          store.getPendingMutationsForUser('user-1').map(m => m.id),
+        ).toEqual(['list', 'line', 'bought', 'move', 'delete', 'delete-list']);
       });
 
       it('drops a pending device-minted create together with the delete', () => {

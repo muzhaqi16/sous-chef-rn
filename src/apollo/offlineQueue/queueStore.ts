@@ -264,9 +264,10 @@ export class QueueStore {
 
   /**
    * Drops the pending (or re-auth-parked, non-minting) writes to the rows a
-   * delete removes: left queued, each holds the delete behind it. A row the
-   * server never had leaves the delete, which goes once it names none. Returns
-   * whether it settled the enqueue.
+   * delete removes, but one a later unsent write still needs, such as the
+   * create of a list with lines queued for it: the delete follows both. A row
+   * the server never had leaves the delete, which goes once it names none.
+   * Returns whether it settled the enqueue.
    */
   private supersedeByDelete(
     queue: QueuedMutation[],
@@ -278,16 +279,21 @@ export class QueueStore {
     const kept: QueuedMutation[] = [];
     let oldest = Infinity;
     const mintedHere = new Set<string>();
-    for (const m of queue) {
+    // Newest first, as a write is queued after what it needs.
+    const needed = new Set<string>();
+    for (const m of [...queue].reverse()) {
       const { subjectIds, mintedIds } = queuedSubject(m);
       const superseded =
         m.userId === deletion.userId &&
         (m.status === QueueStatus.PENDING ||
           (m.status === QueueStatus.AUTH_ERROR && mintedIds.length === 0)) &&
         subjectIds.length > 0 &&
-        subjectIds.every(id => deletedIds.has(id));
+        subjectIds.every(id => deletedIds.has(id) && !needed.has(id));
       if (!superseded) {
-        kept.push(m);
+        kept.unshift(m);
+        if (UNDELIVERED.includes(m.status)) {
+          dependencyIdsOf(m).forEach(id => needed.add(id));
+        }
         continue;
       }
       oldest = Math.min(oldest, m.agedFrom ?? m.createdAt);
