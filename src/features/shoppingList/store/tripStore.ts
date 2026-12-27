@@ -34,8 +34,8 @@ registerSessionScopedStore('shoppingTrips', () =>
   useTripsStore.setState({ trips: {} }),
 );
 
-const isOn = ({ lastActiveAt }: ShoppingTrip): boolean =>
-  Date.now() < tripEndsAt(lastActiveAt);
+const isOn = ({ lastActiveAt }: ShoppingTrip, at = Date.now()): boolean =>
+  at < tripEndsAt(lastActiveAt);
 
 const storeIn = (
   { trips }: TripsState,
@@ -45,8 +45,10 @@ const storeIn = (
   return trip && isOn(trip) ? trip.store : null;
 };
 
-const tripsOn = ({ trips }: TripsState): TripsState['trips'] =>
-  Object.fromEntries(Object.entries(trips).filter(([, trip]) => isOn(trip)));
+const tripsOn = ({ trips }: TripsState, at?: number): TripsState['trips'] =>
+  Object.fromEntries(
+    Object.entries(trips).filter(([, trip]) => isOn(trip, at)),
+  );
 
 /** Runs `write` over the trips the device kept: now, or once they load. */
 const overKeptTrips = (write: () => void): void => {
@@ -93,9 +95,12 @@ export function useTripOn(listId: string | null): PurchaseStore | null {
   );
   useEffect(() => {
     if (lastActiveAt === undefined) return undefined;
+    const endsAt = tripEndsAt(lastActiveAt);
+    // Over by its own end: a timer may fire a moment before the clock is there.
     const end = setTimeout(
-      () => useTripsStore.setState(state => ({ trips: tripsOn(state) })),
-      Math.max(0, tripEndsAt(lastActiveAt) - Date.now()),
+      () =>
+        useTripsStore.setState(state => ({ trips: tripsOn(state, endsAt) })),
+      Math.max(0, endsAt - Date.now()),
     );
     return () => clearTimeout(end);
   }, [lastActiveAt]);

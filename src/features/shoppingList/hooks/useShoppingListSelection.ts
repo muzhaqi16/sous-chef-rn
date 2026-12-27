@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { selectedShoppingListId as selectionNow } from '#store/accessors';
-import { useIsApiUnavailable, useShoppingListState } from '#store/useAppStore';
+import {
+  useIsApiUnavailable,
+  useShoppingListState,
+  useUsesWithoutAccount,
+} from '#store/useAppStore';
 import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
 import { readFeedAgain } from '#hooks/data/feedState';
 import { watchListGone } from '#features/shoppingList/offline/useRowListReads';
@@ -15,6 +19,7 @@ export function useShoppingListSelection(lists: ListSummary[]) {
   const { selectedShoppingListId, setSelectedShoppingListId } =
     useShoppingListState();
   const offline = useIsApiUnavailable();
+  const withoutAccount = useUsesWithoutAccount();
 
   const activeListId = useActiveShoppingListId(lists);
   const isInLists = activeListId === selectedShoppingListId;
@@ -27,9 +32,10 @@ export function useShoppingListSelection(lists: ListSummary[]) {
 
   if (selectedShoppingListId !== prevSelectedId) {
     setPrevSelectedId(selectedShoppingListId);
-    // A cleared pick (a deletion) waits for nothing, so auto-select fills it.
+    // A cleared pick (a deletion) waits for nothing, so auto-select fills it;
+    // nor does one on a phone that holds every list there is.
     setPendingId(
-      lists.some(l => l.id === selectedShoppingListId)
+      withoutAccount || lists.some(l => l.id === selectedShoppingListId)
         ? null
         : selectedShoppingListId,
     );

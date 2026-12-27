@@ -222,6 +222,7 @@ export function usePurchaseListLine() {
   // The server does not hold an update carrying only `purchaseTracking` to its
   // `version`, so a tick replays over a reorder.
   const send = useLineUpdate({ fallback: t('errors.updateItemFailed') });
+  const correctStore = useCorrectPurchaseStore();
   const pricesOn = useBudgetAndPricesEnabled();
   const user = useUser();
   const userId = user?.id ?? null;
@@ -283,12 +284,21 @@ export function usePurchaseListLine() {
      * Puts a line in the cart with what was bought, priced in the list's
      * currency, at the store `picked` for it alone, else the one shopped.
      */
-    recordPurchase: (
+    recordPurchase: async (
       lineId: string,
       { purchasedQuantity, purchasedPrice, picked }: PurchaseAmounts,
       product?: BoughtProduct,
-    ) =>
-      send(lineId, line => {
+    ) => {
+      // A tick states the store only as it buys the line. One already bought is
+      // corrected, and first, so the price recorded next is recorded there.
+      const held = heldRow(SHOPPING_LIST_ITEM_TABLE, lineId);
+      const isElsewhere =
+        held?.isPurchased && held.purchaseInfo.store?.id !== picked?.id;
+      if (picked && isElsewhere) {
+        const isCorrected = await correctStore(held.listId, [lineId], picked);
+        if (!isCorrected) return false;
+      }
+      return send(lineId, line => {
         // Both are in the line's unit: the price per one of it.
         const unit = lineUnitOf(line);
         return inLineUnit(
@@ -314,7 +324,8 @@ export function usePurchaseListLine() {
             picked,
           ),
         );
-      }),
+      });
+    },
   };
 }
 

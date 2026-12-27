@@ -176,7 +176,9 @@ const isOutOfReach = (
 export function watchListGone(listId: string, gone: () => void): () => void {
   const store = heldReplica();
   if (!store) return () => undefined;
-  return store.watch([REACH_TABLE], () => {
+  return store.watch([REACH_TABLE], changes => {
+    // The feed writes the reach a kind at a time, so another kind's says nothing.
+    if (!changes.some(({ ids }) => ids.has(LIST_KIND))) return;
     if (isOutOfReach(reachOf(store, LIST_KIND), listId)) gone();
   });
 }

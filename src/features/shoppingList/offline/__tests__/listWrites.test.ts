@@ -15,6 +15,7 @@ import {
 import {
   AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
+  CorrectPurchasedItemsStoreDocument,
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
@@ -181,10 +182,12 @@ describe('the store a line is bought at', () => {
     keptFor?: typeof ALDI;
     /** The usual store the household was last at. */
     lastAt?: UsualStoreSeed;
+    /** The store the milk is already bought at. */
+    milkFrom?: typeof ALDI;
   }
 
   /** A household's list of milk and bread, as its shopper's device holds it. */
-  const shop = ({ pricesOn = false, keptFor, lastAt }: Shop = {}) => [
+  const shop = ({ pricesOn = false, keptFor, lastAt, milkFrom }: Shop = {}) => [
     anAccount({ id: 'user-1', pricesOn }),
     aHome(HOME),
     ...(lastAt
@@ -195,7 +198,12 @@ describe('the store a line is bought at', () => {
       home: HOME,
       store: keptFor,
       lines: [
-        aListLine({ id: 'line-1', name: 'Milk', version: 3 }),
+        aListLine({
+          id: 'line-1',
+          name: 'Milk',
+          version: 3,
+          ...(milkFrom && { purchase: { at: milkFrom } }),
+        }),
         aListLine({ id: 'line-2', name: 'Bread', version: 1 }),
       ],
     }),
@@ -317,6 +325,51 @@ describe('the store a line is bought at', () => {
 
     expect(storesSent(server)).toEqual([GIANT_EAGLE.id, ALDI.id]);
   });
+
+  // The server reads a tick's store only as the line becomes bought.
+  it.each([
+    { answer: 'taken', didSucceed: true, recorded: 1 },
+    { answer: 'refused', didSucceed: false, recorded: 0 },
+  ])(
+    'is corrected before the amounts of a line already bought are recorded, which follow once it is $answer: $recorded',
+    async ({ didSucceed, recorded }) => {
+      const server = queuing().answers(CorrectPurchasedItemsStoreDocument, {
+        correctPurchasedItemsStore: {
+          __typename: 'CorrectPurchasedItemsStorePayload',
+          converged: false,
+          results: [
+            {
+              shoppingListItemId: 'line-1',
+              didSucceed,
+              failure: didSucceed
+                ? null
+                : { code: ErrorCode.Forbidden, message: 'Not yours' },
+            },
+          ],
+        },
+      });
+      const list = onList(server, shop({ milkFrom: ALDI }));
+
+      let stands: boolean | undefined;
+      await act(async () => {
+        stands = await list.current.write.recordPurchase('line-1', {
+          ...amounts,
+          picked: GIANT_EAGLE,
+        });
+      });
+
+      expect(stands).toBe(didSucceed);
+      expect(
+        server.requestsFor(CorrectPurchasedItemsStoreDocument),
+      ).toMatchObject([
+        { input: { ids: ['line-1'], storeId: GIANT_EAGLE.id } },
+      ]);
+      expect(sent(server)).toHaveLength(recorded);
+      expect(list.current.bought[0]?.purchaseInfo?.store?.name).toBe(
+        didSucceed ? 'Giant Eagle' : 'ALDI',
+      );
+    },
+  );
 });
 
 describe("a line's quantity changed alone", () => {

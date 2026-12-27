@@ -3,6 +3,7 @@ import { anAccount } from '#/test-utils/builders/account';
 import {
   answerReach,
   answerReachAgain,
+  answerScope,
   reachChangedElsewhere,
   reachRead,
   refuseReach,
@@ -11,7 +12,9 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { aHome } from '#/test-utils/builders/home';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { ListFeedSnapshotDocument } from '#features/shoppingList/offline/listFeed.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { useShoppingListSelection } from '../useShoppingListSelection';
@@ -19,8 +22,14 @@ import { useShoppingListsQuery } from '../useShoppingListsQuery';
 
 // sync/reach-announcements: a list that leaves the device stops being selected.
 
-it('falls back to the default list when the selected one is no longer shared', async () => {
+const HOME = { id: 'home-1', name: 'Family' };
+const list = (id: string) => ({ kind: SyncScopeKind.ShoppingList, id });
+
+it('stays on the selected list until a read of what is shared leaves it out', async () => {
   const server = new EdgeServer();
+  answerScope(server, aHome(HOME));
+  answerScope(server, aShoppingList({ id: 'list-3', home: HOME }));
+  answerReach(server, [list('list-1'), list('list-2')]);
   useStore.setState({ selectedShoppingListId: 'list-2' });
   const { result } = renderHookOnDevice(
     () => useShoppingListSelection(useShoppingListsQuery().lists),
@@ -37,7 +46,7 @@ it('falls back to the default list when the selected one is no longer shared', a
   await reachRead(server);
   expect(result.current.currentListId).toBe('list-2');
 
-  answerReach(server, [{ kind: SyncScopeKind.ShoppingList, id: 'list-1' }]);
+  answerReach(server, [list('list-1')]);
   await reachChangedElsewhere(server);
   await reachRead(server, 2);
 
@@ -57,4 +66,24 @@ it('falls back to the default list when the selected one is no longer shared', a
   await reachRead(server, 4);
 
   expect(result.current.currentListId).toBe('list-1');
+
+  // A list of a home just joined, picked before the read that brings both: the
+  // reach names it before its rows are here.
+  server.holds(ListFeedSnapshotDocument);
+  answerReach(server, [
+    { kind: SyncScopeKind.Home, id: HOME.id },
+    list('list-1'),
+    list('list-3'),
+  ]);
+  act(() => {
+    useStore.setState({ selectedShoppingListId: 'list-3' });
+  });
+  await server.receives(ListFeedSnapshotDocument);
+  expect(result.current.currentListId).toBe('list-3');
+
+  await server.release(ListFeedSnapshotDocument);
+  await reachRead(server, 5);
+
+  expect(result.current.currentListId).toBe('list-3');
+  expect(useStore.getState().selectedShoppingListId).toBe('list-3');
 });

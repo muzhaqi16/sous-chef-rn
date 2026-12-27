@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { useStore } from '#store';
 import { useSelectedShoppingListId } from '#store/useAppStore';
 import { useShoppingListSelection } from '../useShoppingListSelection';
@@ -85,6 +86,12 @@ describe('useShoppingListSelection', () => {
 
     expect(result.current.held).toBe('list-2');
     expect(result.current.currentListId).toBe('list-2');
+
+    // With no account, the lists on the phone are all there are to wait for.
+    act(() => aDeviceProfile().land());
+    act(() => selected('deleted-list'));
+
+    expect(result.current.held).toBe('list-2');
   });
 
   it('shows the list with the isDefault flag before any selection', () => {
