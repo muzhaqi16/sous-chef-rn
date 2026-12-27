@@ -1095,18 +1095,39 @@ it('counts an amount the recipe does not state as at home with any of it held', 
   ).toMatchObject({ lines: [], atHome: ['salt'] });
 });
 
-it('reads what is held of a food against the meal that states an amount, not one to taste', () => {
-  const { atHome } = deriveWhole(
-    [cook('to taste'), cook('stated', { plannedOn: DAY_AFTER })],
-    [
-      recipe('to taste', [line('rice', null)]),
-      recipe('stated', [line('rice', 300, { unit: GRAM })]),
-    ],
-    deviceCover(holding([stack('rice', 1, { unit: POUND })]), BY_ITEM),
-  );
+it.each<{ held: HeldStack; needed: Amount; reads: string }>([
+  {
+    held: stack('rice', 1, { unit: POUND }),
+    needed: grams(300),
+    reads: '1 lb = 454 g',
+  },
+  {
+    held: stack('rice', 3.3, { unit: CUP }),
+    needed: { quantity: 100, unitId: TEASPOON.id },
+    reads: '3.3 cup = 158 tsp',
+  },
+  {
+    held: stack('rice', 18, { unit: TABLESPOON }),
+    needed: { quantity: 1, unitId: CUP.id },
+    reads: '18 tbsp = 1.125 cup',
+  },
+])(
+  'reads what is held of a food against the meal that states an amount, not one to taste, in three figures or a cooking fraction: $reads',
+  ({ held, needed, reads }) => {
+    const { atHome } = deriveWhole(
+      [cook('to taste'), cook('stated', { plannedOn: DAY_AFTER })],
+      [
+        recipe('to taste', [line('rice', null)]),
+        recipe('stated', [
+          line('rice', needed.quantity, { unit: { id: needed.unitId } }),
+        ]),
+      ],
+      deviceCover(holding([held]), BY_ITEM),
+    );
 
-  expect(atHome.map(({ held }) => heldAs(held))).toEqual(['1 lb = 454 g']);
-});
+    expect(atHome.map(food => heldAs(food.held))).toEqual([reads]);
+  },
+);
 
 it('names a food left off with what is held and needed, and lists it for all of that', () => {
   const { atHome } = deriveWhole(

@@ -1,3 +1,4 @@
+import { cookingFraction } from '#domain/quantityText';
 import type { Amount } from '#domain/measure';
 import {
   addedUp,
@@ -22,15 +23,23 @@ export interface StackForNeed {
   readonly neededUnitId: string | null;
 }
 
-/** Three figures: enough to compare by, where a unit is not shown in fractions. */
+/**
+ * Three figures: enough to compare by. A count, and a unit shown in fractions,
+ * keeps what it can write exactly: 1250 pc, 1 1/3 cups.
+ */
 export const roughly = (
   { quantity, unitId }: Amount,
   units: MeasuringUnits,
 ): Amount => {
   const unit = units.get(unitId);
   const isShownWhole = !!unit?.isDisplayedAsFraction || unit?.type === 'COUNT';
+  const isWrittenExactly =
+    Number.isInteger(quantity) || cookingFraction(quantity) !== null;
   return {
-    quantity: isShownWhole ? quantity : Number(quantity.toPrecision(3)),
+    quantity:
+      isShownWhole && isWrittenExactly
+        ? quantity
+        : Number(quantity.toPrecision(3)),
     unitId,
   };
 };
