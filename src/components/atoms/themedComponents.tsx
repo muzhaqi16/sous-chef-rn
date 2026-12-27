@@ -88,6 +88,9 @@ const inputStyles = StyleSheet.create(theme => ({
 
 export type ThemedTextInputRef = TextInputInstance;
 
+/** The text field holding the keyboard, whichever input drew it. */
+export const focusedTextInput = () => TextInput.State.currentlyFocusedInput();
+
 /** `withUnistyles` flattens once, so `[base, [a, b]]` leaves a, b unresolved. */
 const withFieldStyle = (
   style: React.ComponentProps<typeof UniTextInput>['style'],
