@@ -34,24 +34,36 @@ export function captureReplayInputs(
   return Object.keys(inputs).length > 0 ? inputs : undefined;
 }
 
+/** `mutation` as it goes out with `variables`, which its key then stands for. */
+export const goingOutAs = (
+  mutation: QueuedMutation,
+  variables: OperationVariables,
+): QueuedMutation =>
+  mutation.pendingWrite
+    ? { ...mutation, sent: { key: mutation.pendingWrite.id, variables } }
+    : mutation;
+
 /**
- * Whether its key may stand at the server with the input it went out with: the
- * API refuses other input under a key (`OPERATION_ID_REUSED`). A write given a
- * new key, as a narrowed one is, never went out under it.
+ * The input its key may stand with at the server, which refuses any other under
+ * it (`OPERATION_ID_REUSED`). A write given a new key, as a narrowed one is,
+ * never went out under it.
  */
-const mayBeHeldAsSent = ({ sentUnder, pendingWrite }: QueuedMutation) =>
-  sentUnder !== undefined && sentUnder === pendingWrite?.id;
+export const heldAsSent = ({
+  sent,
+  pendingWrite,
+}: QueuedMutation): OperationVariables | undefined =>
+  sent && sent.key === pendingWrite?.id ? sent.variables : undefined;
 
 /** The variables a queued write replays with, against its own document. */
 export async function prepareReplay(
   mutation: QueuedMutation,
   context: ReplayContext,
 ): Promise<OperationVariables> {
-  const prepare =
-    (mayBeHeldAsSent(mutation) && !context.unitsRefreshed
-      ? undefined
-      : REPLAY_PREPARATIONS[mutation.operationName]) ?? asQueued;
-  return withReplayDay(mutation, await prepare(mutation, context));
+  const prepare = REPLAY_PREPARATIONS[mutation.operationName] ?? asQueued;
+  return withReplayDay(
+    mutation,
+    heldAsSent(mutation) ?? (await prepare(mutation, context)),
+  );
 }
 
 /**

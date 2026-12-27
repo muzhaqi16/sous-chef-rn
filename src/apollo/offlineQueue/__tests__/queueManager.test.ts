@@ -104,6 +104,7 @@ const mockPendingWrites = {
   confirm: jest.fn(),
   conflictOf: jest.fn(),
   drop: jest.fn(),
+  reopen: jest.fn(),
   restore: jest.fn(),
   sendPolicyOf: jest.fn(() => ({})),
 };
@@ -2174,15 +2175,9 @@ describe('QueueManager', () => {
   // -------------------------------------------------------------------------
 
   // -------------------------------------------------------------------------
-  // executeMutation - replay as queued
+  // processMutation - what a replay sends, and what its answer settles
   // -------------------------------------------------------------------------
-  describe('executeMutation', () => {
-    let executeMutation: (mutation: QueuedMutation) => Promise<unknown>;
-
-    beforeEach(() => {
-      executeMutation = manager['executeMutation'].bind(manager);
-    });
-
+  describe('a replay', () => {
     it('replays a queued write as its own document', async () => {
       mockClient.mutate.mockResolvedValue({
         data: {
@@ -2199,7 +2194,7 @@ describe('QueueManager', () => {
           input: { id: 'item-1', itemName: 'Oat milk', version: 2 },
         },
       });
-      await executeMutation(mutation);
+      await manager['processMutation'](mutation);
       jest.useFakeTimers();
 
       expect(mockClient.mutate).toHaveBeenCalledWith(
@@ -2501,7 +2496,7 @@ describe('QueueManager', () => {
       );
     });
 
-    it('throws when mutate returns an error', async () => {
+    it('fails when mutate returns an error', async () => {
       mockClient.mutate.mockResolvedValue({
         error: new Error('Server error'),
       });
@@ -2511,8 +2506,13 @@ describe('QueueManager', () => {
         ...queuedMutationFor(CreatePantryItemDocument),
         variables: { input: { id: 'item-1', pantryId: 'pan-1' } },
       });
-      await expect(executeMutation(mutation)).rejects.toThrow('Server error');
+      const result = await manager['processMutation'](mutation);
       jest.useFakeTimers();
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { message: 'Server error' },
+      });
     });
   });
 

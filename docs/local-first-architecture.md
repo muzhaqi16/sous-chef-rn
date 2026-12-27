@@ -771,9 +771,10 @@ A queued write replays as the canonical mutation it was queued as — the API's 
 What a replay restates is only what the device knows better by then. `prepareReplay`
 (`src/apollo/offlineQueue/prepareReplay.ts`) looks the operation up in `REPLAY_PREPARATIONS`
 (`preparationRegistry.ts`), which also names the writes `queueLink` takes offline without the caller's
-`localFirst` opt-in. A write that went out before it queued (`sentUnder`) is resent as it was sent: the
-API refuses other input under a key it may hold. It is restated once the server refuses it, which
-leaves the key unspent.
+`localFirst` opt-in. Every send, a replay's too, is recorded as it went out (`sent`) and goes again the
+same until it is answered: the API refuses other input under a key it may hold. A resend the server
+refuses, whole or in some of its rows, left the key unspent, so it is restated once where the device
+would state it otherwise by then, such as at the version the row has now.
 
 - **Units** (`withCurrentUnits`, `replayPreparation.ts`): every `UnitRefInput` the input holds, however
   deep (each sits under a field named `unit` or `…Unit`), has its symbol captured when the write is

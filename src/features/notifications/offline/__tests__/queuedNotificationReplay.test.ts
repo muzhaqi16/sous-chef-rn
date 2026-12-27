@@ -104,7 +104,7 @@ describe('a queued notification delete', () => {
       input: { id: 'n1' },
     });
 
-    await new QueueManager()['executeMutation'](entry);
+    await new QueueManager()['processMutation'](entry);
 
     expect(heldNotification('n1')).toBeNull();
     expect(heldNotification('n2')).not.toBeNull();
@@ -121,7 +121,7 @@ describe('a queued notification delete', () => {
       input: { ids: ['n1', 'n2'] },
     });
 
-    await new QueueManager()['executeMutation'](entry);
+    await new QueueManager()['processMutation'](entry);
 
     expect(heldNotification('n1')).toBeNull();
     expect(heldNotification('n2')).toBeNull();
@@ -173,7 +173,7 @@ describe('a queued mark-read replayed later', () => {
     );
     expect(heldNotification('n1')?.readAt).toBe('2026-12-04T09:00:00Z');
 
-    await new QueueManager()['executeMutation'](entry);
+    await new QueueManager()['processMutation'](entry);
 
     expect(heldNotification('n1')).toMatchObject({
       status: NotificationStatus.Read,

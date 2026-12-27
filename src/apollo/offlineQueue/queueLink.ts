@@ -16,7 +16,11 @@ import {
 import { apiReachabilityBreaker } from '#apollo/links/apiReachabilityBreaker';
 import { queueStore } from './queueStore';
 import { queueManager } from './queueManager';
-import { captureReplayInputs, hasReplayPreparation } from './prepareReplay';
+import {
+  captureReplayInputs,
+  goingOutAs,
+  hasReplayPreparation,
+} from './prepareReplay';
 import {
   dependencyIdsOf,
   holdsBack,
@@ -171,7 +175,7 @@ export const createQueueLink = () => {
         logger.info(
           `Queue Link: ${reason} while online — queuing local-first mutation ${operation.operationName}`,
         );
-        enqueueAndComplete(operation, observer, reason, journaled);
+        enqueueAndComplete(operation, observer, reason, { journaled });
       };
       let received = false;
       const subscription = forward(operation).subscribe({
@@ -258,6 +262,9 @@ function entryFor(
   return queuedMutation;
 }
 
+/** A write as it goes out from here, with the variables it was made with. */
+const goingOut = (entry: QueuedMutation) => goingOutAs(entry, entry.variables);
+
 /**
  * Saves a write before it is sent. One that cannot be saved goes anyway: an
  * online person keeps the behaviour they had, and the counter shows it.
@@ -268,8 +275,7 @@ function journalWrite(operation: ApolloLink.Operation): QueuedMutation | null {
   const operationName = operation.operationName ?? 'UnknownMutation';
   const startedAt = performance.now();
   try {
-    const entry = entryFor(operation, userId);
-    if (entry.pendingWrite) entry.sentUnder = entry.pendingWrite.id;
+    const entry = goingOut(entryFor(operation, userId));
     if (queueStore.journal(entry)) return entry;
   } catch (error) {
     logger.error('Queue Link: could not save a write before sending it', error);
@@ -311,7 +317,7 @@ function enqueueAndComplete(
     complete: () => void;
   },
   reason: QueuedReason,
-  journaled: QueuedMutation | null = null,
+  sent?: { journaled: QueuedMutation | null },
 ): void {
   try {
     const userId = signedInUserId();
@@ -320,7 +326,9 @@ function enqueueAndComplete(
       return;
     }
 
-    const queuedMutation = journaled ?? entryFor(operation, userId);
+    const journaled = sent?.journaled;
+    const made = journaled ?? entryFor(operation, userId);
+    const queuedMutation = sent ? goingOut(made) : made;
     const pendingWrites = pendingWritesOf(operation.client.cache);
     const write = pendingWriteOf(operation.getContext(), pendingWrites);
 

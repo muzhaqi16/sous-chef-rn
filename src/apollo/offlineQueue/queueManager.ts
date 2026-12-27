@@ -11,6 +11,7 @@ import {
 import { liveSessionUserId, sessionAccessToken } from '#store/sessionAccessors';
 import { queueStore } from './queueStore';
 import type {
+  NarrowedEntry,
   QueuedMutation,
   ProcessingResult,
   QueueConfig,
@@ -24,7 +25,7 @@ import {
   type RemovalKeptHandler,
   type RowAdoption,
 } from './types';
-import { hasReplayPreparation, prepareReplay } from './prepareReplay';
+import { goingOutAs, heldAsSent, prepareReplay } from './prepareReplay';
 import type { FeedApplied } from '#apollo/feed/types';
 import { lastCleanAnswerAt } from './serverAnswers';
 import {
@@ -41,6 +42,7 @@ import {
   holdsBack,
   inputOnSurvivingRow,
   mentionsId,
+  pendingWriteOf,
   queuedSubject,
   restatedVersions,
   statedVersions,
@@ -56,6 +58,7 @@ import {
   calculateRetryDelay,
   classifyReplayResult,
   isClientFault,
+  leavesKeyUnspent,
   ReplayRejectedError,
   ReplayNotPreparedError,
   BatchRowDeferredError,
@@ -102,6 +105,23 @@ const MAX_WRITE_FAULTS = 5;
 const MIN_FAULT_SPAN_MS = 60 * 60 * 1000;
 /** A row busier than this while resending is the person's to decide. */
 const MAX_CONFLICT_RESENDS = 2;
+
+/** Whether the server reads the two as one input: each goes out as JSON. */
+const isSameInput = (
+  one: OperationVariables | undefined,
+  other: OperationVariables | undefined,
+): boolean => JSON.stringify(one) === JSON.stringify(other);
+
+/** The entry a batch becomes once narrowed to the rows that failed. */
+const narrowedTo = (
+  entry: QueuedMutation,
+  { mutation = entry.mutation, ...rest }: NarrowedEntry,
+): QueuedMutation => ({
+  ...entry,
+  ...rest,
+  mutation,
+  operationName: operationNameOf(mutation),
+});
 
 /** The write whose answer moved others, and whose queue they are in. */
 type WriteAt = Pick<QueuedMutation, 'id' | 'userId'>;
@@ -419,17 +439,24 @@ export class QueueManager {
     mutation: QueuedMutation,
   ): Promise<ProcessingResult> {
     const mutationId = mutation.id;
+    const isResend = heldAsSent(mutation) !== undefined;
+    let sending = mutation;
 
     try {
+      const variables = await this.replayVariables(mutation);
+      // Saved before it goes, so whatever ends this attempt unanswered, the
+      // next one sends the same input under the key.
+      sending = goingOutAs(mutation, variables);
       queueStore.updateMutation(mutationId, {
         status: QueueStatus.PROCESSING,
+        ...(sending.sent && { sent: sending.sent }),
       });
 
       logger.info(
         `⚡ Queue: Processing ${mutation.operationName} (${mutationId})`,
       );
 
-      const result = await this.executeWithTimeout(mutation);
+      const result = await this.executeWithTimeout(sending, variables);
 
       queueStore.updateMutation(mutationId, {
         status: QueueStatus.SUCCESS,
@@ -451,42 +478,82 @@ export class QueueManager {
         `❌ Queue: Mutation ${mutationId} failed:`,
         error instanceof Error ? error.message : String(error),
       );
-      // A refusal leaves its key unspent, so what the device knows better now
-      // may go under it. Every other type has a recovery of its own.
-      if (
-        mutation.sentUnder !== undefined &&
-        error instanceof ReplayRejectedError &&
-        classifyError(error).type === 'unknown' &&
-        hasReplayPreparation(mutation.operationName)
-      ) {
-        queueStore.updateMutation(mutationId, { sentUnder: undefined });
-        return await this.processMutation({
-          ...mutation,
-          sentUnder: undefined,
-        });
-      }
-      return await this.handleMutationError(mutation, error);
+      const restated = isResend
+        ? await this.restatedAfter(sending, error)
+        : null;
+      if (restated) return await this.processMutation(restated);
+      return await this.handleMutationError(
+        leavesKeyUnspent(error) ? this.withKeyUnspent(sending) : sending,
+        error,
+      );
     }
   }
 
-  /**
-   * Replays a queued write as the canonical mutation it was queued as, with
-   * what the device knows better now restated (`prepareReplay`).
-   */
-  private async executeMutation(
+  /** What a write replays with, restated by what the device knows better now. */
+  private async replayVariables(
     mutation: QueuedMutation,
-  ): Promise<Record<string, unknown> | undefined> {
-    const client = requireApolloClient();
-    // A failure while preparing is this device's state, not a verdict: a bare
-    // Error here classifies as a refusal and withdraws the write.
-    let variables: OperationVariables;
+  ): Promise<OperationVariables> {
     try {
-      variables = await prepareReplay(mutation, {
+      return await prepareReplay(mutation, {
         unitsRefreshed: this.staleReferenceRetried.has(mutation.id),
       });
     } catch (error) {
+      // This device's state, not a verdict: a bare Error classifies as a
+      // refusal and withdraws the write.
       throw new ReplayNotPreparedError(mutation.operationName, error);
     }
+  }
+
+  /** The write with nothing held under its key, so its next send is restated. */
+  private withKeyUnspent(mutation: QueuedMutation): QueuedMutation {
+    if (!mutation.sent) return mutation;
+    queueStore.updateMutation(mutation.id, { sent: undefined });
+    return { ...mutation, sent: undefined };
+  }
+
+  /**
+   * What goes again of a write resent as it went out and refused, whole or in
+   * its failed rows: null where the device would send the same again, or where
+   * the refusal has a recovery of its own.
+   */
+  private async restatedAfter(
+    resent: QueuedMutation,
+    error: unknown,
+  ): Promise<QueuedMutation | null> {
+    const pendingWrites = pendingWritesOf(requireApolloClient().cache);
+    const { type } = classifyError(error);
+    const recoversItself =
+      type === 'conflict'
+        ? pendingWrites.conflictOf(resent.operationName) !== undefined
+        : type !== 'unknown';
+    if (recoversItself) return null;
+    if (error instanceof BatchRowRefusedError) {
+      const { narrowed } = error;
+      if (!narrowed) return null;
+      const input = await this.replayVariables(narrowed);
+      if (isSameInput(input, narrowed.variables)) return null;
+      // Still to send, so its rows show until it lands.
+      this.reopenNarrowed(narrowed);
+      return narrowed;
+    }
+    if (!leavesKeyUnspent(error)) return null;
+    const unsent = this.withKeyUnspent(resent);
+    const input = await this.replayVariables(unsent);
+    return isSameInput(input, heldAsSent(resent)) ? null : unsent;
+  }
+
+  private reopenNarrowed(narrowed: QueuedMutation): void {
+    pendingWritesOf(requireApolloClient().cache).reopen(
+      pendingWriteOf(narrowed),
+    );
+  }
+
+  /** Replays a queued write as the canonical mutation it was queued as. */
+  private async executeMutation(
+    mutation: QueuedMutation,
+    variables: OperationVariables,
+  ): Promise<Record<string, unknown> | undefined> {
+    const client = requireApolloClient();
     // One subject moves from the version it sent, or by one with none; the
     // rows of a list each from the version their entry states.
     const [entityId, ...otherSubjects] = queuedSubject(mutation).subjectIds;
@@ -598,20 +665,14 @@ export class QueueManager {
     const narrowed = narrowToRefusedRows(mutation, payload);
     if (narrowed) queueStore.narrow(mutation.id, narrowed);
     if (refusedRowCode !== null) {
-      throw new BatchRowRefusedError(mutation.operationName, refusedRowCode);
+      throw new BatchRowRefusedError(
+        mutation.operationName,
+        refusedRowCode,
+        narrowed && narrowedTo(mutation, narrowed),
+      );
     }
     // Still to send, so its rows show until it lands.
-    if (narrowed?.pendingWrite) {
-      const document = narrowed.mutation ?? mutation.mutation;
-      pendingWrites.reopen([
-        {
-          ...narrowed.pendingWrite,
-          operationName: operationNameOf(document),
-          document,
-          variables: narrowed.variables,
-        },
-      ]);
-    }
+    if (narrowed) this.reopenNarrowed(narrowedTo(mutation, narrowed));
     throw new BatchRowDeferredError(mutation.operationName, failedRowCode);
   }
 
@@ -1229,10 +1290,11 @@ export class QueueManager {
 
   private async executeWithTimeout(
     mutation: QueuedMutation,
+    variables: OperationVariables,
   ): Promise<Record<string, unknown> | undefined> {
     const ms = this.config.processingTimeoutMs;
     const result = await withinMs(
-      this.executeMutation(mutation),
+      this.executeMutation(mutation, variables),
       ms,
       TIMED_OUT,
     );

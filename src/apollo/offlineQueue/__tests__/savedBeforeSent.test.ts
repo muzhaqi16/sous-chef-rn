@@ -10,7 +10,7 @@ import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { authLink } from '#apollo/links/authLink';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { storage } from '#store/deviceStorage';
@@ -21,6 +21,11 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { theReference } from '#/test-utils/builders/reference';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
+import {
+  landPlans,
+  planRow,
+  recipeDinner,
+} from '#/test-utils/fixtures/mealPlanFixtures';
 import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
@@ -31,7 +36,9 @@ import {
 } from '#/test-utils/queuedMutation';
 import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
 import {
   AddItemToShoppingListDocument,
@@ -41,6 +48,8 @@ import { registerQueueFailureHandler } from '../queueFailureHandler';
 import { createQueueLink } from '../queueLink';
 import { queueManager } from '../queueManager';
 import { queueStore } from '../queueStore';
+import { retryRefusedChange } from '../refusedChanges';
+import type { QueuedMutation } from '../types';
 
 /**
  * A local-first write is on the device before it goes out, so losing the app
@@ -118,6 +127,56 @@ function editNotes(client: ApolloClient) {
       entity: { __typename: 'PantryItem', id: ITEM_ID },
       fields: { storageNotes: 'my notes' },
     },
+  );
+}
+
+/** An add whose unit the device names by id, which a replay names by symbol. */
+const addedLine = {
+  input: {
+    shoppingListId: 'list-1',
+    items: [
+      {
+        id: 'line-new',
+        item: { itemId: 'item-milk' },
+        quantity: { value: 1, unit: { id: 'unit-1' } },
+      },
+    ],
+  },
+};
+/** The same add as a replay restates it. */
+const lineBySymbol = {
+  input: {
+    shoppingListId: 'list-1',
+    items: [
+      expect.objectContaining({
+        quantity: { value: 1, unit: { symbol: 'btl' } },
+      }),
+    ],
+  },
+};
+
+const answeringAdd = () =>
+  recordMock(AddItemToShoppingListDocument, {
+    data: {
+      addItemsToShoppingList: {
+        __typename: 'AddItemsToShoppingListPayload',
+        converged: true,
+      },
+    },
+  });
+
+function addLine(client: ApolloClient) {
+  theReference({ units: [{ id: 'unit-1', symbol: 'btl' }] }).land();
+  return pendingWritesOf(client.cache).send(
+    AddItemToShoppingListDocument,
+    addedLine,
+    write =>
+      settleMutation(
+        () =>
+          client.mutate({ mutation: AddItemToShoppingListDocument, ...write }),
+        { document: AddItemToShoppingListDocument, fallback: 'failed' },
+      ),
+    { rows: [] },
   );
 }
 
@@ -311,45 +370,9 @@ describe('the app killed while a write is on its way', () => {
   });
 
   describe('with an input its replay would restate', () => {
-    const answeringAdd = () =>
-      recordMock(AddItemToShoppingListDocument, {
-        data: {
-          addItemsToShoppingList: {
-            __typename: 'AddItemsToShoppingListPayload',
-            converged: true,
-          },
-        },
-      });
-    const addedLine = {
-      input: {
-        shoppingListId: 'list-1',
-        items: [
-          {
-            id: 'line-new',
-            item: { itemId: 'item-milk' },
-            quantity: { value: 1, unit: { id: 'unit-1' } },
-          },
-        ],
-      },
-    };
     const addKilledMidSend = async () => {
-      theReference({ units: [{ id: 'unit-1', symbol: 'btl' }] }).land();
       const lost = lostConnection();
-      const client = clientOver(lost.link);
-      void pendingWritesOf(client.cache).send(
-        AddItemToShoppingListDocument,
-        addedLine,
-        write =>
-          settleMutation(
-            () =>
-              client.mutate({
-                mutation: AddItemToShoppingListDocument,
-                ...write,
-              }),
-            { document: AddItemToShoppingListDocument, fallback: 'failed' },
-          ),
-        { rows: [] },
-      );
+      void addLine(clientOver(lost.link));
       await lost.reached;
     };
 
@@ -382,18 +405,38 @@ describe('the app killed while a write is on its way', () => {
       await queueManager.processQueue();
 
       expect(refusal.fired).toEqual([addedLine]);
-      expect(add.fired).toEqual([
-        {
-          input: {
-            shoppingListId: 'list-1',
-            items: [
-              expect.objectContaining({
-                quantity: { value: 1, unit: { symbol: 'btl' } },
-              }),
+      expect(add.fired).toEqual([lineBySymbol]);
+      expect(queueStore.getRefusedCount()).toBe(0);
+    });
+
+    it('restates the lines its answer refuses, which go on as a write of their own', async () => {
+      await addKilledMidSend();
+      const refusal = recordMock(AddItemToShoppingListDocument, {
+        data: {
+          addItemsToShoppingList: {
+            __typename: 'AddItemsToShoppingListPayload',
+            results: [
+              {
+                index: 0,
+                didSucceed: false,
+                failure: {
+                  code: ErrorCode.UnitInvalid,
+                  disposition: ErrorDisposition.Fail,
+                },
+                item: null,
+              },
             ],
           },
         },
-      ]);
+        maxUsageCount: 1,
+      });
+      const add = answeringAdd();
+      restart(answering(refusal, add));
+
+      await queueManager.processQueue();
+
+      expect(refusal.fired).toEqual([addedLine]);
+      expect(add.fired).toEqual([lineBySymbol]);
       expect(queueStore.getRefusedCount()).toBe(0);
     });
   });
@@ -425,6 +468,109 @@ describe('the app killed while a write is on its way', () => {
 
     expect(update.fired).toHaveLength(1);
     expect(keys).toEqual([expect.any(String), keys[0]]);
+  });
+});
+
+describe('a cook of a planned meal, sent with the version the device held', () => {
+  const holdMealAt = (version: number) => {
+    landPlans([planRow()], [recipeDinner({ id: 'mpi-1', version })]);
+  };
+  /** Queued as made at version 2 of its meal. */
+  const queueCook = (attempts: Partial<QueuedMutation> = {}) =>
+    queueStore.addMutation(
+      makeQueuedMutation({
+        id: 'cook',
+        ...queuedMutationFor(MarkRecipeAsCookedDocument),
+        variables: {
+          input: {
+            id: 'log-1',
+            recipeId: 'recipe-1',
+            mealPlanItemId: 'mpi-1',
+            mealPlanItemVersion: 2,
+          },
+        },
+        pendingWrite: {
+          id: 'cook-key',
+          inputs: { draws: [], now: '2026-12-10T10:00:00.000Z' },
+        },
+        ...attempts,
+      }),
+    );
+  const atVersion = (mealPlanItemVersion: number) => ({
+    input: expect.objectContaining({ mealPlanItemVersion }),
+  });
+  const cooked = () =>
+    recordMock(MarkRecipeAsCookedDocument, {
+      data: {
+        markRecipeAsCooked: { __typename: 'MarkRecipeAsCookedPayload' },
+      },
+      maxUsageCount: 1,
+    });
+  const mealChanged = () =>
+    recordMock(MarkRecipeAsCookedDocument, {
+      data: {
+        markRecipeAsCooked: {
+          __typename: 'ConflictError',
+          code: ErrorCode.VersionConflict,
+          message: 'stale',
+        },
+      },
+      maxUsageCount: 1,
+    });
+  /** A replay at version 3 whose answer is lost, its in-run retries spent. */
+  const replayedUnanswered = async () => {
+    queueCook({ retryCount: 3 });
+    const lost = recordMock(MarkRecipeAsCookedDocument, {
+      error: new NetworkRequestError('Network request failed'),
+      maxUsageCount: 1,
+    });
+    restart(answering(lost));
+    holdMealAt(3);
+    await queueManager.processQueue();
+    expect(lost.fired).toEqual([expect.objectContaining(atVersion(3))]);
+  };
+
+  it('goes again as its unanswered replay went, whatever the device holds since', async () => {
+    await replayedUnanswered();
+    const again = cooked();
+    restart(answering(again));
+    holdMealAt(4);
+
+    await queueManager.processQueue();
+
+    expect(again.fired).toEqual([expect.objectContaining(atVersion(3))]);
+    expect(queueStore.getRefusedCount()).toBe(0);
+  });
+
+  it('goes at the version held now once the server refuses the one it went with', async () => {
+    await replayedUnanswered();
+    const refusal = mealChanged();
+    const restated = cooked();
+    restart(answering(refusal, restated));
+    holdMealAt(4);
+
+    await queueManager.processQueue();
+
+    expect(refusal.fired).toEqual([expect.objectContaining(atVersion(3))]);
+    expect(restated.fired).toEqual([expect.objectContaining(atVersion(4))]);
+    expect(queueStore.getRefusedCount()).toBe(0);
+  });
+
+  it('is kept when nothing newer is held, and a retry sends the version held by then', async () => {
+    queueCook();
+    const refusal = mealChanged();
+    const retried = cooked();
+    restart(answering(refusal, retried));
+    holdMealAt(3);
+    await queueManager.processQueue();
+    expect(refusal.fired).toHaveLength(1);
+    expect(queueStore.getRefusedCount()).toBe(1);
+    holdMealAt(4);
+
+    await retryRefusedChange('cook');
+
+    expect(retried.fired).toEqual([expect.objectContaining(atVersion(4))]);
+    expect(queueStore.getRefusedCount()).toBe(0);
   });
 });
 
@@ -471,9 +617,7 @@ describe('a write the device cannot store', () => {
       },
     });
 
-  it('still reaches the server with the queue full', async () => {
-    const update = answered();
-    const client = clientOver(answering(update));
+  const fillQueue = () => {
     for (let i = 0; i < 500; i++) {
       queueStore.addMutation(
         makeQueuedMutation({
@@ -483,6 +627,12 @@ describe('a write the device cannot store', () => {
         }),
       );
     }
+  };
+
+  it('still reaches the server with the queue full', async () => {
+    const update = answered();
+    const client = clientOver(answering(update));
+    fillQueue();
 
     await editNotes(client);
 
@@ -507,5 +657,24 @@ describe('a write the device cannot store', () => {
     full.mockRestore();
 
     expect(update.fired).toHaveLength(1);
+  });
+
+  it('goes again as it went once that send gets no answer', async () => {
+    const dropped = new ApolloLink(() => {
+      // The queue drained while the write was on its way.
+      queueStore.clearQueueForUser('user-1');
+      return new Observable(observer => {
+        observer.error(new NetworkRequestError('Network request failed'));
+      });
+    });
+    const client = clientOver(dropped);
+    fillQueue();
+    await addLine(client);
+    const add = answeringAdd();
+    restart(answering(add));
+
+    await queueManager.processQueue();
+
+    expect(add.fired).toEqual([addedLine]);
   });
 });

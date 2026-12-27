@@ -8,6 +8,7 @@ import type {
 import type { QueuedMutation, RowAdoption } from './types';
 import { isRecord } from '#utils/isRecord';
 import { versionOf } from '#apollo/utils/returnedVersion';
+import type { PendingWrite } from '#replica/pendingWrite';
 import type { Holds } from '#replica/rowTables';
 
 export interface QueuedSubject {
@@ -27,6 +28,17 @@ export const localWriteOf = (
   const name = getOperationAST(mutation)?.name?.value;
   return name === undefined ? undefined : LOCAL_WRITES[name];
 };
+
+/** The pending write a queued entry carries, for an operation with one. */
+export const pendingWriteOf = ({
+  pendingWrite,
+  operationName,
+  mutation,
+  variables,
+}: QueuedMutation): PendingWrite[] =>
+  pendingWrite
+    ? [{ ...pendingWrite, operationName, document: mutation, variables }]
+    : [];
 
 /**
  * What a write's descriptor states of its subject. Unstated, the input's name

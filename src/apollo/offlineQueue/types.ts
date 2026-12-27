@@ -78,10 +78,10 @@ export interface QueuedMutation {
   /** The pending write it carries, for an operation with a local write. */
   pendingWrite?: { id: string; inputs: LocalInputs };
   /**
-   * The key it went out under as it was made, until the server refuses it: the
-   * server may hold that key with that input.
+   * What it last went out as, until the server refuses it: the server may hold
+   * that key with that input. Apart from `variables`, which its rows read.
    */
-  sentUnder?: string;
+  sent?: { key: string; variables: OperationVariables };
   /** What the person calls what it changes, named when it was made. */
   name?: string;
   /** What it stays in order behind, beyond the rows it names (`LocalWrite.orderedBy`). */

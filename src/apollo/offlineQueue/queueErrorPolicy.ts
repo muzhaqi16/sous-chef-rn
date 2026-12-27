@@ -23,7 +23,7 @@ import {
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import { backoffDelay } from '#utils/backoff';
-import type { QueueError } from './types';
+import type { QueuedMutation, QueueError } from './types';
 
 /**
  * A replay refused with an error union member. Carries its `__typename`, `code`
@@ -105,11 +105,18 @@ export class BatchRowDeferredError extends Error {
  */
 export class BatchRowRefusedError extends Error {
   readonly rowCode: string;
+  /** The rows that failed, as the write they became; null where it stays whole. */
+  readonly narrowed: QueuedMutation | null;
 
-  constructor(operationName: string, rowCode: string) {
+  constructor(
+    operationName: string,
+    rowCode: string,
+    narrowed: QueuedMutation | null,
+  ) {
     super(`${operationName} has a row the server refused (${rowCode})`);
     this.name = 'BatchRowRefusedError';
     this.rowCode = rowCode;
+    this.narrowed = narrowed;
   }
 }
 
@@ -171,6 +178,19 @@ export function isClientFault(error: unknown): boolean {
     return error.payloadCode === ALREADY_EXISTS_CODE;
   }
   return readVerdict(error).code === OPERATION_ID_REUSED_CODE;
+}
+
+/**
+ * Whether the server refused the write whole. A refusal commits nothing, so its
+ * key stays unspent and may go again with other input.
+ */
+export function leavesKeyUnspent(error: unknown): boolean {
+  if (error instanceof ReplayRejectedError) return true;
+  const { code, disposition } = readVerdict(error);
+  return (
+    isVersionConflictCode(code) ||
+    (disposition === ErrorDisposition.Fail && code !== OPERATION_ID_REUSED_CODE)
+  );
 }
 
 interface Verdict {

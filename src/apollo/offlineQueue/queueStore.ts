@@ -14,6 +14,7 @@ import {
   dependencyIdsOf,
   holdsBack,
   localWriteOf,
+  pendingWriteOf,
   queuedSubject,
   withoutSubjects,
 } from './queuedSubject';
@@ -66,16 +67,6 @@ const UNDELIVERED: readonly QueueStatus[] = [
   QueueStatus.PROCESSING,
   QueueStatus.AUTH_ERROR,
 ];
-
-const pendingWriteOf = ({
-  pendingWrite,
-  operationName,
-  mutation,
-  variables,
-}: QueuedMutation): PendingWrite[] =>
-  pendingWrite
-    ? [{ ...pendingWrite, operationName, document: mutation, variables }]
-    : [];
 
 /** The memoized id sets the queue derives; any queue change drops them all. */
 type IdSet = 'pending' | 'unconfirmed' | 'undelivered';
