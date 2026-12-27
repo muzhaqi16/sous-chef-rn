@@ -1300,15 +1300,16 @@ describe('the + menu', () => {
     expect(addMenuEntries()).toEqual(ADDS);
   });
 
-  it('says why a guest may not add, and offers no Add item', async () => {
+  it('says why a guest may not add, from the + and from Add item', async () => {
+    const reason = t('shoppingListScreen.noAddPermission');
     await openListTab({ role: MembershipRole.Guest });
-    expect(screen.queryByText(t('labels.addItem'))).not.toBeOnTheScreen();
 
     await pressAdd();
+    expect(toastService.info).toHaveBeenLastCalledWith(reason);
 
-    expect(toastService.info).toHaveBeenCalledWith(
-      t('shoppingListScreen.noAddPermission'),
-    );
+    jest.mocked(toastService.info).mockClear();
+    fireEvent.press(screen.getByText(t('labels.addItem')));
+    expect(toastService.info).toHaveBeenLastCalledWith(reason);
     expect(screen.queryByRole('menuitem')).not.toBeOnTheScreen();
   });
 });

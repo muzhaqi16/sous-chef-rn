@@ -413,8 +413,6 @@ function PantryMainContent({
         ],
   );
 
-  const handleAddItem = canAdd ? openAddSheet : undefined;
-
   const handleAddLocationPress = () => {
     setAddLocationSheetVisible(true);
   };
@@ -488,7 +486,8 @@ function PantryMainContent({
         pantriesHidden={screen.pantriesHidden}
         onSelectHome={onSelectHome}
         onCreatePantry={onCreatePantry}
-        onAddItem={handleAddItem}
+        onAddItem={openAddSheet}
+        addDisabledReason={addRefusal}
         onRefresh={screen.handleRefresh}
         refreshing={screen.isRefreshing}
         loading={screen.isLoadingInitial}

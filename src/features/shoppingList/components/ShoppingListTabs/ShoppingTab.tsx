@@ -20,6 +20,7 @@ import {
   useShoppingListSearchQuery,
 } from './ShoppingListDataContext';
 import { useShoppingListModalActions } from '#features/shoppingList/context/ShoppingListModalsContext';
+import { useAddRefusal } from '#features/shoppingList/hooks/useAddRefusal';
 import { useShoppingListItemPermissions } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { useTabBarSetters } from '#context/TabBarActionsContext';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -72,20 +73,18 @@ const ShoppingTabComponent: React.FC = () => {
   const searchQuery = useShoppingListSearchQuery();
   const { openAddItemSheet } = useShoppingListModalActions();
   const { setAddMenuOpen } = useTabBarSetters();
-  const { canAddItems } = useShoppingListItemPermissions();
+  const addDisabledReason = useAddRefusal(useShoppingListItemPermissions());
 
   const displayQuery =
     searchQuery.length > 30 ? searchQuery.slice(0, 30) + '...' : searchQuery;
   const noMatch = useNoMatchCopy(displayQuery, !hasMore);
 
-  // Offered only to who may add, as the pantry's is; the + says why not.
-  const addItem: EmptyStateProps['secondaryAction'] = canAddItems
-    ? {
-        label: t('labels.addItem'),
-        icon: 'add',
-        onPress: () => setAddMenuOpen(true),
-      }
-    : undefined;
+  const addItem: EmptyStateProps['secondaryAction'] = {
+    label: t('labels.addItem'),
+    icon: 'add',
+    onPress: () => setAddMenuOpen(true),
+    disabledReason: addDisabledReason,
+  };
 
   const emptyComponent = searchQuery.trim() ? (
     <EmptyState
@@ -93,13 +92,15 @@ const ShoppingTabComponent: React.FC = () => {
       title={noMatch.title}
       description={
         noMatch.description ??
-        (canAddItems ? t('shoppingListScreens.searchAddPrompt') : undefined)
+        (addDisabledReason
+          ? undefined
+          : t('shoppingListScreens.searchAddPrompt'))
       }
-      action={
-        canAddItems
-          ? { label: t('labels.addItem'), onPress: openAddItemSheet }
-          : undefined
-      }
+      action={{
+        label: t('labels.addItem'),
+        onPress: openAddItemSheet,
+        disabledReason: addDisabledReason,
+      }}
     />
   ) : onViewPurchased ? (
     <EmptyState
@@ -118,7 +119,9 @@ const ShoppingTabComponent: React.FC = () => {
       icon={<ShoppingEmptyIllustration size="medium" />}
       title={t('shoppingListScreens.emptyTitle')}
       description={
-        canAddItems ? t('shoppingListScreens.emptyDescription') : undefined
+        addDisabledReason
+          ? undefined
+          : t('shoppingListScreens.emptyDescription')
       }
       action={addItem}
     />

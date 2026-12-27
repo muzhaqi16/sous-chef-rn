@@ -9,12 +9,16 @@ import {
   OnErrorActivityIndicator,
   ThemedActivityIndicator,
 } from '#components/atoms/themedComponents';
+import { toastService } from '#services/toastService';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 interface ButtonProps {
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline';
   size?: 'small' | 'medium' | 'large';
   disabled?: boolean;
+  /** Why it can't run: it dims, is read with the name, and a tap says it. */
+  disabledReason?: string;
   loading?: boolean;
   icon?: React.ComponentProps<typeof Icon>['name'];
   children?: React.ReactNode;
@@ -32,6 +36,7 @@ export const Button: React.FC<ButtonProps> = ({
   variant = 'primary',
   size = 'medium',
   disabled = false,
+  disabledReason,
   loading = false,
   icon,
   children,
@@ -51,7 +56,7 @@ export const Button: React.FC<ButtonProps> = ({
     variant,
     size,
     fullWidth,
-    disabled: disabled || loading,
+    disabled: disabled || loading || !!disabledReason,
   });
 
   return (
@@ -60,13 +65,23 @@ export const Button: React.FC<ButtonProps> = ({
     <PressableScale
       testID={testID}
       style={[variantStyles.target, style]}
-      onPress={onPress}
+      onPress={
+        disabledReason ? () => toastService.info(disabledReason) : onPress
+      }
       haptic="light"
-      disabled={disabled || loading}
+      // Pressable writes any non-null `disabled` over the state's own.
+      disabled={disabled || loading || undefined}
       accessibilityRole="button"
-      accessibilityLabel={buttonLabel}
+      accessibilityLabel={
+        disabledReason
+          ? accessibilityLabelOf(buttonLabel, disabledReason)
+          : buttonLabel
+      }
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityState={{
+        disabled: disabled || loading || !!disabledReason,
+        busy: loading,
+      }}
     >
       <View style={variantStyles.button}>
         {loading ? (

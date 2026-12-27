@@ -399,10 +399,14 @@ describe('the list', () => {
     expect(screen.getByText(t('labels.addItems'))).toBeTruthy();
   });
 
-  it('offers a guest no add from an empty pantry', async () => {
+  it('tells a guest why they may not add from an empty pantry', async () => {
     renderPantryTab({ pantries: [{ ...kitchen, items: [] }], role: 'GUEST' });
 
-    expect(screen.queryByText(t('labels.addItems'))).toBeNull();
+    fireEvent.press(screen.getByText(t('labels.addItems')));
+
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('moveToPantry.cannotAddBody', { home: 'Smith Home' }),
+    );
   });
 
   it("orders the stacks by the account's sort", async () => {

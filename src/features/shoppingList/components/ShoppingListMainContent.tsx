@@ -57,6 +57,7 @@ import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEn
 import { Telemetry } from '#services/telemetry';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { DataStateView } from '#components/organisms/DataStateView';
+import { useAddRefusal } from '#features/shoppingList/hooks/useAddRefusal';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { useDataState } from '#hooks/app/useDataState';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
@@ -377,12 +378,7 @@ export const ShoppingListMainContent: React.FC<
     </View>
   );
 
-  // Only a KNOWN refusal says there is no permission: while the answer is
-  // unresolved that is a claim the app cannot make yet, even to the list's owner.
-  const addRefusal = permissions.resolved
-    ? t('shoppingListScreen.noAddPermission')
-    : t('labels.loading');
-  const addDisabledReason = permissions.canAddItems ? undefined : addRefusal;
+  const addDisabledReason = useAddRefusal(permissions);
 
   const customListProps = {
     leadingControls,
@@ -582,15 +578,15 @@ export const ShoppingListMainContent: React.FC<
   const emptyStateConfig = {
     icon: 'cart-outline',
     title: t('shoppingListScreen.emptyTitle'),
-    // Offered only to who may add, as the pantry's is; the + says why not.
-    ...(permissions.canAddItems && {
-      description: t('shoppingListScreen.emptyDescription'),
-      action: {
-        label: t('labels.addItem'),
-        icon: 'add',
-        onPress: () => setAddMenuOpen(true),
-      },
-    }),
+    description: permissions.canAddItems
+      ? t('shoppingListScreen.emptyDescription')
+      : undefined,
+    action: {
+      label: t('labels.addItem'),
+      icon: 'add',
+      onPress: () => setAddMenuOpen(true),
+      disabledReason: addDisabledReason,
+    },
   };
 
   return (
