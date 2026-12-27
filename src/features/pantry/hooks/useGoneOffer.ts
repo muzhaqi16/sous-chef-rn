@@ -21,10 +21,9 @@ interface ListedFood {
 }
 
 /**
- * For a food just put on a list: says the selected pantry still has some, and
- * offers one tap that answers it is gone. Nothing where it has none, the list
- * is not of the pantry's home, the person may not edit the pantry, or
- * `pantryTrackingFoundation` is off.
+ * For a food just put on a list of the pantry's home: says the selected pantry
+ * still has some, and offers one tap that answers it is gone. Nothing where it
+ * has none, or for a person who may not edit it.
  */
 export function useGoneOffer(): (food: ListedFood) => GoneOffer | undefined {
   const { t } = useTranslation('pantry');
