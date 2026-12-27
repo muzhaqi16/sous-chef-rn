@@ -116,13 +116,14 @@ export function BottomSheetAutocompleteInput<T>({
   const { t } = useTranslation('catalog');
   const field = useLabelledField({ label, required, error });
   const [userDismissed, setUserDismissed] = useState(false);
-  const [hasInteracted, setHasInteracted] = useState(false);
+  /** What the field asked its rows for: a list to look through, or a term. */
+  const [asked, setAsked] = useState<'none' | 'focused' | 'typed'>('none');
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const [searchTerm, setSearchTerm] = useState(value || '');
 
   const handleDismiss = () => {
     setUserDismissed(true);
-    setHasInteracted(false);
+    setAsked('none');
     setShowAutocomplete(false);
     onModalClose?.();
   };
@@ -150,7 +151,7 @@ export function BottomSheetAutocompleteInput<T>({
     (data.length > 0 || !!footer) &&
     (opensOnFocus || searchTerm.length >= minSearchLength) &&
     !userDismissed &&
-    hasInteracted;
+    asked !== 'none';
   if (shouldAutoOpen && !showAutocomplete) {
     setShowAutocomplete(true);
   }
@@ -165,15 +166,21 @@ export function BottomSheetAutocompleteInput<T>({
 
   // The modal closes only on explicit user action: select, backdrop tap, or return.
 
-  const startSearch = () => {
-    setHasInteracted(true);
+  const startSearch = (by: 'focused' | 'typed') => {
+    setAsked(by);
     setUserDismissed(false);
   };
 
   const handleTextChange = (text: string) => {
-    startSearch();
+    startSearch('typed');
     onChangeText(text);
     setSearchTerm(text);
+  };
+
+  /** Left with nothing typed, it wants no rows; a typed term is still to pick. */
+  const handleEndEditing = () => {
+    if (asked === 'focused') setAsked('none');
+    onEndEditing?.();
   };
 
   const handleBottomSheetTextChange = (text: string) => {
@@ -185,7 +192,7 @@ export function BottomSheetAutocompleteInput<T>({
   // Every exit closes the picker the same way; only what happens BEFORE differs.
   const dismissPicker = () => {
     setUserDismissed(true);
-    setHasInteracted(false);
+    setAsked('none');
     setShowAutocomplete(false);
     onModalClose?.();
   };
@@ -292,8 +299,8 @@ export function BottomSheetAutocompleteInput<T>({
         style={[styles.fieldInput, error && styles.fieldInputError]}
         value={value}
         onChangeText={handleTextChange}
-        onFocus={opensOnFocus ? startSearch : undefined}
-        onEndEditing={onEndEditing}
+        onFocus={opensOnFocus ? () => startSearch('focused') : undefined}
+        onEndEditing={handleEndEditing}
         placeholder={placeholder}
         testID={testID}
         autoCapitalize={autoCapitalize}
