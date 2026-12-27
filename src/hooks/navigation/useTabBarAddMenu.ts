@@ -71,7 +71,7 @@ function startPendingAdd(
  * removed on unmount, so it survives the tab's blur; blur only closes it.
  */
 export const useTabBarAddMenu = (actions: readonly TabBarAddAction[]) => {
-  const { setAddMenu, setAddMenuOpen } = useTabBarSetters();
+  const { setAddMenu, openAddMenu, closeAddMenu } = useTabBarSetters();
   const { navigation } = useAppNavigation();
   const isFocused = useIsFocused();
   const handedOver = usePendingTabAdd();
@@ -86,7 +86,7 @@ export const useTabBarAddMenu = (actions: readonly TabBarAddAction[]) => {
     return () => {
       // Leaving the tab drops its own add, still waiting or not.
       if (pendingTabAdd()?.tab === focused) dropPendingTabAdd();
-      setAddMenuOpen(false);
+      if (focused) closeAddMenu(focused);
     };
   });
 
@@ -105,9 +105,7 @@ export const useTabBarAddMenu = (actions: readonly TabBarAddAction[]) => {
   useEffect(() => {
     const pending = pendingTabAdd();
     if (!isFocused || !tab || pending?.tab !== tab) return;
-    const outcome = startPendingAdd(pending, actions, () =>
-      setAddMenuOpen(true),
-    );
+    const outcome = startPendingAdd(pending, actions, () => openAddMenu(tab));
     if (outcome === 'done') dropPendingTabAdd();
-  }, [isFocused, tab, handedOver, actions, setAddMenuOpen]);
+  }, [isFocused, tab, handedOver, actions, openAddMenu]);
 };

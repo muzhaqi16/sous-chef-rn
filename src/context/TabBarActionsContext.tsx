@@ -60,7 +60,10 @@ interface TabBarSettersContextType {
     tab: string,
     actions: readonly TabBarAddAction[] | undefined,
   ) => void;
-  setAddMenuOpen: (open: boolean) => void;
+  /** Opens `tab`'s menu, shown once that tab is the active one. */
+  openAddMenu: (tab: string) => void;
+  /** Closes `tab`'s menu, never one another tab has opened since. */
+  closeAddMenu: (tab: string) => void;
   /** The bar's laid-out height, which a label wrapping at large text grows. */
   setTabBarHeight: (height: number) => void;
   /** Written from screens' scroll worklets on the UI thread; no JS re-renders. */
@@ -114,7 +117,9 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
   const [tabMenus, setTabMenus] = useState<
     Partial<Record<string, readonly TabBarAddAction[]>>
   >({});
-  const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
+  // The tab whose menu is open: a screen can open its own before the bar
+  // reports that tab active.
+  const [openMenuTab, setOpenMenuTab] = useState<string | null>(null);
 
   const setOverlayOpenCb = (isOpen: boolean) => {
     setIsOverlayOpen(isOpen);
@@ -135,8 +140,7 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
 
   const handleSetActiveTab = (tabName: string) => {
     setActiveTab(tabName);
-    // An open menu belongs to the tab being left.
-    setIsAddMenuOpen(false);
+    setOpenMenuTab(open => (open === tabName ? open : null));
   };
 
   const settersValue: TabBarSettersContextType = {
@@ -144,7 +148,8 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
     setOverlayOpen: setOverlayOpenCb,
     setAddButtonRect,
     setAddMenu,
-    setAddMenuOpen: setIsAddMenuOpen,
+    openAddMenu: setOpenMenuTab,
+    closeAddMenu: tab => setOpenMenuTab(open => (open === tab ? null : open)),
     setTabBarHeight,
     scrollTabBarHidden,
   };
@@ -161,7 +166,7 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
     showAddButton: shouldShowAdd,
     addButtonConfig,
     addMenu: activeTab ? tabMenus[activeTab] : undefined,
-    isAddMenuOpen,
+    isAddMenuOpen: openMenuTab === activeTab,
     activeTab,
     isOverlayOpen,
     addButtonRect,

@@ -148,7 +148,7 @@ describe('TabBarActionsContext', () => {
       act(() => {
         result.current.setActiveTab('Recipe');
         result.current.setAddMenu('Recipe', menu);
-        result.current.setAddMenuOpen(true);
+        result.current.openAddMenu('Recipe');
       });
       expect(result.current.isAddMenuOpen).toBe(true);
 

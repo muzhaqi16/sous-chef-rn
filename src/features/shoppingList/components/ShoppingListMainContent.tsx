@@ -155,7 +155,7 @@ export const ShoppingListMainContent: React.FC<
   });
   const [storeModeRect, setStoreModeRect] = useState<TargetRect | null>(null);
   const budgetAndPricesEnabled = useBudgetAndPricesEnabled();
-  const { scrollTabBarHidden, setAddMenuOpen } = useTabBarSetters();
+  const { scrollTabBarHidden, openAddMenu } = useTabBarSetters();
   const { isOverlayOpen } = useTabBarState();
 
   // ── Scroll direction tracking (tab bar hide on scroll down) ──
@@ -587,7 +587,7 @@ export const ShoppingListMainContent: React.FC<
     action: {
       label: t('labels.addItem'),
       icon: 'add',
-      onPress: () => setAddMenuOpen(true),
+      onPress: () => openAddMenu('ShoppingList'),
       disabledReason: addDisabledReason,
     },
   };

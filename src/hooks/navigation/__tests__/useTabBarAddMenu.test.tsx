@@ -88,6 +88,13 @@ const leaveTab = () => {
   });
 };
 
+/** The person comes back to the hook's tab. */
+const openTab = () => {
+  act(() => {
+    navigationRef.dispatch(CommonActions.navigate('Recipe'));
+  });
+};
+
 const action = (
   key: string,
   overrides: Partial<TabBarAddAction> = {},
@@ -209,6 +216,13 @@ describe('useTabBarAddMenu', () => {
 
       expect(addMenuEntries()).toEqual(['link', 'manual']);
       expect(link.onPress).not.toHaveBeenCalled();
+
+      // Asked again from another tab, with this one's screen still mounted.
+      leaveTab();
+      expect(menuOpen()).toBe(false);
+      handOver();
+      openTab();
+      expect(addMenuEntries()).toEqual(['link', 'manual']);
     });
 
     // The menu shows the reason the add cannot run.

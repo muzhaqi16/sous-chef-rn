@@ -2,11 +2,13 @@ import React from 'react';
 import {
   fireEvent,
   render,
+  renderHook,
   screen,
   within,
 } from '@testing-library/react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
+import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
 import { kitTestIDs } from '#components/testIDs';
 import { hardwareBack } from '#/test-utils/hardwareBack';
 import { AddMenu } from '../AddMenu';
@@ -121,15 +123,16 @@ describe('AddMenu', () => {
     expect(link.onPress).not.toHaveBeenCalled();
   });
 
-  it('renders no entries and lets touches through while closed', () => {
-    render(
-      <Menu
-        actions={[action('Link'), action('Photo')]}
-        open={false}
-        onClose={jest.fn()}
-      />,
-    );
+  it('covers the screen while open, so no unasked tip opens over it, and lets touches through while closed', () => {
+    const actions = [action('Link'), action('Photo')];
+    const covered = renderHook(useOverlayOpen);
+    render(<Menu actions={actions} onClose={jest.fn()} />);
+    expect(covered.result.current).toBe(true);
 
+    screen.rerender(
+      <Menu actions={actions} open={false} onClose={jest.fn()} />,
+    );
+    expect(covered.result.current).toBe(false);
     expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
   });
 });

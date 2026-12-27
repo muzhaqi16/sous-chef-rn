@@ -48,7 +48,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   navigation,
   tabs,
 }) => {
-  const { showAddButton, addButtonConfig, addMenu, isAddMenuOpen } =
+  const { showAddButton, addButtonConfig, addMenu, isAddMenuOpen, activeTab } =
     useTabBarState();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isNarrow = windowWidth < NARROW_WIDTH;
@@ -78,7 +78,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const {
     setActiveTab,
     setAddButtonRect,
-    setAddMenuOpen,
+    openAddMenu,
+    closeAddMenu,
     setTabBarHeight,
     scrollTabBarHidden,
   } = useTabBarSetters();
@@ -109,11 +110,12 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
       }),
     );
   }, [isMenuShown, menuProgress, menuFade]);
-  const closeAddMenu = () => setAddMenuOpen(false);
+  const closeMenu = () => closeAddMenu(activeTab);
 
   const handleAddPress = () => {
     if (hasMenu) {
-      setAddMenuOpen(!isAddMenuOpen);
+      if (isAddMenuOpen) closeMenu();
+      else openAddMenu(activeTab);
     } else if (firstAction?.disabledReason) {
       toastService.info(firstAction.disabledReason);
     } else {
@@ -332,7 +334,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         fade={menuFade}
         buttonBottom={floatingButtonStyle.bottom}
         buttonRightStyle={addButtonOffsetStyle}
-        onClose={closeAddMenu}
+        onClose={closeMenu}
       />
     ) : null;
 

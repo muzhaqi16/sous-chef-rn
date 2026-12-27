@@ -72,7 +72,7 @@ const ShoppingTabComponent: React.FC = () => {
   const { t } = useTranslation('shoppingList');
   const searchQuery = useShoppingListSearchQuery();
   const { openAddItemSheet } = useShoppingListModalActions();
-  const { setAddMenuOpen } = useTabBarSetters();
+  const { openAddMenu } = useTabBarSetters();
   const addDisabledReason = useAddRefusal(useShoppingListItemPermissions());
 
   const displayQuery =
@@ -82,7 +82,7 @@ const ShoppingTabComponent: React.FC = () => {
   const addItem: EmptyStateProps['secondaryAction'] = {
     label: t('labels.addItem'),
     icon: 'add',
-    onPress: () => setAddMenuOpen(true),
+    onPress: () => openAddMenu('ShoppingList'),
     disabledReason: addDisabledReason,
   };
 
