@@ -10,6 +10,8 @@ import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useDeleteRecipe } from '#features/recipes/hooks/useDeleteRecipe';
 import { MyRecipeCard } from '#features/recipes/components/MyRecipeCard';
 import type { Recipe } from '#entities/recipe/domain/recipe';
+import { alertService } from '#services/alertService';
+import { destructiveConfirm } from '#services/destructiveConfirm';
 import { useRecipeManagement } from './useRecipeManagement';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import {
@@ -90,8 +92,14 @@ const MyRecipesContent: React.FC = () => {
   };
 
   // A refused removal is reported, and its row comes back with it.
-  const handleDeleteRecipe = (id: string) => {
-    void deleteRecipe(id);
+  const handleDeleteRecipe = ({ id, name }: Recipe) => {
+    alertService.alert(
+      t('recipes.deleteRecipeA11y'),
+      t('labels.areYouSureYouWantToDeleteThisCannotBeUndone', { name }),
+      destructiveConfirm(t('labels.delete'), () => {
+        void deleteRecipe(id);
+      }),
+    );
   };
 
   const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
@@ -101,7 +109,7 @@ const MyRecipesContent: React.FC = () => {
       recipe={item}
       onPress={handleItemPress}
       onEdit={handleEditRecipe}
-      onDelete={handleDeleteRecipe}
+      onDelete={() => handleDeleteRecipe(item)}
     />
   );
 
