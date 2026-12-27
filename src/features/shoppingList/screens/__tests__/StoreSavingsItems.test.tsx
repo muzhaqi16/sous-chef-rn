@@ -43,7 +43,7 @@ const oil = aListLine({ id: 'l-oil', name: 'Olive oil', version: 1 });
 const saffron = aListLine({ id: 'l-saffron', name: 'Saffron', version: 1 });
 const SEEN = '2026-10-18T12:00:00.000Z';
 
-/** ALDI against Giant Eagle, the list's store. */
+/** ALDI against Giant Eagle, the list's store, and one that prices no line. */
 const STORES: ComparedStoreSeed[] = [
   {
     store: GIANT_EAGLE,
@@ -60,6 +60,7 @@ const STORES: ComparedStoreSeed[] = [
     chain: { id: 'c-kroger', name: 'Kroger' },
     prices: [{ line: milk, price: usd(3.29) }],
   },
+  { store: { id: 's-fresh', name: 'Fresh Market' }, prices: [] },
   {
     store: ALDI,
     total: usd(52),
@@ -229,20 +230,26 @@ describe('StoreSavingsItems', () => {
     expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
   });
 
-  it.each<[string, Shopper, boolean]>([
-    ['is offered to a member who may tick', { mayTick: true }, true],
-    ['is not offered to one who may not', { mayTick: false }, false],
-    ['is not offered with store mode off', { storeMode: false }, false],
+  it.each<[string, Shopper, string, boolean]>([
+    [
+      'is offered to a member who may tick, though it prices no line yet',
+      { mayTick: true, storeKey: 'store:s-fresh' },
+      t('listSavings.notEnoughPrices'),
+      true,
+    ],
+    ['is not offered to one who may not', { mayTick: false }, 'Milk', false],
+    ['is not offered with store mode off', { storeMode: false }, 'Milk', false],
     [
       'is not offered for a whole chain, which names no store',
       { storeKey: 'chain:c-kroger' },
+      'Milk',
       false,
     ],
-  ])('shopping here %s', async (_, shopper, offered) => {
+  ])('shopping here %s', async (_, shopper, shows, offered) => {
     await openScreen(shopper);
 
-    // Its prices show either way.
-    expect(screen.getByText('Milk')).toBeVisible();
+    // What it knows of the prices shows either way.
+    expect(screen.getByText(shows)).toBeVisible();
     const button = screen.queryByTestId(shoppingListTestIDs.shopHere);
     if (offered) expect(button).toBeVisible();
     else expect(button).toBeNull();

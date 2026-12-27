@@ -94,7 +94,21 @@ export const StoreSavingsItems: React.FC<
       gutter="none"
       // The list starts the page; its header takes the lead-in.
       leadIn={false}
-      state={{ value: state, onRetry: retry }}
+      state={{
+        value: state,
+        onRetry: retry,
+        empty: {
+          icon: 'pricetag-outline',
+          title: t('listSavings.notEnoughPrices'),
+          action: shopHere
+            ? {
+                label: t('listSavings.shopHere'),
+                onPress: shopHere,
+                testID: shoppingListTestIDs.shopHere,
+              }
+            : undefined,
+        },
+      }}
       testID={shoppingListTestIDs.storeSavingsItemsScreen}
     >
       <ItemList
