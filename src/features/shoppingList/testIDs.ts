@@ -18,6 +18,15 @@ export const shoppingListTestIDs = {
   batchMoveToPantryButton: 'shopping-list-batch-move-pantry',
   moveToPantryPackageSizeUnit: 'move-to-pantry-package-size-unit',
   moveToPantryConfirm: 'move-to-pantry-confirm',
+  moveToPantryStore: 'move-to-pantry-store',
+  moveToPantryStoreField: 'move-to-pantry-store-field',
+  /** "Move all": its confirm, a store's own pick, and a line's, by its id. */
+  moveAllConfirm: 'move-all-confirm',
+  moveAllStore: (storeId: string) => `move-all-store-${storeId}`,
+  moveAllStoreField: (storeId: string) => `move-all-store-field-${storeId}`,
+  moveAllLineStore: (itemId: string) => `move-all-line-store-${itemId}`,
+  moveAllLineStoreField: (itemId: string) =>
+    `move-all-line-store-field-${itemId}`,
   clearAllButton: 'shopping-list-clear-all',
   viewPurchasedButton: 'shopping-list-view-purchased',
   /** List settings: the store the list is shopped at. */
@@ -39,6 +48,7 @@ export const shoppingListTestIDs = {
   /** A store in Could you save?, by its key, and its item view. */
   listSavingsStore: (key: string) => `list-savings-${key}`,
   storeSavingsItemsScreen: 'store-savings-items-screen',
+  shopHere: 'store-savings-shop-here',
   /** Its rows, through `kitTestIDs.listItem` by position. */
   storeSavingsLine: 'store-savings-line',
 
@@ -110,11 +120,15 @@ export const shoppingListTestIDs = {
   purchasePriceError: 'purchase-price-error',
   /** What a typed price means, such as how it compares with the usual. */
   purchasePriceNote: 'purchase-price-note',
+  purchaseStore: 'purchase-store',
+  purchaseStoreField: 'purchase-store-field',
 
   itemDetail: 'shopping-item-detail',
   itemDetailEditButton: 'shopping-item-edit-button',
   itemDetailReportPhotoButton: 'shopping-item-report-photo-button',
   itemDetailHeroImage: 'shopping-item-hero-image',
+  itemDetailStore: 'shopping-item-store',
+  itemDetailStoreField: 'shopping-item-store-field',
 
   /** `AddEditItem`, adding; `editItemForm` carries the same keys. */
   addItemForm: {

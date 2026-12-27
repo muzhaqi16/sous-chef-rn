@@ -6,6 +6,7 @@ import { useTranslation, type TranslateFn } from '#i18n';
 import type { BadgeContent } from '#components/atoms/Badge';
 import { StatusLine } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
+import { Button } from '#components/molecules/Button';
 import { ItemList } from '#components/organisms/ItemList';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useDataState } from '#hooks/app/useDataState';
@@ -19,6 +20,7 @@ import {
   useStoreSavingsLines,
   type SavingsLine,
 } from '#features/shoppingList/hooks/useListSavings';
+import { useShopHere } from '#features/shoppingList/screens/useShopHere';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
 const badgeOf = (
@@ -73,6 +75,7 @@ export const StoreSavingsItems: React.FC<
   const readingSystem = useReadingSystem();
   const { toShoppingListItemDetail } = useAppNavigation();
   const { store, loading, retry } = useStoreSavingsLines(listId, storeKey);
+  const shopHere = useShopHere(listId, store?.option.choice.store ?? null);
   const state = useDataState({
     loading,
     error: undefined,
@@ -169,6 +172,16 @@ export const StoreSavingsItems: React.FC<
                 {store.standIn}
               </Text>
             ) : null}
+            {shopHere ? (
+              <View style={styles.shopHere}>
+                <Button
+                  onPress={shopHere}
+                  testID={shoppingListTestIDs.shopHere}
+                >
+                  {t('listSavings.shopHere')}
+                </Button>
+              </View>
+            ) : null}
           </View>
         }
       />
@@ -181,9 +194,12 @@ const styles = StyleSheet.create(theme => ({
   header: {
     paddingTop: theme.layout.pageTop,
   },
-  // Only a caption needs space above the rows: an empty header leaves the
-  // lead-in alone.
+  // Only what the header holds needs space above the rows: an empty one
+  // leaves the lead-in alone.
   standIn: {
     paddingBottom: theme.spacing.sm,
+  },
+  shopHere: {
+    paddingBottom: theme.layout.stackGap,
   },
 }));

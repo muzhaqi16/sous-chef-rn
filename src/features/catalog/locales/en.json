@@ -306,6 +306,7 @@
     "cheapest": "Cheapest",
     "sale": "Sale",
     "listStore": "This list’s store",
+    "shoppedStore": "Shopping here",
     "was": "was {{price}}",
     "usually": "Usually {{price}}",
     "usuallyOver_one": "Usually {{price}} over {{count}} day",

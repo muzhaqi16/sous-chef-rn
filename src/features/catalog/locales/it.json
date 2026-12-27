@@ -306,6 +306,7 @@
     "cheapest": "Il più economico",
     "sale": "In offerta",
     "listStore": "Negozio di questa lista",
+    "shoppedStore": "Stai comprando qui",
     "was": "prima {{price}}",
     "usually": "Di solito {{price}}",
     "usuallyOver_one": "Di solito {{price}} in {{count}} giorno",

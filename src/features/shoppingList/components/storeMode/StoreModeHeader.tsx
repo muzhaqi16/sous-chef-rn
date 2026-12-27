@@ -86,7 +86,7 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
 
   // Off, the trip reads as what is left to buy, with no cost.
   const showPrices = useBudgetAndPricesEnabled();
-  const estimateText =
+  const toGo =
     showPrices &&
     estimate &&
     (estimate.priced === estimate.lines
@@ -96,6 +96,10 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
           priced: estimate.priced,
           count: estimate.lines,
         }));
+  const pricedAt =
+    estimate?.pricedAt &&
+    t('shoppingListScreens.storeMode.pricesOf', { store: estimate.pricedAt });
+  const estimateText = toGo && pricedAt ? `${toGo} · ${pricedAt}` : toGo;
 
   // An empty block would still take the stack's gap.
   const hasDetails =

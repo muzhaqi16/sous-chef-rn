@@ -13,8 +13,8 @@ import {
 } from './useLearnedRouteNote';
 
 /**
- * The still-to-buy lines grouped by aisle in the walking order of the list's
- * store. The API learns the order nightly, so `cache-first` reads it once per
+ * The still-to-buy lines grouped by aisle in the walking order of `storeId`,
+ * else of the list's store. The API learns the order nightly, so `cache-first` reads it once per
  * (list, store) and resync refreshes it; offline it is the cached answer.
  */
 export function useAisleView(

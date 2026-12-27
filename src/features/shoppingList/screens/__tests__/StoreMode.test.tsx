@@ -18,12 +18,14 @@ import {
 import { controlNear } from '#/test-utils/controlNear';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { toastService } from '#services/toastService';
 import { kitTestIDs } from '#components/testIDs';
 import {
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { startTrip } from '#features/shoppingList/store/tripStore';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { useStore } from '#store';
@@ -126,6 +128,7 @@ const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetSessionScopedStores();
 });
 
 describe('the trip', () => {
@@ -351,6 +354,46 @@ describe('the scan', () => {
 });
 
 describe('the store', () => {
+  const ALDI = { id: 'store-1', name: 'ALDI' };
+  const GIANT_EAGLE = { id: 'store-2', name: 'Giant Eagle' };
+  const HOUR = 60 * 60 * 1000;
+
+  const findingGiantEagle = () =>
+    walkingProduceThenDairy().answers(SearchStoresDocument, {
+      storesConnection: {
+        __typename: 'StoreConnection',
+        edges: [
+          {
+            __typename: 'StoreEdge',
+            node: { __typename: 'Store', ...GIANT_EAGLE },
+          },
+        ],
+      },
+    });
+
+  /** Picks Giant Eagle on the header's store line. */
+  const goToGiantEagle = async (server: EdgeServer) => {
+    fireEvent.press(
+      screen.getByTestId(shoppingListTestIDs.storeModeChooseStore),
+    );
+    fireEvent.changeText(
+      screen.getByTestId(shoppingListTestIDs.storeModeStoreField),
+      'Gia',
+    );
+    await server.answered(SearchStoresDocument);
+    fireEvent.press(screen.getByText('Giant Eagle'));
+  };
+
+  const at = (store: string) =>
+    screen.queryByText(t('shoppingListScreens.storeMode.atStore', { store }));
+
+  const boughtAtGiantEagle = (lineId: string) => ({
+    input: {
+      id: lineId,
+      purchaseTracking: { isPurchased: true, storeId: GIANT_EAGLE.id },
+    },
+  });
+
   it('is named, and its own walk is read', async () => {
     const server = await openTrip({
       list: { store: { id: 'store-1', name: 'Corner Shop' } },
@@ -367,50 +410,96 @@ describe('the store', () => {
     });
   });
 
-  it('is chosen for the list by whoever may edit it', async () => {
-    const server = await openTrip({
-      server: walkingProduceThenDairy().answers(SearchStoresDocument, {
-        storesConnection: {
-          __typename: 'StoreConnection',
-          edges: [
-            {
-              __typename: 'StoreEdge',
-              node: { __typename: 'Store', id: 'store-2', name: 'Market Hall' },
-            },
-          ],
-        },
-      }),
-    });
+  it('is chosen for a list with none by whoever may edit it', async () => {
+    const server = await openTrip({ server: findingGiantEagle() });
 
-    fireEvent.press(
-      screen.getByTestId(shoppingListTestIDs.storeModeChooseStore),
-    );
-    fireEvent.changeText(
-      screen.getByTestId(shoppingListTestIDs.storeModeStoreField),
-      'Mar',
-    );
-    await server.answered(SearchStoresDocument);
-    fireEvent.press(screen.getByText('Market Hall'));
+    await goToGiantEagle(server);
     await server.receives(UpdateShoppingListDocument);
 
     expect(server.requestsFor(UpdateShoppingListDocument)).toMatchObject([
-      { input: { planning: { targetStoreId: 'store-2' } } },
+      { input: { planning: { targetStoreId: GIANT_EAGLE.id } } },
     ]);
   });
 
-  it('is not chosen by someone who edits only its lines', async () => {
+  it('is moved on from with the cart, the list’s store and its prices kept', async () => {
+    const server = await openTrip({
+      server: findingGiantEagle(),
+      list: { store: ALDI },
+      lines: [{ ...APPLES, estimate: usd(5) }, OATS],
+    });
+
+    await goToGiantEagle(server);
+
+    expect(at('Giant Eagle')).toBeTruthy();
+    expect(
+      screen.getByText(
+        `≈ $5.00 to go · ${t('shoppingListScreens.storeMode.pricesOf', {
+          store: 'ALDI',
+        })}`,
+      ),
+    ).toBeTruthy();
+    expect(server.requestsFor(AisleViewRouteDocument)).toContainEqual({
+      id: ID,
+      storeId: GIANT_EAGLE.id,
+    });
+
+    fireEvent.press(screen.getByLabelText('Apples'));
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(lineSent(server)).toMatchObject([boughtAtGiantEagle('line-1')]);
+    expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
+  });
+
+  it('is a shopper’s own when they may tick the lines but not edit the list', async () => {
+    const server = await openTrip({
+      server: findingGiantEagle(),
+      list: {
+        owner: undefined,
+        collaborators: [{ personId: ME.id, canMarkPurchased: true }],
+      },
+    });
+
+    await goToGiantEagle(server);
+    fireEvent.press(screen.getByLabelText('Apples'));
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(lineSent(server)).toMatchObject([boughtAtGiantEagle('line-1')]);
+    expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
+  });
+
+  it('is not chosen by someone who may not tick the lines', async () => {
     await openTrip({
       list: {
         owner: undefined,
-        collaborators: [
-          { personId: ME.id, canEditItems: true, canMarkPurchased: true },
-        ],
+        collaborators: [{ personId: ME.id, canMarkPurchased: false }],
       },
     });
 
     expect(
       screen.queryByTestId(shoppingListTestIDs.storeModeChooseStore),
     ).not.toBeOnTheScreen();
+  });
+
+  it('is the list’s again once the trip has ended, on the screen left open', async () => {
+    const server = await openTrip({
+      server: findingGiantEagle(),
+      list: { store: ALDI },
+    });
+    jest.useFakeTimers();
+    try {
+      act(() => {
+        startTrip(ID, GIANT_EAGLE);
+      });
+      expect(at('Giant Eagle')).toBeTruthy();
+
+      act(() => {
+        jest.advanceTimersByTime(3 * HOUR);
+      });
+      expect(at('ALDI')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
   });
 });
 

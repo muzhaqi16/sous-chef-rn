@@ -23,7 +23,7 @@ const PriceRow: React.FC<{ row: StoreShelfPriceRow }> = ({ row }) => {
     row.lowest,
     row.lastSeen,
   ].flatMap(note => note ?? []);
-  const tagged = row.isCheapest || !!row.wasPrice || row.isListStore;
+  const tagged = row.isCheapest || !!row.wasPrice || !!row.tag;
 
   return (
     <View
@@ -45,9 +45,7 @@ const PriceRow: React.FC<{ row: StoreShelfPriceRow }> = ({ row }) => {
             {!!row.wasPrice && (
               <Badge variant="warning">{t('storeShelfPrices.sale')}</Badge>
             )}
-            {!!row.isListStore && (
-              <Badge>{t('storeShelfPrices.listStore')}</Badge>
-            )}
+            {!!row.tag && <Badge>{t(`storeShelfPrices.${row.tag}`)}</Badge>}
           </View>
         )}
       </View>

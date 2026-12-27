@@ -221,34 +221,6 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     onSwipeableClose,
   };
 
-  const confirmAction = (
-    title: string,
-    message: string,
-    confirmText: string,
-    onConfirm: () => void,
-    destructive = true,
-  ) => {
-    alertService.alert(title, message, [
-      { text: t('labels.cancel'), style: 'cancel' },
-      {
-        text: confirmText,
-        style: destructive ? 'destructive' : 'default',
-        onPress: onConfirm,
-      },
-    ]);
-  };
-
-  const handleBatchMoveToPantryWithConfirmation = () => {
-    if (toPutAwayCount === 0 || !onBatchMoveToPantry) return;
-    confirmAction(
-      t('shoppingListTabs.moveAllTitle'),
-      t('shoppingListTabs.moveAllBody', { count: toPutAwayCount }),
-      t('shoppingListTabs.moveAll'),
-      onBatchMoveToPantry,
-      false,
-    );
-  };
-
   const isSearching = !!searchQuery?.trim();
 
   // The ids asked about are the ids removed: a line added while the question is
@@ -261,17 +233,23 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     );
     const count = lineIds.length;
     if (count === 0) return;
-    confirmAction(
+    alertService.alert(
       shoppingTabActive
         ? t('shoppingListTabs.clearShoppingTitle')
         : t('shoppingListTabs.clearPurchasedTitle'),
       shoppingTabActive
         ? t('shoppingListTabs.clearShoppingBody', { count })
         : t('shoppingListTabs.clearPurchasedBody', { count }),
-      t('shoppingListTabs.clearAll'),
-      () => {
-        void onClearLines?.(lineIds);
-      },
+      [
+        { text: t('labels.cancel'), style: 'cancel' },
+        {
+          text: t('shoppingListTabs.clearAll'),
+          style: 'destructive',
+          onPress: () => {
+            void onClearLines?.(lineIds);
+          },
+        },
+      ],
     );
   };
 
@@ -339,7 +317,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
           size="small"
           icon="archive-outline"
           title={t('shoppingListTabs.moveAllTitle')}
-          onPress={handleBatchMoveToPantryWithConfirmation}
+          onPress={onBatchMoveToPantry}
           disabled={allPutAway}
           loading={batchMoveToPantryLoading}
           testID={shoppingListTestIDs.batchMoveToPantryButton}

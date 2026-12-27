@@ -1,5 +1,11 @@
 import type { Money } from '#domain/money';
 
+/** The store a purchase is made at, by the name it had then. */
+export interface PurchaseStore {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** What recording a line's purchase states. */
 export interface PurchaseAmounts {
   readonly purchasedQuantity: number;
@@ -8,6 +14,8 @@ export interface PurchaseAmounts {
    * `Purchase.totalPrice`, and move-to-pantry derives its per-unit cost from it.
    */
   readonly purchasedPrice: number | null;
+  /** The store picked for this item alone; else it is bought where the trip is. */
+  readonly picked?: PurchaseStore | null;
 }
 
 /**

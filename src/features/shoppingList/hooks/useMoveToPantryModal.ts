@@ -12,12 +12,14 @@ import {
 } from '#features/shoppingList/utils/moveTargets';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { useMoveToPantry } from './useMoveToPantry';
+import type { StoreCorrecting } from './useStoreCorrection';
 
 const t = translateIn('shoppingList');
 
 export interface UseMoveToPantryModalOptions {
   currentListId: string | undefined;
   items: readonly SheetLine[];
+  correctStore: StoreCorrecting['correct'];
 }
 
 export interface UseMoveToPantryModalResult {
@@ -31,7 +33,7 @@ export interface UseMoveToPantryModalResult {
   /** Lazy-loads the pantry list on first open. */
   openForItem: (itemId: string) => void;
   close: () => void;
-  /** Resolves true once the move is applied or queued. */
+  /** Resolves true once the move is applied or queued; a refused store moves nothing. */
   confirm: (input: MoveToPantryInput) => Promise<boolean>;
 }
 
@@ -42,7 +44,7 @@ export interface UseMoveToPantryModalResult {
 export function useMoveToPantryModal(
   options: UseMoveToPantryModalOptions,
 ): UseMoveToPantryModalResult {
-  const { currentListId, items } = options;
+  const { currentListId, items, correctStore } = options;
 
   const [visible, setVisible] = useState(false);
   // Kept when the sheet closes, which shows it until it has slid out.
@@ -97,8 +99,14 @@ export function useMoveToPantryModal(
     }
   };
 
-  const confirm = async (input: MoveToPantryInput) => {
+  const confirm = async ({ correctedStore, ...input }: MoveToPantryInput) => {
     if (!selectedItem) return false;
+    if (
+      correctedStore &&
+      !(await correctStore([selectedItem.id], correctedStore))
+    ) {
+      return false;
+    }
     // The pantry row shown until the server answers is built from the line's
     // item and unit. A line gone since is the server's to refuse, and say so.
     const item = items.find(i => i.id === selectedItem.id) ?? selectedItem;

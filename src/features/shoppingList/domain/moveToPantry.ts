@@ -1,6 +1,7 @@
 import type { MeasurementProfile, StockAmount } from '#domain/stockAmount';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type { UnitRef } from '#entities/shoppingList/domain/lineAdd';
+import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
 
 /** A bought line put away in a pantry, as the move sheet states it. */
 export interface MoveToPantryInput {
@@ -18,4 +19,6 @@ export interface MoveToPantryInput {
   /** The total paid; the server records it exactly and derives the unit price. */
   readonly totalCost?: number;
   readonly notes?: string;
+  /** Where it was bought after all, corrected before it moves. */
+  readonly correctedStore?: PurchaseStore;
 }

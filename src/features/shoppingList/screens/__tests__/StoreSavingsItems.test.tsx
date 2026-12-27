@@ -19,7 +19,21 @@ import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import { formatMonthDay } from '#utils/formatters/date';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { ListSavingsSection } from '#features/shoppingList/components/listBudget/ListSavingsSection';
+import {
+  UpdateShoppingListDocument,
+  UpdateShoppingListItemDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { translateIn } from '#i18n';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { shoppingListDetailScreens } from '../registration';
+
+const t = translateIn('shoppingList');
+
+// Keeping the screen awake is the device's.
+jest.mock('@sayem314/react-native-keep-awake', () => ({
+  useKeepAwake: () => undefined,
+}));
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
@@ -40,6 +54,11 @@ const STORES: ComparedStoreSeed[] = [
       { line: oil, price: usd(9.99) },
       { line: saffron, price: usd(12.99) },
     ],
+  },
+  {
+    store: null,
+    chain: { id: 'c-kroger', name: 'Kroger' },
+    prices: [{ line: milk, price: usd(3.29) }],
   },
   {
     store: ALDI,
@@ -75,32 +94,69 @@ const STORES: ComparedStoreSeed[] = [
 const comparing = () =>
   new EdgeServer().answers(ListSavingsDocument, storesCompared(STORES));
 
-/** A device holding list-1's lines, for someone reading imperial. */
-const onDevice = (server: EdgeServer) => ({
+interface Shopper {
+  storeMode?: boolean;
+  /** They share another person's list; false may only look at it. */
+  mayTick?: boolean;
+  /** The option open: ALDI's store unless said. */
+  storeKey?: string;
+}
+
+/**
+ * A device holding list-1's lines, kept for Giant Eagle, for someone reading
+ * imperial: their own list, unless `mayTick` says it is shared with them.
+ */
+const onDevice = (
+  server: EdgeServer,
+  { storeMode = true, mayTick }: Shopper = {},
+) => ({
   seed: [
-    anAccount({ id: 'u1', readsIn: 'IMPERIAL', pricesOn: true }),
-    aShoppingList({ id: 'list-1', lines: [milk, bacon, oil, saffron] }),
+    anAccount({
+      id: 'u1',
+      readsIn: 'IMPERIAL',
+      pricesOn: true,
+      settings: { isStoreModeEnabled: storeMode },
+    }),
+    aShoppingList({
+      id: 'list-1',
+      store: GIANT_EAGLE,
+      lines: [milk, bacon, oil, saffron],
+      ...(mayTick === undefined
+        ? { owner: { id: 'u1', name: 'Sam' } }
+        : { collaborators: [{ personId: 'u1', canMarkPurchased: mayTick }] }),
+    }),
     theComparedReference(STORES),
   ],
   link: server.link,
 });
 
 /** The screen on ALDI, once the comparison it reads has answered. */
-const openScreen = async () => {
+const openScreen = async (shopper: Shopper = {}) => {
   const server = comparing();
   renderScreenOnDevice(
     shoppingListDetailScreens.StoreSavingsItems,
     {
       name: 'StoreSavingsItems',
-      params: { listId: 'list-1', storeKey: 'store:s-aldi' },
+      params: {
+        listId: 'list-1',
+        storeKey: shopper.storeKey ?? 'store:s-aldi',
+      },
     },
-    { ...onDevice(server), screens: { ItemDetail: standIn } },
+    {
+      ...onDevice(server, shopper),
+      screens: {
+        ItemDetail: standIn,
+        StoreMode: shoppingListDetailScreens.StoreMode,
+      },
+    },
   );
   await server.answered(ListSavingsDocument);
+  return server;
 };
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetSessionScopedStores();
 });
 
 describe('StoreSavingsItems', () => {
@@ -146,6 +202,50 @@ describe('StoreSavingsItems', () => {
 
     expect(screen.getByText('Milk')).toBeVisible();
     expect(server.requestsFor(ListSavingsDocument)).toHaveLength(1);
+  });
+
+  it('is shopped here in store mode, the list still kept for its own store', async () => {
+    const server = await openScreen();
+
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.shopHere));
+
+    // The household's ALDI, though its prices come from another branch.
+    expect(
+      screen.getByText(
+        t('shoppingListScreens.storeMode.atStore', { store: ALDI.name }),
+      ),
+    ).toBeVisible();
+    fireEvent.press(screen.getByLabelText('Milk'));
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(server.requestsFor(UpdateShoppingListItemDocument)).toMatchObject([
+      {
+        input: {
+          id: 'l-milk',
+          purchaseTracking: { isPurchased: true, storeId: ALDI.id },
+        },
+      },
+    ]);
+    expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
+  });
+
+  it.each<[string, Shopper, boolean]>([
+    ['is offered to a member who may tick', { mayTick: true }, true],
+    ['is not offered to one who may not', { mayTick: false }, false],
+    ['is not offered with store mode off', { storeMode: false }, false],
+    [
+      'is not offered for a whole chain, which names no store',
+      { storeKey: 'chain:c-kroger' },
+      false,
+    ],
+  ])('shopping here %s', async (_, shopper, offered) => {
+    await openScreen(shopper);
+
+    // Its prices show either way.
+    expect(screen.getByText('Milk')).toBeVisible();
+    const button = screen.queryByTestId(shoppingListTestIDs.shopHere);
+    if (offered) expect(button).toBeVisible();
+    else expect(button).toBeNull();
   });
 
   it("opens a line's detail", async () => {

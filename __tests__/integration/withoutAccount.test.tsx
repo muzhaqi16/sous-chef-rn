@@ -30,7 +30,6 @@ import { useStore } from '#store';
 import App from '../../App';
 
 const tOnboarding = translateIn('onboarding');
-const tShoppingList = translateIn('shoppingList');
 const tRecipes = translateIn('recipes');
 const tMealPlan = translateIn('mealPlan');
 
@@ -121,7 +120,7 @@ async function putAway() {
   await user.press(
     screen.getByTestId(shoppingListTestIDs.batchMoveToPantryButton),
   );
-  await answerAlert(tShoppingList('shoppingListTabs.moveAll'));
+  await user.press(screen.getByTestId(shoppingListTestIDs.moveAllConfirm));
 }
 
 const purchasedTab = () =>

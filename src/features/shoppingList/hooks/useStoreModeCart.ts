@@ -8,9 +8,20 @@ import {
 import { usePurchaseListLine } from '#features/shoppingList/offline/listWrites';
 import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice';
 import type { PurchaseAmountItem } from './usePurchaseAmountModal';
-import type { BoughtProduct } from '#entities/shoppingList/domain/purchase';
+import type {
+  BoughtProduct,
+  PurchaseStore,
+} from '#entities/shoppingList/domain/purchase';
 import { useListCurrency } from './useListCurrency';
 import { unitLabel } from '#utils/formatQuantity';
+
+/** What the price sheet took. */
+export interface SheetPurchase {
+  readonly quantity: number;
+  readonly totalPrice: number | null;
+  /** The store picked for this item alone. */
+  readonly picked: PurchaseStore | null;
+}
 
 /**
  * Store mode's cart for a scanned product: the list line it fulfils and how to
@@ -68,10 +79,7 @@ export function useStoreModeCart(
      * Puts a line in the cart, never out of it (another member may have
      * ticked it already); with what the price sheet took, records what it cost.
      */
-    tick: (
-      lineId: string,
-      paid: { quantity: number; totalPrice: number | null } | null,
-    ) =>
+    tick: (lineId: string, paid: SheetPurchase | null) =>
       paid
         ? recordPurchase(
             lineId,
@@ -82,6 +90,7 @@ export function useStoreModeCart(
                 paid.totalPrice,
                 paid.quantity,
               ),
+              picked: paid.picked,
             },
             bought,
           )

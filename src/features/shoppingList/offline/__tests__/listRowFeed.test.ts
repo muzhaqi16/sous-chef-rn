@@ -73,7 +73,22 @@ afterEach(() => {
 describe('the list feed over the row store', () => {
   it('lands a page and its position together, and nothing in Apollo', async () => {
     const client = openWith({
-      pull: () => pulled([page(LIST, { changed: [named('line-1', 'Milk')] })]),
+      pull: () =>
+        pulled([
+          page(LIST, {
+            changed: [
+              named('line-1', 'Milk'),
+              // Ticked by another member, at the store they were in.
+              {
+                ...named('line-2', 'Eggs'),
+                purchaseInfo: {
+                  isPurchased: true,
+                  store: { id: 's-ge', name: 'Giant Eagle' },
+                },
+              },
+            ],
+          }),
+        ]),
     });
 
     const answer = await listFeedOnStore.pull(client, [
@@ -82,6 +97,9 @@ describe('the list feed over the row store', () => {
     answer.data?.forEach(each => each.apply());
 
     expect(shownLine('line-1')).toMatchObject({ itemName: 'Milk' });
+    expect(shownLine('line-2')).toMatchObject({
+      purchaseInfo: { store: { id: 's-ge', name: 'Giant Eagle' } },
+    });
     expect(cursorOf(LIST)).toBe(`${LIST}-next`);
     expect(
       Object.keys(client.cache.extract() as Record<string, unknown>).filter(

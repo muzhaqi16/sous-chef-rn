@@ -6,9 +6,13 @@ import {
 import { aPantry } from '#/test-utils/builders/pantry';
 import { theReference } from '#/test-utils/builders/reference';
 import type { Seed } from '#/test-utils/builders/seed';
-import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
-  usePantryItem,
+  aListLine,
+  aShoppingList,
+  type ShoppingListLineSeed,
+} from '#/test-utils/builders/shoppingList';
+import {
+  usePantryItemDetail,
   usePantryItemsIn,
 } from '#entities/pantryItem/pantryItemData';
 import type { SheetLine } from '#entities/shoppingList/domain/listLine';
@@ -48,10 +52,12 @@ const MOVE: MoveToPantryInput = {
 };
 
 /** list-1 holding Milk, bought unless stated, and the pantry it goes to. */
-const held = (bought = true): Seed[] => [
+const held = (
+  line: Pick<ShoppingListLineSeed, 'bought' | 'purchase'> = { bought: true },
+): Seed[] => [
   aShoppingList({
     id: 'list-1',
-    lines: [aListLine({ id: 'line-1', name: 'Milk', bought })],
+    lines: [aListLine({ id: 'line-1', name: 'Milk', ...line })],
   }),
   aPantry({ id: 'pantry-1' }),
 ];
@@ -102,7 +108,7 @@ function onDevice(server: EdgeServer, seed = held()) {
     () => ({
       mover: useMoveToPantry({ currentListId: 'list-1', onSuccess }),
       stacks: usePantryItemsIn('pantry-1'),
-      stack: usePantryItem(detail.id),
+      stack: usePantryItemDetail(detail.id),
       unconfirmed: useIsCreateUnconfirmed(detail.id),
       lines: usePaginatedShoppingItems({ listId: 'list-1' }).state,
     }),
@@ -287,12 +293,14 @@ describe('the pantry, as the move shows it', () => {
   it('shows the stack as a detail screen reads it, offline', async () => {
     const { result, openMinted } = await moveLine(queues(new EdgeServer()), {
       input: { amount: { measured: { quantity: 5 } }, totalCost: 0.59 },
+      seed: held({ purchase: { at: { id: 'store-1', name: 'ALDI' } } }),
     });
     openMinted();
 
     expect(result.current.stack).toMatchObject({
       name: 'Milk',
       quantity: 5,
+      storeName: 'ALDI',
     });
   });
 
@@ -421,7 +429,7 @@ describe('the list, as the move shows it', () => {
       const lands = stamped || bought;
 
       const { result } = await moveLine(answer(new EdgeServer()), {
-        seed: held(bought),
+        seed: held({ bought }),
         input: { shouldRemoveFromList: false },
       });
 

@@ -16,6 +16,7 @@ import { ListTemplate } from '#features/shoppingList/components/ListTemplate';
 import { AlertBanner } from '#components/molecules/AlertBanner';
 import { Reveal } from '#components/atoms/Reveal';
 import { SearchBar } from '#components/molecules/SearchBar';
+import { MoveAllSheet } from '#features/shoppingList/components/moveToPantry/MoveAllSheet';
 import { ShoppingListTabs } from '#features/shoppingList/components/ShoppingListTabs/ShoppingListTabs';
 import {
   SpotlightCoachMark,
@@ -30,6 +31,8 @@ import type { useShoppingListScreen } from '#features/shoppingList/screens/useSh
 import { useShoppingListActions } from '#features/shoppingList/hooks/useShoppingListActions';
 import type { ListShareOffer } from '#features/shoppingList/hooks/useListShareOffer';
 import { useBatchMoveToPantry } from '#features/shoppingList/hooks/useBatchMoveToPantry';
+import { useStoreCorrection } from '#features/shoppingList/hooks/useStoreCorrection';
+import type { StoreCorrection } from '#features/shoppingList/domain/boughtByStore';
 import { useShoppingListSelectorModal } from '#features/shoppingList/components/useShoppingListSelectorModal';
 import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
 import {
@@ -128,7 +131,8 @@ export const ShoppingListMainContent: React.FC<
     openPurchaseAmount,
     openMoveToPantry,
   } = useShoppingListModalActions();
-  const anySheetVisible = useAnyShoppingListSheetVisible();
+  const [moveAllOpen, setMoveAllOpen] = useState(false);
+  const anySheetVisible = useAnyShoppingListSheetVisible() || moveAllOpen;
   const drawLeftOff = ListLeftOffContext.useValue();
 
   const {
@@ -224,6 +228,16 @@ export const ShoppingListMainContent: React.FC<
       purchasedItems: toPutAway,
       canRemoveItems: permissions.canRemoveItems,
     });
+
+  const storeCorrection = useStoreCorrection(currentListId);
+  // A store refused stops here, before anything moves, and the sheet stays open.
+  const handleMoveAll = async (corrections: readonly StoreCorrection[]) => {
+    for (const { lineIds, store } of corrections) {
+      if (!(await storeCorrection.correct(lineIds, store))) return;
+    }
+    setMoveAllOpen(false);
+    await batchMoveToPantry();
+  };
 
   // --- Selector Hook ---
   const {
@@ -384,7 +398,7 @@ export const ShoppingListMainContent: React.FC<
     // Only offer "Move All to Pantry" when the list is linked to a home — the
     // server rejects the batch move otherwise (no home means no target pantry).
     onBatchMoveToPantry: currentListDetails?.canMoveToPantry
-      ? batchMoveToPantry
+      ? () => setMoveAllOpen(true)
       : undefined,
     // State
     listId: currentListId,
@@ -717,7 +731,15 @@ export const ShoppingListMainContent: React.FC<
         );
       })()}
 
-      {/* Modals are rendered inside ShoppingListModalsProvider */}
+      {/* The other sheets are rendered inside ShoppingListModalsProvider. */}
+      <MoveAllSheet
+        visible={moveAllOpen}
+        lines={toPutAway}
+        homeId={storeCorrection.homeId}
+        canCorrect={storeCorrection.canCorrect}
+        onClose={() => setMoveAllOpen(false)}
+        onConfirm={handleMoveAll}
+      />
     </Screen>
   );
 };

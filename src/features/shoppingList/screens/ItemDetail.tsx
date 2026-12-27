@@ -20,6 +20,7 @@ import { entryGallery } from '#features/catalog/ui/entryGallery';
 import { hasNutritionData } from '#domain/nutrition';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
+import { useStoreCorrection } from '#features/shoppingList/hooks/useStoreCorrection';
 import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
 import { CachedImage } from '#components/atoms/CachedImage';
 import {
@@ -36,6 +37,7 @@ import {
   priorityLabelKey,
 } from '#features/shoppingList/utils/priority';
 import { totalFromUnitPrice } from '#entities/shoppingList/domain/purchasePrice';
+import { BoughtAtLine } from '#features/shoppingList/components/BoughtAtLine';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { purchaseDay } from '#domain/dateKey';
@@ -125,11 +127,11 @@ const ShoppingListItemDetailContent: React.FC<
     listId,
   );
   const { shoppingList } = useShoppingListDetails(listId);
-  const shelfPrices = useStoreShelfPrices(
-    item?.item?.id,
-    listId,
-    shoppingList?.targetStore?.id,
-  );
+  const boughtAt = useStoreCorrection(listId);
+  const shelfPrices = useStoreShelfPrices(item?.item?.id, listId, {
+    storeId: shoppingList?.targetStore?.id,
+    as: 'listStore',
+  });
 
   const handleEdit = () => {
     toEditItem({ listId, itemId });
@@ -363,6 +365,20 @@ const ShoppingListItemDetailContent: React.FC<
               </View>
             </DetailRow>
           )}
+          {boughtAt.showsStore(item) && (
+            <View style={styles.storeRow}>
+              <BoughtAtLine
+                store={purchaseInfo.store}
+                homeId={boughtAt.homeId}
+                canChange={boughtAt.canCorrect(item)}
+                onPick={store => {
+                  void boughtAt.correct([itemId], store);
+                }}
+                testID={shoppingListTestIDs.itemDetailStore}
+                fieldTestID={shoppingListTestIDs.itemDetailStoreField}
+              />
+            </View>
+          )}
           {!!purchaseInfo.isPurchased && !!purchaseInfo.purchasedBy && (
             <DetailRow label={t('shoppingListScreens.purchasedBy')}>
               <Text role="label">
@@ -515,6 +531,11 @@ const styles = StyleSheet.create(theme => ({
   },
   detailLabel: {
     color: theme.colors.textSecondary,
+  },
+  storeRow: {
+    paddingVertical: theme.spacing.md,
+    borderBottomWidth: theme.borderWidth.hairline,
+    borderBottomColor: theme.colors.divider,
   },
   notesRow: {
     flexDirection: 'column',

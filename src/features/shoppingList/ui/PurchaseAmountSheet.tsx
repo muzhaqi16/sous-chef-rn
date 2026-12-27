@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { View } from 'react-native';
@@ -27,7 +27,9 @@ import {
   totalFromUnitPrice,
   unitPriceFromTotal,
 } from '#entities/shoppingList/domain/purchasePrice';
+import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
+import { BoughtAtLine } from '#features/shoppingList/components/BoughtAtLine';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
@@ -53,12 +55,21 @@ interface PurchaseAmountSheetProps {
   item: PurchaseAmountSheetItem | null;
   /** The code the list records a price in (`useListCurrency`); null names none. */
   currency: string | null;
+  /** Where the item is bought unless another store is picked for it. */
+  store: PurchaseStore | null;
+  /** The list's household, whose usual stores a pick lists first. */
+  homeId: string | null;
   onClose: () => void;
   /**
    * `totalPrice` is what the shopper paid for the whole quantity — the receipt
-   * line — not a per-unit price. The caller converts for the API.
+   * line — not a per-unit price. The caller converts for the API. `picked` is
+   * the store chosen for this item alone.
    */
-  onConfirm: (quantity: number, totalPrice: number | null) => void;
+  onConfirm: (
+    quantity: number,
+    totalPrice: number | null,
+    picked: PurchaseStore | null,
+  ) => void;
   loading?: boolean;
   /** A line under the price on what a typed price per unit means, if any. */
   describePrice?: (unitPrice: number) => string | null;
@@ -170,6 +181,8 @@ const AmountField: React.FC<AmountFieldProps> = ({
 const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
   item,
   currency,
+  store,
+  homeId,
   onClose,
   onConfirm,
   loading = false,
@@ -191,7 +204,9 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
     },
     mode: 'onTouched',
   });
-  useSheetUnsavedInput(formState.isDirty);
+  const [picked, setPicked] = useState<PurchaseStore | null>(null);
+  useSheetUnsavedInput(formState.isDirty || picked !== null);
+  const boughtAt = picked ?? store;
 
   // The estimate is the field's hint, never its value: confirmed unread, it
   // would record a guess as the price paid, which the API never counts. With
@@ -217,6 +232,7 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
     onConfirm(
       parseDecimalInput(values.quantity),
       parseMoneyInput(values.totalPaid) ?? null,
+      picked,
     );
   }, reportValidationErrors);
 
@@ -303,6 +319,17 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
               </Text>
             ) : null}
           </View>
+        ) : null}
+
+        {boughtAt || showPrices ? (
+          <BoughtAtLine
+            store={boughtAt}
+            homeId={homeId}
+            canChange
+            onPick={setPicked}
+            testID={shoppingListTestIDs.purchaseStore}
+            fieldTestID={shoppingListTestIDs.purchaseStoreField}
+          />
         ) : null}
       </View>
     </>

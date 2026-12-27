@@ -3,7 +3,10 @@ import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice';
-import type { PurchaseAmounts } from '#entities/shoppingList/domain/purchase';
+import type {
+  PurchaseAmounts,
+  PurchaseStore,
+} from '#entities/shoppingList/domain/purchase';
 import { unitLabel } from '#utils/formatQuantity';
 import { useListedLine } from '#entities/shoppingList/shoppingListData';
 
@@ -33,7 +36,11 @@ export interface UsePurchaseAmountModalResult {
   openForItem: (itemId: string) => void;
   close: () => void;
   /** Takes the TOTAL paid, not the per-unit price. */
-  confirm: (quantity: number, totalPrice: number | null) => Promise<void>;
+  confirm: (
+    quantity: number,
+    totalPrice: number | null,
+    picked: PurchaseStore | null,
+  ) => Promise<void>;
 }
 
 /**
@@ -97,7 +104,11 @@ export function usePurchaseAmountModal(
     setSelectedItemId(null);
   };
 
-  const confirm = async (quantity: number, totalPrice: number | null) => {
+  const confirm = async (
+    quantity: number,
+    totalPrice: number | null,
+    picked: PurchaseStore | null,
+  ) => {
     if (!selectedItem) return;
 
     setIsLoading(true);
@@ -105,6 +116,7 @@ export function usePurchaseAmountModal(
       purchasedQuantity: quantity,
       // The sheet collects what the receipt says; the API stores per unit.
       purchasedPrice: unitPriceFromTotal(totalPrice, quantity),
+      picked,
     });
     setIsLoading(false);
 

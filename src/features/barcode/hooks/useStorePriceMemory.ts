@@ -19,7 +19,7 @@ import {
   UseStorePriceMemory_ItemFragmentDoc,
   type HouseholdUsualUnitPriceQueryVariables,
 } from './useStorePriceMemory.generated';
-import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
+import { useShoppedStore } from '#features/shoppingList/hooks/useShoppedStore';
 import { unitLabel } from '#utils/formatQuantity';
 import {
   type UnitIndex,
@@ -97,7 +97,7 @@ export function useStorePriceMemory(
     from: shown ? { __typename: 'Item', id: itemId } : null,
     variables: { homeId: shown?.homeId ?? '' },
   });
-  const { shoppingList: shopped } = useShoppingListDetails(shown?.listId);
+  const { store } = useShoppedStore(shown?.listId);
   const summary = paid.complete ? paid.data.householdPriceSummary : undefined;
   // A list line counting in a unit of its own: the usual per one of that.
   const ownUnit =
@@ -146,7 +146,6 @@ export function useStorePriceMemory(
   }
 
   const comparison = paid.complete ? paid.data.priceComparison : undefined;
-  const store = shopped ? shopped.targetStore : undefined;
   const rows = (comparison?.rows ?? []).filter(
     row =>
       row.hasMinimumSample &&

@@ -306,6 +306,7 @@
     "cheapest": "Më i liri",
     "sale": "Në ofertë",
     "listStore": "Dyqani i kësaj liste",
+    "shoppedStore": "Po blen këtu",
     "was": "më parë {{price}}",
     "usually": "Zakonisht {{price}}",
     "usuallyOver_one": "Zakonisht {{price}} gjatë {{count}} dite",

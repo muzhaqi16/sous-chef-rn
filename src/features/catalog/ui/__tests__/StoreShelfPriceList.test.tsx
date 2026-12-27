@@ -26,7 +26,7 @@ const row = (
   lastSeen: null,
   aisle: null,
   isCheapest: false,
-  isListStore: false,
+  tag: null,
   ...overrides,
 });
 
@@ -101,7 +101,8 @@ describe('StoreShelfPriceList', () => {
       rows: [
         row('s1', { isCheapest: true }),
         row('s2', { wasPrice: 'was $2.99' }),
-        row('s3', { isListStore: true }),
+        row('s3', { tag: 'listStore' }),
+        row('s4', { tag: 'shoppedStore' }),
       ],
     });
     const badgesOf = (storeId: string) => {
@@ -112,12 +113,17 @@ describe('StoreShelfPriceList', () => {
         t('storeShelfPrices.cheapest'),
         t('storeShelfPrices.sale'),
         t('storeShelfPrices.listStore'),
+        t('storeShelfPrices.shoppedStore'),
       ].filter(badge => shown.queryByText(badge));
     };
 
     expect(badgesOf('s1')).toEqual([t('storeShelfPrices.cheapest')]);
     expect(badgesOf('s2')).toEqual([t('storeShelfPrices.sale')]);
     expect(badgesOf('s3')).toEqual([t('storeShelfPrices.listStore')]);
+    fireEvent.press(
+      screen.getByText(t('storeShelfPrices.showMore', { count: 1 })),
+    );
+    expect(badgesOf('s4')).toEqual([t('storeShelfPrices.shoppedStore')]);
     expect(screen.getByText('was $2.99')).toBeTruthy();
   });
 

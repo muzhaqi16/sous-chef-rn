@@ -7,6 +7,7 @@ import {
   useHeldUnitResolver,
   useResolveUnit,
 } from '#features/catalog/hooks/useResolveUnit';
+import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import {
   shownUnitPrice,
@@ -121,7 +122,11 @@ export function useMoveToPantryForm({
     },
     mode: 'onTouched',
   });
-  useSheetUnsavedInput(isDirty);
+  const boughtAt = shoppingListItem.purchaseInfo.store;
+  const [pickedStore, setPickedStore] = useState<PurchaseStore | null>(null);
+  const correctedStore =
+    pickedStore && pickedStore.id !== boughtAt?.id ? pickedStore : null;
+  useSheetUnsavedInput(isDirty || correctedStore !== null);
 
   // `useWatch` rather than `watch`: the latter returns a function the React
   // Compiler cannot memoize safely, which is a lint error here.
@@ -266,7 +271,9 @@ export function useMoveToPantryForm({
       return;
     }
     setIsMoving(true);
-    const moved = await onConfirm(built.input);
+    const moved = await onConfirm(
+      correctedStore ? { ...built.input, correctedStore } : built.input,
+    );
     setIsMoving(false);
     if (moved) onClose();
   };
@@ -285,6 +292,9 @@ export function useMoveToPantryForm({
       parseMoneyInput(actualPriceInput),
       parseFractionalInput(quantityInput),
     ),
+    /** Where the line was bought, or the store picked over it. */
+    boughtAt: correctedStore ?? boughtAt,
+    pickStore: setPickedStore,
     isMoving,
     submit: () => {
       void resolveTypedUnits().then(() =>

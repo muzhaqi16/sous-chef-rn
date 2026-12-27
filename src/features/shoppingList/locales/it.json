@@ -182,6 +182,9 @@
     "priorityHigh": "Alta",
     "store": "Negozio preferito",
     "storePlaceholder": "es., Costco",
+    "boughtAt": "Acquistato da {{store}}",
+    "addBoughtAt": "Aggiungi dove l'hai comprato",
+    "storeNotCorrected": "Il negozio non è stato salvato. Un articolo di uno scontrino o già in dispensa mantiene il suo.",
     "packageSizeCleared": "Questo articolo era già nella lista con un'altra dimensione della confezione, quindi la riga non ne registra più una.",
     "aisles": {
       "all": "Tutte le corsie",
@@ -218,6 +221,7 @@
       "estimate": "≈ {{price}} ancora da comprare",
       "estimatePartial_one": "≈ {{price}} per {{priced}} di {{count}} articolo da comprare",
       "estimatePartial_other": "≈ {{price}} per {{priced}} di {{count}} articoli da comprare",
+      "pricesOf": "prezzi di {{store}}",
       "cart": "Nel carrello",
       "allDone": "È tutto nel carrello",
       "allDoneHint": "Tocca {{done}} quando hai pagato.",
@@ -249,7 +253,8 @@
     "lastSeen": "Visto l'ultima volta il {{date}}",
     "atListStore": "{{price}} al negozio della tua lista",
     "cheaperBy": "{{amount}} in meno",
-    "dearerBy": "{{amount}} in più"
+    "dearerBy": "{{amount}} in più",
+    "shopHere": "Fai la spesa qui"
   },
   "purchaseHistory": {
     "quantityLabel": "Quantità:",
@@ -415,6 +420,9 @@
     "noItemsMoved": "Nessun articolo è stato spostato in dispensa",
     "noPantryTitle": "Nessuna dispensa disponibile",
     "noPantryBody": "Crea prima una dispensa nella tua casa.",
+    "fromStore": "{{items}} da {{store}}",
+    "fromNoStore": "{{items}} senza negozio",
+    "changeStoreOfAll": "Cambia il negozio di tutti questi",
     "queued": "In coda: gli articoli verranno spostati in dispensa quando tornerai online",
     "alreadyThereSuffix_one": " ({{count}} era già presente)",
     "alreadyThereSuffix_other": " ({{count}} erano già presenti)",

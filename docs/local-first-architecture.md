@@ -340,9 +340,11 @@ or `_`), with `skipQueueLink`, so the queue never holds them. A list holding an
 amount is put in its own currency, with its budget, before its lines go: the API
 makes it in the account's and refuses an amount in another. The phone records
 that currency with the list's first price or budget (`priceListIn`). The list's
-store and price tracking go before its lines too, as a purchase is recorded at
-the list's store. Its schedule, template, completion or archiving goes once
-every table is sent, at the version the account reads for it.
+store and price tracking go before its lines too, as a purchase that names no
+store is recorded at the list's. A line sends the store it was bought at, and
+one the account does not have is recorded as none. Its schedule, template,
+completion or archiving goes once every table is sent, at the version the
+account reads for it.
 
 A line moved to the pantry goes as bought and already there. Lists go before the
 pantry, so that the stock a line became can name it (`shoppingListItemId`): the

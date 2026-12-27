@@ -21,7 +21,9 @@ import { useMoveToPantryItem } from '#features/shoppingList/components/moveToPan
 import { PantrySelector } from './PantrySelector';
 import { StorageStateControl } from './StorageStateControl';
 import { localizeNumericHint } from '#utils/formatters/number';
+import { BoughtAtLine } from '#features/shoppingList/components/BoughtAtLine';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
+import type { StoreCorrecting } from '#features/shoppingList/hooks/useStoreCorrection';
 import { Sheet } from '#components/templates/Sheet';
 import { Controller } from 'react-hook-form';
 import type { MoveTarget } from '#features/shoppingList/utils/moveTargets';
@@ -45,6 +47,11 @@ interface MoveToPantryModalProps {
   confirmDisabled?: boolean;
   /** False leaves out the amount paid, and the move records no price. */
   askPrice?: boolean;
+  /** Who may correct where the line was bought, and whether that shows. */
+  storeCorrection: Pick<
+    StoreCorrecting,
+    'homeId' | 'canCorrect' | 'showsStore'
+  >;
 }
 
 type MoveToPantryFormProps = Omit<
@@ -62,6 +69,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
   onConfirm,
   confirmDisabled = false,
   askPrice = true,
+  storeCorrection,
 }) => {
   const { t } = useTranslation('shoppingList');
   const expiryPlaceholder = useExpiryPlaceholder();
@@ -175,6 +183,17 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
             )}
           />
         </View>
+
+        {storeCorrection.showsStore(shoppingListItem) ? (
+          <BoughtAtLine
+            store={form.boughtAt}
+            homeId={storeCorrection.homeId}
+            canChange={storeCorrection.canCorrect(shoppingListItem)}
+            onPick={form.pickStore}
+            testID={shoppingListTestIDs.moveToPantryStore}
+            fieldTestID={shoppingListTestIDs.moveToPantryStoreField}
+          />
+        ) : null}
 
         {/* Package size (Optional) */}
         <View>

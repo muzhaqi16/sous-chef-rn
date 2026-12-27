@@ -88,23 +88,34 @@ describe('StoreModeHeader', () => {
     ).toBeNull();
   });
 
-  it('says what the rest costs, and how much of it is priced', () => {
+  it('says what the rest costs, how much of it is priced and at whose prices', () => {
     const { rerender } = renderHeader({
-      estimate: { price: '$12.00', priced: 3, lines: 3 },
+      estimate: { price: '$12.00', priced: 3, lines: 3, pricedAt: null },
     });
     expect(screen.getByText('≈ $12.00 to go')).toBeTruthy();
 
     rerender(
       <StoreModeHeader
-        {...props({ estimate: { price: '$8.00', priced: 2, lines: 3 } })}
+        {...props({
+          estimate: { price: '$8.00', priced: 2, lines: 3, pricedAt: null },
+        })}
       />,
     );
     expect(screen.getByText('≈ $8.00 for 2 of the 3 items to go')).toBeTruthy();
+
+    rerender(
+      <StoreModeHeader
+        {...props({
+          estimate: { price: '$12.00', priced: 3, lines: 3, pricedAt: 'ALDI' },
+        })}
+      />,
+    );
+    expect(screen.getByText('≈ $12.00 to go · ALDI prices')).toBeTruthy();
   });
 
   it('reads no cost with prices turned off', () => {
     renderHeader(
-      { estimate: { price: '$12.00', priced: 3, lines: 3 } },
+      { estimate: { price: '$12.00', priced: 3, lines: 3, pricedAt: null } },
       { pricesOn: false },
     );
 

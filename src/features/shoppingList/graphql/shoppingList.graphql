@@ -746,6 +746,41 @@ mutation BulkRemoveItemsFromShoppingList(
   }
 }
 
+mutation CorrectPurchasedItemsStore($input: CorrectPurchasedItemsStoreInput!) {
+  correctPurchasedItemsStore(input: $input) {
+    __typename
+    ... on CorrectPurchasedItemsStorePayload {
+      converged
+      # One per line, in input order. It states no line, so the write lands the
+      # store on those that took it.
+      results {
+        shoppingListItemId
+        didSucceed
+        failure {
+          code
+          disposition
+          message
+          errorId
+        }
+      }
+      shoppingList {
+        id
+        ...ShoppingListReaders
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
 mutation ShareShoppingList($input: ShareShoppingListInput!) {
   shareShoppingList(input: $input) {
     __typename

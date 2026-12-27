@@ -1,0 +1,90 @@
+import { useEffect } from 'react';
+import { create } from 'zustand';
+import { createJSONStorage } from 'zustand/middleware';
+import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
+import {
+  tripEndsAt,
+  type ShoppingTrip,
+} from '#features/shoppingList/domain/purchaseStore';
+import { zustandStorage } from '#store/deviceStorage';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
+import { registerSessionScopedStore } from '#store/sessionScopedStores';
+
+interface TripsState {
+  /** The trip on each list being shopped, by the list's id. */
+  trips: Readonly<Record<string, ShoppingTrip>>;
+}
+
+const useTripsStore = create<TripsState>()(
+  persistStore((): TripsState => ({ trips: {} }), {
+    name: 'sous-chef-shopping-trips',
+    storage: createJSONStorage(() => zustandStorage),
+    skipHydration: true,
+    version: 1,
+  }),
+);
+
+hydrateWhenStarted(useTripsStore);
+
+registerSessionScopedStore('shoppingTrips', () =>
+  useTripsStore.setState({ trips: {} }),
+);
+
+const isOn = ({ lastActiveAt }: ShoppingTrip): boolean =>
+  Date.now() < tripEndsAt(lastActiveAt);
+
+const storeIn = (
+  { trips }: TripsState,
+  listId: string | null,
+): PurchaseStore | null => {
+  const trip = listId === null ? undefined : trips[listId];
+  return trip && isOn(trip) ? trip.store : null;
+};
+
+const tripsOn = ({ trips }: TripsState): TripsState['trips'] =>
+  Object.fromEntries(Object.entries(trips).filter(([, trip]) => isOn(trip)));
+
+/** Puts the shopper's trip on a list at `store`, on this device alone. */
+export function startTrip(listId: string, { id, name }: PurchaseStore): void {
+  useTripsStore.setState(state => ({
+    trips: {
+      ...tripsOn(state),
+      [listId]: { store: { id, name }, lastActiveAt: Date.now() },
+    },
+  }));
+}
+
+/** An item was ticked on the list: the trip on it, if any, lasts from now. */
+export function continueTrip(listId: string): void {
+  const store = tripStoreNow(listId);
+  if (store) startTrip(listId, store);
+}
+
+/** The store of the trip on a list as it is now; null with none on. */
+export const tripStoreNow = (listId: string): PurchaseStore | null =>
+  storeIn(useTripsStore.getState(), listId);
+
+/**
+ * Loads the trips the device kept. A caller of `startTrip` or `tripStoreNow`
+ * uses it as it mounts: the module loads at its first use, a press can't wait
+ * for it, and a trip started before it loads is lost under the kept ones.
+ */
+export function useTripsLoaded(): void {
+  useTripsStore(() => null);
+}
+
+/** The store of the trip on a list, live; null with none on. */
+export function useTripOn(listId: string | null): PurchaseStore | null {
+  const lastActiveAt = useTripsStore(({ trips }) =>
+    listId === null ? undefined : trips[listId]?.lastActiveAt,
+  );
+  useEffect(() => {
+    if (lastActiveAt === undefined) return undefined;
+    const end = setTimeout(
+      () => useTripsStore.setState(state => ({ trips: tripsOn(state) })),
+      Math.max(0, tripEndsAt(lastActiveAt) - Date.now()),
+    );
+    return () => clearTimeout(end);
+  }, [lastActiveAt]);
+  return useTripsStore(state => storeIn(state, listId));
+}

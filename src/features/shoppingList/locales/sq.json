@@ -182,6 +182,9 @@
     "priorityHigh": "E lartë",
     "store": "Dyqani i preferuar",
     "storePlaceholder": "p.sh., Costco",
+    "boughtAt": "Blerë te {{store}}",
+    "addBoughtAt": "Shto ku e bleve",
+    "storeNotCorrected": "Dyqani nuk u ruajt. Një artikull nga një faturë ose që është tashmë te qilari e ruan të vetin.",
     "packageSizeCleared": "Ky artikull ishte tashmë në listë me një madhësi tjetër paketimi, prandaj rreshti nuk ruan më asnjë.",
     "aisles": {
       "all": "Të gjithë korridoret",
@@ -218,6 +221,7 @@
       "estimate": "≈ {{price}} për të blerë",
       "estimatePartial_one": "≈ {{price}} për {{priced}} nga {{count}} artikull për të blerë",
       "estimatePartial_other": "≈ {{price}} për {{priced}} nga {{count}} artikuj për të blerë",
+      "pricesOf": "çmimet e {{store}}",
       "cart": "Në shportë",
       "allDone": "Gjithçka është në shportë",
       "allDoneHint": "Prekni {{done}} pasi të keni paguar.",
@@ -249,7 +253,8 @@
     "lastSeen": "Parë së fundi më {{date}}",
     "atListStore": "{{price}} në dyqanin e listës sate",
     "cheaperBy": "{{amount}} më lirë",
-    "dearerBy": "{{amount}} më shtrenjtë"
+    "dearerBy": "{{amount}} më shtrenjtë",
+    "shopHere": "Bli këtu"
   },
   "purchaseHistory": {
     "quantityLabel": "Sasia:",
@@ -415,6 +420,9 @@
     "noItemsMoved": "Asnjë artikull nuk u zhvendos te qilari",
     "noPantryTitle": "Asnjë qilar i disponueshëm",
     "noPantryBody": "Krijo më parë një qilar në shtëpinë tënde.",
+    "fromStore": "{{items}} nga {{store}}",
+    "fromNoStore": "{{items}} pa dyqan",
+    "changeStoreOfAll": "Ndrysho dyqanin e të gjithë këtyre",
     "queued": "Në radhë — artikujt do të zhvendosen te qilari kur të rikthehesh në linjë",
     "alreadyThereSuffix_one": " ({{count}} ishte tashmë atje)",
     "alreadyThereSuffix_other": " ({{count}} ishin tashmë atje)",

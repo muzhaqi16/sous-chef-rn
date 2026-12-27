@@ -7,7 +7,9 @@ import {
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { theReference } from '#/test-utils/builders/reference';
 import { PriceBasis, UnitType } from '#graphql/generated/schemaTypes';
+import { startTrip } from '#features/shoppingList/store/tripStore';
 import { translateIn } from '#i18n';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
 import {
@@ -142,6 +144,10 @@ const atTheShelf = async (
   return rendered;
 };
 
+beforeEach(() => {
+  resetSessionScopedStores();
+});
+
 describe('what the household paid, at the shelf', () => {
   it('shows nothing for a product never bought, with thin data here', async () => {
     const server = remembering({ rows: [atStore('store-1', 12, false)] });
@@ -231,6 +237,17 @@ describe('what the household paid, at the shelf', () => {
             price: t('labels.pricePer.kg', { price: usd(typical) }),
             chainName,
           },
+    );
+  });
+
+  it('shows the typical price where the trip is, not at the store the list is kept for', async () => {
+    startTrip('list-1', { id: 'store-2', name: 'ALDI Banksville' });
+    const { result } = await atTheShelf(
+      remembering({ rows: [atStore('store-1', 9.5), atStore('store-2', 6)] }),
+    );
+
+    expect(result.current.typical?.price).toBe(
+      t('labels.pricePer.kg', { price: usd(6) }),
     );
   });
 

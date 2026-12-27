@@ -24,6 +24,11 @@ import { useAddShoppingItem } from '#features/shoppingList/hooks/mutations/useAd
 import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { useStore } from '#store';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aUsualStore, type UsualStoreSeed } from '#/test-utils/builders/store';
+import { clockAt } from '#/test-utils/clockAt';
+import { startTrip } from '#features/shoppingList/store/tripStore';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { isRecord } from '#utils/isRecord';
 import { useListCostToGo } from '#features/shoppingList/hooks/useListCostToGo';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
@@ -160,6 +165,157 @@ describe('a tick', () => {
       expect.anything(),
       t('errors.field.itemName'),
     );
+  });
+});
+
+describe('the store a line is bought at', () => {
+  const ALDI = { id: 's-aldi', name: 'ALDI' };
+  const GIANT_EAGLE = { id: 's-ge', name: 'Giant Eagle' };
+  const HOME = { id: 'home-1', name: 'Family' };
+  const LAST_WEEK = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const amounts = { purchasedQuantity: 1, purchasedPrice: null };
+
+  interface Shop {
+    pricesOn?: boolean;
+    /** The store the list is kept for; unstated, none. */
+    keptFor?: typeof ALDI;
+    /** The usual store the household was last at. */
+    lastAt?: UsualStoreSeed;
+  }
+
+  /** A household's list of milk and bread, as its shopper's device holds it. */
+  const shop = ({ pricesOn = false, keptFor, lastAt }: Shop = {}) => [
+    anAccount({ id: 'user-1', pricesOn }),
+    aHome(HOME),
+    ...(lastAt
+      ? [aUsualStore({ lastUsedAt: LAST_WEEK.toISOString(), ...lastAt })]
+      : []),
+    aShoppingList({
+      id: 'list-1',
+      home: HOME,
+      store: keptFor,
+      lines: [
+        aListLine({ id: 'line-1', name: 'Milk', version: 3 }),
+        aListLine({ id: 'line-2', name: 'Bread', version: 1 }),
+      ],
+    }),
+  ];
+
+  const storesSent = (server: EdgeServer) =>
+    server
+      .requestsFor(UpdateShoppingListItemDocument)
+      .map(({ input }) =>
+        isRecord(input) && isRecord(input.purchaseTracking)
+          ? input.purchaseTracking.storeId
+          : 'no purchase',
+      );
+
+  beforeEach(() => {
+    resetSessionScopedStores();
+  });
+
+  it.each<[string, Shop, typeof ALDI | null]>([
+    ["the list's store", { keptFor: ALDI }, ALDI],
+    ['none where none is known', {}, null],
+    [
+      'the usual store used last, with prices on',
+      { pricesOn: true, lastAt: { store: GIANT_EAGLE } },
+      GIANT_EAGLE,
+    ],
+    ['none, with prices off', { lastAt: { store: GIANT_EAGLE } }, null],
+    [
+      'none where only a whole chain is known',
+      { pricesOn: true, lastAt: { chain: { id: 'c-aldi', name: 'ALDI' } } },
+      null,
+    ],
+  ])('is %s', async (_, seeded, store) => {
+    const server = queuing();
+    const list = onList(server, shop(seeded));
+
+    await act(() => list.current.write.toggleBought('line-1'));
+
+    expect(storesSent(server)).toEqual([store?.id]);
+    expect(list.current.bought[0]?.purchaseInfo).toMatchObject({
+      store: store && { name: store.name },
+      purchasedBy: { id: 'user-1' },
+    });
+    // Assumed for the tick, never saved as the list's.
+    expect(heldList('list-1')?.targetStore?.id).toBe(seeded.keptFor?.id);
+  });
+
+  it("is the trip's over the list's, on that list, until 3 hours after its last tick", async () => {
+    const HOUR = 60 * 60 * 1000;
+    const start = Date.now();
+    clockAt(new Date(start));
+    const server = queuing();
+    const list = onList(server, shop({ keptFor: ALDI }));
+    const tickAndBack = async (at: number) => {
+      jest.setSystemTime(start + at);
+      await act(() => list.current.write.toggleBought('line-1'));
+      await act(() => list.current.write.toggleBought('line-1'));
+    };
+
+    startTrip('list-2', { id: 's-kroger', name: 'Kroger' });
+    startTrip('list-1', GIANT_EAGLE);
+    await tickAndBack(2 * HOUR);
+    await tickAndBack(4.9 * HOUR);
+    await tickAndBack(8 * HOUR);
+    jest.useRealTimers();
+
+    // An un-tick states none: the flag alone.
+    expect(storesSent(server)).toEqual([
+      GIANT_EAGLE.id,
+      undefined,
+      GIANT_EAGLE.id,
+      undefined,
+      ALDI.id,
+      undefined,
+    ]);
+    expect(list.current.bought).toEqual([]);
+  });
+
+  it('stays the one it was bought at when the list is kept for another before the tick is sent', async () => {
+    const server = queuing();
+    const { result } = renderHookOnDevice(() => usePurchaseListLine(), {
+      seed: shop({ keptFor: ALDI }),
+      link: server.link,
+      realLinks: true,
+    });
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+    await act(() => result.current.toggleBought('line-1'));
+
+    act(() => {
+      seedDevice(
+        aShoppingList({
+          id: 'list-1',
+          home: HOME,
+          version: 9,
+          store: { id: 's-kroger', name: 'Kroger' },
+        }),
+      );
+      useStore.setState({ isOnline: true, apiReachable: true });
+      void queueManager.processQueue();
+    });
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(storesSent(server)).toEqual([ALDI.id]);
+  });
+
+  it("is the one picked for it alone, the next line's the trip's", async () => {
+    const server = queuing();
+    const list = onList(server, shop({ keptFor: ALDI }));
+
+    await act(() =>
+      list.current.write.recordPurchase('line-1', {
+        ...amounts,
+        picked: GIANT_EAGLE,
+      }),
+    );
+    await act(() => list.current.write.toggleBought('line-2'));
+
+    expect(storesSent(server)).toEqual([GIANT_EAGLE.id, ALDI.id]);
   });
 });
 
