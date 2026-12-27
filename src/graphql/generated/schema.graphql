@@ -2101,6 +2101,60 @@ the variant can be discriminated.
 """
 union CorrectPantryItemPackageSizeResult = AlreadyApplied | ConflictError | CorrectPantryItemPackageSizePayload | ForbiddenError | NotFoundError | ValidationError
 
+"""One line's outcome in correctPurchasedItemsStore."""
+type CorrectPurchasedItemStoreOutcome implements BatchElementOutcome {
+  """
+  Whether the line's purchase names the store now, one that already did included
+  """
+  didSucceed: Boolean!
+  """
+  Why the line's purchase kept its store; set exactly when didSucceed is false
+  """
+  failure: BatchElementFailure
+  """The bought line's id, as sent"""
+  shoppingListItemId: ID!
+}
+
+"""Bought lines of one list, and the store they were bought at."""
+input CorrectPurchasedItemsStoreInput {
+  """
+  The bought lines whose purchase was made at the store, 1 to 200, each reporting its own result
+  """
+  ids: [ID!]!
+  """
+  The list the lines are on; the caller needs the right to edit its items, or to mark them purchased for the lines they ticked
+  """
+  shoppingListId: ID!
+  """The store they were bought at"""
+  storeId: ID!
+}
+
+"""What the correctPurchasedItemsStore mutation returns when it succeeds"""
+type CorrectPurchasedItemsStorePayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """One result per line, in input order"""
+  results: [CorrectPurchasedItemStoreOutcome!]!
+  """The list the lines are on"""
+  shoppingList: ShoppingList!
+  """
+  summary.succeeded = lines whose purchase names the store now; summary.failed = lines that kept theirs.
+  """
+  summary: BulkSummary!
+}
+
+"""
+Result of CorrectPurchasedItemsStore. CorrectPurchasedItemsStorePayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union CorrectPurchasedItemsStoreResult = AlreadyApplied | ConflictError | CorrectPurchasedItemsStorePayload | ForbiddenError | NotFoundError | ValidationError
+
 """An ISO 3166-1 alpha-2 country code, e.g. "AL"."""
 scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes.html")
 
@@ -6105,8 +6159,7 @@ type Home {
   """
   The household's purchases, every member's: each one recorded for this home
   (Purchase.homeId), with its buyer as `purchasedBy`. Readable by any member who
-  can view the home, guests included, whatever their pantry view. Only a
-  purchase's buyer may update or delete it.
+  can view the home, guests included, whatever their pantry view.
   """
   purchasesConnection(
     """Resume after this cursor: a previous page's endCursor"""
@@ -7235,9 +7288,10 @@ type Item {
   storeDepartment: StoreDepartment!
   """
   The item's shelf price at each store that collected one in the 90 days
-  before today: current prices first, cheapest first, compared per kilogram,
-  litre or piece when every one states it. A ranked list of at most first
-  prices: the ranking has no later page.
+  before today: current prices first, cheapest first per kilogram, litre or
+  piece, on the one most of them state. A price that states another, or none,
+  follows them: it is of a package the others do not compare with. A ranked
+  list of at most first prices: the ranking has no later page.
   """
   storePrices(
     """How many stores: 20 when omitted, at most 100"""
@@ -7871,6 +7925,10 @@ type ItemStorePrice {
   True when the store marks the price as a promotion, or it is below regularPrice
   """
   isOnPromotion: Boolean!
+  """
+  The store's own listing the price is of: which brand and size, for a food many brands sell. Null where none was kept
+  """
+  listing: StoreListing
   """The lowest price in force on any of those days"""
   lowestPrice: UnitPrice!
   """The price per kilogram, litre or piece, when the package is known"""
@@ -7880,7 +7938,7 @@ type ItemStorePrice {
   """
   packageSize: Quantity
   """
-  What a shopper pays now, per one of the unit the store sells it in: the promotion when one applies
+  What a shopper pays now for one package as the store sells it, a dozen eggs' the dozen, or for one lb of what is weighed: the promotion when one applies
   """
   price: UnitPrice!
   """The shelf price before any promotion, per the same unit"""
@@ -10216,6 +10274,20 @@ type Mutation {
     """The batch, its true package content and why"""
     input: CorrectPantryItemPackageSizeInput!
   ): CorrectPantryItemPackageSizeResult!
+  """
+  State the store bought lines were bought at: each line's current purchase,
+  and the price recorded with it, move to that store, while its amount, price
+  and day stay. A caller who may edit the list's items corrects any line; one
+  who may only mark them purchased, the lines they ticked themselves. A
+  purchase already at the store succeeds unchanged. A line that is not
+  purchased, one whose purchase is in the pantry, a purchase a receipt
+  recorded, and a private store the buyer does not share are refused in their
+  results.
+  """
+  correctPurchasedItemsStore(
+    """The list, its bought lines and their store"""
+    input: CorrectPurchasedItemsStoreInput!
+  ): CorrectPurchasedItemsStoreResult!
   """Create a new brand."""
   createBrand(
     """The brand to create"""
@@ -14247,6 +14319,16 @@ input PurchaseTrackingInput {
   """
   purchasedQuantity: QuantityInput
   """
+  The store it was bought at: the purchase and its price are recorded there.
+  The list's store when omitted or null, and none when the list names none.
+  Read only when the line becomes purchased: on a line already purchased, as a
+  replayed tick, it is not applied, and correctPurchasedItemsStore changes the
+  store. A store that does not exist, or is private to another household,
+  records the purchase with none, never at the list's. Refused on a line that
+  is not purchased.
+  """
+  storeId: ID
+  """
   The price paid, in the list's currency, for an amount the line's item
   converts to its unit; kept per one of the line's unit. Refused on per.unit
   when nothing converts it, and beside isPurchased false. Given to a line
@@ -15608,6 +15690,7 @@ type Recipe {
   forkedFrom: Recipe
   """
   ID of the recipe this one was forked from, or null for an original recipe.
+  When that recipe is erased, the one it was itself forked from takes its place.
   """
   forkedFromId: ID
   """
@@ -18751,8 +18834,8 @@ type ShoppingListItem {
   active member of (Purchase.homeId), and, for one naming no household, those
   on a personal list they take part in. A viewer who opened a public list by
   its share code without joining sees none. purchaseHistory counts this same
-  set. Only a purchase's buyer may update or delete it, so compare
-  `user.id` with the viewer before offering either.
+  set. A purchase's store is corrected through correctPurchasedItemsStore
+  while its line is not in the pantry.
   """
   purchasesConnection(
     """Resume after this cursor: a previous page's endCursor"""
@@ -18896,6 +18979,13 @@ type ShoppingListItemPurchaseInfo {
   starts a new purchase cycle and returns the line to that working set.
   """
   movedToPantryAt: DateTime
+  """
+  The purchase recorded for the line since it was last bought. Null while it is
+  not bought, when that purchase was deleted, or for a viewer who may not read
+  it: one recorded for a pantry's household, by a receipt or a move of a line
+  nobody had ticked, is that household's and its buyer's to read.
+  """
+  purchaseId: ID
   """When the item was purchased"""
   purchasedAt: DateTime
   """Who purchased the item"""
@@ -18904,6 +18994,11 @@ type ShoppingListItemPurchaseInfo {
   How much was bought, in the line's unit; may differ from the line's quantity
   """
   purchasedQuantity: Quantity
+  """
+  The store that purchase names. Null when purchaseId is, when it names none,
+  or once the store is deleted. correctPurchasedItemsStore changes it.
+  """
+  store: Store
   """The price paid per one of the line's unit, in the list's currency"""
   unitPrice: UnitPrice
 }
@@ -19009,7 +19104,9 @@ amount is in the list's currency.
 type ShoppingListStoreSavings {
   """When the server answered: the prices are as of then"""
   answeredAt: DateTime!
-  """Those with a total, cheapest first; then the rest"""
+  """
+  Those with a total, cheapest first; then the rest. Packs of different counts rank by what the same number of pieces costs
+  """
   candidates: [StoreSavingsCandidate!]!
 }
 
@@ -19635,6 +19732,16 @@ enum StoreLineMatch {
   SIMILAR
 }
 
+"""What a store lists for sale, as the store states it."""
+type StoreListing {
+  """Its brand as printed, when the store states one"""
+  brandName: String
+  """The listing's name"""
+  name: String!
+  """Its size as printed, such as 12 ct or 16 oz"""
+  sizeLabel: String
+}
+
 """Where a near search starts: exactly one of a US zip or a point."""
 input StoreNearInput @oneOf {
   """A point to search around"""
@@ -19750,7 +19857,9 @@ enum StoreRouteSource {
 What a store saves against the list's store, over the lines both price on the shelf.
 """
 type StoreSaving {
-  """The lines SAME or SIMILAR at both stores"""
+  """
+  The lines SAME or SIMILAR at both stores, but for one sold in packs of different counts
+  """
   coveredLines: Int!
   """Whether the difference is under 5% of targetAmount"""
   isAboutTheSame: Boolean!
@@ -19795,19 +19904,31 @@ type StoreSavingsLine {
   none nearer having one: show it as another area's price
   """
   isFromOtherArea: Boolean!
+  """
+  Another product of its kind stands in for the line's own: SIMILAR, or an ESTIMATED price of similar products
+  """
+  isSubstitute: Boolean!
   """How the line is priced at this store"""
   kind: StoreLineMatch!
   """The list line priced"""
   line: ShoppingListItem!
+  """
+  The store's own listing priced, with its brand and size: null for ESTIMATED and NONE, or where none was kept
+  """
+  listing: StoreListing
   """When the price was observed; null for NONE"""
   observedAt: DateTime
   """The net quantity one unit holds; null when the package is not known"""
   packageSize: Quantity
   """
-  The product priced: the line's own, a concept line's cheapest, or one of its kind for SIMILAR; null for NONE
+  The product priced: the line's own, a concept line's cheapest, or one of its
+  kind for SIMILAR. Null for NONE, and for an ESTIMATED price of similar
+  products, which is no one product's
   """
   product: Item
-  """What the line's quantity costs at this price; null for NONE"""
+  """
+  What the line's quantity costs at this price; null for NONE. One piece of what is sold by the pack costs the pack
+  """
   totalPrice: CurrencyAmount
 }
 
