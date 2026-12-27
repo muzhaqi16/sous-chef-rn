@@ -376,6 +376,30 @@ describe('the app killed while a write is on its way', () => {
       await lost.reached;
     };
 
+    /** Replayed from the queue, its units by symbol, with no answer. */
+    const addReplayedUnanswered = async () => {
+      theReference({ units: [{ id: 'unit-1', symbol: 'btl' }] }).land();
+      queueStore.addMutation(
+        makeQueuedMutation({
+          id: 'add',
+          ...queuedMutationFor(AddItemToShoppingListDocument),
+          variables: addedLine,
+          pendingWrite: { id: 'add-key', inputs: { rows: [] } },
+          // Its in-run retries are spent.
+          retryCount: 3,
+        }),
+      );
+      restart(
+        answering(
+          recordMock(AddItemToShoppingListDocument, {
+            error: new NetworkRequestError('Network request failed'),
+            maxUsageCount: 1,
+          }),
+        ),
+      );
+      await queueManager.processQueue();
+    };
+
     it('resends the input its key went out with', async () => {
       await addKilledMidSend();
       const add = answeringAdd();
@@ -409,8 +433,21 @@ describe('the app killed while a write is on its way', () => {
       expect(queueStore.getRefusedCount()).toBe(0);
     });
 
-    it('restates the lines its answer refuses, which go on as a write of their own', async () => {
-      await addKilledMidSend();
+    it.each([
+      {
+        what: 'restates the lines its answer refuses, which go on as a write of their own',
+        sent: addKilledMidSend,
+        wentAs: addedLine,
+        goesOn: [lineBySymbol],
+      },
+      {
+        what: 'keeps the lines its answer refuses as already restated',
+        sent: addReplayedUnanswered,
+        wentAs: lineBySymbol,
+        goesOn: [],
+      },
+    ])('$what', async ({ sent, wentAs, goesOn }) => {
+      await sent();
       const refusal = recordMock(AddItemToShoppingListDocument, {
         data: {
           addItemsToShoppingList: {
@@ -435,9 +472,9 @@ describe('the app killed while a write is on its way', () => {
 
       await queueManager.processQueue();
 
-      expect(refusal.fired).toEqual([addedLine]);
-      expect(add.fired).toEqual([lineBySymbol]);
-      expect(queueStore.getRefusedCount()).toBe(0);
+      expect(refusal.fired).toEqual([wentAs]);
+      expect(add.fired).toEqual(goesOn);
+      expect(queueStore.getRefusedCount()).toBe(1 - goesOn.length);
     });
   });
 

@@ -516,8 +516,8 @@ export class QueueManager {
 
   /**
    * What goes again of a write resent as it went out and refused, whole or in
-   * its failed rows: null where the device would send the same again, or where
-   * the refusal has a recovery of its own.
+   * its failed rows: null where the device would send the same again or can't
+   * tell, or where the refusal has a recovery of its own.
    */
   private async restatedAfter(
     resent: QueuedMutation,
@@ -531,18 +531,25 @@ export class QueueManager {
         : type !== 'unknown';
     if (recoversItself) return null;
     if (error instanceof BatchRowRefusedError) {
-      const { narrowed } = error;
+      const { narrowed, rowsAsSent } = error;
       if (!narrowed) return null;
-      const input = await this.replayVariables(narrowed);
-      if (isSameInput(input, narrowed.variables)) return null;
+      const input = await this.restatedInput(narrowed);
+      if (!input || isSameInput(input, rowsAsSent)) return null;
       // Still to send, so its rows show until it lands.
       this.reopenNarrowed(narrowed);
       return narrowed;
     }
     if (!leavesKeyUnspent(error)) return null;
     const unsent = this.withKeyUnspent(resent);
-    const input = await this.replayVariables(unsent);
-    return isSameInput(input, heldAsSent(resent)) ? null : unsent;
+    const input = await this.restatedInput(unsent);
+    return !input || isSameInput(input, heldAsSent(resent)) ? null : unsent;
+  }
+
+  /** Null where the device can't build it: the refusal then stands. */
+  private restatedInput(
+    mutation: QueuedMutation,
+  ): Promise<OperationVariables | null> {
+    return this.replayVariables(mutation).catch(() => null);
   }
 
   private reopenNarrowed(narrowed: QueuedMutation): void {
@@ -672,6 +679,7 @@ export class QueueManager {
         mutation.operationName,
         refusedRowCode,
         narrowed && narrowedTo(mutation, narrowed),
+        narrowToRefusedRows({ ...mutation, variables }, payload)?.variables,
       );
     }
     // Still to send, so its rows show until it lands.

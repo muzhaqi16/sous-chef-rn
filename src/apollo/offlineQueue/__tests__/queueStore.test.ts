@@ -1,6 +1,7 @@
 import { QueueStore } from '../queueStore';
 import type { QueueError, QueuedMutation } from '../types';
 import { QueueCapacityError, QueueStatus } from '../types';
+import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { storage } from '#store/deviceStorage';
 import {
   makeQueuedMutation,
@@ -213,6 +214,35 @@ describe('QueueStore', () => {
       store.addMutation(refused({ id: 'another' }));
 
       expect(store.getRefused()).not.toBe(list);
+    });
+
+    it('reopens under the key the server may hold it by, or a new one where that is spent', () => {
+      const wentOut = (id: string, code: string) =>
+        refused({
+          id,
+          pendingWrite: { id: `${id}-key`, inputs: {} },
+          sent: { key: `${id}-key`, variables: {} },
+          lastError: {
+            type: 'unknown',
+            code,
+            message: 'refused',
+            timestamp: 0,
+            retryable: false,
+          },
+        });
+      store.addMutation(wentOut('unspent', ErrorCode.Conflict));
+      store.addMutation(wentOut('spent', TopLevelErrorCode.OperationIdReused));
+
+      const [unspent, spent] = ['unspent', 'spent'].flatMap(id =>
+        store.reopen(id),
+      );
+
+      expect(unspent?.id).toBe('unspent-key');
+      expect(spent?.id).not.toBe('spent-key');
+      expect(store.getMutation('spent')).toMatchObject({
+        pendingWrite: { id: spent?.id },
+        sent: undefined,
+      });
     });
 
     it('reopens newest, with its followers behind it and its faults gone', () => {
@@ -447,9 +477,18 @@ describe('QueueStore', () => {
         expect(store.getMutation('delete')?.agedFrom).toBe(1_000);
       });
 
-      it('keeps a create parked for re-auth, so the delete follows it', () => {
-        store.addMutation({
-          ...makeQueuedMutation({
+      it.each<[string, Partial<QueuedMutation>]>([
+        ['parked for re-auth', { status: QueueStatus.AUTH_ERROR }],
+        [
+          'the server may have taken, its answer lost',
+          {
+            pendingWrite: { id: 'write-1', inputs: {} },
+            sent: { key: 'write-1', variables: {} },
+          },
+        ],
+      ])('keeps a create %s, so the delete follows it', (_, create) => {
+        store.addMutation(
+          makeQueuedMutation({
             id: 'create',
             ...queuedMutationFor(AddItemToShoppingListDocument),
             variables: {
@@ -459,9 +498,9 @@ describe('QueueStore', () => {
               },
             },
             createdAt: 1_000,
+            ...create,
           }),
-          status: QueueStatus.AUTH_ERROR,
-        });
+        );
 
         store.addMutation(remove('delete', 'sli-new'));
 

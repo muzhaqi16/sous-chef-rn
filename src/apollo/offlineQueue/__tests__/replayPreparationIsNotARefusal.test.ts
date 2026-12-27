@@ -4,6 +4,7 @@ import { useStore } from '#store';
 import { QueueStatus } from '../types';
 import { classifyError, ReplayNotPreparedError } from '../queueErrorPolicy';
 import { makeCache } from '#apollo/cache';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   queuedMutationFor,
@@ -116,7 +117,7 @@ describe('a replay that cannot be prepared on the device', () => {
     manager = new QueueManager();
   });
 
-  it('waits for the next drain, unsent', async () => {
+  it('waits for the next drain, unsent, unless the server refused it as it went', async () => {
     // The device's units cannot be read while the replay is prepared.
     holdRetiredUnit();
     heldReplica()?.close();
@@ -130,6 +131,27 @@ describe('a replay that cannot be prepared on the device', () => {
       error: { code: 'REPLAY_NOT_PREPARED' },
     });
     expect(mockClient.mutate).not.toHaveBeenCalled();
+
+    mockClient.mutate.mockResolvedValue({
+      data: {
+        updateShoppingListItem: {
+          __typename: 'ValidationError',
+          code: ErrorCode.ValidationFailed,
+          message: 'refused',
+        },
+      },
+    });
+    const refused = await manager['processMutation']({
+      ...entry,
+      pendingWrite: { id: 'write-1', inputs: {} },
+      sent: { key: 'write-1', variables: entry.variables },
+    });
+
+    expect(refused).toMatchObject({
+      success: false,
+      error: { type: 'unknown', retryable: false },
+    });
+    expect(mockClient.mutate).toHaveBeenCalledTimes(1);
   });
 
   it('restates a quantity edit by its unit symbol once a refusal named the unit retired', async () => {

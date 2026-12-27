@@ -1,3 +1,4 @@
+import type { OperationVariables } from '@apollo/client';
 import {
   CombinedGraphQLErrors,
   CombinedProtocolErrors,
@@ -60,7 +61,9 @@ export class ReplayRejectedError extends Error {
 const INTERNAL_FAULT_CODE: string = TopLevelErrorCode.InternalServerError;
 const OPERATION_IN_PROGRESS_CODE: string =
   TopLevelErrorCode.OperationInProgress;
-const OPERATION_ID_REUSED_CODE: string = TopLevelErrorCode.OperationIdReused;
+/** The server holds the write's key with other input, and refuses it each time. */
+export const OPERATION_ID_REUSED_CODE: string =
+  TopLevelErrorCode.OperationIdReused;
 const ALREADY_EXISTS_CODE: string = ErrorCode.AlreadyExists;
 const UPGRADE_CODE: string = TopLevelErrorCode.ClientUpgradeRequired;
 
@@ -107,16 +110,20 @@ export class BatchRowRefusedError extends Error {
   readonly rowCode: string;
   /** The rows that failed, as the write they became; null where it stays whole. */
   readonly narrowed: QueuedMutation | null;
+  /** Those rows as they went out, which may differ from what the queue holds. */
+  readonly rowsAsSent: OperationVariables | undefined;
 
   constructor(
     operationName: string,
     rowCode: string,
     narrowed: QueuedMutation | null,
+    rowsAsSent: OperationVariables | undefined,
   ) {
     super(`${operationName} has a row the server refused (${rowCode})`);
     this.name = 'BatchRowRefusedError';
     this.rowCode = rowCode;
     this.narrowed = narrowed;
+    this.rowsAsSent = rowsAsSent;
   }
 }
 
