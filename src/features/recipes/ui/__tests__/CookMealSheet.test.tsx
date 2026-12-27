@@ -603,6 +603,19 @@ describe('the cook sheet, with an account', () => {
   });
 
   it('offers a swap for what is missing, and takes it back on a second press', async () => {
+    const swap = (id: string, name: string) => ({
+      substitute: { id },
+      isScaled: true,
+      parts: [
+        {
+          quantity: { value: 200, unit: { id: unitIdOf('g') } },
+          isInPantry: true,
+          item: { id: `item-${name}`, name },
+          pantryItem: { id: `pi-${name}` },
+        },
+      ],
+      alerts: [],
+    });
     const server = matching([]).answers(RecipeSubstitutesDocument, {
       recipe: {
         id: 'recipe-1',
@@ -612,19 +625,8 @@ describe('the cook sheet, with an account', () => {
               node: {
                 id: 'rice',
                 substitutes: [
-                  {
-                    substitute: { id: 'swap-1' },
-                    isScaled: true,
-                    parts: [
-                      {
-                        quantity: { value: 200, unit: { id: unitIdOf('g') } },
-                        isInPantry: true,
-                        item: { id: 'item-quinoa', name: 'quinoa' },
-                        pantryItem: { id: 'pi-quinoa' },
-                      },
-                    ],
-                    alerts: [],
-                  },
+                  swap('swap-1', 'quinoa'),
+                  swap('swap-used-up', 'farro'),
                 ],
               },
             },
@@ -632,8 +634,15 @@ describe('the cook sheet, with an account', () => {
         },
       },
     });
-    await openSheet([RICE], [stack('quinoa', 500, 'g')], { who: ME, server });
+    await openSheet(
+      [RICE],
+      [stack('quinoa', 500, 'g'), stack('farro', 0, 'g')],
+      { who: ME, server },
+    );
     await server.answered(RecipeSubstitutesDocument);
+    expect(
+      screen.queryByTestId(recipesTestIDs.cookSubstitute('swap-used-up')),
+    ).toBeNull();
     const missing = t('cookSheet.notInPantry', { amount: '300 g' });
     expect(row('rice').getByText(missing)).toBeVisible();
 

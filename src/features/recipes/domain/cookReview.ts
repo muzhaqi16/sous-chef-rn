@@ -447,11 +447,13 @@ export function withChange(
   if (change.stackId === null) {
     return { ...change, isIncluded: false, substituteId: null };
   }
-  // A quarter of the jar left behind says nothing about the bag picked.
-  const { amount } = choice;
+  // A quarter of the jar left behind says nothing about the bag picked; whether
+  // to remember what is picked is the line's.
+  const { amount, isRemembered: remembers } = choice;
   const carries = amount && amount.unitId === needed?.unitId;
   return {
     ...(carries && { amount }),
+    ...(remembers !== undefined && { isRemembered: remembers }),
     ...change,
     isIncluded: true,
     substituteId: null,
@@ -553,15 +555,18 @@ export const givingWayTo = (
   );
 
 /**
- * The ingredients whose remembered food the person says the pantry has none
- * of: the cook drops it, unless another line of theirs is remembered anew.
+ * The ingredients whose remembered food the pantry is said to have none of:
+ * dropping it drops it for every line of that food, so one still taking it, or
+ * remembered anew, keeps it.
  */
 export function droppedChoices(lines: readonly CookLine[]): string[] {
-  const remembered = new Set(
-    lines.filter(({ reach }) => reach === 'household').map(choiceKey),
+  const kept = new Set(
+    lines
+      .filter(({ reach, option }) => reach === 'household' || option?.isChosen)
+      .map(choiceKey),
   );
   return lines.flatMap(line =>
-    line.isNone && isRemembered(line) && !remembered.has(choiceKey(line))
+    line.isNone && isRemembered(line) && !kept.has(choiceKey(line))
       ? [line.ingredient.id]
       : [],
   );

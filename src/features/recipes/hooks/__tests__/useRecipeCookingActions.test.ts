@@ -111,6 +111,8 @@ interface MatchSeed {
   unit?: string;
   /** The line's food; its own unless stated. */
   food?: string;
+  /** Its stacks are of the food remembered for it at an earlier cook. */
+  isChosen?: boolean;
 }
 
 /** The server's match for a line: two of it, from the stack named. */
@@ -122,6 +124,7 @@ const aMatch = ({
   amount = 2,
   unit = LINE_UNIT,
   food = `food-${line}`,
+  isChosen = false,
   stacks = [
     ...(stack === null
       ? []
@@ -140,7 +143,7 @@ const aMatch = ({
       pantryItem: { id },
       heldQuantity:
         held === null ? null : { value: held, unitId: `unit-${unit}` },
-      isChosen: false,
+      isChosen,
     })),
   },
 });
@@ -784,6 +787,12 @@ describe('a cook of the lines shown', () => {
 
     change(cooking, 'ing-drizzle', { isRemembered: true });
     expect(reaches()).toEqual(['cook', 'household']);
+
+    // Another item picked for a line leaves it for this cook alone.
+    change(cooking, 'ing-fry', { stackId: 'pi-evoo' });
+    change(cooking, 'ing-fry', { stackId: 'pi-canola' });
+    change(cooking, 'ing-fry', { amount: { quantity: 1, unitId: 'unit-pc' } });
+    expect(reaches()).toEqual(['cook', 'household']);
     await cook(cooking);
 
     expect(drawsSent(server)).toEqual([
@@ -799,6 +808,31 @@ describe('a cook of the lines shown', () => {
       ],
     ]);
   });
+
+  // The API drops a remembered food for every line of its ingredient at once.
+  it.each([
+    { none: ['ing-fry'], dropped: undefined },
+    { none: ['ing-fry', 'ing-drizzle'], dropped: ['ing-fry', 'ing-drizzle'] },
+  ])(
+    'forgets the food remembered for two lines once neither takes it: none for $none',
+    async ({ none, dropped }) => {
+      const oil = { food: 'food-oil', stack: 'pi-evoo', isChosen: true };
+      const server = taking(
+        matching({ line: 'ing-fry', ...oil }, { line: 'ing-drizzle', ...oil }),
+      );
+      const cooking = await cookingOn(server, [
+        theRecipe(aLine('ing-fry'), aLine('ing-drizzle')),
+        thePantry(aStack('pi-evoo')),
+      ]);
+
+      for (const line of none) change(cooking, line, { stackId: null });
+      await cook(cooking);
+
+      expect(
+        cooksSent(server).map(sent => sent.droppedChoiceIngredientIds),
+      ).toEqual([dropped]);
+    },
+  );
 
   it('is edited only while what the person set differs from what the pantry proposed', async () => {
     const cooking = await cookingOn(
