@@ -55,11 +55,11 @@ export function useRecipeCookingActions({
   onMealChanged,
 }: UseRecipeCookingActionsOptions) {
   const { t } = useTranslation('recipes');
-  const { cookLines, reportsLines, ...matching } = useRecipeIngredientMatching(
-    recipeId,
-    servings,
-    { plannedMeal, onMealChanged },
-  );
+  const { cookLines, reportsLines, holdLines, releaseLines, ...matching } =
+    useRecipeIngredientMatching(recipeId, servings, {
+      plannedMeal,
+      onMealChanged,
+    });
   const pantryId = useSelectedPantryId();
 
   const markCooked = useLocalWrite(markRecipeAsCookedWrite, {
@@ -210,6 +210,7 @@ export function useRecipeCookingActions({
   ): Promise<CookConfirmOutcome> => {
     if (cooking.current) return 'retry';
     cooking.current = true;
+    holdLines();
     let outcome: CookConfirmOutcome = 'retry';
     try {
       outcome = await cook();
@@ -218,6 +219,8 @@ export function useRecipeCookingActions({
       toastService.error(t('recipes.markCookedFailed'));
     }
     cooking.current = false;
+    // A cook that is done closes the sheet, its lines still as confirmed.
+    if (outcome === 'retry') releaseLines();
     return outcome;
   };
 

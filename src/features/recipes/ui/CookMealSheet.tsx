@@ -99,6 +99,7 @@ const CookMealForm: React.FC<
     holdQuestions,
     reread,
     isEdited,
+    isOutdated,
     cook,
     recordOnly,
   } = useRecipeCookingActions({
@@ -188,6 +189,16 @@ const CookMealForm: React.FC<
           {unavailable}
         </Text>
       ) : null}
+      {isOutdated ? (
+        <View>
+          <Text role="caption" tone="warning">
+            {t('cookSheet.outdated')}
+          </Text>
+          <View style={styles.linkRow}>
+            <TextLink label={t('labels.tryAgain')} onPress={reread} />
+          </View>
+        </View>
+      ) : null}
       {status === 'loading' && lines.length === 0 ? (
         <Loading layout="inline" size="small" />
       ) : null}
@@ -208,7 +219,7 @@ const CookMealForm: React.FC<
             />
           ))}
           {hidden > 0 ? (
-            <View style={styles.moreRow}>
+            <View style={styles.linkRow}>
               <TextLink
                 label={t('cookSheet.showMore', { count: hidden })}
                 onPress={() => setShowsAll(true)}
@@ -308,7 +319,7 @@ const CookMealForm: React.FC<
 
 const styles = StyleSheet.create(theme => ({
   // A link in a column sits in a row, to keep its own width.
-  moreRow: {
+  linkRow: {
     flexDirection: 'row',
     paddingVertical: theme.spacing.sm,
   },

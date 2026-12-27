@@ -7,9 +7,11 @@ import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import { useUnitIndex } from '#entities/unit/unitData';
 import {
+  atServings,
   cookLineOf,
   coversAlone,
   firstDrawn,
+  givingWayTo,
   matchesOnPhone,
   pickedOption,
   rememberedOnce,
@@ -70,6 +72,14 @@ const toLineMatch = ({
   isUntrackedBasic: stock.state === RecipeIngredientStockState.UntrackedBasic,
 });
 
+/** What the server last answered, and what it was asked. */
+interface LinesRead {
+  readonly recipeId: string;
+  readonly pantryId: string;
+  readonly servingsToCook: number;
+  readonly answered: readonly MatchAnswer[];
+}
+
 type SubstituteOption = NonNullable<
   RecipeSubstitutesQuery['recipe']
 >['ingredientsConnection']['edges'][number]['node']['substitutes'][number];
@@ -104,6 +114,8 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
   );
 
   const [heldQuestions, setHeldQuestions] = useState<readonly string[]>([]);
+  /** The lines being cooked: their draws leave the pantry as they are sent. */
+  const [confirmed, setConfirmed] = useState<readonly CookLine[] | null>(null);
 
   const settledServings = useDebouncedValue(servings, SERVINGS_SETTLE_MS);
   const cooked = withoutAccount ? servings : settledServings;
@@ -122,13 +134,30 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
   );
   useApolloErrorLogger(RecipeIngredientMatchesDocument, answer.error);
 
-  const serverMatches = (): LineMatch[] | null => {
-    // Lines held beside an error are not the stock as it stands.
-    if (!asked || answer.error) return null;
-    // The lines last shown stay while other servings are read.
-    const held = answer.data ?? answer.previousData;
-    return held?.recipeIngredientMatches.map(toLineMatch) ?? null;
-  };
+  // Lines held beside an error are not the stock as it stands.
+  const answered =
+    answer.loading || answer.error
+      ? undefined
+      : answer.data?.recipeIngredientMatches;
+  const [read, setRead] = useState<LinesRead | null>(null);
+  if (
+    asked &&
+    answered &&
+    (answered !== read?.answered ||
+      asked.servingsToCook !== read.servingsToCook)
+  ) {
+    setRead({ ...asked, answered });
+  }
+  // The lines last read stay, at the servings entered now, while others are
+  // read and when they can't be.
+  const serverMatches = (): LineMatch[] | null =>
+    asked &&
+    read?.recipeId === asked.recipeId &&
+    read.pantryId === asked.pantryId
+      ? read.answered.map(line =>
+          atServings(toLineMatch(line), cooked / read.servingsToCook),
+        )
+      : null;
   const matches = withoutAccount
     ? phonePantry && matchesOnPhone(recipeLines, scale, phonePantry)
     : serverMatches();
@@ -145,7 +174,8 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
 
   const lineOf = new Map(recipeLines.map(line => [line.id, line]));
   // A line the page does not show yet (an edit still to sync) is not drawn.
-  const known = (matches ?? []).flatMap(match => {
+  const shownMatches = status === 'unavailable' ? [] : matches ?? [];
+  const known = shownMatches.flatMap(match => {
     const ingredient = lineOf.get(match.ingredientId);
     return ingredient ? [{ match, ingredient }] : [];
   });
@@ -187,7 +217,7 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
 
   // Only the server knows what stands in for a food.
   const swapsAsked =
-    asked && homeId && uncovered.size > 0
+    asked && homeId && uncovered.size > 0 && !confirmed
       ? {
           recipeId: asked.recipeId,
           homeId,
@@ -275,7 +305,7 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
       ? { ...line, place: 'look' }
       : line;
   });
-  const lines = rememberedOnce(shown);
+  const lines = confirmed ?? rememberedOnce(shown);
 
   /** Keeps each question where it is asked, for an answer that changes the stock. */
   const holdQuestions = () =>
@@ -286,16 +316,24 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
     );
 
   const change = (ingredientId: string, made: LineChange) => {
-    const needed =
-      known.find(({ ingredient }) => ingredient.id === ingredientId)?.match
-        .needed ?? null;
-    setChoices(before =>
-      new Map(before).set(
+    const line = lines.find(({ ingredient }) => ingredient.id === ingredientId);
+    const remembersOwn = 'isRemembered' in made && made.isRemembered;
+    const givingWay = line && remembersOwn ? givingWayTo(line, lines) : [];
+    setChoices(before => {
+      const after = new Map(before).set(
         ingredientId,
-        withChange(before.get(ingredientId) ?? {}, made, needed),
-      ),
-    );
+        withChange(before.get(ingredientId) ?? {}, made, line?.needed ?? null),
+      );
+      for (const id of givingWay) {
+        after.set(id, { ...after.get(id), isRemembered: false });
+      }
+      return after;
+    });
   };
+
+  /** Keeps the lines as confirmed while their cook is on its way. */
+  const holdLines = () => setConfirmed(lines);
+  const releaseLines = () => setConfirmed(null);
 
   /** Reads the lines again, once the stock behind them was put right. */
   const reread = () => {
@@ -308,6 +346,10 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
     change,
     holdQuestions,
     reread,
-    isEdited: choices.size > 0,
+    holdLines,
+    releaseLines,
+    isEdited: lines.some(({ isChanged }) => isChanged),
+    /** The pantry could not be read again: the lines are as last read. */
+    isOutdated: status === 'shown' && answer.error !== undefined,
   };
 }

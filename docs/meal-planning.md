@@ -278,10 +278,16 @@ Checking a meal with no cook yet (`MealPlanItem.cookingLogId` null) opens
   what the stack holds, and the cook sends it as `estimatedQuantity` beside the
   recipe's amount, so the item's history reads "1 tbsp", marked as an estimate. The device
   never computes one, and an amount the person states replaces it.
+  A package whose size nobody knows is taken by share, or by count where the stack
+  holds several (`sharesOf`, `amountEntryOf`).
   Any line can be drawn from another of the pantry's items (`PantryItemPickerSheet`).
   With an account the cook sends a pick of another food as `choice`, which the server
-  keeps for the household unless "Use this next time" is off; "Not in my pantry" on a
-  line served by such a choice drops it (`droppedChoiceIngredientIds`).
+  keeps for the household unless "Use this next time" is off. A choice goes with a draw,
+  so the switch shows once the line takes some; "Not in my pantry" on a line served by
+  such a choice drops it (`droppedChoiceIngredientIds`).
+  When the pantry can't be read again, the lines stay as last read, at the servings
+  entered, and the sheet says so and offers to try again. Lines never read are not
+  shown: the cook then leaves the draws to the server.
   "Cooked" takes what the sheet shows, "Record without changing the pantry" takes
   nothing, and the one `markRecipeAsCooked` names `mealPlanItemId` and `mealPlanItemVersion`: the
   cook, its draws and the completion commit together, and the meal's `cookingLogId`

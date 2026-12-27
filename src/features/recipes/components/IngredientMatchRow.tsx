@@ -132,6 +132,7 @@ const takenOf = (
 
 const SHARE_WORDS: Partial<Record<PackageShare, TranslationKey<'recipes'>>> = {
   little: 'cookSheet.shareLittle',
+  opened: 'cookSheet.shareOpened',
   all: 'cookSheet.shareAll',
 };
 
@@ -219,7 +220,7 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
         />
       ) : null}
 
-      {isOpen && line.reach && !substitute && !withoutAccount ? (
+      {isOpen && line.reach && !withoutAccount ? (
         <View style={styles.switchRow}>
           <Text role="body">{t('cookSheet.useNextTime')}</Text>
           <BaseSwitch
@@ -266,7 +267,11 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
   );
 };
 
-/** How much is taken: an amount, or a share of a package its unit can't measure. */
+/**
+ * How much is taken: an amount, or a share of a package its unit can't
+ * measure. The input keeps one place in both, as typing in it can turn one
+ * into the other.
+ */
 const AmountEntryField: React.FC<
   Pick<IngredientMatchRowProps, 'line' | 'onChange' | 'onEnterSize'> & {
     units: UnitIndex;
@@ -277,18 +282,8 @@ const AmountEntryField: React.FC<
   const entry = amountEntryOf(line);
   if (!option || !entry) return null;
   const { stack } = option;
-  if (entry.by === 'amount') {
-    return (
-      <AmountInput
-        amount={amount}
-        unitId={entry.unitId}
-        units={units}
-        testID={recipesTestIDs.cookLineAmount(ingredient.id)}
-        onChange={onChange}
-      />
-    );
-  }
-  const shares = sharesOf(stack);
+  const shares = entry.by === 'share' ? sharesOf(stack) : [];
+  const asksSize = entry.by === 'share' && !entry.isSizeKnown;
   const picked = shares.find(
     ({ quantity }) =>
       !isEstimated &&
@@ -297,38 +292,42 @@ const AmountEntryField: React.FC<
   );
   return (
     <>
-      <ChipScrollRow
-        options={shares.map(({ share, quantity }) => {
-          const words = SHARE_WORDS[share];
-          return {
-            key: share,
-            label: words ? t(words) : formatQuantityForDisplay(quantity),
-            testID: recipesTestIDs.cookShare(ingredient.id, share),
-          };
-        })}
-        selected={picked?.share ?? []}
-        onSelect={key => {
-          const share = shares.find(offered => offered.share === key);
-          if (!share) return;
-          // A second press on the picked share goes back to the recipe's amount.
-          onChange({
-            amount:
-              share === picked
-                ? undefined
-                : { quantity: share.quantity, unitId: stack.unitId },
-          });
-        }}
-        edgeFadeColor="surface"
-      />
-      {entry.insideUnitId ? (
+      {shares.length > 0 ? (
+        <ChipScrollRow
+          options={shares.map(({ share, quantity }) => {
+            const words = SHARE_WORDS[share];
+            return {
+              key: share,
+              label: words ? t(words) : formatQuantityForDisplay(quantity),
+              testID: recipesTestIDs.cookShare(ingredient.id, share),
+            };
+          })}
+          selected={picked?.share ?? []}
+          onSelect={key => {
+            const share = shares.find(offered => offered.share === key);
+            if (!share) return;
+            // A second press on the picked share goes back to the recipe's amount.
+            onChange({
+              amount:
+                share === picked
+                  ? undefined
+                  : { quantity: share.quantity, unitId: stack.unitId },
+            });
+          }}
+          edgeFadeColor="surface"
+        />
+      ) : null}
+      {entry.unitId ? (
         <AmountInput
-          amount={amount}
-          unitId={entry.insideUnitId}
+          // An estimate of a package is a figure nobody counts in.
+          amount={asksSize && isEstimated ? null : amount}
+          unitId={entry.unitId}
           units={units}
           testID={recipesTestIDs.cookLineAmount(ingredient.id)}
           onChange={onChange}
         />
-      ) : (
+      ) : null}
+      {asksSize ? (
         <View style={styles.linkRow}>
           <TextLink
             label={t('cookSheet.enterSize')}
@@ -336,7 +335,7 @@ const AmountEntryField: React.FC<
             testID={recipesTestIDs.cookEnterSize(ingredient.id)}
           />
         </View>
-      )}
+      ) : null}
     </>
   );
 };

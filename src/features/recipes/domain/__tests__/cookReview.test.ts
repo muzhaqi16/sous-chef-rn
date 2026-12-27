@@ -231,7 +231,13 @@ describe('where the cook sheet shows a line', () => {
       'an opened jar beside a sealed one',
       1.5,
       1,
-      { little: 0.1, quarter: 0.25, all: 0.5 },
+      { little: 0.1, quarter: 0.25, opened: 0.5 },
+    ],
+    [
+      'three sealed jars',
+      3,
+      3,
+      { little: 0.1, quarter: 0.25, half: 0.5, one: 1 },
     ],
   ])('offers shares of %s', (_jar, heldQuantity, fullPackages, shares) => {
     expect(

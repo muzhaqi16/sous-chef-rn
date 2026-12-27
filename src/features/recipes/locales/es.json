@@ -436,6 +436,7 @@
     "notInPantry": "{{amount}}. No está en tu despensa, así que no se descuenta nada.",
     "howMuch": "No se puede calcular cuánto es {{amount}} de {{name}}. No se descuenta nada hasta que lo indiques.",
     "shareLittle": "Un poco",
+    "shareOpened": "Lo que está abierto",
     "shareAll": "Todo",
     "amountUsed": "Cantidad usada ({{unit}})",
     "chooseItem": "Elegir de tu despensa",
@@ -449,6 +450,7 @@
     "sizeInvalid": "Introduce un tamaño mayor que 0",
     "sizeUnit": "Elige un peso o un volumen, como g o ml.",
     "sizeUnitPlaceholder": "g, ml",
+    "outdated": "No se ha podido volver a consultar tu despensa, así que estas cantidades son de la última consulta.",
     "unavailable": "Ahora no se pueden mostrar los ingredientes. Cocinado registra la comida igualmente, y tu despensa se actualizará con las cantidades de la receta al sincronizar.",
     "unavailableWithoutAccount": "Ahora no se pueden mostrar los ingredientes. Cocinado registra la comida igualmente, y tu despensa no cambia."
   },

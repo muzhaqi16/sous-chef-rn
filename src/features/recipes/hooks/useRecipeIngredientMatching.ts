@@ -188,8 +188,8 @@ export function useRecipeIngredientMatching(
   const pantryId = useSelectedPantryId();
   const withoutAccount = useUsesWithoutAccount();
   const client = useApolloClient();
-  const { lines, status, change, holdQuestions, reread, isEdited } =
-    useCookLines(recipeId, servings);
+  const cookSheet = useCookLines(recipeId, servings);
+  const { lines } = cookSheet;
   const dropped = droppedChoices(lines);
   const toStackUnit = useInTrackingUnit();
 
@@ -462,12 +462,7 @@ export function useRecipeIngredientMatching(
   };
 
   return {
-    lines,
-    status,
-    change,
-    holdQuestions,
-    reread,
-    isEdited,
+    ...cookSheet,
     /**
      * Whether the cook has lines to report: one it takes from, one whose
      * remembered choice it drops, or, with no server to say, one it takes

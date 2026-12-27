@@ -436,6 +436,7 @@
     "notInPantry": "{{amount}}. Nuk është në qilarin tënd, ndaj nuk zbritet asgjë.",
     "howMuch": "Nuk llogaritet dot sa është {{amount}} nga {{name}}. Nuk zbritet asgjë derisa ta tregosh.",
     "shareLittle": "Pak",
+    "shareOpened": "Ajo që është hapur",
     "shareAll": "E gjitha",
     "amountUsed": "Sasia e përdorur ({{unit}})",
     "chooseItem": "Zgjidh nga qilari",
@@ -449,6 +450,7 @@
     "sizeInvalid": "Shkruaj një madhësi mbi 0",
     "sizeUnit": "Zgjidh një peshë ose një vëllim, si g ose ml.",
     "sizeUnitPlaceholder": "g, ml",
+    "outdated": "Qilari yt nuk u kontrollua dot përsëri, ndaj këto sasi janë nga kontrolli i fundit.",
     "unavailable": "Përbërësit nuk mund të shfaqen tani. «U gatua» e regjistron gjithsesi vaktin dhe qilari yt do të përditësohet me sasitë e recetës kur të sinkronizohet.",
     "unavailableWithoutAccount": "Përbërësit nuk mund të shfaqen tani. «U gatua» e regjistron gjithsesi vaktin dhe qilari yt mbetet siç është."
   },

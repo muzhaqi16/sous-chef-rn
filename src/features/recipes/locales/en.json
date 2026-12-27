@@ -436,6 +436,7 @@
     "notInPantry": "{{amount}}. Not in your pantry, so nothing is taken.",
     "howMuch": "{{amount}} can't be worked out for {{name}}. Nothing is taken until you say how much.",
     "shareLittle": "A little",
+    "shareOpened": "What's open",
     "shareAll": "All of it",
     "amountUsed": "Amount used ({{unit}})",
     "chooseItem": "Choose from your pantry",
@@ -449,6 +450,7 @@
     "sizeInvalid": "Enter a size above 0",
     "sizeUnit": "Pick a weight or a volume, such as g or ml.",
     "sizeUnitPlaceholder": "g, ml",
+    "outdated": "Your pantry couldn't be checked again, so these amounts are from the last check.",
     "unavailable": "The ingredients can't be shown right now. Cooked still records the meal, and your pantry updates from the recipe's amounts once it syncs.",
     "unavailableWithoutAccount": "The ingredients can't be shown right now. Cooked still records the meal, and your pantry stays as it is."
   },

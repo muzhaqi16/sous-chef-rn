@@ -436,6 +436,7 @@
     "notInPantry": "{{amount}}. Non è nella tua dispensa, quindi non si sottrae nulla.",
     "howMuch": "Non si può calcolare quanto sia {{amount}} di {{name}}. Non si sottrae nulla finché non lo indichi.",
     "shareLittle": "Un po’",
+    "shareOpened": "Quello già aperto",
     "shareAll": "Tutto",
     "amountUsed": "Quantità usata ({{unit}})",
     "chooseItem": "Scegli dalla dispensa",
@@ -449,6 +450,7 @@
     "sizeInvalid": "Inserisci una dimensione maggiore di 0",
     "sizeUnit": "Scegli un peso o un volume, come g o ml.",
     "sizeUnitPlaceholder": "g, ml",
+    "outdated": "Non è stato possibile ricontrollare la dispensa, quindi queste quantità sono dell'ultimo controllo.",
     "unavailable": "Gli ingredienti non si possono mostrare ora. Cucinato registra comunque il pasto e la dispensa si aggiornerà con le quantità della ricetta alla sincronizzazione.",
     "unavailableWithoutAccount": "Gli ingredienti non si possono mostrare ora. Cucinato registra comunque il pasto e la dispensa resta com’è."
   },

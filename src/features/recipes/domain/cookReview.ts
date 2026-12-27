@@ -123,7 +123,10 @@ export interface CookLine {
   readonly place: LinePlace;
   readonly options: readonly StackOption[];
   readonly option: StackOption | null;
-  /** How far a food picked in place of the proposal reaches; null where none was. */
+  /**
+   * How far a food picked in place of the proposal reaches; null where none
+   * was, or the line takes nothing: a cook sends the pick with its draw alone.
+   */
   readonly reach: ChoiceReach | null;
   /** They said the pantry has none of it. */
   readonly isNone: boolean;
@@ -135,6 +138,7 @@ export interface CookLine {
   readonly substitutes: readonly CookSubstitute[];
   /** The swap picked: its parts are drawn and the ingredient is not. */
   readonly substitute: CookSubstitute | null;
+  /** The cook differs from the pantry's proposal by what the person set. */
   readonly isChanged: boolean;
 }
 
@@ -241,6 +245,21 @@ export function matchesOnPhone(
   });
 }
 
+/** A line read for other servings, at `ratio` times them: the stock is as read. */
+export function atServings(match: LineMatch, ratio: number): LineMatch {
+  if (ratio === 1) return match;
+  const scaled = (amount: Amount | null) =>
+    amount && { ...amount, quantity: snapStock(amount.quantity * ratio) };
+  return {
+    ...match,
+    needed: scaled(match.needed),
+    stacks: match.stacks.map(stack => ({
+      ...stack,
+      estimated: scaled(stack.estimated),
+    })),
+  };
+}
+
 /** An estimate in the two figures it is good for: about 15 g, not 14.787. */
 export const inTwoFigures = (quantity: number): number =>
   Number(quantity.toPrecision(2));
@@ -307,6 +326,26 @@ export function placeOf(
   return proposed?.held || proposed?.estimated ? 'ready' : 'look';
 }
 
+/** What a cook does with a line, figure by figure. */
+const takeOf = ({
+  option,
+  isNone,
+  amount,
+  isEstimated,
+  isIncluded,
+  substitute,
+  reach,
+}: ChosenLine) => [
+  option?.stack.id,
+  isNone,
+  amount?.quantity,
+  amount?.unitId,
+  isEstimated,
+  isIncluded,
+  substitute?.id,
+  reach,
+];
+
 /**
  * A line as the sheet shows it, on the stacks the pantry holds now: `matched`
  * serve it, and `picked` is the one the person's `choice` names beside them.
@@ -319,6 +358,26 @@ export function cookLineOf(
   choice: LineChoice = {},
   picked: StackOption | null = null,
 ): CookLine {
+  const chosenBy = (made: LineChoice, beside: StackOption | null) =>
+    chosenLine(match, ingredient, matched, substitutes, made, beside);
+  const line = chosenBy(choice, picked);
+  const proposed = takeOf(chosenBy({}, null));
+  return {
+    ...line,
+    isChanged: takeOf(line).some((figure, at) => figure !== proposed[at]),
+  };
+}
+
+type ChosenLine = Omit<CookLine, 'isChanged'>;
+
+function chosenLine(
+  match: LineMatch,
+  ingredient: RecipeIngredient,
+  matched: readonly StackOption[],
+  substitutes: readonly CookSubstitute[],
+  choice: LineChoice,
+  picked: StackOption | null,
+): ChosenLine {
   const { needed } = match;
   const proposed = firstDrawn(matched);
   const options =
@@ -337,7 +396,7 @@ export function cookLineOf(
   const isEstimated = choice.amount === undefined && estimated !== null;
   const stated =
     choice.amount === undefined ? estimated ?? needed : choice.amount;
-  return {
+  const line: ChosenLine = {
     ingredient,
     foodId: match.foodId,
     needed,
@@ -360,8 +419,10 @@ export function cookLineOf(
         (needed !== null && !ingredient.isOptional && option !== null)),
     substitutes,
     substitute,
-    isChanged: Object.keys(choice).length > 0,
   };
+  return drawsOf(line).some(({ reach }) => reach)
+    ? line
+    : { ...line, reach: null };
 }
 
 /** `choice` with the person's `change` on a line that needs `needed`. */
@@ -397,7 +458,7 @@ export function drawsOf({
   isIncluded,
   substitute,
   reach,
-}: CookLine): CookUsage[] {
+}: ChosenLine): CookUsage[] {
   if (!isIncluded) return [];
   if (substitute) {
     return substitute.parts.map(({ stack, quantity, unitId }) => ({
@@ -464,6 +525,22 @@ export function rememberedOnce(lines: readonly CookLine[]): CookLine[] {
     return first === picked ? line : { ...line, reach: 'cook' };
   });
 }
+
+/**
+ * The lines of its food remembering another one, which give way once the
+ * person has `line` remember its own.
+ */
+export const givingWayTo = (
+  line: CookLine,
+  lines: readonly CookLine[],
+): string[] =>
+  lines.flatMap(other =>
+    other.reach === 'household' &&
+    choiceKey(other) === choiceKey(line) &&
+    other.option?.stack.itemId !== line.option?.stack.itemId
+      ? [other.ingredient.id]
+      : [],
+  );
 
 /**
  * The ingredients whose remembered food the person says the pantry has none
@@ -563,8 +640,13 @@ export function insideUsed(
 /** How a person states what a line takes from its stack. */
 export type AmountEntry =
   | { readonly by: 'amount'; readonly unitId: string }
-  /** Shares of a package, or what is inside it once its size is known. */
-  | { readonly by: 'share'; readonly insideUnitId: string | null };
+  | {
+      /** Shares of a package, or an amount in `unitId` where one can be told. */
+      readonly by: 'share';
+      /** What is inside a package once its size is known, else its count. */
+      readonly unitId: string | null;
+      readonly isSizeKnown: boolean;
+    };
 
 export function amountEntryOf({
   needed,
@@ -579,16 +661,34 @@ export function amountEntryOf({
   if (measuredIn && standsInRecipeUnit) {
     return { by: 'amount', unitId: measuredIn };
   }
-  return stack.unit?.type === 'COUNT'
-    ? {
-        by: 'share',
-        insideUnitId: measuredIn ?? stack.remaining?.unitId ?? null,
-      }
-    : { by: 'amount', unitId: stack.unitId };
+  if (stack.unit?.type !== 'COUNT') {
+    return { by: 'amount', unitId: stack.unitId };
+  }
+  const insideUnitId = measuredIn ?? stack.remaining?.unitId;
+  if (insideUnitId) {
+    return { by: 'share', unitId: insideUnitId, isSizeKnown: true };
+  }
+  // The shares stop at one package, so more of several is stated as a count.
+  const isSeveral = stack.heldQuantity > 1;
+  return {
+    by: 'share',
+    unitId: isSeveral ? stack.unitId : null,
+    isSizeKnown: false,
+  };
 }
 
-/** A part of a package a person can judge by eye. */
-export type PackageShare = 'little' | 'quarter' | 'half' | 'all';
+/**
+ * A part of a package a person can judge by eye. `all` is all the stack holds;
+ * with more than that, `opened` is what the opened one has left and `one` a
+ * whole one.
+ */
+export type PackageShare =
+  | 'little'
+  | 'quarter'
+  | 'half'
+  | 'one'
+  | 'opened'
+  | 'all';
 
 const PARTS: readonly (readonly [PackageShare, number])[] = [
   ['little', 0.1],
@@ -596,10 +696,7 @@ const PARTS: readonly (readonly [PackageShare, number])[] = [
   ['half', 0.5],
 ];
 
-/**
- * The shares a cook can take of a stack counted in packages, in its own unit:
- * `all` is what the opened one has left, or a whole one with none opened.
- */
+/** The shares a cook can take of a stack counted in packages, in its own unit. */
 export function sharesOf({
   heldQuantity,
   fullPackages,
@@ -608,12 +705,14 @@ export function sharesOf({
   quantity: number;
 }[] {
   const opened = snapStock(heldQuantity - fullPackages);
-  const all = opened > 0 ? opened : Math.min(1, heldQuantity);
+  const most: { share: PackageShare; quantity: number } =
+    opened > 0
+      ? { share: fullPackages > 0 ? 'opened' : 'all', quantity: opened }
+      : heldQuantity > 1
+      ? { share: 'one', quantity: 1 }
+      : { share: 'all', quantity: heldQuantity };
   const parts = PARTS.filter(
-    ([, quantity]) => quantity <= heldQuantity && quantity !== all,
+    ([, quantity]) => quantity <= heldQuantity && quantity !== most.quantity,
   );
-  return [
-    ...parts.map(([share, quantity]) => ({ share, quantity })),
-    { share: 'all', quantity: all },
-  ];
+  return [...parts.map(([share, quantity]) => ({ share, quantity })), most];
 }

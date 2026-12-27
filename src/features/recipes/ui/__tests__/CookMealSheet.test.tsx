@@ -247,6 +247,7 @@ describe('the cook sheet', () => {
 
   it.each([
     ['a quarter', 1, 'quarter', '1/4 bag', '0.75'],
+    ['one of several', 3, 'one', '1 bag', '2'],
     ['the rest', 0.906, 'all', '3/4 bag', '0'],
   ] as const)(
     'takes %s of a package whose size nobody knows, as its row reads',
@@ -266,6 +267,20 @@ describe('the cook sheet', () => {
       expect(held('rice')).toHaveTextContent(left);
     },
   );
+
+  it('takes more of several packages by the count typed', async () => {
+    await openSheet([line('rice', 2, 'cup')], [stack('rice', 3, 'bag')]);
+
+    fireEvent.changeText(
+      screen.getByTestId(recipesTestIDs.cookLineAmount('rice')),
+      '2',
+    );
+    expect(row('rice').getByText(takes('2 bags', 'rice'))).toBeVisible();
+    await press(recipesTestIDs.cookConfirm);
+
+    await isClosed();
+    expect(held('rice')).toHaveTextContent('1');
+  });
 
   describe('once the size of a package is entered', () => {
     const enterSize = async (size: string, unit: string) => {
@@ -316,6 +331,20 @@ describe('the cook sheet', () => {
       // Pressed again, the share gives way to the recipe's amount.
       await press(recipesTestIDs.cookShare('rice', 'quarter'));
       expect(row('rice').getByText(takes('30 g', 'rice'))).toBeVisible();
+    });
+
+    it('takes an amount typed over a share, in the field as it is typed', async () => {
+      await openBag();
+      await press(recipesTestIDs.cookShare('rice', 'quarter'));
+      await enterSize('200', 'g');
+      const field = await screen.findByTestId(
+        recipesTestIDs.cookLineAmount('rice'),
+      );
+
+      fireEvent.changeText(field, '4.');
+
+      expect(field).toHaveDisplayValue('4.');
+      expect(row('rice').getByText(takes('4 g', 'rice'))).toBeVisible();
     });
 
     it('is refused as a count, until the unit weighs or measures', async () => {
@@ -385,31 +414,34 @@ describe('the cook sheet, with an account', () => {
 
   const grams = (value: number) => ({ value, unitId: unitIdOf('g') });
 
-  /** A server that draws the rice from the first of `stacks`, each holding a kilo. */
+  /** A server that draws 75 g of rice a serving from the first of `stacks`, each holding a kilo. */
   const matching = (
     stacks: readonly string[] = ['basmati', 'jasmine'],
     isChosen = false,
   ) =>
-    new EdgeServer().answers(RecipeIngredientMatchesDocument, {
-      recipeIngredientMatches: [
-        {
-          ingredient: { id: 'rice', item: null },
-          suggestedQuantity: grams(300),
-          stock: {
-            state:
-              stacks.length > 0
-                ? RecipeIngredientStockState.Covered
-                : RecipeIngredientStockState.Short,
-            stacks: stacks.map(name => ({
-              pantryItem: { id: `pi-${name}` },
-              heldQuantity: grams(1000),
-              estimatedUse: null,
-              isChosen,
-            })),
+    new EdgeServer().answersFrom(
+      RecipeIngredientMatchesDocument,
+      ({ servingsToCook }) => ({
+        recipeIngredientMatches: [
+          {
+            ingredient: { id: 'rice', item: null },
+            suggestedQuantity: grams(75 * Number(servingsToCook)),
+            stock: {
+              state:
+                stacks.length > 0
+                  ? RecipeIngredientStockState.Covered
+                  : RecipeIngredientStockState.Short,
+              stacks: stacks.map(name => ({
+                pantryItem: { id: `pi-${name}` },
+                heldQuantity: grams(1000),
+                estimatedUse: null,
+                isChosen,
+              })),
+            },
           },
-        },
-      ],
-    });
+        ],
+      }),
+    );
 
   it('stays as it was entered when the cook is refused', async () => {
     const server = matching().answers(MarkRecipeAsCookedDocument, {
@@ -431,10 +463,71 @@ describe('the cook sheet, with an account', () => {
     await server.answered(MarkRecipeAsCookedDocument);
 
     expect(toastService.error).toHaveBeenCalled();
-    expect(row('rice').getByText(takes('300 g', 'jasmine'))).toBeVisible();
+    expect(row('rice').getByText(takes('225 g', 'jasmine'))).toBeVisible();
     expect(screen.getByTestId(recipesTestIDs.cookServings)).toHaveDisplayValue(
       '3',
     );
+  });
+
+  it('reads as it was confirmed until the cook is answered', async () => {
+    const server = matching(['basmati'])
+      .answers(MarkRecipeAsCookedDocument, { markRecipeAsCooked: null })
+      .holds(MarkRecipeAsCookedDocument);
+    await openSheet([RICE], [stack('basmati', 300, 'g')], { who: ME, server });
+    await openReady(1, 'rice');
+
+    await press(recipesTestIDs.cookConfirm);
+    await server.receives(MarkRecipeAsCookedDocument);
+
+    expect(held('basmati')).toHaveTextContent('0');
+    expect(row('rice').getByText(takes('300 g', 'basmati'))).toBeVisible();
+    await server.release(MarkRecipeAsCookedDocument);
+    await isClosed();
+  });
+
+  it('keeps the lines last read, at the servings entered, when the pantry cannot be read again', async () => {
+    const outdated = t('cookSheet.outdated');
+    const server = matching().answers(MarkRecipeAsCookedDocument, {
+      markRecipeAsCooked: null,
+    });
+    const refuse = () =>
+      server.fails(
+        RecipeIngredientMatchesDocument,
+        new Error('Network request failed'),
+      );
+    const enterServings = (servings: string) =>
+      fireEvent.changeText(
+        screen.getByTestId(recipesTestIDs.cookServings),
+        servings,
+      );
+    await openSheet([RICE], TWO_BAGS, { who: ME, server });
+    await openReady(1, 'rice');
+    await userEvent
+      .setup()
+      .press(row('rice').getByRole('button', { name: /^jasmine/ }));
+
+    refuse();
+    enterServings('2');
+    expect(await screen.findByText(outdated)).toBeVisible();
+    expect(row('rice').getByText(takes('150 g', 'jasmine'))).toBeVisible();
+
+    server.recovers(RecipeIngredientMatchesDocument);
+    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
+    await waitFor(() => expect(screen.queryByText(outdated)).toBeNull());
+
+    refuse();
+    enterServings('3');
+    expect(await screen.findByText(outdated)).toBeVisible();
+    await press(recipesTestIDs.cookConfirm);
+    await isClosed();
+    expect(
+      server.requestsFor(MarkRecipeAsCookedDocument)[0]?.input,
+    ).toHaveProperty('ingredientsUsed', [
+      expect.objectContaining({
+        pantryItemId: 'pi-jasmine',
+        actualQuantity: { value: 225, unit: { id: unitIdOf('g') } },
+      }),
+    ]);
   });
 
   it('says when it cannot show the ingredients, aloud too, and still cooks', async () => {
@@ -660,6 +753,24 @@ describe('the cook sheet, with an account', () => {
       expect(inputSent(server)).toMatchObject(
         drawn(IngredientChoiceScope.Household),
       );
+    });
+
+    it('is offered to serve it from now on once some of it is taken', async () => {
+      const server = matching([]).answers(MarkRecipeAsCookedDocument, {
+        markRecipeAsCooked: null,
+      });
+      await openSheet([RICE], [stack('arborio', 1, 'bag')], {
+        who: ME,
+        server,
+      });
+      const nextTime = () =>
+        screen.queryByTestId(recipesTestIDs.cookUseNextTime('rice'));
+
+      await pickItem('arborio');
+      expect(nextTime()).toBeNull();
+
+      await press(recipesTestIDs.cookShare('rice', 'quarter'));
+      expect(nextTime()).toBeChecked();
     });
 
     it('serves this cook alone once its switch is off', async () => {

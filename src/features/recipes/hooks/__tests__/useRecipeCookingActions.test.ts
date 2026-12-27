@@ -9,7 +9,11 @@ import {
   aPantryItemBatch,
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
-import { aRecipe, type RecipeLineSeed } from '#/test-utils/builders/recipe';
+import {
+  aRecipe,
+  aRecipeAnswer,
+  type RecipeLineSeed,
+} from '#/test-utils/builders/recipe';
 import { theKitchenUnits, theReference } from '#/test-utils/builders/reference';
 import { aRefusal, type AnswerOptions } from '#/test-utils/builders/edgeServer';
 import {
@@ -20,6 +24,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { addDaysToKey } from '#domain/dateKey';
 import { onTutorialEvent, type TutorialEvent } from '#domain/tutorialEvents';
 import {
+  GetRecipeDocument,
   MarkRecipeAsCookedDocument,
   RecipeIngredientMatchesDocument,
   RecipeCookUsesDocument,
@@ -605,7 +610,7 @@ describe('the lines the sheet shows', () => {
     );
   });
 
-  it.each([
+  it.each<[string, () => EdgeServer, Seed[]?]>([
     ['cannot be read', unmatched],
     [
       'come beside a failure',
@@ -618,12 +623,24 @@ describe('the lines the sheet shows', () => {
           FAILED,
         ),
     ],
+    [
+      'are more than the device read of the recipe',
+      () =>
+        matching({ line: 'ing-1', stack: 'pi-1' }).answers(
+          GetRecipeDocument,
+          aRecipeAnswer(
+            { id: RECIPE, lines: [aLine('ing-1')] },
+            { more: true },
+          ),
+        ),
+      [],
+    ],
   ])(
     'are unavailable when they %s, and the server picks the stacks',
-    async (_, unread) => {
+    async (_, unread, recipe = [theRecipe(aLine('ing-1'))]) => {
       const server = taking(unread());
       const cooking = await cookingOn(server, [
-        theRecipe(aLine('ing-1')),
+        ...recipe,
         thePantry(aStack('pi-1')),
       ]);
 
@@ -746,7 +763,7 @@ describe('a cook of the lines shown', () => {
   });
 
   // A cook that remembers two foods for one ingredient is refused.
-  it('remembers one food for two lines of an ingredient, the first picked', async () => {
+  it('remembers one food for two lines of an ingredient: the first picked, until the other is to be', async () => {
     const food = 'food-oil';
     const server = taking(
       matching({ line: 'ing-fry', food }, { line: 'ing-drizzle', food }),
@@ -762,20 +779,48 @@ describe('a cook of the lines shown', () => {
     change(cooking, 'ing-drizzle', {
       amount: { quantity: 1, unitId: 'unit-pc' },
     });
+    const reaches = () => cooking.current.lines.map(({ reach }) => reach);
+    expect(reaches()).toEqual(['household', 'cook']);
+
+    change(cooking, 'ing-drizzle', { isRemembered: true });
+    expect(reaches()).toEqual(['cook', 'household']);
     await cook(cooking);
 
     expect(drawsSent(server)).toEqual([
       [
         expect.objectContaining({
           pantryItemId: 'pi-canola',
-          choice: IngredientChoiceScope.Household,
+          choice: IngredientChoiceScope.ThisCook,
         }),
         expect.objectContaining({
           pantryItemId: 'pi-evoo',
-          choice: IngredientChoiceScope.ThisCook,
+          choice: IngredientChoiceScope.Household,
         }),
       ],
     ]);
+  });
+
+  it('is edited only while what the person set differs from what the pantry proposed', async () => {
+    const cooking = await cookingOn(
+      matching({
+        line: 'ing-1',
+        stacks: [
+          { id: 'pi-1', held: 2 },
+          { id: 'pi-2', held: 2 },
+        ],
+      }),
+      TWO_LINES,
+    );
+    const edited = (...made: Parameters<Actions['change']>[1][]) => {
+      for (const each of made) change(cooking, 'ing-1', each);
+      return cooking.current.isEdited;
+    };
+
+    expect(edited()).toBe(false);
+    expect(edited({ stackId: 'pi-2' })).toBe(true);
+    expect(edited({ stackId: 'pi-1' })).toBe(false);
+    expect(edited({ amount: { quantity: 1, unitId: 'unit-cup' } })).toBe(true);
+    expect(edited({ amount: undefined })).toBe(false);
   });
 
   it('leaves out a line whose amount the cook cleared', async () => {
