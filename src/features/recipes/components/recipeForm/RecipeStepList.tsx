@@ -7,15 +7,16 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import type { StepFormState } from '#features/recipes/types';
 import { Text } from '#components/atoms/Text';
-import { SectionHeader } from '#components/atoms/SectionHeader';
+import {
+  RecipeFormSection,
+  type RecipeFormSectionProps,
+} from './RecipeFormSection';
 
-interface RecipeStepListProps {
+interface RecipeStepListProps extends RecipeFormSectionProps {
   steps: StepFormState[];
   onEditStep: (step: StepFormState) => void;
   onRemoveStep: (id: string) => void;
   onAddStep: () => void;
-  /** The section's own refusal — an empty list, or a blank entry in it. */
-  error?: string;
 }
 
 export const RecipeStepList: React.FC<RecipeStepListProps> = ({
@@ -24,13 +25,15 @@ export const RecipeStepList: React.FC<RecipeStepListProps> = ({
   onRemoveStep,
   onAddStep,
   error,
+  ref,
 }) => {
   const { t } = useTranslation('recipes');
   return (
-    <View>
-      <SectionHeader variant="title" style={styles.sectionTitle}>
-        {t('recipes.instructionsCount', { count: steps.length })}
-      </SectionHeader>
+    <RecipeFormSection
+      ref={ref}
+      title={t('recipes.instructionsCount', { count: steps.length })}
+      error={error}
+    >
       {steps.map((step, index) => (
         // Remove sits beside the edit press, never in it: a press is one
         // accessible element, which would swallow the button.
@@ -66,19 +69,11 @@ export const RecipeStepList: React.FC<RecipeStepListProps> = ({
           {t('recipes.addStep')}
         </Text>
       </AppPressable>
-      {!!error && (
-        <Text role="error" tone="error" style={styles.sectionError}>
-          {error}
-        </Text>
-      )}
-    </View>
+    </RecipeFormSection>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  sectionTitle: {
-    marginBottom: theme.spacing.sm,
-  },
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -122,9 +117,6 @@ const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.border,
     borderStyle: 'dashed',
     marginTop: theme.spacing.sm,
-  },
-  sectionError: {
-    marginTop: theme.spacing.xs,
   },
   addText: {
     marginLeft: theme.spacing.sm,

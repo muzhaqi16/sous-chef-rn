@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
+import { Controller } from 'react-hook-form';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import type { StaticScreenProps } from '@react-navigation/native';
@@ -109,7 +110,11 @@ export const RecipeFormScreen: React.FC<
   const reportFailure = (failure: RecipeWriteFailure) => {
     const field = FIELDS_WITH_MESSAGES.find(name => name === failure.field);
     if (field) {
-      form.setError(field, { type: 'server', message: failure.body });
+      form.setError(
+        field,
+        { type: 'server', message: failure.body },
+        { shouldFocus: true },
+      );
       return;
     }
     presentFailure(failure, {
@@ -262,22 +267,36 @@ export const RecipeFormScreen: React.FC<
         />
 
         {/* Ingredients */}
-        <RecipeIngredientList
-          ingredients={form.state.ingredients}
-          error={form.errors.ingredients?.message}
-          onEditIngredient={handleEditIngredient}
-          onRemoveIngredient={form.removeIngredient}
-          onAddIngredient={handleAddIngredient}
-          onPasteIngredients={paste?.open}
+        <Controller
+          control={form.control}
+          name="ingredients"
+          render={({ field }) => (
+            <RecipeIngredientList
+              ref={field.ref}
+              ingredients={form.state.ingredients}
+              error={form.errors.ingredients?.message}
+              onEditIngredient={handleEditIngredient}
+              onRemoveIngredient={form.removeIngredient}
+              onAddIngredient={handleAddIngredient}
+              onPasteIngredients={paste?.open}
+            />
+          )}
         />
 
         {/* Steps */}
-        <RecipeStepList
-          steps={form.state.steps}
-          error={form.errors.steps?.message}
-          onEditStep={handleEditStep}
-          onRemoveStep={form.removeStep}
-          onAddStep={handleAddStep}
+        <Controller
+          control={form.control}
+          name="steps"
+          render={({ field }) => (
+            <RecipeStepList
+              ref={field.ref}
+              steps={form.state.steps}
+              error={form.errors.steps?.message}
+              onEditStep={handleEditStep}
+              onRemoveStep={form.removeStep}
+              onAddStep={handleAddStep}
+            />
+          )}
         />
 
         {/* Tags */}

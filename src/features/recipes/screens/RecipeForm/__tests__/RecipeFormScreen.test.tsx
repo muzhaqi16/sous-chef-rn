@@ -9,6 +9,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { measuresAt } from '#/test-utils/builders/layout';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import { aRecipe, aRecipeAnswer } from '#/test-utils/builders/recipe';
@@ -24,6 +25,7 @@ import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { requirePlatform } from '#platform/install';
+import { lightTheme } from '#theme/themes';
 import { isRecord } from '#utils/isRecord';
 import {
   Diet,
@@ -60,6 +62,12 @@ const t = translateIn('recipes');
 /** The screen the form was opened from, beneath it until it leaves. */
 const opener = () =>
   screen.getByText(standInText('Home'), { includeHiddenElements: true });
+
+/** Where the page was last told to scroll. */
+const scrolledTo = (): unknown =>
+  jest.requireActual<{ default: { prototype: { scrollTo: jest.Mock } } }>(
+    '@react-native/jest-preset/jest/mocks/ScrollView',
+  ).default.prototype.scrollTo.mock.lastCall?.[0];
 
 /** Presses the form's close; a picker's sheet renders its own after it. */
 const close = () => {
@@ -218,14 +226,28 @@ describe('a new recipe', () => {
     const server = serving().holds(CreateRecipeDocument);
     const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
     openForm(server);
+    const user = userEvent.setup();
 
-    await userEvent.setup().press(formSave());
+    await user.press(formSave());
 
     expect(screen.getByText(t('recipes.nameRequired'))).toBeTruthy();
     expect(screen.getByText(t('recipes.ingredientRequired'))).toBeTruthy();
     expect(screen.getByText(t('recipes.stepRequired'))).toBeTruthy();
     // A screen reader hears the first.
     expect(announce).toHaveBeenCalledWith(t('recipes.nameRequired'));
+
+    // The list of ingredients has no input to focus: the page scrolls to it.
+    measuresAt({ x: 0, y: 700, width: 390, height: 200 });
+    await user.type(
+      screen.getByPlaceholderText(t('recipes.namePlaceholder')),
+      'Miso salmon',
+    );
+    await user.press(formSave());
+    expect(scrolledTo()).toEqual({
+      y: 700 - lightTheme.layout.pageTop,
+      animated: true,
+    });
+
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(server.requestsFor(CreateRecipeDocument)).toEqual([]);
     announce.mockRestore();

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   type ScrollViewProps,
@@ -6,9 +6,12 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { ScrollHandlerProcessed } from 'react-native-reanimated';
-import { KeyboardStickyView } from 'react-native-keyboard-controller';
+import {
+  KeyboardStickyView,
+  type KeyboardAwareScrollViewRef,
+} from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StyleSheet } from 'react-native-unistyles';
+import { StyleSheet, UnistylesRuntime } from 'react-native-unistyles';
 import {
   PlainScrollRefreshControl,
   ThemedKeyboardAwareScrollView,
@@ -26,6 +29,10 @@ import {
   KEYBOARD_PERSIST_TAPS,
 } from '#components/templates/keyboardTaps';
 import { getScrollClearancePadding } from '#constants/layout';
+import {
+  ScrollToViewProvider,
+  type ScrollToView,
+} from '#context/ScrollToViewContext';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
 import { kitTestIDs } from '#components/testIDs';
 import { ScreenHeader } from './ScreenHeader';
@@ -139,6 +146,15 @@ export const Screen: React.FC<ScreenProps> = props => {
   const tabBarHeight = useTabBarHeight();
   // The footer rides above the keyboard, so a focused field must clear it.
   const [footerHeight, setFooterHeight] = useState(0);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  const scrollToView: ScrollToView = view => {
+    const page = scrollRef.current;
+    if (!page) return;
+    const { pageTop } = UnistylesRuntime.getTheme().layout;
+    const { top } = view.getBoundingClientRect();
+    const y = page.scrollTop + top - page.getBoundingClientRect().top - pageTop;
+    page.scrollTo({ y: Math.max(y, 0), animated: true });
+  };
   const variant = header?.variant ?? (header ? 'standard' : 'none');
   // With a footer the footer clears the home indicator, so the content only
   // needs its own trailing space. A tab root's content scrolls out from under
@@ -196,6 +212,7 @@ export const Screen: React.FC<ScreenProps> = props => {
       // that gains an input needs no mode of its own to stay usable.
       return (
         <ThemedKeyboardAwareScrollView
+          ref={scrollRef}
           style={variantStyles.body}
           contentContainerStyle={[
             variantStyles.scrollContent,
@@ -219,7 +236,9 @@ export const Screen: React.FC<ScreenProps> = props => {
               (footer ? Math.max(footerHeight - insets.bottom, 0) : 0),
           })}
         >
-          {body}
+          <ScrollToViewProvider value={scrollToView}>
+            {body}
+          </ScrollToViewProvider>
         </ThemedKeyboardAwareScrollView>
       );
     }
