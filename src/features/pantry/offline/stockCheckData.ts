@@ -3,11 +3,13 @@
  * what the person sees of it, and the write that records what was found
  * against the version each was answered at.
  */
+import type { ApolloCache } from '@apollo/client';
 import { openSeen, see } from '#apollo/pendingWrites/seen';
 import {
   useLocalWrite,
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
+import type { EntityKey } from '#apollo/utils/entityKey';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { refusalOfMember } from '#apollo/utils/refusal';
 import { settleMutation } from '#apollo/utils/settleMutation';
@@ -32,7 +34,10 @@ import { useTranslation } from '#i18n';
 import { heldRow, useRows } from '#replica/useRow';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import { unnamedUnit } from '#apollo/utils/unnamedUnit';
-import type { PantryStockCheckEntryInput } from '#graphql/generated/schemaTypes';
+import type {
+  Pantry,
+  PantryStockCheckEntryInput,
+} from '#graphql/generated/schemaTypes';
 import {
   measureIn,
   type UnitIndex,
@@ -206,6 +211,8 @@ function entryOf(
 /** What became of one pantry's check: `sent` is false when nothing of it went. */
 export interface RecordedCheck {
   readonly sent: boolean;
+  /** The server has recorded it: a check kept in the queue is only sent. */
+  readonly isAnswered: boolean;
   /** The rows the server refused, with why, its code and the input it names. */
   readonly refused: readonly {
     readonly pantryItemId: string;
@@ -214,6 +221,23 @@ export interface RecordedCheck {
     readonly field: string | null;
   }[];
 }
+
+/**
+ * Drops the pantry's list of what is worth checking, so it is asked for again:
+ * a write's answer settles in the rows, and never reaches Apollo's cache.
+ */
+export const forgetStockToConfirm = (
+  cache: ApolloCache,
+  pantryId: string,
+): void => {
+  cache.evict({
+    id: cache.identify({
+      __typename: 'Pantry',
+      id: pantryId,
+    } satisfies EntityKey),
+    fieldName: 'stockToConfirm' satisfies keyof Pantry,
+  });
+};
 
 /**
  * Records one pantry's answers, each against the version its stack was
@@ -238,7 +262,7 @@ export function useRecordStockCheck() {
         () => Promise.reject(new UnreadVersionError('PantryItem')),
         { ...settle, document: recordPantryStockCheckWrite.document },
       );
-      return { sent: false, refused: [] };
+      return { sent: false, isAnswered: false, refused: [] };
     }
     const entries = locked.flatMap(answer => entryOf(answer, today) ?? []);
     if (entries.length < locked.length) {
@@ -246,7 +270,7 @@ export function useRecordStockCheck() {
         ...settle,
         document: recordPantryStockCheckWrite.document,
       });
-      return { sent: false, refused: [] };
+      return { sent: false, isAnswered: false, refused: [] };
     }
     const checkedAt = new Date().toISOString();
     const inputs: StockCheckInputs = {
@@ -282,21 +306,24 @@ export function useRecordStockCheck() {
       },
       inputs,
     );
-    const refused = (appliedPayload(settled.data)?.results ?? []).flatMap(
-      result => {
-        if (result.didSucceed) return [];
-        const code = result.failure?.code ?? null;
-        const field = result.failure?.issues[0]?.path ?? null;
-        return [
-          {
-            pantryItemId: result.pantryItemId,
-            kind: refusalOfMember(code, field).kind,
-            code,
-            field,
-          },
-        ];
-      },
-    );
-    return { sent: settled.status !== 'failed', refused };
+    const payload = appliedPayload(settled.data);
+    const refused = (payload?.results ?? []).flatMap(result => {
+      if (result.didSucceed) return [];
+      const code = result.failure?.code ?? null;
+      const field = result.failure?.issues[0]?.path ?? null;
+      return [
+        {
+          pantryItemId: result.pantryItemId,
+          kind: refusalOfMember(code, field).kind,
+          code,
+          field,
+        },
+      ];
+    });
+    return {
+      sent: settled.status !== 'failed',
+      isAnswered: !!payload,
+      refused,
+    };
   };
 }

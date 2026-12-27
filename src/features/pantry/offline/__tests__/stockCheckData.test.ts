@@ -80,6 +80,7 @@ describe('a stock check', () => {
     ]);
     expect(recorded).toEqual({
       sent: true,
+      isAnswered: true,
       refused: [
         {
           pantryItemId: 'eggs',
@@ -109,7 +110,11 @@ describe('a stock check', () => {
       },
     ]);
 
-    expect(recorded).toEqual({ sent: false, refused: [] });
+    expect(recorded).toEqual({
+      sent: false,
+      isAnswered: false,
+      refused: [],
+    });
     expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
   });
 });
