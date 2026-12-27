@@ -160,7 +160,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     source === 'storeMode' ? shoppingListId : undefined,
     item,
   );
-  const household = useProductDietaryAlerts(item.id);
+  const household = useProductDietaryAlerts(item.id, shoppingListId);
   const origin = useProductOrigin(item.id, item.brandParentName);
   // Mounted per scan: a second read of the same lists asks nothing.
   const brandLists = useBrandLists();

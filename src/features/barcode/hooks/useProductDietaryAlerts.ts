@@ -8,15 +8,12 @@ import {
 } from '#domain/dietary';
 import { useRestrictionsInPlay } from '#features/profile/hooks/useRestrictionsInPlay';
 import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
-import {
-  useSelectedHomeId,
-  useUser,
-  useIsApiUnavailable,
-} from '#store/useAppStore';
+import { useUser, useIsApiUnavailable } from '#store/useAppStore';
 import {
   ProductDietaryAlertsDocument,
   UseProductDietaryAlerts_ItemFragmentDoc,
 } from './useProductDietaryAlerts.generated';
+import { useScanHomeId } from './useScanHomeId';
 
 /** A product of the same kind that meets no member's restriction. */
 export interface DietaryAlternative {
@@ -28,11 +25,12 @@ export interface DietaryAlternative {
 
 /**
  * The household's alerts for one product, read through the persisted cache so
- * a product checked before still shows them offline.
+ * a product checked before still shows them offline. `listId` is the list the
+ * product was scanned for, whose household they are.
  */
-export function useProductDietaryAlerts(itemId: string) {
+export function useProductDietaryAlerts(itemId: string, listId?: string) {
   const { t } = useTranslation('barcode');
-  const homeId = useSelectedHomeId();
+  const homeId = useScanHomeId(listId);
   const currentUserId = useUser()?.id;
   const offline = useIsApiUnavailable();
   const restrictionsInPlay = useRestrictionsInPlay(homeId);

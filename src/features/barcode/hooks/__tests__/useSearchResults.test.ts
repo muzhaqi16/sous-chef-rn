@@ -12,6 +12,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { CreateItemDocument } from '#operations/item/item.generated';
 import {
   ConfirmItemImageUploadDocument,
@@ -72,7 +73,12 @@ const scan = (
 ) =>
   renderHookOnDevice(
     () => ({
-      ...useSearchResults(code, format, pantryId, pricesListId),
+      ...useSearchResults(
+        code,
+        format,
+        pantryId,
+        pricesListId ? { id: pricesListId, withPrices: true } : undefined,
+      ),
       sheetOpen: useBottomSheetState().scannerSheetVisible,
     }),
     { link: server.link, seed, buildFlags },
@@ -203,10 +209,20 @@ describe('what the lookup asks for', () => {
     ],
     // Store mode's price lines ride it too, with the list they are compared at.
     [
-      'what the household paid, in store mode',
-      { pricesListId: 'list-1', seed: [aHome({ id: 'home-1' })] },
+      "what the list's household paid, in store mode",
       {
-        homeId: 'home-1',
+        pricesListId: 'list-1',
+        seed: [
+          aHome({ id: 'home-2' }),
+          aHome({ id: 'home-1' }),
+          aShoppingList({
+            id: 'list-1',
+            home: { id: 'home-2', name: 'Cabin' },
+          }),
+        ],
+      },
+      {
+        homeId: 'home-2',
         withHome: true,
         withPrices: true,
         withShelfPrices: true,

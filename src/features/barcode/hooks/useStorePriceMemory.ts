@@ -12,13 +12,13 @@ import {
 import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
-import { useSelectedHomeId } from '#store/useAppStore';
 import {
   HouseholdUsualUnitPriceDocument,
   StorePriceMemoryDocument,
   UseStorePriceMemory_ItemFragmentDoc,
   type HouseholdUsualUnitPriceQueryVariables,
 } from './useStorePriceMemory.generated';
+import { useScanHomeId } from './useScanHomeId';
 import { useShoppedStore } from '#features/shoppingList/hooks/useShoppedStore';
 import { unitLabel } from '#utils/formatQuantity';
 import {
@@ -77,7 +77,7 @@ export function useStorePriceMemory(
 ) {
   const { t } = useTranslation('barcode');
   const units = useUnitIndex();
-  const homeId = useSelectedHomeId();
+  const homeId = useScanHomeId(listId);
   const shown = listId && homeId ? { listId, homeId } : null;
   // The scan's lookup stores these with the item and the list in store mode,
   // so this asks only for an item that came another way.
