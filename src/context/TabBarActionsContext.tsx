@@ -35,6 +35,22 @@ export interface TabBarAddAction {
   testID?: string;
 }
 
+/**
+ * Whether the `+` opens a menu of these actions. One action runs at once, and
+ * actions all refused for the same reason say it instead of listing it.
+ */
+export function opensAddMenu(actions: readonly TabBarAddAction[]): boolean {
+  const [first, ...rest] = actions;
+  if (!first || rest.length === 0) return false;
+  const refusal = first.disabledReason;
+  const refusedAlike =
+    !!refusal &&
+    actions.every(
+      action => !action.pending && action.disabledReason === refusal,
+    );
+  return !refusedAlike;
+}
+
 interface TabBarSettersContextType {
   setActiveTab: (tabName: string) => void;
   setOverlayOpen: (isOpen: boolean) => void;
@@ -55,7 +71,7 @@ interface TabBarStateContextType {
   showAddButton: boolean;
   addButtonConfig: AddButtonConfig;
 
-  /** The active tab's add menu; with two or more entries the `+` opens it. */
+  /** The active tab's add actions; `opensAddMenu` says if the `+` lists them. */
   addMenu?: readonly TabBarAddAction[];
   isAddMenuOpen: boolean;
 

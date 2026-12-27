@@ -582,13 +582,15 @@ export const ShoppingListMainContent: React.FC<
   const emptyStateConfig = {
     icon: 'cart-outline',
     title: t('shoppingListScreen.emptyTitle'),
-    description: t('shoppingListScreen.emptyDescription'),
-    // The floating +'s menu, which also says why a member may not add.
-    action: {
-      label: t('labels.addItem'),
-      icon: 'add',
-      onPress: () => setAddMenuOpen(true),
-    },
+    // Offered only to who may add, as the pantry's is; the + says why not.
+    ...(permissions.canAddItems && {
+      description: t('shoppingListScreen.emptyDescription'),
+      action: {
+        label: t('labels.addItem'),
+        icon: 'add',
+        onPress: () => setAddMenuOpen(true),
+      },
+    }),
   };
 
   return (

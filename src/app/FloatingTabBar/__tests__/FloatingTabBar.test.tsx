@@ -268,14 +268,20 @@ describe('FloatingTabBar', () => {
       expect(menuReadsOpen()).toBe(false);
     });
 
-    it('says why a menu of one cannot run, and runs nothing', async () => {
-      const only = { ...entry('Link'), disabledReason: 'Needs a connection' };
-      renderTabBar({ menu: [only] });
+    it('is dimmed and says why while nothing can be added, opening no menu', async () => {
+      const refused = (key: string) => ({
+        ...entry(key),
+        disabledReason: 'Needs a connection',
+      });
+      const link = refused('Link');
+      renderTabBar({ menu: [link, refused('Photo')] });
+      expect(addButton()).toBeDisabled();
 
       await userEvent.setup().press(addButton());
 
       expect(toastService.info).toHaveBeenCalledWith('Needs a connection');
-      expect(only.onPress).not.toHaveBeenCalled();
+      expect(menuReadsOpen()).toBe(false);
+      expect(link.onPress).not.toHaveBeenCalled();
     });
   });
 

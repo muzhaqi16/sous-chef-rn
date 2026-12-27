@@ -6,6 +6,7 @@ import {
   type ParamListBase,
 } from '@react-navigation/native';
 import {
+  opensAddMenu,
   useTabBarSetters,
   type TabBarAddAction,
 } from '#context/TabBarActionsContext';
@@ -41,9 +42,8 @@ function focusedTab(navigation: Navigable): string | null {
 
 /**
  * Runs an add another tab asked for: the named action, else the only one. One
- * still loading waits for the actions to change. One that cannot run says why:
- * in the menu when there are several, alone when there is one, since the bar
- * draws no menu for a single action.
+ * still loading waits for the actions to change. One that cannot run says why,
+ * in the menu when the `+` opens one and alone when it does not.
  */
 function startPendingAdd(
   pending: PendingTabAdd,
@@ -60,8 +60,9 @@ function startPendingAdd(
     return 'done';
   }
   if (action?.pending) return 'waiting';
-  if (actions.length > 1) openMenu();
-  else if (action?.disabledReason) toastService.info(action.disabledReason);
+  const refusal = (action ?? actions[0])?.disabledReason;
+  if (opensAddMenu(actions)) openMenu();
+  else if (refusal) toastService.info(refusal);
   return 'done';
 }
 

@@ -1300,13 +1300,16 @@ describe('the + menu', () => {
     expect(addMenuEntries()).toEqual(ADDS);
   });
 
-  it('says why a guest may not add', async () => {
+  it('says why a guest may not add, and offers no Add item', async () => {
     await openListTab({ role: MembershipRole.Guest });
+    expect(screen.queryByText(t('labels.addItem'))).not.toBeOnTheScreen();
 
     await pressAdd();
 
-    const reason = t('shoppingListScreen.noAddPermission');
-    expect(addMenuEntries()).toEqual(ADDS.map(label => `${label}, ${reason}`));
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('shoppingListScreen.noAddPermission'),
+    );
+    expect(screen.queryByRole('menuitem')).not.toBeOnTheScreen();
   });
 });
 

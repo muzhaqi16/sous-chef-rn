@@ -11,6 +11,7 @@ import Animated, {
 import { StyleSheet } from 'react-native-unistyles';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import {
+  opensAddMenu,
   useTabBarHeight,
   useTabBarState,
   useTabBarSetters,
@@ -90,9 +91,9 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
 
   const showNavigationLabels = useShowNavigationLabels();
 
-  // A menu of one is its action; of two or more, the `+` opens it.
-  const [onlyAction] = addMenu ?? [];
-  const hasMenu = !!addMenu && addMenu.length > 1;
+  // With no menu to open, the `+` is its first action, or why none can run.
+  const [firstAction] = addMenu ?? [];
+  const hasMenu = !!addMenu && opensAddMenu(addMenu);
   const isMenuShown = hasMenu && isAddMenuOpen;
   const menuProgress = useSharedValue(0);
   // The scrim fades on its own: the `+`'s under-damped spring would swing its
@@ -113,10 +114,10 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const handleAddPress = () => {
     if (hasMenu) {
       setAddMenuOpen(!isAddMenuOpen);
-    } else if (onlyAction?.disabledReason) {
-      toastService.info(onlyAction.disabledReason);
+    } else if (firstAction?.disabledReason) {
+      toastService.info(firstAction.disabledReason);
     } else {
-      onlyAction?.onPress();
+      firstAction?.onPress();
     }
   };
   const {
@@ -316,7 +317,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         onPress={handleAddPress}
         icon={addButtonConfig.icon}
         iconLibrary={addButtonConfig.iconLibrary}
-        disabledReason={hasMenu ? undefined : onlyAction?.disabledReason}
+        disabledReason={hasMenu ? undefined : firstAction?.disabledReason}
         {...(hasMenu && { menuOpen: isAddMenuOpen, menuProgress })}
       />
     </Animated.View>
