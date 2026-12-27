@@ -7,7 +7,11 @@ import {
   type ShoppingTrip,
 } from '#features/shoppingList/domain/purchaseStore';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
+import {
+  hydrateWhenStarted,
+  persistStore,
+  storeLoaded,
+} from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 
 interface TripsState {
@@ -44,20 +48,30 @@ const storeIn = (
 const tripsOn = ({ trips }: TripsState): TripsState['trips'] =>
   Object.fromEntries(Object.entries(trips).filter(([, trip]) => isOn(trip)));
 
+/** Runs `write` over the trips the device kept: now, or once they load. */
+const overKeptTrips = (write: () => void): void => {
+  if (useTripsStore.persist.hasHydrated()) write();
+  else void storeLoaded(useTripsStore).then(write);
+};
+
 /** Puts the shopper's trip on a list at `store`, on this device alone. */
 export function startTrip(listId: string, { id, name }: PurchaseStore): void {
-  useTripsStore.setState(state => ({
-    trips: {
-      ...tripsOn(state),
-      [listId]: { store: { id, name }, lastActiveAt: Date.now() },
-    },
-  }));
+  overKeptTrips(() =>
+    useTripsStore.setState(state => ({
+      trips: {
+        ...tripsOn(state),
+        [listId]: { store: { id, name }, lastActiveAt: Date.now() },
+      },
+    })),
+  );
 }
 
 /** An item was ticked on the list: the trip on it, if any, lasts from now. */
 export function continueTrip(listId: string): void {
-  const store = tripStoreNow(listId);
-  if (store) startTrip(listId, store);
+  overKeptTrips(() => {
+    const store = tripStoreNow(listId);
+    if (store) startTrip(listId, store);
+  });
 }
 
 /** The store of the trip on a list as it is now; null with none on. */
@@ -65,9 +79,8 @@ export const tripStoreNow = (listId: string): PurchaseStore | null =>
   storeIn(useTripsStore.getState(), listId);
 
 /**
- * Loads the trips the device kept. A caller of `startTrip` or `tripStoreNow`
- * uses it as it mounts: the module loads at its first use, a press can't wait
- * for it, and a trip started before it loads is lost under the kept ones.
+ * Loads the trips the device kept. A caller of `tripStoreNow` uses it as it
+ * mounts: the module loads at its first use, and a press can't wait for it.
  */
 export function useTripsLoaded(): void {
   useTripsStore(() => null);

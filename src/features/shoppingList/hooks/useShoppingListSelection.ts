@@ -3,6 +3,7 @@ import { selectedShoppingListId as selectionNow } from '#store/accessors';
 import { useIsApiUnavailable, useShoppingListState } from '#store/useAppStore';
 import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
 import { readFeedAgain } from '#hooks/data/feedState';
+import { watchListGone } from '#features/shoppingList/offline/useRowListReads';
 import { useActiveShoppingListId } from './useActiveShoppingListId';
 
 /**
@@ -40,14 +41,17 @@ export function useShoppingListSelection(lists: ListSummary[]) {
   }
 
   // A list just joined comes with this read; one it still leaves out is gone.
+  // A read that fails settles nothing, so the next one to land does.
   useEffect(() => {
     if (!pendingId || offline) return;
     let waiting = true;
+    const stopWatching = watchListGone(pendingId, () => setPendingId(null));
     void readFeedAgain().then(({ error }) => {
       if (waiting && !error) setPendingId(null);
     });
     return () => {
       waiting = false;
+      stopWatching();
     };
   }, [pendingId, offline]);
 

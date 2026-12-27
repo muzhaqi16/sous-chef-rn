@@ -235,11 +235,13 @@ export const ShoppingListMainContent: React.FC<
   const storeCorrection = useStoreCorrection(currentListId);
   // A store refused stops here, before anything moves, and the sheet stays open.
   const handleMoveAll = async (corrections: readonly StoreCorrection[]) => {
-    for (const { lineIds, store } of corrections) {
-      if (!(await storeCorrection.correct(lineIds, store))) return;
+    for (const correction of corrections) {
+      const { lineIds, store } = correction;
+      if (!(await storeCorrection.correct(lineIds, store))) return correction;
     }
     setMoveAllOpen(false);
     await batchMoveToPantry();
+    return null;
   };
 
   // --- Selector Hook ---

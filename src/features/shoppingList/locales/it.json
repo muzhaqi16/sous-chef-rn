@@ -318,6 +318,7 @@
     "emptyTitle": "Nessun articolo in questa lista",
     "emptyDescription": "Aggiungi alcuni articoli per iniziare",
     "noAddPermission": "Non hai il permesso di aggiungere articoli a questa lista",
+    "noEditPermission": "Non hai il permesso di modificare gli articoli di questa lista",
     "shareOfferTitle": "Fai la spesa con qualcuno?",
     "shareOfferBody": "Condividi questa lista per aggiungere e spuntare articoli insieme."
   },

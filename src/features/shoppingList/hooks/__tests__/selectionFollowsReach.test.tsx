@@ -2,8 +2,10 @@ import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   answerReach,
+  answerReachAgain,
   reachChangedElsewhere,
   reachRead,
+  refuseReach,
 } from '#/test-utils/builders/feed';
 import {
   EdgeServer,
@@ -42,11 +44,17 @@ it('falls back to the default list when the selected one is no longer shared', a
   expect(useStore.getState().selectedShoppingListId).toBe('list-1');
   expect(result.current.currentListId).toBe('list-1');
 
-  // An old link names it still.
+  // An old link names it still, and what the account reaches can't be read.
+  refuseReach(server);
   act(() => {
     useStore.setState({ selectedShoppingListId: 'list-2' });
   });
   await reachRead(server, 3);
+  expect(result.current.currentListId).toBe('list-2');
+
+  answerReachAgain(server);
+  await reachChangedElsewhere(server);
+  await reachRead(server, 4);
 
   expect(result.current.currentListId).toBe('list-1');
 });

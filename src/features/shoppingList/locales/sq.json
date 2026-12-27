@@ -318,6 +318,7 @@
     "emptyTitle": "Asnjë artikull në këtë listë",
     "emptyDescription": "Shto disa artikuj për të nisur",
     "noAddPermission": "Nuk keni leje për të shtuar artikuj në këtë listë",
+    "noEditPermission": "Nuk keni leje për të modifikuar artikujt në këtë listë",
     "shareOfferTitle": "Bën blerjet me dikë?",
     "shareOfferBody": "Ndaje këtë listë që të shtoni dhe të shënoni artikuj bashkë."
   },

@@ -16,3 +16,15 @@ export function useAddRefusal({
     ? t('shoppingListScreen.noAddPermission')
     : t('labels.loading');
 }
+
+/** Why the person cannot edit the list's items, as `useAddRefusal` says it. */
+export function useEditRefusal({
+  canEditItems,
+  resolved,
+}: ShoppingListPermissions): string | undefined {
+  const { t } = useTranslation('shoppingList');
+  if (canEditItems) return undefined;
+  return resolved
+    ? t('shoppingListScreen.noEditPermission')
+    : t('labels.loading');
+}

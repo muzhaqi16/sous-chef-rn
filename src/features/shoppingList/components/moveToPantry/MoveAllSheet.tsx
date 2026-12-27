@@ -32,10 +32,12 @@ interface MoveAllSheetProps
   lines: readonly ListedLine[];
   onClose: () => void;
   /**
-   * Saves the stores changed here, then closes the sheet and moves; a refused
-   * store leaves it open.
+   * Saves the stores changed here, then closes the sheet and moves; resolves
+   * to the change refused, which leaves it open, else null.
    */
-  onConfirm: (corrections: readonly StoreCorrection[]) => Promise<void>;
+  onConfirm: (
+    corrections: readonly StoreCorrection[],
+  ) => Promise<StoreCorrection | null>;
 }
 
 type MoveAllContentProps = Omit<MoveAllSheetProps, 'visible'>;
@@ -133,8 +135,14 @@ const MoveAllContent: React.FC<MoveAllContentProps> = ({
     });
   const confirm = async () => {
     setSaving(true);
-    await onConfirm(corrections);
+    const refused = await onConfirm(corrections);
     setSaving(false);
+    if (!refused) return;
+    // Its lines show the store they had, and the next confirm moves them so.
+    setPicks(
+      before =>
+        new Map([...before].filter(([id]) => !refused.lineIds.includes(id))),
+    );
   };
 
   return (

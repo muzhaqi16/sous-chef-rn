@@ -577,7 +577,7 @@ describe('the bought lines', () => {
 
   it.each([
     ['moves with the store corrected on its form', false],
-    ['stays when that store is refused', true],
+    ['stays when that store is refused, and moves at its own next', true],
   ])('%s', async (_, refused) => {
     correcting(refused ? ['line-9'] : [])
       .answers(MoveToPantryPurchaseInfoDocument, {
@@ -601,11 +601,13 @@ describe('the bought lines', () => {
       shoppingListTestIDs.moveToPantryStoreField,
     );
     expect(correctionsSent()).toEqual([]);
-    await userEvent.setup().press(
-      within(screen.getByTestId(kitTestIDs.sheetBar)).getByRole('button', {
-        name: t('moveToPantry.title'),
-      }),
-    );
+    const confirm = () =>
+      userEvent.setup().press(
+        within(screen.getByTestId(kitTestIDs.sheetBar)).getByRole('button', {
+          name: t('moveToPantry.title'),
+        }),
+      );
+    await confirm();
     await server.answered(CorrectPurchasedItemsStoreDocument);
 
     expect(correctionsSent()).toEqual([
@@ -614,6 +616,10 @@ describe('the bought lines', () => {
     expect(server.requestsFor(MoveShoppingItemToPantryDocument)).toHaveLength(
       refused ? 0 : 1,
     );
+
+    if (refused) await confirm();
+    await server.requested(MoveShoppingItemToPantryDocument);
+    expect(correctionsSent()).toHaveLength(1);
   });
 
   // Only a list in a home has a pantry to move to.
@@ -925,9 +931,13 @@ describe('the move of everything bought', () => {
       t('shoppingListScreens.storeNotCorrected'),
     );
     expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toEqual([]);
-    expect(
-      screen.getByTestId(shoppingListTestIDs.moveAllConfirm),
-    ).toBeEnabled();
+
+    // Its store is as it was, so the next confirm moves everything.
+    expect(from(2, 'ALDI')).toBeTruthy();
+    await confirmMoveAll();
+    await server.requested(MovePurchasedItemsToPantryDocument);
+    expect(correctionsSent()).toHaveLength(1);
+    expect(movedLines()).toEqual([['line-1', 'line-2']]);
   });
 
   it('lets a guest change the store of what they ticked alone', async () => {
@@ -1300,9 +1310,21 @@ describe('the + menu', () => {
     expect(addMenuEntries()).toEqual(ADDS);
   });
 
-  it('says why a guest may not add, from the + and from Add item', async () => {
+  it('says why a guest may not add, from the + and from Add item, with no menu over the list', async () => {
     const reason = t('shoppingListScreen.noAddPermission');
-    await openListTab({ role: MembershipRole.Guest });
+    const becomes = (role: MembershipRole) =>
+      act(() => seedDevice(aHome({ ...FAMILY, role, pantries: ['p1'] })));
+    const listRead = () => screen.queryByText(t('labels.addItem'));
+    await openListTab();
+    await pressAdd();
+    expect(listRead()).toBeNull();
+
+    // The menu open as they became one is gone, and stays so if they are not.
+    becomes(MembershipRole.Guest);
+    expect(listRead()).toBeVisible();
+    becomes(MembershipRole.Owner);
+    expect(listRead()).toBeVisible();
+    becomes(MembershipRole.Guest);
 
     await pressAdd();
     expect(toastService.info).toHaveBeenLastCalledWith(reason);

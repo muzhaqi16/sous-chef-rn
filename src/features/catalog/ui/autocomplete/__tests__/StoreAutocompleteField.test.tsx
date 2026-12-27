@@ -65,7 +65,7 @@ function renderField(
   variant: 'inline' | 'modal',
   server: EdgeServer,
   seed = [aStore({ id: 'label-1', name: 'Corner Grocer' })],
-  opensOnFocus = false,
+  { opensOnFocus = false, value = '' } = {},
 ) {
   const onChangeText = jest.fn();
   const onStoreSelected = jest.fn();
@@ -73,7 +73,7 @@ function renderField(
     <StoreAutocompleteField
       variant={variant}
       opensOnFocus={opensOnFocus}
-      value=""
+      value={value}
       onChangeText={onChangeText}
       onStoreSelected={onStoreSelected}
       testID={FIELD}
@@ -138,11 +138,14 @@ describe('StoreAutocompleteField', () => {
           // Kept as any of its stores, which the field can't take as one store.
           aUsualStore({ chain: { id: 'chain-1', name: 'ALDI' } }),
         ],
-        true,
+        { opensOnFocus: true, value: 'ALDI' },
       );
 
       fireEvent(screen.getByTestId(FIELD), 'focus');
 
+      expect(
+        screen.getByTestId(catalogTestIDs.autocompleteSearch(FIELD)),
+      ).toHaveDisplayValue('');
       expect(
         screen
           .getAllByText(/^(Giant Eagle|Corner Grocer|ALDI)$/)

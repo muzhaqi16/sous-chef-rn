@@ -76,6 +76,7 @@ interface TabBarStateContextType {
 
   /** The active tab's add actions; `opensAddMenu` says if the `+` lists them. */
   addMenu?: readonly TabBarAddAction[];
+  /** The active tab's menu is on screen: opened, with actions to list. */
   isAddMenuOpen: boolean;
 
   activeTab: string;
@@ -125,6 +126,9 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
     setIsOverlayOpen(isOpen);
   };
 
+  const closeAddMenu = (tab: string) =>
+    setOpenMenuTab(open => (open === tab ? null : open));
+
   const setAddMenu = (
     tab: string,
     actions: readonly TabBarAddAction[] | undefined,
@@ -136,6 +140,8 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
       else delete next[tab];
       return next;
     });
+    // A menu whose actions stop listing is closed: only a press reopens it.
+    if (actions && !opensAddMenu(actions)) closeAddMenu(tab);
   };
 
   const handleSetActiveTab = (tabName: string) => {
@@ -149,7 +155,7 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
     setAddButtonRect,
     setAddMenu,
     openAddMenu: setOpenMenuTab,
-    closeAddMenu: tab => setOpenMenuTab(open => (open === tab ? null : open)),
+    closeAddMenu,
     setTabBarHeight,
     scrollTabBarHidden,
   };
@@ -162,11 +168,14 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
     iconLibrary: 'Ionicons',
   };
 
+  const addMenu = activeTab ? tabMenus[activeTab] : undefined;
+
   const stateValue: TabBarStateContextType = {
     showAddButton: shouldShowAdd,
     addButtonConfig,
-    addMenu: activeTab ? tabMenus[activeTab] : undefined,
-    isAddMenuOpen: openMenuTab === activeTab,
+    addMenu,
+    isAddMenuOpen:
+      openMenuTab === activeTab && !!addMenu && opensAddMenu(addMenu),
     activeTab,
     isOverlayOpen,
     addButtonRect,

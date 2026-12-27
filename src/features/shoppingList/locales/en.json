@@ -318,6 +318,7 @@
     "emptyTitle": "No items in this list",
     "emptyDescription": "Add some items to get started",
     "noAddPermission": "You don't have permission to add items to this list",
+    "noEditPermission": "You don't have permission to edit items on this list",
     "shareOfferTitle": "Shopping with someone?",
     "shareOfferBody": "Share this list to add and check off items together."
   },

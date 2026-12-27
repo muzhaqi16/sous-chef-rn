@@ -123,15 +123,19 @@ describe('ShoppingListItemDetail', () => {
   const openBeforeTheList = () =>
     renderDetail({ seed: [anAccount({ id: ME })] });
 
-  it('opens the line’s edit, for whoever may edit the list’s items', () => {
+  it('opens the line’s edit, and tells whoever may not edit the list’s items', () => {
     const sharedWithMe = (canEditItems: boolean) => ({
       owner: undefined,
       collaborators: [{ personId: ME, canMarkPurchased: true, canEditItems }],
     });
+    const edit = () =>
+      screen.getByTestId(shoppingListTestIDs.itemDetailEditButton);
     openDetail(bread(), { list: sharedWithMe(false) });
-    expect(
-      screen.queryByTestId(shoppingListTestIDs.itemDetailEditButton),
-    ).toBeNull();
+    expect(edit()).toBeDisabled();
+    fireEvent.press(edit());
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('shoppingListScreen.noEditPermission'),
+    );
 
     act(() =>
       seedDevice(
@@ -142,9 +146,7 @@ describe('ShoppingListItemDetail', () => {
         }),
       ),
     );
-    fireEvent.press(
-      screen.getByTestId(shoppingListTestIDs.itemDetailEditButton),
-    );
+    fireEvent.press(edit());
 
     expect(
       screen.getByText(

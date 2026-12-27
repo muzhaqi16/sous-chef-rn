@@ -318,6 +318,7 @@
     "emptyTitle": "Sin artículos en esta lista",
     "emptyDescription": "Añade algunos artículos para empezar",
     "noAddPermission": "No tienes permiso para añadir artículos a esta lista",
+    "noEditPermission": "No tienes permiso para editar los artículos de esta lista",
     "shareOfferTitle": "¿Compras con alguien?",
     "shareOfferBody": "Comparte esta lista para añadir y marcar artículos en equipo."
   },

@@ -172,6 +172,12 @@ export function BottomSheetAutocompleteInput<T>({
     setUserDismissed(false);
   };
 
+  // The search opens empty, as its rows do: the value held is no term typed.
+  const handleFocus = () => {
+    startSearch('focused');
+    setSearchTerm('');
+  };
+
   const handleTextChange = (text: string) => {
     startSearch('typed');
     onChangeText(text);
@@ -300,7 +306,7 @@ export function BottomSheetAutocompleteInput<T>({
         style={[styles.fieldInput, error && styles.fieldInputError]}
         value={value}
         onChangeText={handleTextChange}
-        onFocus={opensOnFocus ? () => startSearch('focused') : undefined}
+        onFocus={opensOnFocus ? handleFocus : undefined}
         onEndEditing={handleEndEditing}
         placeholder={placeholder}
         testID={testID}

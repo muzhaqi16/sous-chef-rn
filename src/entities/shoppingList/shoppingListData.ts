@@ -155,6 +155,7 @@ export function heldLinesToBuy(listId: string): readonly LineToBuy[] {
       ),
     )
     .all()
+    .filter(heldWhole)
     .map(({ id, item, itemName, quantity, notes }) => ({
       id,
       itemId: item?.id ?? null,

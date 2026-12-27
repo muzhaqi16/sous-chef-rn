@@ -276,6 +276,8 @@ export function useMoveToPantryForm({
     );
     setIsMoving(false);
     if (moved) onClose();
+    // One that was taken is the line's own by now: only a refused one goes.
+    else setPickedStore(null);
   };
 
   return {
