@@ -7,6 +7,7 @@ import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { FlashList } from '@shopify/flash-list';
+import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { StyleSheet } from 'react-native-unistyles';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
@@ -343,6 +344,7 @@ export function BottomSheetAutocompleteInput<T>({
           <FlashList
             renderScrollComponent={BottomSheetScrollable}
             data={data}
+            maintainVisibleContentPosition={MVCP_DISABLED}
             keyExtractor={keyExtractor}
             getItemType={getItemType}
             renderItem={renderAutocompleteItem}

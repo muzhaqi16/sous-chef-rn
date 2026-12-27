@@ -12,7 +12,10 @@ import { MyRecipeCard } from '#features/recipes/components/MyRecipeCard';
 import type { Recipe } from '#entities/recipe/domain/recipe';
 import { useRecipeManagement } from './useRecipeManagement';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
+import {
+  FLASHLIST_DEFAULTS,
+  MVCP_DISABLED,
+} from '#constants/flashListDefaults';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 import { SubScreen } from '#components/templates/SubScreen';
@@ -132,6 +135,7 @@ const MyRecipesContent: React.FC = () => {
             onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
             onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
             data={filteredRecipes}
+            maintainVisibleContentPosition={MVCP_DISABLED}
             keyExtractor={keyExtractor}
             getItemType={getItemType}
             renderItem={renderItem}

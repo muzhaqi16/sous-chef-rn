@@ -12,7 +12,10 @@ import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
 import { FlashList } from '@shopify/flash-list';
 import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
+import {
+  FLASHLIST_DEFAULTS,
+  MVCP_DISABLED,
+} from '#constants/flashListDefaults';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { useOpening } from '#hooks/ui/useOpening';
@@ -254,6 +257,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
       <FlashList
         renderScrollComponent={BottomSheetScrollable}
         data={filteredRecipes}
+        maintainVisibleContentPosition={MVCP_DISABLED}
         keyExtractor={keyExtractor}
         getItemType={getItemType}
         renderItem={({ item }) => (

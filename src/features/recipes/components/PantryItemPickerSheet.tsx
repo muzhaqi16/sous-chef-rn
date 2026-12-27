@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
 import { FlashList } from '@shopify/flash-list';
+import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { RowCard } from '#components/atoms/RowCard';
@@ -104,6 +105,7 @@ const PantryItemPicker: React.FC<
       <FlashList
         renderScrollComponent={BottomSheetScrollable}
         data={found}
+        maintainVisibleContentPosition={MVCP_DISABLED}
         keyExtractor={keyOf}
         getItemType={getItemType}
         extraData={pickedId}

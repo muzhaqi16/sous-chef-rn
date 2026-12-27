@@ -7,6 +7,7 @@ import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { FlashList } from '@shopify/flash-list';
+import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { StyleSheet } from 'react-native-unistyles';
 import { Loading } from '#components/molecules/Loading';
 import { Icon } from '#components/atoms/Icon';
@@ -298,6 +299,7 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
         <FlashList
           renderScrollComponent={BottomSheetScrollable}
           data={filteredFolders}
+          maintainVisibleContentPosition={MVCP_DISABLED}
           renderItem={renderFolderItem}
           getItemType={getItemType}
           keyExtractor={(item: string) => item}

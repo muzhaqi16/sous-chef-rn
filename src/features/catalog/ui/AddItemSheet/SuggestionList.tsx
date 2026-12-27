@@ -11,7 +11,10 @@ import { useTranslation } from '#i18n';
 import { PresenceRow } from '#components/atoms/PresenceRow';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { TextLink } from '#components/atoms/TextLink';
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
+import {
+  FLASHLIST_DEFAULTS,
+  MVCP_DISABLED,
+} from '#constants/flashListDefaults';
 import { RowReflowContext, useRowReflow } from '#hooks/animations/useRowReflow';
 import {
   RowPresenceContext,
@@ -197,6 +200,7 @@ export function SuggestionList<T extends BaseSuggestionItem>({
           <FlashList
             ref={listRef}
             data={rows}
+            maintainVisibleContentPosition={MVCP_DISABLED}
             keyExtractor={keyOfEntry}
             getItemType={getItemType}
             renderItem={renderEntry}
