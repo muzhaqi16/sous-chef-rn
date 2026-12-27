@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
@@ -17,6 +17,7 @@ import { PackageContentsFields } from '#features/catalog/ui/PackageContentsField
 import { useSetPackageSize } from '#features/pantry/hooks/useSetPackageSize';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useOpening } from '#hooks/ui/useOpening';
+import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
@@ -99,14 +100,22 @@ const PackageSizeForm: React.FC<
     if (getFieldState('unit').invalid) void trigger('unit');
   };
 
-  const save = async (values: PackageSizeFormValues) => {
-    const adopted = await unitToAdopt(values.unit, values.unitId);
-    const unitId = adopted?.id ?? values.unitId;
+  /** A unit only the API names is known as it saves, so its rule can read it. */
+  const adoptTypedUnit = async () => {
+    const typed = getValues();
+    const unit = await unitToAdopt(typed.unit, typed.unitId);
+    if (!unit) return;
+    takeUnit(unit.id, unit.type);
+    setValue('unit', unit.label);
+  };
+
+  const [isAdopting, setIsAdopting] = useState(false);
+  const save = async ({ size, unitId }: PackageSizeFormValues) => {
     if (!unitId) {
       setError('unit', { message: t('packageSize.unitRequired') });
       return;
     }
-    const quantity = parseDecimalInput(values.size);
+    const quantity = parseDecimalInput(size);
     if (!(await setPackageSize(stack.id, { quantity, unitId }))) return;
     onSaved();
     onClose();
@@ -120,9 +129,11 @@ const PackageSizeForm: React.FC<
           onClose={onClose}
           confirm={{
             onPress: () => {
-              void handleSubmit(save, reportValidationErrors)();
+              void executeWithLoadingState(adoptTypedUnit, setIsAdopting).then(
+                () => handleSubmit(save, reportValidationErrors)(),
+              );
             },
-            loading: isSubmitting,
+            loading: isAdopting || isSubmitting,
             testID: recipesTestIDs.cookSizeSave,
           }}
         />

@@ -94,13 +94,15 @@ export function madeListAfter(
   const decided = [...lines.map(named), ...atHome, ...toCheck];
   const kept = <Food extends NamedFood>(foods: readonly Food[]) =>
     foods.filter(food => !decided.some(each => sameFood(each, food)));
-  // Another pantry's stock is not this one's to confirm.
-  const doubtedBefore = earlier.pantryId === pantryId ? earlier.inDoubt : [];
+  // Another pantry's stock is not this one's to confirm; with none looked in,
+  // what the earlier one doubted still stands.
+  const doubtedBefore =
+    pantryId === null || earlier.pantryId === pantryId ? earlier.inDoubt : [];
   return {
     lineIds: [...new Set([...stillToBuy, ...lineIds])],
     atHome: [...kept(earlier.atHome), ...atHome],
     toCheck: [...kept(earlier.toCheck), ...toCheck],
-    pantryId,
+    pantryId: pantryId ?? earlier.pantryId,
     inDoubt: soonestFirst([...kept(doubtedBefore), ...inDoubt]),
     isCheckOffered,
     isPartlyChecked: isPartlyChecked || earlier.isPartlyChecked,
@@ -129,6 +131,17 @@ export const withFoodLeftOff = (
   food: LeftOffFood,
   group: LeftOffGroup,
 ): MadeList => ({ ...made, [group]: [...made[group], food] });
+
+/** The list once the person put away the check of `foods`: it asks no more. */
+export const withFoodPutAway = (
+  made: MadeList,
+  foods: readonly FoodToConfirm[],
+): MadeList => ({
+  ...made,
+  inDoubt: made.inDoubt.filter(
+    food => !foods.some(each => sameFood(each, food)),
+  ),
+});
 
 /** Food a check found at home, and the line that comes off for it. */
 export interface FoodFound {

@@ -259,7 +259,10 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
       madeListAfter(
         earlier,
         derived,
-        { pantryId, isPartlyChecked: check === 'partial' },
+        {
+          pantryId: check === 'none' || check === 'off' ? null : pantryId,
+          isPartlyChecked: check === 'partial',
+        },
         heldLinesToBuy(listId),
       ),
     );

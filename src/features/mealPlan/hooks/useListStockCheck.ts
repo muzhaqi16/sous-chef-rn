@@ -8,6 +8,7 @@ import { useUnitIndex } from '#entities/unit/unitData';
 import { afterCheck } from '#features/mealPlan/domain/checkedFood';
 import {
   withFoodFound,
+  withFoodPutAway,
   withFoodStillListed,
   type FoodToConfirm,
 } from '#features/mealPlan/domain/madeList';
@@ -123,7 +124,7 @@ export function useListStockCheck({ listId, toBuyIds, inView }: ListToCheck) {
 
   const notNow = () => {
     if (!listId) return;
-    void updateMadeList(listId, kept => kept && { ...kept, inDoubt: [] });
+    void updateMadeList(listId, kept => kept && withFoodPutAway(kept, foods));
   };
 
   /** What the recorded answers of a round on `checkedListId` change on it. */

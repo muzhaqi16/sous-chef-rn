@@ -999,6 +999,52 @@ describe('food in doubt, once it is checked', () => {
     reasons: ['NOT_CONFIRMED_RECENTLY'],
   } as const;
 
+  it.each([
+    { looked: 'the same pantry', pantryId: 'pantry-1', asked: ['rice'] },
+    { looked: 'no pantry', pantryId: null, asked: ['rice'] },
+    { looked: 'another pantry', pantryId: 'pantry-2', asked: [] },
+  ])(
+    'is still asked about once more is added with $looked looked in: $asked',
+    ({ pantryId, asked }) => {
+      const stock = rice(1000);
+      const first = deriveWhole(
+        [cook('r')],
+        [recipe('r', [line('rice', 300, { unit: GRAM })])],
+        serverCover(
+          [
+            matched(
+              'r',
+              {
+                rice: { stacks: [{ ...inGrams(stock), confidence: doubted }] },
+              },
+              ['rice'],
+            ),
+          ],
+          holding([stock]),
+        ),
+      );
+      const second = deriveWhole([cook('s')], [recipe('s', [line('egg', 2)])]);
+      const listed = [...first.lines, ...second.lines].map(
+        ({ id, name, itemId }) => ({ id, name, itemId: itemId ?? null }),
+      );
+      const isPartlyChecked = false;
+      const made = madeListAfter(
+        madeListAfter(
+          undefined,
+          first,
+          { pantryId: 'pantry-1', isPartlyChecked },
+          listed,
+        ),
+        second,
+        { pantryId, isPartlyChecked },
+        listed,
+      );
+
+      expect(made.inDoubt.map(({ name }) => name)).toEqual(asked);
+      expect(made.pantryId).toBe(pantryId ?? 'pantry-1');
+    },
+  );
+
   it.each<{
     found: string;
     /** The stock in doubt behind the 300 g of rice the list asks for. */

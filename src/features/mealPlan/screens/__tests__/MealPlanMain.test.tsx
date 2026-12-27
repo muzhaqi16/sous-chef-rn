@@ -375,7 +375,35 @@ describe('the meal plan tab', () => {
       needs: [300, 'g'],
       atHome: { quantity: 1, unit: 'kg', held: 1000 },
     };
+    const FLOUR: Ingredient = {
+      name: 'Flour',
+      needs: [200, 'g'],
+      atHome: { quantity: 1, unit: 'kg', held: 1000 },
+    };
     const stackOf = ({ name }: Ingredient) => `stack-${name}`;
+    /** The pantry holding what `ingredients` have at home, less any used up. */
+    const pantryWith = (
+      ingredients: readonly Ingredient[],
+      usedUp?: Ingredient,
+    ) =>
+      aPantry({
+        id: 'pantry-1',
+        selected: true,
+        items: ingredients.flatMap(ingredient => {
+          const { name, atHome } = ingredient;
+          if (!atHome) return [];
+          const { quantity, unit } = atHome;
+          return [
+            aPantryItem({
+              id: stackOf(ingredient),
+              name,
+              item: { id: `item-${name}` },
+              quantity: ingredient === usedUp ? 0 : quantity,
+              unit: { symbol: unit, type: unit === 'pc' ? 'COUNT' : 'WEIGHT' },
+            }),
+          ];
+        }),
+      });
     const DOUBTED = {
       level: 'LOW' as const,
       reasons: ['NOT_CONFIRMED_RECENTLY' as const],
@@ -447,27 +475,7 @@ describe('the meal plan tab', () => {
             })),
           }),
           aHome({ id: 'h1', pantries: ['pantry-1'] }),
-          aPantry({
-            id: 'pantry-1',
-            selected: true,
-            items: ingredients.flatMap(ingredient =>
-              ingredient.atHome
-                ? [
-                    aPantryItem({
-                      id: stackOf(ingredient),
-                      name: ingredient.name,
-                      item: { id: `item-${ingredient.name}` },
-                      quantity: ingredient.atHome.quantity,
-                      unit: {
-                        symbol: ingredient.atHome.unit,
-                        type:
-                          ingredient.atHome.unit === 'pc' ? 'COUNT' : 'WEIGHT',
-                      },
-                    }),
-                  ]
-                : [],
-            ),
-          }),
+          pantryWith(ingredients),
         ],
       });
       const user = userEvent.setup();
@@ -490,11 +498,6 @@ describe('the meal plan tab', () => {
         name: 'Lentils',
         needs: [400, 'g'],
         atHome: { quantity: 500, unit: 'g', held: 500 },
-      };
-      const FLOUR: Ingredient = {
-        name: 'Flour',
-        needs: [200, 'g'],
-        atHome: { quantity: 1, unit: 'kg', held: 1000 },
       };
       const BREAD: Ingredient = {
         name: 'Bread',
@@ -599,8 +602,10 @@ describe('the meal plan tab', () => {
       const others = ['Milk', 'Eggs', 'Bread', 'Oats'].map(
         (name): Ingredient => ({ name, needs: [1, 'pc'] }),
       );
-      await makeList([RICE, ...others]);
-      expect(await screen.findByText(offerOf(1))).toBeVisible();
+      await makeList([RICE, FLOUR, ...others]);
+      expect(await screen.findByText(offerOf(2))).toBeVisible();
+      act(() => seedDevice(pantryWith([RICE, FLOUR], FLOUR)));
+      expect(screen.getByText(offerOf(1))).toBeVisible();
       expect(screen.queryByTestId(shoppingListTestIDs.shareOffer)).toBeNull();
 
       fireEvent(
@@ -613,6 +618,10 @@ describe('the meal plan tab', () => {
         await screen.findByTestId(shoppingListTestIDs.shareOffer),
       ).toBeOnTheScreen();
       expect(screen.queryByText(offerOf(1))).toBeNull();
+
+      // Food it did not ask about is still to check.
+      act(() => seedDevice(pantryWith([RICE, FLOUR])));
+      expect(screen.getByText(offerOf(1))).toBeVisible();
     });
   });
 

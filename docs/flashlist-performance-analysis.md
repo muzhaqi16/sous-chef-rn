@@ -157,9 +157,9 @@ full screens that were previously invisible to every metric:
 `PantryContent`, `SortableList`, `ItemList`, `MyRecipes`, `SavedRecipes`,
 `FilteredPantryItems`, `PurchaseHistoryScreen`.
 
-The seven bottom-sheet lists (`BottomSheetAutocompleteInput`, `FolderPicker`,
-`TagPicker`, `AddMealSheet`, `TemplateBrowserSheet`,
-`ShoppingListPickerSheet`, `IngredientSelectorSheet`) are deliberately NOT
+The eight bottom-sheet lists (`BottomSheetAutocompleteInput`, `SuggestionList`,
+`FolderPicker`, `TagPicker`, `AddMealSheet`, `TemplateBrowserSheet`,
+`PantryItemPickerSheet`, `IngredientSelectorSheet`) are deliberately NOT
 instrumented. They show a handful of rows for a few seconds, so
 `flashlist_initial_load_ms` there is noise — while `CellRendererComponent` wraps
 every cell in an `Animated.View` + layout effect, which is real mount cost in

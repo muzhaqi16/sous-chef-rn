@@ -413,10 +413,12 @@ function chosenLine(
     isNone,
     amount: measures(stated) ? stated : null,
     isEstimated,
+    // An amount set takes the line in, and taken back leaves it as proposed.
     isIncluded:
       substitute !== null ||
       (choice.isIncluded ??
-        (needed !== null && !ingredient.isOptional && option !== null)),
+        (choice.amount !== undefined ||
+          (needed !== null && !ingredient.isOptional && option !== null))),
     substitutes,
     substitute,
   };
@@ -437,15 +439,23 @@ export function withChange(
   if ('isIncluded' in change) {
     return { ...choice, ...change, substituteId: null };
   }
-  const included = { isIncluded: true, substituteId: null };
-  if ('amount' in change) return { ...choice, ...change, ...included };
+  if ('amount' in change) {
+    // Switched on by the person it stays on; switched off, the amount decides.
+    const isIncluded = choice.isIncluded ? true : undefined;
+    return { ...choice, ...change, isIncluded, substituteId: null };
+  }
   if (change.stackId === null) {
     return { ...change, isIncluded: false, substituteId: null };
   }
   // A quarter of the jar left behind says nothing about the bag picked.
   const { amount } = choice;
   const carries = amount && amount.unitId === needed?.unitId;
-  return { ...(carries && { amount }), ...change, ...included };
+  return {
+    ...(carries && { amount }),
+    ...change,
+    isIncluded: true,
+    substituteId: null,
+  };
 }
 
 /** What a line takes from the pantry: nothing until its stack and amount are known. */

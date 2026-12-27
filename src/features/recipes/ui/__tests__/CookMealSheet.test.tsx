@@ -36,6 +36,7 @@ import {
   IngredientChoiceScope,
   RecipeIngredientStockState,
 } from '#graphql/generated/schemaTypes';
+import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { requirePlatform } from '#platform/install';
 import { toastService } from '#services/toastService';
 import { CookMealSheet } from '../CookMealSheet';
@@ -268,6 +269,24 @@ describe('the cook sheet', () => {
     },
   );
 
+  it('takes an optional ingredient only while an amount of it is picked', async () => {
+    const left = t('cookSheet.optionalNotTaken');
+    await openSheet(
+      [{ ...line('rice', 2, 'cup'), isOptional: true }],
+      [stack('rice', 1, 'bag')],
+    );
+    const user = userEvent.setup();
+    await user.press(screen.getByText(t('cookSheet.otherIngredients')));
+    await user.press(row('rice').getByRole('button'));
+    expect(row('rice').getByText(left)).toBeVisible();
+
+    await press(recipesTestIDs.cookShare('rice', 'quarter'));
+    expect(row('rice').getByText(takes('1/4 bag', 'rice'))).toBeVisible();
+
+    await press(recipesTestIDs.cookShare('rice', 'quarter'));
+    expect(row('rice').getByText(left)).toBeVisible();
+  });
+
   it('takes more of several packages by the count typed', async () => {
     await openSheet([line('rice', 2, 'cup')], [stack('rice', 3, 'bag')]);
 
@@ -295,8 +314,35 @@ describe('the cook sheet', () => {
       );
       await press(recipesTestIDs.cookSizeSave);
     };
-    const openBag = () =>
-      openSheet([line('rice', 30, 'g')], [stack('rice', 1, 'bag')]);
+    const openBag = (over: Parameters<typeof openSheet>[2] = {}) =>
+      openSheet([line('rice', 30, 'g')], [stack('rice', 1, 'bag')], over);
+    /** An account whose server reads "sack" as the bag the device holds. */
+    const knowingSacks = () => ({
+      who: anAccount({ id: 'user-1' }),
+      server: new EdgeServer()
+        .answers(RecipeIngredientMatchesDocument, {
+          recipeIngredientMatches: [
+            {
+              ingredient: { id: 'rice', item: null },
+              suggestedQuantity: { value: 30, unitId: unitIdOf('g') },
+              stock: {
+                state: RecipeIngredientStockState.Uncertain,
+                stacks: [
+                  {
+                    pantryItem: { id: 'pi-rice' },
+                    heldQuantity: null,
+                    estimatedUse: null,
+                    isChosen: false,
+                  },
+                ],
+              },
+            },
+          ],
+        })
+        .answers(GetUnitBySymbolDocument, {
+          unitBySymbol: { id: unitIdOf('bag') },
+        }),
+    });
 
     it("takes the recipe's amount", async () => {
       await openBag();
@@ -347,20 +393,26 @@ describe('the cook sheet', () => {
       expect(row('rice').getByText(takes('4 g', 'rice'))).toBeVisible();
     });
 
-    it('is refused as a count, until the unit weighs or measures', async () => {
-      await openBag();
+    it.each([
+      ['the device reads', 'pc', () => ({})],
+      ['only the API reads', 'sack', knowingSacks],
+    ])(
+      'is refused as a count %s, until the unit weighs or measures',
+      async (_from, unit, on) => {
+        await openBag(on());
 
-      await enterSize('6', 'pc');
+        await enterSize('6', unit);
 
-      expect(await screen.findByText(t('cookSheet.sizeUnit'))).toBeVisible();
-      fireEvent.changeText(
-        screen.getByTestId(recipesTestIDs.cookSizeUnit),
-        'g',
-      );
-      await waitFor(() =>
-        expect(screen.queryByText(t('cookSheet.sizeUnit'))).toBeNull(),
-      );
-    });
+        expect(await screen.findByText(t('cookSheet.sizeUnit'))).toBeVisible();
+        fireEvent.changeText(
+          screen.getByTestId(recipesTestIDs.cookSizeUnit),
+          'g',
+        );
+        await waitFor(() =>
+          expect(screen.queryByText(t('cookSheet.sizeUnit'))).toBeNull(),
+        );
+      },
+    );
   });
 
   it('takes an item picked for what is missing, with nothing to remember it by', async () => {

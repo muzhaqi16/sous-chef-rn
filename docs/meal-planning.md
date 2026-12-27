@@ -402,7 +402,8 @@ those foods, which opens the stock check for up to five stacks at a time. `madeL
 what each of those foods still needed, the last day it is needed, and its stacks as they
 were. It is offered only where it can be answered: `pantryTrackingFoundation` is on, the
 API is up, the pantry the list was made against is selected, and the person may edit
-that pantry and take lines off the list. Store mode never shows it. Not now puts it away
+that pantry and take lines off the list. Adding a plan's food with no pantry looked in leaves
+the list's pantry, and the food in doubt there, as they were. Store mode never shows it. Not now puts it away
 for the food it asked about, and the offer to share the list waits for it.
 
 Once a round is saved, `domain/checkedFood.ts` gives each food its answered stacks again,
