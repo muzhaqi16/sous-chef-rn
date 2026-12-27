@@ -45,7 +45,11 @@ const PriceRow: React.FC<{ row: StoreShelfPriceRow }> = ({ row }) => {
             {!!row.wasPrice && (
               <Badge variant="warning">{t('storeShelfPrices.sale')}</Badge>
             )}
-            {!!row.tag && <Badge>{t(`storeShelfPrices.${row.tag}`)}</Badge>}
+            {!!row.tag && (
+              <Badge variant="neutral">
+                {t(`storeShelfPrices.${row.tag}`)}
+              </Badge>
+            )}
           </View>
         )}
       </View>

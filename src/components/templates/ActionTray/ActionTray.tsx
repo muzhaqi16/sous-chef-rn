@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Keyboard,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
@@ -123,6 +124,8 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
   useEffect(() => {
     if (mounted) {
       dismissHandledRef.current = false;
+      // A field focused on the screen beneath keeps its keyboard over the tray.
+      Keyboard.dismiss();
       bottomSheetRef.current?.present();
     }
   }, [mounted]);
