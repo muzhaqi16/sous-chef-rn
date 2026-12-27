@@ -97,7 +97,7 @@ const LeftOffRow: React.FC<
 
   const counts = [
     ...(atHome.length > 0
-      ? [t('generateShoppingList.atHome', { count: atHome.length })]
+      ? [t('generateShoppingList.atHomeCount', { count: atHome.length })]
       : []),
     ...(toCheck.length > 0
       ? [t('generateShoppingList.toCheck', { count: toCheck.length })]

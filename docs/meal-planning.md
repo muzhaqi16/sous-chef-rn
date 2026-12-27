@@ -385,7 +385,7 @@ text in the maker's language and units, which every member of the list reads.
 **What was left off**: the derive also answers the ingredients at home and those to
 check. The list opens on the Shopping tab under one toast with the two counts and, below
 them, what to check and, when the check was partial, that it was. What the toast says in
-passing stays as the last row of the list, "3 already at home" (`ui/ListLeftOff.tsx`),
+passing stays as the last row of the list, "3 at home when checked" (`ui/ListLeftOff.tsx`),
 while the list has some of that plan's food to buy. It opens each food by name with what
 was held when it was checked and what is needed, and an add for when the pantry was wrong.
 With no food left off, that the check was partial ends the list in its place.
@@ -400,8 +400,8 @@ second amount in its note, as the phone does without an account.
 **What may be at home** (`hooks/useListStockCheck.ts`, `ui/ListStockCheck.tsx`): a list
 with doubted food on it is headed by the Pantry list's stock check card, with a count of
 those foods, which opens the stock check for up to five stacks at a time. `madeLists.ts` keeps
-what each of those foods still needed, the last day it is needed, and its stacks as they
-were. It is offered only where it can be answered: `pantryTrackingFoundation` is on, the
+what each meal needs of those foods, the stacks that may serve it as they were, and what
+other foods' meals take of the same stacks. It is offered only where it can be answered: `pantryTrackingFoundation` is on, the
 API is up, the pantry the list was made against is selected, and the person may edit
 that pantry and take lines off the list. Adding a plan's food with no pantry looked in leaves
 the list's pantry, and the food in doubt there, as they were. Store mode never shows it. Not now puts it away
@@ -409,8 +409,10 @@ for the food it asked about, and the offer to share the list waits for it.
 
 Once a round is saved, `domain/checkedFood.ts` gives each food its stacks again, as the
 device's rows hold them now, under the rule that made the list; no answer has a rule of
-its own. What the stock nobody doubted has lost since is asked of the answered stacks
-too. A stack that was refused or not answered stays in doubt. Food that is
+its own. Only meals still to cook count: one cooked, past or taken off its plan needs
+nothing, and what it drew from a stack is already gone from it. Food no meal is left to
+need keeps its line and is asked about no more. A stack that was refused or not answered
+stays in doubt. Food that is
 now covered comes off the list and joins what is at home, marked Confirmed. Only a line
 this list-making added, still at the amount it was added with, comes off, and none is
 reduced. A line that stays has its note rewritten from the table above, unless somebody

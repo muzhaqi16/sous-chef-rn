@@ -14,6 +14,7 @@ import {
   deriveShoppingListFromMealPlan,
   linesForLeftOff,
   mealsToShopFor,
+  stacksToCheck,
   type MealToShopFor,
   type PlannedIngredient,
   type PlannedRecipe,
@@ -1057,6 +1058,8 @@ describe('food in doubt, once it is checked', () => {
     sureLeft?: readonly HeldStack[];
     /** More in doubt that the check did not ask about, then and by the check. */
     unasked?: readonly [then: HeldStack, now: HeldStack];
+    /** What an earlier meal took of it for a food, cooked by the check. */
+    cooked?: { food: string; quantity: number };
     /** The line by then, where it is not as it was added. */
     line?: { id?: string; amount: Amount };
     /** Its row's reason once checked; null where it comes off the list. */
@@ -1095,6 +1098,21 @@ describe('food in doubt, once it is checked', () => {
       unasked: [rice(500, { id: 'other' }), rice(50, { id: 'other' })],
       stays: 'tooLittleEvenIfThere: 150 g of 300 g',
     },
+    {
+      found: 'enough is left for the meal still to cook, of one cooked since',
+      sure: rice(200, { id: 'sure' }),
+      sureLeft: [],
+      left: [rice(300)],
+      cooked: { food: 'rice', quantity: 200 },
+      stays: null,
+    },
+    {
+      found: 'enough is left once a meal of another food has had its part',
+      stock: rice(500),
+      left: [rice(300)],
+      cooked: { food: 'basmati', quantity: 200 },
+      stays: null,
+    },
     { found: 'it is gone', left: [], stays: 'noneLeft' },
     {
       found: 'its amount does not compare',
@@ -1119,34 +1137,42 @@ describe('food in doubt, once it is checked', () => {
       sure,
       sureLeft = sure ? [sure] : [],
       unasked,
+      cooked,
       line: changed,
       stays,
     }) => {
       const [unaskedThen, unaskedNow] = unasked ?? [];
       const held = [sure, stock, unaskedThen].filter(each => !!each);
-      const needed = 300 + (sure?.heldQuantity ?? 0);
+      const needed = 300 + (sure && !cooked ? sure.heldQuantity : 0);
+      const planned = [
+        ...(cooked ? [{ id: 'cooked', ...cooked, plannedOn: TODAY }] : []),
+        { id: 'r', food: 'rice', quantity: needed, plannedOn: TOMORROW },
+      ];
+      const meals = planned.map(({ id, plannedOn }) => cook(id, { plannedOn }));
       const derived = deriveWhole(
-        [cook('r')],
-        [recipe('r', [line('rice', needed, { unit: GRAM })])],
+        meals,
+        planned.map(({ id, food, quantity }) =>
+          recipe(id, [line(food, quantity, { unit: GRAM })]),
+        ),
         serverCover(
-          [
+          planned.map(({ id, food }) =>
             matched(
-              'r',
+              id,
               {
-                rice: {
+                [food]: {
                   stacks: held.map(each => ({
                     ...inGrams(each),
                     confidence: each === sure ? null : doubted,
                   })),
                 },
               },
-              ['rice'],
+              [food],
             ),
-          ],
+          ),
           holding(held),
         ),
       );
-      const [added] = derived.lines;
+      const added = derived.lines.find(({ name }) => name === 'rice');
       const listed = {
         id: added!.id,
         name: 'rice',
@@ -1169,6 +1195,14 @@ describe('food in doubt, once it is checked', () => {
           ...left,
           ...(unaskedNow ? [unaskedNow] : []),
         ]),
+        // A plan the phone does not hold has all its meals still to cook.
+        mealsOf: () =>
+          cooked
+            ? meals.map(meal => ({
+                ...meal,
+                isCompleted: meal.recipeId === 'cooked',
+              }))
+            : null,
         toBuy: [listed],
         today: TODAY,
         noteOf: reason,
@@ -1177,9 +1211,7 @@ describe('food in doubt, once it is checked', () => {
       expect({
         off: off.map(({ lineId }) => lineId),
         notes,
-        leftToAsk: inDoubt.flatMap(({ stacks }) =>
-          stacks.flatMap(({ id, isInDoubt }) => (isInDoubt ? [id] : [])),
-        ),
+        leftToAsk: inDoubt.flatMap(food => [...stacksToCheck(food)]),
       }).toEqual({
         off: stays === null ? [listed.id] : [],
         notes: stays === null ? [] : [{ lineId: listed.id, note: stays }],

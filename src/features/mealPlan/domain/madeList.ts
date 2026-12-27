@@ -45,8 +45,12 @@ const named = ({ itemId, name }: NewListLine): NamedFood => ({
   name,
 });
 
+/** The first day a meal needs the food. */
+const neededFrom = ({ needs }: FoodToConfirm): string =>
+  needs[0]?.plannedOn ?? '';
+
 const soonestFirst = (foods: readonly FoodToConfirm[]): FoodToConfirm[] =>
-  [...foods].sort((a, b) => a.neededFrom.localeCompare(b.neededFrom));
+  [...foods].sort((a, b) => neededFrom(a).localeCompare(neededFrom(b)));
 
 /**
  * What the list just made decided, on top of what an earlier one into the same

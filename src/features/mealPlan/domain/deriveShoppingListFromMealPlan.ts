@@ -5,11 +5,7 @@ import type {
   NewListLine,
   PlannedSource,
 } from '#entities/shoppingList/domain/listLine';
-import {
-  quantityIn,
-  sumOf,
-  type MeasuringUnits,
-} from '#entities/unit/domain/conversion';
+import { sumOf, type MeasuringUnits } from '#entities/unit/domain/conversion';
 import { buyableAmount } from './buyableAmount';
 import type { HeldFood } from './heldFood';
 import {
@@ -21,12 +17,9 @@ import {
 import { plannedServings } from './plannedServings';
 import {
   COVERED_WITHIN,
-  distinct,
   heldFor,
   neededInAll,
-  sharesTaken,
   whyListed,
-  type Draw,
   type ServedNeed,
   type WhyListed,
 } from './whyListed';
@@ -73,19 +66,27 @@ export interface LeftOffFood {
   readonly isConfirmed?: boolean;
 }
 
+/** What a planned meal needs of a food, and what the pantry has for it. */
+export interface PlannedNeed {
+  readonly source: PlannedSource;
+  readonly plannedOn: string;
+  /** Null when the recipe states no amount. */
+  readonly needed: Amount | null;
+  readonly cover: IngredientCover;
+}
+
+/** What a meal takes of a stack for another food. */
+export interface TakenElsewhere
+  extends Pick<PlannedNeed, 'plannedOn' | 'source'> {
+  readonly stackId: string;
+  readonly taken: Amount;
+}
+
 /** A line as it was added for a food in doubt. */
 export interface LineInDoubt {
   readonly id: string;
   /** What it was added with; null for a line of no amount. */
   readonly amount: Amount | null;
-  /** What the meals still need, before it is rounded to what a shop sells. */
-  readonly stillNeeded: Amount | null;
-}
-
-/** A stack that may be gone, its amounts in the unit the food is listed in. */
-export interface StackInDoubt extends ServingStack {
-  /** The part of it no other food took. */
-  readonly freeShare: number;
 }
 
 /** A listed food whose row says some may be at home. */
@@ -93,14 +94,11 @@ export interface FoodInDoubt
   extends Pick<LeftOffFood, 'itemId' | 'name' | 'source'> {
   /** Two or more where its amounts do not convert. */
   readonly lines: readonly LineInDoubt[];
-  /** Its rows' note, as written. */
-  readonly note: string;
-  /** What the meals took of the stock nobody doubts. */
-  readonly sureDraws: readonly Draw[];
-  readonly stacks: readonly StackInDoubt[];
-  /** The first and the last day a meal needs it. */
-  readonly neededFrom: string;
-  readonly neededUntil: string;
+  /** Every note its rows were given: any other is a person's. */
+  readonly notes: readonly string[];
+  /** Its meals' needs, the first day first. */
+  readonly needs: readonly PlannedNeed[];
+  readonly takenElsewhere: readonly TakenElsewhere[];
 }
 
 export interface DerivedShoppingList {
@@ -142,6 +140,12 @@ interface PlanToShopFor {
   > & { readonly recipe: { readonly id: string } | null })[];
 }
 
+/** Whether a meal is one from `today` on that nobody has cooked. */
+export const isToCook = (
+  { isCompleted, plannedOn }: Pick<PlannedMeal, 'isCompleted' | 'plannedOn'>,
+  today: string,
+): boolean => !isCompleted && plannedOn >= today;
+
 /**
  * The plans' meals from `today` on that nobody has cooked, first day first,
  * each for its own servings, else its plan's; of these, the ones in `only`.
@@ -153,12 +157,7 @@ export const mealsToShopFor = (
   plans
     .flatMap(plan =>
       plan.meals
-        .filter(
-          meal =>
-            !meal.isCompleted &&
-            meal.plannedOn >= today &&
-            (!only || only.has(meal.id)),
-        )
+        .filter(meal => isToCook(meal, today) && (!only || only.has(meal.id)))
         .map(meal => ({
           id: meal.id,
           mealPlanId: plan.id,
@@ -184,22 +183,22 @@ const scaledNeed = (
 };
 
 /** A need as the pantry served it, and what that leaves to buy. */
-interface TakenNeed extends ServedNeed {
+interface TakenNeed extends PlannedNeed, ServedNeed {
   /** Null when the recipe states no amount. */
   readonly left: Amount | null;
 }
 
 /**
- * Takes a need from the stacks still good on `day` that nobody doubts, then
+ * Takes a need from the stacks still good on its day that nobody doubts, then
  * tries what is left on the doubted ones. `free` keeps the share of each stack
  * no earlier meal took, so one pack never covers two meals twice.
  */
 export function takeFrom(
-  { stacks }: Pick<IngredientCover, 'stacks'>,
-  needed: Amount | null,
-  day: string,
+  need: PlannedNeed,
   free: Map<string, number>,
 ): TakenNeed {
+  const { cover, needed, plannedOn: day } = need;
+  const { stacks } = cover;
   const good = stacks.filter(stack => isGoodOn(stack, day));
   const past = stacks.filter(
     stack =>
@@ -209,7 +208,7 @@ export function takeFrom(
   const doubted = good.filter(({ isInDoubt }) => isInDoubt);
   if (!needed) {
     return {
-      needed,
+      ...need,
       left: null,
       isCovered: sure.length > 0,
       isCoveredIfThere: doubted.length > 0,
@@ -239,7 +238,7 @@ export function takeFrom(
   const left = drawFrom(sure, needed.quantity);
   const isCovered = covers(left);
   return {
-    needed,
+    ...need,
     left: { ...needed, quantity: left },
     isCovered,
     isCoveredIfThere: isCovered || covers(drawFrom(doubted, left)),
@@ -253,66 +252,100 @@ export function takeFrom(
 interface PlannedItem {
   readonly name: string;
   readonly itemId: string | null;
-  /** The first meal that needs it, and its day. */
+  /** The first meal that needs it. */
   readonly source: PlannedSource;
-  readonly neededFrom: string;
-  neededUntil: string;
-  readonly needs: ServedNeed[];
-  /** What is to buy, each amount in a unit that does not convert to another's. */
-  readonly amounts: { amount: Amount; source: PlannedSource }[];
-  /** The first need that states no amount, when the pantry holds none. */
-  unstated: PlannedSource | null;
-  /** Some meal needs it and no stack good that day may serve it. */
-  isLacking: boolean;
-  isUnheldBasic: boolean;
+  readonly needs: TakenNeed[];
+}
+
+/** An amount to buy, and the first meal it is for. */
+interface AmountToBuy {
+  readonly source: PlannedSource;
+  readonly amount: Amount | null;
 }
 
 /** Whether these stacks may serve what the sure amounts among them do not. */
 const mayServe = (stacks: readonly ServingStack[]): boolean =>
   stacks.some(({ isInDoubt, available }) => isInDoubt || available === null);
 
-const addAmount = (
-  { amounts }: PlannedItem,
-  amount: Amount,
-  source: PlannedSource,
+/**
+ * The lines a food's needs ask a shop for, one for each unit that does not
+ * convert to another's; with none, whether the pantry is worth a look for it.
+ */
+export function leftToBuy(
+  needs: readonly TakenNeed[],
   units: MeasuringUnits,
-): void => {
-  for (const entry of amounts) {
-    const sum = sumOf(entry.amount, amount, units);
-    if (sum) {
-      entry.amount = sum;
-      return;
+): { lines: readonly AmountToBuy[]; isToCheck: boolean } {
+  const amounts: { amount: Amount; source: PlannedSource }[] = [];
+  const unstated: AmountToBuy[] = [];
+  let isLacking = false;
+  for (const { cover, good, isCovered, left, source } of needs) {
+    if (cover.isUnheldBasic || isCovered) continue;
+    if (!mayServe(good)) isLacking = true;
+    if (!left) {
+      unstated.push({ source, amount: null });
+      continue;
     }
+    const joined = amounts.find(({ amount }) => sumOf(amount, left, units));
+    const sum = joined && sumOf(joined.amount, left, units);
+    if (sum) joined.amount = sum;
+    else amounts.push({ amount: left, source });
   }
-  amounts.push({ amount, source });
-};
+  const sold = amounts.map(({ amount: { quantity, unitId }, source }) => {
+    const buyable = buyableAmount(quantity, units.get(unitId) ?? null);
+    return {
+      source,
+      amount: buyable === null ? null : { quantity: buyable, unitId },
+    };
+  });
+  // With an amount listed, a few spoons or "to taste" of it add nothing.
+  const stated = sold.filter(({ amount }) => amount !== null);
+  if (stated.length > 0) return { lines: stated, isToCheck: false };
+  const [unmeasured] = [...sold, ...unstated];
+  if (unmeasured && isLacking) return { lines: [unmeasured], isToCheck: false };
+  const isUnheldBasic = needs.some(({ cover }) => cover.isUnheldBasic);
+  return { lines: [], isToCheck: !!unmeasured || isUnheldBasic };
+}
 
 /** Whether a row's reason says some of the food may be at home. */
 const maybeAtHome = (listed: WhyListed | null): boolean =>
   listed?.why === 'enoughIfThere' || listed?.why === 'tooLittleEvenIfThere';
 
-/** The doubted stacks good for a meal that needs the food, in the unit it is listed in. */
-const stacksInDoubt = (
-  needs: readonly ServedNeed[],
-  listedUnitId: string | undefined,
-  free: ReadonlyMap<string, number>,
-  units: MeasuringUnits,
-): StackInDoubt[] => {
-  const taken = sharesTaken(needs);
-  return distinct(needs, ({ good }) =>
-    good.filter(({ isInDoubt }) => isInDoubt),
-  ).map(({ stack, neededUnitId }) => ({
-    ...stack,
-    available:
-      stack.available === null || !neededUnitId || !listedUnitId
-        ? null
-        : quantityIn(
-            { quantity: stack.available, unitId: neededUnitId },
-            listedUnitId,
-            units,
-          ),
-    freeShare: (free.get(stack.id) ?? 1) + (taken.get(stack.id) ?? 0),
-  }));
+/** The stacks a check asks about: those doubted that a meal could still use. */
+export const stacksToCheck = ({
+  needs,
+}: Pick<FoodInDoubt, 'needs'>): ReadonlySet<string> =>
+  new Set(
+    needs.flatMap(({ cover, plannedOn }) =>
+      cover.stacks.flatMap(stack =>
+        stack.isInDoubt && isGoodOn(stack, plannedOn) ? [stack.id] : [],
+      ),
+    ),
+  );
+
+/** What the meals of `others` take of the stacks `needs` may be served from. */
+const takenBy = (
+  others: readonly PlannedItem[],
+  needs: readonly PlannedNeed[],
+): TakenElsewhere[] => {
+  const ids = new Set(
+    needs.flatMap(({ cover }) => cover.stacks.map(({ id }) => id)),
+  );
+  return others.flatMap(other =>
+    other.needs.flatMap(({ draws, plannedOn, source }) =>
+      draws.flatMap(({ share, stack: { held, id } }) =>
+        ids.has(id)
+          ? [
+              {
+                source,
+                plannedOn,
+                stackId: id,
+                taken: { ...held, quantity: held.quantity * share },
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
 };
 
 /** What an ingredient is found by: its item, else its name; `byName`, either. */
@@ -356,16 +389,9 @@ export function deriveShoppingListFromMealPlan(
         name: ingredient.name,
         itemId: ingredient.itemId,
         source,
-        neededFrom: meal.plannedOn,
-        neededUntil: meal.plannedOn,
         needs: [],
-        amounts: [],
-        unstated: null,
-        isLacking: false,
-        isUnheldBasic: false,
       };
       for (const key of keys) if (!items.has(key)) items.set(key, item);
-      item.neededUntil = meal.plannedOn;
 
       const needed = scaledNeed(ingredient, recipe, meal.servings);
       const cover = coverOf({
@@ -376,16 +402,8 @@ export function deriveShoppingListFromMealPlan(
         itemId: ingredient.itemId,
         needed,
       });
-      const need = takeFrom(cover, needed, meal.plannedOn, free);
-      item.needs.push(need);
-      if (cover.isUnheldBasic) {
-        item.isUnheldBasic = true;
-        continue;
-      }
-      if (need.isCovered) continue;
-      if (!mayServe(need.good)) item.isLacking = true;
-      if (need.left) addAmount(item, need.left, source, units);
-      else item.unstated ??= source;
+      const { plannedOn } = meal;
+      item.needs.push(takeFrom({ source, plannedOn, needed, cover }, free));
     }
   }
 
@@ -394,28 +412,11 @@ export function deriveShoppingListFromMealPlan(
   const atHome: LeftOffFood[] = [];
   const toCheck: LeftOffFood[] = [];
   const inDoubt: FoodInDoubt[] = [];
-  for (const item of new Set(items.values())) {
-    const { name, itemId, unstated, needs } = item;
-    const sold = item.amounts.map(({ amount: stillNeeded, source }) => {
-      const { unitId } = stillNeeded;
-      const quantity = buyableAmount(
-        stillNeeded.quantity,
-        units.get(unitId) ?? null,
-      );
-      const amount = quantity === null ? null : { quantity, unitId };
-      return { source, stillNeeded, amount };
-    });
-    const stated = sold.filter(({ amount }) => amount !== null);
-    // With an amount listed, a few spoons or "to taste" of it add nothing.
-    const [unmeasured] = [
-      ...sold,
-      ...(unstated
-        ? [{ source: unstated, stillNeeded: null, amount: null }]
-        : []),
-    ];
-    const isListed = stated.length > 0 || (!!unmeasured && item.isLacking);
-    if (!isListed) {
-      const isToCheck = !!unmeasured || item.isUnheldBasic;
+  const foods = [...new Set(items.values())];
+  for (const item of foods) {
+    const { name, itemId, needs } = item;
+    const { lines: listed, isToCheck } = leftToBuy(needs, units);
+    if (listed.length === 0) {
       (isToCheck ? toCheck : atHome).push({
         name,
         itemId,
@@ -428,7 +429,6 @@ export function deriveShoppingListFromMealPlan(
     toBuy.push(name);
     const why = whyListed(needs, units, today);
     const note = why && noteOf(why);
-    const listed = stated.length > 0 || !unmeasured ? stated : [unmeasured];
     const asked = listed.map(each => ({ id: mintId(), ...each }));
     for (const { id, amount, source } of asked) {
       lines.push({
@@ -441,23 +441,22 @@ export function deriveShoppingListFromMealPlan(
       });
     }
     if (note === null || !maybeAtHome(why)) continue;
-    const [first] = asked;
     inDoubt.push({
       name,
       itemId,
       source: item.source,
-      lines: asked.map(({ id, amount, stillNeeded }) => ({
-        id,
-        amount,
-        stillNeeded,
+      lines: asked.map(({ id, amount }) => ({ id, amount })),
+      notes: [note],
+      needs: needs.map(({ source, plannedOn, needed, cover }) => ({
+        source,
+        plannedOn,
+        needed,
+        cover,
       })),
-      note,
-      sureDraws: needs.flatMap(({ draws }) =>
-        draws.filter(({ stack }) => !stack.isInDoubt),
+      takenElsewhere: takenBy(
+        foods.filter(other => other !== item),
+        needs,
       ),
-      stacks: stacksInDoubt(needs, first?.stillNeeded?.unitId, free, units),
-      neededFrom: item.neededFrom,
-      neededUntil: item.neededUntil,
     });
   }
   return { lines, toBuy, atHome, toCheck, inDoubt };

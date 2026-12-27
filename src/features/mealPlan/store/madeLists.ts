@@ -22,7 +22,7 @@ const useMadeListsStore = create<MadeListsState>()(
     name: 'sous-chef-made-lists',
     storage: createJSONStorage(() => zustandStorage),
     skipHydration: true,
-    version: 2,
+    version: 3,
     migrate: () => ({ lists: {} }),
   }),
 );
