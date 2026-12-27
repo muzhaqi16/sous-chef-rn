@@ -41,6 +41,7 @@ import {
   dependencyIdsOf,
   holdsBack,
   inputOnSurvivingRow,
+  localWriteOf,
   mentionsId,
   pendingWriteOf,
   queuedSubject,
@@ -371,9 +372,11 @@ export class QueueManager {
 
       const entityIds = this.getAllEntityIds(mutation);
       const dependencyIds = dependencyIdsOf(mutation);
-      const heldBy = [...entityIds, ...dependencyIds]
-        .map(id => refusedRows.get(id))
-        .find(id => id !== undefined);
+      const heldBy =
+        [...entityIds, ...dependencyIds]
+          .map(id => refusedRows.get(id))
+          .find(id => id !== undefined) ??
+        this.refusedBasisOf(mutation, dependencyIds);
       if (heldBy) {
         this.followRefused(mutation, heldBy);
         for (const id of queuedSubject(mutation).mintedIds) {
@@ -922,7 +925,29 @@ export class QueueManager {
     });
   }
 
-  /** A write on a refused create's row goes with it, unsent and unreported. */
+  /** The refused entry a write rests on (`LocalWrite.restsOn`), refused since it was made. */
+  private refusedBasisOf(
+    mutation: QueuedMutation,
+    dependencyIds: readonly string[],
+  ): string | undefined {
+    const bases = localWriteOf(mutation.mutation)?.restsOn?.map(
+      operationNameOf,
+    );
+    if (!bases) return undefined;
+    const basis = queueStore
+      .getMutationsForUser(mutation.userId, QueueStatus.REFUSED)
+      .find(
+        refused =>
+          bases.includes(refused.operationName) &&
+          (refused.processedAt ?? 0) >= mutation.createdAt &&
+          queuedSubject(refused).subjectIds.some(id =>
+            dependencyIds.includes(id),
+          ),
+      );
+    return basis && (basis.heldBy ?? basis.id);
+  }
+
+  /** A write that needs what a refused one made goes with it, unsent and unreported. */
   private followRefused(mutation: QueuedMutation, heldBy: string): void {
     queueStore.markRefused(mutation.id, mutation.lastError, { heldBy });
     const writeId = mutation.pendingWrite?.id;

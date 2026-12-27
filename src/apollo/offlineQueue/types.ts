@@ -106,7 +106,7 @@ export interface QueuedMutation {
   faults?: WriteFaults;
   /** The entity a refused change was to, for the person's list. */
   refusedResource?: string;
-  /** The refused entry whose row this needs, which it follows. */
+  /** The refused entry this needs the row or the result of, which it follows. */
   heldBy?: string;
   /** The person chose to send it again, so a conflict sends it at the row's version. */
   overwrites?: boolean;

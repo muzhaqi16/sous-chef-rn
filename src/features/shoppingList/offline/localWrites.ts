@@ -742,10 +742,14 @@ export const moveToPantryInputs = (
   now: new Date().toISOString(),
 });
 
+/** A moved line's stock names the store its purchase does. */
+const RESTS_ON_STORE = [CorrectPurchasedItemsStoreDocument];
+
 export const moveShoppingItemToPantryWrite = defineRowWrite(
   MoveShoppingItemToPantryDocument,
   {
     subject: { key: 'pantryItemId', mints: true },
+    restsOn: RESTS_ON_STORE,
     rows: moveToPantryMutator,
     // `pantryItemId` is a HINT, honoured only when the move creates a stack:
     // a pantry that already stocks the item restocks that stack, by its id.
@@ -891,6 +895,7 @@ export const movePurchasedItemsToPantryWrite = defineRowWrite(
   MovePurchasedItemsToPantryDocument,
   {
     subject: { key: 'lines', rowKey: 'pantryItemId', mints: true },
+    restsOn: RESTS_ON_STORE,
     rows: movePurchasedMutator,
     mergeReporter: reconcileBatchMoveReplay,
     refusedRows: keepFailedElements('lines', (inputs, { kept }) => ({

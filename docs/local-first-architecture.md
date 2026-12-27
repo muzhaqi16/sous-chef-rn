@@ -196,6 +196,7 @@ because a write restored from the queue carries a deserialized document.
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Queue settings (`LocalWrite`) | `subject`                                                                                       | Names the row, where it is not the input's `id`, and whether it is minted or deleted  |
 |                               | `orderedBy`                                                                                     | Names what the write stays in order behind, when its input names no row               |
+|                               | `restsOn`                                                                                       | Names the writes whose refusal, on a row its input names, keeps it back unsent        |
 |                               | `recoverable`, `conflict`, `settlesFromFeed`                                                    | How a refusal, a stale write, a feed pull and a resend settle it                      |
 | Row mutator (`RowMutator`)    | `capture`                                                                                       | Once, as the write is made: reads from the rows what its caller did not pass          |
 |                               | `apply`                                                                                         | When made, over every newer server copy, after a restart: shows the change            |
@@ -748,7 +749,9 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   `cleanupTerminal` and eviction pass it by, and the sign-out warning counts it. It belongs to its
   account as a queued write does: it survives a session end, and a deliberate sign-out or a change of
   account clears it. Writes on a refused create's row follow it unsent (`heldBy`): the list shows the
-  parent, and its retry or discard takes them along. `retryRefusedChange` returns the entries to
+  parent, and its retry or discard takes them along. So does a write that `restsOn` a refused one, as a
+  move to the pantry does on a store correction of its lines, if it was made before the refusal; one made
+  since is sent. `retryRefusedChange` returns the entries to
   `PENDING`, newest, with `overwrites` set, and shows them on their rows again; on a conflict such a write
   goes out at the row's version with no comparison, as the person chose it (a stock check's entries each
   go at the version of the stack the device holds, `retryStockCheckAsItStands`). The toast and the list
