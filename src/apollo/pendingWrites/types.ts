@@ -36,13 +36,12 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
    */
   orderedBy?: (write: PendingWrite<TInputs>) => string | undefined;
   /**
-   * The writes whose result this one carries on at the server. One refused on
-   * a row this names takes this with it, or the elements of a batch that name
-   * the row, unsent, if it was made before the refusal; one made since is the
-   * person's answer to it, and goes.
+   * The writes whose result this one carries on at the server: one refused on a
+   * row this names takes this, or a batch's elements naming the row, with it
+   * unsent. One made since the refusal is the person's answer to it, and goes.
    */
   restsOn?: readonly DocumentNode[];
-  /** False when a refusal hands the write back to a retry of its own. */
+  /** False when a refusal hands it back to a retry of its own, so none holds it. */
   recoverable?: false;
   /** How a stale write learns what became of it; absent, the person decides. */
   conflict?: ConflictRead<TInputs>;

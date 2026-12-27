@@ -755,9 +755,10 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   move to the pantry does on a store correction of its lines, if it was made before the refusal; one made
   since is sent. A batch follows only by the elements held, parted by the entry that holds them
   (`partedByHolder`, over the write's `refusedRows` narrower): the rest goes at once, and each held part
-  settles with its own parent. It follows whole where it needs the held row itself, has no narrower or
-  a retry of its own, or went out before, as its key stands for what it sent. The list says how many
-  changes wait for each. `retryRefusedChange` returns the entries to
+  settles with its own parent. It follows whole where it needs the held row itself, has no narrower, or
+  went out before, as its key stands for what it sent. A write with a retry of its own
+  (`recoverable: false`) is never held: it goes whole, and what is refused goes back to that retry.
+  The list says how many changes wait for each. `retryRefusedChange` returns the entries to
   `PENDING`, newest, with `overwrites` set, and shows them on their rows again (one refused with
   `OPERATION_ID_REUSED` under a new key, as the server refuses its old one each time); on a conflict such a write
   goes out at the row's version with no comparison, as the person chose it (a stock check's entries each

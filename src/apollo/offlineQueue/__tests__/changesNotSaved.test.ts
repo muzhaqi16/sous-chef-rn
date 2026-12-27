@@ -34,12 +34,17 @@ import {
 import { useStore } from '#store';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import {
+  AddItemToShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   CorrectPurchasedItemsStoreDocument,
   CreateShoppingListDocument,
   UpdateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
 import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
+import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
+import { useReceiptDraftStore } from '#features/receipts/store/receiptDraftStore';
+import { seedDraft } from '#features/receipts/__tests__/helpers/receiptFixtures';
 import {
   registerQueueFailureHandler,
   setChangesNotSavedOpener,
@@ -440,6 +445,39 @@ describe('a refused change others wait for', () => {
       maxUsageCount: 1,
     });
 
+  /** Queues a change of a list as the device makes it, `place` in turn. */
+  const queueListWrite = (
+    client: ApolloClient,
+    { id, place }: { id: string; place: number },
+    document: DocumentNode,
+    input: Record<string, unknown>,
+    inputs: LocalInputs,
+  ) => {
+    const writes = pendingWritesOf(client.cache);
+    const variables = { input: { shoppingListId: 'list-1', ...input } };
+    const write = writes.begin(document, variables, inputs);
+    writes.markQueued(write.id);
+    queueStore.addMutation(
+      makeQueuedMutation({
+        id,
+        createdAt: Date.now() + place,
+        ...queuedMutationFor(document),
+        variables,
+        pendingWrite: { id: write.id, inputs: write.inputs },
+      }),
+    );
+  };
+
+  const landHomePantry = () => {
+    landLists([homeShoppingList('list-1', 'Groceries')]);
+    landListSeed({
+      __typename: 'Pantry',
+      id: 'pantry-1',
+      homeId: 'h1',
+      isDefault: true,
+    });
+  };
+
   const queueAddThenEdit = () => {
     queueStore.addMutation(
       makeQueuedMutation({
@@ -562,52 +600,24 @@ describe('a refused change others wait for', () => {
       correction('milk', true),
       ...moves,
     );
-    landLists([homeShoppingList('list-1', 'Groceries')]);
-    landListSeed({
-      __typename: 'Pantry',
-      id: 'pantry-1',
-      homeId: 'h1',
-      isDefault: true,
-    });
+    landHomePantry();
     landLines(
       'list-1',
       LINES.map(id => listLine(id, id, { bought: true, quantity: 1 })),
     );
     LINES.forEach(id => landPurchaseRecord(id));
-    const madeAt = Date.now();
-    const queue = (
-      id: string,
-      place: number,
-      document: DocumentNode,
-      input: Record<string, unknown>,
-      inputs: LocalInputs,
-    ) => {
-      const writes = pendingWritesOf(client.cache);
-      const variables = { input: { shoppingListId: 'list-1', ...input } };
-      const write = writes.begin(document, variables, inputs);
-      writes.markQueued(write.id);
-      queueStore.addMutation(
-        makeQueuedMutation({
-          id,
-          createdAt: madeAt + place,
-          ...queuedMutationFor(document),
-          variables,
-          pendingWrite: { id: write.id, inputs: write.inputs },
-        }),
-      );
-    };
     ['milk', 'eggs'].forEach((line, place) =>
-      queue(
-        `${ADD}-${line}`,
-        place,
+      queueListWrite(
+        client,
+        { id: `${ADD}-${line}`, place },
         CorrectPurchasedItemsStoreDocument,
         { ids: [line], storeId: 'store-1' },
         { store: { __typename: 'Store', id: 'store-1', name: 'Corner shop' } },
       ),
     );
-    queue(
-      `${ADD}-move`,
-      2,
+    queueListWrite(
+      client,
+      { id: `${ADD}-move`, place: 2 },
       MovePurchasedItemsToPantryDocument,
       {
         today: '2026-12-01',
@@ -652,6 +662,137 @@ describe('a refused change others wait for', () => {
     expect(sent()).toEqual([only('rice'), only('milk')]);
     expect(queueStore.getPendingCount()).toBe(0);
     expect(queueStore.getRefusedCount()).toBe(0);
+  });
+
+  it('sends the rest of a removal that names its line, and a receipt whole', async () => {
+    const BOUGHT = ['milk', 'bread'];
+    const added = recordMock(AddItemToShoppingListDocument, {
+      data: {
+        addItemsToShoppingList: {
+          __typename: 'AddItemsToShoppingListPayload',
+          results: [
+            {
+              index: 0,
+              didSucceed: false,
+              item: null,
+              failure: { code: ErrorCode.ValidationFailed },
+            },
+            {
+              index: 1,
+              didSucceed: true,
+              failure: null,
+              item: { id: 'oats', shoppingList: { id: 'list-1' } },
+            },
+          ],
+        },
+      },
+      maxUsageCount: 1,
+    });
+    const removed = recordMock(BulkRemoveItemsFromShoppingListDocument, {
+      data: {
+        bulkRemoveItemsFromShoppingList: {
+          __typename: 'BulkRemoveItemsFromShoppingListPayload',
+          shoppingListItems: [{ id: 'soap' }],
+          shoppingList: { id: 'list-1' },
+        },
+      },
+      maxUsageCount: 1,
+    });
+    const checkedIn = recordMock(CreateReceiptCheckInDocument, {
+      data: {
+        createReceiptCheckIn: {
+          __typename: 'CreateReceiptCheckInPayload',
+          results: BOUGHT.map((line, index) => ({
+            index,
+            didSucceed: line !== 'milk',
+            failure:
+              line === 'milk' ? { code: ErrorCode.ValidationFailed } : null,
+            item: null,
+            shoppingListItem: null,
+            pantryItem:
+              line === 'milk'
+                ? null
+                : { id: `stack-${line}`, pantryId: 'pantry-1' },
+          })),
+        },
+      },
+      maxUsageCount: 1,
+    });
+    const client = serverAnswers(added, removed, checkedIn);
+    landHomePantry();
+    landLines('list-1', [listLine('soap', 'soap')]);
+    queueListWrite(
+      client,
+      { id: ADD, place: 0 },
+      AddItemToShoppingListDocument,
+      { items: ['milk', 'oats'].map(id => ({ id, itemName: id })) },
+      {
+        listId: 'list-1',
+        rows: ['milk', 'oats'].map(id => ({ id, itemName: id })),
+      },
+    );
+    queueListWrite(
+      client,
+      { id: `${ADD}-remove`, place: 1 },
+      BulkRemoveItemsFromShoppingListDocument,
+      { ids: ['soap', 'milk'] },
+      { listId: 'list-1' },
+    );
+    seedDraft();
+    const receipt = () => useReceiptDraftStore.getState();
+    receipt().ensureCheckInIds([0, 1]);
+    receipt().markAdded([0, 1]);
+    receipt().setCheckInState('queued');
+    const checkIn = receipt().draft?.checkIn;
+    queueListWrite(
+      client,
+      { id: `${ADD}-receipt`, place: 2 },
+      CreateReceiptCheckInDocument,
+      {
+        id: checkIn?.ids[0],
+        pantryId: 'pantry-1',
+        lines: BOUGHT.map((line, index) => ({
+          purchaseId: checkIn?.lines[index]?.purchaseId,
+          pantryItemId: `stack-${line}`,
+          shoppingListItemId: line,
+        })),
+      },
+      {
+        pantryId: 'pantry-1',
+        listId: 'list-1',
+        now: '2026-12-01T12:00:00.000Z',
+        lines: BOUGHT.map(line => ({
+          stack: {
+            id: `stack-${line}`,
+            row: { pantryId: 'pantry-1', itemName: line, quantity: 1 },
+          },
+        })),
+      },
+    );
+
+    await drain();
+
+    expect(added.fired).toHaveLength(1);
+    expect(removed.fired).toEqual([
+      { input: { shoppingListId: 'list-1', ids: ['soap'] } },
+    ]);
+    expect(['soap', 'oats'].filter(heldLine)).toEqual(['oats']);
+    expect(checkedIn.fired).toEqual([
+      {
+        input: expect.objectContaining({
+          lines: BOUGHT.map(line =>
+            expect.objectContaining({ pantryItemId: `stack-${line}` }),
+          ),
+        }),
+      },
+    ]);
+    expect(BOUGHT.filter(line => heldStack(`stack-${line}`))).toEqual([
+      'bread',
+    ]);
+    expect(receipt().draft).toMatchObject({
+      added: [1],
+      checkIn: { state: 'idle' },
+    });
   });
 });
 
