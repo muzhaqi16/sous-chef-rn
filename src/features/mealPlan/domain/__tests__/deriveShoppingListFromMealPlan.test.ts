@@ -706,13 +706,16 @@ describe('what only the server matches', () => {
       holding([sliced, loaf]),
     );
 
-    expect(
-      derive(
-        [cook('r')],
-        [recipe('r', [line('bread', 300, { unit: GRAM })])],
-        cover,
-      ),
-    ).toMatchObject({ lines: [], atHome: ['bread'] });
+    const { lines, atHome } = deriveWhole(
+      [cook('r')],
+      [recipe('r', [line('bread', 300, { unit: GRAM })])],
+      cover,
+    );
+
+    expect(lines).toEqual([]);
+    expect(atHome.map(({ name, held }) => [name, heldAs(held)])).toEqual([
+      ['bread', '100 g + 1 pc = 500 g'],
+    ]);
   });
 
   it('lists a line the server has not taken yet', () => {
@@ -845,8 +848,8 @@ describe('why a food the pantry holds some of is listed', () => {
   const listed = (
     needs: readonly PlannedIngredient[],
     held: readonly Judged[],
-  ) =>
-    derive(
+  ) => {
+    const { lines, inDoubt } = deriveWhole(
       [cook('r')],
       [recipe('r', needs)],
       serverCover(
@@ -876,10 +879,15 @@ describe('why a food the pantry holds some of is listed', () => {
         ],
         holding(held),
       ),
-    ).lines.map(({ quantity, unitId, notes }) => [
-      `${quantity} ${unitId}`,
-      notes,
-    ]);
+    );
+    return {
+      says: lines.map(({ quantity, unitId, notes }) => [
+        `${quantity} ${unitId}`,
+        notes,
+      ]),
+      isInDoubt: inDoubt.length > 0,
+    };
+  };
   const food = (quantity: number) => [line('food', quantity, { unit: GRAM })];
   const pack = (held: number, fields: Parameters<typeof stack>[2] = {}) =>
     stack('food', held, { unit: GRAM, ...fields });
@@ -893,6 +901,8 @@ describe('why a food the pantry holds some of is listed', () => {
     stacks: readonly Judged[];
     needed: number;
     says: [toBuy: string, why: string | undefined];
+    /** Its row says some may be at home, so a check of it is offered. */
+    isInDoubt?: true;
   }>([
     { held: 'none', stacks: [], needed: 400, says: ['400 g', undefined] },
     {
@@ -912,12 +922,14 @@ describe('why a food the pantry holds some of is listed', () => {
       stacks: [pack(100), doubted(100, { id: 'doubted' })],
       needed: 400,
       says: ['300 g', 'tooLittleEvenIfThere: 200 g of 400 g'],
+      isInDoubt: true,
     },
     {
       held: 'enough, if what is in doubt is there',
       stacks: [pack(100), doubted(500, { id: 'doubted' })],
       needed: 400,
       says: ['300 g', 'enoughIfThere: 500 g'],
+      isInDoubt: true,
     },
     {
       held: 'enough, past its date today',
@@ -944,9 +956,12 @@ describe('why a food the pantry holds some of is listed', () => {
       needed: 400,
       says: ['300 g', 'tooLittle: 100 g of 400 g'],
     },
-  ])('says so with its amounts: $held', ({ stacks, needed, says }) => {
-    expect(listed(food(needed), stacks)).toEqual([says]);
-  });
+  ])(
+    'says so with its amounts: $held',
+    ({ stacks, needed, says, isInDoubt = false }) => {
+      expect(listed(food(needed), stacks)).toEqual({ says: [says], isInDoubt });
+    },
+  );
 
   it('counts only what an earlier ingredient left of it', () => {
     // Two lines of one item under two names, as a recipe may write it.

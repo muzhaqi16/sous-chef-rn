@@ -387,7 +387,8 @@ check. The list opens on the Shopping tab under one toast with the two counts an
 them, what to check and, when the check was partial, that it was. What the toast says in
 passing stays as the last row of the list, "3 already at home" (`ui/ListLeftOff.tsx`),
 while the list has some of that plan's food to buy. It opens each food by name with what
-is held and needed, and an add for when the pantry is wrong. `store/madeLists.ts` keeps
+is held and needed, and an add for when the pantry is wrong. With no food left off, that
+the check was partial ends the list in its place. `store/madeLists.ts` keeps
 this per list on the device that made it, for the 20 made last, until the session ends.
 The shopping list draws the row and the check below through `ListLeftOffContext` and
 `ListStockCheckContext`, as navigation hands them over (`ShoppingListStack.tsx`): it may

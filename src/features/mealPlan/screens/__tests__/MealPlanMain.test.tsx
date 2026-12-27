@@ -356,6 +356,10 @@ describe('the meal plan tab', () => {
     expect(
       screen.queryByRole('button', { name: /already at home/ }),
     ).toBeNull();
+    // Made offline: the check was partial, with no food left off to open.
+    expect(
+      screen.getByText(t('generateShoppingList.pantryPartlyChecked')),
+    ).toBeVisible();
   });
 
   describe('made with food the server doubts', () => {
@@ -418,15 +422,13 @@ describe('the meal plan tab', () => {
             },
           },
         })
-        .answers(StockCheckOfStacksDocument, {
-          pantryItemsByIds: ingredients
-            .filter(({ atHome }) => atHome)
-            .map(ingredient => ({
-              id: stackOf(ingredient),
-              version: 1,
-              stockConfidence: DOUBTED,
-            })),
-        });
+        .answersFrom(StockCheckOfStacksDocument, ({ ids }) => ({
+          pantryItemsByIds: [ids].flat().map(id => ({
+            id,
+            version: 1,
+            stockConfidence: DOUBTED,
+          })),
+        }));
       await openPlans(server, {
         cookSheet: true,
         seed: [
@@ -456,7 +458,11 @@ describe('the meal plan tab', () => {
                       name: ingredient.name,
                       item: { id: `item-${ingredient.name}` },
                       quantity: ingredient.atHome.quantity,
-                      unit: { symbol: ingredient.atHome.unit, type: 'WEIGHT' },
+                      unit: {
+                        symbol: ingredient.atHome.unit,
+                        type:
+                          ingredient.atHome.unit === 'pc' ? 'COUNT' : 'WEIGHT',
+                      },
                     }),
                   ]
                 : [],
@@ -490,7 +496,23 @@ describe('the meal plan tab', () => {
         needs: [200, 'g'],
         atHome: { quantity: 1, unit: 'kg', held: 1000 },
       };
-      const { server, user } = await makeList([RICE, LENTILS, FLOUR]);
+      const BREAD: Ingredient = {
+        name: 'Bread',
+        needs: [300, 'g'],
+        atHome: { quantity: 1, unit: 'pc', held: 510 },
+      };
+      const OATS: Ingredient = {
+        name: 'Oats',
+        needs: [300, 'g'],
+        atHome: { quantity: 2, unit: 'kg', held: 2000 },
+      };
+      const SUGAR: Ingredient = {
+        name: 'Sugar',
+        needs: [300, 'g'],
+        atHome: { quantity: 3, unit: 'kg', held: 3000 },
+      };
+      const firstRound = [RICE, LENTILS, FLOUR, BREAD, OATS];
+      const { server, user } = await makeList([...firstRound, SUGAR]);
       const left = { value: 100, unitId: 'unit-g' };
       server.answers(RecordPantryStockCheckDocument, {
         recordPantryStockCheck: {
@@ -530,7 +552,22 @@ describe('the meal plan tab', () => {
           ),
         );
 
-      await user.press(await screen.findByText(offerOf(3)));
+      expect(await screen.findByText(offerOf(6))).toBeVisible();
+      expect(
+        screen.getByText('May have 1 pc (about 510 g), enough if still there'),
+      ).toBeVisible();
+      act(() => {
+        useStore.setState({ apiReachable: false });
+      });
+      expect(screen.queryByText(offerOf(6))).toBeNull();
+      act(() => {
+        useStore.setState({ apiReachable: true });
+      });
+
+      await user.press(screen.getByText(offerOf(6)));
+      expect(server.requestsFor(StockCheckOfStacksDocument)).toEqual([
+        expect.objectContaining({ ids: firstRound.map(stackOf) }),
+      ]);
       await answer(RICE, 'STILL_HAVE');
       await answer(LENTILS, 'STILL_HAVE');
       await answer(LENTILS, 'SOME_LEFT');
@@ -549,7 +586,7 @@ describe('the meal plan tab', () => {
       expect(
         screen.getByText('May have 1 kg, enough if still there'),
       ).toBeVisible();
-      expect(screen.getByText(offerOf(1))).toBeVisible();
+      expect(screen.getByText(offerOf(4))).toBeVisible();
       await user.press(
         screen.getByRole('button', { name: /1 already at home, Rice/ }),
       );

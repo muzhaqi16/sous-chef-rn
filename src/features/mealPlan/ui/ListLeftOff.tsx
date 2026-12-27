@@ -40,8 +40,9 @@ interface ListLeftOffProps {
 }
 
 /**
- * The last row of a list made from a plan on this device: the food left off
- * it, while the list still has some of that plan's to buy.
+ * What ends a list made from a plan on this device, while it still has some of
+ * that plan's food to buy: the food left off it, else that the pantry was only
+ * partly checked.
  */
 export const ListLeftOff: React.FC<ListLeftOffProps> = ({
   toBuyIds,
@@ -103,6 +104,12 @@ const LeftOffRow: React.FC<
       : []),
   ];
 
+  const partlyChecked = made.isPartlyChecked ? (
+    <Text role="footnote" tone="secondary">
+      {t('generateShoppingList.pantryPartlyChecked')}
+    </Text>
+  ) : null;
+
   return (
     <>
       {hasFoods ? (
@@ -114,7 +121,9 @@ const LeftOffRow: React.FC<
             onPress={() => setIsOpen(true)}
           />
         </RowCard>
-      ) : null}
+      ) : (
+        partlyChecked
+      )}
       <Sheet
         visible={isOpen ? hasFoods : false}
         onDismiss={() => setIsOpen(false)}
@@ -126,11 +135,7 @@ const LeftOffRow: React.FC<
         }
         contentContainerStyle={styles.content}
       >
-        {made.isPartlyChecked ? (
-          <Text role="footnote" tone="secondary">
-            {t('generateShoppingList.pantryPartlyChecked')}
-          </Text>
-        ) : null}
+        {partlyChecked}
         <LeftOffFoods
           heading={t('generateShoppingList.atHomeHeading')}
           foods={atHome}
