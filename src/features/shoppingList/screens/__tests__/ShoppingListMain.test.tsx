@@ -435,7 +435,7 @@ describe('a list', () => {
   });
 
   it('is opened on the list a link names', async () => {
-    await openListTab({ params: { listId: 'list-2' } });
+    await openListTab({ params: { listId: 'list-2' }, selected: null });
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
   });

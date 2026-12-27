@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { selectedShoppingListId as selectionNow } from '#store/accessors';
 import { useShoppingListState } from '#store/useAppStore';
 import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
 import { useActiveShoppingListId } from './useActiveShoppingListId';
@@ -34,18 +35,12 @@ export function useShoppingListSelection(
 
   if (selectedShoppingListId !== prevSelectedId) {
     setPrevSelectedId(selectedShoppingListId);
-    // Only non-null → non-null is a switch. Null → non-null (hydration) and
-    // anything → null (deletion) must stay non-pending, or stale-id correction
-    // and auto-select never run.
-    if (
-      prevSelectedId !== null &&
-      selectedShoppingListId !== null &&
-      !lists.some(l => l.id === selectedShoppingListId)
-    ) {
-      setPendingId(selectedShoppingListId);
-    } else {
-      setPendingId(null);
-    }
+    // A cleared pick (a deletion) waits for nothing, so auto-select fills it.
+    setPendingId(
+      lists.some(l => l.id === selectedShoppingListId)
+        ? null
+        : selectedShoppingListId,
+    );
   }
 
   // Clear pending when the target list appears in query results
@@ -57,8 +52,16 @@ export function useShoppingListSelection(
   // a pending user selection: the cache hasn't caught up yet.
   useEffect(() => {
     if (!activeListId || isInLists || pendingId) return;
+    // A pick made as this render landed, such as a link's, stands.
+    if (selectionNow() !== selectedShoppingListId) return;
     setSelectedShoppingListId(activeListId);
-  }, [activeListId, isInLists, pendingId, setSelectedShoppingListId]);
+  }, [
+    activeListId,
+    isInLists,
+    pendingId,
+    selectedShoppingListId,
+    setSelectedShoppingListId,
+  ]);
 
   // The list on screen, for its reads and for everything done to it: the
   // persisted id is trusted before the lists load, so nothing waits on them.
