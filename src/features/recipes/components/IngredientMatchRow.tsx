@@ -13,13 +13,13 @@ import { readingOf, type Amount, type ReadingSystem } from '#domain/measure';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { leftAsRead } from '#entities/pantryItem/domain/stockDisplay';
 import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
+import { useEstimateWords } from '#features/pantry/hooks/useEstimateWords';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import {
   allLeftTaken,
   amountEntryOf,
   drawsOf,
   insideUsed,
-  inTwoFigures,
   sharesOf,
   type CookLine,
   type LineChange,
@@ -53,16 +53,14 @@ interface IngredientMatchRowProps {
 interface Shown {
   units: UnitIndex;
   system: ReadingSystem;
+  aboutWords: ReturnType<typeof useEstimateWords>;
 }
-
-/** Less of a package than this is a little of it, in words. */
-const LITTLE = 1 / 16;
 
 /** What the line takes, in one sentence: the cook does what this says. */
 const takenOf = (
   line: CookLine,
   t: Translate<'recipes'>,
-  { units, system }: Shown,
+  { units, system, aboutWords }: Shown,
 ): string => {
   const worded = ({ quantity, unitId }: Amount) => {
     const unit = units.get(unitId);
@@ -92,19 +90,10 @@ const takenOf = (
     }
     const inside = insideUsed(line, units);
     if (line.isEstimated && needed) {
-      const unit = units.get(amount.unitId);
-      if (!inside && unit?.type === 'COUNT' && amount.quantity < LITTLE) {
-        return t('cookSheet.takesLittle', { name, amount: worded(needed) });
-      }
-      const reading = inside && readingOf(inside, system);
-      const about =
-        reading &&
-        formatReading({ ...reading, value: inTwoFigures(reading.value) });
-      return t('cookSheet.takesAbout', {
-        name,
-        amount: worded(needed),
-        about: about ?? asLeft(amount),
-      });
+      const about = aboutWords(amount, inside);
+      return about
+        ? t('cookSheet.takesAbout', { name, amount: worded(needed), about })
+        : t('cookSheet.takesLittle', { name, amount: worded(needed) });
     }
     const insideText = inside && formatReading(readingOf(inside, system));
     const taken =
@@ -148,6 +137,7 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
   const { t } = useTranslation('recipes');
   const units = useUnitIndex();
   const system = useReadingSystem();
+  const aboutWords = useEstimateWords();
   const withoutAccount = useUsesWithoutAccount();
   const { ingredient, options, option, substitutes, substitute } = line;
 
@@ -157,7 +147,7 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
         {ingredient.name}
       </Text>
       <Text role="caption" tone="secondary">
-        {takenOf(line, t, { units, system })}
+        {takenOf(line, t, { units, system, aboutWords })}
       </Text>
       {option?.isChosen && !substitute ? (
         <Text role="caption" tone="secondary">
@@ -330,7 +320,7 @@ const AmountEntryField: React.FC<
       {asksSize ? (
         <View style={styles.linkRow}>
           <TextLink
-            label={t('cookSheet.enterSize')}
+            label={t('labels.enterWhatItHolds')}
             onPress={() => onEnterSize(stack)}
             testID={recipesTestIDs.cookEnterSize(ingredient.id)}
           />

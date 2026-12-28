@@ -343,6 +343,17 @@
       },
       { "name": "displayUnit", "kind": "json", "nested": ["id"] },
       { "name": "earliestBatchExpiresOn", "kind": "text" },
+      {
+        "name": "estimatedConsumptionUnits",
+        "kind": "json",
+        "nested": [
+          "[].amountPerUnit",
+          "[].amountPerUnit.unitId",
+          "[].amountPerUnit.value",
+          "[].unit",
+          "[].unit.id"
+        ]
+      },
       { "name": "expiresOn", "kind": "text" },
       { "name": "expiryKind", "kind": "text" },
       { "name": "heldQuantity", "kind": "json", "nested": ["unitId", "value"] },

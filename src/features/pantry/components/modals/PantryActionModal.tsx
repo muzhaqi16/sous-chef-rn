@@ -8,6 +8,7 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { UnitPicker } from '#features/pantry/components/UnitPicker';
+import { PackageSizeSheet } from '#features/pantry/ui/PackageSizeSheet';
 import {
   useOperationUnits,
   type SelectedUnitInfo,
@@ -24,6 +25,7 @@ import { usePantryActionItem } from '#features/pantry/components/modals/usePantr
 import {
   stackAmountIn,
   stackMeasure,
+  withEstimate,
 } from '#entities/pantryItem/domain/stackAmount';
 import { useUnitIndex } from '#entities/unit/unitData';
 import {
@@ -132,6 +134,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
 
   const [selectedUnitInfo, setSelectedUnitInfo] =
     useState<SelectedUnitInfo | null>(null);
+  const [isSizing, setIsSizing] = useState(false);
 
   // A row created offline holds a neutral unit with an empty id, which names
   // no unit: an amount picked in none is stated in the stack's own.
@@ -184,6 +187,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     u => u.unitId === selectedUnitInfo?.unitId,
   );
   const countFactor = selectedRankedUnit?.countFactor ?? null;
+  const estimate = selectedRankedUnit?.estimate ?? null;
   const exactFactor = isDualTracked
     ? null
     : activeUnitId !== undefined && activeUnitId === trackingUnitId
@@ -249,26 +253,27 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
   const packagesOfNetWeight = (amount: number) =>
     pantryItem?.netWeight ? amount / pantryItem.netWeight : null;
 
+  const recorded = pantryItem
+    ? stackMeasure({
+        unitId: pantryItem.unitId,
+        size:
+          pantryItem.netWeight !== null && pantryItem.netWeightUnit
+            ? {
+                value: pantryItem.netWeight,
+                unitId: pantryItem.netWeightUnit.id,
+              }
+            : null,
+        portions: pantryItem.portionsPerTrackingUnit,
+        portionUnitId: pantryItem.portionUnitId,
+      })
+    : null;
+  // The selected unit's estimate stands in for the fact that would convert it.
+  const measure =
+    recorded && estimate && activeUnitId
+      ? withEstimate(recorded, { unitId: activeUnitId, takes: estimate }, units)
+      : recorded;
   const convertHere: ConvertHere = (amount, unitId) =>
-    pantryItem
-      ? stackAmountIn(
-          amount,
-          unitId,
-          stackMeasure({
-            unitId: pantryItem.unitId,
-            size:
-              pantryItem.netWeight !== null && pantryItem.netWeightUnit
-                ? {
-                    value: pantryItem.netWeight,
-                    unitId: pantryItem.netWeightUnit.id,
-                  }
-                : null,
-            portions: pantryItem.portionsPerTrackingUnit,
-            portionUnitId: pantryItem.portionUnitId,
-          }),
-          units,
-        )
-      : null;
+    measure ? stackAmountIn(amount, unitId, measure, units) : null;
 
   const { availableInSelectedUnit, availableLoading, conversionUnavailable } =
     useConvertAvailableQuantity({
@@ -309,6 +314,14 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     availableInSelectedUnit,
     availableLoading,
     conversionUnavailable,
+    estimate,
+    // A size is what one package holds, so only packages with none are asked.
+    onEnterSize:
+      estimate &&
+      pantryItem?.netWeight === null &&
+      pantryItem.unit.type === 'COUNT'
+        ? () => setIsSizing(true)
+        : null,
     remainingNetWeight: effectiveNetWeight,
     netWeightUnit: pantryItem?.netWeightUnit ?? undefined,
     netWeightUnitId: pantryItem?.netWeightUnit?.id,
@@ -355,6 +368,10 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       )}
 
       {renderForm(held, pantryItem)}
+      <PackageSizeSheet
+        stack={isSizing ? pantryItem : null}
+        onClose={() => setIsSizing(false)}
+      />
 
       {itemState === 'error' || itemState === 'offline' ? (
         <DataStateView state={itemState} onRetry={retryItem} />

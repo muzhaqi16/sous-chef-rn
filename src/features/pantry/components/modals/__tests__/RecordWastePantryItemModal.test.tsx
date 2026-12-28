@@ -83,7 +83,7 @@ function open(ui: React.ReactElement, stack: PantryItemSeed) {
   return server;
 }
 
-const openWaste = () =>
+const openWaste = (stack = FLOUR) =>
   open(
     <PantryModalsProvider
       pantryId="p1"
@@ -94,7 +94,7 @@ const openWaste = () =>
     >
       <WasteOpener />
     </PantryModalsProvider>,
-    FLOUR,
+    stack,
   );
 
 /**
@@ -201,6 +201,26 @@ it('records the reason, what was kept from the bin, and the notes', async () => 
       wasteReason: 'SPOILED',
       isComposted: true,
       notes: 'went mouldy',
+    }),
+  ]);
+});
+
+it('records a measure only an estimate reaches with what it said that takes', async () => {
+  const server = openWaste({
+    ...FLOUR,
+    estimatedUnits: [{ symbol: 'cup', type: 'VOLUME', takes: 0.264 }],
+  });
+
+  fireEvent.press(screen.getByText('cup'));
+  typeAmount('2');
+  expect(screen.getByText('2 cups, about 0.53 lbs')).toBeOnTheScreen();
+  await confirm();
+  await server.receives(CreatePantryItemUsageDocument);
+
+  expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
+    wasted({
+      usageAmount: { measured: { value: 2, unit: { id: 'unit-cup' } } },
+      estimatedQuantity: { value: 0.53, unit: { id: 'unit-lbs' } },
     }),
   ]);
 });

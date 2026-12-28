@@ -125,6 +125,9 @@ export const theKitchenUnits = (): Seed =>
       measured('oz', UnitType.Weight, [28.349523125, 'g']),
       measured('mL', UnitType.Volume),
       measured('L', UnitType.Volume, [1000, 'mL']),
+      measured('tbsp', UnitType.Volume, [14.78676478125, 'mL'], {
+        isDisplayedAsFraction: true,
+      }),
       measured('cup', UnitType.Volume, [236.5882365, 'mL']),
       measured('pc', UnitType.Count, [], { hasStandardCountFactor: true }),
       measured('doz', UnitType.Count, [12, 'pc'], {

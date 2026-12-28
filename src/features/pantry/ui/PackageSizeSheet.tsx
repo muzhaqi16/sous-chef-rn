@@ -15,7 +15,7 @@ import {
 } from '#features/catalog/hooks/useResolveUnit';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import { useSetPackageSize } from '#features/pantry/hooks/useSetPackageSize';
-import { recipesTestIDs } from '#features/recipes/testIDs';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { useOpening } from '#hooks/ui/useOpening';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
@@ -23,7 +23,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import {
   packageSizeSchema,
   type PackageSizeFormValues,
-} from './packageSizeFormConfig';
+} from '../components/packageSizeFormConfig';
 
 type SizedStack = Pick<PantryItem, 'id' | 'name'>;
 
@@ -31,10 +31,11 @@ interface PackageSizeSheetProps {
   /** The stack to size; null while the sheet is closed. */
   stack: SizedStack | null;
   onClose: () => void;
-  onSaved: () => void;
+  /** The size is on the stack this device holds, and sent or waiting to be. */
+  onSaved?: () => void;
 }
 
-/** What one package of a stack holds, asked over the cook that needs it. */
+/** What one package of a stack holds, asked over the use or the cook that needs it. */
 export const PackageSizeSheet: React.FC<PackageSizeSheetProps> = ({
   stack,
   onClose,
@@ -64,7 +65,7 @@ export const PackageSizeSheet: React.FC<PackageSizeSheetProps> = ({
 const PackageSizeForm: React.FC<
   Omit<PackageSizeSheetProps, 'stack'> & { stack: SizedStack }
 > = ({ stack, onClose, onSaved }) => {
-  const { t } = useTranslation('recipes');
+  const { t } = useTranslation('pantry');
   const setPackageSize = useSetPackageSize();
   const { pickedOrHeld } = useHeldUnitResolver();
   const { unitToAdopt } = useResolveUnit();
@@ -117,7 +118,7 @@ const PackageSizeForm: React.FC<
     }
     const quantity = parseDecimalInput(size);
     if (!(await setPackageSize(stack.id, { quantity, unitId }))) return;
-    onSaved();
+    onSaved?.();
     onClose();
   };
 
@@ -125,7 +126,7 @@ const PackageSizeForm: React.FC<
     <>
       <SheetHeaderSlot>
         <SheetHeader
-          title={t('cookSheet.sizeTitle')}
+          title={t('holds.title')}
           onClose={onClose}
           confirm={{
             onPress: () => {
@@ -134,7 +135,7 @@ const PackageSizeForm: React.FC<
               );
             },
             loading: isAdopting || isSubmitting,
-            testID: recipesTestIDs.cookSizeSave,
+            testID: pantryTestIDs.sizeSave,
           }}
         />
       </SheetHeaderSlot>
@@ -157,9 +158,9 @@ const PackageSizeForm: React.FC<
                 onUnitChange={unit.onChange}
                 onUnitSelected={onUnitSelected}
                 unitError={unitState.error?.message}
-                unitPlaceholder={t('cookSheet.sizeUnitPlaceholder')}
-                sizeTestID={recipesTestIDs.cookSizeInput}
-                unitTestID={recipesTestIDs.cookSizeUnit}
+                unitPlaceholder={t('holds.unitPlaceholder')}
+                sizeTestID={pantryTestIDs.sizeInput}
+                unitTestID={pantryTestIDs.sizeUnit}
               />
             )}
           />

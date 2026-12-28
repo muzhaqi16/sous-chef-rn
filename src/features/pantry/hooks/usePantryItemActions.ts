@@ -78,10 +78,12 @@ export function usePantryItemActions({
     purpose,
     notes,
     usageUnitId,
+    estimate,
   }: StatedUse) =>
     recordUsage('consume', {
       quantity,
       usageUnitId,
+      estimate,
       usage: { purpose, notes: notes || undefined },
       fallback: t('errors.recordUsageFailedRetry'),
     });
@@ -93,10 +95,12 @@ export function usePantryItemActions({
     isRecycled,
     notes,
     usageUnitId,
+    estimate,
   }: StatedWaste) =>
     recordUsage('waste', {
       quantity,
       usageUnitId,
+      estimate,
       usage: {
         purpose: 'WASTE',
         notes: notes || undefined,

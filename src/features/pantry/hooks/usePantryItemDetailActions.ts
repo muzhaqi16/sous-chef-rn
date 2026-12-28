@@ -318,6 +318,7 @@ export function usePantryItemDetailActions({
     purpose,
     notes,
     usageUnitId,
+    estimate,
   }: StatedUse): Promise<SettleStatus | undefined> => {
     if (!usingBatchId) return Promise.resolve(undefined);
     const settled = recordUsage({
@@ -325,6 +326,7 @@ export function usePantryItemDetailActions({
       quantity,
       all,
       usageUnitId,
+      estimate,
       usage: { purpose, notes: notes || undefined },
       batchId: usingBatchId,
       fallback: t('errors.recordUsageFailedRetry'),

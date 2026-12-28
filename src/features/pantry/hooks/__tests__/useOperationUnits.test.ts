@@ -1,6 +1,7 @@
 import {
   aPantry,
   aPantryItem,
+  type EstimatedUnitSeed,
   type RankedUnitSeed,
 } from '#/test-utils/builders/pantry';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
@@ -13,6 +14,7 @@ const STACK = 'pantry-item-1';
 const stackUsedIn = (
   useUnits: readonly RankedUnitSeed[],
   restockUnits: readonly RankedUnitSeed[] = [],
+  estimatedUnits: readonly EstimatedUnitSeed[] = [],
 ): Seed =>
   aPantry({
     id: 'p1',
@@ -22,6 +24,7 @@ const stackUsedIn = (
         unit: { symbol: 'g', type: 'WEIGHT' },
         useUnits,
         restockUnits,
+        estimatedUnits,
       }),
     ],
   });
@@ -144,6 +147,29 @@ describe('useOperationUnits', () => {
 
       it('falls back once the stack no longer takes it', () => {
         expect(defaultFor(PantryOperation.Consume, [GRAMS])).toBe('unit-g');
+      });
+
+      it('opens on it where only an estimate reaches it, which no first use does', () => {
+        const honey = [stackUsedIn([GRAMS], [GRAMS], [{ ...TBSP, takes: 21 }])];
+        const offered = (
+          operation: PantryOperation,
+          consumeUnitId?: string,
+        ) => {
+          const units = unitsOf(operation, honey, { consumeUnitId });
+          return [units.defaultUnit?.unitId, ids(units.allUnits)];
+        };
+        const both = ['unit-g', 'unit-tbsp'];
+
+        expect(offered(PantryOperation.Consume, 'unit-tbsp')).toEqual([
+          'unit-tbsp',
+          both,
+        ]);
+        expect(offered(PantryOperation.Consume)).toEqual(['unit-g', both]);
+        expect(offered(PantryOperation.Waste)).toEqual(['unit-g', both]);
+        expect(offered(PantryOperation.Restock)).toEqual([
+          'unit-g',
+          ['unit-g'],
+        ]);
       });
     });
   });

@@ -423,5 +423,16 @@
   },
   "shoppingListScreen": {
     "label": "Lista e blerjeve"
+  },
+  "estimate": {
+    "about": "rreth {{amount}}",
+    "takes": "{{amount}}, {{about}}",
+    "takesLittle": "{{amount}}, pak"
+  },
+  "holds": {
+    "title": "Sa përmban",
+    "invalid": "Shkruaj një madhësi mbi 0",
+    "measure": "Zgjidh një peshë ose një vëllim, si g ose ml.",
+    "unitPlaceholder": "g, ml"
   }
 }

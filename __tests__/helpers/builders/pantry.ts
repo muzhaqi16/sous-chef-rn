@@ -50,6 +50,12 @@ export interface RankedUnitSeed extends UnitSeed {
   fractions?: readonly number[];
 }
 
+/** A measure only an estimate relates to a stack. */
+export interface EstimatedUnitSeed extends UnitSeed {
+  /** About how much of the stack one of it takes, in the stack's own unit. */
+  takes: number;
+}
+
 /** A figure in one unit, by the unit's symbol. */
 export interface FigureSeed {
   value: number;
@@ -122,6 +128,8 @@ export interface PantryItemSeed {
   consumeUnit?: string | null;
   /** The units a use of it is offered in, most likely first. */
   useUnits?: readonly RankedUnitSeed[];
+  /** The kitchen measures only an estimate reaches, smallest first. */
+  estimatedUnits?: readonly EstimatedUnitSeed[];
   /** The units a restock of it is offered in, most likely first. */
   restockUnits?: readonly RankedUnitSeed[];
   /**
@@ -561,6 +569,13 @@ const stackFields = (item: PantryItemSeed) => {
       ? unitRow({ symbol: item.consumeUnit })
       : null,
     consumptionUnits: (item.useUnits ?? []).map(rankedRow),
+    estimatedConsumptionUnits: (item.estimatedUnits ?? []).map(
+      ({ takes, ...measure }) => ({
+        __typename: 'EstimatedUnit',
+        unit: unitRow(measure),
+        amountPerUnit: figureRow(takes, unit.symbol),
+      }),
+    ),
     restockUnits: (item.restockUnits ?? []).map(rankedRow),
     isLowStock: item.isLowStock ?? false,
     expiresOn: item.expiresOn ?? null,

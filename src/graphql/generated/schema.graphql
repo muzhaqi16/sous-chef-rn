@@ -2960,6 +2960,16 @@ input CreatePantryItemUsageInput {
   """
   cookingLogId: ID
   """
+  What the person confirmed usageAmount.measured takes of the stack, where only an
+  estimate relates its unit to the stack (PantryItem.estimatedConsumptionUnits):
+  0.06 jar for 1 tbsp. This is what is drawn, up to what the stack or targetBatchId
+  holds, and in whole portions from a stack only used whole. The record's
+  quantityUsed is what was drawn, its statedAmount is usageAmount.measured, and
+  isEstimated is true. In the tracking unit, or one the stack converts into.
+  Refused with isWholeStack, and when nothing is left.
+  """
+  estimatedQuantity: QuantityInput
+  """
   Whether the waste was composted; false when omitted. Read only when purpose is WASTE.
   """
   isComposted: Boolean
@@ -5515,6 +5525,21 @@ enum ErrorDisposition {
   Transient. The same request can succeed later, with backoff, sent again under the same Idempotency-Key. At the top level the send's outcome is unknown until that resend answers.
   """
   RETRY
+}
+
+"""
+A kitchen measure that only an estimate relates to a stack, and about how much of
+the stack one of it takes
+"""
+type EstimatedUnit {
+  """
+  About how much of the stack one of this measure takes, in the unit the stack is
+  drawn in: its net-weight unit when it is weighed, else its tracking unit.
+  Multiply it by the amount used.
+  """
+  amountPerUnit: Quantity!
+  """The measure"""
+  unit: Unit!
 }
 
 """A stored device credential, presented to start a session."""
@@ -12538,6 +12563,14 @@ type PantryItem {
   """The soonest expiry date among the active batches."""
   earliestBatchExpiresOn: LocalDate
   """
+  The kitchen measures of the reader's unit system, smallest first, that no
+  recorded fact relates to this stack but likely figures do: a tablespoon of a
+  jar that states no size. None is in consumptionUnits. createPantryItemUsage
+  takes an amount in one only with the estimatedQuantity the person confirmed.
+  Empty when facts reach every measure, or when nothing sound relates one.
+  """
+  estimatedConsumptionUnits: [EstimatedUnit!]!
+  """
   The expiry date, with no time and no timezone, judged on the viewer's calendar. An item is not expired on this date: it expires today. It is expired from the next day on when the date was stated (LABEL, or no kind), and from two days after it when it is an estimate.
   """
   expiresOn: LocalDate
@@ -13273,8 +13306,8 @@ type PantryItemUsage {
   quantityUsed: Quantity!
   """
   The amount as the person stated it, where the stack moved by another: a
-  recount's count in their unit (2.5 lb on a gram stack), or the recipe's
-  amount for a use drawn on a confirmed estimate (1 tbsp, drawn as 0.05 jar).
+  recount's count in their unit (2.5 lb on a gram stack), or the amount of a use
+  drawn on a confirmed estimate (1 tbsp, drawn as 0.05 jar).
   Null for every other row, and for a recount that named no unit.
   """
   statedAmount: Quantity
@@ -16360,7 +16393,7 @@ type RecipeIngredient {
   """
   convertedQuantity: Quantity
   """
-  As on Item.dietaryAlerts, judged by the ingredient's name and its linked item; an unlinked one by its name alone
+  As on Item.dietaryAlerts, judged by the ingredient's name and its linked item; what only its preparation or notes name is MAY_CONTAIN
   """
   dietaryAlerts(
     """The home whose members' restrictions count"""
@@ -22836,7 +22869,8 @@ input UsageAmountInput @oneOf {
   isWholeStack: Boolean
   """
   The amount, greater than zero, in the unit it states: the tracking unit, or one the
-  stack converts into (PantryItem.consumptionUnits). A use larger than the stack holds by
+  stack converts into (PantryItem.consumptionUnits); any other needs the estimatedQuantity
+  the person confirmed. A use larger than the stack holds by
   no more than a hundredth of a gram or millilitre empties it; a larger one is refused,
   stating what remains.
   """

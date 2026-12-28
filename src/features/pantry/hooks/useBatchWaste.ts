@@ -21,7 +21,7 @@ export function useBatchWaste() {
   // The sheet closes as the waste is sent; it resolves on the answer.
   const confirmBatchWaste = (
     batch: WastedBatch,
-    { quantity, all, usageUnitId, ...details }: StatedWaste,
+    { quantity, all, usageUnitId, estimate, ...details }: StatedWaste,
   ): Promise<SettleStatus> => {
     const settled = all
       ? wasteBatch(batch, details)
@@ -29,6 +29,7 @@ export function useBatchWaste() {
           pantryItemId: batch.pantryItemId,
           quantity,
           usageUnitId,
+          estimate,
           batchId: batch.id,
           usage: {
             purpose: 'WASTE',

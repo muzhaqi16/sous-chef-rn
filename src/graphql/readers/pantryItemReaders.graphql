@@ -49,6 +49,15 @@ fragment PantryItemReaders on PantryItem {
     id
   }
   earliestBatchExpiresOn
+  estimatedConsumptionUnits {
+    amountPerUnit {
+      unitId
+      value
+    }
+    unit {
+      id
+    }
+  }
   expiresOn
   expiryKind
   heldQuantity {

@@ -535,7 +535,8 @@
     "sulfite": "Solfiti",
     "budgetAndPrices": "Budget e prezzi",
     "shopping": "Spesa",
-    "more": "Altro"
+    "more": "Altro",
+    "enterWhatItHolds": "Indica quanto contiene"
   },
   "instructions": {
     "pointCamera": "Punta la fotocamera su un codice a barre",

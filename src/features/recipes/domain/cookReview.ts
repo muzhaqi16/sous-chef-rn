@@ -1,6 +1,7 @@
 import type { Amount, Measure } from '#domain/measure';
 import { nameKey } from '#domain/nameKey';
 import { foodNameKey } from '#domain/sameFood';
+import { estimatedDraw } from '#entities/pantryItem/domain/estimatedUse';
 import {
   stacksOfFood,
   type FoodStack,
@@ -260,20 +261,13 @@ export function atServings(match: LineMatch, ratio: number): LineMatch {
   };
 }
 
-/** An estimate in the two figures it is good for: about 15 g, not 14.787. */
-export const inTwoFigures = (quantity: number): number =>
-  Number(quantity.toPrecision(2));
-
-/** An estimate as a cook takes it: all that is left, never a sliver short of it. */
+/** An estimate as a cook takes it from `stack`. */
 const estimateOn = (
   { quantity, unitId }: Amount,
   stack: Pick<PantryItem, 'heldQuantity' | 'unitId'>,
 ): Amount => {
   const left = stack.unitId === unitId ? stack.heldQuantity : Infinity;
-  return {
-    quantity: quantity >= left ? left : Math.min(inTwoFigures(quantity), left),
-    unitId,
-  };
+  return { quantity: estimatedDraw(quantity, left), unitId };
 };
 
 /** The stacks a line can be drawn from: an empty one would only fail the cook. */

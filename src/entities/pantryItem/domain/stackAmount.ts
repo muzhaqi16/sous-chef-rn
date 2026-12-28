@@ -13,6 +13,8 @@ export interface StackMeasure {
   readonly packageSize: Amount | null;
   /** What one package divides into (12 slices), when it is known. */
   readonly portions: Amount | null;
+  /** About what one package holds of a measure no fact relates to it. */
+  readonly estimated?: Amount;
 }
 
 /** What a row, or one of its packages, states of what one of its unit holds. */
@@ -40,7 +42,7 @@ export const stackMeasure = ({
 
 /** One of the stack's own unit, stated in `unitId`; null where nothing says. */
 function onePackageIn(
-  { unitId: ownUnitId, packageSize, portions }: StackMeasure,
+  { unitId: ownUnitId, packageSize, portions, estimated }: StackMeasure,
   unitId: string,
   units: MeasuringUnits,
 ): number | null {
@@ -48,6 +50,7 @@ function onePackageIn(
     { quantity: 1, unitId: ownUnitId },
     packageSize,
     portions,
+    estimated,
   ]) {
     const stated = one && quantityIn(one, unitId, units);
     if (stated) return stated;
@@ -73,6 +76,18 @@ export function stackAmountIn(
   return from === null || to === null
     ? null
     : snapStock((amount.quantity * to) / from);
+}
+
+/** `stack` measured in `unitId` too, of which one takes about `takes` of it. */
+export function withEstimate(
+  stack: StackMeasure,
+  { unitId, takes }: { readonly unitId: string; readonly takes: Amount },
+  units: MeasuringUnits,
+): StackMeasure {
+  const held = onePackageIn(stack, takes.unitId, units);
+  return held === null || takes.quantity <= 0
+    ? stack
+    : { ...stack, estimated: { quantity: held / takes.quantity, unitId } };
 }
 
 /** What says how much a stack holds, by its own unit and by what is inside. */

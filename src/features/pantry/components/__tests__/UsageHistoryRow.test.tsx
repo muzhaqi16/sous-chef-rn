@@ -164,19 +164,22 @@ describe('UsageHistoryRow', () => {
       ).toBeTruthy();
     });
 
-    it('is what an estimated use of a cook shows, marked as one', () => {
-      showRow({
-        ...recount,
-        purpose: 'COOKING',
-        adjustmentKind: null,
-        quantityUsed: 0.094,
-        usageUnit: { symbol: 'carton' },
-        isEstimated: true,
-      });
-      expect(screen.getByText('-2.5 lb')).toBeTruthy();
-      expect(screen.getByText(t('consumeItem.estimated'))).toBeTruthy();
-      expect(screen.queryByText(/carton|Counted/)).toBeNull();
-    });
+    it.each<UsagePurpose>(['COOKING', 'GENERAL', 'WASTE'])(
+      'is what a %s by an estimate shows, marked as one',
+      purpose => {
+        showRow({
+          ...recount,
+          purpose,
+          adjustmentKind: null,
+          quantityUsed: 0.094,
+          usageUnit: { symbol: 'carton' },
+          isEstimated: true,
+        });
+        expect(screen.getByText('-2.5 lb')).toBeTruthy();
+        expect(screen.getByText(t('consumeItem.estimated'))).toBeTruthy();
+        expect(screen.queryByText(/carton|Counted/)).toBeNull();
+      },
+    );
 
     it('says nothing of the kind on any other row', () => {
       showRow(record());

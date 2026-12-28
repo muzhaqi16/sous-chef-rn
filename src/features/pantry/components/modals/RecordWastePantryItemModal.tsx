@@ -18,6 +18,7 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   allHeld,
   deductionCap,
+  estimatedDrawOf,
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
 import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
@@ -136,6 +137,7 @@ const WasteForm: React.FC<WasteFormProps> = ({
         isRecycled,
         notes,
         usageUnitId: shared.activeUnitId,
+        estimate: estimatedDrawOf(judged.amount, shared),
       });
     },
     reportValidationErrors,
@@ -216,6 +218,7 @@ const WasteFields: React.FC<{
             amount.onChange(formatQuantityForInput(value))
           }
           selectedFractionValue={wasteAmount ?? undefined}
+          onEnterSize={shared.onEnterSize}
         />
       </View>
 

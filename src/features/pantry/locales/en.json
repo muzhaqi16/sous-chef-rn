@@ -423,5 +423,16 @@
   },
   "shoppingListScreen": {
     "label": "Shopping list"
+  },
+  "estimate": {
+    "about": "about {{amount}}",
+    "takes": "{{amount}}, {{about}}",
+    "takesLittle": "{{amount}}, a little"
+  },
+  "holds": {
+    "title": "What it holds",
+    "invalid": "Enter a size above 0",
+    "measure": "Pick a weight or a volume, such as g or ml.",
+    "unitPlaceholder": "g, ml"
   }
 }

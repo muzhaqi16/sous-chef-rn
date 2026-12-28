@@ -30,6 +30,7 @@ import {
   RecipeIngredientMatchesDocument,
 } from '#features/recipes/graphql/recipe.generated';
 import { RecipeSubstitutesDocument } from '#features/recipes/hooks/useRecipeSubstitutes.generated';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import {
   ErrorCode,
@@ -305,15 +306,9 @@ describe('the cook sheet', () => {
   describe('once the size of a package is entered', () => {
     const enterSize = async (size: string, unit: string) => {
       await press(recipesTestIDs.cookEnterSize('rice'));
-      fireEvent.changeText(
-        screen.getByTestId(recipesTestIDs.cookSizeInput),
-        size,
-      );
-      fireEvent.changeText(
-        screen.getByTestId(recipesTestIDs.cookSizeUnit),
-        unit,
-      );
-      await press(recipesTestIDs.cookSizeSave);
+      fireEvent.changeText(screen.getByTestId(pantryTestIDs.sizeInput), size);
+      fireEvent.changeText(screen.getByTestId(pantryTestIDs.sizeUnit), unit);
+      await press(pantryTestIDs.sizeSave);
     };
     const openBag = (over: Parameters<typeof openSheet>[2] = {}) =>
       openSheet([line('rice', 30, 'g')], [stack('rice', 1, 'bag')], over);
@@ -404,13 +399,14 @@ describe('the cook sheet', () => {
 
         await enterSize('6', unit);
 
-        expect(await screen.findByText(t('cookSheet.sizeUnit'))).toBeVisible();
-        fireEvent.changeText(
-          screen.getByTestId(recipesTestIDs.cookSizeUnit),
-          'g',
-        );
+        expect(
+          await screen.findByText(translateIn('pantry')('holds.measure')),
+        ).toBeVisible();
+        fireEvent.changeText(screen.getByTestId(pantryTestIDs.sizeUnit), 'g');
         await waitFor(() =>
-          expect(screen.queryByText(t('cookSheet.sizeUnit'))).toBeNull(),
+          expect(
+            screen.queryByText(translateIn('pantry')('holds.measure')),
+          ).toBeNull(),
         );
       },
     );
@@ -707,7 +703,7 @@ describe('the cook sheet, with an account', () => {
         WEIGHED,
         t('cookSheet.takesAbout', {
           amount: '2 cups',
-          about: '30 g',
+          about: 'about 30 g',
           name: 'tahini',
         }),
       ],
@@ -717,7 +713,7 @@ describe('the cook sheet, with an account', () => {
         {},
         t('cookSheet.takesAbout', {
           amount: '2 cups',
-          about: '1/2 bag',
+          about: 'about 1/2 bag',
           name: 'tahini',
         }),
       ],

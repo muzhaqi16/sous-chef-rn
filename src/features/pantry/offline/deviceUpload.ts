@@ -400,6 +400,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       displayAmount: 'The server works it out',
       displayUnit: 'The server works it out',
       earliestBatchExpiresOn: 'The server works it out',
+      estimatedConsumptionUnits: 'The server works it out',
       isLowStock: 'The server works it out',
       packageBreakdown: 'The server works it out',
       quantity: 'The server works it out',

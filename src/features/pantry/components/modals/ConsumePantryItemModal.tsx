@@ -20,6 +20,7 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   allHeld,
   deductionCap,
+  estimatedDrawOf,
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
 import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
@@ -157,6 +158,7 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
       purpose,
       notes,
       usageUnitId: shared.activeUnitId,
+      estimate: estimatedDrawOf(judged.amount, shared),
     });
   }, reportValidationErrors);
 
@@ -262,6 +264,7 @@ const ConsumeFields: React.FC<{
             quantity.onChange(formatQuantityForInput(value))
           }
           selectedFractionValue={consumeAmount ?? undefined}
+          onEnterSize={shared.onEnterSize}
         />
         {showFifoHint ? (
           <Text role="caption" style={commonStyles.bottomSheetHelperText}>

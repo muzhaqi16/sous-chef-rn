@@ -31,6 +31,7 @@ import {
   unitOfRow,
   useUnitIndex,
 } from '#entities/unit/unitData';
+import type { CountedUnit } from '#entities/unit/domain/unit';
 import { unitChoices } from '#entities/unit/domain/unitChoices';
 import { heldEntry } from '#utils/heldEntry';
 import { usePreservedValue } from '#hooks/utils/usePreservedValue';
@@ -42,6 +43,7 @@ import { moneyOf } from '#entities/currency/moneyData';
 import type {
   PantryItem,
   PantryItemBatch,
+  EstimatedUnit,
   RankedUnit,
   StackStorage,
   StackUnits,
@@ -60,7 +62,9 @@ import {
   type PantryItemRow,
 } from './pantryRows.generated';
 import { openPantryItemBatchWrite } from './pantryItemWrites';
+import { stackAmountIn } from './domain/stackAmount';
 import { inTrackingUnit } from './stock';
+import { stackMeasureOf } from './stackMeasure';
 import { storageOf } from './stockRows';
 import { todayKey } from '#utils/dateUtils';
 
@@ -260,6 +264,25 @@ const rankedIn = (
       : [];
   });
 
+/** The measures an estimate reaches that the device holds the unit of. */
+const estimatedIn = (
+  estimated: PantryItemRow['estimatedConsumptionUnits'],
+  units: UnitIndex,
+): EstimatedUnit[] =>
+  estimated.flatMap(({ unit: { id }, amountPerUnit: { value, unitId } }) => {
+    const unit = units.get(id);
+    return unit ? [{ unit, takes: { quantity: value, unitId } }] : [];
+  });
+
+/** A unit the device ranks itself, with no step the server chose for it. */
+const rankedByDevice = (unit: CountedUnit, rank: number): RankedUnit => ({
+  unit,
+  rank,
+  defaultIncrement: null,
+  commonFractions: unit.commonFractions,
+  isWholeContainer: false,
+});
+
 /** What the device can offer for a stack made here: its own units, `own` first, and their like. */
 const rankedHere = (
   own: readonly (string | undefined)[],
@@ -273,13 +296,7 @@ const rankedHere = (
     }),
     units,
     system,
-  ).map((unit, rank) => ({
-    unit,
-    rank,
-    defaultIncrement: null,
-    commonFractions: unit.commonFractions,
-    isWholeContainer: false,
-  }));
+  ).map(rankedByDevice);
 
 /**
  * The units a stack is used and restocked in, live: as the server ranks them,
@@ -298,11 +315,25 @@ export function useStackUnits(
   const restock = rankedIn(row.restockUnits, units);
   // A use opens on what is inside a package, a restock on the package.
   const inside = [portionUnit?.id, packageSize?.unit.id];
+  // A size entered here converts a measure before the server says it does.
+  const measure = stackMeasureOf(row);
+  const converts = ({ unit, takes }: EstimatedUnit) =>
+    stackAmountIn(
+      { quantity: 1, unitId: unit.id },
+      takes.unitId,
+      measure,
+      units,
+    ) !== null;
+  const estimated = estimatedIn(row.estimatedConsumptionUnits, units);
+  const converted = estimated
+    .filter(converts)
+    .map(({ unit }, index) => rankedByDevice(unit, use.length + index));
   return {
     use:
       use.length > 0
-        ? use
+        ? [...use, ...converted]
         : rankedHere([...inside, trackingUnit.id], units, system),
+    estimated: estimated.filter(unit => !converts(unit)),
     restock:
       restock.length > 0
         ? restock

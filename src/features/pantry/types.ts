@@ -30,6 +30,8 @@ export interface ShownQuantity {
   unit: UnitLabelSource;
   /** The unit's own notation; null where a fraction wins. */
   isDisplayedAsFraction: boolean | null;
+  /** Only an estimate says it, so it reads as "about". */
+  isEstimated?: boolean;
 }
 
 export interface PantryActionSharedState {
@@ -72,6 +74,13 @@ export interface PantryActionSharedState {
   availableInSelectedUnit: number | null;
   availableLoading: boolean;
   conversionUnavailable?: boolean;
+  /**
+   * About what one of the selected unit takes of the stack, where only an
+   * estimate says; null for a unit that converts.
+   */
+  estimate: Amount | null;
+  /** Asks what one package holds, where knowing it would replace the estimate. */
+  onEnterSize: (() => void) | null;
   /** Dual-tracked items only. */
   remainingNetWeight: number | null;
   netWeightUnit: UnitLabelSource | undefined;
@@ -162,6 +171,8 @@ export interface StatedUse {
   purpose: UsagePurpose;
   notes: string;
   usageUnitId: string | undefined;
+  /** What it takes of the stack, as shown, where only an estimate says. */
+  estimate?: Amount | null;
 }
 
 /** A waste as the sheet states it. */
@@ -175,6 +186,8 @@ export interface StatedWaste {
   isRecycled: boolean;
   notes: string;
   usageUnitId: string | undefined;
+  /** What it takes of the stack, as shown, where only an estimate says. */
+  estimate?: Amount | null;
 }
 
 /** A batch a use or a waste is taken from alone: what it holds bounds it. */

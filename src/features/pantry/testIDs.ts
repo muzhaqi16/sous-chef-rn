@@ -21,6 +21,11 @@ export const pantryTestIDs = {
   consumeQuantity: 'pantry-consume-quantity',
   consumeUseAll: 'pantry-consume-use-all',
   consumeDetails: 'pantry-consume-details',
+  /** Asks what one package holds, where a use rests on an estimate of it. */
+  enterSize: 'pantry-enter-size',
+  sizeInput: 'pantry-size-input',
+  sizeUnit: 'pantry-size-unit',
+  sizeSave: 'pantry-size-save',
   loading: 'pantry-loading',
   list: 'pantry-list',
   listSkeletonOverlay: 'pantry-list-skeleton-overlay',

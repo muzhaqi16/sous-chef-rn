@@ -1,5 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
+import { StyleSheet } from 'react-native-unistyles';
 import { ConversionPreview } from '#features/pantry/components/ConversionPreview';
 import { FractionQuickSelect } from '#features/pantry/components/FractionQuickSelect';
 import {
@@ -10,6 +11,9 @@ import {
 import { useTranslation } from '#i18n';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
+import { pantryTestIDs } from '#features/pantry/testIDs';
+import { shownParts } from '#features/pantry/utils/judgeDeduction';
 import type { ShownQuantity } from '#features/pantry/types';
 
 interface QuantityInputFeedbackProps {
@@ -33,6 +37,8 @@ interface QuantityInputFeedbackProps {
   onFractionSelect: (value: number) => void;
   /** Currently selected fraction value (highlights the chip) */
   selectedFractionValue?: number;
+  /** Asks what a package holds, where that would replace an estimate. */
+  onEnterSize: (() => void) | null;
 }
 
 /**
@@ -52,6 +58,7 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
   commonFractions,
   onFractionSelect,
   selectedFractionValue,
+  onEnterSize,
 }) => {
   const { t } = useTranslation('pantry');
   const showConversion = isConvertedUnit;
@@ -81,12 +88,7 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
                       quantity: remaining.quantity,
                     }),
                   })
-                : t('deduction.exceedsAvailable', {
-                    amount: formatQuantityForDisplay(available.quantity),
-                    unit: unitLabel(available.unit, {
-                      quantity: available.quantity,
-                    }),
-                  })}
+                : t('deduction.exceedsAvailable', shownParts(available))}
             </Text>
           ) : null}
           {showConversion ? (
@@ -98,6 +100,22 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
           ) : null}
         </View>
       ) : null}
+      {onEnterSize ? (
+        <View style={styles.linkRow}>
+          <TextLink
+            label={t('labels.enterWhatItHolds')}
+            onPress={onEnterSize}
+            testID={pantryTestIDs.enterSize}
+          />
+        </View>
+      ) : null}
     </>
   );
 };
+
+const styles = StyleSheet.create({
+  // A row, so the link keeps its own width rather than the column's.
+  linkRow: {
+    flexDirection: 'row',
+  },
+});

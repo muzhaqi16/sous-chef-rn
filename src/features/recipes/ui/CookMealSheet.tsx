@@ -19,7 +19,7 @@ import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { IngredientMatchRow } from '#features/recipes/components/IngredientMatchRow';
 import { PantryItemPickerSheet } from '#features/recipes/components/PantryItemPickerSheet';
-import { PackageSizeSheet } from '#features/recipes/components/PackageSizeSheet';
+import { PackageSizeSheet } from '#features/pantry/ui/PackageSizeSheet';
 import { drawsOf } from '#features/recipes/domain/cookReview';
 import type { CookStart } from '#features/recipes/hooks/countCook';
 import { useRecipeCookingActions } from '#features/recipes/hooks/useRecipeCookingActions';
