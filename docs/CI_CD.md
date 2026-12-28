@@ -13,11 +13,11 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 
 | Workflow            | Trigger                                   | Duration   | Purpose                                                   |
 | ------------------- | ----------------------------------------- | ---------- | --------------------------------------------------------- |
-| **PR Checks**       | Every PR                                  | ~15-20 min | Fast feedback: lint, typecheck, unit tests, smoke tests   |
+| **PR Checks**       | Every PR, push to main                    | ~5 min     | Fast feedback: lint, typecheck, unit tests                |
 | **E2E Smoke Tests** | PR + Push                                 | ~10-15 min | Quick E2E verification                                    |
 | **E2E Tests**       | PR + Push to main/dev                     | ~60 min    | Full E2E test suite (iOS + Android)                       |
 | **E2E Nightly**     | Daily at 2 AM UTC                         | ~90 min    | Comprehensive nightly regression testing                  |
-| **Build Android**   | Push to main, git tags or manual dispatch | ~30 min    | Build Android APK/AAB; main goes to Play's internal track |
+| **Build Android**   | Push to main, git tags or manual dispatch | ~3-10 min  | Build Android APK/AAB; main goes to Play's internal track |
 | **Promote Android** | Manual dispatch on main                   | ~5 min     | Send one internal build to production (approval needed)   |
 | **Build iOS**       | Git tags (`v*`, `ios-v*`)                 | ~30 min    | Build, sign & upload to App Store Connect                 |
 
@@ -44,6 +44,8 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 6. **PR Status Check** - Summary of all checks
 
 It builds neither app and runs no E2E test.
+
+**Merging to `main`:** the ruleset "CI before merging to main" (repository Settings → Rules) holds a PR until **PR Status Check** passes. An admin can merge without waiting, from the PR itself. The ruleset "PR on Main", which blocks a direct or forced push and deleting the branch, has no such bypass.
 
 **Concurrency:** Cancels previous runs when new commits are pushed
 
