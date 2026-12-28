@@ -228,7 +228,7 @@
     "title": "Consuma articolo",
     "consumeBy": "Consuma per",
     "quantityToConsume": "Quantità da consumare",
-    "fifoHint": "Gli articoli vengono consumati prima per data di scadenza più vicina",
+    "fifoHint": "Si usa prima ciò che è aperto, poi ciò che scade prima",
     "purpose": "Scopo *",
     "notesPlaceholder": "Aggiungi note su questo utilizzo...",
     "purposeCooking": "Cucina",

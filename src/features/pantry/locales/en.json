@@ -228,7 +228,7 @@
     "title": "Consume item",
     "consumeBy": "Consume by",
     "quantityToConsume": "Quantity to consume",
-    "fifoHint": "Items are consumed oldest-first by expiration date",
+    "fifoHint": "Takes what's open first, then what expires soonest",
     "purpose": "Purpose *",
     "notesPlaceholder": "Add any notes about this usage...",
     "purposeCooking": "Cooking",

@@ -477,7 +477,7 @@ and the pantry `localWrites.test.ts`. The API contracts behind this work are tra
 `docs/pantry-tracking-api-alignment.md`.
 
 **From one batch.** The use and waste sheets take the batch they were opened on: what it holds is their
-cap and their "all", and a use from it shows no oldest-first hint. A use (`targetBatchId`) moves that
+cap and their "all", and a use from it shows no hint of the order packages are drawn in. A use (`targetBatchId`) moves that
 batch with its stack, as the server draws it: opened, and depleted once empty; all it holds is sent as
 `amount: { all: true }`. A whole batch thrown out is `WastePantryItemBatch` (`wasteBatch`), which marks it
 wasted and takes what it held off its stack; part of one is a waste use from it. Neither answer states a

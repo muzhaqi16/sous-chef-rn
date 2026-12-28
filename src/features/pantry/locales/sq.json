@@ -228,7 +228,7 @@
     "title": "Konsumo artikullin",
     "consumeBy": "Konsumuar nga",
     "quantityToConsume": "Sasia për t'u konsumuar",
-    "fifoHint": "Artikujt konsumohen më të vjetrit-së pari sipas datës së skadimit",
+    "fifoHint": "Përdoret më parë ajo që është e hapur, pastaj ajo që skadon më shpejt",
     "purpose": "Qëllimi *",
     "notesPlaceholder": "Shto shënime për këtë përdorim...",
     "purposeCooking": "Gatim",

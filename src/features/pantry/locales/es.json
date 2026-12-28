@@ -228,7 +228,7 @@
     "title": "Consumir artículo",
     "consumeBy": "Consumir por",
     "quantityToConsume": "Cantidad a consumir",
-    "fifoHint": "Los artículos se consumen primero los más antiguos por fecha de caducidad",
+    "fifoHint": "Se usa primero lo que está abierto y luego lo que caduca antes",
     "purpose": "Propósito *",
     "notesPlaceholder": "Añade notas sobre este uso...",
     "purposeCooking": "Cocinar",

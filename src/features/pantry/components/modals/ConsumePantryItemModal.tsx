@@ -108,7 +108,7 @@ export const ConsumePantryItemModal: React.FC<ConsumePantryItemModalProps> = ({
 interface ConsumeFormProps {
   compact: boolean;
   shared: PantryActionSharedState;
-  /** Taken from one batch, so no oldest-first order to explain. */
+  /** Taken from one batch, so no order to explain. */
   fromBatch: boolean;
   pantryItem: Pick<PantryItem, 'activeBatchCount'> | null;
   onClose: () => void;
