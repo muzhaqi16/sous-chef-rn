@@ -1,8 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { ThemedIcon } from '#components/atoms/themedComponents';
-import type { IconName } from '#components/atoms/Icon';
+import { Icon, type IconName } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { Card } from '#components/atoms/Card';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
@@ -33,11 +32,7 @@ export const AnalyticsSummaryCard: React.FC<AnalyticsSummaryCardProps> = ({
               !!color && { backgroundColor: color + '20' },
             ]}
           >
-            <ThemedIcon
-              name={icon}
-              size="sm"
-              uniProps={t => ({ color: color ?? t.colors.onPrimaryLight })}
-            />
+            <Icon name={icon} size="sm" color={color} tone="onPrimaryLight" />
           </View>
         )}
         <Text

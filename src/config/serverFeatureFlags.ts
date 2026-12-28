@@ -7,6 +7,7 @@ import type { FeatureFlag } from './featureFlags';
  */
 export type ServerFlagName =
   | 'INGREDIENT_PASTE'
+  | 'PANTRY_CHECK'
   | 'PANTRY_SUGGESTIONS'
   | 'RECEIPT_PARSING'
   | 'RECIPE_CAPTURE_PHOTO'
@@ -16,6 +17,7 @@ export type ServerFlagName =
 
 const SERVER_FLAG: Record<ServerFlagName, FeatureFlag> = {
   INGREDIENT_PASTE: 'ingredientPaste',
+  PANTRY_CHECK: 'pantryCheck',
   PANTRY_SUGGESTIONS: 'pantrySuggestions',
   RECEIPT_PARSING: 'receiptParsing',
   RECIPE_CAPTURE_PHOTO: 'recipeCapturePhoto',

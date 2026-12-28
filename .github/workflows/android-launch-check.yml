@@ -1,0 +1,94 @@
+name: Android Launch Check
+run-name: "Launch check of ${{ inputs.build_run_id && format('build run {0}', inputs.build_run_id) || 'the newest Play bundle' }}, by @${{ github.actor }}"
+
+# Opens a finished Play bundle on an emulator. R8 strips code from a release
+# build only, so what it breaks shows nowhere earlier. Started by hand: no
+# build and no upload waits for it.
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  BUNDLE_ARTIFACT: play-bundle-self-hosted
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Build Android run whose Play bundle to open (empty: the newest bundle)'
+        required: false
+        type: string
+
+jobs:
+  launch-check:
+    name: Open the Play bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Only this repository's own runs count: a fork's pull request can name an
+      # artifact the same.
+      - name: Find the bundle
+        id: bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$BUNDLE_ARTIFACT&per_page=100" --jq '
+              [.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty')
+          fi
+          if [[ ! "$RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::No Play bundle to open. A build from main keeps its bundle for 7 days."
+            exit 1
+          fi
+          echo "run-id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "- Bundle from [build run $RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download the bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.BUNDLE_ARTIFACT }}
+          path: ${{ runner.temp }}/bundle
+          run-id: ${{ steps.bundle.outputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - name: Download bundletool
+        env:
+          VERSION: 1.18.3
+          SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/bundletool.jar" \
+            "https://github.com/google/bundletool/releases/download/$VERSION/bundletool-all-$VERSION.jar"
+          echo "$SHA256  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+
+      # The emulator needs hardware acceleration, which the runner's user may
+      # not open by default.
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open the app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: ./scripts/android-launch-check.sh "$RUNNER_TEMP/bundle/bundle/release/app-release.aab" "$RUNNER_TEMP/bundletool.jar" "$RUNNER_TEMP/launch-check"
+
+      - name: Keep the screenshot and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-check
+          path: ${{ runner.temp }}/launch-check
+          if-no-files-found: ignore
+          retention-days: 7

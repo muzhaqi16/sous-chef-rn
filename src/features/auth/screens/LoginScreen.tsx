@@ -57,9 +57,7 @@ async function loadAuthInfoAsync(
     setBiometricInfo(biometric);
     Telemetry.trackEvent('screen_ready', {
       screen_name: 'LoginScreen',
-      has_stored_credentials: hasCredentials,
       biometric_available: biometric.isAvailable,
-      biometric_type: biometric.biometryType,
     });
 
     const shouldShow = biometric.isAvailable && hasCredentials && !!email;
@@ -279,9 +277,7 @@ export function LoginScreen(): React.JSX.Element {
         linkText={t('auth.forgotPassword')}
         linkTestID={authTestIDs.loginForgotPasswordLink}
         onLinkPress={() => {
-          Telemetry.trackEvent('forgot_password_clicked', {
-            source: 'LoginScreen',
-          });
+          Telemetry.trackEvent('forgot_password_clicked');
           navigateToForgotPassword();
         }}
         submitText={isLoggingIn ? t('auth.loggingIn') : t('auth.signIn')}
@@ -292,9 +288,7 @@ export function LoginScreen(): React.JSX.Element {
         footerLinkText={t('auth.signUp')}
         footerLinkTestID={authTestIDs.loginSignUpLink}
         onFooterLinkPress={() => {
-          Telemetry.trackEvent('signup_navigation_clicked', {
-            source: 'LoginScreen',
-          });
+          Telemetry.trackEvent('signup_navigation_clicked');
           navigateToSignUp();
         }}
         isLoading={isLoggingIn}

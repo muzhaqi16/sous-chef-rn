@@ -7,7 +7,7 @@ import {
 import { watchDisplaySettings } from '#store/displaySettings';
 
 // A display setting changes the runtime's theme at once, but Unistyles tells
-// React in a later JS task (react-native-unistyles 3.9.1; native, no probe). The
+// React in a later JS task (react-native-unistyles 3.9.2; native, no probe). The
 // store tells it in the task that set it; Unistyles, of the phone's own changes.
 const subscribe = (listener: () => void) => {
   const stopSettings = watchDisplaySettings(listener);

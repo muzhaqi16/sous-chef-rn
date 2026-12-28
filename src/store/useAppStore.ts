@@ -223,6 +223,10 @@ export const useSetUserPreference = () => useAppStore(selectSetUserPreference);
 export const usePushAskAnswered = (userId: string | undefined) =>
   useAppStore(state => (userId ? state.pushAskAnswered[userId] : undefined));
 
+/** The account's last pantry check, live; undefined before its first. */
+export const usePantryCheckMoments = (userId: string | undefined) =>
+  useAppStore(state => (userId ? state.pantryChecks[userId] : undefined));
+
 /** The plan the Plan tab shows; null lets the current plan show. */
 export const useSelectedMealPlanId = () =>
   useAppStore(state => state.selectedMealPlanId);

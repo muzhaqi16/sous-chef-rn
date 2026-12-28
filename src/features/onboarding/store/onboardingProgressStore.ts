@@ -195,10 +195,16 @@ export async function storedResumableStep(): Promise<ResumableOnboardingStep | n
   return useOnboardingProgressStore.getState().reachedStep;
 }
 
-/** Records a question as reached once the device copy has loaded. */
+/**
+ * Records a question as reached once the device copy has loaded; true the
+ * first time, however often the user goes back or the app restarts.
+ */
 export async function recordReachedStep(
   step: ResumableOnboardingStep,
-): Promise<void> {
+): Promise<boolean> {
   await storeLoaded(useOnboardingProgressStore);
-  useOnboardingProgressStore.getState().recordReachedStep(step);
+  const { reachedStep, recordReachedStep: record } =
+    useOnboardingProgressStore.getState();
+  record(step);
+  return useOnboardingProgressStore.getState().reachedStep !== reachedStep;
 }

@@ -45,9 +45,18 @@ export interface RankedUnit {
   readonly isWholeContainer: boolean;
 }
 
+/** A kitchen measure only an estimate relates to a stack. */
+export interface EstimatedUnit {
+  readonly unit: CountedUnit;
+  /** About how much of the stack one takes, in its own unit or its size's. */
+  readonly takes: Amount;
+}
+
 /** The units a stack is used in and restocked in, as the server ranks them. */
 export interface StackUnits {
   readonly use: readonly RankedUnit[];
+  /** What a use takes beside those, each an estimate, smallest first. */
+  readonly estimated: readonly EstimatedUnit[];
   readonly restock: readonly RankedUnit[];
 }
 

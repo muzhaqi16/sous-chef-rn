@@ -440,6 +440,8 @@ export function useReceiptScan({
       setStatus('scannerUnavailable');
       return;
     }
+    // Backing out of it counts too: a scan started and left.
+    Telemetry.trackEvent('receipt_scan_started', { via: 'scanner' });
     const images = response.scannedImages ?? [];
     if (
       response.status !== ScanDocumentResponseStatus.Success ||
@@ -462,10 +464,12 @@ export function useReceiptScan({
   };
 
   const capture = async () => {
+    Telemetry.trackEvent('receipt_scan_started', { via: 'camera' });
     await readPhoto(await capturePhoto(), false);
   };
 
   const choose = async () => {
+    Telemetry.trackEvent('receipt_scan_started', { via: 'library' });
     await readPhoto(await choosePhoto(), true);
   };
 

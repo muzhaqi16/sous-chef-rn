@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { View } from 'react-native';
 import { useTranslation, type TranslationKey } from '#i18n';
-import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
+import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { RowGroup } from '#components/atoms/RowGroup';
 import { TextLink } from '#components/atoms/TextLink';
 import {
@@ -327,7 +327,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
 
             {hasQuery && searchingCatalog ? (
               <View style={styles.centeredSpinner}>
-                <PrimaryActivityIndicator size="small" />
+                <ThemedActivityIndicator size="small" />
               </View>
             ) : null}
 

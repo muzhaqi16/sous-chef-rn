@@ -535,7 +535,8 @@
     "sulfite": "Sulfitos",
     "budgetAndPrices": "Presupuesto y precios",
     "shopping": "Compras",
-    "more": "Más"
+    "more": "Más",
+    "enterWhatItHolds": "Indicar cuánto contiene"
   },
   "instructions": {
     "pointCamera": "Apunta la cámara a un código de barras",

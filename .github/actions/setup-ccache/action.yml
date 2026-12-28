@@ -1,0 +1,55 @@
+name: 'Reuse compiled C++'
+description: |
+  Puts ccache in front of the NDK's compiler, so a native build compiles only
+  the C++ whose content, headers, flags or compiler changed since an earlier
+  build. Gradle's own cache does not hold C++.
+
+  A self-hosted runner keeps the compiled files on its disk; a GitHub-hosted one
+  restores them from the Actions cache and saves them back. Without ccache the
+  build compiles everything and still passes.
+
+inputs:
+  fresh:
+    description: "'true' compiles every file again and replaces what was kept"
+    required: false
+    default: 'false'
+
+runs:
+  using: 'composite'
+  steps:
+    # Outside the checkout, which git empties before each build. A checkout gives
+    # every file a new time, so the compiler is compared by content. The two
+    # `sloppiness` values are what ccache requires to cache a file built with a
+    # precompiled header, as Reanimated's and Worklets' are.
+    - name: Configure ccache
+      shell: bash
+      env:
+        FRESH: ${{ inputs.fresh }}
+      run: |
+        {
+          echo "CCACHE_DIR=$HOME/.cache/ccache"
+          echo "CCACHE_COMPILERCHECK=content"
+          echo "CCACHE_SLOPPINESS=pch_defines,time_macros"
+        } >> "$GITHUB_ENV"
+        if [ "$FRESH" = true ]; then echo "CCACHE_RECACHE=true" >> "$GITHUB_ENV"; fi
+
+    - name: Install ccache
+      continue-on-error: true
+      uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
+      with:
+        key: android
+        max-size: 5G
+        restore: ${{ runner.environment == 'github-hosted' }}
+        save: ${{ runner.environment == 'github-hosted' }}
+
+    # CMake reads these when it configures a library, so each one that brings its
+    # own CMakeLists is covered; React Native adds ccache only to the app's.
+    - name: Compile through ccache
+      shell: bash
+      run: |
+        if ccache --version; then
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+        else
+          echo "::warning::ccache is not available, so this build compiles all of its C++."
+        fi

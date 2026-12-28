@@ -1,4 +1,5 @@
 import { useTranslation } from '#i18n';
+import { Telemetry } from '#services/telemetry';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
 import {
@@ -79,8 +80,8 @@ export function useStoreModeCart(
      * Puts a line in the cart, never out of it (another member may have
      * ticked it already); with what the price sheet took, records what it cost.
      */
-    tick: (lineId: string, paid: SheetPurchase | null) =>
-      paid
+    tick: async (lineId: string, paid: SheetPurchase | null) => {
+      const ticked = await (paid
         ? recordPurchase(
             lineId,
             {
@@ -94,6 +95,11 @@ export function useStoreModeCart(
             },
             bought,
           )
-        : markBought(lineId, bought),
+        : markBought(lineId, bought));
+      if (ticked) {
+        Telemetry.trackEvent('store_mode_item_ticked', { via: 'scan' });
+      }
+      return ticked;
+    },
   };
 }

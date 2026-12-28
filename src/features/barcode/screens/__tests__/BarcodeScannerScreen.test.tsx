@@ -5,6 +5,7 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
+import { counted } from '#/test-utils/countedEvents';
 import { translateIn } from '#i18n';
 import { navigationRef } from '#services/NavigationService';
 import { PermissionService } from '#services/permissions/PermissionService';
@@ -198,6 +199,7 @@ describe('the scanner', () => {
     scan('000000000017');
 
     expect(screen.getByText(resultFor('000000000017'))).toBeVisible();
+    expect(counted('barcode_scan_opened')).toEqual([{ source: SOURCE }]);
   });
 
   it('closes its whole flow, back to the screen it was opened over', async () => {

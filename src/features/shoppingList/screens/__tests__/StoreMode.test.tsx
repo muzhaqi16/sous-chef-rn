@@ -16,6 +16,7 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { controlNear } from '#/test-utils/controlNear';
+import { counted } from '#/test-utils/countedEvents';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
@@ -176,7 +177,7 @@ describe('the trip', () => {
     expect(screen.queryByLabelText('Apples')).not.toBeOnTheScreen();
   });
 
-  it('says an empty cart is empty, not that the trip is done', async () => {
+  it('says an empty cart is empty, not that the trip is done, nor counts it as one', async () => {
     await openTrip({ lines: [APPLES] });
 
     fireEvent.press(tab('cart'));
@@ -184,6 +185,8 @@ describe('the trip', () => {
     expect(
       screen.getByText(t('shoppingListScreens.storeMode.cartEmpty')),
     ).toBeTruthy();
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeDone));
+    expect(counted('shop_finished')).toEqual([]);
   });
 
   it('is done once nothing is left, and leaves on Done', async () => {
@@ -197,6 +200,9 @@ describe('the trip', () => {
     fireEvent.press(emptyDone);
 
     expect(screen.getByText(standInText('Home'))).toBeVisible();
+    expect(counted('shop_finished')).toEqual([
+      { from: 'store_mode', bought: 1, left: 0 },
+    ]);
   });
 
   it('leaves from the header’s Done', async () => {
@@ -205,6 +211,9 @@ describe('the trip', () => {
     fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeDone));
 
     expect(screen.getByText(standInText('Home'))).toBeVisible();
+    expect(counted('shop_finished')).toEqual([
+      { from: 'store_mode', bought: 1, left: 2 },
+    ]);
   });
 
   it('prices what is left from the lines still to buy', async () => {
@@ -229,10 +238,22 @@ describe('a line', () => {
     expect(lineSent(server)).toMatchObject([
       { input: { id: 'line-1', purchaseTracking: { isPurchased: true } } },
     ]);
+    expect(counted('store_mode_item_ticked')).toEqual([{ via: 'tap' }]);
   });
 
   it('records what it cost from a long-press, ticking nothing first', async () => {
-    const server = await openTrip({ lines: [{ ...APPLES, quantity: 2 }] });
+    const server = await openTrip({
+      lines: [{ ...APPLES, quantity: 2 }],
+      server: walkingProduceThenDairy().answers(
+        UpdateShoppingListItemDocument,
+        {
+          updateShoppingListItem: {
+            __typename: 'UpdateShoppingListItemPayload',
+            shoppingListItem: { __typename: 'ShoppingListItem', id: 'line-1' },
+          },
+        },
+      ),
+    });
 
     fireEvent(rowOf('line-1'), 'longPress');
     const quantity = screen.getByTestId(
@@ -246,7 +267,7 @@ describe('a line', () => {
         t('labels.save'),
       ),
     );
-    await server.receives(UpdateShoppingListItemDocument);
+    await server.answered(UpdateShoppingListItemDocument);
 
     expect(lineSent(server)).toMatchObject([
       {
@@ -259,6 +280,7 @@ describe('a line', () => {
         },
       },
     ]);
+    expect(counted('store_mode_item_ticked')).toEqual([{ via: 'price_sheet' }]);
   });
 
   it('opens its detail', async () => {

@@ -11,6 +11,7 @@ import {
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
+import { counted } from '#/test-utils/countedEvents';
 import { settledInAct } from '#/test-utils/settledInAct';
 import DocumentScanner, {
   ScanDocumentResponseStatus,
@@ -349,6 +350,7 @@ describe('useReceiptScan', () => {
     expect(onCancel).toHaveBeenCalled();
     expect(recognizeAndDelete).not.toHaveBeenCalled();
     expect(useReceiptDraftStore.getState().draft).toBeNull();
+    expect(counted('receipt_scan_started')).toEqual([{ via: 'scanner' }]);
   });
 
   it('keeps the saved receipt when a replacement scan is cancelled', async () => {
@@ -1675,6 +1677,7 @@ describe('useReceiptScan', () => {
 
       expect(result.current.status).toBe('scannerUnavailable');
       expect(recognizeAndDelete).not.toHaveBeenCalled();
+      expect(counted('receipt_scan_started')).toEqual([]);
     });
 
     it('reads a photo taken with the camera like a scanned page', async () => {
@@ -1694,6 +1697,7 @@ describe('useReceiptScan', () => {
       expect(useReceiptDraftStore.getState().draft?.pages).toEqual([
         'WALMART\nGV WHOLE MILK  3.48 N',
       ]);
+      expect(counted('receipt_scan_started')).toEqual([{ via: 'camera' }]);
     });
 
     it('reads a chosen photo too, and stays put when none is chosen', async () => {
@@ -1719,6 +1723,9 @@ describe('useReceiptScan', () => {
       expect(result.current.status).toBe('saved');
       // The library keeps its photo; only the picker's copy was deleted.
       expect(result.current.pickedFromLibrary).toBe(true);
+      expect(counted('receipt_scan_started').at(-1)).toEqual({
+        via: 'library',
+      });
     });
 
     it('says nothing of the library for a photo taken with the camera', async () => {

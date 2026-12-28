@@ -98,7 +98,7 @@ export function useGettingStarted({
 
   // Kept on the account, so a done item never reads as undone offline, and
   // counted as its key is added: the progress held now says which are new.
-  const finish = useEffectEvent((done: readonly string[]) => {
+  const finish = useEffectEvent((done: readonly GettingStartedItem[]) => {
     const { keys: held } = heldTutorialProgress();
     const finished = done.filter(item => !held.has(stepKey(item)));
     if (finished.length === 0) return;
@@ -114,7 +114,8 @@ export function useGettingStarted({
     .join(',');
   useEffect(() => {
     if (!userId || newlyDone === '') return;
-    finish(newlyDone.split(','));
+    const done = new Set(newlyDone.split(','));
+    finish(ITEMS.filter(item => done.has(item)));
   }, [userId, newlyDone]);
 
   // No server record says an item was put away, and without an account none

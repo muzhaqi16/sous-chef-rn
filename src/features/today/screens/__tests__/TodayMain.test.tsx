@@ -64,6 +64,7 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { Telemetry } from '#services/telemetry';
 import { startTodayClock } from '#services/telemetry/todayReady';
+import { counted } from '#/test-utils/countedEvents';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const t = translateIn('today');
@@ -756,6 +757,9 @@ describe('based on your pantry', () => {
         }),
       ),
     ).toBeVisible();
+    const onToday = { surface: 'today', filtered: false };
+    expect(counted('recipe_suggestions_shown')).toEqual([onToday]);
+    expect(counted('recipe_suggestion_opened')).toEqual([onToday]);
   });
 
   it('opens Recipes from "See all"', async () => {
@@ -774,6 +778,7 @@ describe('based on your pantry', () => {
     await everything();
 
     expect(screen.queryByText(t('labels.basedOnPantry'))).not.toBeOnTheScreen();
+    expect(counted('recipe_suggestions_shown')).toEqual([]);
   });
 
   it('holds the rows’ place while they load', async () => {

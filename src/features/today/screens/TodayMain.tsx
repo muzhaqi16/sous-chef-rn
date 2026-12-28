@@ -38,9 +38,11 @@ import {
   useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
+import { PantryCheck } from '#features/pantry/ui/PantryCheck';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
+import { useSuggestionCounts } from '#features/recipes/hooks/useSuggestionCounts';
 import { todayTestIDs } from '#features/today/testIDs';
 import { useMarkFullyDrawn } from './useMarkFullyDrawn';
 import { useReportTodayReady } from './useReportTodayReady';
@@ -74,6 +76,7 @@ export const TodayMain: React.FC = () => {
   // Switching homes is taught only to someone with two, under Pantry's old
   // id; a one-home account is shown nothing here.
   const tutorial = useTutorialSequence({
+    tourId: 'pantry_tutorial_home',
     steps: [
       {
         featureId: 'pantry_tutorial_home',
@@ -181,6 +184,10 @@ export const TodayMain: React.FC = () => {
 
   const { counts, meals, moreMeals, mealsState, suggestions, shopping } =
     overview;
+  const countSuggestionOpened = useSuggestionCounts(
+    { surface: 'today', filtered: false },
+    !suggestions.loading && suggestions.items.length > 0,
+  );
   const gettingStarted = useGettingStarted({
     pantryItemCount: counts?.total ?? null,
   });
@@ -287,6 +294,7 @@ export const TodayMain: React.FC = () => {
       ) : null}
 
       <View>
+        <PantryCheck isFocused={isFocused} />
         <SectionHeaderRow
           title={t('today.mealsTitle')}
           action={
@@ -367,7 +375,10 @@ export const TodayMain: React.FC = () => {
                     {...recipeRowText(suggestion)}
                     badge={suggestion.badge}
                     leftElement={<RowThumbnail uri={suggestion.imageUrl} />}
-                    onPress={() => toRecipeDetail(suggestion.target)}
+                    onPress={() => {
+                      countSuggestionOpened(suggestion.target);
+                      toRecipeDetail(suggestion.target);
+                    }}
                   />
                 ))}
           </RowGroup>

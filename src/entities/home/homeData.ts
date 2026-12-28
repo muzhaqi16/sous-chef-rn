@@ -1,9 +1,12 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq } from 'drizzle-orm';
+import type { HomeStock } from '#domain/pantryCheck';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { readInRow } from '#apollo/feed/readInRow';
 import type { Pantry } from '#entities/pantryItem/domain/pantry';
 import {
+  PANTRY_ITEM_TABLE,
   PANTRY_TABLE,
+  pantryItemRows,
   pantryRows,
   type PantryRow,
 } from '#entities/pantryItem/pantryRows.generated';
@@ -379,6 +382,31 @@ export function usePantriesOf(homeId: string | null): readonly Pantry[] {
         : NO_PANTRIES,
     NO_PANTRIES,
   ).values;
+}
+
+/**
+ * How long home `homeId` has been kept and how many stacks its pantries hold,
+ * live; null while the device does not hold the home.
+ */
+export function useHomeStock(homeId: string | null): HomeStock | null {
+  return useTableRead<HomeStock | null>(
+    homeId ? heldReplica() : null,
+    [HOME_TABLE.name, PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name],
+    `home-stock:${homeId ?? ''}`,
+    store =>
+      rowDb(store)
+        .select({
+          createdAt: homeRows.createdAt,
+          stackCount: count(pantryItemRows.id),
+        })
+        .from(homeRows)
+        .leftJoin(pantryRows, eq(pantryRows.homeId, homeRows.id))
+        .leftJoin(pantryItemRows, eq(pantryItemRows.pantryId, pantryRows.id))
+        .where(eq(homeRows.id, homeId ?? ''))
+        .groupBy(homeRows.id)
+        .get() ?? null,
+    null,
+  );
 }
 
 /**

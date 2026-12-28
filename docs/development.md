@@ -617,11 +617,12 @@ npm test
 `npm run lint:fix` and `npm run format` auto-fix what they can.
 
 CI splits `npm test` across runners that start together (`pr-checks.yml`):
-Jest's `mobile` project in three shards (`--shard`), and its `whole-tree`
-(`__tests__/architecture`, `__tests__/lint`) and `core-portability` projects in
-a fourth. A fifth job merges their coverage (`scripts/merge-coverage.mjs`) into
-what one run would count and holds it to `jest.config.js`'s threshold. Locally,
-`npm test` runs every project at once.
+Jest's `mobile` project in shards (`--shard`, one per entry of the job's
+matrix), and its `whole-tree` (`__tests__/architecture`, `__tests__/lint`) and
+`core-portability` projects in a job of their own. A last job merges their
+coverage (`scripts/merge-coverage.mjs`) into what one run would count and holds
+it to `jest.config.js`'s threshold. Locally, `npm test` runs every project at
+once.
 
 Every whole-tree gate runs somewhere: the cheap ones in `pre-commit`, the
 expensive ones in `pre-push` (§ Git hooks), and all of them again in

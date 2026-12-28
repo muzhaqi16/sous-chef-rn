@@ -1,6 +1,7 @@
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { useCompleteShoppingList } from '#features/shoppingList/hooks/mutations/useCompleteShoppingList';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
@@ -44,6 +45,19 @@ export function useListArchiveSection({
       ? t('shoppingListScreens.listStatusTemplate')
       : t('shoppingListScreens.listStatusActive');
 
+  const complete = async (id: string) => {
+    const { completedItems: bought, totalItems } = shoppingList ?? {
+      completedItems: 0,
+      totalItems: 0,
+    };
+    if (!(await completeList(id))) return;
+    Telemetry.trackEvent('shop_finished', {
+      from: 'list',
+      bought,
+      left: Math.max(0, totalItems - bought),
+    });
+  };
+
   const archive = async (archived: boolean) => {
     if (!listId) return;
     if (!(await setArchived(listId, archived))) {
@@ -74,7 +88,7 @@ export function useListArchiveSection({
     handleToggleComplete: () => {
       if (!listId) return;
       if (isCompleted) void reactivateList(listId);
-      else void completeList(listId);
+      else void complete(listId);
     },
     handleArchiveToggle: async () => {
       if (!listId) return;

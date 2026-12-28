@@ -7,6 +7,11 @@ import {
   resolveQuantityNotation,
   unitLabel,
 } from '#utils/formatQuantity';
+import type { Amount } from '#domain/measure';
+import {
+  estimatedDraw,
+  inTwoFigures,
+} from '#entities/pantryItem/domain/estimatedUse';
 import { inCountedUnit } from '#entities/pantryItem/domain/stockDisplay';
 import type {
   PantryActionSharedState,
@@ -20,13 +25,57 @@ export const shownParts = ({
   quantity,
   unit,
   isDisplayedAsFraction,
+  isEstimated,
 }: ShownQuantity): { amount: string; unit: string } => {
   const notation = resolveQuantityNotation(isDisplayedAsFraction);
+  const amount = formatQuantityForDisplay(quantity, { notation });
   return {
-    amount: formatQuantityForDisplay(quantity, { notation }),
+    amount: isEstimated ? t('estimate.about', { amount }) : amount,
     unit: unitLabel(unit, { quantity, notation }),
   };
 };
+
+/** `quantity` of the selected unit, as the sheet shows what is available in it. */
+export const inSelectedUnit = (
+  quantity: number,
+  shared: PantryActionSharedState,
+): ShownQuantity => ({
+  quantity: shared.estimate ? inTwoFigures(quantity) : quantity,
+  unit: shared.activeUnit,
+  isDisplayedAsFraction: shared.displayAsFractionOf(shared.activeUnitId),
+  isEstimated: shared.estimate !== null,
+});
+
+/**
+ * What `amount` of the selected unit takes of the stack where only an estimate
+ * says: the figure the sheet shows and the write sends. Null for a unit that
+ * converts.
+ */
+export function estimatedDrawOf(
+  amount: number,
+  {
+    estimate,
+    availableInSelectedUnit,
+    trackingUnitId,
+    trackingQuantity,
+    netWeightUnitId,
+    remainingNetWeight,
+  }: PantryActionSharedState,
+): Amount | null {
+  if (!estimate) return null;
+  const { quantity, unitId } = estimate;
+  const inPackage = unitId === netWeightUnitId ? remainingNetWeight : null;
+  const left = unitId === trackingUnitId ? trackingQuantity : inPackage;
+  const takesAll =
+    availableInSelectedUnit !== null && amount >= availableInSelectedUnit;
+  return {
+    quantity:
+      left !== null && takesAll
+        ? left
+        : estimatedDraw(amount * quantity, left ?? Infinity),
+    unitId,
+  };
+}
 
 function exceeds(
   actionVerb: DeductionVerb,
@@ -96,11 +145,7 @@ export function judgeDeduction(
 
   const deduction = snapDeductionToCap(value, cap);
   return deduction > cap
-    ? exceeds(actionVerb, {
-        quantity: cap,
-        unit: shared.activeUnit,
-        isDisplayedAsFraction: shared.displayAsFractionOf(shared.activeUnitId),
-      })
+    ? exceeds(actionVerb, inSelectedUnit(cap, shared))
     : { ok: true, amount: deduction };
 }
 

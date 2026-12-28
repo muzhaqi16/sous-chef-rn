@@ -14,6 +14,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { theKitchenUnits } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { Button } from '#components/molecules/Button';
 import { usePantryItemBatch } from '#entities/pantryItem/pantryItemData';
@@ -21,7 +22,10 @@ import {
   PantryModalsProvider,
   usePantryModals,
 } from '#features/pantry/context/PantryModalsContext';
-import { CreatePantryItemUsageDocument } from '#features/pantry/graphql/pantry.generated';
+import {
+  CreatePantryItemUsageDocument,
+  UpdatePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
 import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { translateIn } from '#i18n';
@@ -38,6 +42,23 @@ const FLOUR: PantryItemSeed = {
   quantity: 5,
   unit: { symbol: 'lbs', type: 'WEIGHT' },
   useUnits: [{ symbol: 'lbs', type: 'WEIGHT' }],
+};
+
+/** A jar that says no size, a spoonful of which is about a sixteenth. */
+const HONEY: PantryItemSeed = {
+  id: 'honey',
+  name: 'Honey',
+  quantity: 1,
+  unit: { symbol: 'jar' },
+  useUnits: [{ symbol: 'jar', fractions: [1 / 4, 1 / 2, 3 / 4] }],
+  estimatedUnits: [
+    {
+      symbol: 'tbsp',
+      type: 'VOLUME',
+      isDisplayedAsFraction: true,
+      takes: 0.0625,
+    },
+  ],
 };
 
 const nothing = () => Promise.resolve();
@@ -65,7 +86,7 @@ function openUse(
       <UseOpener itemId={stack.id} />
     </PantryModalsProvider>,
     {
-      seed: [aPantry({ id: 'p1', items: [stack] })],
+      seed: [theKitchenUnits(), aPantry({ id: 'p1', items: [stack] })],
       link: server.link,
       buildFlags: { pantryTrackingFoundation: stockTracking },
     },
@@ -214,6 +235,75 @@ it('holds the amount to the stock no more once the use is sent', async () => {
 
   expect(screen.queryByText(LEFT_WOULD_BE('0'))).toBeNull();
   expect(screen.queryByText(MORE_THAN_HELD('0'))).toBeNull();
+});
+
+describe('a spoonful of a jar that says no size', () => {
+  const pickSpoon = () => fireEvent.press(screen.getByText('tbsp'));
+  const spoonful = (value: number, takes: number) =>
+    used({
+      pantryItemId: 'honey',
+      usageAmount: measured(value, 'tbsp'),
+      estimatedQuantity: { value: takes, unit: { id: 'unit-jar' } },
+    });
+
+  it('takes what the sheet says it is about, and the next use opens on it', async () => {
+    const server = openUse(HONEY);
+    // The first use opens on the jar, which needs no estimate.
+    expect(screen.queryByText(/about/)).toBeNull();
+
+    pickSpoon();
+    typeAmount('1');
+    expect(screen.getByText('1 tbsp, about 1/16 jar')).toBeOnTheScreen();
+    typeAmount('0.25');
+    expect(screen.getByText('1/4 tbsp, a little')).toBeOnTheScreen();
+    typeAmount('4');
+    expect(screen.getByText('4 tbsp, about 1/4 jar')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        t('deduction.remainingAfter', { amount: '3/4', unit: 'jar' }),
+      ),
+    ).toBeOnTheScreen();
+    await confirm();
+    await server.receives(CreatePantryItemUsageDocument);
+    expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
+      spoonful(4, 0.25),
+    ]);
+
+    // Off the jar here before any answer, and past what is left of it.
+    fireEvent.press(screen.getByText('Open'));
+    typeAmount('13');
+    expect(screen.queryByText(/^13 tbsp/)).toBeNull();
+    await confirm();
+    expect(
+      screen.getByText(
+        t('deduction.exceedsAvailableConsume', {
+          amount: 'about 12',
+          unit: 'tbsp',
+        }),
+      ),
+    ).toBeOnTheScreen();
+    fireEvent.press(
+      screen.getByRole('button', { name: t('consumeItem.useAll') }),
+    );
+    expect(screen.getByText('12 tbsp, about 3/4 jar')).toBeOnTheScreen();
+  });
+
+  it('asks what the jar holds, which its own unit never needs', async () => {
+    const server = openUse(HONEY);
+    expect(screen.queryByTestId(pantryTestIDs.enterSize)).toBeNull();
+
+    pickSpoon();
+    fireEvent.press(screen.getByTestId(pantryTestIDs.enterSize));
+    fireEvent.changeText(screen.getByTestId(pantryTestIDs.sizeInput), '300');
+    fireEvent.changeText(screen.getByTestId(pantryTestIDs.sizeUnit), 'mL');
+    await userEvent.setup().press(screen.getByTestId(pantryTestIDs.sizeSave));
+    await server.receives(UpdatePantryItemDocument);
+
+    // The size converts a spoonful here, before the server answers it.
+    expect(screen.queryByTestId(pantryTestIDs.enterSize)).toBeNull();
+    typeAmount('4');
+    expect(screen.queryByText(/about/)).toBeNull();
+  });
 });
 
 describe('an amount it cannot use', () => {

@@ -535,7 +535,8 @@
     "sulfite": "Sulfite",
     "budgetAndPrices": "Budget & prices",
     "shopping": "Shopping",
-    "more": "More"
+    "more": "More",
+    "enterWhatItHolds": "Enter what it holds"
   },
   "instructions": {
     "pointCamera": "Point your camera at a barcode",

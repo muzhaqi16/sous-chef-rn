@@ -3,15 +3,14 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { CachedImage } from '#components/atoms/CachedImage';
 import { kitTestIDs } from '#components/testIDs';
+import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import {
-  ThemedActivityIndicator,
-  ThemedIcon,
-} from '#components/atoms/themedComponents';
-import type {
-  IconName,
-  IconLibrary,
-  IconSizeName,
-  IconTone,
+  Icon,
+  TONE_TO_COLOR,
+  type IconName,
+  type IconLibrary,
+  type IconSizeName,
+  type IconTone,
 } from '#components/atoms/Icon';
 import { sizes } from '#theme/foundations/sizes';
 import type { MenuItem } from '#components/molecules/ActionMenu';
@@ -71,37 +70,14 @@ interface HeaderActionLook {
   }) => void;
 }
 
-type ActionColorTheme = {
-  colors: {
-    textPrimary: string;
-    textSecondary: string;
-    primary: string;
-    success: string;
-    error: string;
-    warning: string;
-  };
+const VARIANT_TONE: Record<ActionVariant, IconTone> = {
+  default: 'textPrimary',
+  primary: 'primary',
+  secondary: 'textSecondary',
+  success: 'success',
+  error: 'error',
+  warning: 'warning',
 };
-
-function resolveVariantColor(
-  variant: ActionVariant = 'default',
-  t: ActionColorTheme,
-): string {
-  switch (variant) {
-    case 'primary':
-      return t.colors.primary;
-    case 'secondary':
-      return t.colors.textSecondary;
-    case 'success':
-      return t.colors.success;
-    case 'error':
-      return t.colors.error;
-    case 'warning':
-      return t.colors.warning;
-    case 'default':
-    default:
-      return t.colors.textPrimary;
-  }
-}
 
 interface HeaderActionIconProps {
   action: HeaderAction;
@@ -111,20 +87,19 @@ interface HeaderActionIconProps {
 
 /**
  * Shared appearance rules: disabled renders tertiary, `color` beats `tone` beats
- * `variant`, the spinner takes the same resolved color. Colors resolve through
- * withUnistyles so a theme change doesn't re-render the parent bar.
+ * `variant`, the spinner takes the same resolved color.
  */
 export const HeaderActionIcon: React.FC<HeaderActionIconProps> = ({
   action,
   defaultSize = 'md',
 }) => {
+  const tone = action.tone ?? VARIANT_TONE[action.variant ?? 'default'];
+
   if (action.loading) {
     return (
       <ThemedActivityIndicator
         size="small"
-        uniProps={t => ({
-          color: action.color ?? resolveVariantColor(action.variant, t),
-        })}
+        uniProps={t => ({ color: action.color ?? TONE_TO_COLOR[tone](t) })}
       />
     );
   }
@@ -145,20 +120,14 @@ export const HeaderActionIcon: React.FC<HeaderActionIconProps> = ({
   }
 
   const dimmed = !!action.disabled || !!action.disabledReason;
-  const tone = dimmed ? 'textTertiary' : action.color ? undefined : action.tone;
 
   return (
-    <ThemedIcon
+    <Icon
       name={action.icon}
       size={action.size ?? defaultSize}
       library={action.library}
-      tone={tone}
-      uniProps={t => ({
-        color:
-          dimmed || tone
-            ? undefined
-            : action.color ?? resolveVariantColor(action.variant, t),
-      })}
+      tone={dimmed ? 'textTertiary' : tone}
+      color={dimmed ? undefined : action.color}
     />
   );
 };

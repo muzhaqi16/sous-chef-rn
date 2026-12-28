@@ -30,10 +30,15 @@ const COLLECTED = {
   // A scanned receipt: its redacted lines are matched to items, and its day,
   // store and prices are recorded with what it adds to the pantry.
   NSPrivacyCollectedDataTypePurchaseHistory: { linked: true },
-  // Error reports. Carries a device and session id, never an account id.
-  NSPrivacyCollectedDataTypeCrashData: { linked: false },
-  // Startup and render timings, same device-scoped identifiers.
-  NSPrivacyCollectedDataTypePerformanceData: { linked: false },
+  // Sent with every request, and on telemetry records with consent, which ties
+  // those records to the account signed in on the device.
+  NSPrivacyCollectedDataTypeDeviceID: { linked: true },
+  // Product events (`productEvents.ts`): what was opened, scanned or cooked.
+  NSPrivacyCollectedDataTypeProductInteraction: { linked: true },
+  // Error reports, under the same device id.
+  NSPrivacyCollectedDataTypeCrashData: { linked: true },
+  // Startup and render timings, under the same device id.
+  NSPrivacyCollectedDataTypePerformanceData: { linked: true },
 } as const;
 
 /**

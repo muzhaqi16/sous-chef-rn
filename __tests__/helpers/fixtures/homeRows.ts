@@ -24,6 +24,8 @@ import { holdScopes } from '../listRowSeed';
 export interface HeldHome {
   id: string;
   name: string;
+  /** When it was made; `SEEDED_AT` by default. */
+  createdAt?: string;
   /** The viewer's role; an owner by default. */
   role?: MembershipRole;
   /** The home's pantries, the first its default unless `defaultPantry` says. */
@@ -157,6 +159,7 @@ export function holdHomes(
       ({
         id,
         name,
+        createdAt = SEEDED_AT,
         role = MembershipRole.Owner,
         pantries = [],
         defaultPantry,
@@ -177,7 +180,7 @@ export function holdHomes(
               id,
               version: 1,
               name,
-              createdAt: SEEDED_AT,
+              createdAt,
               updatedAt: SEEDED_AT,
               dietaryNeeds: dietaryNeedsOf([
                 ...(rights?.isSharingDietaryNeeds

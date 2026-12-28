@@ -97,6 +97,7 @@ export const SearchResultsScreen: React.FC<
             withPrices: source === 'storeMode' && showPrices,
           }
         : undefined,
+      source,
     );
 
   // Pop SearchResults and return to the scanner beneath it.

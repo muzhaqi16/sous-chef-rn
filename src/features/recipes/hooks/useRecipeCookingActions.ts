@@ -27,6 +27,7 @@ import {
 import type { CookConfirmOutcome } from '#features/recipes/types';
 import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
 import { completingMeal } from '#features/recipes/offline/cookReplay';
+import { countCook } from './countCook';
 
 interface UseRecipeCookingActionsOptions extends CookContext {
   recipeId: string;
@@ -51,12 +52,14 @@ const deductingFrom = (
 export function useRecipeCookingActions({
   recipeId,
   servings,
+  startedFrom,
   plannedMeal,
   onMealChanged,
 }: UseRecipeCookingActionsOptions) {
   const { t } = useTranslation('recipes');
   const { cookLines, reportsLines, holdLines, releaseLines, ...matching } =
     useRecipeIngredientMatching(recipeId, servings, {
+      startedFrom,
       plannedMeal,
       onMealChanged,
     });
@@ -127,23 +130,31 @@ export function useRecipeCookingActions({
         skippedIngredients.every(item => item.code === ErrorCode.UnitInvalid),
     };
 
+    // The stacks it recorded a draw on: a draw stops at what a stack holds,
+    // and an ingredient no stack serves draws nothing and is not skipped.
+    const drawn = new Set(
+      (payload?.cookingLog.pantryItemsUsedConnection.edges ?? []).map(
+        // A stack deleted since still counts as drawn on.
+        ({ node }) => node.pantryItem?.id ?? node.id,
+      ),
+    ).size;
+    const queued = awaitsServer(settled);
+
     if (settled.status !== 'failed') {
       emitTutorialEvent('recipe.cooked');
       askForReviewAfterSuccess();
+      countCook(recipeId, {
+        pantry_id: pantryId,
+        started_from: startedFrom,
+        state: queued ? 'queued' : 'recorded',
+        // Queued, a deducting cook has yet to say what it took.
+        ...(!(queued && vars.shouldDeductFromPantry) && {
+          consumed_count: drawn,
+          failed_count: skipped.count,
+        }),
+      });
     }
-    return {
-      failure: settled.failure,
-      queued: awaitsServer(settled),
-      skipped,
-      // The stacks it recorded a draw on: a draw stops at what a stack holds,
-      // and an ingredient no stack serves draws nothing and is not skipped.
-      drawn: new Set(
-        (payload?.cookingLog.pantryItemsUsedConnection.edges ?? []).map(
-          // A stack deleted since still counts as drawn on.
-          ({ node }) => node.pantryItem?.id ?? node.id,
-        ),
-      ).size,
-    };
+    return { failure: settled.failure, queued, skipped, drawn };
   };
 
   /** A queued cook is not taken yet: it says so, never that it deducted. */

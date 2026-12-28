@@ -59,12 +59,12 @@ export const ProfileScreen = () => {
   );
 
   const handleAvatarPress = () => {
-    Telemetry.trackEvent('avatar_upload_clicked', { source: 'ProfileScreen' });
+    Telemetry.trackEvent('avatar_upload_clicked');
     toProfilePhotoUpload();
   };
 
   const handleLogout = () => {
-    Telemetry.trackEvent('logout_clicked', { source: 'ProfileScreen' });
+    Telemetry.trackEvent('logout_clicked');
     logout();
   };
 

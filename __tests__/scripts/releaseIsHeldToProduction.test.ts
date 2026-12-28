@@ -66,6 +66,22 @@ describe('which Android builds wait on the check', () => {
   });
 });
 
+describe('which iOS runs wait on the check', () => {
+  it.each([
+    ['push', undefined, true],
+    ['workflow_dispatch', 'upload', true],
+    ['workflow_dispatch', 'signed', false],
+    ['workflow_dispatch', 'unsigned', false],
+  ])('a %s, build %s: %s', (event, build, runs) => {
+    expect(
+      evaluate(conditionOf(jobOf(ios, 'release-check')), {
+        github: { event_name: event },
+        inputs: { build },
+      }),
+    ).toBe(runs);
+  });
+});
+
 describe('a build behind the check', () => {
   it.each([
     ['build-self-hosted', android],
@@ -77,14 +93,15 @@ describe('a build behind the check', () => {
     );
   });
 
-  it.each(['build-self-hosted', 'build-github-hosted'])(
-    '%s runs only on a pass or a skip',
-    name => {
-      expect(conditionOf(jobOf(android, name))).toContain(
-        "(needs.release-check.result == 'success' || needs.release-check.result == 'skipped')",
-      );
-    },
-  );
+  it.each([
+    ['build-self-hosted', android],
+    ['build-github-hosted', android],
+    ['build_with_signing', ios],
+  ])('%s runs only on a pass or a skip', (name, workflow) => {
+    expect(conditionOf(jobOf(workflow, name))).toContain(
+      "(needs.release-check.result == 'success' || needs.release-check.result == 'skipped')",
+    );
+  });
 
   it('keeps production schema output out of a build job', () => {
     const jobs = [android, ios].flatMap(workflow => [

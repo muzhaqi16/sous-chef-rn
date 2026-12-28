@@ -8,9 +8,13 @@ env:
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # A PR reads its own caches and its base branch's, never another PR's, so a
+  # run on main leaves the set every new PR starts from.
+  push:
+    branches: [main]
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
+  group: pr-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +32,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -63,19 +66,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
 
-      # `npm run lint` passes --cache; without this it is always cold.
-      - name: Restore ESLint cache
-        uses: actions/cache@v4
-        with:
-          path: .eslintcache
-          key: ${{ runner.os }}-eslintcache-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-eslintcache-
-
+      # No ESLint cache: a checkout changes every file's time, so it never hits,
+      # and keyed by content it would miss what another file's types changed.
       - name: Run ESLint
         run: npm run lint
 
@@ -93,7 +89,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Run i18n check
         run: node scripts/check-i18n.mjs
@@ -115,10 +110,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies and generate GraphQL types
+        uses: ./.github/actions/setup-deps
 
       - name: Check for new compiler bailouts
         run: node scripts/check-compiler-bailouts.mjs
@@ -139,10 +133,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies and generate GraphQL types
+        uses: ./.github/actions/setup-deps
 
       - name: Check for stale cache fields
         run: node scripts/find-stale-cache-fields.mjs --check
@@ -209,7 +202,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -268,17 +260,17 @@ jobs:
         run: npm run check:import-cycles
 
   # Unit tests
-  # The app's unit suites, split by Jest across three runners that start
+  # The app's unit suites, split by Jest across runners that start
   # together. Each keeps its coverage, and `unit-coverage` merges the parts and
   # holds the merge to the threshold, so a shard's own share goes unchecked.
   unit-tests:
-    name: Unit Tests (${{ matrix.shard }}/3)
+    name: Unit Tests (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
 
     steps:
       - name: Checkout code
@@ -288,7 +280,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -307,7 +298,7 @@ jobs:
 
       - name: Run unit tests
         run: >-
-          npm test -- --selectProjects=mobile --shard=${{ matrix.shard }}/3
+          npm test -- --selectProjects=mobile --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           --coverage --coverageThreshold='{}' --coverageReporters=json
           --cacheDirectory="$HOME/.cache/jest"
 
@@ -344,7 +335,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -395,7 +385,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -436,6 +425,8 @@ jobs:
   # unchanged commit first, and set the threshold from that.
   performance:
     name: Render Performance (record-only)
+    # It compares a PR with its base, so a push to main has nothing to measure.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
@@ -451,7 +442,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps

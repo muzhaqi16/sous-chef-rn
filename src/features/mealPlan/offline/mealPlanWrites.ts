@@ -75,7 +75,7 @@ export interface CookedMeal {
 }
 
 /** A completion that stands. */
-interface Completion {
+export interface Completion {
   readonly completed: boolean;
   /** Waiting to be sent: the server has drawn nothing from the pantry yet. */
   readonly queued: boolean;

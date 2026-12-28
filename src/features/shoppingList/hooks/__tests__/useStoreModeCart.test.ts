@@ -8,6 +8,7 @@ import {
   aShoppingList,
   type ShoppingListLineSeed,
 } from '#/test-utils/builders/shoppingList';
+import { counted } from '#/test-utils/countedEvents';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useStoreModeCart } from '../useStoreModeCart';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
@@ -51,6 +52,10 @@ function renderCart({
 
 const sent = (server: EdgeServer) =>
   server.requestsFor(UpdateShoppingListItemDocument).map(({ input }) => input);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
 
 describe('useStoreModeCart', () => {
   it('finds the line to buy that names a concept above the product', () => {
@@ -135,6 +140,7 @@ describe('useStoreModeCart', () => {
           purchaseTracking: { isPurchased: true, purchasedItem },
         }),
       ]);
+      expect(counted('store_mode_item_ticked')).toEqual([{ via: 'scan' }]);
     },
   );
 

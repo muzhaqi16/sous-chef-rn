@@ -12,6 +12,7 @@ import { useTranslation } from '#i18n';
 import type { Money } from '#domain/money';
 import type { StoreChoice } from '#domain/stores';
 import {
+  hasAddedLines,
   useReceiptDraftActions,
   type PrintedStore,
 } from '../store/receiptDraftStore';
@@ -227,6 +228,11 @@ export function useReceiptCheckIn(listId: string | undefined) {
       });
       return { chunk, open, sent: send(fields, named, chunk, turn) };
     });
+    const isFirstAdd = !hasAddedLines();
+    const countCheckIn = (state: 'recorded' | 'queued', went: number) => {
+      if (!isFirstAdd || went === 0) return;
+      Telemetry.trackEvent('receipt_checked_in', { lines: went, state });
+    };
     // Shown, so added: a second Add must not send them again.
     markAdded(lines.map(line => line.index));
     // Every chunk waits on this turn with its lines on screen, so a store that
@@ -245,7 +251,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
     const learned = newStore ? { newStore: newStore.choice } : {};
     const added: number[] = [];
     const failed: number[] = [];
-    let queued = false;
+    let queued = 0;
     for (const [at, prepared] of chunks.entries()) {
       const { chunk, open, sent } = prepared;
       open(placed);
@@ -260,7 +266,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
         settled = await send(fields, named, chunk, Promise.resolve(placed));
       }
       if (settled.status === 'queued') {
-        queued = true;
+        queued += chunk.length;
         continue;
       }
       if (settled.status === 'failed') {
@@ -286,6 +292,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
         markUnsent(
           unsent.flatMap(later => later.chunk.map(line => line.index)),
         );
+        countCheckIn(queued > 0 ? 'queued' : 'recorded', added.length + queued);
         const reason = settled.failure?.body ?? t('errors.addItemFailedRetry');
         toastService.error(reason);
         return { status: 'refused', reason };
@@ -303,7 +310,8 @@ export function useReceiptCheckIn(listId: string | undefined) {
         (result.didSucceed ? added : failed).push(result.index);
       }
     }
-    if (queued) {
+    countCheckIn(queued > 0 ? 'queued' : 'recorded', added.length + queued);
+    if (queued > 0) {
       setCheckInState('queued');
       askForReviewAfterSuccess();
       return { status: 'queued', ...learned };

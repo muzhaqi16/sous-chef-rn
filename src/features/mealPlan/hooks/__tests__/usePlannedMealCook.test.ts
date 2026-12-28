@@ -21,13 +21,16 @@ const planWithPasta = () =>
   });
 
 const renderCooking = () =>
-  renderHookOnDevice(() => usePlannedMealCook(useMealPlan('plan-1')), {
-    seed: [
-      anAccount(),
-      planWithPasta(),
-      aRecipe({ id: 'recipe-1', name: 'Pasta', servings: 4 }),
-    ],
-  });
+  renderHookOnDevice(
+    () => usePlannedMealCook({ ...useMealPlan('plan-1'), startedFrom: 'plan' }),
+    {
+      seed: [
+        anAccount(),
+        planWithPasta(),
+        aRecipe({ id: 'recipe-1', name: 'Pasta', servings: 4 }),
+      ],
+    },
+  );
 
 describe('usePlannedMealCook', () => {
   it("opens the cook for a recipe meal at the plan's servings when the meal states none", () => {

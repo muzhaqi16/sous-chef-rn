@@ -30,6 +30,7 @@ import {
   RecipeIngredientMatchesDocument,
 } from '#features/recipes/graphql/recipe.generated';
 import { RecipeSubstitutesDocument } from '#features/recipes/hooks/useRecipeSubstitutes.generated';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import {
   ErrorCode,
@@ -48,6 +49,7 @@ const MEAL = {
   recipeId: 'recipe-1',
   recipeName: 'Curry',
   defaultServings: 4,
+  startedFrom: 'today' as const,
 };
 
 /** The day's meal, whose sheet closes once it is cooked, over the pantry. */
@@ -249,7 +251,7 @@ describe('the cook sheet', () => {
   it.each([
     ['a quarter', 1, 'quarter', '1/4 bag', '0.75'],
     ['one of several', 3, 'one', '1 bag', '2'],
-    ['the rest', 0.906, 'all', '3/4 bag', '0'],
+    ['the rest', 0.906, 'all', '7/8 bag', '0'],
   ] as const)(
     'takes %s of a package whose size nobody knows, as its row reads',
     async (_part, bags, share, words, left) => {
@@ -304,15 +306,9 @@ describe('the cook sheet', () => {
   describe('once the size of a package is entered', () => {
     const enterSize = async (size: string, unit: string) => {
       await press(recipesTestIDs.cookEnterSize('rice'));
-      fireEvent.changeText(
-        screen.getByTestId(recipesTestIDs.cookSizeInput),
-        size,
-      );
-      fireEvent.changeText(
-        screen.getByTestId(recipesTestIDs.cookSizeUnit),
-        unit,
-      );
-      await press(recipesTestIDs.cookSizeSave);
+      fireEvent.changeText(screen.getByTestId(pantryTestIDs.sizeInput), size);
+      fireEvent.changeText(screen.getByTestId(pantryTestIDs.sizeUnit), unit);
+      await press(pantryTestIDs.sizeSave);
     };
     const openBag = (over: Parameters<typeof openSheet>[2] = {}) =>
       openSheet([line('rice', 30, 'g')], [stack('rice', 1, 'bag')], over);
@@ -403,13 +399,14 @@ describe('the cook sheet', () => {
 
         await enterSize('6', unit);
 
-        expect(await screen.findByText(t('cookSheet.sizeUnit'))).toBeVisible();
-        fireEvent.changeText(
-          screen.getByTestId(recipesTestIDs.cookSizeUnit),
-          'g',
-        );
+        expect(
+          await screen.findByText(translateIn('pantry')('holds.measure')),
+        ).toBeVisible();
+        fireEvent.changeText(screen.getByTestId(pantryTestIDs.sizeUnit), 'g');
         await waitFor(() =>
-          expect(screen.queryByText(t('cookSheet.sizeUnit'))).toBeNull(),
+          expect(
+            screen.queryByText(translateIn('pantry')('holds.measure')),
+          ).toBeNull(),
         );
       },
     );
@@ -706,7 +703,7 @@ describe('the cook sheet, with an account', () => {
         WEIGHED,
         t('cookSheet.takesAbout', {
           amount: '2 cups',
-          about: '30 g',
+          about: 'about 30 g',
           name: 'tahini',
         }),
       ],
@@ -716,7 +713,7 @@ describe('the cook sheet, with an account', () => {
         {},
         t('cookSheet.takesAbout', {
           amount: '2 cups',
-          about: '1/2 bag',
+          about: 'about 1/2 bag',
           name: 'tahini',
         }),
       ],
@@ -730,7 +727,7 @@ describe('the cook sheet, with an account', () => {
         'as the rest of the bag where it comes to all of it',
         0.906,
         { quantity: 0.906 },
-        t('cookSheet.takesAllLeft', { amount: '3/4 bag', name: 'tahini' }),
+        t('cookSheet.takesAllLeft', { amount: '7/8 bag', name: 'tahini' }),
       ],
     ])('reads %s', async (_as, value, over, words) => {
       await openTahini(estimating(value), over);

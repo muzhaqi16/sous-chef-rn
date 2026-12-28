@@ -400,7 +400,7 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
   through React in step with the page. `UnistylesRuntime.setTheme` changes the
   runtime's theme at once and queues the rest: a later task recolours the
   stylesheets, then tells React, so a `useUnistyles()` reader is always last
-  (`HybridStyleSheet.cpp`, react-native-unistyles 3.9.1). The hook reads the
+  (`HybridStyleSheet.cpp`, react-native-unistyles 3.9.2). The hook reads the
   runtime in the task that wrote the setting. `RootNavigator` builds React
   Navigation's `Theme` from it, which colours every native header.
 - **`Text` takes its stylesheet style directly, with no `withUnistyles`**, so

@@ -3,6 +3,13 @@
     "stillHeld": "Your pantry still lists some.",
     "done": "Marked {{name}} as gone"
   },
+  "pantryCheck": {
+    "title": "How close is your pantry to your kitchen?",
+    "SPOT_ON": "Spot on",
+    "CLOSE": "Close",
+    "WAY_OFF": "Way off",
+    "thanks": "Thanks for telling us."
+  },
   "stillGood": {
     "title": "Is it still good?",
     "body": "Check how it looks and smells. Raw meat and fish can be unsafe even when they seem fine. Never move the date on baby formula or a safety “use by” date.",
@@ -423,5 +430,16 @@
   },
   "shoppingListScreen": {
     "label": "Shopping list"
+  },
+  "estimate": {
+    "about": "about {{amount}}",
+    "takes": "{{amount}}, {{about}}",
+    "takesLittle": "{{amount}}, a little"
+  },
+  "holds": {
+    "title": "What it holds",
+    "invalid": "Enter a size above 0",
+    "measure": "Pick a weight or a volume, such as g or ml.",
+    "unitPlaceholder": "g, ml"
   }
 }

@@ -19,7 +19,7 @@ Review rules. Quality gates and hooks: `docs/development.md` § Quality gates.
 - Every doc, and every comment, states only the current state: no dated entries, superseded decisions, review-finding numbers, plans or to-dos. Git holds the history; an issue holds the plan.
 - One list of source roots (`scripts/lib/sourceRoots.js`): a new scanner takes its roots from there; `src` is also written into `knip.json`, the madge command, the lint-staged globs, `eslint/dependencyRoles.js` and `scripts/lib/layers.js`, so a host's root is added there too.
 - Aliases are added only in `tsconfig.json` `paths`; each top-level `src/` folder is `#<name>`.
-- Unistyles runs through `withUnistylesConfig`, outermost in `metro.config.js`, with no Babel plugin (having both throws); a config change needs `--reset-cache`. (react-native-unistyles 3.9.1)
+- Unistyles runs through `withUnistylesConfig`, outermost in `metro.config.js`, with no Babel plugin (having both throws); a config change needs `--reset-cache`. (react-native-unistyles 3.9.2)
 - The CI codegen cache key (`cache-codegen` `hashFiles` in `.github/actions/setup-deps/action.yml`) covers every codegen input: each module a generator loads, the documents, the schema and the plugin versions.
 - A new Jest project excludes test files from coverage and bounds its `roots`; after any project change, check `npm test -- --coverage` and `perf:stability`. (jest 29.7.0, reassure)
 - Probe a lint rule with `npx eslint --stdin --stdin-filename <an existing file>`, writing nothing to the checkout; the type-aware parser needs the file to exist.

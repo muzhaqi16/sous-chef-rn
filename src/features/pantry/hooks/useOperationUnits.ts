@@ -1,7 +1,10 @@
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
-import type { UnitType } from '#domain/measure';
-import type { RankedUnit } from '#entities/pantryItem/domain/pantryItem';
+import type { Amount, UnitType } from '#domain/measure';
+import type {
+  EstimatedUnit,
+  RankedUnit,
+} from '#entities/pantryItem/domain/pantryItem';
 import { countFactorOver } from '#entities/pantryItem/domain/stockDisplay';
 import { useStackUnits } from '#entities/pantryItem/pantryItemData';
 import type { PickableUnit } from '#features/pantry/types';
@@ -29,6 +32,8 @@ export interface RankedUnitInfo {
   isDisplayedAsFraction: boolean;
   /** 12 for a dozen of the pieces the stack counts in; null for any other unit. */
   countFactor: number | null;
+  /** About what one takes of the stack, where only an estimate says; else null. */
+  estimate: Amount | null;
 }
 
 export interface RankedUnitGroup {
@@ -41,7 +46,6 @@ interface UseOperationUnitsOptions {
   pantryItemId: string | undefined;
   trackingUnitId: string | undefined;
   trackingUnitType: UnitType | undefined;
-  /** Preferred as the default unit for a dual-tracked stack; not a query input. */
   /** The unit the household uses the stack in: a use opens on it. */
   consumeUnitId?: string | null;
   operation: PantryOperation;
@@ -80,8 +84,28 @@ function toRankedUnitInfo(
     isWholeContainer: ru.isWholeContainer,
     isDisplayedAsFraction: ru.unit.isDisplayedAsFraction,
     countFactor: countFactorOver(ru.unit, trackingUnitId),
+    estimate: null,
   };
 }
+
+/** A measure only an estimate reaches, ranked `rank` of them. */
+const toEstimatedUnitInfo = (
+  { unit, takes }: EstimatedUnit,
+  rank: number,
+  trackingUnitId: string | undefined,
+): RankedUnitInfo => ({
+  ...toRankedUnitInfo(
+    {
+      unit,
+      rank,
+      defaultIncrement: null,
+      commonFractions: unit.commonFractions,
+      isWholeContainer: false,
+    },
+    trackingUnitId,
+  ),
+  estimate: takes,
+});
 
 function buildGroups(
   units: RankedUnitInfo[],
@@ -144,12 +168,19 @@ export function useOperationUnits({
   const loading = pantryItemId !== undefined && units === null;
 
   // The stack's list is the eligibility: every unit on it is accepted.
-  const allUnits = rawUnits.map(ru => toRankedUnitInfo(ru, trackingUnitId));
-  const groups = buildGroups(allUnits, trackingUnitType, t);
+  const converting = rawUnits.map(ru => toRankedUnitInfo(ru, trackingUnitId));
+  const estimated = (isConsumption && units ? units.estimated : []).map(
+    (unit, index) => toEstimatedUnitInfo(unit, index, trackingUnitId),
+  );
+  const allUnits = [...converting, ...estimated];
+  const groups = [
+    ...buildGroups(converting, trackingUnitType, t),
+    ...buildGroups(estimated, trackingUnitType, t),
+  ];
 
-  // Sheets open on the server's first rank. A use's last unit leads that rank
-  // once the server has it, so this only covers a use it has not answered yet.
-  const [firstRanked] = [...allUnits].sort((a, b) => a.rank - b.rank);
+  // Sheets open on the server's first rank, never on an estimate. A use opens
+  // on its last unit, an estimated one included, which the server never ranks.
+  const [firstRanked] = [...converting].sort((a, b) => a.rank - b.rank);
   const lastUsed =
     operation === PantryOperation.Consume
       ? allUnits.find(unit => unit.unitId === consumeUnitId)

@@ -8,6 +8,7 @@ import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
 import { hintKey } from '#entities/account/domain/tutorialProgress';
 import { useChangeTutorialProgress } from '#entities/account/tutorialProgressData';
 import { Telemetry } from '#services/telemetry';
+import type { TourId, TourStepId } from '#domain/guides';
 import { onTutorialEvent, type TutorialEvent } from '#domain/tutorialEvents';
 import {
   tutorialSession,
@@ -30,7 +31,7 @@ const STEP_GAP_MS = 400;
 // ── Public types ──
 
 export interface TutorialStep {
-  featureId: string;
+  featureId: TourStepId;
   title: string;
   subtitle: string;
   /** Key into the targetRects record */
@@ -59,8 +60,8 @@ export interface UseTutorialSequenceOptions {
   isPaused: boolean;
   /** Delay before first step appears (default `DEFAULT_START_DELAY_MS`) */
   startDelay?: number;
-  /** Names the tour for Not now and the session's one unasked tour. */
-  tourId?: string;
+  /** Names the tour for Not now, the session's one unasked tour and its counts. */
+  tourId: TourId;
   /**
    * Started by the user (the Getting started card): it runs with tips off, past
    * the session limit, and over the sheets it opens itself.
@@ -70,7 +71,7 @@ export interface UseTutorialSequenceOptions {
 
 export interface TutorialStepConfig {
   /** Which step it is, for a screen that acts on the step shown. */
-  featureId: string;
+  featureId: TourStepId;
   targetRect: TargetRect;
   title: string;
   subtitle: string;
@@ -118,14 +119,13 @@ export const useTutorialSequence = ({
   canStart,
   isPaused,
   startDelay: askedDelay = DEFAULT_START_DELAY_MS,
-  tourId,
+  tourId: tour,
   startedByUser: startedHere = false,
 }: UseTutorialSequenceOptions): UseTutorialSequenceReturn => {
   const tutorialsEnabled = useShowTutorials();
   const session = useTutorialSession();
   const overlayOpen = useOverlayOpen();
   const keyboardShown = useKeyboardState(keyboard => keyboard.isVisible);
-  const tour = tourId ?? steps[0]?.featureId ?? '';
   const slot = useUnpromptedSlot(tour);
   // Started here, or from the Getting started card for this tour.
   const startedByUser = startedHere || session.startedGuides.has(tour);
@@ -244,13 +244,16 @@ export const useTutorialSequence = ({
   }, [isTransitioning, generation]);
 
   const changeProgress = useChangeTutorialProgress();
-  const markShown = (featureId: string) => {
+  const markShown = (featureId: TourStepId) => {
     changeProgress({ add: [hintKey(featureId)] });
   };
 
   // How each step ends, for measuring where tours lose people.
   const isLastStep = activeStepIndex === visibleSteps.length - 1;
-  const trackDone = (featureId: string, via: 'next' | 'target' | 'action') => {
+  const trackDone = (
+    featureId: TourStepId,
+    via: 'next' | 'target' | 'action',
+  ) => {
     Telemetry.trackEvent('tour_step_completed', {
       tour_id: tour,
       feature_id: featureId,
@@ -343,7 +346,7 @@ export const useTutorialSequence = ({
   // Each step counted once as it comes into view, spotlight or inline.
   const viewedId =
     currentStep?.featureId ?? (inlineStep ? activeStep?.featureId : null);
-  const onViewed = useEffectEvent((featureId: string) => {
+  const onViewed = useEffectEvent((featureId: TourStepId) => {
     Telemetry.trackEvent('tour_step_viewed', {
       tour_id: tour,
       feature_id: featureId,

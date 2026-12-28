@@ -369,7 +369,7 @@ type RegisterOutcome = 'signedIn' | 'verificationSent' | 'failed';
 
 const recordSignUp = (userId: string): void => {
   attributeInstallTo(userId);
-  trackFunnelStep('signup_completed', 'email_password');
+  trackFunnelStep('signup_completed');
   recordSignUpOnPhone(userId);
 };
 

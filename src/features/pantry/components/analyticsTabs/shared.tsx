@@ -215,8 +215,6 @@ export const styles = StyleSheet.create(theme => ({
     paddingBottom: theme.spacing.xl,
     gap: theme.layout.stackGap,
   },
-  // Standalone, not composed with `tabScrollContent`: two `styles.*` on one
-  // element breaks the Unistyles v3 proxy.
   offlineContent: {
     padding: theme.spacing.md,
     paddingBottom: theme.spacing.xl,

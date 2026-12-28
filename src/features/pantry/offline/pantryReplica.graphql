@@ -127,6 +127,17 @@ fragment pantryReplica_pantryItem on PantryItem {
   consumptionUnits {
     ...pantryReplica_rankedUnit
   }
+  # The kitchen measures only an estimate reaches, each with about how much of
+  # the stack one of it takes.
+  estimatedConsumptionUnits {
+    unit {
+      id
+    }
+    amountPerUnit {
+      value
+      unitId
+    }
+  }
   consumeUnit {
     id
   }

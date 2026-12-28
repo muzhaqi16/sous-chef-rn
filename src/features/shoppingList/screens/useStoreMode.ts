@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from '#i18n';
 import type { FormatCurrency } from '#domain/money';
 import { useFormatCurrency } from '#hooks/settings/useMoney';
+import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { useUser } from '#store/useAppStore';
 import {
@@ -128,6 +129,32 @@ export function useStoreMode(listId: string) {
     }
   };
 
+  const isToBuy = (lineId: string) =>
+    rawUnpurchasedItems.some(({ id }) => id === lineId);
+  const tickLine = (lineId: string) => {
+    if (isToBuy(lineId)) {
+      Telemetry.trackEvent('store_mode_item_ticked', { via: 'tap' });
+    }
+    return handleTogglePurchase(lineId);
+  };
+  const tickWithPrice: typeof recordPurchase = async (lineId, ...paid) => {
+    const isTick = isToBuy(lineId);
+    const recorded = await recordPurchase(lineId, ...paid);
+    if (recorded && isTick) {
+      Telemetry.trackEvent('store_mode_item_ticked', { via: 'price_sheet' });
+    }
+    return recorded;
+  };
+  /** Counts the shop that Done ends; with nothing in the cart, there was none. */
+  const finishShop = () => {
+    if (totalCountPurchased === 0) return;
+    Telemetry.trackEvent('shop_finished', {
+      from: 'store_mode',
+      bought: totalCountPurchased,
+      left: totalCountUnpurchased,
+    });
+  };
+
   return {
     state: {
       listName: shoppingList?.name ?? null,
@@ -160,9 +187,10 @@ export function useStoreMode(listId: string) {
     actions: {
       setTab,
       chooseStore,
-      toggleLine: handleTogglePurchase,
+      toggleLine: tickLine,
       loadMoreCart: loadMorePurchased,
-      recordPurchase,
+      recordPurchase: tickWithPrice,
+      finishShop,
       refetch,
     },
   };

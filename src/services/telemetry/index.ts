@@ -1,5 +1,6 @@
 import { env as buildEnv } from '#config/env';
 import { TelemetryService } from './TelemetryService';
+import type { EventArguments, ProductEvent } from './productEvents';
 import type { ActivityEvent, LogEntry, TelemetryConfig } from './types';
 import { requirePlatform } from '#platform/install';
 import { Environment } from '#utils/environment';
@@ -117,8 +118,11 @@ export const Telemetry = {
     getService().recordHistogram(name, value, labels, bounds);
   },
 
-  trackEvent: (eventName: string, properties: Record<string, unknown> = {}) =>
-    getService().trackEvent(eventName, properties),
+  /** Counts a product event, by a name and properties `PRODUCT_EVENTS` declares. */
+  trackEvent: <Event extends ProductEvent>(
+    event: Event,
+    ...args: EventArguments<Event>
+  ) => getService().trackEvent(event, ...args),
 
   trackActivity: (
     eventName: ActivityEvent,

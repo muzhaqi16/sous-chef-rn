@@ -5,6 +5,7 @@ import { ItemList } from '#components/organisms/ItemList';
 import { Button } from '#components/molecules/Button';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useReceiptFlowExits } from './receiptFlowExits';
+import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { ReceiptLineSheet } from '../components/ReceiptLineSheet';
 import { ReceiptReviewHeader } from '../components/ReceiptReviewHeader';
@@ -40,10 +41,22 @@ export const ReceiptReviewScreen: React.FC = () => {
   // shows its "no items" state while it slides away. Once, however often the
   // draft changes while it is open.
   const applied = useRef(false);
+  const hasAdded = rows.some(
+    row => row.status === 'added' || row.status === 'queued',
+  );
+  const reach = useEffectEvent(() => {
+    Telemetry.trackEvent('receipt_review_reached', { lines: rows.length });
+  });
   const leave = useEffectEvent(() => {
     if (applied.current) finish();
+    else if (!hasAdded) {
+      Telemetry.trackEvent('receipt_review_left', { lines: rows.length });
+    }
   });
-  useEffect(() => () => leave(), []);
+  useEffect(() => {
+    reach();
+    return () => leave();
+  }, []);
 
   // What was read shows as text that opens its field; what wasn't is a field.
   const [changingStore, setChangingStore] = useState(false);
@@ -152,10 +165,7 @@ export const ReceiptReviewScreen: React.FC = () => {
   const stillMatching =
     matchState !== 'failed' && rows.some(row => row.status === 'pending');
   // Offered once something went in: before that, nothing would be finished.
-  const canFinish =
-    pendingCount === 0 &&
-    !stillMatching &&
-    rows.some(row => row.status === 'added' || row.status === 'queued');
+  const canFinish = pendingCount === 0 && !stillMatching && hasAdded;
 
   const footer =
     rows.length === 0 ? undefined : canFinish ? (

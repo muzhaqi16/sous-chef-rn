@@ -13,13 +13,13 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 
 | Workflow            | Trigger                                   | Duration   | Purpose                                                   |
 | ------------------- | ----------------------------------------- | ---------- | --------------------------------------------------------- |
-| **PR Checks**       | Every PR                                  | ~15-20 min | Fast feedback: lint, typecheck, unit tests, smoke tests   |
+| **PR Checks**       | Every PR, push to main                    | ~5 min     | Fast feedback: lint, typecheck, unit tests                |
 | **E2E Smoke Tests** | PR + Push                                 | ~10-15 min | Quick E2E verification                                    |
 | **E2E Tests**       | PR + Push to main/dev                     | ~60 min    | Full E2E test suite (iOS + Android)                       |
 | **E2E Nightly**     | Daily at 2 AM UTC                         | ~90 min    | Comprehensive nightly regression testing                  |
-| **Build Android**   | Push to main, git tags or manual dispatch | ~30 min    | Build Android APK/AAB; main goes to Play's internal track |
+| **Build Android**   | Push to main, git tags or manual dispatch | ~3-10 min  | Build Android APK/AAB; main goes to Play's internal track |
 | **Promote Android** | Manual dispatch on main                   | ~5 min     | Send one internal build to production (approval needed)   |
-| **Build iOS**       | Git tags (`v*`, `ios-v*`)                 | ~30 min    | Build, sign & upload to App Store Connect                 |
+| **Build iOS**       | Manual dispatch; tags only run its check  | ~30 min    | Build and sign the app; Xcode Cloud makes the store build |
 
 ---
 
@@ -32,20 +32,24 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 - When a PR is opened
 - When commits are pushed to an open PR
 - When a PR is reopened
+- When `main` moves: a PR can read only its own caches and `main`'s, so this run leaves the set the next PR starts from
 
 **Jobs:**
 
 1. **TypeScript Check** - Verify no type errors
-2. **Lint** - Run ESLint
-3. **Unit Tests** - Run Jest unit tests with coverage
-4. **E2E Smoke Tests** - Run 5 smoke tests (iOS only)
-5. **Build iOS** - Verify iOS build succeeds
-6. **Build Android** - Verify Android build succeeds
-7. **PR Status** - Summary of all checks
+2. **ESLint** - Run `npm run lint`
+3. **Unit Tests** - Run Jest in shards that start together, then merge their coverage (`docs/development.md` § Quality gates)
+4. **Whole-tree gates** - The checks that read the whole source (`docs/development.md` § Quality gates)
+5. **Render Performance** - Record-only; never fails the run, and runs on PRs only
+6. **PR Status Check** - Summary of all checks
+
+It builds neither app and runs no E2E test.
+
+**Merging to `main`:** the ruleset "CI before merging to main" (repository Settings → Rules) holds a PR until **PR Status Check** passes. An admin can merge without waiting, from the PR itself. The ruleset "PR on Main", which blocks a direct or forced push and deleting the branch, has no such bypass.
 
 **Concurrency:** Cancels previous runs when new commits are pushed
 
-**Duration:** ~15-20 minutes
+**Duration:** as long as its slowest job, a unit-test shard or ESLint. A changed `package-lock.json` starts every cache cold and adds a few minutes.
 
 **Usage:**
 
@@ -61,9 +65,6 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 - ✅ TypeScript
 - ✅ Lint
 - ✅ Unit Tests
-- ✅ E2E Smoke Tests
-- ✅ Build iOS
-- ✅ Build Android
 ```
 
 ---
@@ -232,18 +233,26 @@ access"), and `build-android.yml`, which sets its own `permissions:`, lists
 
 **Pipeline steps:**
 
-1. Checkout repository
+1. Checkout repository. It removes every untracked file, the native build folders included
 2. Setup Android SDK, `local.properties`
 3. Validate Gradle wrapper
-4. Install npm dependencies (`npm ci`)
-5. Setup keystore — Play Store upload key or regular release key (from environment secrets)
-6. Clean Gradle build
-7. Generate `.env` file — Writes environment-specific config from GitHub environment secrets/variables for `react-native-config`
-8. Build — `assembleRelease`, `assembleStaging`, or `bundleRelease` (Play Store)
-9. Verify 16KB page alignment (APK builds only)
-10. Rename APK files with tag name and architecture
-11. Create GitHub Release with build artifacts
+4. Install npm dependencies (`npm ci`), generate the GraphQL types and set up ccache
+5. Write the keystore file — Play Store upload key or regular release key. Its passwords reach Gradle as environment variables of the build step alone, so none stays on the runner
+6. Generate `.env` file — Writes environment-specific config from GitHub environment secrets/variables
+7. Build — `assembleRelease`, `assembleStaging`, or `bundleRelease` (Play Store)
+8. Make the native symbols and upload them to Crashlytics (Play Store only; a failure warns)
+9. Check the bundle: build identity, launch-argument sign-in, third-party credentials
+10. Verify 16KB page alignment and rename the APKs (APK builds only)
+11. Archive the build in MinIO
 12. Cleanup sensitive files and Gradle caches
+
+**Caches.** `.github/actions/setup-deps` keeps `node_modules` and the generated GraphQL files in GitHub's cache on GitHub-hosted runners only, and saves `node_modules` straight after `npm ci`: a native build writes gigabytes of output into it. A self-hosted runner installs every time, from npm's cache on its own disk.
+
+What a build reuses from earlier ones:
+
+- **The libraries' Kotlin, Java and resources**: Gradle's build cache (`org.gradle.caching`), on the runner's disk. The JS bundle and R8 run every time.
+- **C++**: ccache, through `.github/actions/setup-ccache`, in `~/.cache/ccache` on the runner. A file is reused only when its content, headers, flags and the compiler are the same. React Native's build-speed guide asks for that content check on CI, and prefers a clean build there; **Run workflow → Compile all C++ again** (`fresh_native`) makes one and replaces what was kept.
+- **The Play bundle**: built once. The internal upload, the launch check and the promotion to production all take that same file.
 
 **Usage:**
 
@@ -277,7 +286,7 @@ Every merge to `main`, and a dispatch on `main` with `build_type: playstore` and
 3. The build job builds and checks the bundle as before, archives it in MinIO under `android/main/<code>/`, and hands the bundle and `mapping.txt` to the next job as an artifact. The self-hosted runner never holds Play access.
 4. `upload-internal` uploads them with fastlane (`fastlane/Fastfile`, lane `upload_internal`) and tags the commit `play-build/<code>`, which promotion reads. No trigger matches that tag, and the API ignores it.
 
-The fastlane jobs run on ubuntu-latest through `.github/actions/setup-fastlane`: keyless Google sign-in, then fastlane from `fastlane/Gemfile` (its own lockfile, Ruby 4.0, frozen install). No Play key is stored anywhere: the Workload Identity provider issues a short-lived token only to this repository's `main`, only to `build-android.yml` and `promote-android.yml`, and only to a job in the `play-internal` or `play-production` environment. Run lanes locally with `BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane android <lane>`; Play calls need `gcloud auth application-default login --scopes=openid,email,https://www.googleapis.com/auth/androidpublisher` first.
+The fastlane jobs run on ubuntu-latest through `.github/actions/setup-fastlane`, whose third-party actions are pinned to a commit, since they run beside Play access: keyless Google sign-in, then fastlane from `fastlane/Gemfile` (its own lockfile, Ruby 4.0, frozen install). No Play key is stored anywhere: the Workload Identity provider issues a short-lived token only to this repository's `main`, only to `build-android.yml` and `promote-android.yml`, and only to a job in the `play-internal` or `play-production` environment. Run lanes locally with `BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane android <lane>`; Play calls need `gcloud auth application-default login --scopes=openid,email,https://www.googleapis.com/auth/androidpublisher` first.
 
 **One-time setup.** In Google Cloud (any project you own; `<owner>` is this repository's owner):
 
@@ -308,6 +317,12 @@ In Play Console, under Users and permissions, invite `play-publisher@<project>.i
 
 In GitHub, create the environments `play-internal` (deployment branch `main`) and `play-production` (deployment branch `main`, the release owner as required reviewer). Until all of this exists, a push to `main` fails at `version-code` and builds nothing.
 
+#### Launch check (`android-launch-check.yml`)
+
+R8 strips code from a release build only, so what it breaks shows in no test and no debug build. **Actions → Android Launch Check** opens a finished Play bundle on an emulator: the newest one, or the one from the Build Android run whose id you give. A build from `main` keeps its bundle for 7 days. It is started by hand, and no build or upload waits for it.
+
+It runs on ubuntu-latest and holds no Play access and no signing key: `bundletool` installs the parts Play would serve that emulator, under a throwaway key. `scripts/android-launch-check.sh` takes the emulator offline first, so the production app's telemetry never leaves it, then fails if the app crashes, closes, does not show its first screen, or does not stay open. The run's summary gives the version and the time to the first screen; its `launch-check` artifact holds a screenshot and the device log.
+
 #### Promoting to production (`promote-android.yml`)
 
 Once a build on the internal track is tested, run **Actions → Promote Android** on `main` with its version code (in the build run's summary and on Play's internal track). The `play-production` environment waits for the release owner's approval, then `fastlane android promote`:
@@ -323,47 +338,39 @@ If a newer build has replaced it on the internal track, the promotion fails; tes
 
 ### 6. Build iOS (`build-ios.yml`)
 
+Xcode Cloud builds the app the App Store gets (`ios/ci_scripts/ci_post_clone.sh`). This workflow is a second way to build and sign it, started by hand.
+
 **Triggers:**
 
-- Push tags: `v*`, `ios-v*`
+- Push tags `v*`, `ios-v*`: the release check alone, no build. Xcode Cloud does not wait for it
+- Manual dispatch, which asks what to make:
+  - `unsigned` (default): compiles the app and checks its bundle, with nothing from Apple
+  - `signed`: also signs it and exports the IPA
+  - `upload`: also sends it to App Store Connect, from a store tag (exactly `vX.Y.Z` or `ios-vX.Y.Z`) and after a passed release check
 
-**Runner:** Self-hosted macOS (mac-mini-m1)
+**Runner:** GitHub-hosted `macos-26`
 
 **Environment:** Always `prod`
 
-The version number is extracted from the tag (stripping the `v` or `ios-v` prefix) and set as the marketing version, so the workflow refuses any tag that isn't exactly `vX.Y.Z` or `ios-vX.Y.Z`. The GitHub Actions run number is used as the build number.
+The marketing version comes from the tag, or from the Xcode project on a branch. The build number is the workflow's run number, so an upload is refused if App Store Connect already has a higher one for that version.
 
 **Pipeline steps:**
 
 1. Checkout repository
-2. Install Apple certificate & provisioning profile — Decodes base64 secrets, creates a temporary keychain, installs the distribution certificate and provisioning profiles
-3. Setup Node.js (v20)
-4. Clean workspace and npm cache
-5. Install npm dependencies
-6. Generate `.env` file — Writes config from the `prod` environment secrets/variables for `react-native-config`
-7. Install CocoaPods dependencies
-8. Set version from git tag (marketing version + build number)
-9. Build Xcode archive — Manual code signing with Apple Distribution certificate and `souschef-appstore-dist` provisioning profile
-10. Export IPA — App Store distribution method
-11. Upload to App Store Connect — Uses App Store Connect API key via `xcrun altool`
-12. Upload build artifact to GitHub Actions (3-day retention)
-
-**Usage:**
-
-```bash
-# Using npm tag script (recommended)
-npm run tag:ios           # Creates ios-v{version} from package.json
-
-# Or using git tags manually
-git tag ios-v1.2.0 && git push origin ios-v1.2.0
-git tag v1.2.0 && git push origin v1.2.0       # alternate pattern
-```
+2. Install the Apple certificate and provisioning profile in a temporary keychain (not for `unsigned`)
+3. Install npm dependencies and generate the GraphQL types
+4. Generate `.env` file from the `prod` environment's secrets and variables
+5. Install CocoaPods dependencies
+6. Build the archive. A signed one uses the Apple Distribution certificate, and the `souschef-appstore-dist` profile for the app's target alone; that profile must hold every capability in `SousChef.entitlements`
+7. Check the bundle: build identity, launch-argument sign-in, third-party credentials
+8. Export the IPA (not for `unsigned`)
+9. Upload to App Store Connect with `xcrun altool` (`upload` only)
 
 **Required secrets (prod environment):**
 
 | Secret                         | Purpose                                      |
 | ------------------------------ | -------------------------------------------- |
-| `IOS_API_KEY`                  | Backend API key for iOS builds               |
+| `API_KEY`                      | Backend API key, the one Android uses        |
 | `IOS_BUILD_CERTIFICATE_BASE64` | Apple Distribution certificate (p12, base64) |
 | `P12_PASSWORD`                 | Certificate password                         |
 | `PROVISION_PROFILES_BASE64`    | Provisioning profiles archive (tgz, base64)  |
@@ -416,8 +423,8 @@ git tag stg-v1.2.0 && git push origin stg-v1.2.0        # Staging APK
 git tag prod-v1.2.0 && git push origin prod-v1.2.0      # Production APK
 
 # iOS
-git tag ios-v1.2.0 && git push origin ios-v1.2.0        # App Store
-git tag v1.2.0 && git push origin v1.2.0                # App Store (alternate)
+git tag ios-v1.2.0 && git push origin ios-v1.2.0        # Release check
+git tag v1.2.0 && git push origin v1.2.0                # Release check (alternate)
 
 # Check build status
 gh run list --workflow=build-android.yml
@@ -484,7 +491,7 @@ npm run test:e2e:build:android
 | ---------------------------------------------------- | ------------------------------- |
 | iOS E2E / smoke / nightly                            | `[self-hosted, macOS]`          |
 | Android E2E / smoke / nightly                        | `[self-hosted, Linux]`          |
-| iOS production build                                 | `[self-hosted, macOS]`          |
+| iOS build                                            | `macos-26` (GitHub-hosted)      |
 | Android build (all envs)                             | `[self-hosted, Linux]`          |
 | Utility (typecheck, lint, unit tests, status checks) | `ubuntu-latest` (GitHub-hosted) |
 
@@ -672,7 +679,7 @@ await waitFor(element).toBeVisible().withTimeout(10000);
 
 2. **Test Duration:**
 
-   - PR checks: <20 minutes
+   - PR checks: <10 minutes
    - Full E2E: <60 minutes
    - Nightly: <90 minutes
 

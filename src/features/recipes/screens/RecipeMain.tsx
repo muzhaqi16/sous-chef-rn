@@ -39,6 +39,7 @@ import { useUnavailableReason, useUserId } from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
 import { useRecipeScreen } from '#features/recipes/screens/useRecipeScreen';
+import { useSuggestionCounts } from '#features/recipes/hooks/useSuggestionCounts';
 import { RecipeFilterSheet } from '#features/recipes/components/RecipeFilterSheet';
 import { ActiveFilterChipsRow } from '#features/recipes/components/ActiveFilterChipsRow';
 import { Text } from '#components/atoms/Text';
@@ -186,6 +187,7 @@ const RecipeMainInner: React.FC = () => {
   const hasSaved = useSavedRecipeIds().size > 0;
   const hasOwnRecipe = useHasOwnRecipe(useUserId());
   const tutorial = useTutorialSequence({
+    tourId: 'recipe_tutorial_saved',
     steps: getRecipeTutorialSteps(t, {
       hasSaved: () => hasSaved,
       hasOwnRecipe: () => hasOwnRecipe,
@@ -204,7 +206,6 @@ const RecipeMainInner: React.FC = () => {
     screenName: 'RecipeMain',
     telemetryProperties: () => ({
       discovery_count: screen.discovery.rows.length,
-      view: 'discovery',
     }),
   });
 
@@ -242,9 +243,15 @@ const RecipeMainInner: React.FC = () => {
     }
   };
 
+  const countSuggestionOpened = useSuggestionCounts(
+    { surface: 'recipes', filtered: screen.activeFilterCount > 0 },
+    screen.showsSuggestions,
+  );
   const handleItemPress = (id: string | number) => {
     const row = screen.items.find(item => item.id === String(id));
-    if (row) toRecipeDetail(row.target);
+    if (!row) return;
+    if (screen.showsSuggestions) countSuggestionOpened(row.target);
+    toRecipeDetail(row.target);
   };
 
   // Two ways to search: by name, or by what the pantry holds. The API cannot

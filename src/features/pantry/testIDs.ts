@@ -5,6 +5,10 @@ const ITEM = 'pantry-item';
  * has no imports: Detox's Jest reads it by relative path, outside the aliases.
  */
 export const pantryTestIDs = {
+  /** Today's question on how close the pantry is to the kitchen. */
+  pantryCheck: 'pantry-check',
+  pantryCheckNotNow: 'pantry-check-not-now',
+  pantryCheckAnswer: (accuracy: string) => `pantry-check-${accuracy}`,
   stockCheckEntry: 'pantry-stock-check-entry',
   stockCheckNotNow: 'pantry-stock-check-not-now',
   /** A batch row's use, taken from that batch alone. */
@@ -21,6 +25,11 @@ export const pantryTestIDs = {
   consumeQuantity: 'pantry-consume-quantity',
   consumeUseAll: 'pantry-consume-use-all',
   consumeDetails: 'pantry-consume-details',
+  /** Asks what one package holds, where a use rests on an estimate of it. */
+  enterSize: 'pantry-enter-size',
+  sizeInput: 'pantry-size-input',
+  sizeUnit: 'pantry-size-unit',
+  sizeSave: 'pantry-size-save',
   loading: 'pantry-loading',
   list: 'pantry-list',
   listSkeletonOverlay: 'pantry-list-skeleton-overlay',

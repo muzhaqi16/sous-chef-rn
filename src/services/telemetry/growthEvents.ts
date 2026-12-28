@@ -11,11 +11,13 @@ export type FunnelStep =
   | 'onboarding_completed'
   | 'activation_reached';
 
-export function trackFunnelStep(step: FunnelStep, method?: string): void {
-  Telemetry.trackEvent(step, {
-    ...(method ? { method } : {}),
-    acq_source: sourceLabel(accountAcquisition()),
-  });
+export function trackFunnelStep(step: FunnelStep): void {
+  const acquired = { acq_source: sourceLabel(accountAcquisition()) };
+  if (step === 'signup_completed') {
+    Telemetry.trackEvent(step, { method: 'email_password', ...acquired });
+    return;
+  }
+  Telemetry.trackEvent(step, acquired);
 }
 
 export type InviteTarget = 'home' | 'list';

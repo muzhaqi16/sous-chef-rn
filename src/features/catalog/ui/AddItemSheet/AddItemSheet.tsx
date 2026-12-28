@@ -5,7 +5,7 @@ import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { Sheet } from '#components/templates/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
-import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
+import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import { AddManuallyOption } from '#features/catalog/ui/AddManuallyOption';
 import { ItemSuggestionsList } from '#features/catalog/ui/ItemSuggestionsList';
@@ -189,7 +189,7 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
   const suggestionsView =
     suggestions.state === 'loading' ? (
       <View style={styles.centeredSpinner}>
-        <PrimaryActivityIndicator size="small" />
+        <ThemedActivityIndicator size="small" />
       </View>
     ) : suggestions.state === 'error' || suggestions.state === 'offline' ? (
       <DataStateView state={suggestions.state} onRetry={suggestions.refetch} />

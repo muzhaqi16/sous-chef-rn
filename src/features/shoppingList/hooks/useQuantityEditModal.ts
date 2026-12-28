@@ -87,7 +87,6 @@ export function useQuantityEditModal(): UseQuantityEditModalResult {
 
     Telemetry.trackEvent('shopping_item_quantity_updated', {
       item_id: itemId,
-      quantity,
     });
     setSelectedItemId(null);
   };

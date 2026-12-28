@@ -44,6 +44,8 @@ export function pantryActionShared(
     commonFractions: null,
     availableInSelectedUnit: null,
     availableLoading: false,
+    estimate: null,
+    onEnterSize: null,
     remainingNetWeight: null,
     netWeightUnit: undefined,
     netWeightUnitId: undefined,

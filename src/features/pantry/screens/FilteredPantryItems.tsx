@@ -341,6 +341,8 @@ const FilteredPantryItemsContent: React.FC<
   const [headerCartRect, setHeaderCartRect] = useState<LayoutRect | null>(null);
 
   const tutorial = useTutorialSequence({
+    // The low-stock list's, the one with steps.
+    tourId: 'low_stock_tutorial_item_cart',
     steps: config.tutorialSteps,
     targetRects: {
       itemCart: itemCartRect,

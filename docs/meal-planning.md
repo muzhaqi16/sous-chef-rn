@@ -278,6 +278,9 @@ Checking a meal with no cook yet (`MealPlanItem.cookingLogId` null) opens
   what the stack holds, and the cook sends it as `estimatedQuantity` beside the
   recipe's amount, so the item's history reads "1 tbsp", marked as an estimate. The device
   never computes one, and an amount the person states replaces it.
+  The pantry's use and waste sheets do the same for a measure only an estimate reaches
+  (`estimatedConsumptionUnits`, offered after the units that convert), in the same words
+  (`useEstimateWords`).
   A package whose size nobody knows is taken by share, or by count where the stack
   holds several (`sharesOf`, `amountEntryOf`).
   Any line can be drawn from another of the pantry's items (`PantryItemPickerSheet`).

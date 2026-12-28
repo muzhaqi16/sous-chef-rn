@@ -17,6 +17,7 @@ const props = {
   conversionConfidence: null,
   commonFractions: null,
   onFractionSelect: jest.fn(),
+  onEnterSize: null,
 };
 
 describe('QuantityInputFeedback', () => {

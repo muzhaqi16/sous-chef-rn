@@ -41,6 +41,10 @@ const StoreModeBody: React.FC<{
   const { openMoveToAisle, openPurchaseAmount, openQuantityEdit } =
     useShoppingListModalActions();
   const showImages = useShowShoppingListImages();
+  const done = () => {
+    actions.finishShop();
+    goBack();
+  };
   const networkWithheld = useIsApiUnavailable();
   const refresh = usePullToRefresh(actions.refetch);
 
@@ -131,7 +135,7 @@ const StoreModeBody: React.FC<{
               description={t('shoppingListScreens.storeMode.allDoneHint', {
                 done: t('labels.done'),
               })}
-              action={{ label: t('labels.done'), onPress: goBack }}
+              action={{ label: t('labels.done'), onPress: done }}
             />
           )
         }
@@ -149,7 +153,7 @@ const StoreModeFrame: React.FC<{
   const { goBack } = useAppNavigation();
   const { openAddItemManually } = useShoppingListModalActions();
   const openScanner = useOpenScanner(openAddItemManually);
-  const { state } = storeMode;
+  const { state, actions } = storeMode;
   const scanAction: BarAction[] = state.permissions.canMarkPurchased
     ? [
         {
@@ -171,7 +175,10 @@ const StoreModeFrame: React.FC<{
         {
           label: t('labels.done'),
           variant: 'primary',
-          onPress: goBack,
+          onPress: () => {
+            actions.finishShop();
+            goBack();
+          },
           testID: shoppingListTestIDs.storeModeDone,
         },
       ]}

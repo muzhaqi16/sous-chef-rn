@@ -235,11 +235,12 @@ const PERSISTED_KEYS = classifyKeys(
   'navigationState',
   'userNavigationStates',
 
-  // Per account on this install: its sign-ins, planned weeks and the push
-  // ask's answer.
+  // Per account on this install: its sign-ins, planned weeks, the push ask's
+  // answer and its last pantry check.
   'loginCounts',
   'plannedWeekCounts',
   'pushAskAnswered',
+  'pantryChecks',
 
   // Telemetry: the one real user choice (the feature flags are env-derived)
   'userConsent',

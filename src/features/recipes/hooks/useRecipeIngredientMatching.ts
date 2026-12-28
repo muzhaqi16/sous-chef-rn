@@ -41,7 +41,6 @@ import {
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useTranslation, type TranslateFn } from '#i18n';
 import { errorService } from '#services/errorService';
-import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { usesWithoutAccount } from '#store/accessors';
 import { useSelectedPantryId, useUsesWithoutAccount } from '#store/useAppStore';
@@ -50,6 +49,7 @@ import { logger } from '#utils/environment';
 import { formatQuantityWithUnit, formatReading } from '#utils/formatQuantity';
 import { generateEntityId } from '#utils/generateEntityId';
 import { heldEntry } from '#utils/heldEntry';
+import { countCook, type CookStart } from './countCook';
 import { useCookLines } from './useCookLines';
 
 /** What the cook entered beside its lines: the cooking log records it. */
@@ -64,6 +64,7 @@ interface PlannedMeal {
 }
 
 export interface CookContext {
+  startedFrom: CookStart;
   plannedMeal?: PlannedMeal | null;
   /** Shows the meal as it now stands: changed, or cooked by someone else. */
   onMealChanged?: () => void;
@@ -75,7 +76,7 @@ export interface CookContext {
  */
 export const plannedMealSettle = (
   t: TranslateFn<'recipes'>,
-  { plannedMeal, onMealChanged }: CookContext,
+  { plannedMeal, onMealChanged }: Omit<CookContext, 'startedFrom'>,
 ) =>
   plannedMeal
     ? {
@@ -180,7 +181,7 @@ const MAX_USE_PAGES = 5;
 export function useRecipeIngredientMatching(
   recipeId: string | undefined,
   servings: number,
-  { plannedMeal, onMealChanged }: CookContext = {},
+  { startedFrom, plannedMeal, onMealChanged }: CookContext,
 ) {
   const { t } = useTranslation('recipes');
   const units = useUnitIndex();
@@ -271,11 +272,23 @@ export function useRecipeIngredientMatching(
       });
     });
 
-  /** How much of the sheet was a question, and how much the person changed. */
-  const reviewCounts = () => ({
-    looked_count: lines.filter(({ place }) => place === 'look').length,
-    changed_count: lines.filter(({ isChanged }) => isChanged).length,
-  });
+  /**
+   * Counts the cook, with how much of the sheet was a question and how much
+   * the person changed; queued, nothing has said what it took.
+   */
+  const countReviewed = (
+    cooked: { consumed_count: number; failed_count: number } | null,
+  ) => {
+    if (!recipeId) return;
+    countCook(recipeId, {
+      pantry_id: pantryId,
+      started_from: startedFrom,
+      state: cooked ? 'recorded' : 'queued',
+      ...cooked,
+      looked_count: lines.filter(({ place }) => place === 'look').length,
+      changed_count: lines.filter(({ isChanged }) => isChanged).length,
+    });
+  };
 
   /** Records the cook with the draws shown; a refusal says so and keeps them. */
   const cookLines = async (cook: CookEntry): Promise<CookConfirmOutcome> => {
@@ -330,6 +343,7 @@ export function useRecipeIngredientMatching(
     }
     // Queued, nothing is deducted yet: the server has not taken it.
     if (settled.status === 'queued') {
+      countReviewed(null);
       toastService.info(t('recipes.cookedQueued'));
       return 'done';
     }
@@ -363,13 +377,7 @@ export function useRecipeIngredientMatching(
     );
     reportCook(deductedCount, failed, outcome, drawnOn);
 
-    Telemetry.trackEvent('recipe_consumption_confirmed', {
-      recipe_id: recipeId,
-      pantry_id: pantryId,
-      consumed_count: deductedCount,
-      failed_count: failed,
-      ...reviewCounts(),
-    });
+    countReviewed({ consumed_count: deductedCount, failed_count: failed });
     return 'done';
   };
 
@@ -390,12 +398,9 @@ export function useRecipeIngredientMatching(
     const skipped = lines.filter(
       line => outcome.undeducted.has(line.ingredient.id) || isLeftOut(line),
     );
-    Telemetry.trackEvent('recipe_consumption_confirmed', {
-      recipe_id: recipeId,
-      pantry_id: pantryId,
+    countReviewed({
       consumed_count: asked.size - outcome.undeducted.size,
       failed_count: skipped.length,
-      ...reviewCounts(),
     });
     if (skipped.length === 0) {
       reportCook(asked.size, 0, outcome, drawnOn);

@@ -198,11 +198,13 @@ const moveSheetOpened = () =>
 const stepViewed = (featureId: string) =>
   withDeadline(
     done => {
-      jest.spyOn(Telemetry, 'trackEvent').mockImplementation((name, props) => {
-        if (name === 'tour_step_viewed' && props?.feature_id === featureId) {
-          done();
-        }
-      });
+      jest
+        .spyOn(Telemetry, 'trackEvent')
+        .mockImplementation((name: string, props?: Record<string, unknown>) => {
+          if (name === 'tour_step_viewed' && props?.feature_id === featureId) {
+            done();
+          }
+        });
       return () => undefined;
     },
     () => `the tour never showed ${featureId}`,

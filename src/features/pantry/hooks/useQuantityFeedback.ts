@@ -2,7 +2,14 @@ import {
   useConversionPreview,
   type UseConversionPreviewOptions,
 } from './useConversionPreview';
-import { snapDeductionToCap } from '#features/pantry/utils/judgeDeduction';
+import { useEstimateWords } from './useEstimateWords';
+import {
+  estimatedDrawOf,
+  inSelectedUnit,
+  shownParts,
+  snapDeductionToCap,
+} from '#features/pantry/utils/judgeDeduction';
+import { useTranslation } from '#i18n';
 import { inCountedUnit } from '#entities/pantryItem/domain/stockDisplay';
 import type {
   PantryActionSharedState,
@@ -10,11 +17,10 @@ import type {
 } from '#features/pantry/types';
 
 interface QuantityFeedbackResult {
-  /** Conversion preview (text, loading state, raw value, server certainty) */
+  /** Conversion preview (text, loading state, server certainty) */
   conversion: {
     previewText: string | null;
     previewLoading: boolean;
-    convertedValue: number | null;
     confidence: number | null;
   };
   /** What is left after the input, as it will read (null if no valid input) */
@@ -56,17 +62,46 @@ export function useQuantityFeedback(
   inputQuantity: number | null,
   shared: PantryActionSharedState,
 ): QuantityFeedbackResult {
+  const { t } = useTranslation('pantry');
+  const aboutWords = useEstimateWords();
   // For dual-tracked items, convert input to net weight unit (e.g. cups → grams)
   const conversion = useConversionPreview(
-    actionConversionOptions(inputQuantity, shared),
+    actionConversionOptions(shared.estimate ? null : inputQuantity, shared),
   );
 
   const hasInput = inputQuantity !== null && !isNaN(inputQuantity);
-  const inActiveUnit = (quantity: number): ShownQuantity => ({
-    quantity,
-    unit: shared.activeUnit,
-    isDisplayedAsFraction: shared.displayAsFractionOf(shared.activeUnitId),
-  });
+  const inActiveUnit = (quantity: number) => inSelectedUnit(quantity, shared);
+  if (shared.estimate) {
+    const cap = shared.availableInSelectedUnit;
+    const typed = hasInput ? inputQuantity : 0;
+    const taken = cap === null ? typed : snapDeductionToCap(typed, cap);
+    const over = cap !== null && taken > cap;
+    const drawn = taken > 0 && !over ? estimatedDrawOf(taken, shared) : null;
+    const about = drawn && aboutWords(drawn);
+    const stated = shownParts({ ...inActiveUnit(taken), isEstimated: false });
+    const amount = `${stated.amount} ${stated.unit}`;
+    const packages =
+      drawn && shared.trackingUnitId
+        ? shared.convertHere(drawn, shared.trackingUnitId)
+        : null;
+    return {
+      conversion: {
+        previewText:
+          drawn &&
+          (about
+            ? t('estimate.takes', { amount, about })
+            : t('estimate.takesLittle', { amount })),
+        previewLoading: false,
+        confidence: null,
+      },
+      remaining: over
+        ? inActiveUnit(cap - taken)
+        : packages === null
+        ? null
+        : shared.leftAfter(packages),
+      available: cap === null ? null : inActiveUnit(cap),
+    };
+  }
   let remaining: ShownQuantity | null = null;
   let available: ShownQuantity | null = null;
   // A dual-tracked stack typed in its own net-weight unit draws just that much

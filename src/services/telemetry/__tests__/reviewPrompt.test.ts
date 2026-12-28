@@ -53,6 +53,7 @@ describe('askForReviewAfterSuccess', () => {
     );
     useReviewPromptStore.setState({ ...pacing(), activeDays: [...THREE_DAYS] });
     onboarded(true);
+    useStore.setState({ pantryChecks: {} });
     memoryLifecycle().moveTo('active');
   });
 
@@ -134,6 +135,23 @@ describe('askForReviewAfterSuccess', () => {
     after(QUIET_MS);
     expect(request).not.toHaveBeenCalled();
     expect(useReviewPromptStore.getState().lastRequestedAt).toBeNull();
+  });
+
+  it('leaves a day after the pantry question', () => {
+    const DAY_MS = 86_400_000;
+    const questionShown = (ago: number) =>
+      useStore.setState({
+        pantryChecks: { u1: { shownAt: Date.now() - ago, settledAt: null } },
+      });
+    questionShown(DAY_MS / 2);
+    askForReviewAfterSuccess();
+    after(QUIET_MS);
+    expect(request).not.toHaveBeenCalled();
+
+    questionShown(DAY_MS);
+    askForReviewAfterSuccess();
+    after(QUIET_MS);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it('never asks during onboarding', () => {

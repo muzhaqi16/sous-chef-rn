@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { StyleSheet, withUnistyles } from 'react-native-unistyles';
+import { StyleSheet } from 'react-native-unistyles';
 import type { IconLibrary, IconSizeName } from '#components/atoms/Icon';
 import { Icon, type IconTone } from '#components/atoms/Icon';
 import { HapticService } from '#services/haptic/HapticService';
@@ -13,8 +13,6 @@ import {
 import { borderlessRipple } from '#constants/ripple';
 import { useInGestureRow } from '#context/GestureRowContext';
 import type { Theme } from '#theme/themes';
-
-const UniIcon = withUnistyles(Icon);
 
 const BORDERLESS_RIPPLE = borderlessRipple(22);
 
@@ -145,12 +143,12 @@ export const IconButton: React.FC<IconButtonProps> = ({
   const glyph = loading ? (
     spinner
   ) : (
-    <UniIcon
+    <Icon
       library={library}
       name={name}
       size={size}
       tone={disabled ? 'iconDisabled' : tone ?? 'iconPrimary'}
-      uniProps={() => (color && !disabled ? { color } : {})}
+      color={disabled ? undefined : color}
     />
   );
   const icon = filled ? (

@@ -95,6 +95,7 @@ export function useTodayOverview() {
     mealPlan: activePlan,
     meals: meals.map(({ item }) => item),
     refetch: refetchPlan,
+    startedFrom: 'today',
   });
 
   const suggestions = usePantrySuggestions(isFocused, {

@@ -326,6 +326,8 @@ export function useRecipeScreen() {
 
     // Display
     showSearchResults,
+    /** The rows on screen are ideas, not what a search found. */
+    showsSuggestions: showDiscovery && items.length > 0 && !searchLoading,
     emptyStateConfig,
 
     // Filters

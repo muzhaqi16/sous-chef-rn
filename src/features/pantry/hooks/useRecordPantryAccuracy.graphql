@@ -1,0 +1,24 @@
+# How close the household finds its pantry to its kitchen. The server keeps a
+# count and nothing to read back, so the answer names only the home.
+mutation RecordPantryAccuracy($input: RecordPantryAccuracyInput!) {
+  recordPantryAccuracy(input: $input) {
+    __typename
+    ... on RecordPantryAccuracyPayload {
+      converged
+      home {
+        id
+        version
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}

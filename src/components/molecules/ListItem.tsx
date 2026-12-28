@@ -6,9 +6,8 @@ import {
   type AccessibilityActionEvent,
   type AccessibilityActionInfo,
 } from 'react-native';
-import { ThemedIcon } from '#components/atoms/themedComponents';
 import { RowFrame, type SwipeRowPress } from '#components/molecules/RowFrame';
-import type { Icon } from '#components/atoms/Icon';
+import { Icon } from '#components/atoms/Icon';
 import { StyleSheet } from 'react-native-unistyles';
 import { Badge, BadgeStack, type BadgeContent } from '#components/atoms/Badge';
 import type { RowThemeColors } from '#components/atoms/rowTheme';
@@ -55,7 +54,7 @@ export interface ListItemProps {
   /** From `SwipeableItem`, whose button is the row's press. */
   swipe?: SwipeRowPress;
   isPurchased?: boolean; // For strikethrough styling
-  // Forwarded to `withUnistyles(Icon)`; null keeps the theme-reactive default.
+  /** Colours that replace the row's own; null keeps the theme's. */
   themeColors?: RowThemeColors | null;
 }
 
@@ -84,7 +83,6 @@ const ListItemComponent: React.FC<ListItemProps> = ({
   themeColors,
 }) => {
   const { t } = useTranslation('common');
-  const overrideIconColor = themeColors?.textSecondary;
   // On a card that lights up, the card's fill shows through the row.
   const onCardFill = useRowsOnCardFill();
   const surface = [commonStyles.rowSurface, onCardFill && styles.onCardFill];
@@ -101,12 +99,11 @@ const ListItemComponent: React.FC<ListItemProps> = ({
     <>
       {leftElement}
       {!!leftIcon && (
-        <ThemedIcon
+        <Icon
           name={leftIcon}
           size="md"
-          uniProps={theme => ({
-            color: overrideIconColor ?? theme.colors.textSecondary,
-          })}
+          color={themeColors?.textSecondary}
+          tone="textSecondary"
         />
       )}
       <View style={styles.content}>
@@ -174,12 +171,9 @@ const ListItemComponent: React.FC<ListItemProps> = ({
   );
 };
 
-/**
- * The two `purchased`-variant surfaces, each owning its own `useVariants` call.
- * Unistyles' variant transform silently bails the React Compiler out of whichever
- * function contains that call, and `ListItem` renders every shopping-list row, so
- * it is the one that must stay compiled; a bailout in these leaves costs nothing.
- */
+// `useVariants` returns a new object per call, which the compiler cannot
+// memoize over: in their own components, unchanged text is skipped when the row
+// renders again.
 const ListItemTitle: React.FC<{
   purchased: boolean;
   numberOfLines: number;

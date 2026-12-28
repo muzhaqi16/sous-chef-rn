@@ -22,7 +22,7 @@ export const FRESH_INSTALL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // The values a metric label may carry: any other tag is `other`, so a link
 // nobody planned cannot mint a series. Shared with souschef.dev and the API.
-const SOURCE_LABELS: ReadonlySet<string> = new Set([
+export const SOURCE_LABELS = [
   'organic',
   'souschef.dev',
   'invite',
@@ -36,8 +36,10 @@ const SOURCE_LABELS: ReadonlySet<string> = new Set([
   'producthunt',
   'hackernews',
   'email',
-]);
-const MEDIUM_LABELS: ReadonlySet<string> = new Set([
+  'other',
+  'none',
+] satisfies readonly Lowercase<string>[];
+export const MEDIUM_LABELS = [
   'organic',
   'website',
   'social',
@@ -47,7 +49,9 @@ const MEDIUM_LABELS: ReadonlySet<string> = new Set([
   'join-list',
   'email-invite',
   'recipe',
-]);
+  'other',
+  'none',
+] satisfies readonly Lowercase<string>[];
 
 /** Play's own tags on an install no campaign link led to. */
 const PLAY_ORGANIC_SOURCE = 'google-play';
@@ -120,16 +124,24 @@ export function readReferrer(referrer: string): {
   };
 }
 
+const labelIn = <Label extends string>(
+  labels: readonly Label[],
+  tag: string,
+): Label | 'other' => labels.find(label => label === tag) ?? 'other';
+
 /** The bounded `acq_source` label; `none` when the install's source is unknown. */
-export function sourceLabel(acquisition: Acquisition | null): string {
+export function sourceLabel(
+  acquisition: Acquisition | null,
+): (typeof SOURCE_LABELS)[number] {
   if (!acquisition) return 'none';
   if (acquisition.source === PLAY_ORGANIC_SOURCE) return 'organic';
-  return SOURCE_LABELS.has(acquisition.source) ? acquisition.source : 'other';
+  return labelIn(SOURCE_LABELS, acquisition.source);
 }
 
 /** The bounded `acq_medium` label; `none` when the link named none. */
-export function mediumLabel(acquisition: Acquisition | null): string {
+export function mediumLabel(
+  acquisition: Acquisition | null,
+): (typeof MEDIUM_LABELS)[number] {
   const medium = acquisition?.medium;
-  if (!medium) return 'none';
-  return MEDIUM_LABELS.has(medium) ? medium : 'other';
+  return medium ? labelIn(MEDIUM_LABELS, medium) : 'none';
 }

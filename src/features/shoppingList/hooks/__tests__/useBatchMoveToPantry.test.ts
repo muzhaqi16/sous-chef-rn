@@ -7,6 +7,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { counted } from '#/test-utils/countedEvents';
 import { dueForReview } from '#/test-utils/reviewPrompt';
 import { aHome } from '#/test-utils/builders/home';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
@@ -252,6 +253,7 @@ describe('moving every bought line to the pantry', () => {
       'batch_move_purchased_to_pantry',
       {
         shopping_list_id: 'list-1',
+        state: 'recorded',
         moved_count: 1,
         already_in_pantry_count: 1,
         failed_count: 3,
@@ -310,6 +312,9 @@ describe('moving every bought line to the pantry', () => {
     });
 
     expect(toastService.success).toHaveBeenCalledWith(t('moveToPantry.queued'));
+    expect(counted('batch_move_purchased_to_pantry')).toMatchObject([
+      { state: 'queued', failed_count: 0 },
+    ]);
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(reviewAsked).toHaveBeenCalledTimes(1);
     expect(alertService.alert).not.toHaveBeenCalled();

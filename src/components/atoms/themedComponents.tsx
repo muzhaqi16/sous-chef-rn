@@ -23,8 +23,6 @@ import { StyleSheet, withUnistyles } from 'react-native-unistyles';
 
 import type { Theme } from '#theme/themes';
 
-import { Icon } from '#components/atoms/Icon';
-
 // Shared withUnistyles wrappers for third-party components taking theme-derived
 // props. Module scope, so screens carry no useUnistyles re-render subscription.
 
@@ -183,14 +181,6 @@ export const OnErrorActivityIndicator = withUnistyles(
   }),
 );
 
-/** Brand-primary spinner; an alias of `ThemedActivityIndicator`. */
-export const PrimaryActivityIndicator = withUnistyles(
-  ActivityIndicator,
-  theme => ({
-    color: theme.colors.primaryText,
-  }),
-);
-
 /** Spinner colored by `textSecondary` — for a spinner beside secondary copy. */
 export const MutedActivityIndicator = withUnistyles(
   ActivityIndicator,
@@ -219,6 +209,3 @@ export const PlainScrollRefreshControl = withUnistyles(
   RNRefreshControl,
   refreshTheme,
 );
-
-/** Theme-reactive Icon wrapper: re-renders so derived `tone`/`color` stay in sync. */
-export const ThemedIcon = withUnistyles(Icon);

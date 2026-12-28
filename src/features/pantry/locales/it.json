@@ -3,6 +3,13 @@
     "stillHeld": "Nella dispensa ne risulta ancora.",
     "done": "Segnato che non hai più {{name}}"
   },
+  "pantryCheck": {
+    "title": "Quanto corrisponde la tua dispensa a quello che hai in cucina?",
+    "SPOT_ON": "Del tutto",
+    "CLOSE": "Quasi",
+    "WAY_OFF": "Per niente",
+    "thanks": "Grazie per avercelo detto."
+  },
   "stillGood": {
     "title": "È ancora buono?",
     "body": "Controlla aspetto e odore. Carne e pesce crudi possono non essere sicuri anche se sembrano a posto. Non spostare mai la data del latte in polvere per neonati o una data “da consumare entro”.",
@@ -423,5 +430,16 @@
   },
   "shoppingListScreen": {
     "label": "Lista della spesa"
+  },
+  "estimate": {
+    "about": "circa {{amount}}",
+    "takes": "{{amount}}, {{about}}",
+    "takesLittle": "{{amount}}, un po’"
+  },
+  "holds": {
+    "title": "Quanto contiene",
+    "invalid": "Inserisci una dimensione maggiore di 0",
+    "measure": "Scegli un peso o un volume, come g o ml.",
+    "unitPlaceholder": "g, ml"
   }
 }

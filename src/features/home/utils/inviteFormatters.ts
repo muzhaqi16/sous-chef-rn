@@ -3,7 +3,7 @@ import type { Translate } from '#i18n/types';
 import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** The `theme.colors.status` key an invite's border and badge fill are drawn in. */
-export type InviteStatusKey = 'pending' | 'accepted' | 'declined' | 'expired';
+type InviteStatusKey = 'pending' | 'accepted' | 'declined' | 'expired';
 
 export function getInviteStatusKey(status: InviteStatus): InviteStatusKey {
   switch (status) {

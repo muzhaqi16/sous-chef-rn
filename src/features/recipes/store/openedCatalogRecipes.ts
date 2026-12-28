@@ -1,7 +1,11 @@
 import { create } from 'zustand';
 import { createJSONStorage } from 'zustand/middleware';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
+import {
+  hydrateWhenStarted,
+  persistStore,
+  storeLoaded,
+} from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 import { isRecord } from '#utils/isRecord';
 
@@ -13,7 +17,7 @@ interface OpenedCatalogRecipesState {
   recipeIds: Record<string, string>;
 }
 
-const openedKey = (hit: { provider: string; externalId: string }) =>
+export const openedKey = (hit: { provider: string; externalId: string }) =>
   `${hit.provider}:${hit.externalId}`;
 
 const storedIds = (persisted: unknown): Record<string, string> =>
@@ -59,6 +63,12 @@ export function recordOpenedCatalogRecipe(
     const kept = Object.entries(others).slice(1 - MAX_KEPT);
     return { recipeIds: { ...Object.fromEntries(kept), [key]: recipeId } };
   });
+}
+
+/** The API's id for the catalog recipe opened under an `openedKey`. */
+export async function openedRecipeId(key: string): Promise<string | undefined> {
+  await storeLoaded(useOpenedCatalogRecipesStore);
+  return useOpenedCatalogRecipesStore.getState().recipeIds[key];
 }
 
 export const useOpenedRecipeId = (

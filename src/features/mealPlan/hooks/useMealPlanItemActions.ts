@@ -7,6 +7,7 @@ import { deleteMealPlanItemWrite } from '#features/mealPlan/offline/localWrites'
 import { useCreatePlannedMeal } from '#features/mealPlan/offline/mealPlanCreates';
 import {
   usePlannedMealCompletion,
+  type Completion,
   type CookedMeal,
 } from '#features/mealPlan/offline/mealPlanWrites';
 import { heldMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
@@ -54,18 +55,18 @@ export function useMealPlanItemActions() {
     return !failure;
   };
 
+  /** The completion or reopening that stands; null when it was refused. */
   const toggleCompleted = async (
     id: string,
     cooked?: CookedMeal,
-  ): Promise<boolean> => {
+  ): Promise<Completion | null> => {
     const completion = await toggleCompletion(id, cooked);
-    if (!completion) return false;
-    if (completion.completed) {
+    if (completion?.completed) {
       toastService.success(
         t(completionToast(completion.deducts, completion.queued)),
       );
     }
-    return true;
+    return completion;
   };
 
   const deleteItem = async (id: string) => {

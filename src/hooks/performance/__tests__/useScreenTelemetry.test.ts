@@ -53,11 +53,11 @@ describe('useScreenTelemetry', () => {
   });
 
   it('records screen_ready once isReady turns true', () => {
-    const getProperties = () => ({ tab: 'recipes' });
+    const getProperties = () => ({ discovery_count: 3 });
 
     const { rerender } = renderHook(
       (props: { ready: boolean }) =>
-        useScreenTelemetry('HomeScreen', getProperties, props.ready),
+        useScreenTelemetry('RecipeMain', getProperties, props.ready),
       { initialProps: { ready: false } },
     );
 
@@ -67,17 +67,17 @@ describe('useScreenTelemetry', () => {
 
     expect(Telemetry.trackEvent).toHaveBeenCalledTimes(1);
     expect(Telemetry.trackEvent).toHaveBeenCalledWith('screen_ready', {
-      screen_name: 'HomeScreen',
-      tab: 'recipes',
+      screen_name: 'RecipeMain',
+      discovery_count: 3,
     });
   });
 
   it('fires only once even if isReady toggles multiple times', () => {
-    const getProperties = () => ({ count: 10 });
+    const getProperties = () => ({ item_count: 10 });
 
     const { rerender } = renderHook(
       (props: { ready: boolean }) =>
-        useScreenTelemetry('ListScreen', getProperties, props.ready),
+        useScreenTelemetry('ShoppingListMain', getProperties, props.ready),
       { initialProps: { ready: true } },
     );
 
@@ -95,7 +95,7 @@ describe('useScreenTelemetry', () => {
     mockRequestIdleCallback.mockImplementationOnce(() => 42);
     const { rerender } = renderHook(
       (props: { ready: boolean }) =>
-        useScreenTelemetry('ListScreen', () => ({}), props.ready),
+        useScreenTelemetry('ShoppingListMain', () => ({}), props.ready),
       { initialProps: { ready: true } },
     );
 
@@ -110,16 +110,16 @@ describe('useScreenTelemetry', () => {
     let counter = 0;
     const getProperties = () => {
       counter += 1;
-      return { call_number: counter };
+      return { item_count: counter };
     };
 
-    renderHook(() => useScreenTelemetry('DetailScreen', getProperties));
+    renderHook(() => useScreenTelemetry('ProfileScreen', getProperties));
 
     expect(Telemetry.trackEvent).toHaveBeenCalledWith(
       'screen_ready',
       expect.objectContaining({
-        screen_name: 'DetailScreen',
-        call_number: expect.any(Number),
+        screen_name: 'ProfileScreen',
+        item_count: expect.any(Number),
       }),
     );
   });
@@ -131,7 +131,7 @@ describe('useScreenTelemetry', () => {
     mockRequestIdleCallback.mockImplementationOnce(() => 42);
 
     const { unmount } = renderHook(() =>
-      useScreenTelemetry('CleanupScreen', getProperties),
+      useScreenTelemetry('MealPlanMain', getProperties),
     );
 
     unmount();
@@ -146,9 +146,9 @@ describe('useScreenTelemetry', () => {
   });
 
   it('uses requestIdleCallback to defer tracking', () => {
-    const getProperties = () => ({ deferred: true });
+    const getProperties = () => ({ line_count: 2 });
 
-    renderHook(() => useScreenTelemetry('DeferredScreen', getProperties));
+    renderHook(() => useScreenTelemetry('StoreMode', getProperties));
 
     expect(mockRequestIdleCallback).toHaveBeenCalled();
   });

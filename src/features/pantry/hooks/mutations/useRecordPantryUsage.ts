@@ -1,4 +1,5 @@
 import { useTranslation } from '#i18n';
+import type { Amount } from '#domain/measure';
 import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -33,6 +34,11 @@ export interface PantryUsage {
   /** Everything the batch holds: the server takes what it holds, as held. */
   all?: boolean;
   usageUnitId: string | undefined;
+  /**
+   * What `quantity` takes of the stack, as the person confirmed it, where only
+   * an estimate says: exactly this is drawn.
+   */
+  estimate?: Amount | null;
   usage: {
     purpose: UsagePurpose;
     notes?: string | null;
@@ -67,16 +73,20 @@ export function useRecordPantryUsage() {
     quantity,
     all = false,
     usageUnitId,
+    estimate = null,
     usage,
     batchId,
     fallback,
   }: PantryUsage): Promise<SettleStatus> => {
     // Null moves the stock when the server answers. Whichever batch it comes
     // from, the stack holds that much less.
-    const used = inTrackingUnit(pantryItemId, quantity, usageUnitId);
+    const drawn = estimate ?? { quantity, unitId: usageUnitId };
+    const used = inTrackingUnit(pantryItemId, drawn.quantity, drawn.unitId);
     const inputs: DrawStockInputs = {
       delta: used === null ? null : -used,
-      stated: usageUnitId ? { amount: quantity, unitId: usageUnitId } : null,
+      stated: drawn.unitId
+        ? { amount: drawn.quantity, unitId: drawn.unitId }
+        : null,
       usedUnitId: REMEMBERS_ITS_UNIT.has(usage.purpose) ? usageUnitId : null,
       batchId: batchId ?? null,
       now: new Date().toISOString(),
@@ -93,6 +103,15 @@ export function useRecordPantryUsage() {
     const input: CreatePantryItemUsageInput = {
       pantryItemId,
       usageAmount: amount,
+      // Everything a batch holds is no estimate, and is refused with one.
+      ...(estimate && amount.measured
+        ? {
+            estimatedQuantity: {
+              value: estimate.quantity,
+              unit: { id: estimate.unitId },
+            },
+          }
+        : {}),
       ...usage,
       ...(batchId ? { targetBatchId: batchId } : {}),
       today: todayKey(),

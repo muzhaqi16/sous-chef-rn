@@ -19,6 +19,7 @@ import {
 import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { isRecord } from '#utils/isRecord';
+import type { Completion } from '#features/mealPlan/offline/mealPlanWrites';
 import { useMealPlanItemActions } from '../useMealPlanItemActions';
 
 const t = translateIn('mealPlan');
@@ -265,12 +266,12 @@ describe('toggleCompleted', () => {
   ])('says so for %s', async (_label, answering, cooked, copy) => {
     const plan = onPlan(answering());
 
-    let stands: boolean | undefined;
+    let stands: Completion | null | undefined;
     await act(async () => {
       stands = await plan.current.toggleCompleted('mpi-1', cooked);
     });
 
-    expect(stands).toBe(true);
+    expect(stands).toMatchObject({ completed: true });
     expect(toastService.success).toHaveBeenCalledTimes(1);
     expect(toastService.success).toHaveBeenCalledWith(copy);
   });
@@ -278,28 +279,28 @@ describe('toggleCompleted', () => {
   it('reopens a completed meal without a word', async () => {
     const plan = onPlan(queueing(), [week([held({ isCompleted: true })])]);
 
-    let stands: boolean | undefined;
+    let stands: Completion | null | undefined;
     await act(async () => {
       stands = await plan.current.toggleCompleted('mpi-1');
     });
 
-    expect(stands).toBe(true);
+    expect(stands).toMatchObject({ completed: false });
     expect(plan.current.meals.map(meal => meal.isCompleted)).toEqual([false]);
     expect(toastService.success).not.toHaveBeenCalled();
   });
 
-  it('answers false, saying nothing of a completion, when refused', async () => {
+  it('answers null, saying nothing of a completion, when refused', async () => {
     const server = new EdgeServer().answers(UpdateMealPlanItemDocument, {
       updateMealPlanItem: { __typename: 'ForbiddenError', code: 'FORBIDDEN' },
     });
     const plan = onPlan(server);
 
-    let stands: boolean | undefined;
+    let stands: Completion | null | undefined;
     await act(async () => {
       stands = await plan.current.toggleCompleted('mpi-1');
     });
 
-    expect(stands).toBe(false);
+    expect(stands).toBeNull();
     expect(toastService.success).not.toHaveBeenCalled();
   });
 });

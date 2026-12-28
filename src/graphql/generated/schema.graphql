@@ -2844,8 +2844,9 @@ input CreatePantryItemInput {
   """
   The unit this household uses the stack in (a jar of honey, by the
   tablespoon); the consume picker leads with it. Refused on consumeUnit when
-  the stack cannot be consumed in it. Omitted, the stack has none. Not applied
-  to a held stack a forced add joins.
+  the stack is offered in it by neither consumptionUnits nor
+  estimatedConsumptionUnits. Omitted, the stack has none. Not applied to a held
+  stack a forced add joins.
   """
   consumeUnit: UnitRefInput
   """
@@ -2959,6 +2960,16 @@ input CreatePantryItemUsageInput {
   The cooking log this use belongs to, linked on the ledger row and listed in that log's pantryItemsUsedConnection. Refused (ValidationError on cookingLogId) unless the log is the caller's own.
   """
   cookingLogId: ID
+  """
+  What the person confirmed usageAmount.measured takes of the stack, where only an
+  estimate relates its unit to the stack (PantryItem.estimatedConsumptionUnits):
+  0.06 jar for 1 tbsp. This is what is drawn, up to what the stack or targetBatchId
+  holds, and in whole portions from a stack only used whole. The record's
+  quantityUsed is what was drawn, its statedAmount is usageAmount.measured, and
+  isEstimated is true. In the tracking unit, or one the stack converts into.
+  Refused with isWholeStack, and when nothing is left.
+  """
+  estimatedQuantity: QuantityInput
   """
   Whether the waste was composted; false when omitted. Read only when purpose is WASTE.
   """
@@ -5517,6 +5528,21 @@ enum ErrorDisposition {
   RETRY
 }
 
+"""
+A kitchen measure that only an estimate relates to a stack, and about how much of
+the stack one of it takes
+"""
+type EstimatedUnit {
+  """
+  About how much of the stack one of this measure takes, in the unit the stack is
+  drawn in: its net-weight unit when it is weighed, else its tracking unit.
+  Multiply it by the amount used.
+  """
+  amountPerUnit: Quantity!
+  """The measure"""
+  unit: Unit!
+}
+
 """A stored device credential, presented to start a session."""
 input ExchangeDeviceCredentialInput {
   """The secret returned once by issueDeviceCredential."""
@@ -5846,6 +5872,11 @@ feature is a new member.
 enum FeatureFlagName {
   """Reading pasted ingredient lines (parsedIngredientLines)"""
   INGREDIENT_PASTE
+  """
+  Asking a member how close the pantry is to the kitchen. It decides only what
+  an app shows: recordPantryAccuracy takes an answer whatever its state.
+  """
+  PANTRY_CHECK
   """
   Recipes suggested from what the caller's pantries hold (recipeSuggestions)
   """
@@ -10871,6 +10902,16 @@ type Mutation {
     input: RecordConsentInput!
   ): RecordConsentResult!
   """
+  Record how close a member finds the household's pantry to its real kitchen.
+  The answer is kept only as a count on the household's day, never with who
+  gave it, so it cannot be read back or changed. A resend under the same
+  Idempotency-Key is counted once.
+  """
+  recordPantryAccuracy(
+    """The household and the answer"""
+    input: RecordPantryAccuracyInput!
+  ): RecordPantryAccuracyResult!
+  """
   Record a household's answers about stacks of one pantry it was asked to
   check (Pantry.stockToConfirm). Every entry that applies confirms its stack
   at checkedAt. STILL_HAVE changes nothing else and advances no version. STILL_GOOD
@@ -12410,6 +12451,16 @@ type Pantry {
   ): WasteAnalytics!
 }
 
+"""How close a household finds its recorded pantry to its real kitchen."""
+enum PantryAccuracy {
+  """Mostly right"""
+  CLOSE
+  """What is recorded is what is there"""
+  SPOT_ON
+  """Not to be relied on"""
+  WAY_OFF
+}
+
 """
 Other members changed pantry items (NEW_ITEM_ADDED, ITEM_UPDATED, ITEM_DELETED; the type says which). While unread it is updated under its id, covering everything since the first change it reports.
 """
@@ -12499,8 +12550,10 @@ type PantryItem {
   """
   The unit this household uses the stack in (a jar of honey, by the
   tablespoon), as a member set it or as they last stated it on a use. Waste
-  leaves it alone. consumptionUnits leads with it while the stack can be
-  consumed in it. Null until set.
+  leaves it alone. consumptionUnits leads with it while facts convert it; a
+  kitchen measure only an estimate reaches stays set too, found in
+  estimatedConsumptionUnits. Null until set, and once the stack is offered in
+  it no longer.
   """
   consumeUnit: Unit
   """
@@ -12537,6 +12590,14 @@ type PantryItem {
   displayUnit: Unit
   """The soonest expiry date among the active batches."""
   earliestBatchExpiresOn: LocalDate
+  """
+  The kitchen measures of the reader's unit system, smallest first, that no
+  recorded fact relates to this stack but likely figures do: a tablespoon of a
+  jar that states no size. None is in consumptionUnits. createPantryItemUsage
+  takes an amount in one only with the estimatedQuantity the person confirmed.
+  Empty when facts reach every measure, or when nothing sound relates one.
+  """
+  estimatedConsumptionUnits: [EstimatedUnit!]!
   """
   The expiry date, with no time and no timezone, judged on the viewer's calendar. An item is not expired on this date: it expires today. It is expired from the next day on when the date was stated (LABEL, or no kind), and from two days after it when it is an estimate.
   """
@@ -13273,8 +13334,8 @@ type PantryItemUsage {
   quantityUsed: Quantity!
   """
   The amount as the person stated it, where the stack moved by another: a
-  recount's count in their unit (2.5 lb on a gram stack), or the recipe's
-  amount for a use drawn on a confirmed estimate (1 tbsp, drawn as 0.05 jar).
+  recount's count in their unit (2.5 lb on a gram stack), or the amount of a use
+  drawn on a confirmed estimate (1 tbsp, drawn as 0.05 jar).
   Null for every other row, and for a recount that named no unit.
   """
   statedAmount: Quantity
@@ -16360,7 +16421,7 @@ type RecipeIngredient {
   """
   convertedQuantity: Quantity
   """
-  As on Item.dietaryAlerts, judged by the ingredient's name and its linked item; an unlinked one by its name alone
+  As on Item.dietaryAlerts, judged by the ingredient's name and its linked item; what only its preparation or notes name is MAY_CONTAIN
   """
   dietaryAlerts(
     """The home whose members' restrictions count"""
@@ -17151,6 +17212,34 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union RecordConsentResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | RecordConsentPayload | ValidationError
+
+"""One answer to how close the pantry is to the kitchen."""
+input RecordPantryAccuracyInput {
+  """The answer"""
+  accuracy: PantryAccuracy!
+  """The household the answer is about; the caller must belong to it"""
+  homeId: ID!
+}
+
+"""What the recordPantryAccuracy mutation returns when it succeeds"""
+type RecordPantryAccuracyPayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """The household the answer is about"""
+  home: Home!
+}
+
+"""
+Result of RecordPantryAccuracy. RecordPantryAccuracyPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union RecordPantryAccuracyResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | RecordPantryAccuracyPayload | ValidationError
 
 """
 A household's answers about stacks of one pantry it was asked to check.
@@ -21932,7 +22021,8 @@ input UpdatePantryItemInput {
   brand: BrandRefInput
   """
   The unit this household uses the stack in; null clears it. Refused on
-  consumeUnit when the stack, as this update leaves it, cannot be consumed in it.
+  consumeUnit when the stack, as this update leaves it, is offered in it by
+  neither consumptionUnits nor estimatedConsumptionUnits.
   """
   consumeUnit: UnitRefInput
   """
@@ -22836,7 +22926,8 @@ input UsageAmountInput @oneOf {
   isWholeStack: Boolean
   """
   The amount, greater than zero, in the unit it states: the tracking unit, or one the
-  stack converts into (PantryItem.consumptionUnits). A use larger than the stack holds by
+  stack converts into (PantryItem.consumptionUnits); any other needs the estimatedQuantity
+  the person confirmed. A use larger than the stack holds by
   no more than a hundredth of a gram or millilitre empties it; a larger one is refused,
   stating what remains.
   """

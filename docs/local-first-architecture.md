@@ -837,7 +837,8 @@ item picker reads their details from Apollo's copy of those answers, after the i
 name), the catalog freshness stamps
 (`sous-chef-catalog-fetch-times`), the catalog recipes opened here
 (`sous-chef-opened-catalog-recipes`, as opening one needs the API), the receipt draft (`sous-chef-receipt-draft`, so a scan made offline
-survives a restart) and recipe captures (`sous-chef-recipe-captures`). The root store restores only
+survives a restart), recipe captures (`sous-chef-recipe-captures`), and what the product counts need: the suggestions opened
+(`sous-chef-opened-suggestions`) and the events not sent yet (`sous-chef-unsent-events`). The root store restores only
 the keys it still persists, so a key it drops leaves state at the next launch.
 
 **Local replica.** Shopping lists, pantries and homes, with storage locations, meal plans and
