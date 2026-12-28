@@ -9,7 +9,8 @@ env:
   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 # Xcode Cloud builds the app the App Store gets. A tag runs the release check
-# alone; the build here is started by hand and uploads only when asked to.
+# alone; the build here is started by hand. An unsigned one needs nothing from
+# Apple and shows that the app compiles and passes the bundle checks.
 on:
   push:
     tags:
@@ -17,16 +18,20 @@ on:
       - 'ios-v*'
   workflow_dispatch:
     inputs:
-      upload:
-        description: 'Upload to App Store Connect (run it from a store tag)'
-        required: false
-        default: false
-        type: boolean
+      build:
+        description: 'What to make (upload sends it to App Store Connect, from a store tag)'
+        required: true
+        default: unsigned
+        type: choice
+        options:
+          - unsigned
+          - signed
+          - upload
 
 jobs:
   release-check:
     name: Release Check
-    if: github.event_name == 'push' || inputs.upload
+    if: github.event_name == 'push' || inputs.build == 'upload'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -55,7 +60,7 @@ jobs:
       # "Build archive" makes this name the marketing version, and a suffixed tag
       # is no store version. The API finds builds by store tag.
       - name: Refuse a build without a store tag
-        if: inputs.upload
+        if: inputs.build == 'upload'
         shell: bash
         run: |
           if [[ ! "$GITHUB_REF" =~ ^refs/tags/(ios-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -70,6 +75,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install the Apple certificate and provisioning profile
+        if: inputs.build != 'unsigned'
         env:
           BUILD_CERTIFICATE_BASE64: ${{ secrets.IOS_BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
@@ -142,11 +148,23 @@ jobs:
       # The profile belongs to the app's target alone: a pod's target takes none,
       # and xcodebuild refuses one that is given it.
       - name: Build archive
+        env:
+          BUILD: ${{ inputs.build }}
         run: |
           SETTINGS=(CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER")
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             VERSION="${GITHUB_REF_NAME#ios-}"
             SETTINGS+=(MARKETING_VERSION="${VERSION#v}")
+          fi
+          if [ "$BUILD" = unsigned ]; then
+            SETTINGS+=(CODE_SIGNING_ALLOWED=NO)
+          else
+            SETTINGS+=(
+              CODE_SIGN_STYLE=Manual
+              CODE_SIGN_IDENTITY="Apple Distribution"
+              APP_PROFILE_SousChef=souschef-appstore-dist
+              'PROVISIONING_PROFILE_SPECIFIER=$(APP_PROFILE_$(TARGET_NAME))'
+            )
           fi
           cd ios
           xcodebuild -quiet -workspace SousChefRN.xcworkspace \
@@ -155,10 +173,6 @@ jobs:
             -configuration Release \
             -destination generic/platform=iOS \
             -archivePath "$RUNNER_TEMP/SousChefRN.xcarchive" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            APP_PROFILE_SousChef=souschef-appstore-dist \
-            'PROVISIONING_PROFILE_SPECIFIER=$(APP_PROFILE_$(TARGET_NAME))' \
             "${SETTINGS[@]}" \
             archive
 
@@ -185,6 +199,7 @@ jobs:
             "$RUNNER_TEMP/SousChefRN.xcarchive/Products/Applications/SousChef.app/main.jsbundle"
 
       - name: Export IPA
+        if: inputs.build != 'unsigned'
         run: |
           EXPORT_OPTS_PATH=$RUNNER_TEMP/ExportOptions.plist
           cat > "$EXPORT_OPTS_PATH" <<'PLIST'
@@ -213,7 +228,7 @@ jobs:
           xcodebuild -exportArchive -archivePath $RUNNER_TEMP/SousChefRN.xcarchive -exportOptionsPlist "$EXPORT_OPTS_PATH" -exportPath $RUNNER_TEMP/build
 
       - name: Upload to App Store Connect
-        if: inputs.upload
+        if: inputs.build == 'upload'
         env:
           ASC_API_KEY_BASE64: ${{ secrets.ASC_API_KEY_BASE64 }}
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}

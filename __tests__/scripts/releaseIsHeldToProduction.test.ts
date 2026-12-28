@@ -69,13 +69,14 @@ describe('which Android builds wait on the check', () => {
 describe('which iOS runs wait on the check', () => {
   it.each([
     ['push', undefined, true],
-    ['workflow_dispatch', true, true],
-    ['workflow_dispatch', false, false],
-  ])('a %s, upload %s: %s', (event, upload, runs) => {
+    ['workflow_dispatch', 'upload', true],
+    ['workflow_dispatch', 'signed', false],
+    ['workflow_dispatch', 'unsigned', false],
+  ])('a %s, build %s: %s', (event, build, runs) => {
     expect(
       evaluate(conditionOf(jobOf(ios, 'release-check')), {
         github: { event_name: event },
-        inputs: { upload },
+        inputs: { build },
       }),
     ).toBe(runs);
   });

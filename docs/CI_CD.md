@@ -343,7 +343,10 @@ Xcode Cloud builds the app the App Store gets (`ios/ci_scripts/ci_post_clone.sh`
 **Triggers:**
 
 - Push tags `v*`, `ios-v*`: the release check alone, no build. Xcode Cloud does not wait for it
-- Manual dispatch: builds, signs and exports the app. It uploads to App Store Connect only with **Upload to App Store Connect** ticked, which also needs a store tag (exactly `vX.Y.Z` or `ios-vX.Y.Z`) and a passed release check
+- Manual dispatch, which asks what to make:
+  - `unsigned` (default): compiles the app and checks its bundle, with nothing from Apple
+  - `signed`: also signs it and exports the IPA
+  - `upload`: also sends it to App Store Connect, from a store tag (exactly `vX.Y.Z` or `ios-vX.Y.Z`) and after a passed release check
 
 **Runner:** GitHub-hosted `macos-26`
 
@@ -354,14 +357,14 @@ The marketing version comes from the tag, or from the Xcode project on a branch.
 **Pipeline steps:**
 
 1. Checkout repository
-2. Install the Apple certificate and provisioning profile in a temporary keychain
+2. Install the Apple certificate and provisioning profile in a temporary keychain (not for `unsigned`)
 3. Install npm dependencies and generate the GraphQL types
 4. Generate `.env` file from the `prod` environment's secrets and variables
 5. Install CocoaPods dependencies
-6. Build the archive, signed with the Apple Distribution certificate; the `souschef-appstore-dist` profile goes to the app's target alone
+6. Build the archive. A signed one uses the Apple Distribution certificate, and the `souschef-appstore-dist` profile for the app's target alone; that profile must hold every capability in `SousChef.entitlements`
 7. Check the bundle: build identity, launch-argument sign-in, third-party credentials
-8. Export the IPA
-9. Upload to App Store Connect with `xcrun altool`, when asked to
+8. Export the IPA (not for `unsigned`)
+9. Upload to App Store Connect with `xcrun altool` (`upload` only)
 
 **Required secrets (prod environment):**
 

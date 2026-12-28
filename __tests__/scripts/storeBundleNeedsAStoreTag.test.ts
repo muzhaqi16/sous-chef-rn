@@ -80,9 +80,9 @@ describe('the iOS build', () => {
 
   it('refuses before anything else runs', () => {
     expect(step).toContain('name: Refuse a build without a store tag');
-    expect(step).toContain('if: inputs.upload\n');
+    expect(step).toContain("if: inputs.build == 'upload'\n");
     expect(job).toContain(
-      'name: Upload to App Store Connect\n        if: inputs.upload\n',
+      "name: Upload to App Store Connect\n        if: inputs.build == 'upload'\n",
     );
   });
 
