@@ -1,10 +1,13 @@
 name: 'Setup dependencies + GraphQL codegen'
 description: |
-  Restores cached node_modules (keyed on package-lock.json) and the generated
-  GraphQL files (keyed on every input of `npm run codegen`: the operation
-  documents, the schema, the codegen configs, the generator scripts and the
-  modules they load, and the package manifests that pin the plugins).
-  Runs `npm ci` and `npm run codegen` only on cache miss.
+  On a GitHub-hosted runner, restores cached node_modules (keyed on
+  package-lock.json) and the generated GraphQL files (keyed on every input of
+  `npm run codegen`: the operation documents, the schema, the codegen configs,
+  the generator scripts and the modules they load, and the package manifests
+  that pin the plugins), and runs `npm ci` and `npm run codegen` only on a miss.
+
+  A self-hosted runner always runs both: it keeps npm's own cache on disk, so
+  an install takes seconds, less than moving node_modules to GitHub and back.
 
   Caller is responsible for `actions/checkout` and `actions/setup-node` —
   this action assumes Node is already on PATH and the repo is checked out.
@@ -14,7 +17,8 @@ runs:
   steps:
     - name: Restore node_modules cache
       id: cache-node-modules
-      uses: actions/cache@v4
+      if: runner.environment == 'github-hosted'
+      uses: actions/cache/restore@v4
       with:
         path: node_modules
         key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
@@ -24,8 +28,19 @@ runs:
       shell: bash
       run: npm ci
 
+    # Saved here, not when the job ends: a native build writes gigabytes of
+    # output into node_modules, and a cache holding it would carry one build's
+    # libraries into the next.
+    - name: Save node_modules cache
+      if: runner.environment == 'github-hosted' && steps.cache-node-modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: node_modules
+        key: ${{ steps.cache-node-modules.outputs.cache-primary-key }}
+
     - name: Restore generated GraphQL files cache
       id: cache-codegen
+      if: runner.environment == 'github-hosted'
       uses: actions/cache@v4
       with:
         path: |

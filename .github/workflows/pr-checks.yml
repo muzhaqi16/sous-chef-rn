@@ -268,17 +268,17 @@ jobs:
         run: npm run check:import-cycles
 
   # Unit tests
-  # The app's unit suites, split by Jest across three runners that start
+  # The app's unit suites, split by Jest across runners that start
   # together. Each keeps its coverage, and `unit-coverage` merges the parts and
   # holds the merge to the threshold, so a shard's own share goes unchecked.
   unit-tests:
-    name: Unit Tests (${{ matrix.shard }}/3)
+    name: Unit Tests (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
 
     steps:
       - name: Checkout code
@@ -307,7 +307,7 @@ jobs:
 
       - name: Run unit tests
         run: >-
-          npm test -- --selectProjects=mobile --shard=${{ matrix.shard }}/3
+          npm test -- --selectProjects=mobile --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           --coverage --coverageThreshold='{}' --coverageReporters=json
           --cacheDirectory="$HOME/.cache/jest"
 

@@ -36,16 +36,17 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 **Jobs:**
 
 1. **TypeScript Check** - Verify no type errors
-2. **Lint** - Run ESLint
-3. **Unit Tests** - Run Jest unit tests with coverage
-4. **E2E Smoke Tests** - Run 5 smoke tests (iOS only)
-5. **Build iOS** - Verify iOS build succeeds
-6. **Build Android** - Verify Android build succeeds
-7. **PR Status** - Summary of all checks
+2. **ESLint** - Run `npm run lint`
+3. **Unit Tests** - Run Jest in shards that start together, then merge their coverage (`docs/development.md` § Quality gates)
+4. **Whole-tree gates** - The checks that read the whole source (`docs/development.md` § Quality gates)
+5. **Render Performance** - Record-only; never fails the run
+6. **PR Status Check** - Summary of all checks
+
+It builds neither app and runs no E2E test.
 
 **Concurrency:** Cancels previous runs when new commits are pushed
 
-**Duration:** ~15-20 minutes
+**Duration:** as long as its slowest job, a unit-test shard or ESLint. A changed `package-lock.json` starts every cache cold and adds a few minutes.
 
 **Usage:**
 
@@ -61,9 +62,6 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 - ✅ TypeScript
 - ✅ Lint
 - ✅ Unit Tests
-- ✅ E2E Smoke Tests
-- ✅ Build iOS
-- ✅ Build Android
 ```
 
 ---
@@ -232,18 +230,20 @@ access"), and `build-android.yml`, which sets its own `permissions:`, lists
 
 **Pipeline steps:**
 
-1. Checkout repository
+1. Checkout repository. It removes every untracked file, so each build compiles its native code from nothing
 2. Setup Android SDK, `local.properties`
 3. Validate Gradle wrapper
-4. Install npm dependencies (`npm ci`)
+4. Install npm dependencies (`npm ci`) and generate the GraphQL types
 5. Setup keystore — Play Store upload key or regular release key (from environment secrets)
-6. Clean Gradle build
-7. Generate `.env` file — Writes environment-specific config from GitHub environment secrets/variables for `react-native-config`
-8. Build — `assembleRelease`, `assembleStaging`, or `bundleRelease` (Play Store)
-9. Verify 16KB page alignment (APK builds only)
-10. Rename APK files with tag name and architecture
-11. Create GitHub Release with build artifacts
+6. Generate `.env` file — Writes environment-specific config from GitHub environment secrets/variables
+7. Build — `assembleRelease`, `assembleStaging`, or `bundleRelease` (Play Store)
+8. Upload the native symbols to Crashlytics (Play Store only; a failed upload warns)
+9. Check the bundle: build identity, launch-argument sign-in, third-party credentials
+10. Verify 16KB page alignment and rename the APKs (APK builds only)
+11. Archive the build in MinIO
 12. Cleanup sensitive files and Gradle caches
+
+**Caches.** `.github/actions/setup-deps` keeps `node_modules` and the generated GraphQL files in GitHub's cache on GitHub-hosted runners only, and saves `node_modules` straight after `npm ci`: a native build writes gigabytes of output into it. A self-hosted runner installs every time, from npm's cache on its own disk.
 
 **Usage:**
 
@@ -307,6 +307,12 @@ The condition keys on `repository_id`, which survives a rename, on `ref` and `wo
 In Play Console, under Users and permissions, invite `play-publisher@<project>.iam.gserviceaccount.com` with these permissions on Sous Chef only: _Release to production, exclude devices, and use Play App Signing_; _Release apps to testing tracks_; _View app information (read-only)_. Grant no store-listing rights. A new permission can take up to a day to apply, until which Play answers "The caller does not have permission". Keep the internal testers list there; each tester opens its opt-in link once.
 
 In GitHub, create the environments `play-internal` (deployment branch `main`) and `play-production` (deployment branch `main`, the release owner as required reviewer). Until all of this exists, a push to `main` fails at `version-code` and builds nothing.
+
+#### Launch check (`android-launch-check.yml`)
+
+R8 strips code from a release build only, so what it breaks shows in no test and no debug build. **Actions → Android Launch Check** opens a finished Play bundle on an emulator: the newest one, or the one from the Build Android run whose id you give. A build from `main` keeps its bundle for 7 days. It is started by hand, and no build or upload waits for it.
+
+It runs on ubuntu-latest and holds no Play access and no signing key: `bundletool` installs the parts Play would serve that emulator, under a throwaway key. `scripts/android-launch-check.sh` takes the emulator offline first, so the production app's telemetry never leaves it, then fails if the app crashes, closes, does not show its first screen, or does not stay open. The run's summary gives the version and the time to the first screen; its `launch-check` artifact holds a screenshot and the device log.
 
 #### Promoting to production (`promote-android.yml`)
 
@@ -672,7 +678,7 @@ await waitFor(element).toBeVisible().withTimeout(10000);
 
 2. **Test Duration:**
 
-   - PR checks: <20 minutes
+   - PR checks: <10 minutes
    - Full E2E: <60 minutes
    - Nightly: <90 minutes
 

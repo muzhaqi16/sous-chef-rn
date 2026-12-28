@@ -266,12 +266,6 @@ jobs:
             echo "GOOGLE_SERVICES_JSON_BASE64 not set — building without FCM (plugin auto-skips)"
           fi
 
-      - name: Clean Android build
-        run: |
-          cd android
-          ./gradlew clean
-          cd ..
-
       - name: Generate .env file
         run: |
           ENV_FILE=".env.${{ env.BUILD_ENV }}"
@@ -320,7 +314,7 @@ jobs:
         if: env.IS_PLAYSTORE == 'true'
         run: |
           cd android
-          ./gradlew bundleRelease --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE}
+          ./gradlew bundleRelease generateCrashlyticsSymbolFileRelease --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE}
 
       - name: Build APK
         if: env.IS_PLAYSTORE != 'true'
@@ -332,11 +326,11 @@ jobs:
             ./gradlew assembleRelease --stacktrace
           fi
 
-      # uploadCrashlyticsSymbolFileRelease sends the NDK symbols Crashlytics
-      # names native frames with, for the Play Store build only. It runs in the
-      # build's tree, so the symbols come from the libraries just packaged; a
-      # failed upload warns, never fails the build. It takes the build's version
-      # code too, so gradle sees the same configuration and rebuilds nothing.
+      # Sends Crashlytics the symbols it names native frames with, for the Play
+      # Store build only. A failed upload warns, never fails the build. The build
+      # above made the symbols; leaving their task out keeps gradle from
+      # compiling the app's C++ again. It is left out only when they are there:
+      # with none, the upload passes having sent nothing.
       - name: Upload native symbols to Crashlytics
         if: env.IS_PLAYSTORE == 'true'
         continue-on-error: true
@@ -345,8 +339,12 @@ jobs:
           set -o pipefail
           cd android
           LOG="$RUNNER_TEMP/crashlytics-upload.log"
+          SKIP=()
+          if [ -n "$(ls -A app/build/crashlytics/release/nativeSymbols 2>/dev/null)" ]; then
+            SKIP=(-x generateCrashlyticsSymbolFileRelease)
+          fi
           for attempt in 1 2 3; do
-            if ./gradlew uploadCrashlyticsSymbolFileRelease --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE} 2>&1 | tee "$LOG"; then
+            if ./gradlew uploadCrashlyticsSymbolFileRelease "${SKIP[@]}" --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE} 2>&1 | tee "$LOG"; then
               echo "Native symbols uploaded on attempt ${attempt}"
               exit 0
             fi
@@ -677,7 +675,7 @@ jobs:
         if: env.IS_PLAYSTORE == 'true'
         run: |
           cd android
-          ./gradlew bundleRelease --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE}
+          ./gradlew bundleRelease generateCrashlyticsSymbolFileRelease --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE}
 
       - name: Build APK
         if: env.IS_PLAYSTORE != 'true'
@@ -689,11 +687,11 @@ jobs:
             ./gradlew assembleRelease --stacktrace
           fi
 
-      # uploadCrashlyticsSymbolFileRelease sends the NDK symbols Crashlytics
-      # names native frames with, for the Play Store build only. It runs in the
-      # build's tree, so the symbols come from the libraries just packaged; a
-      # failed upload warns, never fails the build. It takes the build's version
-      # code too, so gradle sees the same configuration and rebuilds nothing.
+      # Sends Crashlytics the symbols it names native frames with, for the Play
+      # Store build only. A failed upload warns, never fails the build. The build
+      # above made the symbols; leaving their task out keeps gradle from
+      # compiling the app's C++ again. It is left out only when they are there:
+      # with none, the upload passes having sent nothing.
       - name: Upload native symbols to Crashlytics
         if: env.IS_PLAYSTORE == 'true'
         continue-on-error: true
@@ -702,8 +700,12 @@ jobs:
           set -o pipefail
           cd android
           LOG="$RUNNER_TEMP/crashlytics-upload.log"
+          SKIP=()
+          if [ -n "$(ls -A app/build/crashlytics/release/nativeSymbols 2>/dev/null)" ]; then
+            SKIP=(-x generateCrashlyticsSymbolFileRelease)
+          fi
           for attempt in 1 2 3; do
-            if ./gradlew uploadCrashlyticsSymbolFileRelease --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE} 2>&1 | tee "$LOG"; then
+            if ./gradlew uploadCrashlyticsSymbolFileRelease "${SKIP[@]}" --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE} 2>&1 | tee "$LOG"; then
               echo "Native symbols uploaded on attempt ${attempt}"
               exit 0
             fi
