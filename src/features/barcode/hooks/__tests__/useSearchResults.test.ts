@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import { aHome } from '#/test-utils/builders/home';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
+import { counted } from '#/test-utils/countedEvents';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   aLookupAnswer,
@@ -78,6 +79,7 @@ const scan = (
         format,
         pantryId,
         pricesListId ? { id: pricesListId, withPrices: true } : undefined,
+        'pantry',
       ),
       sheetOpen: useBottomSheetState().scannerSheetVisible,
     }),
@@ -110,6 +112,7 @@ describe('a scanned code', () => {
       error: null,
       sheetOpen: false,
     });
+    expect(counted('barcode_scanned')).toEqual([]);
 
     await server.release();
 
@@ -119,6 +122,9 @@ describe('a scanned code', () => {
       error: null,
       sheetOpen: false,
     });
+    expect(counted('barcode_scanned')).toEqual([
+      { source: 'pantry', result: 'matched' },
+    ]);
   });
 
   it('starts with the new-item sheet closed, whatever the last scan left', async () => {
@@ -175,6 +181,9 @@ describe('a scanned code', () => {
       error: null,
       sheetOpen: true,
     });
+    expect(counted('barcode_scanned')).toEqual([
+      { source: 'pantry', result: 'unmatched' },
+    ]);
   });
 
   // Between the barcode's miss and the SKU's answer nothing is known yet.
@@ -368,6 +377,9 @@ describe('a failed lookup', () => {
       loading: false,
       item: null,
     });
+    expect(counted('barcode_scanned')).toEqual([
+      { source: 'pantry', result: 'failed' },
+    ]);
   });
 
   // The product may well exist, so a failure offers a retry, never the

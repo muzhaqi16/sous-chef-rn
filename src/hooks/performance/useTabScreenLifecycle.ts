@@ -1,9 +1,13 @@
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { useScreenTelemetry } from '#hooks/performance/useScreenTelemetry';
+import {
+  useScreenTelemetry,
+  type ReportedScreen,
+  type ScreenReadyProperties,
+} from '#hooks/performance/useScreenTelemetry';
 
 interface UseTabScreenLifecycleOptions {
-  screenName: string;
-  telemetryProperties: () => Record<string, unknown>;
+  screenName: ReportedScreen;
+  telemetryProperties: () => ScreenReadyProperties;
 }
 
 /** The lifecycle hooks every tab screen calls identically. */

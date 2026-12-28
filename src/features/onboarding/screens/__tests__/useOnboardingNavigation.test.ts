@@ -4,6 +4,7 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
+import { counted } from '#/test-utils/countedEvents';
 import { navigationRef } from '#services/NavigationService';
 import { useStore } from '#store';
 import {
@@ -70,7 +71,7 @@ describe('useOnboardingNavigation', () => {
       expect(screen.getByText('Household')).toBeVisible();
     });
 
-    it('reopens at the furthest question reached, the ones before it behind it', async () => {
+    it('reopens at the furthest question reached, the ones before it behind it, counted once', async () => {
       const { result } = onStep('OnboardingSetup');
       await act(async () => {
         result.current.navigateToNextStep('Household');
@@ -83,6 +84,7 @@ describe('useOnboardingNavigation', () => {
 
       expect(screen.getByText('Dietary')).toBeVisible();
       expect(held('Household')).not.toBeVisible();
+      expect(counted('onboarding_step_reached')).toEqual([{ step: 'Dietary' }]);
     });
 
     it('keeps the furthest question when the user goes back', async () => {
@@ -106,6 +108,9 @@ describe('useOnboardingNavigation', () => {
 
       expect(screen.getByText('OnboardingComplete')).toBeVisible();
       expect(held('Dietary')).toBeNull();
+      expect(counted('onboarding_step_reached')).toEqual([
+        { step: 'OnboardingComplete' },
+      ]);
     });
 
     it("finishes a sub-route's step as the step itself", () => {

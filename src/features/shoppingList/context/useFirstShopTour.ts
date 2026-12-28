@@ -4,7 +4,7 @@ import type { TargetRect } from '#components/organisms/SpotlightCoachMark/Spotli
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
-import { GUIDE_TOURS } from '#domain/guides';
+import { GUIDE_TOURS, type TourStepId } from '#domain/guides';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 
 /** What the list's tips point at. */
@@ -15,7 +15,10 @@ export type FirstShopTarget =
   | 'itemCard';
 
 /** The guide's step ids, for the screen to act on the step it shows. */
-export const FIRST_SHOP_STEP = {
+export const FIRST_SHOP_STEP: Record<
+  'add' | 'pick' | 'check' | 'putAway',
+  TourStepId
+> = {
   add: 'first_shop_add',
   pick: 'first_shop_pick',
   check: 'first_shop_check',

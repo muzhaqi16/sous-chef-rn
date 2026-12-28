@@ -32,7 +32,7 @@ describe('growth events', () => {
   it('labels a funnel step with where the install came from', () => {
     signedInAs('u1');
 
-    trackFunnelStep('signup_completed', 'email_password');
+    trackFunnelStep('signup_completed');
 
     expect(Telemetry.trackEvent).toHaveBeenCalledWith('signup_completed', {
       method: 'email_password',

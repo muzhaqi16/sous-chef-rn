@@ -412,7 +412,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name!~\"app_state_change|app_telemetry_initialized|screen_ready|tour_target_timeout|receipt_check_in_lines_failed|install_attributed\" [$__range]))",
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name!~\"app_state_change|app_telemetry_initialized|screen_ready|tour_target_timeout|receipt_check_in_lines_failed|install_attributed|recipe_suggestions_shown|receipt_review_reached\" [$__range]))",
           "refId": "A",
           "queryType": "instant",
           "legendFormat": "Actions"
@@ -578,7 +578,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name!~\"app_state_change|app_telemetry_initialized|screen_ready|tour_target_timeout|receipt_check_in_lines_failed|install_attributed\" [$__interval]))",
+          "expr": "sum (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name!~\"app_state_change|app_telemetry_initialized|screen_ready|tour_target_timeout|receipt_check_in_lines_failed|install_attributed|recipe_suggestions_shown|receipt_review_reached\" [$__interval]))",
           "refId": "B",
           "queryType": "range",
           "legendFormat": "Actions"
@@ -640,7 +640,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "topk(15, sum by (event_name) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name!~\"app_state_change|app_telemetry_initialized|screen_ready|tour_target_timeout|receipt_check_in_lines_failed|install_attributed\" [$__range])))",
+          "expr": "topk(15, sum by (event_name) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name!~\"app_state_change|app_telemetry_initialized|screen_ready|tour_target_timeout|receipt_check_in_lines_failed|install_attributed|recipe_suggestions_shown|receipt_review_reached\" [$__range])))",
           "refId": "A",
           "queryType": "instant",
           "legendFormat": "{{event_name}}"
@@ -689,7 +689,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "topk(15, count by (event_name) (sum by (device_id, event_name) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name!~\"app_state_change|app_telemetry_initialized|screen_ready|tour_target_timeout|receipt_check_in_lines_failed|install_attributed\" | device_id != \"\" [$__range]))))",
+          "expr": "topk(15, count by (event_name) (sum by (device_id, event_name) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name!~\"app_state_change|app_telemetry_initialized|screen_ready|tour_target_timeout|receipt_check_in_lines_failed|install_attributed|recipe_suggestions_shown|receipt_review_reached\" | device_id != \"\" [$__range]))))",
           "refId": "A",
           "queryType": "instant",
           "legendFormat": "{{event_name}}"
@@ -1083,6 +1083,513 @@
         "x": 0,
         "y": 53
       },
+      "id": 27,
+      "panels": [],
+      "title": "From List to Pantry to Meal",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "Scans started, receipts that reached the review, and what became of them, in the selected range. Added: counted once a receipt, as its first lines go into the pantry. Left: the review closed with nothing added.",
+      "id": 28,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlYlRd"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"receipt_scan_started\" [$__range])) or vector(0)",
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "Scan started"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"receipt_review_reached\" [$__range])) or vector(0)",
+          "refId": "B",
+          "queryType": "instant",
+          "legendFormat": "Review reached"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"receipt_checked_in\" [$__range])) or vector(0)",
+          "refId": "C",
+          "queryType": "instant",
+          "legendFormat": "Added to the pantry"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"receipt_review_left\" [$__range])) or vector(0)",
+          "refId": "D",
+          "queryType": "instant",
+          "legendFormat": "Left at the review"
+        }
+      ],
+      "title": "Receipts",
+      "type": "bargauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 54
+      }
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "Scanner visits and what each scanned code gave in the selected range. No answer: the lookup failed or the phone was offline.",
+      "id": 29,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlYlRd"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"barcode_scan_opened\" [$__range])) or vector(0)",
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "Scanner opened"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"barcode_scanned\" | result=\"matched\" [$__range])) or vector(0)",
+          "refId": "B",
+          "queryType": "instant",
+          "legendFormat": "Product found"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"barcode_scanned\" | result=\"unmatched\" [$__range])) or vector(0)",
+          "refId": "C",
+          "queryType": "instant",
+          "legendFormat": "No product"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"barcode_scanned\" | result=\"failed\" [$__range])) or vector(0)",
+          "refId": "D",
+          "queryType": "instant",
+          "legendFormat": "No answer"
+        }
+      ],
+      "title": "Barcodes",
+      "type": "bargauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 54
+      }
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "Items ticked in store mode, shops finished (Done with something in the cart, or the list marked complete) and moves into the pantry in the selected range.",
+      "id": 30,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlYlRd"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"store_mode_item_ticked\" [$__range])) or vector(0)",
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "Ticked in store mode"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"shop_finished\" [$__range])) or vector(0)",
+          "refId": "B",
+          "queryType": "instant",
+          "legendFormat": "Shops finished"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"shopping_item_moved_to_pantry\" [$__range])) or vector(0)",
+          "refId": "C",
+          "queryType": "instant",
+          "legendFormat": "Items moved one by one"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"batch_move_purchased_to_pantry\" [$__range])) or vector(0)",
+          "refId": "D",
+          "queryType": "instant",
+          "legendFormat": "Move All"
+        }
+      ],
+      "title": "Shopping to Pantry",
+      "type": "bargauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 54
+      }
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "Visits to a screen with suggestions on it, suggestions opened, and those cooked within two weeks of opening, by screen and by whether the recipe filters were on, in the selected range.",
+      "id": 31,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlYlRd"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (shown_on) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_suggestions_shown\" | label_format shown_on=`{{ .surface }}{{ if eq .filtered \"true\" }}, filtered{{ end }}` [$__range]))",
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "Shown \u00b7 {{shown_on}}"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (shown_on) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_suggestion_opened\" | label_format shown_on=`{{ .surface }}{{ if eq .filtered \"true\" }}, filtered{{ end }}` [$__range]))",
+          "refId": "B",
+          "queryType": "instant",
+          "legendFormat": "Opened \u00b7 {{shown_on}}"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (shown_on) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_suggestion_cooked\" | label_format shown_on=`{{ .surface }}{{ if eq .filtered \"true\" }}, filtered{{ end }}` [$__range]))",
+          "refId": "C",
+          "queryType": "instant",
+          "legendFormat": "Cooked \u00b7 {{shown_on}}"
+        }
+      ],
+      "title": "Recipe Suggestions",
+      "type": "bargauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 62
+      }
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "Meals cooked by the screen they were ticked on, and what the pantry gave, in the selected range. Took nothing: recorded without changing the pantry, or no ingredient could be taken. Not stated: the cook was queued, or its answer does not say what it took.",
+      "id": 32,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlYlRd"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | started_from=\"today\" [$__range])) or vector(0)",
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "From Today"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | started_from=\"plan\" [$__range])) or vector(0)",
+          "refId": "B",
+          "queryType": "instant",
+          "legendFormat": "From the plan"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | failed_count=\"0\" | consumed_count!=\"0\" [$__range])) or vector(0)",
+          "refId": "C",
+          "queryType": "instant",
+          "legendFormat": "Took all it asked for"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | failed_count!=\"\" | failed_count!=\"0\" | consumed_count!=\"0\" [$__range])) or vector(0)",
+          "refId": "D",
+          "queryType": "instant",
+          "legendFormat": "Skipped some ingredients"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | consumed_count=\"0\" [$__range])) or vector(0)",
+          "refId": "E",
+          "queryType": "instant",
+          "legendFormat": "Took nothing"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"recipe_consumption_confirmed\" | failed_count=\"\" [$__range])) or vector(0)",
+          "refId": "F",
+          "queryType": "instant",
+          "legendFormat": "Not stated"
+        }
+      ],
+      "title": "Cooks",
+      "type": "bargauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 62
+      }
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "New accounts that reached each step in the selected range, each step counted once an account on a device.",
+      "id": 33,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlYlRd"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"onboarding_step_reached\" | step=\"Household\" [$__range])) or vector(0)",
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "Household"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"onboarding_step_reached\" | step=\"Dietary\" [$__range])) or vector(0)",
+          "refId": "B",
+          "queryType": "instant",
+          "legendFormat": "Dietary"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"onboarding_step_reached\" | step=\"Receipt\" [$__range])) or vector(0)",
+          "refId": "C",
+          "queryType": "instant",
+          "legendFormat": "Receipt"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"onboarding_step_reached\" | step=\"OnboardingComplete\" [$__range])) or vector(0)",
+          "refId": "D",
+          "queryType": "instant",
+          "legendFormat": "Summary"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"onboarding_completed\" [$__range])) or vector(0)",
+          "refId": "E",
+          "queryType": "instant",
+          "legendFormat": "Finished"
+        }
+      ],
+      "title": "Onboarding Steps",
+      "type": "bargauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 62
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 70
+      },
       "id": 17,
       "panels": [],
       "title": "Growth",
@@ -1135,7 +1642,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 54
+        "y": 71
       }
     },
     {
@@ -1185,7 +1692,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 54
+        "y": 71
       }
     },
     {
@@ -1235,7 +1742,7 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 54
+        "y": 71
       }
     },
     {
@@ -1285,7 +1792,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 54
+        "y": 71
       }
     },
     {
@@ -1334,7 +1841,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 58
+        "y": 75
       }
     },
     {
@@ -1383,7 +1890,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 58
+        "y": 75
       }
     },
     {
@@ -1442,7 +1949,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 58
+        "y": 75
       }
     },
     {
@@ -1501,7 +2008,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 66
+        "y": 83
       }
     }
   ],

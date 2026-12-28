@@ -17,6 +17,7 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry } from '#/test-utils/builders/pantry';
 import { aReceipt, checkInAnswer } from '#/test-utils/builders/receipt';
+import { counted } from '#/test-utils/countedEvents';
 import {
   EdgeServer,
   renderOnDevice,
@@ -500,6 +501,7 @@ describe('ReceiptReviewScreen Add', () => {
     expect(closed()).toBe(false);
     view.unmount();
     expect(closed()).toBe(true);
+    expect(counted('receipt_review_left')).toEqual([]);
   });
 
   it('stays on the review while a line still lacks something', async () => {
@@ -703,11 +705,16 @@ describe('ReceiptReviewScreen Add', () => {
     expect(screen.queryByTestId(receiptsTestIDs.reviewFinish)).toBeNull();
   });
 
-  it('offers no finish before anything went in', async () => {
-    await openReview(receipt([item('GV EYES', 4.48)]));
+  it('offers no finish before anything went in, and counts as left if closed then', async () => {
+    const view = await openReview(receipt([item('GV EYES', 4.48)]));
 
     expect(screen.queryByTestId(receiptsTestIDs.reviewFinish)).toBeNull();
     expect(screen.getByText('Choose the items to add')).toBeTruthy();
+    expect(counted('receipt_review_left')).toEqual([]);
+    view.unmount();
+    expect(counted('receipt_review_reached')).toEqual([{ lines: 1 }]);
+    expect(counted('receipt_review_left')).toEqual([{ lines: 1 }]);
+    expect(counted('receipt_checked_in')).toEqual([]);
   });
 
   it('never says a line went to the pantry when none did', async () => {

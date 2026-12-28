@@ -1,4 +1,5 @@
 import { act, waitFor } from '@testing-library/react-native';
+import { counted } from '#/test-utils/countedEvents';
 import { translateIn } from '#i18n';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
@@ -31,11 +32,14 @@ import {
 } from '#features/recipes/graphql/recipe.generated';
 import {
   ErrorCode,
+  ExternalSource,
   IngredientChoiceScope,
   RecipeIngredientStockState,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import { recordOpenedCatalogRecipe } from '#features/recipes/store/openedCatalogRecipes';
+import { recordOpenedSuggestion } from '#features/recipes/store/openedSuggestions';
 import { toastService } from '#services/toastService';
 import { todayKey } from '#utils/dateUtils';
 import { isRecord } from '#utils/isRecord';
@@ -289,10 +293,19 @@ const settledLines = (cooking: Cooking) =>
 const cookingOn = async (
   server: EdgeServer,
   seed: readonly Seed[],
-  { servings = 4, ...context }: CookContext & { servings?: number } = {},
+  {
+    servings = 4,
+    ...context
+  }: Omit<CookContext, 'startedFrom'> & { servings?: number } = {},
 ) => {
   const { result } = renderHookOnDevice(
-    () => useRecipeCookingActions({ recipeId: RECIPE, servings, ...context }),
+    () =>
+      useRecipeCookingActions({
+        recipeId: RECIPE,
+        servings,
+        startedFrom: 'today',
+        ...context,
+      }),
     { seed: [UNITS, HOME, ...seed], link: server.link },
   );
   await settledLines(result);
@@ -370,6 +383,16 @@ describe('a cook whose ingredients cannot be shown', () => {
       'Recipe marked as cooked. Deducted from 1 pantry item.',
     );
     expect(heard).toEqual(['recipe.cooked']);
+    expect(counted('recipe_consumption_confirmed')).toEqual([
+      {
+        recipe_id: RECIPE,
+        pantry_id: 'pantry-1',
+        started_from: 'today',
+        state: 'recorded',
+        consumed_count: 1,
+        failed_count: 0,
+      },
+    ]);
   });
 
   // Omitted, the server deducts from the default pantry of the default home.
@@ -678,6 +701,12 @@ describe('a cook of the lines shown', () => {
     const server = taking(matching(...TWO_MATCHES));
     const cooking = await cookingOn(server, TWO_LINES);
     const { heard, stop } = listen();
+    const hit = { provider: ExternalSource.Spoonacular, externalId: '101' };
+    await recordOpenedSuggestion(
+      { catalog: hit },
+      { surface: 'recipes', filtered: true },
+    );
+    recordOpenedCatalogRecipe(hit, RECIPE);
 
     const outcome = await cook(cooking, { servings: 2, notes: 'Halved it' });
     stop();
@@ -707,6 +736,15 @@ describe('a cook of the lines shown', () => {
     expect(success).toHaveBeenCalledWith('Deducted 2 ingredients from pantry');
     expect(heard).toEqual(['recipe.cooked']);
     expect(outcome).toBe('done');
+    expect(counted('recipe_consumption_confirmed')).toMatchObject([
+      { state: 'recorded', consumed_count: 2, failed_count: 0 },
+    ]);
+    // The suggestion it was opened from is credited with this cook alone.
+    await cook(cooking);
+    expect(counted('recipe_consumption_confirmed')).toHaveLength(2);
+    expect(counted('recipe_suggestion_cooked')).toEqual([
+      { surface: 'recipes', filtered: true },
+    ]);
   });
 
   it('is recorded alone, for the servings and note entered, when the pantry is to stay as it was', async () => {
@@ -1112,6 +1150,10 @@ describe('a cook of the lines shown', () => {
       'Cooked. Your pantry updates when it syncs.',
     );
     expect(success).not.toHaveBeenCalled();
+    // Nothing has said what it took.
+    expect(counted('recipe_consumption_confirmed')).toEqual([
+      expect.not.objectContaining({ consumed_count: expect.anything() }),
+    ]);
   });
 
   // The app's copy for the code a refusal carries, never its `message`.
@@ -1143,6 +1185,7 @@ describe('a cook of the lines shown', () => {
 
       expect(error.mock.calls).toEqual([[said]]);
       expect(success).not.toHaveBeenCalled();
+      expect(counted('recipe_consumption_confirmed')).toEqual([]);
       expect(proposed(cooking)).toEqual([
         ['Stack pi-1', 1, 'unit-cup'],
         ['Stack pi-2', 3, 'unit-g'],
@@ -1412,7 +1455,11 @@ describe('without an account', () => {
     const server = new EdgeServer();
     const { result } = renderHookOnDevice(
       () => ({
-        cooking: useRecipeCookingActions({ recipeId: RECIPE, servings: 2 }),
+        cooking: useRecipeCookingActions({
+          recipeId: RECIPE,
+          servings: 2,
+          startedFrom: 'plan',
+        }),
         stacks: usePantryItemsIn('pantry-1') ?? [],
       }),
       {
@@ -1636,6 +1683,9 @@ describe('without an account', () => {
     expect(held()).toEqual([['Rice', 1]]);
     expect(success).toHaveBeenCalledWith(t('recipes.markedCookedNotDeducted'));
     expect(info).not.toHaveBeenCalled();
+    expect(counted('recipe_consumption_confirmed')).toMatchObject([
+      { started_from: 'plan', state: 'recorded', consumed_count: 0 },
+    ]);
     expect(cooksSent(server)).toEqual([]);
   });
 });

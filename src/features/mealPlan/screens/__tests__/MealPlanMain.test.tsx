@@ -40,6 +40,7 @@ import { toastService } from '#services/toastService';
 import { fromDateKey, toDateKey } from '#domain/dateKey';
 import { weekOf } from '#domain/week';
 import { clockAt } from '#/test-utils/clockAt';
+import { counted } from '#/test-utils/countedEvents';
 import { isRecord } from '#utils/isRecord';
 import { MealType, MembershipRole } from '#graphql/generated/schemaTypes';
 import {
@@ -1123,13 +1124,25 @@ describe('a meal', () => {
   });
 
   it('is marked cooked as the cook sheet says, deducting from the pantry', async () => {
-    const server = await openPlans();
+    const server = await openPlans(
+      new EdgeServer().answers(UpdateMealPlanItemDocument, {
+        updateMealPlanItem: {
+          __typename: 'UpdateMealPlanItemPayload',
+          mealPlanItem: {
+            id: 'mpi-1',
+            mealPlanId: 'plan-1',
+            isCompleted: true,
+          },
+          mealPlan: null,
+        },
+      }),
+    );
     await userEvent
       .setup()
       .press(screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')));
 
     await userEvent.setup().press(cookConfirm()!);
-    await server.requested(UpdateMealPlanItemDocument);
+    await server.answered(UpdateMealPlanItemDocument);
 
     expect(inputsSent(server, UpdateMealPlanItemDocument)).toEqual([
       expect.objectContaining({
@@ -1137,6 +1150,13 @@ describe('a meal', () => {
         isCompleted: true,
         shouldDeductFromPantry: true,
         servings: 3,
+      }),
+    ]);
+    expect(counted('recipe_consumption_confirmed')).toEqual([
+      expect.objectContaining({
+        recipe_id: 'recipe-1',
+        started_from: 'plan',
+        state: 'recorded',
       }),
     ]);
   });

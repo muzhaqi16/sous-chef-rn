@@ -48,6 +48,7 @@ const MEAL = {
   recipeId: 'recipe-1',
   recipeName: 'Curry',
   defaultServings: 4,
+  startedFrom: 'today' as const,
 };
 
 /** The day's meal, whose sheet closes once it is cooked, over the pantry. */

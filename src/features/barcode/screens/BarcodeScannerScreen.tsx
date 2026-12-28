@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useEffectEvent } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
@@ -18,6 +18,7 @@ import { ThemedBarcodeMask } from '../components/ThemedBarcodeMask';
 import { Button } from '#components/molecules/Button';
 import { IconButton } from '#components/atoms/IconButton';
 import { HapticService } from '#services/haptic/HapticService';
+import { Telemetry } from '#services/telemetry';
 
 import type { BarcodeSource } from '#features/barcode/types';
 import { Text } from '#components/atoms/Text';
@@ -37,6 +38,10 @@ export const BarcodeScannerScreen: React.FC<
   const { t } = useTranslation('barcode');
   const { toSearchResults, goBack, navigation } = useAppNavigation();
   const { source, pantryId, shoppingListId } = route.params ?? {};
+  const countOpened = useEffectEvent(() => {
+    Telemetry.trackEvent('barcode_scan_opened', { source });
+  });
+  useEffect(() => countOpened(), []);
   const devices = useCameraDevices();
   const device = devices.find(d => d.position === 'back');
 

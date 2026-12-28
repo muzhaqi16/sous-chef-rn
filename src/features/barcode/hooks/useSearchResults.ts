@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import {
   skipToken,
   useFragment,
@@ -16,6 +16,7 @@ import {
 import { UpcFormat } from '#graphql/generated/schemaTypes';
 import { useBottomSheetState } from '#features/barcode/store/barcodeScannerStore';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
+import type { BarcodeSource } from '#features/barcode/types';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
@@ -23,6 +24,7 @@ import { useImageUpload } from '#hooks/data/useImageUpload';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { mapFormToCreateItemInput } from '#features/barcode/graphql/createItemInput';
 import { errorService } from '#services/errorService';
+import { Telemetry } from '#services/telemetry';
 import { alertService } from '#services/alertService';
 import type {
   AddItemFieldRefusal,
@@ -173,13 +175,15 @@ interface LabelledError {
 /**
  * `pantryId` is where an add from the result lands, so the lookup can report the
  * unit that pantry would count the item in. `list` is the one the scan is for,
- * `withPrices` where store mode shops it with prices shown.
+ * `withPrices` where store mode shops it with prices shown. `source` is where
+ * the scan started, for its count.
  */
 export const useSearchResults = (
   barcode: string,
   format?: string,
   pantryId?: string,
   list?: { id: string; withPrices: boolean },
+  source?: BarcodeSource,
 ) => {
   const { t } = useTranslation('barcode');
   const upcFormat = mapVisionCameraFormatToUpcFormat(format);
@@ -279,7 +283,23 @@ export const useSearchResults = (
   // Before the SKU lookup answers, it is running or about to.
   const loading = upcLoading || (!skuSkipped && !skuAnswer && !skuError);
   // A failed lookup may bring the last "none" with it, which is no answer now.
-  const missed = !!skuAnswer && !skuError && !skuItem && !createdId;
+  const unmatched = !!skuAnswer && !skuError && !skuItem;
+  const missed = unmatched && !createdId;
+
+  // Null while a lookup runs, so a retry's answer counts as its own.
+  const result = found
+    ? 'matched'
+    : unmatched
+    ? 'unmatched'
+    : lookupError
+    ? 'failed'
+    : null;
+  const countScan = useEffectEvent((answer: NonNullable<typeof result>) => {
+    Telemetry.trackEvent('barcode_scanned', { source, result: answer });
+  });
+  useEffect(() => {
+    if (result) countScan(result);
+  }, [barcode, result]);
 
   // Offline, `offlineReadLink` answers the uncached lookup itself. Read when the
   // error lands, so reconnecting doesn't relabel that answer.

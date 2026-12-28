@@ -120,8 +120,18 @@ describe('HttpTransport', () => {
   describe('sendLogs()', () => {
     it('sends logs via OTLP /v1/logs endpoint', async () => {
       const transport = new HttpTransport(makeConfig());
+      const now = Date.parse('2024-01-01T00:20:00Z');
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
 
-      await transport.sendLogs(makeLogs());
+      await transport.sendLogs([
+        ...makeLogs(),
+        {
+          level: 'info',
+          message: 'made offline',
+          timestamp: '2023-12-31T22:00:00Z',
+        },
+      ]);
+      clock.mockRestore();
 
       expect(mockFetch).toHaveBeenCalledWith(
         'http://otlp.test/otlp/v1/logs',
@@ -144,7 +154,7 @@ describe('HttpTransport', () => {
       );
 
       const logRecords = body.resourceLogs[0].scopeLogs[0].logRecords;
-      expect(logRecords).toHaveLength(1);
+      expect(logRecords).toHaveLength(2);
       expect(logRecords[0].severityText).toBe('INFO');
       expect(logRecords[0].severityNumber).toBe(9);
 
@@ -155,6 +165,13 @@ describe('HttpTransport', () => {
       // timeUnixNano derived from the record's own timestamp (2024-01-01T00:00:00Z),
       // not the flush time, so Loki preserves per-event ordering.
       expect(logRecords[0].timeUnixNano).toBe('1704067200000000000');
+      expect(parsed).not.toHaveProperty('recorded_at');
+      // Older than Loki takes: stamped as sent, with its own time in the body.
+      expect(logRecords[1].timeUnixNano).toBe(`${now}000000`);
+      expect(JSON.parse(logRecords[1].body.stringValue)).toMatchObject({
+        message: 'made offline',
+        recorded_at: '2023-12-31T22:00:00Z',
+      });
 
       // No exception on the entry → no exception.* attributes on the record.
       const attributeKeys = logRecords[0].attributes.map(

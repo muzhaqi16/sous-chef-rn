@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react-native';
 import { useTutorialSequence, type TutorialStep } from '../useTutorialSequence';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
+import type { TourId } from '#domain/guides';
 
 import { useStore } from '#store';
 import { anAccount } from '#/test-utils/builders/account';
@@ -42,14 +43,20 @@ const tipsSwitchedOff = () =>
 
 const rect: TargetRect = { x: 0, y: 0, width: 10, height: 10 };
 const steps: TutorialStep[] = [
-  { featureId: 'step_a', title: 'A', subtitle: 'a', rectKey: 'a' },
-  { featureId: 'step_b', title: 'B', subtitle: 'b', rectKey: 'b' },
+  { featureId: 'pantry_tutorial_add', title: 'A', subtitle: 'a', rectKey: 'a' },
+  {
+    featureId: 'pantry_tutorial_home',
+    title: 'B',
+    subtitle: 'b',
+    rectKey: 'b',
+  },
 ];
 const targetRects: Record<string, TargetRect | null> = { a: rect, b: rect };
 
 const renderSequence = () =>
   renderHookOnDevice(() =>
     useTutorialSequence({
+      tourId: 'first_shop',
       steps,
       targetRects,
       canStart: true,
@@ -78,7 +85,7 @@ const nextSession = () => {
  */
 const renderTour = (
   options: {
-    tourId?: string;
+    tourId?: TourId;
     startedByUser?: boolean;
     sequence?: TutorialStep[];
     sheetOpen?: boolean;
@@ -93,7 +100,7 @@ const renderTour = (
         canStart: true,
         isPaused: false,
         startDelay: 0,
-        tourId: options.tourId ?? 'tour-1',
+        tourId: options.tourId ?? 'first_shop',
         startedByUser: options.startedByUser,
       });
     },
@@ -111,14 +118,14 @@ describe('useTutorialSequence — per-step completion', () => {
       result.current.advance(); // step A → step B remains
     });
 
-    expect(hasFeatureHintBeenShown('step_a')).toBe(true);
+    expect(hasFeatureHintBeenShown('pantry_tutorial_add')).toBe(true);
     expect(useStore.getState().isTutorialsEnabled).toBe(true);
 
     act(() => {
       result.current.advance(); // step B is the last step
     });
 
-    expect(hasFeatureHintBeenShown('step_b')).toBe(true);
+    expect(hasFeatureHintBeenShown('pantry_tutorial_home')).toBe(true);
     // Finishing this sequence must not touch the global tutorials-enabled
     // flag — that flag is only set by the user via Settings.
     expect(useStore.getState().isTutorialsEnabled).toBe(true);
@@ -145,8 +152,8 @@ describe('useTutorialSequence — per-step completion', () => {
       result.current.skipAll();
     });
 
-    expect(hasFeatureHintBeenShown('step_a')).toBe(true);
-    expect(hasFeatureHintBeenShown('step_b')).toBe(true);
+    expect(hasFeatureHintBeenShown('pantry_tutorial_add')).toBe(true);
+    expect(hasFeatureHintBeenShown('pantry_tutorial_home')).toBe(true);
     expect(useStore.getState().isTutorialsEnabled).toBe(true);
   });
 });
@@ -163,6 +170,7 @@ describe('useTutorialSequence — order and missing targets', () => {
     const rendered = renderHookOnDevice(
       ({ rects }: Props) => {
         const result = useTutorialSequence({
+          tourId: 'first_shop',
           steps: sequence,
           targetRects: rects,
           canStart: true,
@@ -204,7 +212,7 @@ describe('useTutorialSequence — order and missing targets', () => {
       totalSteps: 2,
     });
     // Passed over, not seen: a later visit tries it again.
-    expect(hasFeatureHintBeenShown('step_a')).toBe(false);
+    expect(hasFeatureHintBeenShown('pantry_tutorial_add')).toBe(false);
   });
 
   it('neither shows nor counts a step that does not apply', () => {
@@ -225,6 +233,7 @@ describe('useTutorialSequence — not now', () => {
   it('hides the step without marking it, so a later session shows it again', () => {
     const { result } = renderHookOnDevice(() =>
       useTutorialSequence({
+        tourId: 'first_shop',
         steps,
         targetRects,
         canStart: true,
@@ -239,7 +248,7 @@ describe('useTutorialSequence — not now', () => {
     });
 
     expect(result.current.currentStep).toBeNull();
-    expect(hasFeatureHintBeenShown('step_a')).toBe(false);
+    expect(hasFeatureHintBeenShown('pantry_tutorial_add')).toBe(false);
   });
 });
 
@@ -262,7 +271,7 @@ describe('useTutorialSequence — a tour continues on the action', () => {
     act(() => emitTutorialEvent('list.itemAdded'));
 
     expect(result.current.currentStep?.title).toBe('B');
-    expect(hasFeatureHintBeenShown('step_a')).toBe(true);
+    expect(hasFeatureHintBeenShown('pantry_tutorial_add')).toBe(true);
   });
 
   it('ignores other actions', () => {
@@ -285,7 +294,7 @@ describe('useTutorialSequence — done only when it finishes', () => {
     const again = renderTour();
 
     expect(again.result.current.currentStep?.title).toBe('B');
-    expect(hasFeatureHintBeenShown('step_b')).toBe(false);
+    expect(hasFeatureHintBeenShown('pantry_tutorial_home')).toBe(false);
   });
 });
 
@@ -303,7 +312,7 @@ describe('useTutorialSequence — Not now pauses; ending stops for good', () => 
   });
 
   it('Not now still lets the user start it from Getting started', () => {
-    act(() => tutorialSession.pause('tour-1'));
+    act(() => tutorialSession.pause('first_shop'));
 
     const started = renderTour({ startedByUser: true });
 
@@ -323,38 +332,40 @@ describe('useTutorialSequence — Not now pauses; ending stops for good', () => 
 describe('useTutorialSequence — a guide started from Getting started', () => {
   it('A guide started with tips off: it runs', () => {
     tipsSwitchedOff();
-    act(() => tutorialSession.startGuide('tour-1'));
+    act(() => tutorialSession.startGuide('first_shop'));
 
     expect(renderTour().result.current.currentStep?.title).toBe('A');
   });
 
   it('Leaving mid-guide: Not now puts it away, and starting it again resumes at the step reached', () => {
-    act(() => tutorialSession.startGuide('tour-1'));
+    act(() => tutorialSession.startGuide('first_shop'));
     const { result } = renderTour();
     act(() => result.current.advanceInPlace());
     act(() => result.current.pause());
     expect(result.current.currentStep).toBeNull();
 
-    act(() => tutorialSession.startGuide('tour-1'));
+    act(() => tutorialSession.startGuide('first_shop'));
 
     expect(result.current.currentStep?.title).toBe('B');
   });
 
   it('ends with its last step', () => {
-    act(() => tutorialSession.startGuide('tour-1'));
+    act(() => tutorialSession.startGuide('first_shop'));
     const { result } = renderTour();
 
     act(() => result.current.skipAll());
 
-    expect([...sessionNow().startedGuides].includes('tour-1')).toBe(false);
+    expect([...sessionNow().startedGuides].includes('first_shop')).toBe(false);
   });
 });
 
 describe('useTutorialSequence — measurement', () => {
-  const events = () =>
-    jest
-      .mocked(Telemetry.trackEvent)
-      .mock.calls.map(([name, props]) => [name, props?.via ?? props?.reason]);
+  const events = () => {
+    const calls: [string, Record<string, unknown>?][] = jest.mocked(
+      Telemetry.trackEvent,
+    ).mock.calls;
+    return calls.map(([name, props]) => [name, props?.via ?? props?.reason]);
+  };
 
   beforeEach(() => jest.mocked(Telemetry.trackEvent).mockClear());
 
@@ -390,7 +401,7 @@ describe('useTutorialSequence — measurement', () => {
 describe('useTutorialSequence — a step inside a sheet', () => {
   const inSheet: TutorialStep[] = [
     {
-      featureId: 'step_pick',
+      featureId: 'first_shop_pick',
       title: 'Tap +',
       subtitle: 'or add manually',
       rectKey: 'none',
@@ -413,19 +424,24 @@ describe('useTutorialSequence — a step inside a sheet', () => {
     act(() => emitTutorialEvent('list.itemAdded'));
 
     expect(result.current.inlineStep).toBeNull();
-    expect(hasFeatureHintBeenShown('step_pick')).toBe(true);
+    expect(hasFeatureHintBeenShown('first_shop_pick')).toBe(true);
   });
 });
 
 describe('useTutorialSequence — unprompted tips are rationed', () => {
   it('shows one unasked tour a session; a second waits for the next', () => {
-    const shown = renderTour({ tourId: 'pantry' });
+    const shown = renderTour({ tourId: 'stock_pantry' });
     expect(shown.result.current.currentStep?.title).toBe('A');
 
     const other = renderTour({
-      tourId: 'recipes',
+      tourId: 'cook_from_pantry',
       sequence: [
-        { featureId: 'step_c', title: 'C', subtitle: 'c', rectKey: 'a' },
+        {
+          featureId: 'recipe_tutorial_saved',
+          title: 'C',
+          subtitle: 'c',
+          rectKey: 'a',
+        },
       ],
     });
     expect(other.result.current.currentStep).toBeNull();
@@ -437,24 +453,29 @@ describe('useTutorialSequence — unprompted tips are rationed', () => {
 
   it('gives each account on the phone its own; signing back in keeps the one used', () => {
     const recipes: TutorialStep[] = [
-      { featureId: 'step_c', title: 'C', subtitle: 'c', rectKey: 'a' },
+      {
+        featureId: 'recipe_tutorial_saved',
+        title: 'C',
+        subtitle: 'c',
+        rectKey: 'a',
+      },
     ];
     expect(
-      renderTour({ tourId: 'pantry' }).result.current.currentStep?.title,
+      renderTour({ tourId: 'stock_pantry' }).result.current.currentStep?.title,
     ).toBe('A');
 
     act(() => {
       seedDevice(signedIn('user-2'));
     });
     expect(
-      renderTour({ tourId: 'recipes', sequence: recipes }).result.current
-        .currentStep?.title,
+      renderTour({ tourId: 'cook_from_pantry', sequence: recipes }).result
+        .current.currentStep?.title,
     ).toBe('C');
 
     signBackIn('user-1');
     expect(
-      renderTour({ tourId: 'recipes', sequence: recipes }).result.current
-        .currentStep,
+      renderTour({ tourId: 'cook_from_pantry', sequence: recipes }).result
+        .current.currentStep,
     ).toBeNull();
   });
 
@@ -479,7 +500,9 @@ describe('useTutorialSequence — unprompted tips are rationed', () => {
 describe('useTutorialSequence — tours met on another phone', () => {
   it('a tour finished there shows none of its steps here', () => {
     act(() => {
-      seedDevice(signedIn('user-1', ['step_a', 'step_b']));
+      seedDevice(
+        signedIn('user-1', ['pantry_tutorial_add', 'pantry_tutorial_home']),
+      );
     });
 
     expect(renderTour().result.current.currentStep).toBeNull();
@@ -487,7 +510,7 @@ describe('useTutorialSequence — tours met on another phone', () => {
 
   it('a tour left there mid-way picks up here at the step reached', () => {
     act(() => {
-      seedDevice(signedIn('user-1', ['step_a']));
+      seedDevice(signedIn('user-1', ['pantry_tutorial_add']));
     });
 
     expect(renderTour().result.current.currentStep?.title).toBe('B');
@@ -504,7 +527,7 @@ describe('useTutorialSequence — Replay tips', () => {
         canStart: true,
         isPaused: false,
         startDelay: 0,
-        tourId: 'tour-1',
+        tourId: 'first_shop',
       }),
       replayTips: useReplayTips(),
     }));
@@ -528,7 +551,9 @@ describe('useTutorialSequence — Replay tips', () => {
 
   it('a tour seen to the end shows again', () => {
     act(() => {
-      seedDevice(signedIn('user-1', ['step_a', 'step_b']));
+      seedDevice(
+        signedIn('user-1', ['pantry_tutorial_add', 'pantry_tutorial_home']),
+      );
     });
     const { result } = renderWithReplay();
     expect(result.current.tour.currentStep).toBeNull();
@@ -570,7 +595,7 @@ describe('useTutorialSequence — a tour never stalls', () => {
 
     expect(Telemetry.trackEvent).toHaveBeenCalledWith(
       'tour_target_timeout',
-      expect.objectContaining({ feature_id: 'step_a' }),
+      expect.objectContaining({ feature_id: 'pantry_tutorial_add' }),
     );
   });
 });

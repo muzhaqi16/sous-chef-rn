@@ -314,6 +314,7 @@ function PantryMainContent({
   }, [datedItemName, noteActivationStep]);
 
   const tutorial = useTutorialSequence({
+    tourId: 'pantry_tutorial_settings',
     steps: buildPantryTutorialSteps(t, screen.pantries.length),
     targetRects: {
       settingsIcon: settingsIconRect,

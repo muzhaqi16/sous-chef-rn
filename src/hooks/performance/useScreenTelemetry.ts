@@ -1,5 +1,12 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { Telemetry } from '#services/telemetry';
+import type { EventProperties } from '#services/telemetry/productEvents';
+
+type ScreenReady = EventProperties<'screen_ready'>;
+
+/** What a screen says of itself once it is ready. */
+export type ScreenReadyProperties = Omit<ScreenReady, 'screen_name'>;
+export type ReportedScreen = ScreenReady['screen_name'];
 
 /**
  * Records what a screen showed once it is ready: one `screen_ready` event per
@@ -8,8 +15,8 @@ import { Telemetry } from '#services/telemetry';
  * lazily at fire time, so it can read refs.
  */
 export function useScreenTelemetry(
-  screenName: string,
-  getProperties: () => Record<string, unknown>,
+  screenName: ReportedScreen,
+  getProperties: () => ScreenReadyProperties,
   isReady: boolean = true,
 ) {
   const firedRef = useRef(false);

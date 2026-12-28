@@ -65,7 +65,7 @@ export function useBatchMoveToPantry({
     const today = todayKey();
     const now = new Date().toISOString();
 
-    let queued = false;
+    let queuedCount = 0;
     let refused = false;
     let movedCount = 0;
     let alreadyThereCount = 0;
@@ -92,7 +92,7 @@ export function useBatchMoveToPantry({
         break;
       }
       if (awaitsServer(settled)) {
-        queued = true;
+        queuedCount += chunk.length;
         continue;
       }
       // With no server to say what it did, the phone's own rows do.
@@ -121,16 +121,37 @@ export function useBatchMoveToPantry({
       }
     }
 
+    const answered = movedCount + alreadyThereCount + failedCount;
+    if (refused && queuedCount + answered === 0) return;
+
+    Telemetry.trackEvent('batch_move_purchased_to_pantry', {
+      shopping_list_id: currentListId,
+      state: queuedCount > 0 ? 'queued' : 'recorded',
+      // A queued line shows in the pantry already, so it counts as moved.
+      moved_count: movedCount + queuedCount,
+      already_in_pantry_count: alreadyThereCount,
+      failed_count: failedCount,
+      // A count alone cannot tell a validation refusal from a database fault.
+      // Distinct codes keep this bounded; the capped ids are how support finds
+      // the server-side log for a failure nobody can reproduce.
+      failed_codes: [...new Set(failed.flatMap(line => line.code ?? []))]
+        .sort()
+        .join(','),
+      failed_error_ids: failed
+        .map(line => line.errorId)
+        .filter((id): id is string => !!id)
+        .slice(0, 3)
+        .join(','),
+    });
+
     // A queued move has no summary yet, so it reports as pending.
-    if (queued) {
+    if (queuedCount > 0) {
       emitTutorialEvent('list.movedToPantry');
       toastService.success(t('moveToPantry.queued'));
       onSuccess?.();
       askForReviewAfterSuccess();
       return;
     }
-    if (refused && movedCount + alreadyThereCount + failedCount === 0) return;
-
     if (movedCount > 0) emitTutorialEvent('list.movedToPantry');
 
     if (movedCount > 0) {
@@ -175,24 +196,6 @@ export function useBatchMoveToPantry({
         }),
       );
     }
-
-    Telemetry.trackEvent('batch_move_purchased_to_pantry', {
-      shopping_list_id: currentListId,
-      moved_count: movedCount,
-      already_in_pantry_count: alreadyThereCount,
-      failed_count: failedCount,
-      // A count alone cannot tell a validation refusal from a database fault.
-      // Distinct codes keep this bounded; the capped ids are how support finds
-      // the server-side log for a failure nobody can reproduce.
-      failed_codes: [...new Set(failed.flatMap(line => line.code ?? []))]
-        .sort()
-        .join(','),
-      failed_error_ids: failed
-        .map(line => line.errorId)
-        .filter((id): id is string => !!id)
-        .slice(0, 3)
-        .join(','),
-    });
 
     onSuccess?.();
   };

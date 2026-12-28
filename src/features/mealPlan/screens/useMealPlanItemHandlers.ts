@@ -21,7 +21,12 @@ export function useMealPlanItemHandlers({
 }: UseMealPlanItemHandlersOptions) {
   const { toRecipeDetail } = useAppNavigation();
   const { createItem, deleteItem } = useMealPlanItemActions();
-  const { toggle, cook } = usePlannedMealCook({ mealPlan, meals, refetch });
+  const { toggle, cook } = usePlannedMealCook({
+    mealPlan,
+    meals,
+    refetch,
+    startedFrom: 'plan',
+  });
 
   const add = async (
     meal: { recipeId: string } | { customMealName: string },

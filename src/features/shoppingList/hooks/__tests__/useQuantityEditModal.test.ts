@@ -232,7 +232,7 @@ describe('saving a quantity', () => {
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(Telemetry.trackEvent).toHaveBeenCalledWith(
       'shopping_item_quantity_updated',
-      { item_id: 'line-1', quantity: '5' },
+      { item_id: 'line-1' },
     );
   });
 

@@ -11,10 +11,16 @@ import { TransportSendError, defaultTelemetryConfig } from './types';
 import { ConsoleTransport } from './transports/ConsoleTransport';
 import { HttpTransport } from './transports/HttpTransport';
 import { anonymizeLogEntry } from './anonymize';
+import {
+  declaredOnly,
+  type EventArguments,
+  type ProductEvent,
+} from './productEvents';
 import { scrubLogExtra, scrubString } from './scrub';
 import { logger } from '#utils/environment';
 import { serializeError } from '#utils/errorSerialization';
 import { getDeviceId } from '#services/auth/deviceId';
+import { keepUnsentEvents, unsentEvents } from '#store/unsentEventsStore';
 import { generateId } from '#utils/generateId';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { backoffDelay } from '#utils/backoff';
@@ -61,26 +67,6 @@ function resolveDeviceType(): string {
   return deviceType;
 }
 
-/** `app_events_total`'s labels: the event, plus the bounded properties it names. */
-function eventLabels(
-  eventName: string,
-  properties: Record<string, unknown>,
-): Record<string, string> {
-  const labels: Record<string, string> = { event_name: eventName };
-  // Auth events (login_attempt, login_success) name their method.
-  if (typeof properties.method === 'string') {
-    labels.method = properties.method;
-  }
-  // Bounded by `domain/acquisition.ts`'s allowlists, never a raw store tag.
-  if (typeof properties.acq_source === 'string') {
-    labels.acq_source = properties.acq_source;
-  }
-  if (typeof properties.acq_medium === 'string') {
-    labels.acq_medium = properties.acq_medium;
-  }
-  return labels;
-}
-
 /**
  * On mobile both readers are blocking SYNCHRONOUS bridge calls (a binder IPC on
  * Android), so they stay lazy, out of the startup window this service measures. A throw
@@ -117,6 +103,8 @@ const FLUSH_BACKOFF = { baseMs: 5_000, maxMs: 300_000, jitter: 0.25 };
 interface HeldLog {
   entry: LogEntry;
   recordedUnder: TelemetryConsent;
+  /** Waits on the device for the next launch if this one cannot send it. */
+  isProductRecord: boolean;
 }
 
 interface FlushBackoff {
@@ -140,10 +128,13 @@ export class TelemetryService {
     logs?: ReturnType<typeof setInterval>;
     metrics?: ReturnType<typeof setInterval>;
   } = {};
-  // Guards against overlapping log flushes (the error-triggered immediate flush
-  // can race the interval timer); without it, concurrent flushes fire
+  // The logs a flush is sending, which no other flush may start beside (the
+  // error-triggered one can race the interval timer): concurrent flushes fire
   // duplicate failing requests and invert the re-buffer order.
-  private logFlushInFlight = false;
+  private logsInFlight: HeldLog[] | null = null;
+  // The device's copy of the unsent product records: read, and not empty.
+  private hasReadKept = false;
+  private hasKept = false;
   private metricFlushInFlight = false;
   private logsBackoff: FlushBackoff = {
     consecutiveFailures: 0,
@@ -180,10 +171,9 @@ export class TelemetryService {
     this.setupFlushTimers();
     this.setupErrorHandlers();
     this.isInitialized = true;
+    void this.takeUpUnsent();
 
     this.trackEvent('app_telemetry_initialized', {
-      platform: requirePlatform('platformInfo').os,
-      environment: this.config.environment,
       enabled_transports: this.transports.filter(t => t.isAvailable()).length,
     });
 
@@ -228,7 +218,7 @@ export class TelemetryService {
       return;
     }
 
-    this.bufferLog(level, message, extra, exception);
+    this.bufferLog(level, message, extra, { exception });
   }
 
   private logsAllowed(): boolean {
@@ -238,8 +228,11 @@ export class TelemetryService {
   private bufferLog(
     level: LogEntry['level'],
     message: string,
-    extra?: Record<string, unknown>,
-    exception?: LogExceptionDetails,
+    extra: Record<string, unknown> | undefined,
+    {
+      exception,
+      isProductRecord = false,
+    }: { exception?: LogExceptionDetails; isProductRecord?: boolean },
   ): void {
     const logEntry: LogEntry = {
       level,
@@ -271,7 +264,7 @@ export class TelemetryService {
 
     const recordedUnder = telemetryConsent();
     if (recordedUnder === 'unknown') this.awaitConsent();
-    this.logBuffer.push({ entry: logEntry, recordedUnder });
+    this.logBuffer.push({ entry: logEntry, recordedUnder, isProductRecord });
     // Cap at insert time too — the buffer also grows while flushes are
     // skipped (device offline, backoff window), not just on re-buffer.
     if (this.logBuffer.length > MAX_LOG_BUFFER) {
@@ -409,19 +402,13 @@ export class TelemetryService {
     });
   }
 
-  trackEvent(
-    eventName: string,
-    properties: Record<string, unknown> = {},
+  trackEvent<Event extends ProductEvent>(
+    event: Event,
+    ...[properties = {}]: EventArguments<Event>
   ): void {
-    this.bufferProductRecord(`Event: ${eventName}`, {
-      ...properties,
-      event_name: eventName,
-    });
-    this.incrementCounter(
-      'app_events_total',
-      1,
-      eventLabels(eventName, properties),
-    );
+    const { fields, labels } = declaredOnly(event, properties);
+    this.bufferProductRecord(`Event: ${event}`, fields);
+    this.incrementCounter('app_events_total', 1, labels);
   }
 
   /**
@@ -436,11 +423,13 @@ export class TelemetryService {
       ...properties,
       event_name: eventName,
     });
-    this.incrementCounter(
-      'app_events_total',
-      1,
-      eventLabels(eventName, properties),
-    );
+    // A sign-in names its method, from the sign-in screens' closed set.
+    this.incrementCounter('app_events_total', 1, {
+      event_name: eventName,
+      ...(typeof properties.method === 'string'
+        ? { method: properties.method }
+        : {}),
+    });
   }
 
   trackScreenView(
@@ -467,11 +456,44 @@ export class TelemetryService {
     fields: Record<string, unknown>,
   ): void {
     if (!this.logsAllowed()) return;
-    this.bufferLog('info', message, fields);
+    this.bufferLog('info', message, fields, { isProductRecord: true });
   }
 
+  /** Sends what is held, as the app leaves the screen and may be closed. */
   async flush(): Promise<void> {
+    // First, since the system may stop the app while the send is out.
+    this.keepUnsent();
     await Promise.all([this.flushLogs(), this.flushMetrics()]);
+  }
+
+  private keepUnsent(): void {
+    // Before the last launch's are read, this would write over them.
+    if (!this.hasReadKept) return;
+    const unsent = [...(this.logsInFlight ?? []), ...this.logBuffer].flatMap(
+      ({ entry, isProductRecord }) =>
+        isProductRecord ? [anonymizeLogEntry(entry)] : [],
+    );
+    if (unsent.length === 0 && !this.hasKept) return;
+    this.hasKept = unsent.length > 0;
+    keepUnsentEvents(unsent);
+  }
+
+  /** Holds again the product records an earlier launch closed before sending. */
+  private async takeUpUnsent(): Promise<void> {
+    if (this.hasReadKept || !this.logsAllowed()) return;
+    const unsent = await unsentEvents();
+    this.hasReadKept = true;
+    this.hasKept = unsent.length > 0;
+    this.logBuffer = [
+      ...unsent.map(
+        (entry): HeldLog => ({
+          entry,
+          recordedUnder: 'anonymous',
+          isProductRecord: true,
+        }),
+      ),
+      ...this.logBuffer,
+    ].slice(-MAX_LOG_BUFFER);
   }
 
   private setupTransports(): void {
@@ -570,7 +592,7 @@ export class TelemetryService {
   }
 
   private async flushLogs(): Promise<void> {
-    if (this.logBuffer.length === 0 || this.logFlushInFlight) {
+    if (this.logBuffer.length === 0 || this.logsInFlight) {
       return;
     }
     if (!this.consentIsKnown()) {
@@ -605,7 +627,7 @@ export class TelemetryService {
         : stamped;
     });
     this.logBuffer = [];
-    this.logFlushInFlight = true;
+    this.logsInFlight = held;
 
     const availableTransports = this.transports.filter(t => t.isAvailable());
 
@@ -647,7 +669,9 @@ export class TelemetryService {
           : `dropped ${logs.length} entries (non-retryable)`,
       );
     } finally {
-      this.logFlushInFlight = false;
+      this.logsInFlight = null;
+      // What went, or was dropped, is not sent again by the next launch.
+      if (this.hasKept) this.keepUnsent();
     }
   }
 

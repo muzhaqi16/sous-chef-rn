@@ -1,7 +1,10 @@
 import { logger } from '#utils/environment';
 import { ensureDeviceId } from '#services/auth/deviceId';
 import { TelemetryService } from '../TelemetryService';
-import { setTelemetryStateSource } from '../telemetryState';
+import {
+  setTelemetryStateSource,
+  type TelemetryStateSource,
+} from '../telemetryState';
 import type { TelemetryConfig } from '../types';
 
 // Mutable so individual tests can simulate consent being given or not, not yet
@@ -10,14 +13,15 @@ let mockUsageConsent = true;
 let mockIsOnline = true;
 let mockConsentKnown = true;
 let mockAnnounceConsentKnown: (() => void) | undefined;
-setTelemetryStateSource({
+const stateSource: TelemetryStateSource = {
   consentKnown: () => mockConsentKnown,
   onConsentKnown: listener => {
     mockAnnounceConsentKnown = listener;
   },
   usageConsent: () => mockUsageConsent,
   isOnline: () => mockIsOnline,
-});
+};
+setTelemetryStateSource(stateSource);
 
 /** Past the first backoff window, jitter included. */
 const FLUSH_RETRY_MS = 6_250;
@@ -993,9 +997,9 @@ describe('TelemetryService', () => {
       ]);
     });
 
-    it('counts the event as trackEvent does', async () => {
+    it('counts the event, by the method a sign-in names', async () => {
       const service = prodLike();
-      service.trackActivity('app_foregrounded');
+      service.trackActivity('login_attempt', { method: 'biometric' });
       await service.flush();
 
       expect(metricBatches()).toContainEqual(
@@ -1003,7 +1007,8 @@ describe('TelemetryService', () => {
           expect.objectContaining({
             name: 'app_events_total',
             labels: expect.objectContaining({
-              event_name: 'app_foregrounded',
+              event_name: 'login_attempt',
+              method: 'biometric',
             }),
           }),
         ]),
@@ -1031,16 +1036,16 @@ describe('TelemetryService', () => {
         enableMetrics: true,
         minLogLevel: 'warn',
       });
-      service.trackEvent('button_click', { screen: 'home' });
+      service.trackEvent('getting_started_item_done', { item: 'cook' });
       await service.flush();
 
       expect(logBatches()).toContainEqual([
         expect.objectContaining({
           level: 'info',
-          message: 'Event: button_click',
+          message: 'Event: getting_started_item_done',
           extra: expect.objectContaining({
-            screen: 'home',
-            event_name: 'button_click',
+            item: 'cook',
+            event_name: 'getting_started_item_done',
             app_version: expect.any(String),
             device_type: 'physical',
           }),
@@ -1050,43 +1055,74 @@ describe('TelemetryService', () => {
         expect.arrayContaining([
           expect.objectContaining({
             name: 'app_events_total',
-            labels: expect.objectContaining({ event_name: 'button_click' }),
-          }),
-        ]),
-      );
-    });
-
-    it('includes method label when method property is a string', async () => {
-      const service = telemetry({
-        enabled: true,
-        enableMetrics: true,
-      });
-      service.trackEvent('login_attempt', { method: 'google' });
-      await service.flush();
-
-      expect(metricBatches()).toContainEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: 'app_events_total',
             labels: expect.objectContaining({
-              event_name: 'login_attempt',
-              method: 'google',
+              event_name: 'getting_started_item_done',
+              item: 'cook',
             }),
           }),
         ]),
       );
     });
 
-    it('labels an event with its install source, and nothing else it carries', async () => {
+    it('counts a number by its range, and an identifier on the record alone', async () => {
       const service = telemetry({
         enabled: true,
+        enableLogs: true,
         enableMetrics: true,
+        minLogLevel: 'warn',
       });
-      service.trackEvent('install_attributed', {
+      service.trackEvent('week_list_made', { dinners: 5, lines: 12 });
+      service.trackEvent('meal_plan_created_from_template', {
+        template_id: 'template-1',
+        copied_meals: 0,
+      });
+      await service.flush();
+
+      expect(metricBatches().flat()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: 'app_events_total',
+            labels: expect.objectContaining({
+              event_name: 'week_list_made',
+              dinners: '4-10',
+              lines: '11+',
+            }),
+          }),
+          expect.objectContaining({
+            name: 'app_events_total',
+            labels: expect.objectContaining({
+              event_name: 'meal_plan_created_from_template',
+              copied_meals: '0',
+            }),
+          }),
+        ]),
+      );
+      expect(JSON.stringify(metricBatches())).not.toContain('template-1');
+      expect(logBatches().flat()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            extra: expect.objectContaining({ dinners: 5, lines: 12 }),
+          }),
+          expect.objectContaining({
+            extra: expect.objectContaining({ template_id: 'template-1' }),
+          }),
+        ]),
+      );
+    });
+
+    it('labels an event with its install source, and sends nothing undeclared', async () => {
+      const service = telemetry({
+        enabled: true,
+        enableLogs: true,
+        enableMetrics: true,
+        minLogLevel: 'warn',
+      });
+      const referral = {
         acq_source: 'reddit',
         acq_medium: 'social',
         campaign: 'launch',
-      });
+      } as const;
+      service.trackEvent('install_attributed', referral);
       await service.flush();
 
       const metrics = metricBatches().at(-1);
@@ -1102,7 +1138,7 @@ describe('TelemetryService', () => {
           }),
         ]),
       );
-      expect(JSON.stringify(metrics)).not.toContain('launch');
+      expect(JSON.stringify([metrics, logBatches()])).not.toContain('launch');
     });
   });
 
@@ -1186,9 +1222,17 @@ describe('TelemetryService', () => {
         app_version: expect.any(String),
         device_type: 'physical',
       });
-      expect(metricBatches().flat()).toContainEqual(
-        expect.objectContaining({ name: 'screen_views_total', value: 1 }),
+      expect(metricBatches().flat()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ name: 'screen_views_total', value: 1 }),
+          expect.objectContaining({
+            name: 'app_events_total',
+            value: 1,
+            labels: expect.objectContaining({ event_name: 'delete_item' }),
+          }),
+        ]),
       );
+      expect(JSON.stringify(metricBatches())).not.toContain('milk');
     });
 
     it('sends what it holds anonymously once consent is withdrawn', async () => {
@@ -1339,24 +1383,77 @@ describe('TelemetryService', () => {
       expect(logBatches()).toEqual([]);
     });
 
-    it('skips metric flushes while offline without losing entries', async () => {
+    it('holds the events of an offline trip, and sends every one after reconnect, even past the app closing', async () => {
       mockIsOnline = false;
-      const service = telemetry({
+      const config: Partial<TelemetryConfig> = {
         enabled: true,
+        enableLogs: true,
         enableMetrics: true,
-      });
+        minLogLevel: 'warn',
+      };
+      // Each launch loads the app anew: only the device's storage is the same.
+      const launch = async () => {
+        let launched!: TelemetryService;
+        jest.isolateModules(() => {
+          const state =
+            require('../telemetryState') as typeof import('../telemetryState');
+          state.setTelemetryStateSource({
+            ...stateSource,
+            onConsentKnown: () => undefined,
+          });
+          const { TelemetryService: Launched } =
+            require('../TelemetryService') as typeof import('../TelemetryService');
+          launched = new Launched({ ...COLLECTOR, ...config });
+        });
+        launched.initialize();
+        await jest.advanceTimersByTimeAsync(0);
+        return launched;
+      };
+      const ticks = () =>
+        logBatches()
+          .flat()
+          .filter(({ message }) => message === 'Event: store_mode_item_ticked');
+      const service = await launch();
 
-      service.incrementCounter('offline_counter');
+      service.trackEvent('store_mode_item_ticked', { via: 'tap' });
+      service.trackEvent('store_mode_item_ticked', { via: 'tap' });
       await service.flush();
-      expect(metricBatches()).toEqual([]);
+      expect([...logBatches(), ...metricBatches()]).toEqual([]);
 
       mockIsOnline = true;
       await service.flush();
-      expect(metricBatches()).toContainEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ name: 'offline_counter' }),
-        ]),
+      expect(metricBatches().flat()).toContainEqual(
+        expect.objectContaining({
+          name: 'app_events_total',
+          value: 2,
+          labels: expect.objectContaining({
+            event_name: 'store_mode_item_ticked',
+            via: 'tap',
+          }),
+        }),
       );
+      expect(ticks()).toHaveLength(2);
+
+      mockIsOnline = false;
+      service.trackEvent('store_mode_item_ticked', { via: 'scan' });
+      service.trackEvent('delete_item', { item_id: 'item-1' });
+      // The app leaves the screen, then is closed.
+      await service.flush();
+      collector.mockClear();
+
+      const next = await launch();
+      mockIsOnline = true;
+      await next.flush();
+      expect(ticks()).toHaveLength(1);
+      expect(ticks()[0]?.extra).toMatchObject({ via: 'scan' });
+      // Kept on the device, a record names no one.
+      expect(received('/v1/logs').join()).not.toContain('item-1');
+
+      collector.mockClear();
+      const after = await launch();
+      await after.flush();
+      expect(ticks()).toEqual([]);
+      for (const launched of [service, next, after]) launched.destroy();
     });
 
     it('backs off after a failed log flush instead of retrying on every tick', async () => {

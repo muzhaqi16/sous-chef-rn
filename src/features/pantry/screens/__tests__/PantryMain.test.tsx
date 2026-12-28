@@ -90,11 +90,13 @@ const pantryScreen = () => within(screen.getByTestId(pantryTestIDs.screen));
 /** Resolves when the tour shows the step, the signal the spotlight is up. */
 const stepViewed = (featureId: string) =>
   new Promise<void>(resolve => {
-    jest.mocked(Telemetry.trackEvent).mockImplementation((name, props) => {
-      if (name === 'tour_step_viewed' && props?.feature_id === featureId) {
-        resolve();
-      }
-    });
+    jest
+      .mocked(Telemetry.trackEvent)
+      .mockImplementation((name: string, props?: Record<string, unknown>) => {
+        if (name === 'tour_step_viewed' && props?.feature_id === featureId) {
+          resolve();
+        }
+      });
   });
 
 /**

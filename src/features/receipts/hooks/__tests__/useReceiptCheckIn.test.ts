@@ -11,6 +11,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { anAccount } from '#/test-utils/builders/account';
 import { aPantry } from '#/test-utils/builders/pantry';
+import { counted } from '#/test-utils/countedEvents';
 import { dueForReview } from '#/test-utils/reviewPrompt';
 import { theUnits } from '#/test-utils/builders/reference';
 import {
@@ -141,7 +142,7 @@ describe('useReceiptCheckIn', () => {
     });
   });
 
-  it('withdraws only the line the API refused, and names it', async () => {
+  it('withdraws only the line the API refused, and names it, counting the receipt once', async () => {
     const server = new EdgeServer().answersFrom(
       CreateReceiptCheckInDocument,
       checkInAnswer({ refuses: sent => sent.purchaseId === 'pur-1' }),
@@ -162,6 +163,14 @@ describe('useReceiptCheckIn', () => {
     expect(toastService.error).toHaveBeenCalledWith(
       expect.stringContaining('Cubanelle pepper'),
     );
+
+    await act(async () => {
+      await result.current.checkIn(receipt(), [line(2)]);
+    });
+    expect(result.current.stacks).toEqual(['pi-0', 'pi-2']);
+    expect(counted('receipt_checked_in')).toEqual([
+      { lines: 1, state: 'recorded' },
+    ]);
   });
 
   it("states the one cause every refused line shares, in the reader's language, and records its log id", async () => {
@@ -213,6 +222,7 @@ describe('useReceiptCheckIn', () => {
     // Back to send again: nothing counts as added.
     expect(result.current.draft?.added).toEqual([]);
     expect(reviewAsked).not.toHaveBeenCalled();
+    expect(counted('receipt_checked_in')).toEqual([]);
   });
 
   it('takes back the sends after one refused whole, unsent, and keeps what landed before it', async () => {
@@ -242,6 +252,9 @@ describe('useReceiptCheckIn', () => {
     );
     expect(result.current.stacks).toHaveLength(50);
     expect(result.current.stacks).not.toContain('pi-119');
+    expect(counted('receipt_checked_in')).toEqual([
+      { lines: 50, state: 'recorded' },
+    ]);
     expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 

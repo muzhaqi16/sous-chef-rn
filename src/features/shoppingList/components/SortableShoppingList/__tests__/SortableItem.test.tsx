@@ -543,9 +543,11 @@ describe('the amount in the user’s unit system', () => {
 const tourReports = (event: string, featureId: string) =>
   withDeadline(
     done => {
-      jest.spyOn(Telemetry, 'trackEvent').mockImplementation((name, props) => {
-        if (name === event && props?.feature_id === featureId) done();
-      });
+      jest
+        .spyOn(Telemetry, 'trackEvent')
+        .mockImplementation((name: string, props?: Record<string, unknown>) => {
+          if (name === event && props?.feature_id === featureId) done();
+        });
       return () => undefined;
     },
     () => `the tour never reported ${event} for ${featureId}`,

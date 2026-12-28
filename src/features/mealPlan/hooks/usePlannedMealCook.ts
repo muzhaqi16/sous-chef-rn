@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import type { MealPlan, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { plannedServings } from '#features/mealPlan/domain/plannedServings';
+import { countCook, type CookStart } from '#features/recipes/hooks/countCook';
+import { selectedPantryId } from '#store/accessors';
 import { useMealPlanItemActions } from './useMealPlanItemActions';
 import { useMealPlanPermissions } from './useMealPlanPermissions';
 import { usePlannedRecipes } from './usePlannedRecipe';
@@ -12,6 +14,7 @@ export interface PlannedCook {
   recipeId: string;
   recipeName: string;
   defaultServings: number;
+  startedFrom: CookStart;
 }
 
 interface UsePlannedMealCookOptions {
@@ -20,6 +23,8 @@ interface UsePlannedMealCookOptions {
   meals: readonly PlannedMeal[];
   /** Reads the plan again. */
   refetch: () => unknown;
+  /** The screen whose rows are ticked. */
+  startedFrom: CookStart;
 }
 
 /**
@@ -31,6 +36,7 @@ export function usePlannedMealCook({
   mealPlan,
   meals,
   refetch,
+  startedFrom,
 }: UsePlannedMealCookOptions) {
   const { toggleCompleted } = useMealPlanItemActions();
   const { canEdit } = useMealPlanPermissions(mealPlan);
@@ -54,6 +60,7 @@ export function usePlannedMealCook({
         recipeId,
         recipeName: card?.name ?? item.customMealName ?? '',
         defaultServings: plannedServings(item, mealPlan),
+        startedFrom,
       });
       setVisible(true);
       return;
@@ -71,8 +78,15 @@ export function usePlannedMealCook({
     notes?: string;
   }) => {
     if (!meal || !visible) return;
-    void toggleCompleted(meal.id, input).then(cooked => {
-      if (cooked) emitTutorialEvent('recipe.cooked');
+    void toggleCompleted(meal.id, input).then(completion => {
+      if (!completion) return;
+      emitTutorialEvent('recipe.cooked');
+      // The meal's answer states nothing of what its cook took.
+      countCook(meal.recipeId, {
+        pantry_id: selectedPantryId(),
+        started_from: meal.startedFrom,
+        state: completion.queued ? 'queued' : 'recorded',
+      });
     });
   };
 

@@ -10,6 +10,10 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 
 const HISTOGRAM_BOUNDS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 
+// Loki refuses a record over an hour older than the newest of its stream, which
+// every device shares: one made offline is sent as of its arrival instead.
+const MAX_RECORD_AGE_MS = 30 * 60_000;
+
 // Transient failures worth retrying: timeout, rate limiting, server errors.
 // Any other 4xx is a config/payload problem — the same batch can never
 // succeed, so the service drops it instead of retrying it forever.
@@ -73,7 +77,7 @@ export class HttpTransport implements TelemetryTransport {
       return;
     }
     try {
-      const nowNano = `${Date.now()}000000`;
+      const now = Date.now();
       const payload = {
         resourceLogs: [
           {
@@ -97,12 +101,11 @@ export class HttpTransport implements TelemetryTransport {
               {
                 scope: { name: 'sous-chef-telemetry', version: '1.0.0' },
                 logRecords: logs.map(log => {
-                  // Use each record's real emission time, not the flush time,
-                  // so Loki preserves ordering within a batch.
-                  const parsedMs = Date.parse(log.timestamp);
-                  const recordNano = Number.isFinite(parsedMs)
-                    ? `${parsedMs}000000`
-                    : nowNano;
+                  // Its real emission time, so Loki preserves ordering within
+                  // a batch; past what Loki takes, the send's, with its own
+                  // in the body.
+                  const recordedMs = Date.parse(log.timestamp);
+                  const isTaken = now - recordedMs <= MAX_RECORD_AGE_MS;
                   const attributes = [
                     {
                       key: 'level',
@@ -138,7 +141,7 @@ export class HttpTransport implements TelemetryTransport {
                     }
                   }
                   return {
-                    timeUnixNano: recordNano,
+                    timeUnixNano: `${isTaken ? recordedMs : now}000000`,
                     body: {
                       stringValue: JSON.stringify({
                         // `level` lives in the body so LogQL `| json |
@@ -146,6 +149,7 @@ export class HttpTransport implements TelemetryTransport {
                         level: log.level,
                         message: log.message,
                         ...log.extra,
+                        ...(!isTaken && { recorded_at: log.timestamp }),
                       }),
                     },
                     severityText: log.level.toUpperCase(),

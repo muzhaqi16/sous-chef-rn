@@ -441,6 +441,10 @@ export const useReceiptDraft = () => useReceiptDraftStore(state => state.draft);
 export const savedCheckIn = (): ReceiptCheckIn | undefined =>
   useReceiptDraftStore.getState().draft?.checkIn;
 
+/** Lines of the saved receipt are already added. */
+export const hasAddedLines = (): boolean =>
+  (useReceiptDraftStore.getState().draft?.added ?? []).length > 0;
+
 /** A receipt is still saved on the device. */
 export const isReceiptSaved = (): boolean =>
   !!useReceiptDraftStore.getState().draft;

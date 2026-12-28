@@ -211,7 +211,7 @@ both sides.
 
 | Metric                                   | Labels                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app_events_total`                       | `event_name`, `method`, `acq_*`      | User events (login, add_item, etc.); `acq_source` / `acq_medium` name the install's source (§ Acquisition and growth events)                                                                                                                                                                                                                                                                                                                                                                                      |
+| `app_events_total`                       | `event_name`, the event's own        | Product events; the other labels are the properties the catalog declares for that event (§ Product events)                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `app_errors_total`                       | `component`, `operation`, `is_fatal` | Application errors; for a failed request `component` is its error code                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `app_starts_total`                       |                                      | App launch count                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `screen_views_total`                     | `screen_name`                        | Screen navigation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -378,6 +378,61 @@ anonymous request record (`operation_name`, `duration_ms`) to a user.
 A count of devices covers only people who consent, so a panel that counts
 devices filters `device_id != ""`, on both sides of a ratio. A count of
 launches, screens or events covers everyone.
+
+### Product events
+
+`PRODUCT_EVENTS` (`src/services/telemetry/productEvents.ts`) is the closed list
+of events and of what each may carry. `Telemetry.trackEvent` takes only its
+names and properties, by type, and `declaredOnly` drops anything else at run
+time. Each call makes a count (`app_events_total`) and a record
+(`Event: <name>`):
+
+| A property is              | On the record    | On the count                 |
+| -------------------------- | ---------------- | ---------------------------- |
+| one of a set, or yes or no | the value        | the value                    |
+| a whole number (`count`)   | the number       | its range: 0, 1-3, 4-10, 11+ |
+| marked `onRecord`          | the value        | nothing                      |
+| an `id`                    | with consent     | nothing                      |
+| a `trace` (error codes)    | log ids stripped | nothing                      |
+
+No property holds a name, a price, a place or free text.
+`productEvents.test.ts` holds each count to 200 label combinations and refuses
+an id or a name as a label: each combination is one more series for every
+version, platform and device type.
+
+What the events from list to pantry to meal mean, where the name does not say:
+
+- **receipt_scan_started** `{via}`, **receipt_review_reached** `{lines}`, then
+  either **receipt_checked_in** `{lines, state}`, once a receipt as its first
+  lines go in, or **receipt_review_left** `{lines}`, the review closed with
+  nothing added. A draft kept and opened again reaches the review again.
+- **barcode_scan_opened** `{source}` is a visit to the scanner;
+  **barcode_scanned** `{source, result}` is each lookup: `matched`,
+  `unmatched`, or `failed` when it gave no answer, offline included.
+- **store_mode_item_ticked** `{via}` counts lines moved into the cart in store
+  mode, never one taken back out. **shop_finished** `{from, bought, left}` is
+  store mode's Done with something in the cart, or a list marked complete.
+- **recipe_suggestions_shown** `{surface, filtered}` is one visit to Today or
+  Recipes with suggestions on it, **recipe_suggestion_opened** each one opened,
+  and **recipe_suggestion_cooked** its recipe cooked within 14 days on the same
+  device, once.
+- **recipe_consumption_confirmed** `{started_from, state, …}` is a cook
+  recorded. `failed_count` is the ingredients asked of the pantry that it gave
+  nothing for, and `consumed_count` 0 a cook that took nothing, such as one
+  recorded without changing the pantry. Both are absent where no answer states
+  them, as for a queued cook.
+
+`state` is `queued` where the change waits in the offline queue, else
+`recorded`.
+
+**Offline.** Events are held and sent once the device is online. As the app
+leaves the screen, those not sent yet are kept on the device, up to 500
+(`src/store/unsentEventsStore.ts`), and the next launch sends them, always as
+anonymous records. A session end deletes the kept copy. Only records are kept:
+the counts of a process that closed offline are lost, so read records for use.
+A record more than 30 minutes old is stamped with the time it is sent and
+carries its own in `recorded_at`, since Loki refuses one older than its
+out-of-order window (an hour by default) and the app then drops the batch.
 
 ### Acquisition and growth events
 
@@ -565,7 +620,7 @@ on usage data (§ Consent and anonymity); `enableLogs` still applies:
   `method`). The dashboards count devices, launches and sign-in success from
   these.
 - `Event: <name>` (`Telemetry.trackEvent`, with `event_name` and the call's
-  properties): every product event.
+  properties): every product event (§ Product events).
 - `Screen: <name>` (`Telemetry.trackScreen`, with `screen_name`): every screen
   view, one per route change, recorded by the navigator only. What a screen
   showed once it loaded is the `screen_ready` event (`useScreenTelemetry`),
@@ -607,6 +662,9 @@ src/services/telemetry/
   TelemetryService.ts        # Buffering, flushing, metric/log API
   types.ts                   # TelemetryConfig, MetricEntry, LogEntry
   index.ts                   # Config factory, env var mapping, exported API
+  productEvents.ts           # The catalog of product events and their properties
+  growthEvents.ts            # The events labelled by the install's source
+  anonymize.ts               # What a record without consent leaves out
   transports/
     HttpTransport.ts         # OTLP payload building, HTTP sending
     ConsoleTransport.ts      # Dev console logging

@@ -58,6 +58,7 @@ import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
 import { kitTestIDs } from '#components/testIDs';
 import { NeedsAccountError } from '#utils/errors/needsAccountError';
+import { counted } from '#/test-utils/countedEvents';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const t = translateIn('recipes');
@@ -341,6 +342,9 @@ describe('the recipes tab', () => {
         }),
       ),
     ).toBeVisible();
+    expect(counted('recipe_suggestion_opened')).toEqual([
+      { surface: 'recipes', filtered: false },
+    ]);
   });
 
   it.each([
@@ -366,6 +370,7 @@ describe('the recipes tab', () => {
     await openRecipes({ found: [] });
 
     expect(screen.getByText(t('recipes.discoverTitle'))).toBeTruthy();
+    expect(counted('recipe_suggestions_shown')).toEqual([]);
   });
 });
 
@@ -512,6 +517,9 @@ describe('the diet filter', () => {
     expect(
       within(control).getByText('3', { includeHiddenElements: true }),
     ).toBeTruthy();
+    expect(counted('recipe_suggestions_shown')).toEqual([
+      { surface: 'recipes', filtered: true },
+    ]);
   });
 
   it('lists its filters over a text search only', async () => {
@@ -652,11 +660,13 @@ describe('the search modes', () => {
 const stepViewed = (featureId: string) =>
   withDeadline(
     done => {
-      jest.mocked(Telemetry.trackEvent).mockImplementation((name, props) => {
-        if (name === 'tour_step_viewed' && props?.feature_id === featureId) {
-          done();
-        }
-      });
+      jest
+        .mocked(Telemetry.trackEvent)
+        .mockImplementation((name: string, props?: Record<string, unknown>) => {
+          if (name === 'tour_step_viewed' && props?.feature_id === featureId) {
+            done();
+          }
+        });
       return () => undefined;
     },
     () => `the tour never showed ${featureId}`,

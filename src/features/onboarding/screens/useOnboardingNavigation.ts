@@ -3,6 +3,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { selectedPantryId, usesWithoutAccount } from '#store/accessors';
 import { useSelectedPantryId, useUsesWithoutAccount } from '#store/useAppStore';
 import { logger } from '#utils/environment';
+import { Telemetry } from '#services/telemetry';
 import type { OnboardingStackParams } from '#navigation/stacks/OnboardingStack';
 import {
   recordReachedStep,
@@ -120,6 +121,14 @@ export async function routesToResume(
     .map(step => ({ name: step.id }));
 }
 
+/** Records the step as reached, and counts it the first time. */
+async function countReached(step: OnboardingStepId): Promise<void> {
+  if (isResumable(step)) {
+    if (!(await recordReachedStep(step))) return;
+  } else if (step !== 'OnboardingComplete') return;
+  Telemetry.trackEvent('onboarding_step_reached', { step });
+}
+
 export function useOnboardingNavigation() {
   // The raw prop: this hook dispatches reset/navigate actions and reads the
   // stack state, none of which the typed wrapper's named methods express.
@@ -138,7 +147,7 @@ export function useOnboardingNavigation() {
     if (currentIndex < 0) return;
     const next = steps[currentIndex + 1];
     if (!next) return;
-    if (isResumable(next.id)) void recordReachedStep(next.id);
+    void countReached(next.id);
 
     // The completion screen replaces the stack, so there is no going back;
     // nor is there to setup, which has nothing to show once done.

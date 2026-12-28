@@ -12,6 +12,7 @@ import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import {
+  aListLine,
   aShoppingList,
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
@@ -19,6 +20,7 @@ import { useStore } from '#store';
 import { translateIn, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
+import { counted } from '#/test-utils/countedEvents';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { lightTheme } from '#theme/themes';
 import { kitTestIDs } from '#components/testIDs';
@@ -364,13 +366,34 @@ type OnePress = [
 ];
 
 describe('its status, repeats, reminder and template', () => {
+  it('is marked done, which counts the shop it ends', async () => {
+    const server = openSettings(
+      {
+        lines: [
+          aListLine({ id: 'milk' }),
+          aListLine({ id: 'eggs' }),
+          aListLine({ id: 'bread', bought: true }),
+        ],
+      },
+      {
+        server: new EdgeServer().answers(CompleteShoppingListDocument, {
+          completeShoppingList: null,
+        }),
+      },
+    );
+
+    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+    await server.answered(CompleteShoppingListDocument);
+
+    expect(server.requestsFor(CompleteShoppingListDocument)).toMatchObject([
+      { input: { id: 'sl1' } },
+    ]);
+    expect(counted('shop_finished')).toEqual([
+      { from: 'list', bought: 1, left: 2 },
+    ]);
+  });
+
   it.each<OnePress>([
-    [
-      'is marked done',
-      {},
-      'shoppingListScreens.markComplete',
-      CompleteShoppingListDocument,
-    ],
     [
       'is made active again once done',
       { status: ListStatus.Completed },

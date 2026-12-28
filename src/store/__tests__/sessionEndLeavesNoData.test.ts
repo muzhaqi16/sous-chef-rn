@@ -46,6 +46,10 @@ import {
 } from '#features/recipes/store/catalogFetchTimes';
 import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
 import {
+  recordOpenedSuggestion,
+  useOpenedSuggestionsStore,
+} from '#features/recipes/store/openedSuggestions';
+import {
   updateMadeList,
   useMadeList,
 } from '#features/mealPlan/store/madeLists';
@@ -262,13 +266,21 @@ describe('a session end leaves no data belonging to the previous person', () => 
     expect(registeredSessionScopedStores()).toContain('catalogFetchTimes');
   });
 
-  it('forgets which catalog recipes this account opened', async () => {
+  it('forgets which catalog recipes and suggestions this account opened', async () => {
     useOpenedCatalogRecipesStore.setState({ recipeIds: { 'a:1': 'r1' } });
+    await recordOpenedSuggestion(
+      { recipeId: 'r1' },
+      { surface: 'today', filtered: false },
+    );
+    expect(useOpenedSuggestionsStore.getState().opened).toHaveLength(1);
 
     await useStore.getState().endSession('signed_out');
 
     expect(useOpenedCatalogRecipesStore.getState().recipeIds).toEqual({});
-    expect(registeredSessionScopedStores()).toContain('openedCatalogRecipes');
+    expect(useOpenedSuggestionsStore.getState().opened).toEqual([]);
+    expect(registeredSessionScopedStores()).toEqual(
+      expect.arrayContaining(['openedCatalogRecipes', 'openedSuggestions']),
+    );
   });
 
   it('Signing out and back in: the reminder ask stays answered', async () => {
