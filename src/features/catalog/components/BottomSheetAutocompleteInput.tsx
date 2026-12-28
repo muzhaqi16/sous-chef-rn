@@ -176,6 +176,7 @@ export function BottomSheetAutocompleteInput<T>({
   const handleFocus = () => {
     startSearch('focused');
     setSearchTerm('');
+    onSearchChange?.('');
   };
 
   const handleTextChange = (text: string) => {

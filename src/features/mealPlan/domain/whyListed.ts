@@ -71,7 +71,7 @@ export const distinct = (
   return [...byId.values()];
 };
 
-/** What the meals need of a food in all, to read beside what is held. */
+/** What the meals need of a food in all. */
 export const neededInAll = (
   needs: readonly ServedNeed[],
   units: MeasuringUnits,
@@ -79,7 +79,7 @@ export const neededInAll = (
   addedUp(
     needs.flatMap(({ needed }) => needed ?? []),
     units,
-  ).map(amount => roughly(amount, units));
+  );
 
 /**
  * What the pantry holds for a food left off the list. One to check counts the

@@ -6,12 +6,17 @@ import {
 import { heldLinesToBuy } from '#entities/shoppingList/shoppingListData';
 import { useUnitIndex } from '#entities/unit/unitData';
 import { afterCheck } from '#features/mealPlan/domain/checkedFood';
+import { stacksToCheck } from '#features/mealPlan/domain/deriveShoppingListFromMealPlan';
 import {
   withFoodFound,
   withFoodPutAway,
   withFoodStillListed,
   type FoodToConfirm,
 } from '#features/mealPlan/domain/madeList';
+import {
+  heldMealPlan,
+  heldPlanMeals,
+} from '#features/mealPlan/offline/useRowMealPlans';
 import {
   madeListNow,
   noteCheckOffered,
@@ -55,10 +60,9 @@ interface Round {
 }
 
 /**
- * The check of the food a made list may not need: how many foods it covers,
- * the round it opens, and what an answered round changes on the list. None
- * where it could not be answered: the API or the list's pantry is away, or the
- * person may not edit that pantry or take lines off the list.
+ * The check of the food a made list may not need, and what an answered round
+ * changes on it. None where it could not be answered: the API or the list's
+ * pantry is away, or the person may not edit that pantry or the list.
  */
 export function useListStockCheck({ listId, toBuyIds, inView }: ListToCheck) {
   const { t } = useTranslation('mealPlan');
@@ -90,17 +94,13 @@ export function useListStockCheck({ listId, toBuyIds, inView }: ListToCheck) {
     lines.some(({ id }) => toBuyIds.includes(id)),
   );
   // A stack used up since has nothing left to ask.
-  const held = usePantryItems(
-    listed.flatMap(({ stacks }) =>
-      stacks.flatMap(({ id, isInDoubt }) => (isInDoubt ? [id] : [])),
-    ),
-  );
+  const held = usePantryItems(listed.flatMap(food => [...stacksToCheck(food)]));
   const askable = new Set(
     held.flatMap(({ id, heldQuantity }) => (heldQuantity > 0 ? [id] : [])),
   );
-  const foods = listed.filter(({ stacks }) =>
-    stacks.some(({ id }) => askable.has(id)),
-  );
+  const hasAny = (food: FoodToConfirm, ids: ReadonlySet<string>) =>
+    [...stacksToCheck(food)].some(id => ids.has(id));
+  const foods = listed.filter(food => hasAny(food, askable));
   const count = foods.length;
 
   const isSeen = inView && count > 0;
@@ -133,21 +133,18 @@ export function useListStockCheck({ listId, toBuyIds, inView }: ListToCheck) {
     recordedIds: ReadonlySet<string>,
   ) => {
     const before = madeListNow(checkedListId)?.inDoubt ?? NO_FOODS;
-    const isAnswered = ({ stacks }: FoodToConfirm) =>
-      stacks.some(({ id }) => recordedIds.has(id));
     const { off, notes, inDoubt } = afterCheck(before, {
       recordedIds,
       pantry: {
         stacks: pantryItemsNow(
-          before.flatMap(({ stacks, sureDraws }) =>
-            [...stacks, ...sureDraws.map(({ stack }) => stack)].map(
-              ({ id }) => id,
-            ),
+          before.flatMap(({ needs }) =>
+            needs.flatMap(({ cover }) => cover.stacks.map(({ id }) => id)),
           ),
         ),
         units,
         system,
       },
+      mealsOf: id => (heldMealPlan(id) ? heldPlanMeals(id) : null),
       toBuy: heldLinesToBuy(checkedListId),
       today,
       noteOf: why => whyListedText(why, { t, units }),
@@ -165,7 +162,7 @@ export function useListStockCheck({ listId, toBuyIds, inView }: ListToCheck) {
         off.map(({ lineId }) => lineId),
       ));
     Telemetry.trackEvent('list_stock_check_saved', {
-      foods_checked: before.filter(isAnswered).length,
+      foods_checked: before.filter(food => hasAny(food, recordedIds)).length,
       foods_taken_off: isTakenOff ? off.length : 0,
     });
     if (!isTakenOff) {

@@ -72,6 +72,7 @@ import {
 import {
   extractMutationPayload,
   isErrorTypename,
+  validationFieldName,
 } from '#apollo/utils/mutationPayload';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
@@ -413,8 +414,10 @@ export class QueueManager {
         // A park or a withdrawal leaves the server without the row a child
         // names, so the child is withdrawn rather than delayed.
         if (!result.success) {
-          for (const id of entityIds) blockedIds.add(id);
           refusedRows = queueStore.getRefusedRows(userId);
+          for (const id of entityIds) {
+            if (!refusedRows.has(id)) blockedIds.add(id);
+          }
           logger.info(
             '🕓 Queue: Mutation did not land, holding its dependents',
           );
@@ -655,6 +658,7 @@ export class QueueManager {
         payload?.code ?? null,
         payload?.resource ?? null,
         payload?.disposition,
+        validationFieldName(data),
       );
     }
 
@@ -933,15 +937,15 @@ export class QueueManager {
   }
 
   /**
-   * What of a write goes now: all of it where no refused entry holds a row it
-   * names. A held write follows that entry, unsent and unreported; a batch only
-   * by the elements held, so the rest goes and a retry or a discard of the
-   * entry takes its own.
+   * What of a write goes now: what a refused entry holds of it follows that
+   * entry, unsent and unreported, and is retried or discarded with it. One with
+   * a retry of its own goes whole, as its answer settles each part.
    */
   private withoutHeld(
     mutation: QueuedMutation,
     refusedRows: ReadonlyMap<string, string>,
   ): QueuedMutation | undefined {
+    if (localWriteOf(mutation.mutation)?.recoverable === false) return mutation;
     const held = this.heldRowsOf(mutation, refusedRows);
     const holderOf: HolderOf = ids =>
       ids.map(id => held.get(id)).find(id => id !== undefined);
@@ -995,22 +999,15 @@ export class QueueManager {
 
   /**
    * A batch as one entry for each that holds some of its elements, and one for
-   * the rest. Null where it stays whole: one entry holds all of it, it went out
-   * and its key stands for what it sent, or it has a retry of its own.
+   * the rest. Null where it stays whole: one entry holds all of it, or it went
+   * out and its key stands for what it sent.
    */
   private partedByHolder(
     mutation: QueuedMutation,
     holderOf: HolderOf,
   ): QueuedMutation[] | null {
     const named = batchNamesOf(mutation);
-    if (
-      !named ||
-      holderOf(named.shared) ||
-      heldAsSent(mutation) ||
-      localWriteOf(mutation.mutation)?.recoverable === false
-    ) {
-      return null;
-    }
+    if (!named || holderOf(named.shared) || heldAsSent(mutation)) return null;
     const placesOf = new Map<string | undefined, Set<number>>();
     named.entries.forEach((ids, place) => {
       const holder = holderOf(ids);

@@ -41,6 +41,8 @@ export class ReplayRejectedError extends Error {
    */
   readonly payloadResource: string | null;
   readonly payloadDisposition: ErrorDisposition | undefined;
+  /** The input a `ValidationError` names, by its bare field name. */
+  readonly payloadField: string | undefined;
 
   constructor(
     payloadTypename: MutationErrorTypename,
@@ -48,6 +50,7 @@ export class ReplayRejectedError extends Error {
     payloadCode?: string | null,
     payloadResource?: string | null,
     payloadDisposition?: unknown,
+    payloadField?: string | null,
   ) {
     super(message);
     this.name = 'ReplayRejectedError';
@@ -55,6 +58,7 @@ export class ReplayRejectedError extends Error {
     this.payloadCode = payloadCode ?? null;
     this.payloadResource = payloadResource ?? null;
     this.payloadDisposition = asDisposition(payloadDisposition);
+    this.payloadField = payloadField ?? undefined;
   }
 }
 
@@ -360,6 +364,7 @@ export function classifyError(error: unknown): QueueError {
       type: 'unknown',
       message: error.message,
       code: error.payloadTypename,
+      field: error.payloadField,
       timestamp: Date.now(),
       retryable: false,
     };

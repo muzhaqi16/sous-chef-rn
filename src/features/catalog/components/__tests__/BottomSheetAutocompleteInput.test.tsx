@@ -375,6 +375,7 @@ describe('BottomSheetAutocompleteInput', () => {
       <BottomSheetAutocompleteInput
         {...defaultProps}
         data={data}
+        opensOnFocus
         onChangeText={onChangeText}
         onSearchChange={onSearchChange}
       />
@@ -383,6 +384,13 @@ describe('BottomSheetAutocompleteInput', () => {
     fireEvent.changeText(screen.getByPlaceholderText('Search...'), 'apple');
 
     expect(onSearchChange).toHaveBeenCalledWith('apple');
+    expect(onChangeText).toHaveBeenLastCalledWith('apple');
+
+    // Opened again it searches for nothing yet, and leaves the field's value.
+    fireEvent.press(screen.getByTestId('header-close-button'));
+    fireEvent(screen.getByPlaceholderText('Type ingredient name...'), 'focus');
+
+    expect(onSearchChange).toHaveBeenLastCalledWith('');
     expect(onChangeText).toHaveBeenLastCalledWith('apple');
   });
 });

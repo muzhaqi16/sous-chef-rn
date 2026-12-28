@@ -49,6 +49,8 @@ export interface QueueError {
     | 'unknown';
   message: string;
   code?: string;
+  /** The input the server refused the write on, where it named one. */
+  field?: string;
   timestamp: number;
   retryable: boolean;
   /** Set on a rate-limit refusal: no drain runs until this much time passes. */

@@ -26,6 +26,7 @@ import {
   type NewUsualStore,
 } from '../offline/localWrites';
 import {
+  letGoOfRefusedStore,
   settleReceiptCheckIn,
   type CheckInLineResult,
 } from '../offline/receiptCheckIn';
@@ -265,16 +266,18 @@ export function useReceiptCheckIn(listId: string | undefined) {
       if (settled.status === 'failed') {
         // Refused whole: its lines are back to send, and the later chunks,
         // never sent, are taken back out to add again.
-        const code = settled.failure?.code;
+        // One refused on a field of the receipt's own blames no line for it.
+        const { code, field } = settled.failure ?? {};
         settleReceiptCheckIn(
           client.cache,
           named.id,
           chunk.map(line => ({
             index: line.index,
             didSucceed: false,
-            failure: code ? { code } : null,
+            failure: code && !field ? { code } : null,
           })),
         );
+        letGoOfRefusedStore(field, storeId);
         const unsent = chunks.slice(at + 1);
         for (const later of unsent) {
           later.open(null);

@@ -1,11 +1,10 @@
-import type { OperationVariables } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import { byOperation } from '#apollo/utils/documentOperation';
 import { FEATURE_ROW_WRITES } from '#features/registry.data';
 import type { RowMutatorTable } from '#replica/rowWrites';
 import { rowMutatorsOf, type RegisteredRowWrite } from './defineRowWrite';
 import { SHARED_ROW_WRITES } from './sharedWrites';
-import type { LocalWriteTable, RegisteredWrite } from './types';
+import type { LocalWriteTable, RefusalSettler, RegisteredWrite } from './types';
 
 const ROW_WRITES: readonly RegisteredRowWrite[] = [
   ...SHARED_ROW_WRITES,
@@ -30,14 +29,13 @@ export const LOCAL_WRITES: LocalWriteTable = byOperation<RegisteredWrite>(
 export const ROW_MUTATORS: RowMutatorTable = rowMutatorsOf(ROW_WRITES);
 
 /** What each write settles beyond its rows when the server refuses it for good. */
-export const REFUSED_WRITES: Readonly<
-  Record<string, (variables: OperationVariables) => void>
-> = byOperation(
-  ROW_WRITES.flatMap(
-    ({
-      document,
-      replay: { refused },
-    }): (readonly [DocumentNode, (variables: OperationVariables) => void])[] =>
-      refused ? [[document, refused]] : [],
-  ),
-);
+export const REFUSED_WRITES: Readonly<Record<string, RefusalSettler>> =
+  byOperation(
+    ROW_WRITES.flatMap(
+      ({
+        document,
+        replay: { refused },
+      }): (readonly [DocumentNode, RefusalSettler])[] =>
+        refused ? [[document, refused]] : [],
+    ),
+  );

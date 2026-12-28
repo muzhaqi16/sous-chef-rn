@@ -273,7 +273,7 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
       },
     );
     const held = worded.flatMap(({ stack, ...part }) =>
-      stack ? [{ ...part, stack }] : [],
+      stack && stack.heldQuantity > 0 ? [{ ...part, stack }] : [],
     );
     return held.length === 0
       ? []

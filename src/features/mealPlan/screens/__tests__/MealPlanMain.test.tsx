@@ -325,7 +325,9 @@ describe('the meal plan tab', () => {
 
     const openAtHome = async () =>
       user.press(
-        await screen.findByRole('button', { name: /1 already at home, Rice/ }),
+        await screen.findByRole('button', {
+          name: /1 at home when checked, Rice/,
+        }),
       );
     const addRice = () =>
       user.press(
@@ -354,7 +356,7 @@ describe('the meal plan tab', () => {
     );
     expect(screen.queryByText('Had 1 kg, need 300 g')).toBeNull();
     expect(
-      screen.queryByRole('button', { name: /already at home/ }),
+      screen.queryByRole('button', { name: /at home when checked/ }),
     ).toBeNull();
     // Made offline: the check was partial, with no food left off to open.
     expect(
@@ -591,7 +593,7 @@ describe('the meal plan tab', () => {
       ).toBeVisible();
       expect(screen.getByText(offerOf(4))).toBeVisible();
       await user.press(
-        screen.getByRole('button', { name: /1 already at home, Rice/ }),
+        screen.getByRole('button', { name: /1 at home when checked, Rice/ }),
       );
       expect(
         screen.getByText('Had 1 kg, need 300 g · Confirmed'),

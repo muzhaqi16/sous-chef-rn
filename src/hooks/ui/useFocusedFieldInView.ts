@@ -4,10 +4,9 @@ import { UnistylesRuntime } from 'react-native-unistyles';
 import { focusedTextInput } from '#components/atoms/themedComponents';
 
 /**
- * Keeps the focused field in sight as its scroll view shrinks, on iOS: there a
- * scroll view brings a field into view only as it takes focus, and gorhom
- * shrinks a sheet's content above the keyboard after that. Android scrolls to
- * the field by itself. Put `ref` and `onLayout` on the scroll view.
+ * Keeps the focused field in sight as its scroll view shrinks, which iOS does
+ * only as a field takes focus: gorhom shrinks a sheet's content above the
+ * keyboard after that. Put `ref` and `onLayout` on the scroll view.
  */
 export function useFocusedFieldInView() {
   const ref = useRef<ScrollViewInstance>(null);

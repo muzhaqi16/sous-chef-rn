@@ -136,6 +136,7 @@
     "neededOnly": "Necesitas {{needed}}",
     "toCheck": "{{count}} por comprobar",
     "leftOffTitle": "Fuera de esta lista",
+    "atHomeCount": "{{count}} en casa al revisarlo",
     "atHomeHeading": "En casa al revisarlo",
     "toCheckHeading": "Comprueba que tienes",
     "leftOffAdded": "{{name}} está en la lista",

@@ -172,10 +172,16 @@ describe('queue failure handler', () => {
         pendingWriteId: 'write-1',
       });
 
-    it('drops its layer, and evicts nothing', () => {
-      handleQueueFailure(withLocalWrite());
+    it('drops its layer, telling it what was refused and why, and evicts nothing', () => {
+      const variables = { input: { storeId: 'store-1' } };
+      const refusal = { ...withLocalWrite(), variables };
+      refusal.error.field = 'storeId';
+      handleQueueFailure(refusal);
 
-      expect(mockRefuse).toHaveBeenCalledWith('write-1');
+      expect(mockRefuse).toHaveBeenCalledWith('write-1', {
+        variables,
+        field: 'storeId',
+      });
       expect(safeEvict).not.toHaveBeenCalled();
     });
 
@@ -377,7 +383,7 @@ describe('queue failure handler — what is kept and sole ownership', () => {
       }),
     );
 
-    expect(mockRefuse).toHaveBeenCalledWith('write-44');
+    expect(mockRefuse).toHaveBeenCalledWith('write-44', expect.anything());
     expect(queueStore.markRefused).toHaveBeenCalledWith(
       'q-44',
       expect.anything(),

@@ -186,6 +186,7 @@
       "usageAmountMeasuredValue": "Indica una cantidad mayor que cero.",
       "stockAmountPackagesSize": "No sabemos cuánto contiene un paquete de esto. Indica el tamaño del paquete o la cantidad con su unidad (por ejemplo, 1 kg).",
       "unitId": "Esa unidad no se puede usar aquí. Elige una de la lista.",
+      "storeId": "Esa tienda no se puede usar. Revisa la tienda e inténtalo de nuevo.",
       "primaryUpc": "Ese código de barras no es válido. Comprueba los dígitos e inténtalo de nuevo.",
       "consumeUnit": "Este artículo no se puede usar en esa unidad. Elige otra de la lista."
     },

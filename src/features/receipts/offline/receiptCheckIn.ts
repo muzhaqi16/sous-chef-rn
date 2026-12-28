@@ -1,5 +1,7 @@
-import type { ApolloCache, OperationVariables } from '@apollo/client';
+import type { ApolloCache } from '@apollo/client';
+import type { CreateReceiptCheckInInput } from '#graphql/generated/schemaTypes';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
+import type { Refusal } from '#apollo/pendingWrites/types';
 import {
   extractMutationPayload,
   firstIssuePath,
@@ -8,6 +10,7 @@ import { isRecord } from '#utils/isRecord';
 import {
   receiptLineOfPurchase,
   settleSavedCheckIn,
+  unchooseSavedStore,
   type CheckInLineOutcome,
 } from '../store/receiptDraftStore';
 import { forgetReceipt } from './forgetReceipt';
@@ -19,6 +22,7 @@ import { forgetReceipt } from './forgetReceipt';
 interface CheckInSent {
   id: string;
   pantryId: string;
+  storeId?: string | null;
   lines: readonly {
     /** Minted per receipt line, so it names the line it is. */
     purchaseId?: string | null;
@@ -90,6 +94,7 @@ const checkInSentOf = (variables: { input?: unknown }): CheckInSent | null => {
   return {
     id: input.id,
     pantryId: input.pantryId,
+    storeId: idOrNull(input.storeId),
     lines: input.lines.map((line: unknown) =>
       isRecord(line)
         ? {
@@ -169,11 +174,24 @@ export const settleConvergedReceiptCheckIn: ReplayReconcilerTable[string] = (
   settleReceiptCheckIn(cache, input.id, receiptLineOutcomes(input, landed));
 };
 
+const STORE_FIELD: string = 'storeId' satisfies keyof CreateReceiptCheckInInput;
+
+/**
+ * A check-in refused whole on its store: the receipt lets go of that pick, as
+ * the server refuses it again on every send.
+ */
+export function letGoOfRefusedStore(
+  field: string | null | undefined,
+  storeId: string | null | undefined,
+): void {
+  if (field === STORE_FIELD && storeId) unchooseSavedStore(storeId);
+}
+
 /**
  * A queued check-in refused for good: the receipt reads its lines back to
  * send. Nothing landed, so the receipt stays open and its lookups stay.
  */
-export function refuseReceiptCheckIn(variables: OperationVariables): void {
+export function refuseReceiptCheckIn({ variables, field }: Refusal): void {
   const input = checkInSentOf(variables);
   if (!input) return;
   const refused = input.lines.map((_line, index) => ({
@@ -181,4 +199,5 @@ export function refuseReceiptCheckIn(variables: OperationVariables): void {
     didSucceed: false,
   }));
   settleSavedCheckIn(input.id, receiptLineOutcomes(input, refused));
+  letGoOfRefusedStore(field, input.storeId);
 }

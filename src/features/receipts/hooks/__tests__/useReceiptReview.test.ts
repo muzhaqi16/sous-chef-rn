@@ -1128,14 +1128,15 @@ describe('useReceiptReview', () => {
           },
         },
       });
-      const { review, run, addChosen, checkIns, sentLines } = await setup({
-        api,
-        matched: true,
-        // The household's branch the user picks, with its address.
-        seed: [
-          aStore({ ...KROGER_87, address: '200 Side St', storeNumber: '87' }),
-        ],
-      });
+      const { review, run, choose, addChosen, checkIns, sentLines } =
+        await setup({
+          api,
+          matched: true,
+          // The household's branch the user picks, with its address.
+          seed: [
+            aStore({ ...KROGER_87, address: '200 Side St', storeNumber: '87' }),
+          ],
+        });
       expect(review().store).toEqual({ id: 'store-27', name: 'Kroger #412' });
       expect(review().storeLocation).toEqual({
         address: '100 Main St',
@@ -1163,6 +1164,39 @@ describe('useReceiptReview', () => {
       ]);
       // The bananas, only guessed at, wait for the user to choose them.
       expect(sentLines().map(line => line.item)).toEqual([{ id: 'cat-milk' }]);
+
+      // A pick the API refuses goes, so the next Add names the header's store.
+      api.answersFrom(CreateReceiptCheckInDocument, variables =>
+        sentInput(variables).storeId === 'store-99'
+          ? {
+              createReceiptCheckIn: {
+                __typename: 'ValidationError',
+                code: ErrorCode.ValidationFailed,
+                issues: [{ path: 'storeId' }],
+              },
+            }
+          : checkInAnswer()(variables),
+      );
+      await choose({ 3: PICKED_BANANAS });
+      await addChosen();
+
+      expect(review().rows[1]).toMatchObject({
+        status: 'failed',
+        failure: t('errors.addItemFailedRetry'),
+      });
+      expect(toastService.error).toHaveBeenLastCalledWith(
+        "That store can't be used. Check the store and try again.",
+      );
+      expect(review().store).toEqual({ id: 'store-27', name: 'Kroger #412' });
+
+      await addChosen();
+
+      expect(checkIns().map(({ storeId }) => storeId)).toEqual([
+        'store-99',
+        'store-99',
+        'store-27',
+      ]);
+      expect(review().pendingCount).toBe(0);
     });
 
     it('says where the shop it proposes to add is', async () => {

@@ -675,7 +675,11 @@ export const removeItemFromShoppingListWrite = defineRowWrite(
 );
 export const bulkRemoveItemsFromShoppingListWrite = defineRowWrite(
   BulkRemoveItemsFromShoppingListDocument,
-  { subject: { key: 'ids', deletes: true }, rows: removeRowsMutator },
+  {
+    subject: { key: 'ids', deletes: true },
+    rows: removeRowsMutator,
+    refusedRows: keepElements('ids', inputs => inputs),
+  },
 );
 export const correctPurchasedItemsStoreWrite = defineRowWrite(
   CorrectPurchasedItemsStoreDocument,

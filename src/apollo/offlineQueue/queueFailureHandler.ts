@@ -49,7 +49,10 @@ export function handleQueueFailure(info: FailedMutationInfo): void {
   const pendingWrites = pendingWritesOf(requireApolloClient().cache);
   const kept = pendingWrites.keepsRefusal(operationName);
   if (info.pendingWriteId) {
-    pendingWrites.refuse(info.pendingWriteId);
+    pendingWrites.refuse(info.pendingWriteId, {
+      variables: info.variables,
+      field: error.field,
+    });
   } else {
     withdrawLocalChange(info);
   }

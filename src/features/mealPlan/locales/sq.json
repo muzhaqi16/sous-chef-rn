@@ -136,6 +136,7 @@
     "neededOnly": "Të duhen {{needed}}",
     "toCheck": "{{count}} për t'u kontrolluar",
     "leftOffTitle": "Jashtë kësaj liste",
+    "atHomeCount": "{{count}} në shtëpi kur u kontrollua",
     "atHomeHeading": "Në shtëpi kur u kontrollua",
     "toCheckHeading": "Kontrollo që ke",
     "leftOffAdded": "{{name}} është në listë",

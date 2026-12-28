@@ -152,18 +152,33 @@ describe('a queued check-in', () => {
   });
 
   it('puts the lines of a check-in refused for good back as failed, on its own receipt', () => {
+    const picked = { id: 'store-1', name: 'Kroger' };
+    useReceiptDraftStore.getState().chooseStore(picked);
     useReceiptDraftStore.getState().markAdded([0, 1, 2, 3]);
     useReceiptDraftStore.getState().setCheckInState('queued');
 
-    refuseReceiptCheckIn({ input: queuedInput() });
+    refuseReceiptCheckIn({ variables: { input: queuedInput() } });
     const once = useReceiptDraftStore.getState().draft;
-    refuseReceiptCheckIn({ input: queuedInput() });
+    refuseReceiptCheckIn({ variables: { input: queuedInput() } });
 
     expect(once?.added).toEqual([]);
     expect(once?.failed).toEqual({ 0: null, 1: null, 2: null, 3: null });
     expect(once?.checkIn?.state).toBe('idle');
     expect(useReceiptDraftStore.getState().draft).toEqual(once);
     expect(forgetReceipt).not.toHaveBeenCalled();
+
+    // Only the store it was refused on goes: another field's refusal, or a
+    // store picked since, leaves the pick.
+    const pickAfter = (storeId: string, field?: string) => {
+      refuseReceiptCheckIn({
+        variables: { input: { ...queuedInput(), storeId } },
+        field,
+      });
+      return useReceiptDraftStore.getState().draft?.store;
+    };
+    expect(pickAfter('store-1', 'purchasedOn')).toEqual(picked);
+    expect(pickAfter('store-before', 'storeId')).toEqual(picked);
+    expect(pickAfter('store-1', 'storeId')).toBeUndefined();
   });
 
   it('leaves a receipt holding another check-in alone when one is refused for good', () => {
@@ -172,7 +187,7 @@ describe('a queued check-in', () => {
     const before = useReceiptDraftStore.getState().draft;
 
     refuseReceiptCheckIn({
-      input: { ...sentInput(), id: 'an-older-check-in' },
+      variables: { input: { ...sentInput(), id: 'an-older-check-in' } },
     });
 
     expect(useReceiptDraftStore.getState().draft).toEqual(before);

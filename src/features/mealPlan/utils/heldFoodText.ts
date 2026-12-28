@@ -1,7 +1,7 @@
 import type { Amount } from '#domain/measure';
 import type { Unit } from '#entities/unit/domain/unit';
 import type { LeftOffFood } from '#features/mealPlan/domain/deriveShoppingListFromMealPlan';
-import type { HeldFood } from '#features/mealPlan/domain/heldFood';
+import { roughly, type HeldFood } from '#features/mealPlan/domain/heldFood';
 import type { WhyListed } from '#features/mealPlan/domain/whyListed';
 import type { Translate } from '#i18n/types';
 import {
@@ -25,6 +25,12 @@ const amountText = ({ quantity, unitId }: Amount, { units }: Wording) => {
 const amountsText = (amounts: readonly Amount[], wording: Wording) =>
   amounts.map(amount => amountText(amount, wording)).join(' + ');
 
+const neededText = (needed: readonly Amount[], wording: Wording) =>
+  amountsText(
+    needed.map(amount => roughly(amount, wording.units)),
+    wording,
+  );
+
 /** "1 loaf (about 510 g)", "2.21 lb + 2 pc"; '' when it holds none. */
 const heldText = (
   { counted, about, uncounted }: HeldFood,
@@ -46,7 +52,7 @@ const heldText = (
 export const whyListedText = (why: WhyListed, wording: Wording): string =>
   wording.t(`generateShoppingList.why.${why.why}`, {
     held: 'held' in why ? heldText(why.held, wording) : '',
-    needed: 'needed' in why ? amountsText(why.needed, wording) : '',
+    needed: 'needed' in why ? neededText(why.needed, wording) : '',
   });
 
 /** What is held and needed of a food left off a list; null when neither is known. */
@@ -68,7 +74,7 @@ function heldAndNeededText(
 ): string | null {
   const { t } = wording;
   const held = heldText(food.held, wording);
-  const needed = amountsText(food.needed, wording);
+  const needed = neededText(food.needed, wording);
   if (held && needed) {
     return t('generateShoppingList.heldAndNeeded', { held, needed });
   }

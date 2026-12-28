@@ -3,6 +3,7 @@ import type { Amount } from '#domain/measure';
 import {
   addedUp,
   quantityIn,
+  type MeasuringUnit,
   type MeasuringUnits,
 } from '#entities/unit/domain/conversion';
 import type { ServingStack } from './pantryCover';
@@ -29,7 +30,10 @@ export interface StackForNeed {
  */
 export const roughly = (
   { quantity, unitId }: Amount,
-  units: MeasuringUnits,
+  units: ReadonlyMap<
+    string,
+    Pick<MeasuringUnit, 'isDisplayedAsFraction' | 'type'>
+  >,
 ): Amount => {
   const unit = units.get(unitId);
   const isShownWhole = !!unit?.isDisplayedAsFraction || unit?.type === 'COUNT';

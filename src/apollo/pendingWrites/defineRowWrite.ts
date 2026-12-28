@@ -12,7 +12,12 @@ import type {
 } from '#replica/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { QueueableMutationField } from '#graphql/generated/mutationDocuments.generated';
-import type { LocalWrite, LocalWriteBinding, RegisteredWrite } from './types';
+import type {
+  LocalWrite,
+  LocalWriteBinding,
+  RefusalSettler,
+  RegisteredWrite,
+} from './types';
 import type { LocalInputs } from '#replica/pendingWrite';
 import type {
   NeverQueuedReference,
@@ -75,7 +80,7 @@ export interface ReplayHooks {
    * The server refused the write for good: what it settles beyond the rows,
    * which go back to the server's copy by themselves.
    */
-  refused?: (variables: OperationVariables) => void;
+  refused?: RefusalSettler;
 }
 
 /** Everything one write of a replica scope is, in one place. */
