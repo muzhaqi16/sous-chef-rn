@@ -145,6 +145,25 @@ describe('BatchListItem', () => {
     expect(onUse).toHaveBeenCalledWith('b1');
   });
 
+  it.each<[string, Omit<PantryItemBatchSeed, 'id'>, boolean]>([
+    ['a closed batch', {}, true],
+    ['one left part-used on a day nobody said', { isOpened: true }, true],
+    [
+      'one opened on a known day',
+      { isOpened: true, openedAt: '2026-12-01T12:00:00.000Z' },
+      false,
+    ],
+  ])(
+    'offers to mark a batch opened until its day is known: %s',
+    (_case, batch, offered) => {
+      renderOnDevice(<HeldBatch onOpen={jest.fn()} />, { seed: [held(batch)] });
+
+      expect(screen.queryByLabelText(t('a11y.openBatch')) !== null).toBe(
+        offered,
+      );
+    },
+  );
+
   it('offers a correction on a weighed batch', () => {
     const onCorrectSize = jest.fn();
     renderOnDevice(<HeldBatch onCorrectSize={onCorrectSize} />, {

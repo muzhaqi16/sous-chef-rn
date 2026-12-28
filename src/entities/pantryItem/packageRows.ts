@@ -27,6 +27,7 @@ import {
   drawFrom,
   packageHeld,
   type PackageLeft,
+  type Recount,
   recountTo,
   stackOf,
   type StockPackage,
@@ -49,7 +50,14 @@ import {
 import type { Size } from './restatedPackages';
 import { typedExpiryKind } from './restatedStack';
 import { stackMeasureOf } from './stackMeasure';
-import { heldStockFields, readingOf, remainingAt } from './stockRows';
+import {
+  heldStockAt,
+  heldStockFields,
+  type PackagesCounted,
+  readingOf,
+  remainingAt,
+  stackUnitsIn,
+} from './stockRows';
 
 type StackRow = PantryItemFields;
 type BatchRow = PantryItemBatchFields;
@@ -272,6 +280,9 @@ function packaged(
   };
 }
 
+const countsPackages = (stack: StackRow, units: UnitIndex): boolean =>
+  units.get(stack.trackingUnit.id)?.type === UnitType.Count;
+
 /** The stack written from the packages it holds now. */
 function restack(
   edit: RowEdit,
@@ -283,6 +294,13 @@ function restack(
   if (!stack) return;
   const active = activePackagesOf(edit, stackId);
   const packages = active.map(batch => packageOf(stack, batch, units));
+  // A part-used package is an open one, whoever left it so, and is drawn first.
+  // Only an opening or a use says the day.
+  for (const { batch, held } of countsPackages(stack, units) ? packages : []) {
+    if (!batch.isOpened && !Number.isInteger(snapStock(held))) {
+      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, { isOpened: true });
+    }
+  }
   const stock = stackOf(packages);
   const inside: StackRow = {
     ...stack,
@@ -575,46 +593,110 @@ export function drawPackages(
 }
 
 /** What a count found: the stack's stock, or what its packages hold. */
-export interface PackageCount {
+interface StockCount {
   /** In the stack's own unit. */
   held: number;
   /** In the unit its packages are weighed in; it decides over `held`. */
   remainingNetWeight?: number | undefined;
+}
+
+export interface PackageCount extends StockCount {
   /** The id of the package the stock found goes in. */
   packageId: string;
+}
+
+/**
+ * The recount a count asks of `packages`, in what each of them weighs where it
+ * is `weighedBy` a size, else in the stack's own unit.
+ */
+function recountOf(
+  { stack, units, packages }: PackagedStack,
+  { held, remainingNetWeight }: StockCount,
+): Recount & { weighedBy: number | null } {
+  const refills = countsPackages(stack, units);
+  const size = stack.packageSize?.value;
+  return remainingNetWeight !== undefined &&
+    size &&
+    packages.every(pack => pack.size !== null)
+    ? {
+        ...recountTo(packages, remainingNetWeight, {
+          refills,
+          per: pack => pack.size ?? 0,
+        }),
+        weighedBy: size,
+      }
+    : { ...recountTo(packages, held, { refills }), weighedBy: null };
+}
+
+/**
+ * What a count leaves the server's packages holding, by the rule it moves them.
+ * Null where the device can't tell: it does not hold them as the stack stands,
+ * or the count is of weighed ones and says nothing of what is in them.
+ */
+function packagesCounted(
+  held: PackagedStack,
+  count: StockCount,
+): PackagesCounted | null {
+  const { stack, units, packages } = held;
+  const { left, found, weighedBy } = recountOf(held, count);
+  if (
+    !countsPackages(stack, units) ||
+    stackOf(packages).held !== snapStock(stack.heldQuantity.value) ||
+    (stack.packageSize && weighedBy === null)
+  ) {
+    return null;
+  }
+  const after = new Map(left.map(pack => [pack.id, pack.held]));
+  const holds = [
+    ...packages.map(pack => after.get(pack.id) ?? pack.held),
+    found / (weighedBy ?? 1),
+  ].map(snapStock);
+  return {
+    held: snapStock(holds.reduce((sum, each) => sum + each, 0)),
+    fullPackages: holds.reduce((sum, each) => sum + Math.floor(each), 0),
+  };
+}
+
+/** A stack's figures once counted, until the server that owns its packages answers. */
+export function countedStockFields(
+  read: Pick<RowRead, 'select'>,
+  stack: StackRow,
+  {
+    shown,
+    ...count
+  }: StockCount & { shown?: StackRow['displayAmount'] | undefined },
+): Partial<StackRow> {
+  const units = stackUnitsIn(read, stack);
+  const packages = activePackagesOf(read, stack.id).map(batch =>
+    packageOf(stack, batch, units),
+  );
+  return heldStockAt(stack, count.held, units, {
+    shown,
+    remainingNetWeight: count.remainingNetWeight,
+    packages: packagesCounted({ stack, units, packages }, count),
+  });
 }
 
 /** Sets a stack to what was counted: less is drawn, more is found stock. */
 export function recountPackages(
   edit: RowEdit,
   stackId: string,
-  { held: counted, remainingNetWeight, packageId }: PackageCount,
+  { packageId, ...count }: PackageCount,
   now: string,
 ): void {
   const held = packaged(edit, stackId, now);
   if (!held) return;
   const { stack, units, packages } = held;
-  const size = stack.packageSize?.value;
-  const weighed =
-    remainingNetWeight !== undefined &&
-    !!size &&
-    packages.every(pack => pack.size !== null);
-  const refills = units.get(stack.trackingUnit.id)?.type === UnitType.Count;
-  const { left, found } = weighed
-    ? recountTo(packages, remainingNetWeight, {
-        refills,
-        per: pack => pack.size ?? 0,
-      })
-    : recountTo(packages, counted, { refills });
+  const { left, found, weighedBy } = recountOf(held, count);
   leave(edit, packages, left, now, { opens: false });
   const { value, quantity, remaining } = stackOf(packages);
-  const holds = weighed ? remaining : quantity;
+  const holds = weighedBy === null ? quantity : remaining;
   putPackage(
     edit,
     stack,
     {
       id: packageId,
-      held: weighed ? found / size : found,
+      held: found / (weighedBy ?? 1),
       // Found stock is worth what the stack's is, so a miscount and its correction cancel.
       paid:
         value && holds

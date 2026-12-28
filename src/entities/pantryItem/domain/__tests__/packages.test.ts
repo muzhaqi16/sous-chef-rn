@@ -60,6 +60,7 @@ describe('a stack narrowed to one of its purchases', () => {
     remainingNetWeight: 5.25,
     portionsPerTrackingUnit: null,
     remainingPortions: null,
+    activeBatchCount: 2,
   };
   /** Two cases of ten cans, one of them half used. */
   const CASES = {
@@ -99,23 +100,51 @@ describe('a stack narrowed to one of its purchases', () => {
   });
 });
 
-describe('how many packages a stack holds', () => {
-  const holding = (...quantities: number[]) =>
-    quantities.map(quantity => ({ quantity, status: 'ACTIVE' as const }));
+describe('the packages a stack holds', () => {
+  const POUND = { id: 'lb' };
+  /** Purchases of `quantities`, of 5 lb a package unless stated. */
+  const holding = (quantities: number[], netWeight: number | null = 5) =>
+    quantities.map(quantity => ({
+      quantity,
+      netWeight,
+      netWeightUnit: netWeight === null ? null : POUND,
+      status: 'ACTIVE' as const,
+    }));
+  const usedUp = { ...holding([1], 2)[0]!, status: 'DEPLETED' as const };
 
   it.each([
-    ['one half full', 0.5, holding(0.5), 1],
-    ['two part-used ones that make less than one', 0.75, holding(0.25, 0.5), 2],
-    ['as its count says, until its purchases are held', 2, holding(1), 2],
+    ['one half full', 0.5, 1, holding([0.5]), 1, 5],
+    ['two part-used ones', 0.75, 2, holding([0.25, 0.5]), 2, 5],
+    ['the ones in use, not one used up', 1, 1, [...holding([1]), usedUp], 1, 5],
     [
-      'the ones in use, not one used up',
-      1,
-      [...holding(1), { quantity: 1, status: 'DEPLETED' as const }],
-      1,
+      'two sizes, which no one size says',
+      2,
+      2,
+      [...holding([1]), ...holding([1], 2)],
+      2,
+      null,
     ],
-  ])('counts %s', (_stack, quantity, batches, packages) => {
-    expect(packagesIn({ quantity }, batches)).toBe(packages);
-  });
+    [
+      'one that says no size beside one that does',
+      2,
+      2,
+      [...holding([1]), ...holding([1], null)],
+      2,
+      null,
+    ],
+    ['one purchase the device does not hold', 2, 1, [], 2, 5],
+    ['a purchase of two the device does not hold', 2, 2, holding([1]), 2, null],
+  ])(
+    'counts %s',
+    (_stack, quantity, activeBatchCount, batches, started, size) => {
+      expect(
+        packagesIn(
+          { quantity, activeBatchCount, netWeight: 5, netWeightUnit: POUND },
+          batches,
+        ),
+      ).toEqual({ started, size });
+    },
+  );
 });
 
 describe('the order packages are used in', () => {
@@ -237,7 +266,7 @@ describe('recounting packages', () => {
     });
   });
 
-  it('fills a part-used package before it finds another', () => {
+  it('fills a part-used package with the part of a count, and finds the whole ones', () => {
     const jars = [pack('part', { held: 0.25 }), pack('whole')];
 
     expect(recountTo(jars, 1.75, { refills: true })).toEqual({
@@ -246,6 +275,11 @@ describe('recounting packages', () => {
     });
     expect(recountTo(jars, 3, { refills: true })).toEqual({
       left: [{ id: 'part', held: 1 }],
+      found: 1,
+    });
+    const halves = [pack('a', { held: 0.5 }), pack('b', { held: 0.5 })];
+    expect(recountTo(halves, 2, { refills: true })).toEqual({
+      left: [],
       found: 1,
     });
   });

@@ -298,10 +298,9 @@ purchase with its own amount, size, date, price, store and notes. Every stock
 write changes the packages first (`src/entities/pantryItem/packageRows.ts`) and
 then writes the stack from what they hold, so the two cannot disagree. The rules
 are pure (`domain/packages.ts`). A use takes an opened package first, then the
-soonest to expire, then the oldest, as the API's does. A recount is the phone's
-own rule: lower, it takes the difference as a use does, where the API takes from
-every package in proportion; higher, it refills part-used packages before it
-adds an undated one. A stack with no package row holds its stock on its own row, which becomes its
+soonest to expire, then the oldest, and a recount moves whole packages, both as
+the API's do: lower, it takes the difference as a use does; higher, whole
+packages join as an undated one and the part fills those already started. A stack with no package row holds its stock on its own row, which becomes its
 first package at the next change.
 
 **A list holds a food once.** An add, or a line a new list carries, lands on the
@@ -500,14 +499,14 @@ own earlier write on that stack returned, as every queued write does, never onto
 row's absolute count ahead of the answer:
 
 - **Still have** moves nothing.
-- **Some left** sets the count in the stack's unit. Where one purchase has a package that can be judged by
-  eye (`openPackageOf`), it is set on an Empty-to-Full scale instead, with the count one tap away. A level
+- **Some left** sets the count in the stack's unit. Where it has a package that can be judged by
+  eye (`openPackageOf`), and its packages all hold the same or say no size, it is set on an Empty-to-Full scale instead, with the count one tap away. A level
   left where it stood is Still have, and Empty with nothing beside it is Used up.
 - **Used up** and **Threw out** set zero.
   A count stated with what the packages hold (CHECK-04: one carton holding 40 fl oz) sets at once what
-  the server records for it: the packages as stated, what they hold, and for one purchase what is held as
-  that over the package size (40 of 64 fl oz is 0.625 of a carton). Across several purchases the server
-  owns that arithmetic. The ledger meaning is the API's:
+  the server records for it: the packages as stated, what they hold, and what is held as that over the
+  package size (40 of 64 fl oz is 0.625 of a carton), each package by its own size where the device holds
+  the stack's purchases (`countedStockFields`). Where it doesn't, the server owns that arithmetic. The ledger meaning is the API's:
 - Some left records an adjustment of the difference (10 eggs found as 6 is a correction of 4, CHECK-01).
 - Used up is a correction to zero, never consumption.
 - Threw out is waste.

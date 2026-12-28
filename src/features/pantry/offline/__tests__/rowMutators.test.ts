@@ -876,8 +876,15 @@ describe('RestockPantryItem', () => {
 });
 
 describe('what packages hold, as a write moves the stack', () => {
-  /** `s-pk`, holding `count` packages counted as the server counts whole ones. */
-  const packed = (count: number, over: Record<string, unknown>) =>
+  /**
+   * `s-pk`, holding `count` packages counted as the server counts whole ones,
+   * and the purchases they came in, where they are held.
+   */
+  const packed = (
+    count: number,
+    over: Record<string, unknown>,
+    purchases: readonly Record<string, unknown>[] = [],
+  ) =>
     rows.applyServer({
       rows: [
         {
@@ -889,9 +896,18 @@ describe('what packages hold, as a write moves the stack', () => {
               __typename: 'StockBreakdown',
               fullPackages: Math.floor(count),
             },
+            ...(purchases.length > 0 && { activeBatchCount: purchases.length }),
             ...over,
           }),
         },
+        ...purchases.map((purchase, index) => ({
+          table: 'pantry_item_batch',
+          row: serverBatch(`b-pk-${index}`, {
+            pantryItemId: 's-pk',
+            quantity: amount(1),
+            ...purchase,
+          }),
+        })),
       ],
     });
   const CASE = {
@@ -1030,7 +1046,17 @@ describe('what packages hold, as a write moves the stack', () => {
     ...CASE,
     packageSize: { ...weight(120, 'oz'), unit: unit('oz') },
   };
-  it.each([
+  it.each<
+    [
+      string,
+      Record<string, unknown> & {
+        count: number;
+        purchases?: readonly Record<string, unknown>[];
+      },
+      { held: number; remainingNetWeight?: number },
+      Record<string, unknown>,
+    ]
+  >([
     [
       'two 5 lb bags with 6 lb in them: one whole, and a fifth of the other',
       { count: 2, ...BAG, remaining: weight(10, 'lb') },
@@ -1067,10 +1093,38 @@ describe('what packages hold, as a write moves the stack', () => {
         amountLeft: { value: 5, unitId: 'can' },
       },
     ],
+    [
+      'two bags of two purchases with 9 lb in them: the open one fuller',
+      {
+        count: 1.5,
+        ...BAG,
+        remaining: weight(7.5, 'lb'),
+        purchases: [
+          { ...BAG, isOpened: true, remaining: weight(2.5, 'lb') },
+          { ...BAG, remaining: weight(5, 'lb') },
+        ],
+      },
+      { held: 2, remainingNetWeight: 9 },
+      {
+        heldQuantity: amount(1.8),
+        stockBreakdown: { fullPackages: 1 },
+        remaining: { value: 9, unitId: 'lb' },
+      },
+    ],
+    [
+      'a jar and a half of two part-used ones: the first filled, half in the next',
+      {
+        count: 0.75,
+        trackingUnit: unit('jar'),
+        purchases: [{ quantity: amount(0.25) }, { quantity: amount(0.5) }],
+      },
+      { held: 1.5 },
+      { heldQuantity: amount(1.5), stockBreakdown: { fullPackages: 1 } },
+    ],
   ])(
     'holds what a recount says is left in them: %s',
-    (_case, { count, ...held }, recount, holds) => {
-      packed(count, held);
+    (_case, { count, purchases, ...held }, recount, holds) => {
+      packed(count, held, purchases);
 
       rows.begin(
         writeOf(

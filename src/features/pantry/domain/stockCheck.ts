@@ -52,8 +52,8 @@ export interface StackToCheck extends DatedStack {
     readonly isDisplayedAsFraction: boolean | null;
   } | null;
   /**
-   * The package "Some left" can say the level of. Only of a stack bought at
-   * once: the server takes a lower count from each purchase in proportion.
+   * The package "Some left" can say the level of: a count moves the open one
+   * first. Null where the stack's purchases hold packages of different sizes.
    */
   readonly openPackage: OpenPackage | null;
 }

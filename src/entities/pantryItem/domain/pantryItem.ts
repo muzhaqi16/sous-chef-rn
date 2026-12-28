@@ -216,7 +216,10 @@ export interface PantryItemBatch {
   readonly batchNumber: number;
   readonly quantity: number;
   readonly status: BatchStatus;
+  /** A package of it is open: opened, drawn on, or left part-used. */
   readonly isOpened: boolean;
+  /** The day it was opened; null while closed, or while nobody said when. */
+  readonly openedAt: string | null;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
   /** It was already past its date when it was frozen. */

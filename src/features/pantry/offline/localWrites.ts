@@ -85,7 +85,6 @@ import { rowsOfPantry, rowsOfStack } from './pantryRowFeed';
 import {
   bumpStockFields,
   drawInsideFields,
-  heldStockAt,
   heldStockFields,
   readingOf,
   stackUnitsIn,
@@ -104,6 +103,7 @@ import {
 import {
   activePackagesOf,
   addPackage,
+  countedStockFields,
   discardExpiredPackages,
   drawPackages,
   ensurePackaged,
@@ -688,10 +688,7 @@ const setStockRows: RowMutator<SetStockInputs> = {
     }
     edit.patch(PANTRY_ITEM_TABLE, id, {
       updatedAt: now,
-      ...heldStockAt(stack, held, stackUnitsIn(edit, stack), {
-        shown,
-        remainingNetWeight,
-      }),
+      ...countedStockFields(edit, stack, { held, shown, remainingNetWeight }),
     });
   },
 };
@@ -780,9 +777,7 @@ const stockCheckRows: RowMutator<StockCheckInputs> = {
       }
       const after = edit.read(PANTRY_ITEM_TABLE, pantryItemId) ?? stack;
       edit.patch(PANTRY_ITEM_TABLE, pantryItemId, {
-        ...heldStockAt(after, held, stackUnitsIn(edit, after), {
-          remainingNetWeight,
-        }),
+        ...countedStockFields(edit, after, { held, remainingNetWeight }),
         updatedAt: now,
       });
     }

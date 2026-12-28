@@ -398,10 +398,12 @@ input AdjustPantryItemQuantityInput {
   The count found, in the unit it states: the stack's tracking unit, or one
   converted exactly within its kind (2.5 lb onto a gram stack; dozens onto
   pieces). Another kind is refused on quantity.unit. The recount's ledger row
-  keeps it as stated. A count lost is drawn from the held batches in
-  proportion, at their cost, as an ADJUSTMENT; a count found joins as a new
-  batch valued at the stack's unitCost, its known value over every unit held
-  (uncosted when unitCost is null), recorded as a RESTOCK correction.
+  keeps it as stated. A count lost is an ADJUSTMENT, drawn from the held
+  batches at their cost in the order a use draws them: the opened package
+  first, then the earliest date. A count found is a RESTOCK correction: the
+  whole packages are one new batch at the stack's average cost (uncosted when
+  that is not known) with no expiry date, and the fraction fills the part-used
+  package up to full.
   """
   quantity: QuantityInput!
   """Why the adjustment was made (required for audit trail)"""
@@ -409,11 +411,11 @@ input AdjustPantryItemQuantityInput {
   """
   The remaining contents a full recount found (dual-tracked items only), in a unit of
   the stack's net-weight kind, never the tracking unit; another is refused on
-  remaining.unit. It is spread over the held batches that record a weight, in proportion
-  to what each holds, each keeping its count. Weight lost is recorded as an ADJUSTMENT
-  drawn at cost; weight found joins those batches at their cost basis, recorded as a
-  RESTOCK correction. A loss and an equal find cancel, and neither is consumption. Refused with
-  a ValidationError on this field when no held batch records a weight.
+  remaining.unit. Each held batch keeps its count. Weight lost is recorded as an
+  ADJUSTMENT, drawn at cost in the order a use draws the batches; weight found fills
+  them up to their package sizes at their cost basis, recorded as a RESTOCK correction.
+  Neither is consumption. Refused with a ValidationError on this field when no held
+  batch records a weight.
   """
   remaining: QuantityInput
   """
@@ -1949,7 +1951,7 @@ enum ConversionType {
 The stack whose expired stock convertExpiredPantryItemToWaste writes off.
 """
 input ConvertExpiredPantryItemToWasteInput {
-  """The stack; the caller must be allowed to remove items from its pantry"""
+  """The stack; the caller must be allowed to edit items in its pantry"""
   id: ID!
   """
   The viewer's calendar date. Every batch whose expiry date is before it is
@@ -9589,7 +9591,7 @@ type Membership {
   """Grants adding items to the home's pantries"""
   canAddItems: Boolean!
   """
-  Grants creating and editing the home's pantries, storage locations and pantry items
+  Grants creating and editing the home's pantries, storage locations and pantry items, and using or wasting their stock
   """
   canEditPantry: Boolean!
   """Grants inviting people to the home"""
@@ -9598,7 +9600,9 @@ type Membership {
   Grants editing the home's settings and managing its members and invites. Deleting a pantry takes the home's owner
   """
   canManageHome: Boolean!
-  """Grants removing items from the home's pantries"""
+  """
+  Grants deleting items from the home's pantries; bringing one to zero, wasted or used, takes canEditPantry
+  """
   canRemoveItems: Boolean!
   """
   Whether the member can see the home's pantries. It applies to every role,
@@ -10885,7 +10889,8 @@ type Mutation {
   ): MoveShoppingItemToPantryResult!
   """
   Mark a specific batch as opened.
-  Sets isOpened=true and openedAt to current time on the targeted batch.
+  Sets isOpened=true and openedAt to current time on the targeted batch. A batch
+  that already has an openedAt is refused.
   """
   openPantryItemBatch(
     """The batch to open"""
@@ -10926,6 +10931,7 @@ type Mutation {
   entries that apply commit together, computed from the stacks as they are
   now, and a replay applies nothing twice and retries no failed entry. Each
   changed stack is published to pantry subscribers after the check commits.
+  Every answer needs canEditPantry, THREW_OUT included.
   """
   recordPantryStockCheck(
     """The pantry and the answers about its stacks"""
@@ -12929,12 +12935,17 @@ type PantryItemBatch {
   """
   isExpiryManual: Boolean!
   """
-  Whether the batch has been opened, by openPantryItemBatch or by a use drawing on it; false when it arrives
+  Whether a package of the batch is open: opened by openPantryItemBatch, drawn
+  on by a use, or part-used by any other change to the stock (a correction, a
+  cook, 1.5 jars added). An open package is used first.
   """
   isOpened: Boolean!
   """Free text given when the stock arrived; null when none"""
   notes: String
-  """When the batch was opened; null while it is unopened"""
+  """
+  When the batch was opened; null while it is unopened, and while it is open
+  but nobody said when. openPantryItemBatch or the next use then sets it.
+  """
   openedAt: DateTime
   """
   This batch's own package size, in the stack's net-weight unit (a 22 oz jar is
@@ -23722,7 +23733,7 @@ type WasteByReason {
 input WastePantryItemBatchInput {
   """
   The batch to waste: everything it holds is written off. It must be ACTIVE
-  and hold stock; the caller must be allowed to remove items from its pantry.
+  and hold stock; the caller must be allowed to edit items in its pantry.
   """
   batchId: ID!
   """Whether the waste was composted; false when omitted"""

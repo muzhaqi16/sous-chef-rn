@@ -12,7 +12,7 @@ import { stackAmountIn } from './domain/stackAmount';
 import { stackMeasureOf } from './stackMeasure';
 import type { StackStorage } from './domain/pantryItem';
 import type { PantryItemFields } from './pantryRows.generated';
-import { countOf, packageHeld } from './domain/packages';
+import { countOf, packageHeld, type PackagedStock } from './domain/packages';
 import {
   amountLeftOf,
   fullPackagesAfter,
@@ -248,8 +248,8 @@ export function bumpStockFields(
 }
 
 /**
- * Whether contents counted in a stack say what its packages hold: the server
- * recounts one purchase in place. Only it knows what each of several holds.
+ * Whether contents counted in a stack say by themselves what its packages hold:
+ * the server recounts one purchase in place. Several need to be held to tell.
  */
 const recountsInPlace = ({
   packageSize,
@@ -260,10 +260,26 @@ const recountsInPlace = ({
   packageSize.unit.id !== trackingUnit.id &&
   activeBatchCount <= 1;
 
+/** One purchase recounted: an open bag is the part of it left, by what is in it. */
+function inPlace(
+  { packageSize }: StackRow,
+  counted: number,
+  remaining: number,
+): PackagesCounted {
+  const held = snapStock(
+    packageHeld({ size: packageSize?.value, remaining, otherwise: counted }),
+  );
+  return { held, fullPackages: Math.floor(held) };
+}
+
+/** What a count leaves a stack's packages holding, a part-used one as its part. */
+export type PackagesCounted = Pick<PackagedStock, 'held' | 'fullPackages'>;
+
 /**
  * A stack set to hold `held`, as a count or a stock check sets it: its
  * packages' contents moved to go with the count first, so its amount left
  * never reads the old contents, unless the write states what they hold.
+ * `packages` is what they hold after, where the device can tell.
  */
 export function heldStockAt(
   row: StackRow,
@@ -272,20 +288,15 @@ export function heldStockAt(
   stated: {
     shown?: ShownAmount | undefined;
     remainingNetWeight?: number | undefined;
+    packages?: PackagesCounted | null;
   } = {},
 ): Partial<StackRow> {
   const recounted =
-    stated.remainingNetWeight !== undefined && recountsInPlace(row);
-  // An open bag is the part of it left, by what is in it.
-  const left = recounted
-    ? snapStock(
-        packageHeld({
-          size: row.packageSize?.value,
-          remaining: stated.remainingNetWeight,
-          otherwise: held,
-        }),
-      )
-    : held;
+    stated.packages ??
+    (stated.remainingNetWeight !== undefined && recountsInPlace(row)
+      ? inPlace(row, held, stated.remainingNetWeight)
+      : null);
+  const left = recounted?.held ?? held;
   const inside = {
     ...movedContents(row, left - row.heldQuantity.value, units),
     ...(stated.remainingNetWeight !== undefined && {
@@ -304,7 +315,7 @@ export function heldStockAt(
           heldQuantity: figureIn(left, row.trackingUnit.id),
           stockBreakdown: {
             ...row.stockBreakdown,
-            fullPackages: Math.floor(left),
+            fullPackages: recounted.fullPackages,
           },
         }),
       },

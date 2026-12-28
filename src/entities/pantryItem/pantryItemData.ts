@@ -141,6 +141,7 @@ const toPantryItemBatch = (
   quantity: row.quantity.value,
   status: row.status,
   isOpened: row.isOpened,
+  openedAt: row.openedAt,
   expiresOn: row.expiresOn,
   expiryKind: row.expiryKind,
   wasPastDateWhenFrozen: row.wasPastDateWhenFrozen,
@@ -555,30 +556,35 @@ export function usePantryItemBatch(id: string | null): PantryItemBatch | null {
   return row ? toPantryItemBatch(row, units) : null;
 }
 
-/** A stack's batches the device holds, live, in no particular order. */
+/** The batches of these stacks the device holds, live, in no particular order. */
+export function useBatchesOfStacks(
+  pantryItemIds: readonly string[],
+): readonly PantryItemBatch[] {
+  return useTableRead<MappedRows<PantryItemBatch>>(
+    pantryItemIds.length > 0 ? heldReplica() : null,
+    BATCH_TABLES,
+    `pantryItemBatches:${pantryItemIds.join(',')}`,
+    (store, previous) =>
+      mapRows(
+        rowDb(store)
+          .select()
+          .from(pantryItemBatchRows)
+          .where(inArray(pantryItemBatchRows.pantryItemId, [...pantryItemIds]))
+          .orderBy(asc(pantryItemBatchRows.id))
+          .all(),
+        previous,
+        row => toPantryItemBatch(row, unitIndexIn(store)),
+        unitIndexIn(store),
+      ),
+    NO_MAPPED_ROWS,
+  ).values;
+}
+
+/** One stack's batches the device holds, live. */
 export function usePantryItemBatches(
   pantryItemId: string | null,
 ): readonly PantryItemBatch[] {
-  return useTableRead<MappedRows<PantryItemBatch>>(
-    pantryItemId ? heldReplica() : null,
-    BATCH_TABLES,
-    `pantryItemBatches:${pantryItemId ?? ''}`,
-    (store, previous) =>
-      pantryItemId
-        ? mapRows(
-            rowDb(store)
-              .select()
-              .from(pantryItemBatchRows)
-              .where(eq(pantryItemBatchRows.pantryItemId, pantryItemId))
-              .orderBy(asc(pantryItemBatchRows.id))
-              .all(),
-            previous,
-            row => toPantryItemBatch(row, unitIndexIn(store)),
-            unitIndexIn(store),
-          )
-        : NO_MAPPED_ROWS,
-    NO_MAPPED_ROWS,
-  ).values;
+  return useBatchesOfStacks(pantryItemId ? [pantryItemId] : []);
 }
 
 /**

@@ -193,7 +193,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
               testID={pantryTestIDs.batchUse(batch.id)}
             />
           ) : null}
-          {!batch.isOpened && !!onOpen && (
+          {batch.openedAt === null && !!onOpen && (
             <IconButton
               name="open-outline"
               size="xsPlus"

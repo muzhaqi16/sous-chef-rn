@@ -75,6 +75,8 @@ export interface PantryItemBatchSeed {
   quantity?: number;
   status?: BatchStatus;
   isOpened?: boolean;
+  /** The day it was opened; nobody said unless said. */
+  openedAt?: string | null;
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
   /** The date a move to the freezer sets; none unless said. */
@@ -628,6 +630,7 @@ const batchRow = (
   pantryItemId,
   status: 'ACTIVE',
   isOpened: false,
+  openedAt: null,
   expiresOn: null,
   expiryKind: null,
   ifFrozenExpiresOn: null,

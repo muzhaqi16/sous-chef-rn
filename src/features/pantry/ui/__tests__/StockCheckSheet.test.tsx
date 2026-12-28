@@ -328,6 +328,18 @@ const carton = aPantryItem({
   netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
   batches: [aPantryItemBatch({ id: 'b1' })],
 });
+/** Two cartons bought on two days, the later of `size` fl oz. */
+const twoCartons = (size: number) => ({
+  ...carton,
+  quantity: 2,
+  batches: [64, size].map((value, index) =>
+    aPantryItemBatch({
+      id: `b${index + 1}`,
+      quantity: 1,
+      packageSize: { value, unit: 'fl oz', type: 'VOLUME' },
+    }),
+  ),
+});
 const HALF_LEVEL = PACKAGE_LEVELS.indexOf(1 / 2);
 
 it.each<[string, PantryItemSeed, number, string, object, string]>([
@@ -351,6 +363,18 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
       answer: 'SOME_LEFT',
       quantity: { value: 1, unit: { id: 'unit-carton' } },
       remaining: { value: 32, unit: { id: 'unit-fl oz' } },
+    },
+    'level',
+  ],
+  [
+    'half a carton of two bought on two days as what is in both',
+    twoCartons(64),
+    HALF_LEVEL,
+    'About 1/2 left, 32 fl oz. 1 more, unopened',
+    {
+      answer: 'SOME_LEFT',
+      quantity: { value: 2, unit: { id: 'unit-carton' } },
+      remaining: { value: 96, unit: { id: 'unit-fl oz' } },
     },
     'level',
   ],
@@ -439,25 +463,29 @@ it("asks a refused level again from where the stack stands by then, so saving it
   });
 });
 
-// The server draws a count over purchases of several days its own way, and no
-// one level is of two open bags.
+// No one level is of two open jars, nor says what cartons of two sizes hold.
 it.each<[string, PantryItemSeed]>([
+  ['of two sizes', twoCartons(32)],
   [
-    'bought on several days',
-    { ...honey, batches: ['b1', 'b2'].map(id => aPantryItemBatch({ id })) },
-  ],
-  [
-    'of two bags holding less than one',
-    { ...honey, quantity: 2, heldQuantity: 0.6, fullPackages: 0 },
+    'with two part-used jars',
+    {
+      ...honey,
+      quantity: 0.75,
+      fullPackages: 0,
+      batches: [
+        aPantryItemBatch({ id: 'b1', quantity: 0.25 }),
+        aPantryItemBatch({ id: 'b2', quantity: 0.5 }),
+      ],
+    },
   ],
 ])('asks for the amount of a stack %s', async (_stack, stack) => {
   await openCheck(naming(doubted(stack)), [stack]);
 
-  pick('honey', 'STILL_HAVE');
-  pick('honey', 'SOME_LEFT');
+  pick(stack.id, 'STILL_HAVE');
+  pick(stack.id, 'SOME_LEFT');
 
   expect(
-    screen.getByTestId(pantryTestIDs.stockCheckLeft('honey')),
+    screen.getByTestId(pantryTestIDs.stockCheckLeft(stack.id)),
   ).toBeVisible();
   expect(screen.queryByTestId(pantryTestIDs.packageLevel)).toBeNull();
 });

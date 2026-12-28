@@ -102,15 +102,6 @@ export const PantryActionModal: React.FC<PantryActionModalProps> = ({
   );
 };
 
-/** What one package holds, with the step its unit is rounded to. */
-const sizeOf = ({
-  netWeight,
-  netWeightUnit,
-}: Pick<StackWithUnit, 'netWeight' | 'netWeightUnit'>) =>
-  netWeight !== null && netWeightUnit
-    ? { value: netWeight, step: netWeightUnit.step }
-    : null;
-
 type PantryActionFrameProps = Omit<
   PantryActionModalProps,
   'visible' | 'pantryItemId' | 'onClose'
@@ -288,16 +279,20 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       netWeightUnitId: pantryItem?.netWeightUnit?.id,
     });
 
-  const openPackage = stock
-    ? openPackageOf({
-        isContainer: stock.unit.isContainer,
-        holdsPortions: stock.portionUnitId !== null,
-        held: stock.heldQuantity,
-        fullPackages: stock.fullPackages,
-        started: packages,
-        size: sizeOf(stock),
-      })
-    : null;
+  const openPackage =
+    stock && packages
+      ? openPackageOf({
+          isContainer: stock.unit.isContainer,
+          holdsPortions: stock.portionUnitId !== null,
+          held: stock.heldQuantity,
+          fullPackages: stock.fullPackages,
+          started: packages.started,
+          size:
+            packages.size !== null && stock.netWeightUnit
+              ? { value: packages.size, step: stock.netWeightUnit.step }
+              : null,
+        })
+      : null;
 
   const displayAsFractionOf = (unitId: string | undefined) =>
     unitId === trackingUnitId

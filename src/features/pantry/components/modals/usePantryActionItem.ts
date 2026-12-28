@@ -3,7 +3,11 @@ import {
   withItsUnit,
   type StackWithUnit,
 } from '#entities/pantryItem/domain/pantryItem';
-import { narrowedTo, packagesIn } from '#entities/pantryItem/domain/packages';
+import {
+  narrowedTo,
+  type PackagesHeld,
+  packagesIn,
+} from '#entities/pantryItem/domain/packages';
 import {
   usePantryItem,
   usePantryItemBatches,
@@ -19,8 +23,8 @@ export function usePantryActionItem(
   pantryItem: StackWithUnit | null;
   /** What the action takes from: the stack, or the one batch it is on. */
   stock: StackWithUnit | null;
-  /** The packages in that stock, a part-used one counted whole. */
-  packages: number;
+  /** The packages in that stock. */
+  packages: PackagesHeld | null;
   state: DataState;
   retry: () => void;
 } {
@@ -41,7 +45,7 @@ export function usePantryActionItem(
     pantryItem,
     stock,
     // One batch alone is counted by its own quantity.
-    packages: stock ? packagesIn(stock, batch ? [] : batches) : 0,
+    packages: stock && packagesIn(stock, batch ? [] : batches),
     state,
     retry: () => {
       feedEngine.catchUp();

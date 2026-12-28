@@ -398,7 +398,7 @@ describe('recounting a stack', () => {
   });
 
   it.each(RECOUNTS)(
-    'takes what %s does not find as a use does, opening nothing',
+    'takes what %s does not find as a use does, opening only one left part-used',
     async (_, recount) => {
       const phone = onThePhone(eggs([SIX_SOON, TWELVE_LATER]));
 
@@ -411,6 +411,18 @@ describe('recounting a stack', () => {
         id: 'twelve',
         quantity: 10,
         isOpened: false,
+      });
+
+      await act(async () => {
+        await recount(phone, 9.5);
+      });
+
+      // Nobody said which day it was opened.
+      expect(phone.current.packages[0]).toMatchObject({
+        id: 'twelve',
+        quantity: 9.5,
+        isOpened: true,
+        openedAt: null,
       });
     },
   );

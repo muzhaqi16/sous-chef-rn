@@ -19,9 +19,15 @@ import {
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { openPackageOf } from '#entities/pantryItem/domain/openPackage';
-import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
-import { packagesStarted } from '#entities/pantryItem/domain/stockDisplay';
-import { heldStackIdsOf } from '#entities/pantryItem/pantryItemData';
+import { packagesIn } from '#entities/pantryItem/domain/packages';
+import {
+  isKeptFrozen,
+  type PantryItemBatch,
+} from '#entities/pantryItem/domain/pantryItem';
+import {
+  heldStackIdsOf,
+  useBatchesOfStacks,
+} from '#entities/pantryItem/pantryItemData';
 import { storageOf } from '#entities/pantryItem/stockRows';
 import type {
   DatedStack,
@@ -56,10 +62,20 @@ import { packagesSeenOf } from './pantryData';
 /** A stack to ask about; null until the device holds the unit it is in. */
 const toStackToCheck = (
   stack: PantryItemRow,
+  batches: readonly PantryItemBatch[],
   units: UnitIndex,
 ): StackToCheck | null => {
   const unit = unitOfRow(units, stack.trackingUnit);
   const sizeUnit = stack.packageSize && units.get(stack.packageSize.unit.id);
+  const packages = packagesIn(
+    {
+      quantity: stack.quantity.value,
+      activeBatchCount: stack.activeBatchCount,
+      netWeight: stack.packageSize?.value ?? null,
+      netWeightUnit: stack.packageSize?.unit ?? null,
+    },
+    batches,
+  );
   return (
     unit && {
       ...datedStackOf(stack),
@@ -72,20 +88,22 @@ const toStackToCheck = (
             isDisplayedAsFraction: sizeUnit?.isDisplayedAsFraction ?? null,
           }
         : null,
+      // A count states what the packages hold together, which one level says
+      // only of packages that hold the same.
       openPackage:
-        stack.activeBatchCount === 1
-          ? openPackageOf({
+        stack.packageSize && packages.size === null
+          ? null
+          : openPackageOf({
               isContainer: unit.isContainer,
               holdsPortions: stack.portionUnit !== null,
               held: stack.heldQuantity.value,
               fullPackages: stack.stockBreakdown.fullPackages,
-              started: packagesStarted(stack.quantity.value),
+              started: packages.started,
               size:
-                stack.packageSize && sizeUnit
-                  ? { value: stack.packageSize.value, step: sizeUnit.step }
+                packages.size !== null && sizeUnit
+                  ? { value: packages.size, step: sizeUnit.step }
                   : null,
-            })
-          : null,
+            }),
     }
   );
 };
@@ -119,8 +137,15 @@ export function useStacksLeftToCheck(
   ids: readonly string[],
 ): (StackToCheck | null)[] {
   const units = useUnitIndex();
+  const batches = useBatchesOfStacks(ids);
   return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
-    stack && stack.quantity.value > 0 ? toStackToCheck(stack, units) : null,
+    stack && stack.quantity.value > 0
+      ? toStackToCheck(
+          stack,
+          batches.filter(({ pantryItemId }) => pantryItemId === stack.id),
+          units,
+        )
+      : null,
   );
 }
 
