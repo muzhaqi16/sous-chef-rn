@@ -152,7 +152,7 @@ dependencies {
     }
 
     // AndroidX Photo Picker backport for devices running Android < 30
-    implementation("androidx.activity:activity:1.9.+")
+    implementation("androidx.activity:activity:1.9.3")
 
     // Receipt text recognition (TextRecognitionModule). The Play services variant
     // downloads its model on demand instead of bundling it in the APK.

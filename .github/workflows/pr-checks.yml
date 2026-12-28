@@ -28,7 +28,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -63,19 +62,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
 
-      # `npm run lint` passes --cache; without this it is always cold.
-      - name: Restore ESLint cache
-        uses: actions/cache@v4
-        with:
-          path: .eslintcache
-          key: ${{ runner.os }}-eslintcache-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-eslintcache-
-
+      # No ESLint cache: a checkout changes every file's time, so it never hits,
+      # and keyed by content it would miss what another file's types changed.
       - name: Run ESLint
         run: npm run lint
 
@@ -93,7 +85,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Run i18n check
         run: node scripts/check-i18n.mjs
@@ -115,10 +106,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies and generate GraphQL types
+        uses: ./.github/actions/setup-deps
 
       - name: Check for new compiler bailouts
         run: node scripts/check-compiler-bailouts.mjs
@@ -139,10 +129,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies and generate GraphQL types
+        uses: ./.github/actions/setup-deps
 
       - name: Check for stale cache fields
         run: node scripts/find-stale-cache-fields.mjs --check
@@ -209,7 +198,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -288,7 +276,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -344,7 +331,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -395,7 +381,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
@@ -451,7 +436,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: package.json
-          cache: 'npm'
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps

@@ -234,10 +234,10 @@ access"), and `build-android.yml`, which sets its own `permissions:`, lists
 2. Setup Android SDK, `local.properties`
 3. Validate Gradle wrapper
 4. Install npm dependencies (`npm ci`) and generate the GraphQL types
-5. Setup keystore — Play Store upload key or regular release key (from environment secrets)
+5. Write the keystore file — Play Store upload key or regular release key. Its passwords reach Gradle as environment variables of the build step alone, so none stays on the runner
 6. Generate `.env` file — Writes environment-specific config from GitHub environment secrets/variables
 7. Build — `assembleRelease`, `assembleStaging`, or `bundleRelease` (Play Store)
-8. Upload the native symbols to Crashlytics (Play Store only; a failed upload warns)
+8. Make the native symbols and upload them to Crashlytics (Play Store only; a failure warns)
 9. Check the bundle: build identity, launch-argument sign-in, third-party credentials
 10. Verify 16KB page alignment and rename the APKs (APK builds only)
 11. Archive the build in MinIO
@@ -277,7 +277,7 @@ Every merge to `main`, and a dispatch on `main` with `build_type: playstore` and
 3. The build job builds and checks the bundle as before, archives it in MinIO under `android/main/<code>/`, and hands the bundle and `mapping.txt` to the next job as an artifact. The self-hosted runner never holds Play access.
 4. `upload-internal` uploads them with fastlane (`fastlane/Fastfile`, lane `upload_internal`) and tags the commit `play-build/<code>`, which promotion reads. No trigger matches that tag, and the API ignores it.
 
-The fastlane jobs run on ubuntu-latest through `.github/actions/setup-fastlane`: keyless Google sign-in, then fastlane from `fastlane/Gemfile` (its own lockfile, Ruby 4.0, frozen install). No Play key is stored anywhere: the Workload Identity provider issues a short-lived token only to this repository's `main`, only to `build-android.yml` and `promote-android.yml`, and only to a job in the `play-internal` or `play-production` environment. Run lanes locally with `BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane android <lane>`; Play calls need `gcloud auth application-default login --scopes=openid,email,https://www.googleapis.com/auth/androidpublisher` first.
+The fastlane jobs run on ubuntu-latest through `.github/actions/setup-fastlane`, whose third-party actions are pinned to a commit, since they run beside Play access: keyless Google sign-in, then fastlane from `fastlane/Gemfile` (its own lockfile, Ruby 4.0, frozen install). No Play key is stored anywhere: the Workload Identity provider issues a short-lived token only to this repository's `main`, only to `build-android.yml` and `promote-android.yml`, and only to a job in the `play-internal` or `play-production` environment. Run lanes locally with `BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane android <lane>`; Play calls need `gcloud auth application-default login --scopes=openid,email,https://www.googleapis.com/auth/androidpublisher` first.
 
 **One-time setup.** In Google Cloud (any project you own; `<owner>` is this repository's owner):
 
