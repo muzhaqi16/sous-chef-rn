@@ -477,7 +477,7 @@ function PantryMainContent({
         onItemEdit={permissions.canEditItems ? handleEditItem : undefined}
         onItemDelete={permissions.canRemoveItems ? handleDeleteItem : undefined}
         onItemConsume={permissions.canEditItems ? handleConsumeItem : undefined}
-        onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
+        onItemWaste={permissions.canRemoveItems ? handleWasteItem : undefined}
         onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
         onItemFreeze={permissions.canEditItems ? handleFreezeItem : undefined}
         onItemStillGood={permissions.canEditItems ? askStillGood : undefined}

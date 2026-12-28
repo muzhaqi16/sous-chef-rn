@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
-import { aHome, noHomes } from '#/test-utils/builders/home';
+import { aHome, noHomes, type HomeSeed } from '#/test-utils/builders/home';
 import {
   aPantry,
   aPantryItem,
@@ -110,6 +110,7 @@ function renderPantryTab({
   pantriesUnread = false,
   pantries = [kitchen],
   role = 'OWNER',
+  rights,
   layout,
   server,
   writesTo,
@@ -126,7 +127,8 @@ function renderPantryTab({
   /** The feed has read the home but not its pantries yet. */
   pantriesUnread?: boolean;
   pantries?: readonly PantrySeed[];
-  role?: 'OWNER' | 'GUEST';
+  role?: HomeSeed['role'];
+  rights?: HomeSeed['rights'];
   /** Where the device lays out each view as it mounts. */
   layout?: LaidOut;
   /** The person's change feed runs against this server. */
@@ -157,6 +159,7 @@ function renderPantryTab({
     id: 'h1',
     name: 'Smith Home',
     role,
+    rights,
     pantries: pantries.map(({ id }) => id),
     pantriesRead: !pantriesUnread,
   });
@@ -382,18 +385,23 @@ describe('the list', () => {
     await act(() => reachRead(server, 2));
   });
 
-  it('offers the swipe actions only a member who may take them', async () => {
-    renderPantryTab();
-    expect(rowActions('Rice')).toEqual(
-      expect.arrayContaining(['edit', 'delete']),
-    );
-  });
+  // The API takes a waste, as a delete, only from who may remove items.
+  it.each<[string, Pick<HomeSeed, 'role' | 'rights'>, string[]]>([
+    [
+      'an owner',
+      { role: 'OWNER' },
+      ['consume', 'waste', 'restock', 'edit', 'delete'],
+    ],
+    [
+      'a member who may not remove',
+      { role: 'MEMBER', rights: { canRemoveItems: false } },
+      ['consume', 'restock', 'edit'],
+    ],
+    ['a guest', { role: 'GUEST' }, []],
+  ])('offers %s only the row actions they may take', (_who, home, offered) => {
+    renderPantryTab(home);
 
-  it('offers a guest no edit or delete', async () => {
-    renderPantryTab({ role: 'GUEST' });
-
-    expect(rowActions('Rice')).not.toContain('edit');
-    expect(rowActions('Rice')).not.toContain('delete');
+    expect(rowActions('Rice')).toEqual(offered);
   });
 
   it('offers to add from an empty pantry only to a member who may', async () => {
