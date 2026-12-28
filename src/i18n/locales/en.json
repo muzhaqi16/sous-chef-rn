@@ -186,6 +186,7 @@
       "usageAmountMeasuredValue": "Enter an amount greater than zero.",
       "stockAmountPackagesSize": "We don't know how much one package of this holds. Enter the package size, or the amount with its unit (like 1 kg).",
       "unitId": "That unit can't be used here. Pick one from the list.",
+      "storeId": "That store can't be used. Check the store and try again.",
       "primaryUpc": "That barcode isn’t valid. Check its digits and try again.",
       "consumeUnit": "This item can't be used in that unit. Pick another from the list."
     },

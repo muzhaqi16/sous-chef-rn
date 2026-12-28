@@ -85,9 +85,14 @@ describe('PendingWrites', () => {
     const pending = seeded({ SetQuantity: refused });
     const { id } = pending.begin(SET_QUANTITY, { input: { quantity: 2 } });
 
-    pending.refuse(id);
+    // Told of the write as it went out, not as it was first shown.
+    const sent = {
+      variables: { input: { quantity: 2, storeId: 'store-1' } },
+      field: 'storeId',
+    };
+    pending.refuse(id, sent);
 
-    expect(refused).toHaveBeenCalledWith({ input: { quantity: 2 } });
+    expect(refused).toHaveBeenCalledWith(sent);
     expect(pending.get(id)).toBeUndefined();
   });
 

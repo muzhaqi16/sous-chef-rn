@@ -72,6 +72,7 @@ import {
 import {
   extractMutationPayload,
   isErrorTypename,
+  validationFieldName,
 } from '#apollo/utils/mutationPayload';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
@@ -657,6 +658,7 @@ export class QueueManager {
         payload?.code ?? null,
         payload?.resource ?? null,
         payload?.disposition,
+        validationFieldName(data),
       );
     }
 

@@ -20,7 +20,12 @@ import { lockedOn, type SeenLock } from './seen';
 import { UnshownWrites } from './unshownWrites';
 import type { LocalEffects } from '#replica/pendingWrite';
 import { replicaNow } from '#replica/replicaClock';
-import type { RegisteredConflict, LocalWriteTable } from './types';
+import type {
+  LocalWriteTable,
+  Refusal,
+  RefusalSettler,
+  RegisteredConflict,
+} from './types';
 import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 
 /** What `send` hands the mutation: a replay reads the same context off its entry. */
@@ -60,9 +65,7 @@ type Replica = LocalEffects & {
 };
 
 /** What a write settles beyond its rows when refused for good, by operation. */
-type RefusalTable = Readonly<
-  Record<string, (variables: OperationVariables) => void>
->;
+type RefusalTable = Readonly<Record<string, RefusalSettler>>;
 
 /**
  * The changes the server has not taken, from the queue's side: every write
@@ -374,9 +377,10 @@ export class PendingWrites {
 
   /**
    * The server refused a queued write for good: its rows go back to the
-   * server's copy, and its `refused` hook settles what lies beyond them.
+   * server's copy, and its `refused` hook settles what lies beyond them, from
+   * `refusal`, or the write as it was made when it went out unchanged.
    */
-  refuse(id: string): void {
+  refuse(id: string, refusal?: Refusal): void {
     const holder = this.holderOf(id);
     this.queued.delete(id);
     const write = holder?.get(id);
@@ -384,7 +388,7 @@ export class PendingWrites {
     const refused = write ? this.refusals[write.operationName] : undefined;
     if (!write || !refused) return;
     try {
-      refused(write.variables);
+      refused(refusal ?? { variables: write.variables });
     } catch (error) {
       errorService.reportError(error, {
         operation: `Refuse ${write.operationName}`,

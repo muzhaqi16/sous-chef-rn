@@ -203,7 +203,7 @@ because a write restored from the queue carries a deserialized document.
 |                               | `removes`, `leftOut`                                                                            | Names the rows the write takes away, or its answer leaves out                         |
 |                               | `commit`                                                                                        | Once, as the answer lands: lands what the answer does not state                       |
 | Replay hooks (`ReplayHooks`)  | `prepare`, `mergeReporter`, `settled`, `converged`, `gone`, `refusedRows`, `overwritesQuantity` | How a replay is restated and settled                                                  |
-|                               | `refused`                                                                                       | When the server refuses a queued write for good: settles what it left beyond the rows |
+|                               | `refused`                                                                                       | The server refused it for good, on the field given: settles what lies beyond the rows |
 
 Unstated, a subject is the input's `id`, minted by a `Create*Input` and deleted by a `Delete*Input`
 (`queuedSubject.ts`). Replay behaviour keeps its own registries, keyed by the same operation

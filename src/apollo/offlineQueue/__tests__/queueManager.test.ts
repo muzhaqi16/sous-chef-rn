@@ -2013,6 +2013,7 @@ describe('QueueManager', () => {
             updateShoppingList: {
               __typename: 'ValidationError',
               message: 'name must not be empty',
+              issues: [{ path: 'input.name' }],
             },
           },
         });
@@ -2036,6 +2037,7 @@ describe('QueueManager', () => {
             mutationId: 'proc-rejected',
             operationName: operationNameOf(UpdateShoppingListDocument),
             entityId: 'list-1',
+            error: expect.objectContaining({ field: 'name' }),
           }),
         );
       });

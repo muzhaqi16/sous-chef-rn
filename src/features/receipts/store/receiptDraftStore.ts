@@ -183,6 +183,8 @@ interface ReceiptDraftState {
   closeReceipt: () => void;
   setPurchasedOn: (day: string) => void;
   chooseStore: (store: { id: string; name: string }) => void;
+  /** Ignored unless store `id` is the pick. */
+  unchooseStore: (id: string) => void;
   /** Ignored once its draft is gone, read or asked: an upload outlives it. */
   recordPhotoKeys: (scannedAt: string, keys: string[], masked: boolean) => void;
   /** Ignored once the draft is read or asked, unless a limit turned it away. */
@@ -346,6 +348,10 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
         },
         setPurchasedOn: day => patchDraft(() => ({ purchasedOn: day })),
         chooseStore: store => patchDraft(() => ({ store })),
+        unchooseStore: id =>
+          patchDraft(({ store }) =>
+            store?.id === id ? { store: undefined } : null,
+          ),
         recordPhotoKeys: (scannedAt, keys, masked) =>
           patchDraft(draft =>
             draft.scannedAt === scannedAt && !draft.parsed && !draft.serverParse
@@ -439,11 +445,6 @@ export const savedCheckIn = (): ReceiptCheckIn | undefined =>
 export const isReceiptSaved = (): boolean =>
   !!useReceiptDraftStore.getState().draft;
 
-/**
- * Settles check-in `checkInId` on the saved receipt; one it does not hold
- * changes nothing. Returns the receipt the settle ended, so its lookups can
- * go; null while one stays.
- */
 /** The receipt line a check-in line's purchase id was minted for. */
 export const receiptLineOfPurchase = (purchaseId: string): number | null => {
   const lines = useReceiptDraftStore.getState().draft?.checkIn?.lines ?? {};
@@ -453,6 +454,11 @@ export const receiptLineOfPurchase = (purchaseId: string): number | null => {
   return found ? Number(found[0]) : null;
 };
 
+/**
+ * Settles check-in `checkInId` on the saved receipt; one it does not hold
+ * changes nothing. Returns the receipt the settle ended, so its lookups can
+ * go; null while one stays.
+ */
 export const settleSavedCheckIn = (
   checkInId: string,
   outcomes: readonly CheckInLineOutcome[],
@@ -461,6 +467,10 @@ export const settleSavedCheckIn = (
   settleCheckIn(checkInId, outcomes);
   return useReceiptDraftStore.getState().draft ? null : draft;
 };
+
+/** Takes store `id` off the saved receipt that picked it. */
+export const unchooseSavedStore = (id: string): void =>
+  useReceiptDraftStore.getState().unchooseStore(id);
 
 /** The draft's writes. Stable, so reading them never re-renders. */
 export const useReceiptDraftActions = () =>

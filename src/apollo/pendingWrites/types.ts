@@ -20,6 +20,19 @@ export interface WriteSubject {
 }
 
 /**
+ * A write the server refused for good, as it went out: a store a check-in
+ * waited for is in these variables, not in those it was first shown with.
+ */
+export interface Refusal {
+  variables: OperationVariables;
+  /** The input it was refused on, where the server named one. */
+  field?: string;
+}
+
+/** Settles what a refused write left beyond its rows. */
+export type RefusalSettler = (refusal: Refusal) => void;
+
+/**
  * How the queue holds one operation's write: what it stays in order behind,
  * how a stale or refused one settles, and how a resend converges. What it
  * changes on the device is its row mutator's (`defineRowWrite`). Members are

@@ -234,7 +234,7 @@ describe('a write the row store holds that settles beyond its rows', () => {
 
     pending.refuse(write.id);
 
-    expect(refused).toHaveBeenCalledWith(write.variables);
+    expect(refused).toHaveBeenCalledWith({ variables: write.variables });
     expect(shown()).toMatchObject({ itemName: 'Milk' });
   });
 });
