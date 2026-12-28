@@ -64,7 +64,7 @@ prod environment: PROD_KEYSTORE_BASE64 (overrides for production)
 | `dev`       | build-android.yml | `dev-v*` tags                  | Development testing                  |
 | `stg`       | build-android.yml | `stg-v*` tags                  | Pre-production QA                    |
 | `prod`      | build-android.yml | `prod-v*` tags, merges to main | Production releases (Android)        |
-| `prod`      | build-ios.yml     | `v*`, `ios-v*` tags            | Production releases (iOS, App Store) |
+| `prod`      | build-ios.yml     | Manual dispatch                | iOS build outside Xcode Cloud        |
 
 ### What Each Environment Contains
 

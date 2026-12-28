@@ -19,7 +19,7 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 | **E2E Nightly**     | Daily at 2 AM UTC                         | ~90 min    | Comprehensive nightly regression testing                  |
 | **Build Android**   | Push to main, git tags or manual dispatch | ~3-10 min  | Build Android APK/AAB; main goes to Play's internal track |
 | **Promote Android** | Manual dispatch on main                   | ~5 min     | Send one internal build to production (approval needed)   |
-| **Build iOS**       | Git tags (`v*`, `ios-v*`)                 | ~30 min    | Build, sign & upload to App Store Connect                 |
+| **Build iOS**       | Manual dispatch; tags only run its check  | ~30 min    | Build and sign the app; Xcode Cloud makes the store build |
 
 ---
 
@@ -338,47 +338,36 @@ If a newer build has replaced it on the internal track, the promotion fails; tes
 
 ### 6. Build iOS (`build-ios.yml`)
 
+Xcode Cloud builds the app the App Store gets (`ios/ci_scripts/ci_post_clone.sh`). This workflow is a second way to build and sign it, started by hand.
+
 **Triggers:**
 
-- Push tags: `v*`, `ios-v*`
+- Push tags `v*`, `ios-v*`: the release check alone, no build. Xcode Cloud does not wait for it
+- Manual dispatch: builds, signs and exports the app. It uploads to App Store Connect only with **Upload to App Store Connect** ticked, which also needs a store tag (exactly `vX.Y.Z` or `ios-vX.Y.Z`) and a passed release check
 
-**Runner:** Self-hosted macOS (mac-mini-m1)
+**Runner:** GitHub-hosted `macos-26`
 
 **Environment:** Always `prod`
 
-The version number is extracted from the tag (stripping the `v` or `ios-v` prefix) and set as the marketing version, so the workflow refuses any tag that isn't exactly `vX.Y.Z` or `ios-vX.Y.Z`. The GitHub Actions run number is used as the build number.
+The marketing version comes from the tag, or from the Xcode project on a branch. The build number is the workflow's run number, so an upload is refused if App Store Connect already has a higher one for that version.
 
 **Pipeline steps:**
 
 1. Checkout repository
-2. Install Apple certificate & provisioning profile — Decodes base64 secrets, creates a temporary keychain, installs the distribution certificate and provisioning profiles
-3. Setup Node.js (v20)
-4. Clean workspace and npm cache
-5. Install npm dependencies
-6. Generate `.env` file — Writes config from the `prod` environment secrets/variables for `react-native-config`
-7. Install CocoaPods dependencies
-8. Set version from git tag (marketing version + build number)
-9. Build Xcode archive — Manual code signing with Apple Distribution certificate and `souschef-appstore-dist` provisioning profile
-10. Export IPA — App Store distribution method
-11. Upload to App Store Connect — Uses App Store Connect API key via `xcrun altool`
-12. Upload build artifact to GitHub Actions (3-day retention)
-
-**Usage:**
-
-```bash
-# Using npm tag script (recommended)
-npm run tag:ios           # Creates ios-v{version} from package.json
-
-# Or using git tags manually
-git tag ios-v1.2.0 && git push origin ios-v1.2.0
-git tag v1.2.0 && git push origin v1.2.0       # alternate pattern
-```
+2. Install the Apple certificate and provisioning profile in a temporary keychain
+3. Install npm dependencies and generate the GraphQL types
+4. Generate `.env` file from the `prod` environment's secrets and variables
+5. Install CocoaPods dependencies
+6. Build the archive, signed with the Apple Distribution certificate; the `souschef-appstore-dist` profile goes to the app's target alone
+7. Check the bundle: build identity, launch-argument sign-in, third-party credentials
+8. Export the IPA
+9. Upload to App Store Connect with `xcrun altool`, when asked to
 
 **Required secrets (prod environment):**
 
 | Secret                         | Purpose                                      |
 | ------------------------------ | -------------------------------------------- |
-| `IOS_API_KEY`                  | Backend API key for iOS builds               |
+| `API_KEY`                      | Backend API key, the one Android uses        |
 | `IOS_BUILD_CERTIFICATE_BASE64` | Apple Distribution certificate (p12, base64) |
 | `P12_PASSWORD`                 | Certificate password                         |
 | `PROVISION_PROFILES_BASE64`    | Provisioning profiles archive (tgz, base64)  |
@@ -431,8 +420,8 @@ git tag stg-v1.2.0 && git push origin stg-v1.2.0        # Staging APK
 git tag prod-v1.2.0 && git push origin prod-v1.2.0      # Production APK
 
 # iOS
-git tag ios-v1.2.0 && git push origin ios-v1.2.0        # App Store
-git tag v1.2.0 && git push origin v1.2.0                # App Store (alternate)
+git tag ios-v1.2.0 && git push origin ios-v1.2.0        # Release check
+git tag v1.2.0 && git push origin v1.2.0                # Release check (alternate)
 
 # Check build status
 gh run list --workflow=build-android.yml
@@ -499,7 +488,7 @@ npm run test:e2e:build:android
 | ---------------------------------------------------- | ------------------------------- |
 | iOS E2E / smoke / nightly                            | `[self-hosted, macOS]`          |
 | Android E2E / smoke / nightly                        | `[self-hosted, Linux]`          |
-| iOS production build                                 | `[self-hosted, macOS]`          |
+| iOS build                                            | `macos-26` (GitHub-hosted)      |
 | Android build (all envs)                             | `[self-hosted, Linux]`          |
 | Utility (typecheck, lint, unit tests, status checks) | `ubuntu-latest` (GitHub-hosted) |
 
