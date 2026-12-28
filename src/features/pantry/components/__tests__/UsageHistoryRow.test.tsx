@@ -47,7 +47,7 @@ describe('UsageHistoryRow', () => {
   it.each<[number, UsagePurpose, string]>([
     [2, 'GENERAL', '-2 L'],
     [1.25, 'COOKING', '-1 1/4 L'],
-    [-0.5, 'ADJUSTMENT', '-1/2 L'],
+    [0.5, 'ADJUSTMENT', '-1/2 L'],
     [1, 'RESTOCK', '+1 L'],
   ])('signs %s of a %s use as %s', (quantityUsed, purpose, shown) => {
     showRow(record({ quantityUsed, purpose }));
@@ -104,10 +104,13 @@ describe('UsageHistoryRow', () => {
     },
   );
 
-  it.each<UsagePurpose>(['ADJUSTMENT', 'RESTOCK'])(
-    "shows a person's own reason on a %s row, as written",
-    purpose => {
-      // A correction that finds stock is recorded as a restock, and carries one.
+  // A correction that finds stock is recorded as a restock, and nobody bought it.
+  it.each<[UsagePurpose, string]>([
+    ['ADJUSTMENT', '-1 L'],
+    ['RESTOCK', '+1 L'],
+  ])(
+    "shows a person's correction on a %s row as one, with their own reason",
+    (purpose, shown) => {
       showRow(
         record({
           purpose,
@@ -115,6 +118,8 @@ describe('UsageHistoryRow', () => {
           adjustmentReason: 'Found two more at the back',
         }),
       );
+      expect(screen.getByText('Inventory adjusted')).toBeTruthy();
+      expect(screen.getByText(shown)).toBeTruthy();
       expect(screen.getByText('Found two more at the back')).toBeTruthy();
     },
   );
@@ -146,7 +151,7 @@ describe('UsageHistoryRow', () => {
     const recount = record({
       purpose: 'ADJUSTMENT',
       adjustmentKind: 'USER',
-      quantityUsed: -226.8,
+      quantityUsed: 226.8,
       usageUnit: { symbol: 'g' },
       statedAmount: {
         metric: reading(1.13, 'unit-kg', 'kg'),

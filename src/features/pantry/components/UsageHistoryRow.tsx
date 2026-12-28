@@ -53,32 +53,27 @@ export const UsageHistoryRow: React.FC<{
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
 
-  const isAdjustment = usage.purpose === 'ADJUSTMENT';
+  // Read off the kind, not the purpose: found stock is a RESTOCK row too.
+  const isCorrection = usage.adjustmentKind != null;
   // Only a purchase carries one; 0 is a price, null is unknown.
   const pricePaid =
     !showsCost || usage.totalCost == null ? null : money(usage.totalCost);
-  // Gated on the KIND, not the purpose: a correction that finds stock is
-  // recorded as a RESTOCK row and still carries one.
   const correction = correctionText(usage, t);
   const stated = usage.statedAmount
     ? formatReading(readingOf(usage.statedAmount, readingSystem))
     : null;
   // An estimate is good for "3 tbsp", not for the 0.094 carton it took off.
   const estimatedFor = usage.isEstimated ? stated : null;
-  const isRestock = usage.purpose === 'RESTOCK';
   // `string`: the wire can carry a purpose this client's enum predates;
   // `PURPOSE_LABEL_KEYS` (`analyticsTabs/shared.tsx`) types the ones it knows.
-  const purposeKey: string = `usagePurpose.${usage.purpose}`;
+  const purposeKey: string = `usagePurpose.${
+    isCorrection ? 'ADJUSTMENT' : usage.purpose
+  }`;
   const purposeLabel = isTranslationKey(purposeKey, 'pantry')
     ? t(purposeKey)
     : t('labels.unknown');
-  const quantityPrefix = isAdjustment
-    ? usage.quantityUsed >= 0
-      ? '+'
-      : ''
-    : isRestock
-    ? '+'
-    : '-';
+  // The amount is never negative: only a RESTOCK row puts stock in.
+  const quantityPrefix = usage.purpose === 'RESTOCK' ? '+' : '-';
 
   return (
     <View style={styles.row}>
@@ -87,8 +82,8 @@ export const UsageHistoryRow: React.FC<{
         {!!purposeLabel && (
           <Text
             role="caption"
-            tone={isAdjustment ? undefined : 'secondary'}
-            style={[styles.store, isAdjustment && styles.adjustmentPurpose]}
+            tone={isCorrection ? undefined : 'secondary'}
+            style={[styles.store, isCorrection && styles.adjustmentPurpose]}
           >
             {purposeLabel}
           </Text>
@@ -113,7 +108,7 @@ export const UsageHistoryRow: React.FC<{
       </View>
       <Text
         role="bodyStrong"
-        style={isAdjustment ? styles.adjustmentQuantity : undefined}
+        style={isCorrection ? styles.adjustmentQuantity : undefined}
       >
         {quantityPrefix}
         {estimatedFor ??
