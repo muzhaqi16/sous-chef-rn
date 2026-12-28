@@ -481,11 +481,12 @@ table's first column here names a metric.
 - **package_amount_stated** `{where: stock_check|use|waste, by: level|typed|preset}`:
   an amount saved where the Empty-to-Full scale of the open package was offered
   for it: how much is left in a stock check, or what a use or a waste takes.
-  `level` was set on the scale, `typed` in the field, and `preset` is the
-  amount the sheet filled in, saved as it was (in a stock check, a level left
-  where it stood). A use or a waste counts as it is sent, a stock check once
-  its answer is recorded. Nothing is sent where the scale is not offered: a
-  piece, a weight, a spoon.
+  `level` was set on the scale, `typed` in the field, and `preset` is an
+  amount the sheet filled in or offered, saved as it was: the one it opened on,
+  Use all, a fraction chip (in a stock check, a level left where it stood). A
+  use or a waste counts as it is sent, a stock check once its answer is
+  recorded. Nothing is sent where the scale is not offered: a piece, a weight,
+  a spoon.
 - **getting_started_item_done** `{item: stock|shop|cook|plan}`: a step of
   Today's Getting started card, once per account, as the step is added to the
   account's tutorial progress (`useGettingStarted`). A step that progress

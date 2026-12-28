@@ -43,6 +43,7 @@ import {
   stockCheckChoice,
   stockCheckSchema,
   type StockCheckFormValues,
+  type StockCheckRowValues,
 } from '../components/stockCheckFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { Telemetry } from '#services/telemetry';
@@ -186,24 +187,25 @@ const reasonLabel = (
 };
 
 /** The level a row's amount is set by, and how it reads; null for a typed one. */
-const levelOf = (
+function levelOf(
   { openPackage, contents }: StockCheckRow,
-  at: number | undefined,
-): { at: number; says: string; others: number } | null =>
-  at === undefined || !openPackage
-    ? null
-    : {
-        at,
-        says: packageLevelWords(
-          openPackage,
-          at,
-          contents && {
-            symbol: contents.unitSymbol,
-            isDisplayedAsFraction: contents.isDisplayedAsFraction,
-          },
-        ),
-        others: openPackage.others,
-      };
+  picked: number | null | undefined,
+): { at: number; says: string; others: number } | null {
+  if (picked === undefined || !openPackage) return null;
+  const at = picked ?? openPackage.level;
+  return {
+    at,
+    says: packageLevelWords(
+      openPackage,
+      at,
+      contents && {
+        symbol: contents.unitSymbol,
+        isDisplayedAsFraction: contents.isDisplayedAsFraction,
+      },
+    ),
+    others: openPackage.others,
+  };
+}
 
 interface StockCheckSheetProps {
   visible: boolean;
@@ -256,15 +258,20 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   const freezeStack = useFreezeStack();
   const { canEditItems } = usePantryPermissions();
 
+  // Why an answer was refused is said until the row is answered again.
+  const setLevel = (id: string, level: number | null | undefined) => {
+    setValue(`rows.${id}.level`, level, { shouldDirty: true });
+    clearErrors([`rows.${id}.answer`, `rows.${id}.left`]);
+  };
+
   const choose = (row: StockCheckRow, next: StockCheckAnswer) => {
     setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
     setValue(`rows.${row.id}.seen`, row.seen);
-    setValue(
-      `rows.${row.id}.level`,
-      next === 'SOME_LEFT' ? row.openPackage?.level : undefined,
+    setLevel(
+      row.id,
+      next === 'SOME_LEFT' && row.openPackage ? null : undefined,
     );
     clearErrors('root.noneAnswered');
-    clearErrors([`rows.${row.id}.answer`, `rows.${row.id}.left`]);
   };
 
   // While today's answer is on its way, yesterday's evidence is not shown.
@@ -331,7 +338,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
           ...Object.fromEntries(
             refused.map(({ pantryItemId }) => [
               pantryItemId,
-              { ...values.rows[pantryItemId], seen: undefined },
+              refusedValues(values.rows[pantryItemId]),
             ]),
           ),
         },
@@ -446,18 +453,14 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
                 <Text role="body">{level.says}</Text>
                 <PackageLevelSlider
                   level={level.at}
-                  onChange={next =>
-                    setValue(`rows.${row.id}.level`, next, {
-                      shouldDirty: true,
-                    })
-                  }
+                  onChange={next => setLevel(row.id, next)}
                   says={level.says}
                   others={level.others}
                 />
                 <View style={styles.linkRow}>
                   <TextLink
                     label={t('packageLevel.typeAmount')}
-                    onPress={() => setValue(`rows.${row.id}.level`, undefined)}
+                    onPress={() => setLevel(row.id, undefined)}
                     testID={pantryTestIDs.stockCheckTypeAmount(row.id)}
                   />
                 </View>
@@ -531,6 +534,18 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
     </>
   );
 };
+
+/**
+ * A refused row's answer, asked again over the stack as it is now: a level goes
+ * back to where that stands, so saving it unmoved undoes no one's use.
+ */
+const refusedValues = (
+  values: StockCheckRowValues | undefined,
+): StockCheckRowValues => ({
+  ...values,
+  seen: undefined,
+  ...(values?.level !== undefined && { level: null }),
+});
 
 /**
  * The input a typed row's refusal goes on: what its packages hold where the

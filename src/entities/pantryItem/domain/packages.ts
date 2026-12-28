@@ -1,6 +1,6 @@
 import { compareExpiry, type ExpiryKind } from '#domain/expiry';
 import type { Money } from '#domain/money';
-import type { PantryItemBatch } from './pantryItem';
+import type { PantryItem, PantryItemBatch } from './pantryItem';
 import { packagesStarted, snapStock } from './stockDisplay';
 
 // A stack's packages, one per purchase, by the API's rules: the order a use
@@ -68,6 +68,64 @@ export const packageHeld = ({
   size && size > 0 && typeof remaining === 'number'
     ? remaining / size
     : otherwise;
+
+/** A stack's figures of what it holds, which a purchase has of its own. */
+type StackHolding = Pick<
+  PantryItem,
+  | 'quantity'
+  | 'heldQuantity'
+  | 'fullPackages'
+  | 'netWeight'
+  | 'remainingNetWeight'
+  | 'portionsPerTrackingUnit'
+  | 'remainingPortions'
+>;
+
+/**
+ * The stack narrowed to one of its purchases: what that one holds, by its own
+ * package size where it states one, as a use or a waste from it alone reads it.
+ */
+export function narrowedTo<Stack extends StackHolding>(
+  stack: Stack,
+  {
+    quantity,
+    netWeight,
+    remainingNetWeight,
+  }: Pick<PantryItemBatch, 'quantity' | 'netWeight' | 'remainingNetWeight'>,
+): Stack {
+  const size = netWeight ?? stack.netWeight;
+  const held = snapStock(
+    packageHeld({ size, remaining: remainingNetWeight, otherwise: quantity }),
+  );
+  return {
+    ...stack,
+    quantity,
+    heldQuantity: held,
+    fullPackages: Math.floor(held),
+    netWeight: size,
+    remainingNetWeight,
+    remainingPortions:
+      stack.remainingPortions !== null && stack.portionsPerTrackingUnit !== null
+        ? snapStock(held * stack.portionsPerTrackingUnit)
+        : null,
+  };
+}
+
+/**
+ * How many packages a stack holds, a part-used one counted whole. Its count
+ * alone adds two halves up to one, so its purchases say, wherever the device
+ * holds them as the stack counts them.
+ */
+export function packagesIn(
+  { quantity }: Pick<PantryItem, 'quantity'>,
+  batches: readonly Pick<PantryItemBatch, 'quantity' | 'status'>[],
+): number {
+  const counts = batches.filter(isActive).map(batch => batch.quantity);
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return snapStock(total) === snapStock(quantity)
+    ? counts.reduce((sum, count) => sum + packagesStarted(count), 0)
+    : packagesStarted(quantity);
+}
 
 /** What a change leaves a package holding, in the stack's own unit. */
 export interface PackageLeft {

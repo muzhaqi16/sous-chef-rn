@@ -20,6 +20,7 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import { openPackageOf } from '#entities/pantryItem/domain/openPackage';
 import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
+import { packagesStarted } from '#entities/pantryItem/domain/stockDisplay';
 import { heldStackIdsOf } from '#entities/pantryItem/pantryItemData';
 import { storageOf } from '#entities/pantryItem/stockRows';
 import type {
@@ -78,6 +79,7 @@ const toStackToCheck = (
               holdsPortions: stack.portionUnit !== null,
               held: stack.heldQuantity.value,
               fullPackages: stack.stockBreakdown.fullPackages,
+              started: packagesStarted(stack.quantity.value),
               size:
                 stack.packageSize && sizeUnit
                   ? { value: stack.packageSize.value, step: sizeUnit.step }

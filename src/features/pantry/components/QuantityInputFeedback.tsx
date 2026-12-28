@@ -16,7 +16,7 @@ import { TextLink } from '#components/atoms/TextLink';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';
 import type { DeductionLevel } from '#features/pantry/utils/deductionLevel';
-import type { ShownQuantity } from '#features/pantry/types';
+import type { AmountGivenBy, ShownQuantity } from '#features/pantry/types';
 import { PackageLevelSlider } from '#features/pantry/ui/PackageLevelSlider';
 
 interface QuantityInputFeedbackProps {
@@ -38,8 +38,8 @@ interface QuantityInputFeedbackProps {
   level: DeductionLevel | null;
   /** Quick-select fraction values */
   commonFractions: readonly number[] | null;
-  /** Called with the amount a chip or a level stands for */
-  onAmountSelect: (value: number) => void;
+  /** Called with the amount a chip or a level stands for, and which it was */
+  onAmountSelect: (value: number, by: AmountGivenBy) => void;
   /** Currently selected fraction value (highlights the chip) */
   selectedFractionValue?: number;
   /** Asks what a package holds, where that would replace an estimate. */
@@ -73,7 +73,7 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
       {!level && commonFractions != null && commonFractions.length > 0 ? (
         <FractionQuickSelect
           fractions={commonFractions}
-          onSelect={onAmountSelect}
+          onSelect={value => onAmountSelect(value, 'preset')}
           selectedValue={selectedFractionValue}
           unit={consumeUnit}
         />
@@ -101,7 +101,7 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
         <PackageLevelSlider
           level={level.level}
           max={level.max}
-          onChange={next => onAmountSelect(level.amountAt(next))}
+          onChange={next => onAmountSelect(level.amountAt(next), 'level')}
           says={said ?? level.words}
           others={level.others}
         />

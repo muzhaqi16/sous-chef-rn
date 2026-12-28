@@ -49,6 +49,7 @@ export const PackageLevelSlider: React.FC<PackageLevelSliderProps> = ({
 }) => {
   const { t } = useTranslation('pantry');
   const marks = useTextEnlarged() ? ENLARGED_MARKS : MARKS;
+  // The native slider can say again the value it was given.
   const set = (next: number) => {
     const held = Math.min(max, Math.max(EMPTY_LEVEL, Math.round(next)));
     if (held !== level) onChange(held);
@@ -94,7 +95,7 @@ export const PackageLevelSlider: React.FC<PackageLevelSliderProps> = ({
         {marks.map(mark => (
           <AppPressable
             key={mark}
-            onPress={() => set(mark)}
+            onPress={() => onChange(mark)}
             disabled={mark > max}
             style={[
               styles.mark,

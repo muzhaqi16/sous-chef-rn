@@ -142,21 +142,23 @@ const WasteForm: React.FC<WasteFormProps> = ({
       );
       if (!judged.ok) return;
       setSentFrom(shared);
-      if (deductionLevelOf(judged.amount, shared)) {
+      const level = deductionLevelOf(judged.amount, shared);
+      const quantity = level?.amount ?? judged.amount;
+      if (level) {
         Telemetry.trackEvent('package_amount_stated', {
           where: 'waste',
           by: givenBy,
         });
       }
       await onConfirm({
-        quantity: judged.amount,
-        all: fromBatch && judged.amount === allHeld(shared),
+        quantity,
+        all: fromBatch && quantity === allHeld(shared),
         wasteReason,
         isComposted,
         isRecycled,
         notes,
         usageUnitId: shared.activeUnitId,
-        estimate: estimatedDrawOf(judged.amount, shared),
+        estimate: estimatedDrawOf(quantity, shared),
       });
     },
     reportValidationErrors,
@@ -236,7 +238,9 @@ const WasteFields: React.FC<{
           conversionConfidence={conversion.confidence}
           level={deductionLevelOf(wasteAmount, shared)}
           commonFractions={shared.commonFractions}
-          onAmountSelect={value => give(formatQuantityForInput(value), 'level')}
+          onAmountSelect={(value, by) =>
+            give(formatQuantityForInput(value), by)
+          }
           selectedFractionValue={wasteAmount ?? undefined}
           onEnterSize={shared.onEnterSize}
         />

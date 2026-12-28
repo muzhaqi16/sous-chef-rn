@@ -4,6 +4,8 @@ import {
   type OpenPackage,
   type TakenIn,
 } from '#entities/pantryItem/domain/openPackage';
+import { snapStock } from '#entities/pantryItem/domain/stockDisplay';
+import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
 import type { PantryActionSharedState } from '#features/pantry/types';
 import { allHeld } from './judgeDeduction';
 import { packageLevelWords } from './packageLevelWords';
@@ -17,6 +19,11 @@ export interface DeductionLevel {
   others: number;
   /** The level in words. */
   words: string;
+  /**
+   * The amount to take, in the selected unit: what the level takes where the one
+   * entered reads as that, since a field holds three places (0.188 of 3/16).
+   */
+  amount: number;
   /** The amount, in the selected unit, that leaves the package at `level`. */
   amountAt: (level: number) => number;
 }
@@ -43,18 +50,25 @@ export function deductionLevelOf(
 ): DeductionLevel | null {
   const unit = shared.openPackage && takenIn(shared.openPackage, shared);
   if (!shared.openPackage || !unit) return null;
+  const entered = amount ?? 0;
   const { open, level, max, takenAt } = packageReached(
     shared.openPackage,
-    amount ?? 0,
+    entered,
     unit,
   );
+  const amountAt = (next: number) =>
+    (next === EMPTY_LEVEL && open.others === 0 ? allHeld(shared) : null) ??
+    takenAt(next);
+  const exact = amountAt(level);
   return {
     level,
     max,
     others: open.others,
     words: packageLevelWords(open, level, shared.netWeightUnit ?? null),
-    amountAt: next =>
-      (next === EMPTY_LEVEL && open.others === 0 ? allHeld(shared) : null) ??
-      takenAt(next),
+    amount:
+      snapStock(Math.abs(exact - entered)) <= SAME_QUANTITY_TOLERANCE
+        ? exact
+        : entered,
+    amountAt,
   };
 }

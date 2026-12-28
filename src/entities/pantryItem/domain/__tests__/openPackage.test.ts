@@ -9,12 +9,13 @@ import {
 
 type Stack = Parameters<typeof openPackageOf>[0];
 
-/** One unopened jar that says no size, unless said. */
-const aStack = (over: Partial<Stack> = {}): Stack => ({
+/** One unopened jar that says no size, unless said; one open at most. */
+const aStack = ({ held = 1, ...over }: Partial<Stack> = {}): Stack => ({
   isContainer: true,
   holdsPortions: false,
-  held: 1,
+  held,
   fullPackages: 1,
+  started: Math.ceil(held),
   size: null,
   ...over,
 });
@@ -31,6 +32,11 @@ it.each<[string, Partial<Stack>]>([
   ['500 g of loose rice', { isContainer: false, held: 500, fullPackages: 500 }],
   ['a case of ten cans', { holdsPortions: true }],
   ['two part-used bags', { held: 1.3, fullPackages: 0 }],
+  [
+    'two part-used bags that make less than one',
+    { held: 0.75, fullPackages: 0, started: 2 },
+  ],
+  ['three bags holding what two do', { held: 2, fullPackages: 2, started: 3 }],
   ['an empty jar', { held: 0, fullPackages: 0 }],
 ])('judges no level for %s', (_stack, over) => {
   expect(openPackageOf(aStack(over))).toBeNull();
@@ -74,6 +80,18 @@ it.each<
     at(1 / 3),
     { packages: 1, contents: 167 },
   ],
+  [
+    'seven eighths of a 2 fl oz bottle, between two half ounces',
+    { size: { value: 2, step: 0.5 } },
+    at(7 / 8),
+    { packages: 1, contents: 1.75 },
+  ],
+  [
+    'an eighth of the same bottle, a fifth full',
+    { held: 0.2, fullPackages: 0, size: { value: 2, step: 0.5 } },
+    at(1 / 8),
+    { packages: 1, contents: 0.25 },
+  ],
   ['half of the open bag', BAGS, at(1 / 2), { packages: 3, contents: 12.5 }],
   ['the open bag empty', BAGS, EMPTY_LEVEL, { packages: 2, contents: 10 }],
 ])('counts %s', (_found, over, level, expected) => {
@@ -102,3 +120,18 @@ it('takes a use from the open package first, then from the next one', () => {
   expect(inPounds.level).toBe(at(1 / 4));
   expect(inPounds.takenAt(at(1 / 2))).toBe(3.75);
 });
+
+it.each([
+  ['jars', null, 'packages', 0.188],
+  ['quarter-pound tubs', { value: 0.25, step: 0.01 }, 'contents', 0.047],
+] as const)(
+  'empties an open one of three %s by an amount rounded to three places',
+  (_packages, size, unit, taken) => {
+    const open = openIn({ held: 2.1875, fullPackages: 2, size });
+
+    expect(packageReached(open, taken, unit)).toMatchObject({
+      level: EMPTY_LEVEL,
+      open: { others: 2 },
+    });
+  },
+);

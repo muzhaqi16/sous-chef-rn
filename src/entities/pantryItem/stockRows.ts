@@ -12,6 +12,7 @@ import { stackAmountIn } from './domain/stackAmount';
 import { stackMeasureOf } from './stackMeasure';
 import type { StackStorage } from './domain/pantryItem';
 import type { PantryItemFields } from './pantryRows.generated';
+import { countOf, packageHeld } from './domain/packages';
 import {
   amountLeftOf,
   fullPackagesAfter,
@@ -168,6 +169,10 @@ export function heldStockFields(
   };
 }
 
+/** Whether a stack counts packages or pieces, not a weight or a volume. */
+const isCounted = (row: StackRow, units: UnitIndex): boolean =>
+  units.get(row.trackingUnit.id)?.type === UnitType.Count;
+
 /** What a counted package holds, as a restock states it. */
 export type PackageContents = {
   size?: { netWeight: number; netWeightUnitId: string } | null;
@@ -184,7 +189,7 @@ function movedContents(
   units: UnitIndex,
   contents?: PackageContents,
 ): Pick<StackRow, 'remainingPortions' | 'remaining'> {
-  const counted = units.get(row.trackingUnit.id)?.type === UnitType.Count;
+  const counted = isCounted(row, units);
   const moved = (left: number | null, perPackage: number | null | undefined) =>
     counted && left != null && perPackage != null
       ? Math.max(0, left + delta * perPackage)
@@ -220,39 +225,40 @@ export function bumpStockFields(
   contents?: PackageContents,
 ): Partial<StackRow> {
   const inside = movedContents(row, delta, units, contents);
+  const held = Math.max(0, row.heldQuantity.value + delta);
   return {
     quantity: {
       __typename: 'Quantity',
-      value: Math.max(0, row.quantity.value + delta),
+      // A draw from one purchase is counted by what is left of it, a part-used
+      // weighed package whole; of several, only the server knows which it drew.
+      value:
+        delta < 0 && row.activeBatchCount <= 1 && isCounted(row, units)
+          ? countOf({
+              held,
+              size: row.packageSize?.value ?? null,
+              portions: row.portionsPerTrackingUnit,
+            })
+          : Math.max(0, row.quantity.value + delta),
     },
     ...inside,
     updatedAt: now,
     lastUsedAt: now,
-    ...heldStockFields(
-      { ...row, ...inside },
-      Math.max(0, row.heldQuantity.value + delta),
-      units,
-    ),
+    ...heldStockFields({ ...row, ...inside }, held, units),
   };
 }
 
 /**
- * `packages` counted with `contents` inside them, as the server holds them: a
- * batch holds what is in it over its package size, so an open bag is the part
- * of it left. Only the server knows what each of several batches holds.
+ * Whether contents counted in a stack say what its packages hold: the server
+ * recounts one purchase in place. Only it knows what each of several holds.
  */
-function heldOf(
-  { packageSize, trackingUnit, activeBatchCount }: StackRow,
-  packages: number,
-  contents: number | undefined,
-): number {
-  return contents !== undefined &&
-    packageSize?.value &&
-    packageSize.unit.id !== trackingUnit.id &&
-    activeBatchCount <= 1
-    ? snapStock(contents / packageSize.value)
-    : packages;
-}
+const recountsInPlace = ({
+  packageSize,
+  trackingUnit,
+  activeBatchCount,
+}: StackRow): boolean =>
+  packageSize !== null &&
+  packageSize.unit.id !== trackingUnit.id &&
+  activeBatchCount <= 1;
 
 /**
  * A stack set to hold `held`, as a count or a stock check sets it: its
@@ -268,8 +274,20 @@ export function heldStockAt(
     remainingNetWeight?: number | undefined;
   } = {},
 ): Partial<StackRow> {
+  const recounted =
+    stated.remainingNetWeight !== undefined && recountsInPlace(row);
+  // An open bag is the part of it left, by what is in it.
+  const left = recounted
+    ? snapStock(
+        packageHeld({
+          size: row.packageSize?.value,
+          remaining: stated.remainingNetWeight,
+          otherwise: held,
+        }),
+      )
+    : held;
   const inside = {
-    ...movedContents(row, held - row.heldQuantity.value, units),
+    ...movedContents(row, left - row.heldQuantity.value, units),
     ...(stated.remainingNetWeight !== undefined && {
       remaining: remainingAt(row, stated.remainingNetWeight),
     }),
@@ -278,8 +296,19 @@ export function heldStockAt(
     ...inside,
     quantity: { __typename: 'Quantity', value: held },
     ...heldStockFields(
-      { ...row, ...inside },
-      heldOf(row, held, stated.remainingNetWeight),
+      {
+        ...row,
+        ...inside,
+        // Recounted, its whole packages are read off it, not moved with it.
+        ...(recounted && {
+          heldQuantity: figureIn(left, row.trackingUnit.id),
+          stockBreakdown: {
+            ...row.stockBreakdown,
+            fullPackages: Math.floor(left),
+          },
+        }),
+      },
+      left,
       units,
       stated.shown,
     ),
@@ -304,12 +333,11 @@ export function drawInsideFields(
     ? row.remainingPortions?.value ?? null
     : row.remaining?.value ?? null;
   const insideUnitId = (portionUnit ?? row.packageSize?.unit)?.id;
-  const counted = units.get(row.trackingUnit.id)?.type === UnitType.Count;
   const stated = { quantity: amount, unitId };
   if (
     held == null ||
     !insideUnitId ||
-    !counted ||
+    !isCounted(row, units) ||
     quantityIn(stated, row.trackingUnit.id, units) !== null
   ) {
     return null;

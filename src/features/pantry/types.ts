@@ -165,7 +165,7 @@ export type AddPantryItemFormData = {
   acquisitionMethod: OfferedAcquisitionMethod;
 };
 
-/** How an amount was given: a preset is saved as the sheet filled it in. */
+/** How an amount was given: a preset is one the sheet filled in or offered. */
 export type AmountGivenBy = 'level' | 'typed' | 'preset';
 
 /** A use as the sheet states it. */

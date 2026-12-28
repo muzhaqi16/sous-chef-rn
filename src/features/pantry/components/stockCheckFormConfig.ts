@@ -34,7 +34,7 @@ const readsAsAmount = (value: string | undefined): boolean => {
 /** Some left, with its amount typed rather than set as a level. */
 const isTyped = (
   answer: StockCheckAnswer | undefined,
-  level: number | undefined,
+  level: number | null | undefined,
 ) => answer === 'SOME_LEFT' && level === undefined;
 
 // A row nobody answered has no `answer`. `seen` is the row as it showed when
@@ -43,8 +43,9 @@ const isTyped = (
 const rowSchema = object({
   answer: mixed<StockCheckAnswer>().oneOf(STOCK_CHECK_ANSWERS).optional(),
   seen: mixed<Seen>().optional(),
-  // How full its open package is, where that is how the amount is given.
-  level: number().optional(),
+  // How full its open package is, where that is how the amount is given; null
+  // as the stack records it, so one nobody moved follows the stack.
+  level: number().nullable().optional(),
   left: string()
     .optional()
     .when(['answer', 'level'], {
@@ -84,10 +85,10 @@ export type StockCheckFormValues = InferType<typeof stockCheckSchema>;
 /** What a level says of a stack: one left where it stood confirms, and moves nothing. */
 function levelChoice(
   { openPackage, contents, stillGood }: StockCheckRow,
-  level: number,
+  level: number | null,
 ): StockCheckChoice | null {
   if (!openPackage) return null;
-  if (level === openPackage.level) {
+  if (level === null || level === openPackage.level) {
     return { answer: stillGood ? 'STILL_GOOD' : 'STILL_HAVE' };
   }
   if (level === EMPTY_LEVEL && openPackage.others === 0) {
@@ -111,7 +112,9 @@ export function amountGivenBy(
 ): AmountGivenBy | null {
   if (values?.answer !== 'SOME_LEFT' || !openPackage) return null;
   if (values.level === undefined) return 'typed';
-  return values.level === openPackage.level ? 'preset' : 'level';
+  return values.level === null || values.level === openPackage.level
+    ? 'preset'
+    : 'level';
 }
 
 /**

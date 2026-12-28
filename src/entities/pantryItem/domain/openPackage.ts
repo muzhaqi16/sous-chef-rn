@@ -27,8 +27,8 @@ export interface OpenPackage {
   readonly size: PackageSize | null;
 }
 
-const levelOf = (left: number): number =>
-  left < SAME_QUANTITY_TOLERANCE * 2
+const levelOf = (left: number, slack = SAME_QUANTITY_TOLERANCE): number =>
+  left < slack * 2
     ? EMPTY_LEVEL
     : PACKAGE_LEVELS.indexOf(leftAsRead(Math.min(left, 1), 'COUNT'));
 
@@ -41,6 +41,8 @@ interface PackagedStack {
   readonly held: number;
   /** The unopened ones among them. */
   readonly fullPackages: number;
+  /** How many there are, a part-used one counted whole. */
+  readonly started: number;
   readonly size: PackageSize | null;
 }
 
@@ -53,12 +55,15 @@ export function openPackageOf({
   holdsPortions,
   held,
   fullPackages,
+  started,
   size,
 }: PackagedStack): OpenPackage | null {
   const part = snapStock(held - fullPackages);
   if (!isContainer || holdsPortions || held <= 0 || part < 0 || part >= 1) {
     return null;
   }
+  // Two part-used ones add up to a part no package is at.
+  if (started - fullPackages !== (part === 0 ? 0 : 1)) return null;
   const left = part === 0 ? 1 : part;
   return {
     left,
@@ -70,7 +75,8 @@ export function openPackageOf({
 
 /**
  * What the package holds at `level`, in its size's unit: as recorded at the
- * level it reads as, else rounded as that unit is. Null with no size known.
+ * level it reads as, else rounded as that unit is, where that still reads as
+ * the level (2 fl oz by the half has no 7/8). Null with no size known.
  */
 export function contentsAtLevel(
   { left, level: recorded, size }: OpenPackage,
@@ -78,11 +84,11 @@ export function contentsAtLevel(
 ): number | null {
   if (!size) return null;
   if (level === recorded) return snapStock(left * size.value);
-  const exact = (PACKAGE_LEVELS[level] ?? 0) * size.value;
+  const exact = snapStock((PACKAGE_LEVELS[level] ?? 0) * size.value);
   const rounded = snapStock(Math.round(exact / size.step) * size.step);
-  return level === FULL_LEVEL || rounded <= 0
-    ? exact
-    : Math.min(rounded, size.value);
+  return level !== FULL_LEVEL && levelOf(rounded / size.value) === level
+    ? rounded
+    : exact;
 }
 
 /** The part of the package left at `level`, as recorded at the level it reads as. */
@@ -135,8 +141,11 @@ export function packageReached(
 ): PackageReached {
   const each = unit === 'contents' && open.size ? open.size.value : 1;
   const packages = snapStock(taken / each);
+  // An amount is entered to three places: one that reads as all of a package
+  // ends in it, never a hair into the next.
+  const slack = SAME_QUANTITY_TOLERANCE * Math.max(1, 1 / each);
   const opened = Math.min(
-    Math.max(0, Math.ceil(snapStock(packages - open.left))),
+    Math.max(0, Math.ceil(snapStock(packages - open.left - slack))),
     open.others,
   );
   const into: OpenPackage =
@@ -148,7 +157,10 @@ export function packageReached(
   const max = opened === 0 ? open.level : FULL_LEVEL - 1;
   return {
     open: into,
-    level: Math.min(levelOf(snapStock(into.left + gone - packages)), max),
+    level: Math.min(
+      levelOf(snapStock(into.left + gone - packages), slack),
+      max,
+    ),
     max,
     takenAt: level => snapStock(gone * each + takenToLevel(into, level, unit)),
   };

@@ -2,7 +2,9 @@ import {
   activeInUseOrder,
   byUseOrder,
   drawFrom,
+  narrowedTo,
   packageHeld,
+  packagesIn,
   recountTo,
   stackOf,
   type StockPackage,
@@ -45,6 +47,74 @@ describe('what a package holds, in its stack’s own unit', () => {
     ['one whose size is zero, its own count', 0, 125, 1, 1],
   ])('is, for %s', (_, size, remaining, otherwise, held) => {
     expect(packageHeld({ size, remaining, otherwise })).toBe(held);
+  });
+});
+
+describe('a stack narrowed to one of its purchases', () => {
+  /** A 1 lb bag and a 5 lb one, a quarter of a pound and all five left. */
+  const BAGS = {
+    quantity: 2,
+    heldQuantity: 1.25,
+    fullPackages: 1,
+    netWeight: 1,
+    remainingNetWeight: 5.25,
+    portionsPerTrackingUnit: null,
+    remainingPortions: null,
+  };
+  /** Two cases of ten cans, one of them half used. */
+  const CASES = {
+    ...BAGS,
+    heldQuantity: 1.5,
+    netWeight: null,
+    remainingNetWeight: null,
+    portionsPerTrackingUnit: 10,
+    remainingPortions: 15,
+  };
+
+  it.each([
+    [
+      'a bag by its own size, not the stack’s',
+      BAGS,
+      { quantity: 1, netWeight: 5, remainingNetWeight: 2.5 },
+      { heldQuantity: 0.5, fullPackages: 0, netWeight: 5 },
+    ],
+    [
+      'a bag that states no size by the stack’s',
+      BAGS,
+      { quantity: 1, netWeight: null, remainingNetWeight: 0.25 },
+      { heldQuantity: 0.25, fullPackages: 0, netWeight: 1 },
+    ],
+    [
+      'a half-used case as its own cans',
+      CASES,
+      { quantity: 0.5, netWeight: null, remainingNetWeight: null },
+      { heldQuantity: 0.5, fullPackages: 0, remainingPortions: 5 },
+    ],
+  ])('reads %s', (_purchase, stack, batch, holds) => {
+    expect(narrowedTo(stack, batch)).toMatchObject({
+      quantity: batch.quantity,
+      remainingNetWeight: batch.remainingNetWeight,
+      ...holds,
+    });
+  });
+});
+
+describe('how many packages a stack holds', () => {
+  const holding = (...quantities: number[]) =>
+    quantities.map(quantity => ({ quantity, status: 'ACTIVE' as const }));
+
+  it.each([
+    ['one half full', 0.5, holding(0.5), 1],
+    ['two part-used ones that make less than one', 0.75, holding(0.25, 0.5), 2],
+    ['as its count says, until its purchases are held', 2, holding(1), 2],
+    [
+      'the ones in use, not one used up',
+      1,
+      [...holding(1), { quantity: 1, status: 'DEPLETED' as const }],
+      1,
+    ],
+  ])('counts %s', (_stack, quantity, batches, packages) => {
+    expect(packagesIn({ quantity }, batches)).toBe(packages);
   });
 });
 

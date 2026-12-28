@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  act,
   fireEvent,
   screen,
   userEvent,
@@ -20,6 +21,7 @@ import {
   renderOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { counted } from '#/test-utils/countedEvents';
 import { Text as AppText } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
@@ -398,10 +400,58 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
   ]);
 });
 
-// The server draws a count over purchases of several days its own way.
-it('asks for the amount of a stack bought on several days', async () => {
-  const bought = ['b1', 'b2'].map(id => aPantryItemBatch({ id }));
-  await openCheck(naming(doubted(honey)), [{ ...honey, batches: bought }]);
+it("asks a refused level again from where the stack stands by then, so saving it unmoved keeps another member's use", async () => {
+  const server = naming(doubted(honey)).answers(
+    RecordPantryStockCheckDocument,
+    refusing({ id: 'honey', code: 'VERSION_CONFLICT' }),
+  );
+  await openCheck(server, [honey]);
+  const slider = () => screen.getByTestId(pantryTestIDs.packageLevel);
+  const mark = (level: number) =>
+    fireEvent.press(screen.getByTestId(pantryTestIDs.packageLevelMark(level)));
+
+  pick('honey', 'STILL_HAVE');
+  pick('honey', 'SOME_LEFT');
+  mark(EMPTY_LEVEL);
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
+  // Another member used half of it.
+  act(() =>
+    seedDevice(
+      ...kitchen({ ...honey, version: 4, quantity: 0.5, fullPackages: 0 }),
+    ),
+  );
+
+  expect(screen.getByText(t('pantryScreen.stockCheckStale'))).toBeVisible();
+  expect(slider()).toHaveAccessibilityValue({ text: 'About 1/2 left' });
+
+  // Moved, the row is answered again, and says so no more.
+  mark(EMPTY_LEVEL);
+  expect(screen.queryByText(t('pantryScreen.stockCheckStale'))).toBeNull();
+  mark(HALF_LEVEL);
+  save();
+  await server.answered(RecordPantryStockCheckDocument, 2);
+
+  expect(server.requestsFor(RecordPantryStockCheckDocument)[1]).toMatchObject({
+    input: {
+      entries: [{ pantryItemId: 'honey', version: 4, answer: 'STILL_HAVE' }],
+    },
+  });
+});
+
+// The server draws a count over purchases of several days its own way, and no
+// one level is of two open bags.
+it.each<[string, PantryItemSeed]>([
+  [
+    'bought on several days',
+    { ...honey, batches: ['b1', 'b2'].map(id => aPantryItemBatch({ id })) },
+  ],
+  [
+    'of two bags holding less than one',
+    { ...honey, quantity: 2, heldQuantity: 0.6, fullPackages: 0 },
+  ],
+])('asks for the amount of a stack %s', async (_stack, stack) => {
+  await openCheck(naming(doubted(stack)), [stack]);
 
   pick('honey', 'STILL_HAVE');
   pick('honey', 'SOME_LEFT');

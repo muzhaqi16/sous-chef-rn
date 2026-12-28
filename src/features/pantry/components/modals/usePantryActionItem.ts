@@ -3,18 +3,33 @@ import {
   withItsUnit,
   type StackWithUnit,
 } from '#entities/pantryItem/domain/pantryItem';
-import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import { narrowedTo, packagesIn } from '#entities/pantryItem/domain/packages';
+import {
+  usePantryItem,
+  usePantryItemBatches,
+} from '#entities/pantryItem/pantryItemData';
+import type { UsedBatch } from '#features/pantry/types';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 
 /** The stack an open action modal acts on, read live from the device. */
-export function usePantryActionItem(pantryItemId: string | null | undefined): {
+export function usePantryActionItem(
+  pantryItemId: string | null | undefined,
+  batch: UsedBatch | null,
+): {
   pantryItem: StackWithUnit | null;
+  /** What the action takes from: the stack, or the one batch it is on. */
+  stock: StackWithUnit | null;
+  /** The packages in that stock, a part-used one counted whole. */
+  packages: number;
   state: DataState;
   retry: () => void;
 } {
   const held = usePantryItem(pantryItemId ?? null);
   // An action works in the stack's unit, which can land after the stack.
   const pantryItem = withItsUnit(held);
+  const batches = usePantryItemBatches(pantryItemId ?? null);
+  const stock =
+    pantryItem && batch ? narrowedTo(pantryItem, batch) : pantryItem;
   const state = useDataState({
     loading: !!held && !pantryItem,
     hasResult: !!pantryItem,
@@ -24,6 +39,9 @@ export function usePantryActionItem(pantryItemId: string | null | undefined): {
 
   return {
     pantryItem,
+    stock,
+    // One batch alone is counted by its own quantity.
+    packages: stock ? packagesIn(stock, batch ? [] : batches) : 0,
     state,
     retry: () => {
       feedEngine.catchUp();

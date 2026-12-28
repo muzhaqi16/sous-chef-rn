@@ -255,6 +255,11 @@ it('sets the amount by the level it leaves the open jar at, and the level by the
   expect(amountField()).toHaveDisplayValue('1/2');
   expect(level()).toHaveAccessibilityValue(leaves('1/2'));
 
+  // An amount near the mark reads as it, and the mark sets it exactly.
+  typeAmount('0.48');
+  fireEvent.press(screen.getByTestId(pantryTestIDs.packageLevelMark(half)));
+  expect(amountField()).toHaveDisplayValue('1/2');
+
   // A quarter used leaves ¾, and a step down from there ⅔.
   typeAmount('0.25');
   expect(level()).toHaveAccessibilityValue(leaves('3/4'));
@@ -279,6 +284,61 @@ it('sets the amount by the level it leaves the open jar at, and the level by the
   expect(counted('package_amount_stated')).toEqual([
     { where: 'use', by: 'level' },
   ]);
+});
+
+it('counts an amount taken off a chip as one the sheet offered, whatever unit it ends in', async () => {
+  const server = openUse({
+    ...HONEY,
+    useUnits: [
+      { symbol: 'jar' },
+      { symbol: 'cup', type: 'VOLUME', fractions: [1 / 4] },
+    ],
+  });
+
+  fireEvent.press(screen.getByText('cup'));
+  fireEvent.press(screen.getByText('1/4 cup'));
+  fireEvent.press(screen.getByText('jar'));
+  await confirm();
+  await server.receives(CreatePantryItemUsageDocument);
+
+  expect(counted('package_amount_stated')).toEqual([
+    { where: 'use', by: 'preset' },
+  ]);
+});
+
+it('empties the open jar of several by all it holds, more than the field can say', async () => {
+  const server = openUse({
+    ...HONEY,
+    quantity: 3 / 16 + 2,
+    fullPackages: 2,
+  });
+
+  typeAmount('0.1');
+  fireEvent.press(
+    screen.getByTestId(pantryTestIDs.packageLevelMark(EMPTY_LEVEL)),
+  );
+  expect(amountField()).toHaveDisplayValue('0.188');
+  await confirm();
+  await server.receives(CreatePantryItemUsageDocument);
+
+  expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
+    used({ pantryItemId: 'honey', usageAmount: measured(3 / 16, 'jar') }),
+  ]);
+});
+
+it('judges no level where two jars are open, and offers the unit’s fractions', () => {
+  openUse({
+    ...HONEY,
+    quantity: 0.75,
+    fullPackages: 0,
+    batches: [
+      aPantryItemBatch({ id: 'b1', quantity: 0.25 }),
+      aPantryItemBatch({ id: 'b2', quantity: 0.5 }),
+    ],
+  });
+
+  expect(screen.queryByTestId(pantryTestIDs.packageLevel)).toBeNull();
+  expect(screen.getByText('1/4 jar')).toBeOnTheScreen();
 });
 
 describe('a spoonful of a jar that says no size', () => {
