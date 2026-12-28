@@ -1,13 +1,20 @@
 import React from 'react';
 import { View } from 'react-native';
-import { Pressable, ThemedIcon } from '#components/atoms/themedComponents';
+import { Pressable } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
-import type { IconLibrary } from '#components/atoms/Icon';
+import { Icon, type IconLibrary, type IconTone } from '#components/atoms/Icon';
 import { IconButton } from '#components/atoms/IconButton';
 import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';
 
 export type AlertBannerVariant = 'error' | 'warning' | 'info' | 'success';
+
+const ICON_TONE: Record<AlertBannerVariant, IconTone> = {
+  error: 'alertBannerError',
+  warning: 'alertBannerWarning',
+  info: 'alertBannerInfo',
+  success: 'alertBannerSuccess',
+};
 
 export interface AlertBannerProps {
   /** Main title. */
@@ -46,12 +53,10 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
     <>
       <View style={variantStyles.iconContainer}>
         {iconLibrary ? (
-          <ThemedIcon
+          <Icon
             name={icon}
             size="sm"
-            uniProps={theme => ({
-              color: theme.colors.alertBanner[variant].text,
-            })}
+            tone={ICON_TONE[variant]}
             library={iconLibrary}
           />
         ) : (
@@ -71,13 +76,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
       </View>
 
       {!!shouldShowChevron && (
-        <ThemedIcon
-          name="chevron-forward"
-          size="md"
-          uniProps={theme => ({
-            color: theme.colors.alertBanner[variant].text,
-          })}
-        />
+        <Icon name="chevron-forward" size="md" tone={ICON_TONE[variant]} />
       )}
     </>
   );

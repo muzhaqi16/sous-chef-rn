@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Controller, useController, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
+import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
@@ -248,7 +248,7 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
 
       {!!loading && (
         <View style={styles.spinnerRow}>
-          <PrimaryActivityIndicator size="small" />
+          <ThemedActivityIndicator size="small" />
           <Text role="caption" tone="secondary">
             {t('generateShoppingList.generatingMessage')}
           </Text>

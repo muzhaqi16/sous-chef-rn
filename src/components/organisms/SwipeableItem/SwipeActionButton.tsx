@@ -11,18 +11,10 @@ import Animated, {
   Extrapolation,
   type SharedValue,
 } from 'react-native-reanimated';
-import { withUnistyles } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { styles } from '#components/organisms/SwipeableItem/styles';
 import type { ActionButtonProps } from '#components/organisms/SwipeableItem/types';
 import { Text } from '#components/atoms/Text';
-
-// `onScrim`, not `onPrimary`: the underlay is `charade.950`, not the brand
-// fill. `onPrimary` is picked for contrast against ORANGE, which resolves dark
-// — 1.28:1 on that navy, an icon you cannot see.
-const ThemedIcon = withUnistyles(Icon, theme => ({
-  color: theme.colors.onScrim,
-}));
 
 interface SwipeActionButtonProps extends ActionButtonProps {
   progress?: SharedValue<number>;
@@ -87,7 +79,9 @@ const SwipeActionButtonComponent: React.FC<SwipeActionButtonProps> = ({
 
   const content = (
     <Animated.View style={animatedStyle}>
-      <ThemedIcon name={icon} library={library} size="sm" />
+      {/* `onScrim`, not `onPrimary`: the underlay is `charade.950`, where
+          `onPrimary` reads 1.28:1. */}
+      <Icon name={icon} library={library} size="sm" tone="onScrim" />
       {label ? (
         <Text role="label" style={styles.deleteText}>
           {label}

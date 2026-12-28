@@ -5,7 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
-import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
+import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { BaseInput } from '#components/molecules/BaseInput/BaseInput';
 import { Button } from '#components/molecules/Button';
 import type { ShareLinkPreview } from '#features/home/domain/shareLink';
@@ -60,7 +60,7 @@ export const JoinHomeForm: React.FC<JoinHomeFormProps> = ({
           />
         )}
       />
-      {!!loadingPreview && <PrimaryActivityIndicator size="small" />}
+      {!!loadingPreview && <ThemedActivityIndicator size="small" />}
       {!!preview && (
         <View style={styles.previewCard}>
           <Text role="heading" style={styles.previewTitle}>

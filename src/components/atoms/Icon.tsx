@@ -73,7 +73,10 @@ export const TONE_TO_COLOR = {
   favorite: (t: Theme) => t.colors.favorite,
   rating: (t: Theme) => t.colors.rating,
   // Nested paths need an entry here; a caller cannot express one as a key.
+  alertBannerError: (t: Theme) => t.colors.alertBanner.error.text,
   alertBannerWarning: (t: Theme) => t.colors.alertBanner.warning.text,
+  alertBannerInfo: (t: Theme) => t.colors.alertBanner.info.text,
+  alertBannerSuccess: (t: Theme) => t.colors.alertBanner.success.text,
 };
 
 export type IconTone = keyof typeof TONE_TO_COLOR;

@@ -5,10 +5,9 @@ import { StyleSheet } from 'react-native-unistyles';
 import {
   formatInviteStatus,
   getInviteStatusKey,
-  type InviteStatusKey,
 } from '#features/home/utils/inviteFormatters';
 import { INVITE_STATUS_TONE } from './inviteStatusTone';
-import { Text, type TextTone } from '#components/atoms/Text';
+import { Text } from '#components/atoms/Text';
 import type { HomeInvite } from '#entities/home/domain/home';
 import { useTranslation } from '#i18n';
 
@@ -19,35 +18,6 @@ interface HomeInviteCardProps {
   onRevoke: () => void;
 }
 
-/**
- * The two `status`-variant surfaces, each owning its own `useVariants` call.
- * Extracted so `HomeInviteCard` keeps compiling: Unistyles' variant transform
- * bails the React Compiler out of the containing function, and this card
- * renders once per pending invite.
- */
-const InviteSurface: React.FC<{
-  status: InviteStatusKey;
-  children: React.ReactNode;
-}> = ({ status, children }) => {
-  const variantStyles = styles.useVariants({ status });
-  return <View style={variantStyles.inviteCard}>{children}</View>;
-};
-
-const InviteStatusBadge: React.FC<{
-  status: InviteStatusKey;
-  tone: TextTone;
-  children: React.ReactNode;
-}> = ({ status, tone, children }) => {
-  const variantStyles2 = styles.useVariants({ status });
-  return (
-    <View style={variantStyles2.inviteStatusBadge}>
-      <Text role="label" tone={tone}>
-        {children}
-      </Text>
-    </View>
-  );
-};
-
 export const HomeInviteCard: React.FC<HomeInviteCardProps> = ({
   invite,
   displayName,
@@ -55,26 +25,26 @@ export const HomeInviteCard: React.FC<HomeInviteCardProps> = ({
   onRevoke,
 }) => {
   const { t } = useTranslation('home');
-  const statusKey = getInviteStatusKey(invite.status);
-  const statusText = formatInviteStatus(invite.status, t);
+  const variantStyles = styles.useVariants({
+    status: getInviteStatusKey(invite.status),
+  });
 
   return (
-    <InviteSurface status={statusKey}>
-      <View style={styles.inviteInfo}>
-        <Text role="bodyStrong" style={styles.inviteName}>
+    <View style={variantStyles.inviteCard}>
+      <View style={variantStyles.inviteInfo}>
+        <Text role="bodyStrong" style={variantStyles.inviteName}>
           {displayName}
         </Text>
         <Text role="caption" tone="secondary">
           {invite.email}
         </Text>
       </View>
-      <View style={styles.inviteActions}>
-        <InviteStatusBadge
-          status={statusKey}
-          tone={INVITE_STATUS_TONE[invite.status]}
-        >
-          {statusText}
-        </InviteStatusBadge>
+      <View style={variantStyles.inviteActions}>
+        <View style={variantStyles.inviteStatusBadge}>
+          <Text role="label" tone={INVITE_STATUS_TONE[invite.status]}>
+            {formatInviteStatus(invite.status, t)}
+          </Text>
+        </View>
         {!!canRevoke && invite.status === 'PENDING' && (
           <IconButton
             name="close"
@@ -86,7 +56,7 @@ export const HomeInviteCard: React.FC<HomeInviteCardProps> = ({
           />
         )}
       </View>
-    </InviteSurface>
+    </View>
   );
 };
 
