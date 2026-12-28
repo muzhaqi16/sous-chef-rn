@@ -1583,12 +1583,101 @@
       }
     },
     {
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "Today's question on how close the pantry is to the kitchen, in the selected range: times shown, and each answer. An answer or a Not now closes one showing; the rest were left open.",
+      "id": 34,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlYlRd"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"pantry_check_shown\" [$__range])) or vector(0)",
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "Shown"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"pantry_check_answered\" | answer=\"SPOT_ON\" [$__range])) or vector(0)",
+          "refId": "B",
+          "queryType": "instant",
+          "legendFormat": "Spot on"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"pantry_check_answered\" | answer=\"CLOSE\" [$__range])) or vector(0)",
+          "refId": "C",
+          "queryType": "instant",
+          "legendFormat": "Close"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"pantry_check_answered\" | answer=\"WAY_OFF\" [$__range])) or vector(0)",
+          "refId": "D",
+          "queryType": "instant",
+          "legendFormat": "Way off"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"pantry_check_dismissed\" [$__range])) or vector(0)",
+          "refId": "E",
+          "queryType": "instant",
+          "legendFormat": "Not now"
+        }
+      ],
+      "title": "Pantry Check",
+      "type": "bargauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 70
+      }
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 70
+        "y": 78
       },
       "id": 17,
       "panels": [],
@@ -1642,7 +1731,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 71
+        "y": 79
       }
     },
     {
@@ -1692,7 +1781,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 71
+        "y": 79
       }
     },
     {
@@ -1742,7 +1831,7 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 71
+        "y": 79
       }
     },
     {
@@ -1792,7 +1881,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 71
+        "y": 79
       }
     },
     {
@@ -1841,7 +1930,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 75
+        "y": 83
       }
     },
     {
@@ -1890,7 +1979,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 75
+        "y": 83
       }
     },
     {
@@ -1949,7 +2038,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 75
+        "y": 83
       }
     },
     {
@@ -2008,7 +2097,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 83
+        "y": 91
       }
     }
   ],

@@ -16,6 +16,8 @@ interface TutorialSessionState {
   pausedTours: ReadonlySet<string>;
   /** Guides the user started from the Getting started card, until each ends. */
   startedGuides: ReadonlySet<string>;
+  /** The user started a guide in this session, ended or not. */
+  guided: boolean;
   /** The prompt, a tour or an ask, that took the session's unasked slot. */
   unprompted: { userId: string | undefined; prompt: string } | null;
   /** Onboarding finished in this session, which then shows nothing unasked. */
@@ -28,6 +30,7 @@ const fresh = (active: boolean): TutorialSessionState => ({
   startedAt: Date.now(),
   pausedTours: new Set(),
   startedGuides: new Set(),
+  guided: false,
   unprompted: null,
   onboardingFinished: false,
   active,
@@ -85,7 +88,11 @@ export const tutorialSession = {
   /** The user asked for this guide: it runs as one they started. */
   startGuide(tour: string) {
     const now = current();
-    set({ ...now, startedGuides: new Set(now.startedGuides).add(tour) });
+    set({
+      ...now,
+      startedGuides: new Set(now.startedGuides).add(tour),
+      guided: true,
+    });
   },
   /** The guide ended, finished or put away; the card starts it again. */
   endGuide(tour: string) {

@@ -474,6 +474,10 @@ table's first column here names a metric.
 - **list_stock_check_saved** `{foods_checked, foods_taken_off}`: a round of that
   check with an answer recorded: the foods answered, and those that came off
   the list as enough is at home.
+- **pantry_check_shown** / **pantry_check_answered** `{answer: SPOT_ON|CLOSE|WAY_OFF}`
+  / **pantry_check_dismissed**: Today's question on how close the pantry is to
+  the kitchen (`usePantryCheck`), shown at most once every 30 days for an
+  account. A showing with neither of the other two was left alone.
 - **getting_started_item_done** `{item: stock|shop|cook|plan}`: a step of
   Today's Getting started card, once per account, as the step is added to the
   account's tutorial progress (`useGettingStarted`). A step that progress

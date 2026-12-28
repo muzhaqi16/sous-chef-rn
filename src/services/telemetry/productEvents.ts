@@ -1,5 +1,6 @@
 import { SOURCE_LABELS, MEDIUM_LABELS } from '#domain/acquisition';
 import { GUIDE_ITEMS, TOUR_IDS, TOUR_STEP_IDS } from '#domain/guides';
+import { PANTRY_ACCURACIES } from '#domain/pantryCheck';
 
 interface OneOf<Value extends string> {
   readonly kind: 'oneOf';
@@ -170,6 +171,10 @@ export const PRODUCT_EVENTS = {
   delete_pantry_item_success: { item_id: id },
   gone_offer_shown: {},
   gone_offer_taken: {},
+  /** Today's question on how close the pantry is to the kitchen. */
+  pantry_check_shown: {},
+  pantry_check_answered: { answer: oneOf(...PANTRY_ACCURACIES) },
+  pantry_check_dismissed: {},
 
   // ── The shopping list ──
   add_item_clicked: { list_id: id },

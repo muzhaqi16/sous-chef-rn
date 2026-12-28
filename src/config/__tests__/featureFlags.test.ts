@@ -83,5 +83,6 @@ describe('serverFlagsOf', () => {
   it('knows which flags the server owns', () => {
     expect(isServerOwned('recipeCapturePhoto')).toBe(true);
     expect(isServerOwned('pantrySuggestions')).toBe(true);
+    expect(isServerOwned('pantryCheck')).toBe(true);
   });
 });

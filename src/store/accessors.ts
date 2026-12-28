@@ -72,6 +72,20 @@ export const answerPushAsk = (userId: string): void => {
   useStore.getState().answerPushAsk(userId);
 };
 
+/** The account is shown the pantry check: it is not asked again for a while. */
+export const recordPantryCheckShown = (userId: string, at: number): void => {
+  useStore.getState().recordPantryCheckShown(userId, at);
+};
+
+/** The account answered the pantry check or put it away. */
+export const recordPantryCheckSettled = (userId: string, at: number): void => {
+  useStore.getState().recordPantryCheckSettled(userId, at);
+};
+
+/** When the account was last shown the pantry check; null for never. */
+export const pantryCheckShownAt = (userId: string): number | null =>
+  useStore.getState().pantryChecks[userId]?.shownAt ?? null;
+
 /** The list the Shopping tab shows; null before one is picked. */
 export const selectedShoppingListId = (): string | null =>
   useStore.getState().selectedShoppingListId;

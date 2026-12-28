@@ -94,6 +94,8 @@ const KEPT_ON_PURPOSE: Record<string, string> = {
   plannedWeekCounts: 'Record keyed by user id; a count, and nothing else',
   pushAskAnswered:
     'Record keyed by user id; whether the reminder ask was answered, not how',
+  pantryChecks:
+    'Record keyed by user id; when the pantry question was asked, not the answer',
 
   // The route-level state machine. Set to 'auth' by the sign-out itself, so it
   // never carries a signed-in route forward.
@@ -283,12 +285,16 @@ describe('a session end leaves no data belonging to the previous person', () => 
     );
   });
 
-  it('Signing out and back in: the reminder ask stays answered', async () => {
-    useStore.setState({ pushAskAnswered: { u1: true } });
+  it('Signing out and back in: what the account was asked stays answered', async () => {
+    const asked = {
+      pushAskAnswered: { u1: true },
+      pantryChecks: { u1: { shownAt: 1, settledAt: 2 } },
+    };
+    useStore.setState(asked);
 
     await useStore.getState().endSession('signed_out');
 
-    expect(useStore.getState().pushAskAnswered.u1).toBe(true);
+    expect(useStore.getState()).toMatchObject(asked);
   });
 
   it('every deliberately-kept key is still persisted, so the list cannot rot', () => {

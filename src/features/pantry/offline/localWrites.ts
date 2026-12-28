@@ -59,6 +59,7 @@ import {
   UpdatePantryItemQuantityDocument,
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { RecordPantryAccuracyDocument } from '../hooks/useRecordPantryAccuracy.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { ChangePantryItemUnitDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
@@ -1085,6 +1086,14 @@ export const correctPantryItemPackageSizeWrite = defineRowWrite(
   CorrectPantryItemPackageSizeDocument,
   { rows: correctPackageRows },
 );
+/**
+ * An answer the server only counts: it changes no row, and one about a home
+ * since gone is moot.
+ */
+export const recordPantryAccuracyWrite = defineRowWrite(
+  RecordPantryAccuracyDocument,
+  { rows: { apply: () => undefined }, gone: () => undefined },
+);
 export const updatePantryWrite = defineRowWrite(UpdatePantryDocument, {
   rows: fieldRows,
 });
@@ -1104,6 +1113,7 @@ export const PANTRY_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updatePantryItemQuantityWrite,
   adjustPantryItemQuantityWrite,
   recordPantryStockCheckWrite,
+  recordPantryAccuracyWrite,
   deletePantryItemWrite,
   createPantryItemUsageWrite,
   restockPantryItemWrite,

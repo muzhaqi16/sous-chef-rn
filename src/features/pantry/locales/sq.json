@@ -3,6 +3,13 @@
     "stillHeld": "Qilari tregon se ke ende.",
     "done": "U shënua se nuk ke më {{name}}"
   },
+  "pantryCheck": {
+    "title": "Sa përputhet qilari yt me atë që ke në kuzhinë?",
+    "SPOT_ON": "Plotësisht",
+    "CLOSE": "Pothuajse",
+    "WAY_OFF": "Aspak",
+    "thanks": "Faleminderit që na tregove."
+  },
   "stillGood": {
     "title": "A është ende i mirë?",
     "body": "Kontrolloni pamjen dhe erën. Mishi dhe peshku i papjekur mund të mos jenë të sigurt edhe kur duken mirë. Mos e ndryshoni kurrë datën e qumështit për foshnja ose datën e fundit të sigurt të konsumit.",

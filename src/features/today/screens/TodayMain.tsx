@@ -38,6 +38,7 @@ import {
   useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
+import { PantryCheck } from '#features/pantry/ui/PantryCheck';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
@@ -293,6 +294,7 @@ export const TodayMain: React.FC = () => {
       ) : null}
 
       <View>
+        <PantryCheck isFocused={isFocused} />
         <SectionHeaderRow
           title={t('today.mealsTitle')}
           action={

@@ -10,6 +10,7 @@ export type FeatureFlag =
   | 'gettingStarted'
   | 'ingredientPaste'
   | 'ingredientSearchFilters'
+  | 'pantryCheck'
   | 'pantrySuggestions'
   | 'pantryTrackingFoundation'
   | 'receiptParsing'
@@ -45,6 +46,9 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   // `catalogRecipesByIngredients(filters:)`); off, they narrow a name search
   // only.
   ingredientSearchFilters: true,
+  // Today's occasional question on how close the pantry is to the kitchen (the
+  // API's `recordPantryAccuracy`); off, Today never asks.
+  pantryCheck: true,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
   pantrySuggestions: true,
   // The stock check, a use of one package and the reviewed cook (the API's

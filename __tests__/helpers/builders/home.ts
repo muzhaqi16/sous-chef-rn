@@ -25,6 +25,8 @@ export interface HomeMemberSeed {
 export interface HomeSeed {
   id: string;
   name?: string;
+  /** When it was made; long ago unless stated. */
+  createdAt?: string;
   /** The signed-in person's role in it; its owner by default. */
   role?: MembershipRole;
   /** Whether the signed-in person shares their diet with it; not by default. */
@@ -69,6 +71,7 @@ const reached = (kind: string): readonly string[] => {
 export const aHome = ({
   id,
   name = 'Home',
+  createdAt,
   role,
   isSharingDietaryNeeds = false,
   rights,
@@ -91,6 +94,7 @@ export const aHome = ({
         {
           id,
           name,
+          createdAt,
           role,
           rights: { ...rights, isSharingDietaryNeeds: isSharingDietaryNeeds },
           restrictions,

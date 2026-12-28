@@ -4,7 +4,9 @@ import {
   isDueForReview,
   QUIET_MS,
 } from '#domain/reviewPrompt';
+import { isDayApart } from '#domain/pantryCheck';
 import { lastTroubleAt, whenToastsQuiet } from '#services/toastService';
+import { pantryCheckShownAt } from '#store/accessors';
 import {
   recordActiveDay,
   recordReviewRequest,
@@ -13,12 +15,14 @@ import {
 import { currentViewer } from '#store/sessionAccessors';
 import { todayKey } from '#utils/dateUtils';
 
-/** Whether the person may be asked now: due, in front, and untroubled. */
+/** Whether the person may be asked now: due, in front, untroubled and not just asked something else. */
 function mayAskNow(now: number): boolean {
-  if (!currentViewer()?.isOnboarded) return false;
+  const viewer = currentViewer();
+  if (!viewer?.isOnboarded) return false;
   if (requirePlatform('appLifecycle').current() !== 'active') return false;
   const trouble = lastTroubleAt();
   if (trouble !== null && now - trouble < CALM_AFTER_TROUBLE_MS) return false;
+  if (!isDayApart(pantryCheckShownAt(viewer.id), now)) return false;
   return isDueForReview(reviewPacing(), {
     now,
     version: requirePlatform('platformInfo').appVersion,
