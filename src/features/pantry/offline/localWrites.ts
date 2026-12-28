@@ -42,7 +42,7 @@ import {
 import { adoptAnsweredStack } from '#entities/pantryItem/answeredStack';
 import {
   preparePantryItemCreate,
-  retryStockCheckAsItStands,
+  retryCountAsItStands,
 } from './replayPreparers';
 import {
   AdjustPantryItemQuantityDocument,
@@ -1013,14 +1013,18 @@ export const updatePantryItemQuantityWrite = defineRowWrite(
 );
 export const adjustPantryItemQuantityWrite = defineRowWrite(
   AdjustPantryItemQuantityDocument,
-  { rows: setStockRows, overwritesQuantity: 'always' },
+  {
+    rows: setStockRows,
+    prepare: retryCountAsItStands,
+    overwritesQuantity: 'always',
+  },
 );
 export const recordPantryStockCheckWrite = defineRowWrite(
   RecordPantryStockCheckDocument,
   {
     subject: { key: 'entries', rowKey: 'pantryItemId' },
     rows: stockCheckRows,
-    prepare: retryStockCheckAsItStands,
+    prepare: retryCountAsItStands,
     refusedRows: keepElements('entries', (inputs, { kept }) => ({
       ...inputs,
       rows: rowsAmong(

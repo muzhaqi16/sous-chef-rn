@@ -23,25 +23,34 @@ export const preparePantryItemCreate: ReplayPreparer = async (
     : variables;
 };
 
+/** A count at the version of its stack the device holds. */
+function atHeldVersion(count: unknown, stackId: unknown): unknown {
+  const held =
+    typeof stackId === 'string' ? heldRow(PANTRY_ITEM_TABLE, stackId) : null;
+  return held && isRecord(count) ? { ...count, version: held.version } : count;
+}
+
 /**
- * A refused stock check the person retries applies to each stack as it is now:
- * each entry names the version of the stack the device holds, and keeps what
- * was counted. Replayed on its own, it keeps the version the household saw.
+ * A refused count the person retries, a stock check's or an item's own, applies
+ * to each stack as it is now: it names the version the device holds, and keeps
+ * what was counted. Replayed on its own, it keeps the version the household saw.
  */
-export const retryStockCheckAsItStands: ReplayPreparer = ({
+export const retryCountAsItStands: ReplayPreparer = ({
   variables,
   overwrites,
 }) => {
   const input: unknown = variables.input;
-  if (!overwrites || !isRecord(input) || !Array.isArray(input.entries)) {
-    return Promise.resolve(variables);
-  }
-  const entries = input.entries.map((entry: unknown) => {
-    if (!isRecord(entry) || typeof entry.pantryItemId !== 'string') {
-      return entry;
-    }
-    const held = heldRow(PANTRY_ITEM_TABLE, entry.pantryItemId);
-    return held ? { ...entry, version: held.version } : entry;
+  if (!overwrites || !isRecord(input)) return Promise.resolve(variables);
+  const { entries } = input;
+  return Promise.resolve({
+    ...variables,
+    input: Array.isArray(entries)
+      ? {
+          ...input,
+          entries: entries.map((entry: unknown) =>
+            atHeldVersion(entry, isRecord(entry) && entry.pantryItemId),
+          ),
+        }
+      : atHeldVersion(input, input.id),
   });
-  return Promise.resolve({ ...variables, input: { ...input, entries } });
 };

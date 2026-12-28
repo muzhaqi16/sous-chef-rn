@@ -11,7 +11,7 @@ import {
   queuedMutationFor,
 } from '#/test-utils/queuedMutation';
 import {
-  AdjustPantryItemQuantityDocument,
+  RestockPantryItemDocument,
   CreatePantryItemDocument,
   UpdatePantryItemDocument,
   UpdatePantryItemQuantityDocument,
@@ -57,17 +57,15 @@ describe('prepareReplay', () => {
     const variables = {
       input: {
         id: 'row-1',
-        quantity: { value: 2, unit: { id: 'unit-1' } },
-        reason: 'counted',
-        version: 2,
+        stockAmount: { measured: { value: 2, unit: { id: 'unit-1' } } },
       },
     };
 
     await expect(
-      prepare(queued(AdjustPantryItemQuantityDocument, variables)),
+      prepare(queued(RestockPantryItemDocument, variables)),
     ).resolves.toEqual(variables);
     expect(
-      hasReplayPreparation(operationNameOf(AdjustPantryItemQuantityDocument)),
+      hasReplayPreparation(operationNameOf(RestockPantryItemDocument)),
     ).toBe(false);
   });
 
@@ -221,12 +219,10 @@ describe('prepareReplay', () => {
     });
 
     it('captures nothing for a write the queue replays without preparing', () => {
-      const mutation = queued(AdjustPantryItemQuantityDocument, {
+      const mutation = queued(RestockPantryItemDocument, {
         input: {
           id: 'row-1',
-          quantity: { value: 2, unit: { id: 'unit-1' } },
-          reason: 'counted',
-          version: 2,
+          stockAmount: { measured: { value: 2, unit: { id: 'unit-1' } } },
         },
       });
 
