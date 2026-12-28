@@ -251,7 +251,7 @@ describe('the cook sheet', () => {
   it.each([
     ['a quarter', 1, 'quarter', '1/4 bag', '0.75'],
     ['one of several', 3, 'one', '1 bag', '2'],
-    ['the rest', 0.906, 'all', '3/4 bag', '0'],
+    ['the rest', 0.906, 'all', '7/8 bag', '0'],
   ] as const)(
     'takes %s of a package whose size nobody knows, as its row reads',
     async (_part, bags, share, words, left) => {
@@ -727,7 +727,7 @@ describe('the cook sheet, with an account', () => {
         'as the rest of the bag where it comes to all of it',
         0.906,
         { quantity: 0.906 },
-        t('cookSheet.takesAllLeft', { amount: '3/4 bag', name: 'tahini' }),
+        t('cookSheet.takesAllLeft', { amount: '7/8 bag', name: 'tahini' }),
       ],
     ])('reads %s', async (_as, value, over, words) => {
       await openTahini(estimating(value), over);

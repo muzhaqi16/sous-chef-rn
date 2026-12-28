@@ -1574,7 +1574,7 @@ describe('without an account', () => {
         left: [['Rice', 0]],
         says: [
           'Deducted 1 ingredient from pantry',
-          { detail: 'Only 3/4 bag Rice was left.' },
+          { detail: 'Only 7/8 bag Rice was left.' },
         ],
       },
     ],

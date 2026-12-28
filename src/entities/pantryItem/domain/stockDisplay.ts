@@ -23,6 +23,9 @@ export type DisplayUnitShape = UnitShape &
 /** The fractions a dozen that states none is shown in (the API's glyph set). */
 const DEFAULT_COMMON_FRACTIONS = [1 / 8, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4];
 
+/** The fractions a part-used package whose unit states none reads in (the API's list). */
+const PART_USED_FRACTIONS = [...DEFAULT_COMMON_FRACTIONS, 7 / 8];
+
 /** How far a stated common fraction may sit from the one it names (0.333 is ⅓). */
 const FRACTION_WINDOW = 0.002;
 
@@ -184,8 +187,7 @@ function nearestCommonFraction(
   const whole = Math.floor(snapped);
   const part = snapStock(snapped - whole);
   if (part === 0) return whole;
-  const fractions =
-    listed && listed.length > 0 ? listed : DEFAULT_COMMON_FRACTIONS;
+  const fractions = listed && listed.length > 0 ? listed : PART_USED_FRACTIONS;
   return (
     whole +
     fractions.reduce((best, fraction) =>
@@ -226,7 +228,7 @@ export function amountLeftOf<Shown, Inside>({
 
 /**
  * What is left as a person reads it: a count is whole or a common fraction,
- * never a decimal (9 3/4 cans, not 9.933), and any left is never none.
+ * never a decimal (9 7/8 cans, not 9.933), and any left is never none.
  */
 export function leftAsRead(
   quantity: number,

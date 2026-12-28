@@ -207,7 +207,8 @@ describe('amountLeftOf', () => {
     [0.5, 0.5],
     [0.37, 1 / 3],
     [0.02, 0.125],
-    [0.99, 0.75],
+    [0.8, 0.75],
+    [0.99, 0.875],
     [2.26, 2.25],
   ])('reads %d of a box of nothing stated as %d', (held, quantity) => {
     expect(read(held)).toStrictEqual({ quantity, unit: BAG });
