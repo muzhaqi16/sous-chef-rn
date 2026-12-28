@@ -72,7 +72,7 @@ export const BatchSection: React.FC<BatchSectionProps> = ({
               batch={batch}
               onUse={onUse}
               onOpen={permissions.canEditItems ? handleOpen : undefined}
-              onWaste={permissions.canRemoveItems ? onWaste : undefined}
+              onWaste={permissions.canEditItems ? onWaste : undefined}
               onCorrectSize={onCorrectSize}
             />
           ))}

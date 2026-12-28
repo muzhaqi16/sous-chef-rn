@@ -5,8 +5,8 @@ import type { MembershipRole } from '#entities/home/domain/home';
  */
 export interface PantryPermissions {
   canAddItems: boolean;
-  canEditItems: boolean; // API gate: canEditPantry — edit, use, restock
-  canRemoveItems: boolean; // API gate: canRemoveItems — delete, and every waste
+  canEditItems: boolean; // API gate: canEditPantry — edit, use, waste, restock
+  canRemoveItems: boolean; // API gate: canRemoveItems — delete
   canCreatePantry: boolean; // API gate: ACTIVE membership with canEditPantry
   canDeletePantry: boolean; // API gate: the home's OWNER alone
 }

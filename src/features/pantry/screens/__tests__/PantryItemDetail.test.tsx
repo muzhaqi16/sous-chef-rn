@@ -484,16 +484,16 @@ describe('what a member may do', () => {
     }
   });
 
-  // The API gates delete and discard on `canRemoveItems`.
-  it('offers edit but neither delete nor discard to a member who may not remove', async () => {
+  // The API gates delete alone on `canRemoveItems`.
+  it('offers edit and discard, but no delete, to a member who may not remove', async () => {
     await openDetail({
       membership: EDITS_NOT_REMOVES,
       stack: { ...MILK, expiresOn: day(-1), earliestBatchExpiresOn: day(-1) },
     });
 
     expect(headerAction(pantryTestIDs.itemEditButton)).not.toBeNull();
+    expect(headerAction(pantryTestIDs.itemDiscardButton)).not.toBeNull();
     expect(headerAction(pantryTestIDs.itemDeleteButton)).toBeNull();
-    expect(headerAction(pantryTestIDs.itemDiscardButton)).toBeNull();
   });
 
   it('offers a viewer no change to the stack', async () => {

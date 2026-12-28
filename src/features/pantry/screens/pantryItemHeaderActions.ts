@@ -109,7 +109,7 @@ export function pantryItemHeaderActions({
           },
         ] satisfies HeaderAction[])
       : []),
-    ...(hasExpiredBatches && permissions.canRemoveItems
+    ...(hasExpiredBatches && permissions.canEditItems
       ? ([
           {
             icon: 'close-circle-outline',

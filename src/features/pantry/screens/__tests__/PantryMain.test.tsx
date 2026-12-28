@@ -385,7 +385,7 @@ describe('the list', () => {
     await act(() => reachRead(server, 2));
   });
 
-  // The API takes a waste, as a delete, only from who may remove items.
+  // The API takes a waste from who may edit the pantry; a delete is its own right.
   it.each<[string, Pick<HomeSeed, 'role' | 'rights'>, string[]]>([
     [
       'an owner',
@@ -395,7 +395,7 @@ describe('the list', () => {
     [
       'a member who may not remove',
       { role: 'MEMBER', rights: { canRemoveItems: false } },
-      ['consume', 'restock', 'edit'],
+      ['consume', 'waste', 'restock', 'edit'],
     ],
     ['a guest', { role: 'GUEST' }, []],
   ])('offers %s only the row actions they may take', (_who, home, offered) => {
