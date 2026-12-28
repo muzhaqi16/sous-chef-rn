@@ -237,6 +237,24 @@ export function bumpStockFields(
 }
 
 /**
+ * `packages` counted with `contents` inside them, as the server holds them: a
+ * batch holds what is in it over its package size, so an open bag is the part
+ * of it left. Only the server knows what each of several batches holds.
+ */
+function heldOf(
+  { packageSize, trackingUnit, activeBatchCount }: StackRow,
+  packages: number,
+  contents: number | undefined,
+): number {
+  return contents !== undefined &&
+    packageSize?.value &&
+    packageSize.unit.id !== trackingUnit.id &&
+    activeBatchCount <= 1
+    ? snapStock(contents / packageSize.value)
+    : packages;
+}
+
+/**
  * A stack set to hold `held`, as a count or a stock check sets it: its
  * packages' contents moved to go with the count first, so its amount left
  * never reads the old contents, unless the write states what they hold.
@@ -259,7 +277,12 @@ export function heldStockAt(
   return {
     ...inside,
     quantity: { __typename: 'Quantity', value: held },
-    ...heldStockFields({ ...row, ...inside }, held, units, stated.shown),
+    ...heldStockFields(
+      { ...row, ...inside },
+      heldOf(row, held, stated.remainingNetWeight),
+      units,
+      stated.shown,
+    ),
   };
 }
 

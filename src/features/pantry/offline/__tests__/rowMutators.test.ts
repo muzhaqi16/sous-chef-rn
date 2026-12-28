@@ -1029,12 +1029,14 @@ describe('what packages hold, as a write moves the stack', () => {
       writeOf(
         AdjustPantryItemQuantityDocument,
         { input: { id: 's-pk' } },
-        { held: 1.5, remainingNetWeight: 6, now: NOW },
+        { held: 2, remainingNetWeight: 6, now: NOW },
       ),
     );
 
+    // Two 5 lb bags with 6 lb in them: one whole, and a fifth of the other.
     expect(stack('s-pk')).toMatchObject({
-      heldQuantity: amount(1.5),
+      heldQuantity: amount(1.2),
+      stockBreakdown: { fullPackages: 1 },
       remaining: { value: 6, unitId: 'lb' },
       amountLeft: { value: 6, unitId: 'lb' },
     });
