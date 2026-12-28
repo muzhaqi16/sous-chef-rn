@@ -1,6 +1,7 @@
 import type { ExpiryKind, StillGoodMove } from '#domain/expiry';
 import type { Measure } from '#domain/measure';
 import type { Seen } from '#domain/seen';
+import type { OpenPackage } from '#entities/pantryItem/domain/openPackage';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
 
 /**
@@ -48,7 +49,13 @@ export interface StackToCheck extends DatedStack {
   readonly contents: {
     readonly unitId: string;
     readonly unitSymbol: string;
+    readonly isDisplayedAsFraction: boolean | null;
   } | null;
+  /**
+   * The package "Some left" can say the level of. Only of a stack bought at
+   * once: the server takes a lower count from each purchase in proportion.
+   */
+  readonly openPackage: OpenPackage | null;
 }
 
 /** One stack's answer, judged from what the person saw of it. */

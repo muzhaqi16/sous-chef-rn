@@ -18,6 +18,7 @@ import {
   PANTRY_ITEM_TABLE,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
+import { openPackageOf } from '#entities/pantryItem/domain/openPackage';
 import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import { heldStackIdsOf } from '#entities/pantryItem/pantryItemData';
 import { storageOf } from '#entities/pantryItem/stockRows';
@@ -57,6 +58,7 @@ const toStackToCheck = (
   units: UnitIndex,
 ): StackToCheck | null => {
   const unit = unitOfRow(units, stack.trackingUnit);
+  const sizeUnit = stack.packageSize && units.get(stack.packageSize.unit.id);
   return (
     unit && {
       ...datedStackOf(stack),
@@ -65,9 +67,23 @@ const toStackToCheck = (
       contents: stack.packageSize
         ? {
             unitId: stack.packageSize.unit.id,
-            unitSymbol: units.get(stack.packageSize.unit.id)?.symbol ?? '',
+            unitSymbol: sizeUnit?.symbol ?? '',
+            isDisplayedAsFraction: sizeUnit?.isDisplayedAsFraction ?? null,
           }
         : null,
+      openPackage:
+        stack.activeBatchCount === 1
+          ? openPackageOf({
+              isContainer: unit.isContainer,
+              holdsPortions: stack.portionUnit !== null,
+              held: stack.heldQuantity.value,
+              fullPackages: stack.stockBreakdown.fullPackages,
+              size:
+                stack.packageSize && sizeUnit
+                  ? { value: stack.packageSize.value, step: sizeUnit.step }
+                  : null,
+            })
+          : null,
     }
   );
 };

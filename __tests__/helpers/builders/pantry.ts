@@ -242,17 +242,19 @@ const PIECE: UnitSeed = { symbol: 'pc' };
 
 const unitId = (symbol: string) => `unit-${symbol}`;
 
-/** A unit as the device holds it, named by its symbol. */
+/** A unit as the device holds it, named by its symbol; no container. */
 export const aUnit = ({
   symbol,
   type = 'COUNT',
   isDisplayedAsFraction = false,
-}: UnitSeed): Unit => ({
+}: UnitSeed): Unit & { isContainer: boolean; step: number } => ({
   id: unitId(symbol),
   name: symbol,
   symbol,
   type,
   isDisplayedAsFraction,
+  isContainer: false,
+  step: 1,
 });
 
 const unitRow = ({

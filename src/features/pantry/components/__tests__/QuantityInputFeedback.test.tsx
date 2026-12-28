@@ -15,8 +15,9 @@ const props = {
   previewText: null,
   previewLoading: false,
   conversionConfidence: null,
+  level: null,
   commonFractions: null,
-  onFractionSelect: jest.fn(),
+  onAmountSelect: jest.fn(),
   onEnterSize: null,
 };
 

@@ -33,6 +33,14 @@ export type AcquisitionMethod =
 /** The unit a stack is held in, with the fractions it is shown in. */
 export interface StackUnit extends Unit {
   readonly commonFractions: readonly number[] | null;
+  /** A container (jar, bag), not a piece, a portion or a measure. */
+  readonly isContainer: boolean;
+}
+
+/** The unit a package's size is stated in. */
+export interface SizeUnit extends Unit {
+  /** The step an amount in it is rounded to. */
+  readonly step: number;
 }
 
 /** A unit the server offers for using or restocking a stack, by its rank. */
@@ -74,7 +82,7 @@ export interface PantryItem {
   readonly unit: StackUnit | null;
   /** A count multiple the stack reads in where it comes out whole (1 doz). */
   readonly displayUnit: CountedUnit | null;
-  readonly netWeightUnit: Unit | null;
+  readonly netWeightUnit: SizeUnit | null;
   readonly portionUnitId: string | null;
   readonly amountLeft: Measure;
   /** The amount as the stack shows it, in its display unit when it has one. */

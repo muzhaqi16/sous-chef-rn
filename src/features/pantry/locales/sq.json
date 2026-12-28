@@ -332,6 +332,16 @@
     "stockLevelUnknown": "Nuk dihet",
     "stockLastConfirmed": "Konfirmimi i fundit: {{when}}"
   },
+  "packageLevel": {
+    "label": "Sa ka mbetur",
+    "empty": "Bosh",
+    "full": "Plot",
+    "about": "Ka mbetur rreth {{fraction}}",
+    "withAmount": "{{level}}, {{amount}}",
+    "othersUnopened_one": "Edhe {{count}} e pahapur",
+    "othersUnopened_other": "Edhe {{count}} të pahapura",
+    "typeAmount": "Shkruaj sasinë"
+  },
   "deduction": {
     "invalidWaste": "Shkruaj një sasi të vlefshme mbeturinash",
     "exceedsAvailableConsume": "Nuk mund të konsumosh më shumë se sasia e disponueshme ({{amount}} {{unit}})",

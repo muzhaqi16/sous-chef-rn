@@ -11,6 +11,7 @@ import { aHome } from '#/test-utils/builders/home';
 import {
   aPantry,
   aPantryItem,
+  aPantryItemBatch,
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import {
@@ -19,8 +20,14 @@ import {
   renderOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
+import { counted } from '#/test-utils/countedEvents';
 import { Text as AppText } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
+import {
+  EMPTY_LEVEL,
+  FULL_LEVEL,
+  PACKAGE_LEVELS,
+} from '#entities/pantryItem/domain/openPackage';
 import type {
   StockCheckAnswer,
   StockDoubtReason,
@@ -132,6 +139,10 @@ const yogurt = aPantryItem({
   expiresOn: addDaysToKey(todayKey(), -1),
   stillGoodStepDays: 4,
   stillGoodKind: 'PERISHABLE_ESTIMATE',
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
 });
 
 it('freezes a row near its date without recording a stock answer', async () => {
@@ -295,17 +306,114 @@ it('says why a counted row was refused on its amount, the field checked again', 
   expect(left).toHaveProp('value', '6');
 });
 
+/** One purchase of a jar that says no size. */
+const honey = aPantryItem({
+  id: 'honey',
+  name: 'Honey',
+  version: 3,
+  quantity: 1,
+  unit: { symbol: 'jar' },
+  batches: [aPantryItemBatch({ id: 'b1' })],
+});
+/** One purchase of a 64 fl oz carton. */
+const carton = aPantryItem({
+  id: 'milk',
+  name: 'Milk',
+  version: 2,
+  quantity: 1,
+  unit: { symbol: 'carton' },
+  packageSize: { value: 64, unit: 'fl oz', type: 'VOLUME' },
+  netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
+  batches: [aPantryItemBatch({ id: 'b1' })],
+});
+const HALF_LEVEL = PACKAGE_LEVELS.indexOf(1 / 2);
+
+it.each<[string, PantryItemSeed, number, string, object, string]>([
+  [
+    'half a jar as half of one',
+    honey,
+    HALF_LEVEL,
+    'About 1/2 left',
+    {
+      answer: 'SOME_LEFT',
+      quantity: { value: 0.5, unit: { id: 'unit-jar' } },
+    },
+    'level',
+  ],
+  [
+    'half a carton as what is in it',
+    carton,
+    HALF_LEVEL,
+    'About 1/2 left, 32 fl oz',
+    {
+      answer: 'SOME_LEFT',
+      quantity: { value: 1, unit: { id: 'unit-carton' } },
+      remaining: { value: 32, unit: { id: 'unit-fl oz' } },
+    },
+    'level',
+  ],
+  [
+    'an empty jar as used up',
+    honey,
+    EMPTY_LEVEL,
+    'Empty',
+    { answer: 'USED_UP' },
+    'level',
+  ],
+  [
+    'a level left where it stood as still there',
+    honey,
+    FULL_LEVEL,
+    'Full',
+    { answer: 'STILL_HAVE' },
+    'preset',
+  ],
+])('records %s', async (_case, stack, level, says, answer, givenBy) => {
+  const server = naming(doubted(stack)).answers(
+    RecordPantryStockCheckDocument,
+    refusing(),
+  );
+  await openCheck(server, [stack]);
+
+  pick(stack.id, 'STILL_HAVE');
+  pick(stack.id, 'SOME_LEFT');
+  fireEvent.press(screen.getByTestId(pantryTestIDs.packageLevelMark(level)));
+  expect(
+    screen.getByTestId(pantryTestIDs.packageLevel),
+  ).toHaveAccessibilityValue({ text: says });
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
+
+  expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([
+    expect.objectContaining({
+      input: expect.objectContaining({
+        entries: [
+          { pantryItemId: stack.id, version: stack.version, ...answer },
+        ],
+      }),
+    }),
+  ]);
+  expect(counted('package_amount_stated')).toEqual([
+    { where: 'stock_check', by: givenBy },
+  ]);
+});
+
+// The server draws a count over purchases of several days its own way.
+it('asks for the amount of a stack bought on several days', async () => {
+  const bought = ['b1', 'b2'].map(id => aPantryItemBatch({ id }));
+  await openCheck(naming(doubted(honey)), [{ ...honey, batches: bought }]);
+
+  pick('honey', 'STILL_HAVE');
+  pick('honey', 'SOME_LEFT');
+
+  expect(
+    screen.getByTestId(pantryTestIDs.stockCheckLeft('honey')),
+  ).toBeVisible();
+  expect(screen.queryByTestId(pantryTestIDs.packageLevel)).toBeNull();
+});
+
 // The server names the input it refused: what is left inside, not the count.
 it('says why on what is left inside when the server names it', async () => {
-  const carton = aPantryItem({
-    id: 'milk',
-    name: 'Milk',
-    version: 2,
-    quantity: 2,
-    unit: { symbol: 'carton' },
-    packageSize: { value: 64, unit: 'fl oz', type: 'VOLUME' },
-    netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
-  });
   const server = naming(doubted(carton)).answers(
     RecordPantryStockCheckDocument,
     refusing({
@@ -318,6 +426,9 @@ it('says why on what is left inside when the server names it', async () => {
 
   pick('milk', 'STILL_HAVE');
   pick('milk', 'SOME_LEFT');
+  fireEvent.press(
+    screen.getByTestId(pantryTestIDs.stockCheckTypeAmount('milk')),
+  );
   fireEvent.changeText(
     screen.getByTestId(pantryTestIDs.stockCheckLeft('milk')),
     '1',

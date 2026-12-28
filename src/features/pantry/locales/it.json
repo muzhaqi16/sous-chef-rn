@@ -332,6 +332,16 @@
     "stockLevelUnknown": "Non si sa",
     "stockLastConfirmed": "Ultima conferma: {{when}}"
   },
+  "packageLevel": {
+    "label": "Quanto ne resta",
+    "empty": "Vuoto",
+    "full": "Pieno",
+    "about": "Ne resta circa {{fraction}}",
+    "withAmount": "{{level}}, {{amount}}",
+    "othersUnopened_one": "Un altro ancora chiuso",
+    "othersUnopened_other": "Altri {{count}} ancora chiusi",
+    "typeAmount": "Scrivi la quantità"
+  },
   "deduction": {
     "invalidWaste": "Inserisci una quantità di spreco valida",
     "exceedsAvailableConsume": "Non puoi consumare più della quantità disponibile ({{amount}} {{unit}})",

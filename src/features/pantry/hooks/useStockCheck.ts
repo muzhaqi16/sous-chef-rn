@@ -53,11 +53,8 @@ export interface StockCheckRow {
   amount: string | null;
   /** The stack's own unit, which "Some left" is counted in. */
   unitSymbol: string;
-  /** The unit what a package holds is counted in: "Some left" can count it too. */
-  contents: {
-    unitId: string;
-    unitSymbol: string;
-  } | null;
+  contents: StackToCheck['contents'];
+  openPackage: StackToCheck['openPackage'];
   level: StockConfidence | null;
   reasons: readonly StockDoubtReason[];
   /** When the stack's amount was last confirmed, as the server dates it. */
@@ -108,6 +105,7 @@ const toStockCheckRow = (
   amount: formatAmountLeft(stack, system),
   unitSymbol: stack.unitSymbol,
   contents: stack.contents,
+  openPackage: stack.openPackage,
   ...(confirmed
     ? {
         level: stockConfidence?.level ?? null,

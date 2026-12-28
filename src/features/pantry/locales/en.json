@@ -332,6 +332,16 @@
     "stockLevelUnknown": "Not known",
     "stockLastConfirmed": "Last confirmed {{when}}"
   },
+  "packageLevel": {
+    "label": "How much is left",
+    "empty": "Empty",
+    "full": "Full",
+    "about": "About {{fraction}} left",
+    "withAmount": "{{level}}, {{amount}}",
+    "othersUnopened_one": "{{count}} more, unopened",
+    "othersUnopened_other": "{{count}} more, unopened",
+    "typeAmount": "Type the amount instead"
+  },
   "deduction": {
     "invalidWaste": "Please enter a valid waste amount",
     "exceedsAvailableConsume": "Cannot consume more than available quantity ({{amount}} {{unit}})",

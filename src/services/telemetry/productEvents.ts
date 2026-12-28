@@ -175,6 +175,11 @@ export const PRODUCT_EVENTS = {
   pantry_check_shown: {},
   pantry_check_answered: { answer: oneOf(...PANTRY_ACCURACIES) },
   pantry_check_dismissed: {},
+  /** An amount saved where the package's level was offered for it. */
+  package_amount_stated: {
+    where: oneOf('stock_check', 'use', 'waste'),
+    by: oneOf('level', 'typed', 'preset'),
+  },
 
   // ── The shopping list ──
   add_item_clicked: { list_id: id },

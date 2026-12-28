@@ -7,6 +7,7 @@ import type {
   UsagePurpose,
   WasteReason,
 } from '#entities/pantryItem/domain/usage';
+import type { OpenPackage } from '#entities/pantryItem/domain/openPackage';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import type { Amount, MeasureShape, UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
@@ -87,6 +88,8 @@ export interface PantryActionSharedState {
   netWeightUnitId: string | undefined;
   isDualTracked: boolean;
   portionUnitId: string | null;
+  /** The package whose level the amount can be given by; null where none can. */
+  openPackage: OpenPackage | null;
 }
 
 export interface UsageRecord {
@@ -162,6 +165,9 @@ export type AddPantryItemFormData = {
   acquisitionMethod: OfferedAcquisitionMethod;
 };
 
+/** How an amount was given: a preset is saved as the sheet filled it in. */
+export type AmountGivenBy = 'level' | 'typed' | 'preset';
+
 /** A use as the sheet states it. */
 export interface StatedUse {
   /** In `usageUnitId`. */
@@ -194,5 +200,7 @@ export interface StatedWaste {
 export interface UsedBatch {
   /** In the stack's tracking unit. */
   quantity: number;
+  /** What one of its packages holds, in the stack's net-weight unit. */
+  netWeight: number | null;
   remainingNetWeight: number | null;
 }

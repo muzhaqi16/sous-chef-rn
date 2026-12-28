@@ -17,6 +17,12 @@ export const pantryTestIDs = {
   stockCheckRow: (pantryItemId: string) => `pantry-stock-check-${pantryItemId}`,
   stockCheckLeft: (pantryItemId: string) =>
     `pantry-stock-check-${pantryItemId}-left`,
+  /** Types the amount a stock check row's level stands for. */
+  stockCheckTypeAmount: (pantryItemId: string) =>
+    `pantry-stock-check-${pantryItemId}-type-amount`,
+  /** How full a package is, Empty to Full, and a mark that sets it. */
+  packageLevel: 'pantry-package-level',
+  packageLevelMark: (level: number) => `pantry-package-level-${level}`,
   stockCheckAnswer: (pantryItemId: string, answer: string) =>
     `pantry-stock-check-${pantryItemId}-${answer}`,
   screen: 'pantry-screen',

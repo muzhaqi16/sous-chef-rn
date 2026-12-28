@@ -500,11 +500,14 @@ own earlier write on that stack returned, as every queued write does, never onto
 row's absolute count ahead of the answer:
 
 - **Still have** moves nothing.
-- **Some left** sets the count in the stack's unit.
+- **Some left** sets the count in the stack's unit. Where one purchase has a package that can be judged by
+  eye (`openPackageOf`), it is set on an Empty-to-Full scale instead, with the count one tap away. A level
+  left where it stood is Still have, and Empty with nothing beside it is Used up.
 - **Used up** and **Threw out** set zero.
   A count stated with what the packages hold (CHECK-04: one carton holding 40 fl oz) sets at once what
-  the server records for it: the packages as stated and what is left in the open one, never a fraction the
-  device works out; the server owns any arithmetic past that. The ledger meaning is the API's:
+  the server records for it: the packages as stated, what they hold, and for one purchase what is held as
+  that over the package size (40 of 64 fl oz is 0.625 of a carton). Across several purchases the server
+  owns that arithmetic. The ledger meaning is the API's:
 - Some left records an adjustment of the difference (10 eggs found as 6 is a correction of 4, CHECK-01).
 - Used up is a correction to zero, never consumption.
 - Threw out is waste.

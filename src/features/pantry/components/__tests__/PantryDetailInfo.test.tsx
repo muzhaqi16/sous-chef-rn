@@ -28,6 +28,7 @@ const LITRES: Item = {
     type: 'VOLUME',
     isDisplayedAsFraction: false,
     commonFractions: null,
+    isContainer: false,
   },
   storageLocationName: null,
   storeName: null,

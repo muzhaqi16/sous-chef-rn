@@ -83,6 +83,7 @@
     "@apollo/client": "^4.3.11",
     "@apollo/persisted-query-lists": "^1.2.0",
     "@callstack/liquid-glass": "^0.8.1",
+    "@callstack/slider": "^6.0.0",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@hookform/resolvers": "^5.2.2",
     "@muzhaqi16/receipt-rules": "4.2.0",

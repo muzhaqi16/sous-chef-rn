@@ -1,7 +1,7 @@
 import { asc, inArray } from 'drizzle-orm';
 import type { Measure, MeasureReadingShape } from '#domain/measure';
 import type { Unit } from '#domain/reference';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { SyncScopeKind, UnitRole } from '#graphql/generated/schemaTypes';
 import { heldIndex, kindRead, NOTHING_HELD } from '#replica/heldIndex';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
@@ -13,7 +13,11 @@ import { UNIT_TABLE, unitRows, type UnitRow } from './unitRows.generated';
 /** The reference data's units by id; empty until it is held. */
 export type UnitIndex = ReadonlyMap<string, Unit>;
 
-const unitOf = ({ minPrecision, unitRole, ...unit }: UnitRow): Unit => unit;
+const unitOf = ({ minPrecision, unitRole, ...unit }: UnitRow): Unit => ({
+  ...unit,
+  isContainer: unitRole === UnitRole.Container,
+  step: minPrecision,
+});
 
 /**
  * The unit a row names before the server states one, its table's default:
@@ -32,6 +36,8 @@ const UNSTATED_UNIT: Unit = {
   conversionFactor: 1,
   baseUnitId: null,
   hasStandardCountFactor: false,
+  isContainer: false,
+  step: 1,
 };
 
 /**

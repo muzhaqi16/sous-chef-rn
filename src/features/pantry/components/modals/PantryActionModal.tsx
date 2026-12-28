@@ -33,7 +33,9 @@ import {
   fullPackagesAfter,
   leftAsRead,
   shownStock,
+  snapStock,
 } from '#entities/pantryItem/domain/stockDisplay';
+import { openPackageOf } from '#entities/pantryItem/domain/openPackage';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { scopedToBatch } from '#features/pantry/utils/scopedToBatch';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';
@@ -101,6 +103,26 @@ export const PantryActionModal: React.FC<PantryActionModalProps> = ({
     </Sheet>
   );
 };
+
+/** One batch is one package size, so what is left in it says its packages. */
+const packagesOfBatch = ({
+  quantity,
+  netWeight,
+  remainingNetWeight,
+}: UsedBatch): { held: number; fullPackages: number } => {
+  const held =
+    netWeight && remainingNetWeight !== null
+      ? snapStock(remainingNetWeight / netWeight)
+      : quantity;
+  return { held, fullPackages: Math.floor(held) };
+};
+
+/** What one package holds, with the step its unit is rounded to. */
+const sizeOf = (
+  value: number | null,
+  { netWeightUnit }: Pick<StackWithUnit, 'netWeightUnit'>,
+) =>
+  value !== null && netWeightUnit ? { value, step: netWeightUnit.step } : null;
 
 type PantryActionFrameProps = Omit<
   PantryActionModalProps,
@@ -286,6 +308,19 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       netWeightUnitId: pantryItem?.netWeightUnit?.id,
     });
 
+  const packagesOfOne = batch && packagesOfBatch(batch);
+  const openPackage = pantryItem
+    ? openPackageOf({
+        isContainer: pantryItem.unit.isContainer,
+        holdsPortions: pantryItem.portionUnitId !== null,
+        ...(packagesOfOne ?? {
+          held: pantryItem.heldQuantity,
+          fullPackages: pantryItem.fullPackages,
+        }),
+        size: sizeOf(batch?.netWeight ?? pantryItem.netWeight, pantryItem),
+      })
+    : null;
+
   const displayAsFractionOf = (unitId: string | undefined) =>
     unitId === trackingUnitId
       ? pantryItem?.unit.isDisplayedAsFraction ?? null
@@ -327,9 +362,16 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     netWeightUnitId: pantryItem?.netWeightUnit?.id,
     isDualTracked,
     portionUnitId: pantryItem?.portionUnitId ?? null,
+    openPackage,
   };
   // What the action may take: the batch's, when it is on one.
-  const held = batch ? scopedToBatch(shared, batch) : shared;
+  const held =
+    batch && packagesOfOne && pantryItem
+      ? scopedToBatch(shared, batch, {
+          batch: packagesOfOne.held,
+          stack: pantryItem.heldQuantity,
+        })
+      : shared;
 
   return (
     <>

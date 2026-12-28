@@ -36,12 +36,16 @@ import {
 import { useFreezeStack } from '../hooks/useFreezeStack';
 import { usePantryPermissions } from '../hooks/usePantryPermissions';
 import { pantryTestIDs } from '../testIDs';
+import { packageLevelWords } from '../utils/packageLevelWords';
+import { PackageLevelSlider } from './PackageLevelSlider';
 import {
+  amountGivenBy,
   stockCheckChoice,
   stockCheckSchema,
   type StockCheckFormValues,
 } from '../components/stockCheckFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { Telemetry } from '#services/telemetry';
 
 /** A row whose date has come is vouched for, Still good, rather than only held. */
 const stillOf = (row: StockCheckRow): StockCheckAnswer =>
@@ -181,6 +185,26 @@ const reasonLabel = (
   }
 };
 
+/** The level a row's amount is set by, and how it reads; null for a typed one. */
+const levelOf = (
+  { openPackage, contents }: StockCheckRow,
+  at: number | undefined,
+): { at: number; says: string; others: number } | null =>
+  at === undefined || !openPackage
+    ? null
+    : {
+        at,
+        says: packageLevelWords(
+          openPackage,
+          at,
+          contents && {
+            symbol: contents.unitSymbol,
+            isDisplayedAsFraction: contents.isDisplayedAsFraction,
+          },
+        ),
+        others: openPackage.others,
+      };
+
 interface StockCheckSheetProps {
   visible: boolean;
   onDismiss: () => void;
@@ -235,6 +259,10 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   const choose = (row: StockCheckRow, next: StockCheckAnswer) => {
     setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
     setValue(`rows.${row.id}.seen`, row.seen);
+    setValue(
+      `rows.${row.id}.level`,
+      next === 'SOME_LEFT' ? row.openPackage?.level : undefined,
+    );
     clearErrors('root.noneAnswered');
     clearErrors([`rows.${row.id}.answer`, `rows.${row.id}.left`]);
   };
@@ -251,6 +279,17 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   );
 
   const onValid = async (values: StockCheckFormValues) => {
+    // A level whose stack has none by now is asked for as an amount.
+    const levelLost = rows.filter(
+      row => values.rows[row.id]?.level !== undefined && !row.openPackage,
+    );
+    if (levelLost.length > 0) {
+      for (const { id } of levelLost) {
+        setValue(`rows.${id}.level`, undefined);
+        setError(`rows.${id}.left`, { message: t('errors.invalidQuantity') });
+      }
+      return;
+    }
     const answered = rows.flatMap(row => {
       const choice = stockCheckChoice(row, values.rows[row.id]);
       if (!choice) return [];
@@ -269,9 +308,17 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       ...unsent,
       ...refused.map(({ pantryItemId }) => pantryItemId),
     ]);
-    onSaved?.(
-      answered.flatMap(({ row }) => (failed.has(row.id) ? [] : [row.id])),
-    );
+    const recorded = answered.filter(({ row }) => !failed.has(row.id));
+    for (const { row } of recorded) {
+      const by = amountGivenBy(row, values.rows[row.id]);
+      if (by) {
+        Telemetry.trackEvent('package_amount_stated', {
+          where: 'stock_check',
+          by,
+        });
+      }
+    }
+    onSaved?.(recorded.map(({ row }) => row.id));
     if (refused.length === 0 && unsent.length === 0) {
       onDismiss();
       return;
@@ -292,10 +339,12 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       { keepDefaultValues: true },
     );
     for (const { pantryItemId, why, field } of refused) {
-      const counted = values.rows[pantryItemId]?.answer === 'SOME_LEFT';
-      setError(`rows.${pantryItemId}.${refusedField(field, counted)}`, {
-        message: why,
-      });
+      const { answer: given, level } = values.rows[pantryItemId] ?? {};
+      const typed = given === 'SOME_LEFT' && level === undefined;
+      setError(
+        `rows.${pantryItemId}.${typed ? refusedField(field) : 'answer'}`,
+        { message: why },
+      );
     }
   };
 
@@ -333,6 +382,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
         const rowError = errors.rows?.[row.id]?.answer?.message;
         const own = evidence.filter(part => !shared.includes(part));
         const refinement = refinementOf(row, picked);
+        const level = levelOf(row, answers[row.id]?.level);
         return (
           <View
             key={row.id}
@@ -391,7 +441,29 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
                 />
               </View>
             ) : null}
-            {picked === 'SOME_LEFT' ? (
+            {level !== null ? (
+              <>
+                <Text role="body">{level.says}</Text>
+                <PackageLevelSlider
+                  level={level.at}
+                  onChange={next =>
+                    setValue(`rows.${row.id}.level`, next, {
+                      shouldDirty: true,
+                    })
+                  }
+                  says={level.says}
+                  others={level.others}
+                />
+                <View style={styles.linkRow}>
+                  <TextLink
+                    label={t('packageLevel.typeAmount')}
+                    onPress={() => setValue(`rows.${row.id}.level`, undefined)}
+                    testID={pantryTestIDs.stockCheckTypeAmount(row.id)}
+                  />
+                </View>
+              </>
+            ) : null}
+            {picked === 'SOME_LEFT' && level === null ? (
               <>
                 <Controller
                   control={control}
@@ -461,26 +533,11 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
 };
 
 /**
- * The row field a refusal goes on: the input the server names, else the amount
- * when one was counted, as that is what is checked again, else the answer,
- * whose message sits under the waste reason too.
+ * The input a typed row's refusal goes on: what its packages hold where the
+ * server names that, else the amount, as that is what is checked again.
  */
-const refusedField = (
-  field: string | null,
-  counted: boolean,
-): 'left' | 'inside' | 'answer' => {
-  switch (field) {
-    case 'quantity':
-      return 'left';
-    case 'remaining':
-      return 'inside';
-    case 'wasteReason':
-      return 'answer';
-    case null:
-    default:
-      return counted ? 'left' : 'answer';
-  }
-};
+const refusedField = (field: string | null): 'left' | 'inside' =>
+  field === 'remaining' ? 'inside' : 'left';
 
 /**
  * Up to five doubtful stacks, each answered Still have or Gone, with Some left

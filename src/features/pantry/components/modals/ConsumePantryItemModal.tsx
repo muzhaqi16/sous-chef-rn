@@ -23,6 +23,7 @@ import {
   estimatedDrawOf,
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
+import { deductionLevelOf } from '#features/pantry/utils/deductionLevel';
 import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
 import type { UsagePurpose } from '#entities/pantryItem/domain/usage';
 import { commonStyles } from '#styles/commonStyles';
@@ -35,7 +36,9 @@ import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { Text } from '#components/atoms/Text';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { reportValidationErrors } from '#utils/validation/common';
+import { Telemetry } from '#services/telemetry';
 import type {
+  AmountGivenBy,
   PantryActionSharedState,
   StatedUse,
   UsedBatch,
@@ -121,6 +124,12 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
   onConfirm,
 }) => {
   const { t } = useTranslation('pantry');
+  // Once sent, the stock as it was: the use is already off the live one, which
+  // would count it twice while the sheet closes.
+  const [sentFrom, setSentFrom] = useState<PantryActionSharedState | null>(
+    null,
+  );
+  const stock = sentFrom ?? shared;
   const {
     control,
     handleSubmit,
@@ -129,38 +138,44 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
   } = useForm<ConsumeFormValues>({
     resolver: yupResolver(consumeSchema),
     defaultValues: consumeDefaults,
-    context: { shared },
+    context: { shared: stock },
   });
   useSheetUnsavedInput(isDirty);
-  // Sent, the use is already off the stack this form reads, so the amount is
-  // held to it no more: it would count the use twice while the sheet closes.
-  const [sent, setSent] = useState(false);
   // A refusal shown stays true to the stock: a conversion landing or the stock
   // moving checks the amount again.
-  const cap = deductionCap(shared);
+  const cap = deductionCap(stock);
   useEffect(() => {
-    if (isSubmitted && !sent) void trigger('quantityInput');
-  }, [cap, isSubmitted, sent, trigger]);
+    if (isSubmitted) void trigger('quantityInput');
+  }, [cap, isSubmitted, trigger]);
 
   // The caller closes the sheet as the use is sent; a refusal puts the stock
   // back and says why.
-  const submit = handleSubmit(async ({ quantityInput, purpose, notes }) => {
-    const judged = judgeDeduction(
-      quantityInput ?? untypedQuantity(shared),
-      shared,
-      'consume',
-    );
-    if (!judged.ok) return;
-    setSent(true);
-    await onConfirm({
-      quantity: judged.amount,
-      all: fromBatch && judged.amount === allHeld(shared),
-      purpose,
-      notes,
-      usageUnitId: shared.activeUnitId,
-      estimate: estimatedDrawOf(judged.amount, shared),
-    });
-  }, reportValidationErrors);
+  const submit = handleSubmit(
+    async ({ quantityInput, givenBy, purpose, notes }) => {
+      const judged = judgeDeduction(
+        quantityInput ?? untypedQuantity(shared),
+        shared,
+        'consume',
+      );
+      if (!judged.ok) return;
+      setSentFrom(shared);
+      if (deductionLevelOf(judged.amount, shared)) {
+        Telemetry.trackEvent('package_amount_stated', {
+          where: 'use',
+          by: givenBy,
+        });
+      }
+      await onConfirm({
+        quantity: judged.amount,
+        all: fromBatch && judged.amount === allHeld(shared),
+        purpose,
+        notes,
+        usageUnitId: shared.activeUnitId,
+        estimate: estimatedDrawOf(judged.amount, shared),
+      });
+    },
+    reportValidationErrors,
+  );
 
   const purposeOptions = PURPOSE_OPTIONS.map(({ labelKey, value }) => ({
     label: t(labelKey),
@@ -179,8 +194,7 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
         <ConsumeFields
           control={control}
           compact={compact}
-          sent={sent}
-          shared={shared}
+          shared={stock}
           showFifoHint={!fromBatch && pantryItem.activeBatchCount > 1}
           purposeOptions={purposeOptions}
         />
@@ -192,12 +206,10 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
 const ConsumeFields: React.FC<{
   control: Control<ConsumeFormValues>;
   compact: boolean;
-  /** The use is sent: the stock read already holds it. */
-  sent: boolean;
   shared: PantryActionSharedState;
   showFifoHint: boolean;
   purposeOptions: Array<{ label: string; value: UsagePurpose }>;
-}> = ({ control, compact, sent, shared, showFifoHint, purposeOptions }) => {
+}> = ({ control, compact, shared, showFifoHint, purposeOptions }) => {
   const { t } = useTranslation('pantry');
   const [details, setDetails] = useState(false);
   const {
@@ -207,6 +219,11 @@ const ConsumeFields: React.FC<{
     control,
     name: 'quantityInput',
   });
+  const { field: givenBy } = useController({ control, name: 'givenBy' });
+  const give = (amount: string, by: AmountGivenBy) => {
+    quantity.onChange(amount);
+    givenBy.onChange(by);
+  };
   const quantityInput = quantity.value ?? untypedQuantity(shared);
   const useAll = allHeld(shared);
   const activeUnitText = unitLabel(shared.activeUnit);
@@ -231,7 +248,7 @@ const ConsumeFields: React.FC<{
           required
           ref={quantityRef}
           value={quantityInput}
-          onChangeText={quantity.onChange}
+          onChangeText={text => give(text, 'typed')}
           testID={pantryTestIDs.consumeQuantity}
           accessory={
             compact ? (
@@ -243,7 +260,7 @@ const ConsumeFields: React.FC<{
                 disabled={useAll == null || useAll <= 0}
                 onPress={() => {
                   if (useAll != null) {
-                    quantity.onChange(formatQuantityForInput(useAll));
+                    give(formatQuantityForInput(useAll), 'preset');
                   }
                 }}
               />
@@ -252,17 +269,16 @@ const ConsumeFields: React.FC<{
         />
         <QuantityInputFeedback
           // A message on the field says it; the line below would repeat it.
-          remaining={quantityState.error || sent ? null : remaining}
+          remaining={quantityState.error ? null : remaining}
           available={available}
           consumeUnit={shared.activeUnit}
           isConvertedUnit={shared.isConvertedUnit}
           previewText={conversion.previewText}
           previewLoading={conversion.previewLoading}
           conversionConfidence={conversion.confidence}
+          level={deductionLevelOf(consumeAmount, shared)}
           commonFractions={shared.commonFractions}
-          onFractionSelect={value =>
-            quantity.onChange(formatQuantityForInput(value))
-          }
+          onAmountSelect={value => give(formatQuantityForInput(value), 'level')}
           selectedFractionValue={consumeAmount ?? undefined}
           onEnterSize={shared.onEnterSize}
         />

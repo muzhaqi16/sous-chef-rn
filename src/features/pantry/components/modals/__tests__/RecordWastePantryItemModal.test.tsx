@@ -16,7 +16,9 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { counted } from '#/test-utils/countedEvents';
 import { Button } from '#components/molecules/Button';
+import { EMPTY_LEVEL } from '#entities/pantryItem/domain/openPackage';
 import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
 import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
 import {
@@ -28,6 +30,7 @@ import {
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
@@ -178,6 +181,37 @@ it('records all the stack holds when nothing is typed, and closes as it is sent'
 
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([wasted()]);
   expect(screen.queryByText('Record waste')).toBeNull();
+});
+
+it('opens on all that is left in a part-used bag, which its Empty mark sets again', async () => {
+  const server = openWaste({
+    ...FLOUR,
+    quantity: 1,
+    heldQuantity: 0.25,
+    fullPackages: 0,
+    unit: { symbol: 'bag' },
+    useUnits: [{ symbol: 'bag' }],
+    packageSize: { value: 5, unit: 'lbs', type: 'WEIGHT' },
+    remaining: { value: 1.25, unit: 'lbs' },
+  });
+  expect(amountInput()).toHaveDisplayValue('0.25');
+
+  typeAmount('0.1');
+  fireEvent.press(
+    screen.getByTestId(pantryTestIDs.packageLevelMark(EMPTY_LEVEL)),
+  );
+  expect(amountInput()).toHaveDisplayValue('1/4');
+  await confirm();
+  await server.receives(CreatePantryItemUsageDocument);
+
+  expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
+    wasted({
+      usageAmount: { measured: { value: 0.25, unit: { id: 'unit-bag' } } },
+    }),
+  ]);
+  expect(counted('package_amount_stated')).toEqual([
+    { where: 'waste', by: 'level' },
+  ]);
 });
 
 it('records the reason, what was kept from the bin, and the notes', async () => {
