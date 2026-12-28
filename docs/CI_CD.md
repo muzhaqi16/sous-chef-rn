@@ -32,6 +32,7 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 - When a PR is opened
 - When commits are pushed to an open PR
 - When a PR is reopened
+- When `main` moves: a PR can read only its own caches and `main`'s, so this run leaves the set the next PR starts from
 
 **Jobs:**
 
@@ -39,7 +40,7 @@ The CI/CD pipeline consists of 7 GitHub Actions workflows that automate testing,
 2. **ESLint** - Run `npm run lint`
 3. **Unit Tests** - Run Jest in shards that start together, then merge their coverage (`docs/development.md` § Quality gates)
 4. **Whole-tree gates** - The checks that read the whole source (`docs/development.md` § Quality gates)
-5. **Render Performance** - Record-only; never fails the run
+5. **Render Performance** - Record-only; never fails the run, and runs on PRs only
 6. **PR Status Check** - Summary of all checks
 
 It builds neither app and runs no E2E test.
@@ -230,10 +231,10 @@ access"), and `build-android.yml`, which sets its own `permissions:`, lists
 
 **Pipeline steps:**
 
-1. Checkout repository. It removes every untracked file, so each build compiles its native code from nothing
+1. Checkout repository. It removes every untracked file, the native build folders included
 2. Setup Android SDK, `local.properties`
 3. Validate Gradle wrapper
-4. Install npm dependencies (`npm ci`) and generate the GraphQL types
+4. Install npm dependencies (`npm ci`), generate the GraphQL types and set up ccache
 5. Write the keystore file — Play Store upload key or regular release key. Its passwords reach Gradle as environment variables of the build step alone, so none stays on the runner
 6. Generate `.env` file — Writes environment-specific config from GitHub environment secrets/variables
 7. Build — `assembleRelease`, `assembleStaging`, or `bundleRelease` (Play Store)
@@ -244,6 +245,12 @@ access"), and `build-android.yml`, which sets its own `permissions:`, lists
 12. Cleanup sensitive files and Gradle caches
 
 **Caches.** `.github/actions/setup-deps` keeps `node_modules` and the generated GraphQL files in GitHub's cache on GitHub-hosted runners only, and saves `node_modules` straight after `npm ci`: a native build writes gigabytes of output into it. A self-hosted runner installs every time, from npm's cache on its own disk.
+
+What a build reuses from earlier ones:
+
+- **The libraries' Kotlin, Java and resources**: Gradle's build cache (`org.gradle.caching`), on the runner's disk. The JS bundle and R8 run every time.
+- **C++**: ccache, through `.github/actions/setup-ccache`, in `~/.cache/ccache` on the runner. A file is reused only when its content, headers, flags and the compiler are the same. React Native's build-speed guide asks for that content check on CI, and prefers a clean build there; **Run workflow → Compile all C++ again** (`fresh_native`) makes one and replaces what was kept.
+- **The Play bundle**: built once. The internal upload, the launch check and the promotion to production all take that same file.
 
 **Usage:**
 

@@ -47,6 +47,11 @@ on:
           - self-hosted
           - github-hosted
           - both
+      fresh_native:
+        description: 'Compile all C++ again instead of reusing earlier builds'
+        required: false
+        default: false
+        type: boolean
 
 # A Play build from main takes its version code from Play and uploads it, so
 # those runs go one at a time and only the newest waiting one runs next. Every
@@ -230,6 +235,11 @@ jobs:
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
+
+      - name: Reuse compiled C++
+        uses: ./.github/actions/setup-ccache
+        with:
+          fresh: ${{ inputs.fresh_native }}
 
       - name: Setup Play Store keystore
         if: env.IS_PLAYSTORE == 'true'
@@ -607,6 +617,11 @@ jobs:
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
+
+      - name: Reuse compiled C++
+        uses: ./.github/actions/setup-ccache
+        with:
+          fresh: ${{ inputs.fresh_native }}
 
       - name: Setup Play Store keystore
         if: env.IS_PLAYSTORE == 'true'

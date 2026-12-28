@@ -8,9 +8,13 @@ env:
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # A PR reads its own caches and its base branch's, never another PR's, so a
+  # run on main leaves the set every new PR starts from.
+  push:
+    branches: [main]
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
+  group: pr-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -421,6 +425,8 @@ jobs:
   # unchanged commit first, and set the threshold from that.
   performance:
     name: Render Performance (record-only)
+    # It compares a PR with its base, so a push to main has nothing to measure.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
