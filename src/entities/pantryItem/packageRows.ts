@@ -74,6 +74,8 @@ export interface NewPackage {
   portions?: number | null | undefined;
   /** What all of it cost. */
   paid?: Money | null | undefined;
+  /** What all of it is worth where nothing was paid: stock a count found. */
+  worth?: Money | null | undefined;
   expiresOn?: string | null | undefined;
   store?: BatchRow['store'] | undefined;
   notes?: string | null | undefined;
@@ -206,7 +208,8 @@ function putPackage(
   units: UnitIndex,
 ): void {
   if (pack.held <= 0 || edit.read(PANTRY_ITEM_BATCH_TABLE, pack.id)) return;
-  const { size = sizeOf(stack), expiresOn = null } = pack;
+  const { size = sizeOf(stack), expiresOn = null, paid } = pack;
+  const value = paid ?? pack.worth;
   const weighed = weighedAsStack(stack, size, units);
   const row: BatchRow = {
     ...PANTRY_ITEM_BATCH_DEFAULTS.fields,
@@ -227,10 +230,11 @@ function putPackage(
     isExpiryManual: expiresOn !== null,
     store: pack.store ?? null,
     notes: pack.notes ?? null,
-    ...(pack.paid && {
-      unitPrice: priceOf(pack.paid, pack.held, stack.trackingUnit.id),
-      totalPrice: totalOf(pack.paid),
+    ...(value && {
+      unitPrice: priceOf(value, pack.held, stack.trackingUnit.id),
     }),
+    // Only a purchase has a total: the sign-up upload sends a price for it alone.
+    ...(paid && { totalPrice: totalOf(paid) }),
   };
   edit.put(PANTRY_ITEM_BATCH_TABLE, { ...row, ...heldIn(row, pack.held) });
 }
@@ -698,7 +702,7 @@ export function recountPackages(
       id: packageId,
       held: found / (weighedBy ?? 1),
       // Found stock is worth what the stack's is, so a miscount and its correction cancel.
-      paid:
+      worth:
         value && holds
           ? { ...value, amount: (value.amount * found) / holds }
           : null,

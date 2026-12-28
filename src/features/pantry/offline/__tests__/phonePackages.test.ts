@@ -365,9 +365,11 @@ describe('recounting a stack', () => {
         [6, SOON],
         [2, null],
       ]);
-      // Worth what the rest is, so a miscount and its correction cancel out.
+      // Worth what the rest is, so a miscount and its correction cancel out,
+      // with nothing paid for it.
       expect(phone.current.packages[1]).toMatchObject({
         costPerUnit: dollars(0.5),
+        totalCost: null,
       });
     },
   );

@@ -477,16 +477,25 @@ describe('sending the phone’s rows to an account', () => {
             {
               ...EGGS_SOON,
               costPerUnit: dollars(0.5),
+              totalCost: dollars(3),
               wasPastDateWhenFrozen: stack.wasPastDateWhenFrozen,
             },
             {
               ...EGGS_LATER,
               costPerUnit: dollars(0.25),
+              totalCost: dollars(3),
               storeName: 'Deli',
             },
+            // A count found it: worth what the rest is, with nothing paid.
+            aPantryItemBatch({
+              id: 'found',
+              batchNumber: 3,
+              quantity: 2,
+              costPerUnit: dollars(0.5),
+            }),
             aPantryItemBatch({
               id: 'used-up',
-              batchNumber: 3,
+              batchNumber: 4,
               quantity: 0,
               status: 'DEPLETED',
             }),
@@ -510,6 +519,7 @@ describe('sending the phone’s rows to an account', () => {
         ).toEqual([
           'CreatePantryItem',
           ...freezes.map(() => 'UpdatePantryItem'),
+          'CreatePantryItem',
           'CreatePantryItem',
         ]);
         expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
@@ -546,6 +556,13 @@ describe('sending the phone’s rows to an account', () => {
               shouldForceAdd: true,
             }),
           },
+          {
+            input: expect.objectContaining({
+              id: 'found',
+              stockAmount: amountOf(2),
+              purchase: expect.objectContaining({ unitPrice: null }),
+            }),
+          },
         ]);
         expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
       },
@@ -555,7 +572,7 @@ describe('sending the phone’s rows to an account', () => {
       const server = signedInWithPackages({
         batches: [
           { ...EGGS_SOON, notes: 'From the neighbour' },
-          { ...EGGS_LATER, costPerUnit: dollars(0.25), storeName: 'Market' },
+          { ...EGGS_LATER, storeName: 'Market' },
         ],
       });
 
@@ -615,6 +632,7 @@ describe('sending the phone’s rows to an account', () => {
             ...EGGS_LATER,
             notes: 'Small',
             costPerUnit: dollars(0.25),
+            totalCost: dollars(3),
             storeName: 'Market',
           },
         ],
@@ -663,6 +681,7 @@ describe('sending the phone’s rows to an account', () => {
           netWeight: 500,
           remainingNetWeight: 500 * held,
           costPerUnit: dollars(2),
+          totalCost: dollars(2 * Math.ceil(held)),
         });
       const server = signedInWithPackages({
         unit: { symbol: 'bag' },
