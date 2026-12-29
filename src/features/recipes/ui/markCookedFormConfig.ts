@@ -1,6 +1,8 @@
 import { boolean, object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
+import { MAX_COOK_NOTE_LENGTH } from '#features/recipes/domain/recipeLimits';
 import { parseFractionalInput } from '#utils/fractionUtils';
+import { textUpTo } from '#utils/validation/common';
 
 const t = translateIn('recipes');
 
@@ -34,7 +36,7 @@ export const plannedMealCookedSchema: ObjectSchema<MarkCookedFormValues> =
       servings => servings > 0 && Number.isInteger(servings),
     ),
     shouldDeductFromPantry: boolean().defined(),
-    notes: string().defined(),
+    notes: textUpTo(MAX_COOK_NOTE_LENGTH),
   });
 
 /** The servings to record: what was typed, else the ones planned. */

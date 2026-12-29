@@ -268,13 +268,14 @@ const CookMealForm: React.FC<
       <Controller
         control={control}
         name="notes"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormInput
             ref={field.ref}
             label={t('labels.notesOptional')}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
+            error={fieldState.error?.message}
             placeholder={t('markCookedModal.notesPlaceholder')}
             multiline
             numberOfLines={2}
