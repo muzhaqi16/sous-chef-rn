@@ -226,9 +226,9 @@ function isBeyondServer(
 }
 
 /**
- * A count sent again, of the stack as the server now holds it: at its version,
- * and stock beyond the record placed anew. Left out where nothing is beyond;
- * with the rest where something is and no answer was given.
+ * A count sent again, of the stack as the server now holds it: stock beyond
+ * the record is placed anew. Left out where nothing is beyond; with the rest
+ * where something is and no answer was given.
  */
 export function restatedCount(
   count: Record<string, unknown>,
@@ -238,12 +238,10 @@ export function restatedCount(
     typeof pantryItemId === 'string' ? statedStackOf(pantryItemId) : null;
   if (!held) return count;
   const { found, ...rest } = count;
-  const { version } = held.stack;
-  if (!isBeyondServer(rest, held)) return { ...rest, version };
+  if (!isBeyondServer(rest, held)) return rest;
   const separate = isRecord(found) && isRecord(found.separate);
   return {
     ...rest,
-    version,
     found: separate ? found : foundInputOf(held.stack, null),
   };
 }

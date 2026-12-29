@@ -46,10 +46,7 @@ export function isVersionConflictError(error: unknown): boolean {
   return false;
 }
 
-/**
- * Always the generic "updated elsewhere" body: `ConflictError.currentVersion`
- * says which version won, which tells the person nothing.
- */
+/** The "updated elsewhere" body: the refusal says no more than that. */
 export function getVersionConflictMessage(): string {
   return t('errors.codes.versionConflict');
 }

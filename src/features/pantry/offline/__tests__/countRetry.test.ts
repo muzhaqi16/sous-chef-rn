@@ -1,4 +1,3 @@
-import { makeCache } from '#apollo/cache';
 import {
   makeQueuedMutation,
   queuedMutationFor,
@@ -7,7 +6,7 @@ import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { AdjustPantryItemQuantityDocument } from '#features/pantry/graphql/pantry.generated';
-import { retryCountAsItStands } from '../replayPreparers';
+import { prepareReplay } from '#apollo/offlineQueue/prepareReplay';
 
 const eggs = (fullPackages: number) => ({
   packages: {
@@ -43,11 +42,6 @@ const COUNTS = [
 const JOINING = { isCombined: true };
 const DATED = { separate: { expiresOn: '2027-03-20' } };
 
-const context = {
-  cache: makeCache(),
-  unitsRefreshed: false,
-};
-
 describe.each(COUNTS)(
   'a count from $from after another member’s change',
   ({ document, inputAt }) => {
@@ -59,13 +53,13 @@ describe.each(COUNTS)(
           items: [aPantryItem({ id: 'eggs', version: 7, quantity: now })],
         }),
       );
-      const { input } = await retryCountAsItStands(
+      const { input } = await prepareReplay(
         makeQueuedMutation({
           ...queuedMutationFor(document),
           overwrites,
           variables: { today: '2026-11-25', input: inputAt(5, counted) },
         }),
-        context,
+        { unitsRefreshed: false },
       );
       return input;
     };

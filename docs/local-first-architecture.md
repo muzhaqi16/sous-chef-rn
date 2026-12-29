@@ -764,9 +764,10 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   (`recoverable: false`) is never held: it goes whole, and what is refused goes back to that retry.
   The list says how many changes wait for each. `retryRefusedChange` returns the entries to
   `PENDING`, newest, with `overwrites` set, and shows them on their rows again (one refused with
-  `OPERATION_ID_REUSED` under a new key, as the server refuses its old one each time); on a conflict such a write
-  goes out at the row's version with no comparison, as the person chose it (a count, a stock check's
-  entries included, goes at the version of the stack the device holds, `retryCountAsItStands`). The toast and the list
+  `OPERATION_ID_REUSED` under a new key, as the server refuses its old one each time). Such a write goes out
+  at the version of each row it states as the server last stated it to the device (`atHeldVersions`),
+  and on a conflict one that declares `conflict` goes at the version read, with no comparison, as the
+  person chose it. A count also places anew what is beyond the record (`retryCountAsItStands`). The toast and the list
   name the change the same way (`nameOfChange`). A retry that finds the row
   gone stays listed with discard as the only choice (`namesNoRow`).
 - **Queue-health telemetry** at each drain: `offline_queue_depth` + `offline_queue_oldest_age_ms`

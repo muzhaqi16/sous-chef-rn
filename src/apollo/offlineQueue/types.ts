@@ -110,7 +110,7 @@ export interface QueuedMutation {
   refusedResource?: string;
   /** The refused entry this needs the row or the result of, which it follows. */
   heldBy?: string;
-  /** The person chose to send it again, so a conflict sends it at the row's version. */
+  /** The person chose to send it again, so it goes at the version its row is at. */
   overwrites?: boolean;
   /** How often a conflict sent it again at the row's current version. */
   conflictResends?: number;
