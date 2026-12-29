@@ -175,7 +175,6 @@ describe('a latest write', () => {
           version: 4,
           itemName: 'Clover honey',
         },
-        batchesFirst: 100,
       },
     },
   ])(
@@ -517,7 +516,6 @@ describe('a package size correction', () => {
             portionsPerTrackingUnit: 10,
           },
         },
-        batchesFirst: 100,
       },
     ]);
     expect(server.requestsFor(CorrectPantryItemPackageSizeDocument)).toEqual(
@@ -840,7 +838,6 @@ describe('an edit of a stack', () => {
           // Those the person saw: one added since keeps its own date.
           expiresOnBatchIds: ['b1'],
         },
-        batchesFirst: 100,
       },
     ]);
     expect(writes.current.stack).toMatchObject({

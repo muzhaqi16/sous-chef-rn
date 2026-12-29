@@ -480,6 +480,7 @@ mutation MarkRecipeAsCooked(
           value
         }
         ...PantryItemReaders
+        ...restatedStack_batches
       }
       # The planned meal the cook completed, with its cookingLogId.
       mealPlanItem {

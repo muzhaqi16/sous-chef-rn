@@ -9,6 +9,7 @@ mutation ChangePantryItemItem($input: ChangePantryItemItemInput!) {
       pantryItem {
         id
         ...PantryItemReaders
+        ...restatedStack_batches
       }
     }
     ... on DuplicatePantryItemError {

@@ -81,23 +81,16 @@ export function useMoveToPantryForm({
   // With none of them it is pieces, as moving every bought line lands it; while
   // the purchase's unit is unknown it stays blank, which the confirm asks for.
   const piece = pieceUnitIn(units.values());
-  const resolvedUnit = shoppingListItem.unit
-    ? {
-        label: unitLabel(shoppingListItem.unit),
-        id: shoppingListItem.unit.id,
-        type: shoppingListItem.unit.type,
-      }
-    : shoppingListItem.unitLabel
-    ? { label: shoppingListItem.unitLabel, id: null, type: null }
-    : purchasedUnit
-    ? {
-        label: purchasedUnit.symbol,
-        id: purchasedUnit.id,
-        type: purchasedUnit.type,
-      }
-    : piece && purchaseUnitSettled
-    ? { label: unitLabel(piece), id: piece.id, type: piece.type }
-    : { label: '', id: null, type: null };
+  const lineUnit =
+    shoppingListItem.unit ??
+    (shoppingListItem.unitLabel
+      ? { symbol: shoppingListItem.unitLabel, id: null, type: null }
+      : purchasedUnit ?? (purchaseUnitSettled ? piece : null));
+  const resolvedUnit = {
+    label: unitLabel(lineUnit),
+    id: lineUnit?.id ?? null,
+    type: lineUnit?.type ?? null,
+  };
 
   const {
     control,
@@ -297,8 +290,8 @@ export function useMoveToPantryForm({
     pantryId,
     expirationDate,
     actualPriceInput,
-    /** The same resolution the fields use, so it never renders empty. */
-    lineUnitLabel: resolvedUnit.label,
+    /** The unit the fields were seeded with, so it never renders empty. */
+    lineUnit,
     perUnitPrice: shownUnitPrice(
       parseMoneyInput(actualPriceInput),
       parseFractionalInput(quantityInput),

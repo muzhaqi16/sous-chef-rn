@@ -188,7 +188,6 @@ describe('a change', () => {
           trackingUnit: { id: 'u-lb' },
           version: 3,
         },
-        batchesFirst: 100,
       },
     ]);
   });
@@ -270,7 +269,6 @@ describe('a change', () => {
           trackingUnit: { id: 'unit-lb' },
           version: 1,
         },
-        batchesFirst: 100,
       },
     ]);
   });

@@ -23,6 +23,7 @@ mutation MovePurchasedItemsToPantry($input: MovePurchasedItemsToPantryInput!) {
         pantryItem {
           id
           ...PantryItemReaders
+          ...restatedStack_batches
         }
         shoppingListItem {
           id

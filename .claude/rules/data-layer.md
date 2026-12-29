@@ -45,7 +45,7 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - A local-first write is one `defineRowWrite` in its feature's `offline/localWrites.ts` (the account's in `sharedWrites.ts`), listed in its `*_ROW_WRITES`, sent through `useLocalWrite(binding, settle)` (`sendLocalWrite` outside a hook).
 - `commit` lands what the answer does NOT state: read the mutation's selection before writing it; no gate catches a miss.
 - Every mutation declares what it does offline: a local write, or `defineOnlineWrite(Document, { needs })` in `offline/onlineWrites.ts`; a write may be stricter than the API's class, never looser.
-- A row write's answer states each row it lands whole (every column of its table) or names it by key; a partly held type is whole at its `reach.roots`.
+- A row write's answer states each row it lands whole (every column of its table) or names it by key; a partly held type is whole at its `reach.roots`. The feed pulls nothing for the device's own write, so a row the answer leaves out stays stale until the next resync: a write that moves stock spreads `...restatedStack_batches`.
 - A mutation returns what the queries read: it spreads `...<Type>Readers` (`npm run codegen:readers`) on each entity it returns, plus its hook's fragment; a removal returns only the key; connections stay with their edge writers (`find-stale-cache-fields`).
 - A response that states a count settles it: no handler adjusts on top; the replica's scopes count from their rows.
 - A refusal keeps the change (`QueueStatus.REFUSED`); a write declaring `conflict` settles a `VERSION_CONFLICT` from the row (`conflictOutcome`); `recoverable: false` only for a flow with its own retry.

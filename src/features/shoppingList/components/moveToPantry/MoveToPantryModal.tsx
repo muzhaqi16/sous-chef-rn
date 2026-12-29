@@ -14,7 +14,7 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
-import { formatQuantityForDisplay } from '#utils/formatQuantity';
+import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { Text } from '#components/atoms/Text';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { useMoveToPantryItem } from '#features/shoppingList/components/moveToPantry/useMoveToPantryItem';
@@ -82,7 +82,10 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
     onConfirm,
     onClose,
   });
-  const { control, errors, lineUnitLabel } = form;
+  const { control, errors } = form;
+  // A missing or zero requested quantity reads as one.
+  const lineQuantity =
+    purchasedQuantity ?? ((shoppingListItem.quantity ?? 0) || 1);
 
   return (
     <>
@@ -105,18 +108,15 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
           {shoppingListItem.itemName}
         </Text>
         <Text role="body" tone="secondary">
-          {purchasedQuantity != null
-            ? t('moveToPantry.purchasedAmount', {
-                amount: formatQuantityForDisplay(purchasedQuantity),
-                unit: lineUnitLabel,
-              })
-            : t('moveToPantry.requestedAmount', {
-                // A missing or zero requested quantity reads as one.
-                amount: formatQuantityForDisplay(
-                  (shoppingListItem.quantity ?? 0) || 1,
-                ),
-                unit: lineUnitLabel,
-              })}
+          {t(
+            purchasedQuantity != null
+              ? 'moveToPantry.purchasedAmount'
+              : 'moveToPantry.requestedAmount',
+            {
+              amount: formatQuantityForDisplay(lineQuantity),
+              unit: unitLabel(form.lineUnit, { quantity: lineQuantity }),
+            },
+          )}
         </Text>
       </View>
 

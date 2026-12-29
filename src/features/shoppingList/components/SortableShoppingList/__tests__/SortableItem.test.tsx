@@ -230,10 +230,14 @@ describe('a line to buy', () => {
     expect(screen.getByLabelText('Milk, Dairy, 2 lb')).toBeTruthy();
   });
 
-  it('shows the unit it was typed with', () => {
-    renderRow({ line: milk({ quantity: 2, unitName: 'bunches' }) });
+  it.each([
+    { typed: 'bunches', shown: 'bunches' },
+    { typed: 'can', shown: 'cans' },
+  ])('shows 2 of the unit typed as $typed as $shown', ({ typed, shown }) => {
+    renderRow({ line: milk({ quantity: 2, unitName: typed }) });
 
-    expect(screen.getByLabelText('Milk, Dairy, 2 bunches')).toBeTruthy();
+    expect(screen.getByLabelText(`Milk, Dairy, 2 ${shown}`)).toBeTruthy();
+    expect(screen.getByText(shown)).toBeTruthy();
   });
 
   // The household overrides the catalog's photo on its own entries.

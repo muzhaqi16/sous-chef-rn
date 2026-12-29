@@ -361,7 +361,7 @@ describe('settleMutation', () => {
       expect(alerts()).toEqual([
         [
           t('labels.error'),
-          t('errors.onlyAvailable', { amount: '1 1/2', unit: 'cup' }),
+          t('errors.onlyAvailable', { amount: '1 1/2', unit: 'cups' }),
         ],
       ]);
     });

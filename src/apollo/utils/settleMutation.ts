@@ -9,7 +9,7 @@ import {
 import { errorService, isTransportFailure } from '#services/errorService';
 import type { Refusal } from '#domain/refusal';
 import { isTranslationKey, t, type TranslationKey } from '#i18n';
-import { formatQuantityForDisplay } from '#utils/formatQuantity';
+import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import {
   elementResultsOf,
   extractMutationPayload,
@@ -332,7 +332,10 @@ function describe(
       title,
       body: t('errors.onlyAvailable', {
         amount: formatQuantityForDisplay(available),
-        unit: availableUnitSymbol ?? '',
+        unit: unitLabel(
+          { symbol: availableUnitSymbol },
+          { quantity: available },
+        ),
       }),
     };
   }

@@ -363,9 +363,9 @@ type PantryRowInputs = EntityFieldsInputs<PantryItemRow> &
   };
 
 // What the same writes change in the replica's rows.
-// An answer's rows (the stack, its pantry, a restated batch page) land as the
-// server's on their own; the feed's pull after it brings what it leaves out
-// (a batch a use drew, a stack the server merged away).
+// An answer's rows (the stack, its batches, its pantry) land as the server's on
+// their own. The feed pulls nothing for this device's own write, so what an
+// answer leaves out stays as it was: each states every batch its stack holds.
 
 /** A stack's batches, removed with it. */
 const removeBatchesOf = (edit: RowEdit, pantryItemId: string) => {

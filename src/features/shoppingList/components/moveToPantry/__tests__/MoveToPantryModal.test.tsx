@@ -542,7 +542,7 @@ describe('MoveToPantryModal', () => {
         quantity: 6,
         price: 0.5,
         unit: { symbol: 'can', type: UnitType.Count },
-        header: 'Purchased: 6 can',
+        header: 'Purchased: 6 cans',
       });
 
       await confirm();
@@ -691,7 +691,7 @@ describe('MoveToPantryModal', () => {
       // A 22 oz jar moving onto a 32 oz stack keeps its size, counted in jars.
       const { onConfirm } = await openWithPurchase({
         line: JAR_LINE,
-        header: 'Purchased: 5 jar',
+        header: 'Purchased: 5 jars',
       });
 
       await typeSize('22', 'kg');
@@ -714,7 +714,7 @@ describe('MoveToPantryModal', () => {
       jest.useFakeTimers();
       const { onConfirm } = await openWithPurchase({
         line: JAR_LINE,
-        header: 'Purchased: 5 jar',
+        header: 'Purchased: 5 jars',
       });
 
       await typeSize('10', 'can');
@@ -735,7 +735,7 @@ describe('MoveToPantryModal', () => {
       jest.useFakeTimers();
       const { onConfirm } = await openWithPurchase({
         line: { unit: 'can', unitType: UnitType.Count, unitName: 'can' },
-        header: 'Purchased: 5 can',
+        header: 'Purchased: 5 cans',
       });
 
       await typeSize('6', 'can');
@@ -893,7 +893,7 @@ describe('MoveToPantryModal', () => {
     // has to re-run it.
     it('clears the size refusal once the count is fixed', async () => {
       jest.useFakeTimers();
-      await openWithPurchase({ line: JAR_LINE, header: 'Purchased: 5 jar' });
+      await openWithPurchase({ line: JAR_LINE, header: 'Purchased: 5 jars' });
 
       typeQuantity('2.5');
       await typeSize('22', 'kg');
@@ -911,7 +911,7 @@ describe('MoveToPantryModal', () => {
       await openWithPurchase({
         price: 1,
         line: JAR_LINE,
-        header: 'Purchased: 5 jar',
+        header: 'Purchased: 5 jars',
       });
       await typeSize('22', 'kg');
 
@@ -933,7 +933,7 @@ describe('MoveToPantryModal', () => {
           unit: { symbol: 'jar', type: UnitType.Count },
           line: NO_UNIT_LINE,
           warm: warmth === 'warm',
-          header: 'Purchased: 5 jar',
+          header: 'Purchased: 5 jars',
         });
 
         await typeSize('22', 'kg');

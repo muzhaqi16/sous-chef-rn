@@ -145,9 +145,12 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
     ? readingNotation(shownReading)
     : undefined;
   const shownAs = { quantity: shownQuantity, notation: shownNotation };
-  const unitDisplay = shownReading
-    ? unitLabel(shownReading, shownAs)
-    : firstNonBlank(line?.unitLabel, unitLabel(line?.unit, shownAs));
+  // The line's own word reads as its unit's copy where a unit has it: "2 cans".
+  const ownWord = firstNonBlank(line?.unitLabel);
+  const unitDisplay = unitLabel(
+    shownReading ?? (ownWord ? { symbol: ownWord } : line?.unit),
+    shownAs,
+  );
   const shownQuantityInput = shownReading ? null : quantityInput;
   // `resolveImageUrl` takes a structural { item?: { images, imageUrl } }, so the
   // line feeds it directly.

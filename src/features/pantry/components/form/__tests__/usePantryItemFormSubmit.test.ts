@@ -421,7 +421,6 @@ describe('a unit change', () => {
           ...setToOne,
           version: 7,
         },
-        batchesFirst: 100,
       },
     ]);
     expect(sent(form.server)).toEqual([

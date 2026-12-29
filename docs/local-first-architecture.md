@@ -69,7 +69,8 @@ server lists and pokes only a kind it is asked for.
 
 - **Triggers.** A resync, once the queue is idle (`refetchEvents.ts`), a drained queue, and
   `mySyncPokes` (`useChangeFeed`), which holds no row, so a lost poke only delays a pull. A poke for the
-  position held, or naming only this device's own write, pulls nothing.
+  position held, or naming only this device's own write, pulls nothing: a row write's answer
+  states every row it moved.
 - **A pass.** `syncScopesConnection` read to its last page, then each kind's pulls of what moved (at most 25
   scopes a request until `offlineLimits` reaches production) and its full reads. Kinds run four at a
   time in `FEED_ADAPTERS` order: home, pantry, lists, plans, account, templates, reference data,
@@ -480,9 +481,10 @@ and the pantry `localWrites.test.ts`. The API contracts behind this work are tra
 cap and their "all", and a use from it shows no hint of the order packages are drawn in. A use (`targetBatchId`) moves that
 batch with its stack, as the server draws it: opened, and depleted once empty; all it holds is sent as
 `amount: { all: true }`. A whole batch thrown out is `WastePantryItemBatch` (`wasteBatch`), which marks it
-wasted and takes what it held off its stack; part of one is a waste use from it. Neither answer states a
-batch, so each commit drops the batch page and the detail reads it again, as after a restock: which
-batches moved, their dates once opened and their versions are the server's.
+wasted and takes what it held off its stack; part of one is a waste use from it. Which batches moved,
+their dates once opened and their versions are the server's, so every write that moves a stack's stock
+answers with all its batches (`restatedStack_batches`), a restock, an add, a count, a move and a cook
+included.
 
 **Stock checks.** `useStockCheck` reads `Pantry.stockToConfirm(limit: 5, today)`: at most five stacks
 in the server's order, each with its `stockConfidence(today)` level and reasons. Both are views no
