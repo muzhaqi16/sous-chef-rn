@@ -30,8 +30,13 @@ export const recipesTypePolicies: StrictTypedTypePolicies = {
     merge: true, // Enable automatic field-level merging for partial data
     fields: {
       ingredientsConnection: mergeConnectionByNodeId(false),
+      // No `today`: a new day keeps the last match until the server answers for
+      // it. A diet it was screened by drops it (`dropScreenedAnswers`).
+      pantryMatch: { keyArgs: ['pantryId', 'servingsToCook'] },
     },
   },
+  // Read whole by the lists, and for its diet alone by a recipe's page.
+  RecipePantryMatch: { merge: true },
   Query: {
     fields: {
       recipe: readByIdFromCache('Recipe'),

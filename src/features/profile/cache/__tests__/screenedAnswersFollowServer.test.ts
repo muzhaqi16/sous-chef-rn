@@ -9,14 +9,18 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { CatalogRecipesByIngredientsDocument } from '#features/recipes/hooks/useCatalogDiscovery.generated';
+import { UseRecipeMatches_RecipeFragmentDoc } from '#features/recipes/offline/recipeMatches.generated';
 import { AddDietaryRestrictionDocument } from '#operations/user/user.generated';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { useStore } from '#store';
 import {
   renderHookWithApollo,
+  seedFragment,
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
+import { aHome } from '#/test-utils/builders/home';
+import { seedDevice } from '#/test-utils/builders/seed';
 import {
   completeSeed,
   landListSeed,
@@ -72,7 +76,7 @@ const restriction = (id: string, diet: Diet) => ({
   notes: null,
 });
 
-/** The rankings Today and Recipes show, as the server screened them. */
+/** What Today, Recipes and the person's lists show, as the server screened it. */
 function withScreenedAnswers() {
   const cache = makeCache();
   seedQuery(cache, {
@@ -92,19 +96,35 @@ function withScreenedAnswers() {
       catalogRecipesByIngredients: { matches: [], isCatalogAvailable: true },
     },
   });
+  seedFragment(cache, {
+    fragment: UseRecipeMatches_RecipeFragmentDoc,
+    variables: { pantryId: 'pantry-1', today: '2026-11-10' },
+    data: {
+      __typename: 'Recipe',
+      id: 'recipe-1',
+      pantryMatch: {
+        __typename: 'RecipePantryMatch',
+        servingsToCook: 4,
+        shortIngredients: [],
+        uncertainIngredients: [],
+        expiredIngredients: [],
+        untrackedBasics: [],
+        hasDietaryConflict: false,
+      },
+    },
+  });
   return cache;
 }
 
-const screened = (cache: ReturnType<typeof makeCache>) =>
-  Object.keys(cache.extract().ROOT_QUERY ?? {})
-    .filter(
-      key =>
-        key.startsWith('recipeSuggestions') ||
-        key.startsWith('catalogRecipesByIngredients'),
-    )
-    .map(key => key.replace(/[(:].*$/, ''));
+const ALL = ['recipeSuggestions', 'catalogRecipesByIngredients', 'pantryMatch'];
 
-const ALL = ['recipeSuggestions', 'catalogRecipesByIngredients'];
+const screened = (cache: ReturnType<typeof makeCache>) => {
+  const { ROOT_QUERY, ...entities } = cache.extract();
+  return [ROOT_QUERY, entities['Recipe:recipe-1']]
+    .flatMap(entity => Object.keys(entity ?? {}))
+    .map(key => key.replace(/[(:].*$/, ''))
+    .filter(field => ALL.includes(field));
+};
 
 function following() {
   const cache = withScreenedAnswers();
@@ -175,6 +195,31 @@ describe('what the server screened by the restrictions', () => {
       landListSeed(restriction('elsewhere', Diet.Vegan));
     });
 
+    expect(screened(cache)).toEqual([]);
+  });
+
+  it('goes when a member shares a restriction with a home, and stays for another change there', () => {
+    const home = { id: 'home-1', name: 'Flat' };
+    seedDevice(aHome(home));
+    const cache = following();
+
+    act(() => seedDevice(aHome({ ...home, name: 'Our flat' })));
+    expect(screened(cache)).toEqual(ALL);
+
+    act(() =>
+      seedDevice(
+        aHome({
+          ...home,
+          members: [
+            {
+              userId: 'user-2',
+              name: 'Ana',
+              restrictions: [{ id: 'diet-ana', diet: Diet.Vegan }],
+            },
+          ],
+        }),
+      ),
+    );
     expect(screened(cache)).toEqual([]);
   });
 

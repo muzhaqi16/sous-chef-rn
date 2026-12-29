@@ -18,6 +18,7 @@ import { rowDb } from '#replica/rowDb';
 import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
+import { useServerChange } from '#replica/useServerChange';
 import {
   heldReadLoading,
   readFeedAgain,
@@ -307,6 +308,29 @@ export function useSharedNeedsAt(pantryId: string | null): string | null {
     },
     null,
   );
+}
+
+/** Runs `onChange` once the restrictions shared in any held home change. */
+export function useSharedNeedsChange(onChange: () => void): void {
+  const shared = useTableRead(
+    heldReplica(),
+    HOME_TABLE.name,
+    'shared-needs',
+    store =>
+      JSON.stringify(
+        rowDb(store)
+          .select({ id: homeRows.id, needs: homeRows.dietaryNeeds })
+          .from(homeRows)
+          .orderBy(asc(homeRows.id))
+          .all()
+          .map(({ id, needs }) => [
+            id,
+            needs.map(({ restrictions }) => restrictions),
+          ]),
+      ),
+    null,
+  );
+  useServerChange(shared, onChange);
 }
 
 /**

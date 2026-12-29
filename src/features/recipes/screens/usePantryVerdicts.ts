@@ -2,6 +2,7 @@ import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import type { MatchVerdict } from '#features/recipes/domain/pantryMatch';
 import {
   useRecipeMatches,
+  type ListedRecipe,
   type RecipeLibrary,
 } from '#features/recipes/offline/recipeMatches';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
@@ -13,7 +14,7 @@ import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
  */
 export function usePantryVerdicts(
   library: RecipeLibrary,
-  recipes: readonly unknown[],
+  recipes: readonly ListedRecipe[],
   servings: number | null = null,
 ) {
   const enabled = useFeatureFlag('savedRecipeMatching');

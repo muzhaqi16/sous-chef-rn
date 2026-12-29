@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { ApolloClient } from '@apollo/client';
+import type { ApolloClient, Unmasked } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
 import { useScreening } from '#entities/account/accountData';
 import { useSharedNeedsAt } from '#entities/home/homeData';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
-import { dishLinesNow } from '#entities/recipe/recipeData';
+import { rowFirstNow } from '#entities/recipe/heldRecipes';
 import { foodNameKey } from '#domain/sameFood';
 import type { PantryMatch } from '#features/recipes/domain/pantryMatch';
 import { useToday } from '#hooks/app/useToday';
@@ -16,8 +16,10 @@ import { dedupeById } from '#utils/dedupeById';
 import {
   OwnRecipeMatchesDocument,
   SavedRecipeMatchesDocument,
+  UseRecipeMatches_RecipeFragmentDoc,
   type SavedRecipeMatchesQuery,
   type SavedRecipeMatchesQueryVariables,
+  type UseRecipeMatches_RecipeFragment,
 } from './recipeMatches.generated';
 
 /** The most the API answers in one page. */
@@ -38,28 +40,40 @@ export interface LibraryAsked {
   readonly servings: number | null;
 }
 
-type SavesPage = NonNullable<
-  SavedRecipeMatchesQuery['me']
->['savedRecipesConnection'];
-type JudgedRecipe = NonNullable<SavesPage['edges'][number]['node']['recipe']>;
+/** A recipe as the cache keeps it and a page answers it. */
+type JudgedRecipe = Unmasked<UseRecipeMatches_RecipeFragment>;
 type MatchAnswer = NonNullable<JudgedRecipe['pantryMatch']>;
+
+type PageInfo = NonNullable<
+  SavedRecipeMatchesQuery['me']
+>['savedRecipesConnection']['pageInfo'];
+
+/** What a match is asked with, whichever page answers it. */
+type MatchAsked = Omit<SavedRecipeMatchesQueryVariables, 'first' | 'after'>;
+
+/** A recipe of the library: its id, or its own value where an edit is judged. */
+export type ListedRecipe = string | { readonly id: string };
 
 /** One page of a library, whichever connection lists it. */
 interface LibraryPage {
   readonly recipes: readonly JudgedRecipe[];
-  readonly pageInfo: SavesPage['pageInfo'];
+  readonly pageInfo: PageInfo;
 }
 
 /**
  * Each ingredient once: cornstarch for the slurry and for the sauce is one
- * thing to buy. A line linked to no item is known by its name.
+ * thing to buy. A line linked to no item is known by its name, which its held
+ * row says first.
  */
-const namesOf = (lines: MatchAnswer['shortIngredients']): string[] =>
+const namesOf = (
+  lines: MatchAnswer['shortIngredients'],
+  heldNames: ReadonlyMap<string, string>,
+): string[] =>
   dedupeById(
-    lines.map(({ name, item }) => ({
-      id: item?.id ?? foodNameKey(name),
-      name,
-    })),
+    lines.map(({ id, name: answered, item }) => {
+      const name = heldNames.get(id) ?? answered;
+      return { id: item?.id ?? foodNameKey(name), name };
+    }),
   ).map(line => line.name);
 
 /**
@@ -73,7 +87,13 @@ function toPantryMatch(recipeId: string, answer: MatchAnswer): PantryMatch {
     ...answer.shortIngredients,
     ...uncertain.filter(line => !line.item),
   ];
-  const lines = dishLinesNow(recipeId);
+  const lines =
+    rowFirstNow(
+      recipeId,
+      (_recipe, held) => held,
+      () => undefined,
+    ) ?? [];
+  const names = new Map(lines.map(line => [line.id, line.name]));
   // The answer judges no optional line.
   const held =
     lines.filter(line => !line.isOptional).length -
@@ -82,22 +102,64 @@ function toPantryMatch(recipeId: string, answer: MatchAnswer): PantryMatch {
   return {
     servings: answer.servingsToCook,
     held: lines.length > 0 ? Math.max(0, held) : null,
-    toBuy: namesOf(needed),
-    unsure: namesOf(uncertain.filter(line => line.item)),
-    pastDate: namesOf(answer.expiredIngredients),
+    toBuy: namesOf(needed, names),
+    unsure: namesOf(
+      uncertain.filter(line => line.item),
+      names,
+    ),
+    pastDate: namesOf(answer.expiredIngredients, names),
     breaksDiet: answer.hasDietaryConflict,
   };
 }
 
-const matchesOn = ({ recipes }: LibraryPage): [string, PantryMatch | null][] =>
-  recipes.map(({ id, pantryMatch }) => [
-    id,
-    pantryMatch && toPantryMatch(id, pantryMatch),
-  ]);
+type Judged = [string, PantryMatch | null];
+
+const judgedOf = ({ id, pantryMatch }: JudgedRecipe): Judged => [
+  id,
+  pantryMatch && toPantryMatch(id, pantryMatch),
+];
+
+/** Keeps each recipe's answer for the next visit to open with. */
+const keepAnswers = (
+  { cache }: ApolloClient,
+  recipes: readonly JudgedRecipe[],
+  variables: MatchAsked,
+): void =>
+  cache.batch({
+    update: open => {
+      for (const data of recipes) {
+        open.writeFragment({
+          fragment: UseRecipeMatches_RecipeFragmentDoc,
+          data,
+          variables,
+        });
+      }
+    },
+  });
+
+/** What the last visit was answered of these recipes, on whichever day. */
+const keptAnswers = (
+  { cache }: ApolloClient,
+  recipes: readonly ListedRecipe[],
+  variables: MatchAsked,
+): Matches =>
+  new Map(
+    recipes.flatMap(recipe => {
+      const kept = cache.readFragment({
+        fragment: UseRecipeMatches_RecipeFragmentDoc,
+        from: {
+          __typename: 'Recipe',
+          id: typeof recipe === 'string' ? recipe : recipe.id,
+        },
+        variables,
+      });
+      return kept ? [judgedOf(kept)] : [];
+    }),
+  );
 
 /**
- * Sent raw: what a pantry covers moves with its stock, and the recipes are the
- * device's own rows, so Apollo's cache keeps neither.
+ * Sent raw: the library's list is the device's own rows, so Apollo's cache
+ * keeps each recipe's answer alone.
  */
 const ASK_PAGE: Record<
   RecipeLibrary,
@@ -138,9 +200,9 @@ const ASK_PAGE: Record<
 async function readLibrary(
   client: ApolloClient,
   askPage: (typeof ASK_PAGE)[RecipeLibrary],
-  asked: Omit<SavedRecipeMatchesQueryVariables, 'first' | 'after'>,
+  asked: MatchAsked,
   signal: AbortSignal,
-  onPage: (matches: [string, PantryMatch | null][]) => void,
+  onPage: (judged: readonly Judged[]) => void,
 ): Promise<boolean> {
   let after: string | null = null;
   do {
@@ -156,11 +218,24 @@ async function readLibrary(
       });
       return false;
     }
-    onPage(matchesOn(page));
+    keepAnswers(client, page.recipes, asked);
+    onPage(page.recipes.map(judgedOf));
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   } while (after);
   return true;
 }
+
+/** What is known of a library, for one question and the stock it was asked of. */
+interface Found {
+  readonly library: string;
+  readonly stock: string | null;
+  readonly matches: Matches;
+  /** Answered before, on this visit or the last, for what is not read again yet. */
+  readonly before: Matches;
+}
+
+const allOf = ({ before, matches }: Found): Matches =>
+  new Map([...before, ...matches]);
 
 /** What a match depends on in the pantry: a note or a picture asks for nothing. */
 const stockKeyOf = (stacks: readonly PantryItem[]): string =>
@@ -186,13 +261,13 @@ const stockKeyOf = (stacks: readonly PantryItem[]): string =>
 /**
  * What a pantry covers of every recipe in a library, as the server judges it
  * now: asked page by page, and again when the pantry's stock, the diets it
- * screens by or the day changes, or `recipes` gains a value: an id, or a
- * recipe's own value where an edit to it is to be judged. Null asks nothing.
+ * screens by or the day changes, or `recipes` gains a value. Null asks nothing.
+ * The last visit's answers show at once, until these replace them.
  */
 export function useRecipeMatches(
   which: RecipeLibrary,
   asked: LibraryAsked | null,
-  recipes: readonly unknown[],
+  recipes: readonly ListedRecipe[],
 ) {
   const client = useApolloClient();
   const today = useToday();
@@ -200,11 +275,11 @@ export function useRecipeMatches(
   const pantryId = asked?.pantryId ?? null;
   const servings = asked?.servings ?? null;
   const stacks = usePantryItemsIn(pantryId);
-  const stock = stacks && stockKeyOf(stacks);
+  const stock = stacks ? stockKeyOf(stacks) : null;
   const [attempt, setAttempt] = useState(0);
 
   // Grows only: a recipe taken off the list asks for nothing again.
-  const [known, setKnown] = useState<ReadonlySet<unknown>>(
+  const [known, setKnown] = useState<ReadonlySet<ListedRecipe>>(
     () => new Set(recipes),
   );
   if (recipes.some(recipe => !known.has(recipe))) {
@@ -216,18 +291,19 @@ export function useRecipeMatches(
   const own = useScreening();
   const shared = useSharedNeedsAt(pantryId);
   const library = JSON.stringify([pantryId, servings, today, own, shared]);
-  const [found, setFound] = useState({
-    library,
-    stock,
-    matches: NO_MATCHES,
-    /** Judged on the stock as it was before, for what is not read again yet. */
-    before: NO_MATCHES,
-  });
-  const ofLibrary = found.library === library;
-  const ofStock = ofLibrary && found.stock === stock;
+  const [found, setFound] = useState<Found | null>(null);
+  // Read once, for the first question. A later one opens with nothing: what is
+  // kept may predate the diet that changed it.
+  if (found === null && pantryId !== null) {
+    const asks = { pantryId, servingsToCook: servings, today };
+    const before = keptAnswers(client, recipes, asks);
+    setFound({ library, stock, matches: NO_MATCHES, before });
+  }
+  const ofLibrary = found?.library === library ? found : null;
+  const ofStock = ofLibrary?.stock === stock ? ofLibrary : null;
   const [ended, setEnded] = useState<{
     library: string;
-    stock: typeof stock;
+    stock: string | null;
     known: typeof known;
     attempt: number;
     whole: boolean;
@@ -244,13 +320,13 @@ export function useRecipeMatches(
       signal,
       page => {
         setFound(last => {
-          if (last.library !== library) {
+          if (last?.library !== library) {
             const matches = new Map(page);
             return { library, stock, matches, before: NO_MATCHES };
           }
           return last.stock === stock
             ? { ...last, matches: new Map([...last.matches, ...page]) }
-            : { ...last, stock, matches: new Map(page), before: last.matches };
+            : { library, stock, matches: new Map(page), before: allOf(last) };
         });
       },
     ).then(whole => {
@@ -281,15 +357,14 @@ export function useRecipeMatches(
     ended.attempt === attempt;
 
   const reading = active && !settled;
-  const current = active && ofStock ? found.matches : NO_MATCHES;
-  const before = ofStock ? found.before : found.matches;
+  const current = active && ofStock ? ofStock.matches : NO_MATCHES;
 
   return {
     /** The server is asked: some pantry was given, and it is in reach. */
     active,
-    // What the stock was before answers only until the read ends: one that fails
+    // An answer from before stands only until the read ends: one that fails
     // leaves no recipe judged on stock since used.
-    matches: reading && ofLibrary ? new Map([...before, ...current]) : current,
+    matches: reading && ofLibrary ? allOf(ofLibrary) : current,
     /** Some recipe is still to be judged, or judged again. */
     reading,
     /** It ended with some recipe not judged. */
