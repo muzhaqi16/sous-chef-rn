@@ -82,13 +82,16 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
             />
           </View>
         </Reveal>
-      </View>
-      <View style={styles.linkRow}>
-        <TextLink
-          label={t('stockCount.title')}
-          onPress={() => openFixCount(pantryItemId)}
-          testID={pantryTestIDs.itemCountButton}
-        />
+        {/* The amount in the new unit is the count: asked for once. */}
+        <Reveal open={movesTo === null}>
+          <View style={styles.linkRow}>
+            <TextLink
+              label={t('stockCount.title')}
+              onPress={() => openFixCount(pantryItemId)}
+              testID={pantryTestIDs.itemCountButton}
+            />
+          </View>
+        </Reveal>
       </View>
 
       {/* Low Stock Settings */}
@@ -140,6 +143,7 @@ const styles = StyleSheet.create(theme => ({
   // A row, so the link keeps its own width rather than the column's.
   linkRow: {
     flexDirection: 'row',
+    paddingTop: theme.layout.stackGap,
   },
   sectionTitle: {
     paddingBottom: theme.spacing.sm,

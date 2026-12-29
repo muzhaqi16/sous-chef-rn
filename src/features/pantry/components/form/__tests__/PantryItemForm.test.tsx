@@ -6,6 +6,7 @@ import {
   fireEvent,
   screen,
   userEvent,
+  waitFor,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { theReference } from '#/test-utils/builders/reference';
@@ -405,15 +406,15 @@ describe('the unit', () => {
   const amount = () =>
     screen.queryByTestId(pantryTestIDs.editItemQuantityInput);
   const unit = () => screen.getByTestId(pantryTestIDs.editItemUnitPicker);
+  const countLink = () =>
+    screen.queryByRole('button', { name: t('stockCount.title') });
 
   it('asks for no amount while it stays, sends none, and links to the count', async () => {
     openForm();
     goTo('Inventory');
 
     expect(amount()).toBeNull();
-    fireEvent.press(
-      screen.getByRole('button', { name: t('stockCount.title') }),
-    );
+    fireEvent.press(countLink()!);
     expect(screen.getByTestId(pantryTestIDs.countAmount)).toBeVisible();
 
     pickFreezer();
@@ -423,7 +424,7 @@ describe('the unit', () => {
     ]);
   });
 
-  it('picked, says how many there are in it, and saves by converting', async () => {
+  it('picked, says how many there are in it in place of the count, and saves by converting', async () => {
     openForm();
     goTo('Inventory');
 
@@ -435,6 +436,7 @@ describe('the unit', () => {
       ),
     );
     expect(amount()).toHaveDisplayValue('11.023');
+    await waitFor(() => expect(countLink()).toBeNull());
 
     fireEvent.press(saveButton());
     await server.receives(PantryItemUnitChangePreviewDocument);
