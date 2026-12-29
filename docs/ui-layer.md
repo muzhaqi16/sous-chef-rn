@@ -122,7 +122,7 @@ because no check can tell them apart:
   scrolls once the content passes the window, as gorhom's own dynamic-sizing
   example does. `form` is the same for inputs: it names no stops, so it sizes
   to its content and gorhom lifts it above the keyboard. In every mode the
-  inputs inside resolve to gorhom's `BottomSheetTextInput` themselves. `list`
+  inputs inside resolve to the kit's `SheetTextInput` themselves. `list`
   puts its child in a plain `flex: 1` view the modal bounds, and clears the
   home indicator there unless `bottomInset="content"` says the content pads its
   own scroll. A scroll view bounds no height, which is why a sheet whose
@@ -601,8 +601,10 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   it opens sheets of its own, and runs with Show tutorials off. Not now puts a
   tour away until the next session; End marks every step shown.
 - **`ThemedTextInput` in a sheet.** A plain RN `TextInput` leaves the sheet
-  blind to the keyboard: gorhom's keyboard handling waits on its own input's
-  focus. `BottomSheetTextInput` throws outside a sheet, so `ThemedTextInput`
+  blind to the keyboard: gorhom's keyboard handling waits on an input telling
+  it of its focus, as `SheetTextInput` does with
+  [gorhom's own handlers](https://gorhom.dev/react-native-bottom-sheet/keyboard-handling)
+  moved to the UI thread. It throws outside a sheet, so `ThemedTextInput`
   asks gorhom where it renders (`useInBottomSheet`, over
   `useBottomSheetInternal(true)`, `null` outside a sheet), and every kit input,
   search field and counter is right in any sheet mode with no prop; one ref
@@ -769,9 +771,7 @@ The rules are in `ui.md` § Forms; the mechanisms:
   `RecordWastePantryItemModal`).
 - **A form over data it reads** passes the seeded object as `values`, with
   `resetOptions: { keepDirtyValues: true }`, so a later read restates every
-  field the user has not touched (`PantryItemForm`, `PantrySettings`). A rule
-  that judges a field against what it was seeded with reads that from the
-  resolver's `context` (the edit form's amount).
+  field the user has not touched (`PantryItemForm`, `PantrySettings`).
 - **Lazy messages** (`const msg = key => () => t(key)`, pattern in
   `src/utils/validation/common.ts`). A schema is built once at module scope,
   so an eagerly-resolved message freezes whichever language was active at

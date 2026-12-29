@@ -1,4 +1,5 @@
 import React from 'react';
+import { Keyboard } from 'react-native';
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { kitTestIDs } from '#components/testIDs';
 import { motion } from '#theme/motion';
@@ -45,8 +46,9 @@ describe('DatePickerField', () => {
     expect(screen.getByText('Date is required')).toBeTruthy();
   });
 
-  it('opens the calendar on the set day, and picking a day sets it and closes it', async () => {
+  it('opens the calendar on the set day, clear of the keyboard, and picking a day sets it and closes it', async () => {
     jest.useFakeTimers();
+    const dismissKeyboard = jest.spyOn(Keyboard, 'dismiss');
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
     const onChange = jest.fn();
     render(
@@ -60,6 +62,7 @@ describe('DatePickerField', () => {
 
     await user.press(screen.getByText(/Jun/));
     expect(screen.getByTestId(CALENDAR)).toBeTruthy();
+    expect(dismissKeyboard).toHaveBeenCalledTimes(1);
 
     await user.press(screen.getByTestId(`${CALENDAR}.day_2024-06-20`));
     expect(onChange).toHaveBeenCalledWith(new Date(2024, 5, 20));

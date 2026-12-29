@@ -2,8 +2,7 @@ import {
   withCurrentUnits,
   type ReplayPreparer,
 } from '#apollo/offlineQueue/replayPreparation';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { heldRow } from '#replica/useRow';
+import { restatedCount } from '#entities/pantryItem/countInput';
 import { isRecord } from '#utils/isRecord';
 
 /**
@@ -23,17 +22,10 @@ export const preparePantryItemCreate: ReplayPreparer = async (
     : variables;
 };
 
-/** A count at the version of its stack the device holds. */
-function atHeldVersion(count: unknown, stackId: unknown): unknown {
-  const held =
-    typeof stackId === 'string' ? heldRow(PANTRY_ITEM_TABLE, stackId) : null;
-  return held && isRecord(count) ? { ...count, version: held.version } : count;
-}
-
 /**
  * A refused count the person retries, a stock check's or an item's own, applies
- * to each stack as it is now: it names the version the device holds, and keeps
- * what was counted. Replayed on its own, it keeps the version the household saw.
+ * to each stack as it is now, keeping what was counted (`restatedCount`).
+ * Replayed on its own, it keeps the version the household saw.
  */
 export const retryCountAsItStands: ReplayPreparer = ({
   variables,
@@ -48,9 +40,9 @@ export const retryCountAsItStands: ReplayPreparer = ({
       ? {
           ...input,
           entries: entries.map((entry: unknown) =>
-            atHeldVersion(entry, isRecord(entry) && entry.pantryItemId),
+            isRecord(entry) ? restatedCount(entry, entry.pantryItemId) : entry,
           ),
         }
-      : atHeldVersion(input, input.id),
+      : restatedCount(input, input.id),
   });
 };

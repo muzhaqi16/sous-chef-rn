@@ -12,7 +12,6 @@ import { typedItemRef } from '#utils/refInput';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
 import {
-  useAdjustPantryItemQuantity,
   useCorrectPackageSize,
   useUpdatePantryItem,
 } from '#features/pantry/offline/pantryData';
@@ -31,7 +30,6 @@ import { destructiveConfirm } from '#services/destructiveConfirm';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import type {
   PackageSizeCorrectionInput,
-  RecountUnits,
   StatedUse,
 } from '#features/pantry/types';
 
@@ -77,8 +75,6 @@ type AddToListStatus = 'idle' | 'loading' | 'success' | 'error';
 
 export interface UsePantryItemDetailActionsResult {
   addToListStatus: AddToListStatus;
-  adjustModalVisible: boolean;
-  setAdjustModalVisible: (v: boolean) => void;
   /** The batch whose package size is being corrected, if any. */
   correctingBatchId: string | null;
   setCorrectingBatchId: (batchId: string | null) => void;
@@ -97,12 +93,6 @@ export interface UsePantryItemDetailActionsResult {
   handleDiscardExpired: () => void;
   /** Clears the stack's date: no reminder, count or list includes it after. */
   handleStopTrackingDate: () => void;
-  handleConfirmAdjust: (
-    newQuantity: number,
-    reason: string,
-    remainingNetWeight?: number,
-    units?: RecountUnits,
-  ) => void;
   handleCorrectPackageSize: (
     input: PackageSizeCorrectionInput,
   ) => Promise<string | null>;
@@ -123,7 +113,6 @@ export function usePantryItemDetailActions({
 }: UsePantryItemDetailActionsParams): UsePantryItemDetailActionsResult {
   const [addToListStatus, setAddToListStatus] =
     useState<AddToListStatus>('idle');
-  const [adjustModalVisible, setAdjustModalVisible] = useState(false);
   const [correctingBatchId, setCorrectingBatchId] = useState<string | null>(
     null,
   );
@@ -159,7 +148,6 @@ export function usePantryItemDetailActions({
     },
   });
 
-  const { adjustQuantity } = useAdjustPantryItemQuantity();
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
   const { updatePantryItem } = useUpdatePantryItem();
@@ -289,20 +277,6 @@ export function usePantryItemDetailActions({
     );
   };
 
-  const handleConfirmAdjust = (
-    newQuantity: number,
-    reason: string,
-    remainingNetWeight?: number,
-    units?: RecountUnits,
-  ) => {
-    void adjustQuantity(itemId, {
-      newQuantity,
-      reason,
-      remainingNetWeight,
-      units,
-    });
-  };
-
   const handleCorrectPackageSize = async (
     input: PackageSizeCorrectionInput,
   ): Promise<string | null> => {
@@ -337,8 +311,6 @@ export function usePantryItemDetailActions({
 
   return {
     addToListStatus,
-    adjustModalVisible,
-    setAdjustModalVisible,
     correctingBatchId,
     setCorrectingBatchId,
     usingBatchId,
@@ -351,7 +323,6 @@ export function usePantryItemDetailActions({
     handleAddToShoppingList,
     handleDiscardExpired,
     handleStopTrackingDate,
-    handleConfirmAdjust,
     handleCorrectPackageSize,
   };
 }

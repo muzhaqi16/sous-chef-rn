@@ -186,15 +186,26 @@
     "emptyMessage": "No pantries available",
     "viewAnalytics": "Analytics"
   },
+  "stockCount": {
+    "title": "Fix the count",
+    "howMany": "How many {{unit}}",
+    "howMuch": "How much, in {{unit}}",
+    "openOne": "The open one",
+    "openOneHolds": "Left in the open one, in {{unit}}",
+    "more": "{{amount}} more than we had",
+    "alreadyHere": "Already here",
+    "joinsRest": "Joins the rest, with the same date",
+    "ownDate": "Gets a date of its own",
+    "noDateYet": "No date until you give one",
+    "expires": "Expires",
+    "noDate": "No date",
+    "justBought": "Just bought",
+    "addsPurchase": "Adds a purchase",
+    "addNote": "Add a note",
+    "note": "Note",
+    "failed": "Couldn't save the count. Try again."
+  },
   "adjustQuantity": {
-    "description": "Correct your stock count and record why.",
-    "reasonRequired": "Please provide a reason for the adjustment",
-    "title": "Adjust quantity",
-    "adjust": "Adjust",
-    "currentLabel": "Current: ",
-    "newQuantity": "New quantity",
-    "reasonPlaceholder": "Why is the quantity being adjusted?",
-    "remainingWeightPlaceholder": "Leave blank to auto-adjust",
     "countedAs": "Counted as {{amount}}",
     "systemReason": {
       "stackMerged": "Adjustment after merging items",
@@ -314,12 +325,10 @@
     "stockCheckStillHave": "Still have",
     "stockCheckStillGood": "Still good",
     "stockCheckGone": "Gone",
-    "stockCheckOnlySomeLeft": "Only some left?",
-    "stockCheckAllThere": "It's all there",
+    "stockCheckDifferentAmount": "A different amount?",
+    "stockCheckAmountRight": "The amount is right",
     "stockCheckThrewItOut": "Threw it out?",
     "stockCheckUsedUp": "Used up",
-    "stockCheckLeft": "Left, in {{unit}}",
-    "stockCheckInside": "What they hold, in {{unit}}",
     "stockCheckStale": "This changed since you looked. Check it again.",
     "stockCheckFailed": "Couldn't save the check. Try again.",
     "stockCheckNoneAnswered": "Pick an answer for at least one item.",
@@ -339,8 +348,7 @@
     "about": "About {{fraction}} left",
     "withAmount": "{{level}}, {{amount}}",
     "othersUnopened_one": "{{count}} more, unopened",
-    "othersUnopened_other": "{{count}} more, unopened",
-    "typeAmount": "Type the amount instead"
+    "othersUnopened_other": "{{count}} more, unopened"
   },
   "deduction": {
     "invalidWaste": "Please enter a valid waste amount",
@@ -427,7 +435,6 @@
     "storageNotes": "Storage notes",
     "editTitle": "Edit pantry item",
     "quantityStock": "Quantity & stock",
-    "quantityCurrent": "Current quantity",
     "placeholderBrand": "e.g., Kellogg's"
   },
   "unitType": {

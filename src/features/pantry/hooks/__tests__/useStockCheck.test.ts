@@ -12,6 +12,7 @@ import {
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import { countOfPieces } from '#entities/pantryItem/domain/stockCount';
 import type { StockCheckChoice } from '#features/pantry/domain/stockCheck';
 import { translateIn } from '#i18n';
 import { useStore } from '#store';
@@ -116,6 +117,13 @@ const answer = async (
   return answered;
 };
 
+/** "Some left", of a stack counted in pieces. */
+const someLeft = (pieces: number): StockCheckChoice => ({
+  answer: 'SOME_LEFT',
+  count: { packages: countOfPieces(pieces) },
+  expiresOn: null,
+});
+
 /** The entries of each check the server received. */
 const sentChecks = (server: EdgeServer) =>
   server.requestsFor(RecordPantryStockCheckDocument).map(({ input }) => input);
@@ -137,7 +145,7 @@ it('sends each answer against the version seen, and hands back a stale row', asy
   if (!eggRow || !milkRow) throw new Error('the check names both stacks');
 
   const answered = await answer(result.current.check, [
-    { row: eggRow, choice: { answer: 'SOME_LEFT', quantity: 6 } },
+    { row: eggRow, choice: someLeft(1) },
     { row: milkRow, choice: { answer: 'USED_UP' } },
   ]);
 
@@ -152,7 +160,10 @@ it('sends each answer against the version seen, and hands back a stale row', asy
           pantryItemId: 'eggs',
           answer: 'SOME_LEFT',
           version: 4,
-          quantity: { value: 6, unit: { id: 'unit-pc' } },
+          packages: {
+            fullPackages: 1,
+            openPackage: { value: 0, unit: { id: 'unit-pc' } },
+          },
         },
         { pantryItemId: 'milk', answer: 'USED_UP', version: 7 },
       ],
@@ -164,38 +175,9 @@ it('sends each answer against the version seen, and hands back a stale row', asy
       {
         pantryItemId: 'milk',
         why: t('pantryScreen.stockCheckStale'),
-        field: null,
       },
     ],
   });
-});
-
-// A count with no unit picked is in the stack's own: the server never picks one.
-it('recounts with no unit picked in the unit the stack is counted in', async () => {
-  const server = naming(eggs).answers(
-    RecordPantryStockCheckDocument,
-    recorded([{ id: 'eggs' }]),
-  );
-  const { result } = checkOn(server, kitchen(eggs));
-  const [eggRow] = await rowsOf(server, result);
-  if (!eggRow) throw new Error('the check names the eggs');
-
-  await answer(result.current.check, [
-    { row: eggRow, choice: { answer: 'SOME_LEFT', quantity: 3 } },
-  ]);
-
-  expect(sentChecks(server)).toEqual([
-    expect.objectContaining({
-      entries: [
-        {
-          pantryItemId: 'eggs',
-          answer: 'SOME_LEFT',
-          version: 4,
-          quantity: { value: 3, unit: { id: 'unit-pc' } },
-        },
-      ],
-    }),
-  ]);
 });
 
 // CHECK-04: a carton found holding 40 of its 64 fl oz reads so at once, as
@@ -215,16 +197,22 @@ it('shows a partial package as found while the check is queued', async () => {
   });
   const { result } = checkOn(server, kitchen(carton), 'milk');
   const [milkRow] = await rowsOf(server, result);
-  if (!milkRow?.contents) throw new Error('the carton is counted inside');
-  expect(milkRow.contents.unitSymbol).toBe('fl oz');
+  if (!milkRow) throw new Error('the check names the milk');
+  expect(milkRow.opening.insideUnit).toMatchObject({ symbol: 'fl oz' });
 
   await answer(result.current.check, [
     {
       row: milkRow,
       choice: {
         answer: 'SOME_LEFT',
-        quantity: 1,
-        contents: { amount: 40, unitId: milkRow.contents.unitId },
+        count: {
+          packages: {
+            full: 0,
+            part: 40 / 64,
+            open: { value: 40, of: 'contents' },
+          },
+        },
+        expiresOn: null,
       },
     },
   ]);
@@ -232,8 +220,10 @@ it('shows a partial package as found while the check is queued', async () => {
   expect(sentChecks(server)[0]).toMatchObject({
     entries: [
       {
-        quantity: { value: 1, unit: { id: 'unit-carton' } },
-        remaining: { value: 40, unit: { id: milkRow.contents.unitId } },
+        packages: {
+          fullPackages: 0,
+          openPackage: { value: 40, unit: { id: 'unit-fl oz' } },
+        },
       },
     ],
   });

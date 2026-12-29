@@ -32,15 +32,12 @@ import {
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { localStorageLocation } from '#entities/storageLocation/localStorageLocation';
-import { figureIn, unitIndexIn, unitRef } from '#entities/unit/unitData';
+import { figureIn, unitIndexIn } from '#entities/unit/unitData';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import { serverRowOf } from '#replica/serverState';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
-import type {
-  PackageSizeCorrectionInput,
-  Recount,
-} from '#features/pantry/types';
+import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import type {
   InventoryThresholdsInput,
   QuantityInput,
@@ -56,24 +53,24 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 import { usesWithoutAccount } from '#store/accessors';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { presentFailure } from '#utils/errors/presentFailure';
-import { statedFraction } from '#utils/formatQuantity';
-import { parseFractionalInput } from '#utils/fractionUtils';
-import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import { findHeldPantryItemDuplicate } from '#entities/pantryItem/pantryItemData';
-import { inTrackingUnit } from '#entities/pantryItem/stock';
+import { statedCountOf } from '#entities/pantryItem/countInput';
+import {
+  COUNT_REASON,
+  type StockCount,
+} from '#entities/pantryItem/domain/stockCount';
 import {
   packageSizeAt,
   resizedStock,
 } from '#entities/pantryItem/restatedPackages';
 import { quantityIn } from '#entities/unit/domain/conversion';
-import { refusedAsUnconvertible, unnamedUnit } from '#apollo/utils/unnamedUnit';
+import { unnamedUnit } from '#apollo/utils/unnamedUnit';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import {
   adjustPantryItemQuantityWrite,
   changePantryItemItemWrite,
   correctPantryItemPackageSizeWrite,
   markPantryAsDefaultWrite,
-  updatePantryItemQuantityWrite,
   wastePantryItemBatchWrite,
   type WasteBatchInputs,
   updatePantryItemWrite,
@@ -100,16 +97,6 @@ const figureOrNull = (value: number | null, unitId: string) =>
 const trackingUnitOf = (stack: PantryItemRow) =>
   unitRefInputOf(stack.trackingUnit);
 
-/** The unit a held stack's net weight is in, as a write states it. */
-const packageUnitOf = (stack: PantryItemRow) =>
-  stack.packageSize && unitRefInputOf(stack.packageSize.unit);
-
-/** `unitId` as a write states it, else the record's own unit. */
-const statedOr = (
-  unitId: string | undefined,
-  landsIn: UnitRefInput | null,
-): UnitRefInput | null => (unitId ? { id: unitId } : landsIn);
-
 /** Whether the held units say what `size` is in the unit `unitId`. */
 const convertsTo = (size: StatedSize, unitId: string | undefined): boolean =>
   unitId !== undefined &&
@@ -123,87 +110,47 @@ const convertsTo = (size: StatedSize, unitId: string | undefined): boolean =>
 const takesSize = (stack: PantryItemRow, size: StatedSize): boolean =>
   resizedStock(stack, size, unitIndexIn(heldReplica())) !== null;
 
-/** A recount: what the stack holds, set absolutely. */
-export function useAdjustPantryItemQuantity() {
+/** A count as it is recorded: extra stock in it dated `expiresOn`, else with the rest. */
+interface CountToRecord {
+  readonly count: StockCount;
+  readonly expiresOn: string | null;
+  /** Why, where the person says; a count needs no reason. */
+  readonly note?: string;
+}
+
+/** Counts a stack: what it holds, set absolutely. */
+export function useCountPantryItem() {
   const { t } = useTranslation('pantry');
-  const settle: WriteSettle = { fallback: t('errors.adjustQuantityFailed') };
+  const settle: WriteSettle = { fallback: t('stockCount.failed') };
+  const { document } = adjustPantryItemQuantityWrite;
   const adjust = useLocalWrite(adjustPantryItemQuantityWrite, settle);
 
-  /** Resolves whether the recount stands or waits to be sent. */
-  const adjustQuantity = async (
+  /** Resolves whether the count stands or waits to be sent. */
+  const countStock = async (
     id: string,
-    { newQuantity, reason, remainingNetWeight, units = {} }: Recount,
+    { count, expiresOn, note }: CountToRecord,
   ): Promise<boolean> => {
     const stack = heldRow(PANTRY_ITEM_TABLE, id);
     if (!stack) {
-      await unread({
-        ...settle,
-        document: adjustPantryItemQuantityWrite.document,
-      });
+      await unread({ ...settle, document });
       return false;
     }
-    const quantityUnit = statedOr(
-      units.newQuantityUnitId,
-      trackingUnitOf(stack),
-    );
-    const remainingUnit =
-      remainingNetWeight == null
-        ? null
-        : statedOr(units.remainingNetWeightUnitId, packageUnitOf(stack));
-    if (!quantityUnit || (remainingNetWeight != null && !remainingUnit)) {
-      await unnamedUnit({
-        ...settle,
-        document: adjustPantryItemQuantityWrite.document,
-      });
-      return false;
-    }
-    // A figure the device cannot state in the stack's units is not shown ahead:
-    // only the server converts it.
-    const held = inTrackingUnit(id, newQuantity, units.newQuantityUnitId);
-    const packageUnitId = stack.packageSize?.unit.id;
-    const weight =
-      remainingNetWeight == null || !units.remainingNetWeightUnitId
-        ? remainingNetWeight
-        : packageUnitId
-        ? quantityIn(
-            {
-              quantity: remainingNetWeight,
-              unitId: units.remainingNetWeightUnitId,
-            },
-            packageUnitId,
-            unitIndexIn(heldReplica()),
-          )
-        : null;
-    const converts =
-      held !== null && (remainingNetWeight == null || weight != null);
-    const refused = refusedAsUnconvertible(converts, {
-      ...settle,
-      document: adjustPantryItemQuantityWrite.document,
-    });
-    if (refused) {
-      await refused;
+    const stated = statedCountOf(id, count, expiresOn);
+    if (!stated) {
+      await unnamedUnit({ ...settle, document });
       return false;
     }
     const inputs: SetStockInputs = {
       now: new Date().toISOString(),
-      ...(held !== null && { held }),
-      // A weight only the server converts leaves the one shown until it has.
-      ...(held !== null &&
-        remainingNetWeight != null && {
-          remainingNetWeight: weight ?? stack.remaining?.value,
-        }),
+      ...stated.rows,
     };
     const settled = await adjust.send(
       {
         input: {
           id,
-          quantity: { value: newQuantity, unit: quantityUnit },
-          reason,
+          ...stated.input,
+          reason: firstNonBlank(note) ?? COUNT_REASON,
           version: stack.version,
-          ...(remainingNetWeight != null &&
-            remainingUnit && {
-              remaining: { value: remainingNetWeight, unit: remainingUnit },
-            }),
         },
       },
       inputs,
@@ -211,7 +158,7 @@ export function useAdjustPantryItemQuantity() {
     return settled.status !== 'failed';
   };
 
-  return { adjustQuantity };
+  return { countStock };
 }
 
 /**
@@ -527,82 +474,6 @@ export function useUpdatePantryItem() {
   };
 
   return { updatePantryItem };
-}
-
-/** An amount as typed ("1 1/4"), in the stack's own unit unless said. */
-interface TypedQuantity {
-  readonly quantity: string;
-  /** Stated in the count multiple the stack is shown in: a dozen. */
-  readonly inShownUnit?: boolean;
-}
-
-/** Sets what a stack holds; its unit changes through a unit change. */
-export function useUpdatePantryItemQuantity() {
-  const { t } = useTranslation('pantry');
-  const settle: WriteSettle = {
-    fallback: t('errors.updateItemFailed'),
-    onConflictRefresh: () => {
-      feedEngine.catchUp();
-    },
-  };
-  const setQuantity = useLocalWrite(updatePantryItemQuantityWrite, settle);
-
-  /** Resolves whether the amount stands or waits to be sent. */
-  const updateQuantity = async (
-    id: string,
-    { quantity, inShownUnit = false }: TypedQuantity,
-  ): Promise<boolean> => {
-    const typed = parseFractionalInput(quantity);
-    if (typed === null) return false;
-    const stack = heldRow(PANTRY_ITEM_TABLE, id);
-    if (!stack) {
-      await unread({
-        ...settle,
-        document: updatePantryItemQuantityWrite.document,
-      });
-      return false;
-    }
-    const statedIn =
-      inShownUnit && stack.displayUnit
-        ? unitIndexIn(heldReplica()).get(stack.displayUnit.id)
-        : undefined;
-    const unit = statedIn ? { id: statedIn.id } : trackingUnitOf(stack);
-    if (!unit) {
-      await unnamedUnit({
-        ...settle,
-        document: updatePantryItemQuantityWrite.document,
-      });
-      return false;
-    }
-    // A dozen counts in pieces, the unit its factor is stated against.
-    const inputs: SetStockInputs = {
-      held: statedIn ? typed * statedIn.conversionFactor : typed,
-      now: new Date().toISOString(),
-      ...(statedIn && {
-        shown: {
-          __typename: 'DisplayAmount',
-          value: typed,
-          fraction: statedFraction(typed, statedIn.isDisplayedAsFraction),
-          unit: unitRef(statedIn.id),
-        },
-      }),
-    };
-    const settled = await setQuantity.send(
-      {
-        input: {
-          id,
-          // Fraction kept, separators normalized: the server parses the text
-          // and refuses a comma decimal.
-          quantity: { value: normalizeNumericTextForApi(quantity), unit },
-          version: stack.version,
-        },
-      },
-      inputs,
-    );
-    return settled.status !== 'failed';
-  };
-
-  return { updateQuantity };
 }
 
 /**

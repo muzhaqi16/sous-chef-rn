@@ -4,7 +4,6 @@ import {
   cookingFraction,
   parseStoredQuantityText,
   QUANTITY_DECIMALS,
-  SAME_QUANTITY_TOLERANCE,
 } from '#domain/quantityText';
 import type { MeasureReadingShape } from '#domain/measure';
 import { getResolvedLanguage, isTranslationKey, t } from '#i18n';
@@ -227,11 +226,6 @@ export function formatPackageSize(
   unit: UnitLabelSource | null | undefined,
 ): string {
   return formatQuantityWithUnit(quantity, unit).replaceAll(' ', NO_BREAK_SPACE);
-}
-
-/** Whether an edited quantity is the one that seeded it, as far as the field can show. */
-export function isUnchangedQuantity(edited: number, stored: number): boolean {
-  return Math.abs(edited - stored) <= SAME_QUANTITY_TOLERANCE;
 }
 
 /**

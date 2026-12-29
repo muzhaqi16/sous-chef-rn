@@ -24,7 +24,7 @@ The marker sits on the hook because every call of a local-first mutate function 
 Declare the write with `defineRowWrite`, then send it through `useLocalWrite`, which marks the hook:
 
 ```ts
-const { send } = useLocalWrite(updatePantryItemQuantityWrite, settle);
+const { send } = useLocalWrite(adjustPantryItemQuantityWrite, settle);
 
 await send(variables);
 ```

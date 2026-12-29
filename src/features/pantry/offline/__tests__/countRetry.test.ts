@@ -9,78 +9,105 @@ import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockC
 import { AdjustPantryItemQuantityDocument } from '#features/pantry/graphql/pantry.generated';
 import { retryCountAsItStands } from '../replayPreparers';
 
-/** Three eggs counted, wherever the count was made. */
-const THREE = { quantity: { value: 3, unit: { id: 'unit-pc' } } };
+const eggs = (fullPackages: number) => ({
+  packages: {
+    fullPackages,
+    openPackage: { value: 0, unit: { id: 'unit-pc' } },
+  },
+});
 
 /** Each count's document, and its input at a version of the stack. */
 const COUNTS = [
   {
     from: 'a stock check',
     document: RecordPantryStockCheckDocument,
-    inputAt: (version: number) => ({
+    inputAt: (version: number, counted: object) => ({
       pantryId: 'pantry-1',
       entries: [
-        { pantryItemId: 'eggs', answer: 'SOME_LEFT', version, ...THREE },
+        { pantryItemId: 'eggs', answer: 'SOME_LEFT', version, ...counted },
       ],
     }),
   },
   {
     from: 'the item itself',
     document: AdjustPantryItemQuantityDocument,
-    inputAt: (version: number) => ({
+    inputAt: (version: number, counted: object) => ({
       id: 'eggs',
       reason: 'Counted',
       version,
-      ...THREE,
+      ...counted,
     }),
   },
 ];
 
-const queued = (
-  { document, inputAt }: (typeof COUNTS)[number],
-  overwrites: boolean,
-) =>
-  makeQueuedMutation({
-    ...queuedMutationFor(document),
-    overwrites,
-    variables: { today: '2026-11-25', input: inputAt(5) },
-  });
+const JOINING = { isCombined: true };
+const DATED = { separate: { expiresOn: '2027-03-20' } };
 
 const context = {
   cache: makeCache(),
   unitsRefreshed: false,
 };
 
-/** Another member's change has moved the eggs on to version 7. */
-beforeEach(() => {
-  seedDevice(
-    aPantry({
-      id: 'pantry-1',
-      items: [aPantryItem({ id: 'eggs', version: 7, quantity: 12 })],
-    }),
-  );
-});
-
 describe.each(COUNTS)(
   'a count from $from after another member’s change',
-  count => {
-    // The person was told the stack changed and chose to send their count anyway.
-    it('applied as it stands, resends the count at the version the device holds', async () => {
-      const variables = await retryCountAsItStands(
-        queued(count, true),
+  ({ document, inputAt }) => {
+    /** The count sent again, the stack holding `now` at version 7. */
+    const resent = async (now: number, counted: object, overwrites = true) => {
+      seedDevice(
+        aPantry({
+          id: 'pantry-1',
+          items: [aPantryItem({ id: 'eggs', version: 7, quantity: now })],
+        }),
+      );
+      const { input } = await retryCountAsItStands(
+        makeQueuedMutation({
+          ...queuedMutationFor(document),
+          overwrites,
+          variables: { today: '2026-11-25', input: inputAt(5, counted) },
+        }),
         context,
       );
+      return input;
+    };
 
-      expect(variables.input).toEqual(count.inputAt(7));
-    });
+    // The person was told the stack changed and chose to send their count anyway.
+    it.each([
+      ['of fewer than there are now', 12, eggs(3), eggs(3)],
+      [
+        'whose extra ones are recorded by now',
+        5,
+        { ...eggs(5), found: JOINING },
+        eggs(5),
+      ],
+      [
+        'of more than are left by now',
+        2,
+        eggs(3),
+        { ...eggs(3), found: JOINING },
+      ],
+      [
+        'whose extra ones have a date of their own',
+        4,
+        { ...eggs(5), found: DATED },
+        { ...eggs(5), found: DATED },
+      ],
+      [
+        'of what is used up by now',
+        0,
+        { ...eggs(5), found: JOINING },
+        { ...eggs(5), found: { separate: {} } },
+      ],
+    ])(
+      'applies one %s to the stack as it stands',
+      async (_count, now, counted, sent) => {
+        expect(await resent(now, counted)).toEqual(inputAt(7, sent));
+      },
+    );
 
     it('replayed on its own, keeps the version the household saw', async () => {
-      const variables = await retryCountAsItStands(
-        queued(count, false),
-        context,
-      );
+      const counted = { ...eggs(5), found: JOINING };
 
-      expect(variables.input).toEqual(count.inputAt(5));
+      expect(await resent(12, counted, false)).toEqual(inputAt(5, counted));
     });
   },
 );

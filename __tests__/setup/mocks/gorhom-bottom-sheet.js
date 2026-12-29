@@ -11,7 +11,7 @@ beforeEach(() => {
 
 jest.mock('@gorhom/bottom-sheet', () => {
   const React = require('react');
-  const { StyleSheet, View, TextInput } = require('react-native');
+  const { StyleSheet, View } = require('react-native');
   // The installed portal, whose content sees only the providers above its host.
   const { Portal, PortalProvider } = jest.requireActual(
     '@gorhom/portal/lib/commonjs',
@@ -72,38 +72,6 @@ jest.mock('@gorhom/bottom-sheet', () => {
     }
     return internal;
   };
-  /** Clears the keyboard's target if `target` still holds it. */
-  const releaseFocus = (keyboardState, target) => {
-    if (target !== undefined && keyboardState.get().target === target) {
-      keyboardState.set(state => ({ ...state, target: undefined }));
-    }
-  };
-  // As gorhom's: it reads its sheet, so it throws outside one, and it hands the
-  // sheet's keyboard handling its focus, taken back on blur or unmount.
-  function BottomSheetTextInput({ onFocus, onBlur, ...rest }) {
-    const { animatedKeyboardState } = useBottomSheetInternal();
-    const focusedAs = React.useRef(undefined);
-    React.useEffect(
-      () => () => releaseFocus(animatedKeyboardState, focusedAs.current),
-      [animatedKeyboardState],
-    );
-    return React.createElement(TextInput, {
-      ...rest,
-      onFocus: event => {
-        focusedAs.current = event.nativeEvent.target;
-        animatedKeyboardState.set(state => ({
-          ...state,
-          target: event.nativeEvent.target,
-        }));
-        onFocus?.(event);
-      },
-      onBlur: event => {
-        releaseFocus(animatedKeyboardState, event.nativeEvent.target);
-        onBlur?.(event);
-      },
-    });
-  }
-
   return {
     __esModule: true,
     default: function BottomSheet({ ref, ...props }) {
@@ -185,7 +153,6 @@ jest.mock('@gorhom/bottom-sheet', () => {
     BottomSheetView: props => React.createElement(View, props),
     BottomSheetScrollView: props => React.createElement(View, props),
     BottomSheetFlatList: props => React.createElement(View, props),
-    BottomSheetTextInput,
     ANIMATION_STATUS,
     useBottomSheetInternal,
     modalsPresented: mockModalsPresented,

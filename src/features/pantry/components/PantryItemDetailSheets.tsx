@@ -3,8 +3,8 @@ import { EntryPhotoSheet } from '#features/catalog/ui/EntryPhotoSheet';
 import { ItemPhotoViewer } from '#features/catalog/ui/ItemPhotoViewer/ItemPhotoViewer';
 import { useEntryPhoto } from '#features/catalog/hooks/useEntryPhoto';
 import { RelinkItemSheet } from '#features/pantry/components/RelinkItemSheet';
-import { AdjustQuantityModal } from '#features/pantry/components/modals/AdjustQuantityModal';
 import { ConsumePantryItemModal } from '#features/pantry/components/modals/ConsumePantryItemModal';
+import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
 import type { UsedBatch } from '#features/pantry/types';
 import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
 import type { WastedBatch } from '#features/pantry/hooks/mutations/useWastePantryItemBatch';
@@ -16,9 +16,10 @@ import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useOpening } from '#hooks/ui/useOpening';
 import { useSelectedHomeId } from '#store/useAppStore';
 
-// The sheets the screen opens itself. Adjusting, using a batch and correcting
-// a package size are opened by the writes that own them, in the actions hook.
+// The sheets the screen opens itself. Using a batch and correcting a package
+// size are opened by the writes that own them, in the actions hook.
 export type PantryItemSheet =
+  | { type: 'count' }
   | { type: 'viewer'; index: number }
   | { type: 'photo' }
   | { type: 'relink' };
@@ -65,11 +66,10 @@ export const PantryItemDetailSheets: React.FC<PantryItemDetailSheetsProps> = ({
 
   return (
     <>
-      <AdjustQuantityModal
-        visible={actions.adjustModalVisible}
+      <FixCountSheet
+        visible={active?.type === 'count'}
         pantryItemId={itemId}
-        onClose={() => actions.setAdjustModalVisible(false)}
-        onConfirm={actions.handleConfirmAdjust}
+        onClose={() => close('count')}
       />
       <ConsumePantryItemModal
         compact

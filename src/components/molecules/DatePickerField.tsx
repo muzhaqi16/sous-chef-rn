@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import { InfoRow } from '#components/atoms/InfoRow';
@@ -54,6 +54,12 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
 
+  const toggle = () => {
+    // A keyboard left up by another field would cover the calendar.
+    if (!open) Keyboard.dismiss();
+    setOpen(!open);
+  };
+
   const calendar = (
     <Reveal open={open}>
       <MonthCalendar
@@ -73,7 +79,7 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
     return (
       <View testID={testID}>
         <AppPressable
-          onPress={() => setOpen(prev => !prev)}
+          onPress={toggle}
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
         >
@@ -106,7 +112,7 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
         <View style={styles.row}>
           <AppPressable
             style={[styles.input, error && styles.inputError]}
-            onPress={() => setOpen(prev => !prev)}
+            onPress={toggle}
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
           >

@@ -18,10 +18,7 @@ import type { AlertButton } from '#platform/presenters';
 import { translateIn } from '#i18n';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
-import {
-  UpdatePantryItemDocument,
-  UpdatePantryItemQuantityDocument,
-} from '#features/pantry/graphql/pantry.generated';
+import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import {
   ChangePantryItemUnitDocument,
   PantryItemUnitChangePreviewDocument,
@@ -67,7 +64,7 @@ const milk = (over: Partial<PantryItemSeed> = {}) =>
 /** The form as it opens on that milk. */
 const FORM: PantryItemFormValues = {
   itemName: 'Milk',
-  quantityInput: '2',
+  quantityInput: '',
   unit: 'L',
   storageState: 'AMBIENT',
   condition: 'GOOD',
@@ -79,18 +76,16 @@ const FORM: PantryItemFormValues = {
   netWeightUnitId: '',
 };
 
-/** A server that takes both writes, queued. */
+/** A server that takes the edit, queued. */
 const taking = () =>
-  new EdgeServer()
-    .answers(UpdatePantryItemQuantityDocument, {
-      updatePantryItemQuantity: null,
-    })
-    .answers(UpdatePantryItemDocument, { updatePantryItem: null });
+  new EdgeServer().answers(UpdatePantryItemDocument, {
+    updatePantryItem: null,
+  });
 
 /**
  * A server that previews moving `from` as held onto `to`, read at version 7,
  * as an exact route to `after` (or one refused on `refusedField`), makes the
- * change, and takes the writes after it.
+ * change at version 8, and takes the writes after it.
  */
 const changing = (
   from: { quantity: number; unit: UnitSeed },
@@ -129,7 +124,10 @@ const changing = (
       },
     })
     .answers(ChangePantryItemUnitDocument, {
-      changePantryItemUnit: { __typename: 'ChangePantryItemUnitPayload' },
+      changePantryItemUnit: {
+        __typename: 'ChangePantryItemUnitPayload',
+        pantryItem: { id: 'milk', version: 8 },
+      },
     });
 
 /** The milk moved onto kilograms, which the server takes as it is. */
@@ -257,118 +255,12 @@ describe('refusing to save', () => {
     );
     expect(form.server.received).toEqual([]);
   });
-
-  it('judges only an amount that changed: an empty stack takes a notes edit', async () => {
-    const form = renderSave({
-      stack: { quantity: 0 },
-      dirtyFields: { notes: true },
-    });
-
-    await form.save({ quantityInput: '0', notes: 'Top shelf' });
-
-    expect(alertService.alert).not.toHaveBeenCalled();
-    expect(sent(form.server)).toEqual(['UpdatePantryItem']);
-  });
-});
-
-describe('the amount', () => {
-  it('is set in the unit the stack counts in, and the form closes', async () => {
-    const form = renderSave({ dirtyFields: { quantityInput: true } });
-
-    await form.save({ quantityInput: '3' });
-
-    expect(form.server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
-      expect.objectContaining({
-        input: {
-          id: 'milk',
-          quantity: { value: '3', unit: { id: 'unit-L' } },
-          version: 1,
-        },
-      }),
-    ]);
-    expect(sent(form.server)).not.toContain('PantryItemUnitChangePreview');
-    expect(form.onSuccess).toHaveBeenCalledTimes(1);
-  });
-
-  // Sent back unedited, the seed would rewrite the stock.
-  it('goes as stored when the field holds the seed it rounded', async () => {
-    const form = renderSave({
-      stack: { quantity: 1.23456 },
-      dirtyFields: { quantityInput: true },
-    });
-
-    await form.save({ quantityInput: '1.235' });
-
-    expect(form.server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
-      expect.objectContaining({
-        input: expect.objectContaining({
-          quantity: { value: '1.23456', unit: { id: 'unit-L' } },
-        }),
-      }),
-    ]);
-  });
-
-  it.each<[string, Partial<PantryItemSeed>, Params['dirtyFields']]>([
-    // 12 pc reads "1 doz", so the form edits dozens.
-    [
-      'shown in dozens',
-      {
-        quantity: 12,
-        displayUnit: DOZEN,
-        displayAmount: { value: 1, unit: 'doz' },
-      },
-      {},
-    ],
-    // 11 pc reads "11 pc"; picking the dozen it can be shown in states the
-    // amount in it, and changes no unit.
-    [
-      'shown in pieces, set in the dozen',
-      { quantity: 11, displayUnit: DOZEN },
-      { unit: true },
-    ],
-  ])('of pieces %s is stated in the dozen', async (_case, stack, dirty) => {
-    const form = renderSave({
-      stack: { unit: PIECE, ...stack },
-      unitId: picked(DOZEN),
-      dirtyFields: { quantityInput: true, ...dirty },
-    });
-
-    await form.save({ unit: 'doz', quantityInput: '1' });
-
-    expect(sent(form.server)).not.toContain('PantryItemUnitChangePreview');
-    expect(form.server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
-      expect.objectContaining({
-        input: expect.objectContaining({
-          quantity: { value: '1', unit: { id: 'unit-doz' } },
-        }),
-      }),
-    ]);
-  });
-
-  it('keeps the form open, saving nothing else, when refused', async () => {
-    const form = renderSave({
-      server: new EdgeServer().answers(UpdatePantryItemQuantityDocument, {
-        updatePantryItemQuantity: {
-          __typename: 'ForbiddenError',
-          code: 'FORBIDDEN',
-          message: 'The server’s own words',
-        },
-      }),
-      dirtyFields: { quantityInput: true, notes: true },
-    });
-
-    await form.save({ quantityInput: '3', notes: 'Top shelf' });
-
-    expect(sent(form.server)).toEqual(['UpdatePantryItemQuantity']);
-    expect(form.onSuccess).not.toHaveBeenCalled();
-  });
 });
 
 describe('the other fields', () => {
-  it('are saved after the amount, with what was picked, never the unit', async () => {
+  it('are saved with what was picked, never the unit', async () => {
     const form = renderSave({
       dirtyFields: {
-        quantityInput: true,
         notes: true,
         unit: true,
         location: true,
@@ -379,7 +271,6 @@ describe('the other fields', () => {
     });
 
     await form.save({
-      quantityInput: '3',
       notes: 'Top shelf',
       location: 'Chest freezer',
       locationId: 'loc-1',
@@ -387,10 +278,7 @@ describe('the other fields', () => {
       brandId: 'brand-1',
     });
 
-    expect(sent(form.server)).toEqual([
-      'UpdatePantryItemQuantity',
-      'UpdatePantryItem',
-    ]);
+    expect(sent(form.server)).toEqual(['UpdatePantryItem']);
     expect(form.server.requestsFor(UpdatePantryItemDocument)).toEqual([
       expect.objectContaining({
         input: {
@@ -508,11 +396,9 @@ describe('a unit change', () => {
     return message;
   }
 
-  // A stack set to "1" holds exactly 1, not the 0.999996 it rounds.
-  it('is previewed at the amount the field shows, and closes once made', async () => {
+  it('is previewed at the amount given, and closes once made', async () => {
     const form = renderSave({
-      server: changing({ quantity: 0.999996, unit: LITRE }, KG, { after: 1 }),
-      stack: { quantity: 0.999996 },
+      server: changing({ quantity: 2, unit: LITRE }, KG, { after: 1 }),
       unitId: picked(KG),
       dirtyFields: { unit: true },
     });
@@ -592,6 +478,31 @@ describe('a unit change', () => {
     );
   });
 
+  // 11 pc reads "11 pc", though the stack can be shown in dozens.
+  it('counts pieces in the dozen they can be shown in, where a count is given', async () => {
+    const form = renderSave({
+      stack: { quantity: 11, unit: PIECE, displayUnit: DOZEN },
+      server: changing({ quantity: 11, unit: PIECE }, PIECE),
+      unitId: picked(DOZEN),
+      dirtyFields: { unit: true },
+    });
+
+    await form.save({ unit: 'doz' });
+    expect(form.server.received).toEqual([]);
+
+    await saveAnswering(form, { unit: 'doz', quantityInput: '1' });
+    expect(form.server.requestsFor(ChangePantryItemUnitDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          resolution: 'RECOUNT',
+          quantity: { value: 1, unit: { id: 'unit-doz' } },
+        }),
+      }),
+    ]);
+  });
+
+  // The server moves the version on every write and refuses a stale one, so
+  // the edit locks at the version the change's answer left.
   it('saves the other edits once made, never the unit itself', async () => {
     const form = renderSave({
       server: milkToKg(),
@@ -605,7 +516,7 @@ describe('a unit change', () => {
       expect.objectContaining({
         input: {
           id: 'milk',
-          version: 1,
+          version: 8,
           storage: { storageNotes: 'Top shelf' },
         },
       }),
@@ -621,10 +532,7 @@ describe('a unit change', () => {
 
     await saveAnswering(form, { unit: 'kg', notes: 'Top shelf' }, 'cancel');
 
-    expect(sent(form.server)).toEqual([
-      'PantryItemUnitChangePreview',
-      'PantryItemUnitChangePreview',
-    ]);
+    expect(sent(form.server)).toEqual(['PantryItemUnitChangePreview']);
     expect(form.onSuccess).not.toHaveBeenCalled();
   });
 
@@ -657,54 +565,6 @@ describe('a unit change', () => {
     );
     expect(form.server.received).toEqual([]);
   });
-});
-
-// The server moves the version on every write and refuses a stale one, so
-// the edit locks at the version the amount's answer left.
-it('stands an amount and a notes edit made together, with no version conflict', async () => {
-  const VERSION = 4;
-  const server = new EdgeServer()
-    .answers(UpdatePantryItemQuantityDocument, {
-      updatePantryItemQuantity: {
-        __typename: 'UpdatePantryItemQuantityPayload',
-        pantryItem: {
-          id: 'milk',
-          quantity: { value: 3 },
-          version: VERSION + 1,
-        },
-      },
-    })
-    .answers(UpdatePantryItemDocument, {
-      updatePantryItem: {
-        __typename: 'UpdatePantryItemPayload',
-        pantryItem: {
-          id: 'milk',
-          quantity: { value: 3 },
-          storageNotes: 'Top shelf',
-          version: VERSION + 2,
-        },
-      },
-    });
-  const form = renderSave({
-    server,
-    stack: { version: VERSION },
-    dirtyFields: { quantityInput: true, notes: true },
-  });
-
-  await form.save({ quantityInput: '3', notes: 'Top shelf' });
-
-  expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
-    expect.objectContaining({
-      input: expect.objectContaining({ version: VERSION }),
-    }),
-  ]);
-  expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
-    expect.objectContaining({
-      input: expect.objectContaining({ version: VERSION + 1 }),
-    }),
-  ]);
-  expect(alertService.alert).not.toHaveBeenCalled();
-  expect(form.onSuccess).toHaveBeenCalledTimes(1);
 });
 
 describe('taking food out of the freezer', () => {

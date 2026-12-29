@@ -5,12 +5,11 @@ import { toastService } from '#services/toastService';
 import { translateIn } from '#i18n';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
+  formatQuantityForInput,
   formatQuantityWithUnit,
-  isUnchangedQuantity,
   resolveQuantityNotation,
   unitLabel,
 } from '#utils/formatQuantity';
-import { formatNumberForInput } from '#utils/formatters/number';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
   editedAmount,
@@ -21,10 +20,7 @@ import {
   type PantryItem,
 } from '#entities/pantryItem/domain/pantryItem';
 import { storageNowOf } from '#entities/pantryItem/pantryItemData';
-import {
-  useUpdatePantryItem,
-  useUpdatePantryItemQuantity,
-} from '#features/pantry/offline/pantryData';
+import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
 import { usePantryUnitChange } from '#features/pantry/offline/unitChangeData';
 import {
   pantryItemChanges,
@@ -83,10 +79,8 @@ const takenOutToThaw = (itemId: string, before: StackToEdit): boolean => {
 
 interface EditWrites {
   updatePantryItem: ReturnType<typeof useUpdatePantryItem>['updatePantryItem'];
-  updateQuantity: ReturnType<
-    typeof useUpdatePantryItemQuantity
-  >['updateQuantity'];
   unitChange: ReturnType<typeof usePantryUnitChange>;
+  amountIn: (unitId: string) => string;
 }
 
 interface EditInput {
@@ -102,10 +96,9 @@ interface EditInput {
  * `try` bails the React Compiler for the whole hook.
  */
 async function saveEdit(
-  { updatePantryItem, updateQuantity, unitChange }: EditWrites,
+  { updatePantryItem, unitChange, amountIn }: EditWrites,
   { params, typed, currentItem, itemId, edited }: EditInput,
 ) {
-  const typedQuantity = parseFractionalInput(typed.quantityInput ?? '');
   const typedUnit = (typed.unit || '').trim();
   const netWeightUnitText = (typed.netWeightUnit ?? '').trim();
 
@@ -132,14 +125,16 @@ async function saveEdit(
   }
   const values = { ...typed, netWeightUnitId };
 
-  // The dozen the stack is already shown in: the amount is stated in it,
-  // and nothing about the unit changes (11 pc shown in dozens, set to 1 doz).
-  const shownIn = currentItem.displayUnit;
-  const statedInShown =
-    !!unitId && unitId !== edited.unit.id && unitId === shownIn?.id;
-  const unitChanged = !!unitId && unitId !== edited.unit.id && !statedInShown;
+  // Left as worked out for them, the stock is converted: the field rounds it.
+  const said = typed.quantityInput ?? '';
+  const amount =
+    unitId && said !== amountIn(unitId) ? parseFractionalInput(said) : null;
+  // 11 pc of a stack shown in dozens reads in pieces: only a count in the
+  // dozen changes it.
+  const alreadyShownIn =
+    unitId === currentItem.displayUnit?.id && amount === null;
 
-  if (unitChanged) {
+  if (unitId && unitId !== edited.unit.id && !alreadyShownIn) {
     // The net weight is one package when a measure becomes a count.
     const changed = await runUnitChange(
       {
@@ -150,12 +145,7 @@ async function saveEdit(
       },
       {
         unitId,
-        // What the field shows, never the stored value it rounds: a
-        // stack set to "1" holds exactly 1.
-        amount:
-          typedQuantity !== null && typedQuantity > 0
-            ? typedQuantity
-            : edited.quantity,
+        ...(amount !== null && { amount }),
         packageSize: packageSizeOf(values),
         shownBefore: formatQuantityWithUnit(edited.quantity, edited.unit, {
           notation: resolveQuantityNotation(edited.unit.isDisplayedAsFraction),
@@ -163,21 +153,9 @@ async function saveEdit(
       },
     );
     if (!changed) return;
-  } else if (params.dirtyFields.quantityInput && typedQuantity) {
-    // The seed is rounded to three places; sent back unedited it would
-    // rewrite the stock, so the stored value goes instead.
-    const keepsStored =
-      !statedInShown && isUnchangedQuantity(typedQuantity, edited.quantity);
-    const stands = await updateQuantity(itemId, {
-      quantity: keepsStored
-        ? formatNumberForInput(edited.quantity)
-        : values.quantityInput ?? typedQuantity.toString(),
-      inShownUnit: statedInShown || edited.statedIn !== null,
-    });
-    if (!stands) return;
   }
 
-  // After the amount: the edit locks at the version its answer left.
+  // After the unit: the edit locks at the version its answer left.
   const changes = pantryItemChanges(values, params.dirtyFields);
   const { packagesSeen } = params;
   if (!(await updatePantryItem(itemId, changes, { packagesSeen }))) return;
@@ -191,12 +169,17 @@ async function saveEdit(
 
 /**
  * The edit form's save: the unit typed and the net weight's unit resolved, the
- * unit change or the amount, then the other fields the person changed.
+ * unit change, then the other fields the person changed.
  */
 export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
   const { updatePantryItem } = useUpdatePantryItem();
-  const { updateQuantity } = useUpdatePantryItemQuantity();
   const unitChange = usePantryUnitChange();
+
+  /** What there is in `unitId`, as its field shows it; blank where unknown. */
+  const amountIn = (unitId: string) =>
+    params.itemId
+      ? formatQuantityForInput(unitChange.heldIn(params.itemId, unitId))
+      : '';
 
   const handleSave = async (typed: PantryItemFormValues) => {
     if (!params.currentPantryId) {
@@ -214,7 +197,7 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
 
     try {
       await saveEdit(
-        { updatePantryItem, updateQuantity, unitChange },
+        { updatePantryItem, unitChange, amountIn },
         { params, typed, currentItem, itemId, edited },
       );
     } catch (error) {
@@ -225,5 +208,5 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
     }
   };
 
-  return { handleSave };
+  return { handleSave, amountIn };
 }

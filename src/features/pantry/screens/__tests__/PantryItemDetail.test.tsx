@@ -310,11 +310,11 @@ describe('what the stack is', () => {
     expect(shown('2 L')).toBe(true);
   });
 
-  // A recount is worked in the stack's unit, so it opens once that lands.
-  it('opens its recount once the device holds its unit', async () => {
+  // A count is worked in the stack's unit, so it is asked once that lands.
+  it('asks for its count once the device holds its unit', async () => {
     await openDetail({ aheadOfReference: true });
-    pressHeaderAction(pantryTestIDs.itemAdjustButton);
-    expect(shown(t('adjustQuantity.title'))).toBe(false);
+    pressHeaderAction(pantryTestIDs.itemCountButton);
+    expect(screen.queryByTestId(pantryTestIDs.countAmount)).toBeNull();
 
     act(() => {
       seedDevice(
@@ -324,7 +324,10 @@ describe('what the stack is', () => {
       );
     });
 
-    expect(shown(t('adjustQuantity.title'))).toBe(true);
+    expect(screen.getByTestId(pantryTestIDs.countAmount)).toHaveProp(
+      'value',
+      '2',
+    );
   });
 
   it('keeps decimals, to three places, for a unit that opts out of fractions', async () => {
@@ -474,7 +477,7 @@ describe('what a member may do', () => {
 
     for (const action of [
       pantryTestIDs.itemAddToListButton,
-      pantryTestIDs.itemAdjustButton,
+      pantryTestIDs.itemCountButton,
       pantryTestIDs.itemEditButton,
       catalogTestIDs.entryPhotoChangeButton,
       pantryTestIDs.itemRelinkButton,

@@ -1,0 +1,128 @@
+import { mixed, object, string, type InferType } from 'yup';
+import { translateIn } from '#i18n';
+import {
+  countEntered,
+  recordedAs,
+  type CountEntered,
+  type CountOpening,
+  type CountRecorded,
+} from '#entities/pantryItem/domain/countEntry';
+import type { FoundStock } from '#entities/pantryItem/domain/stockCount';
+import { parseFractionalInput } from '#utils/fractionUtils';
+import {
+  optionalMoneyRule,
+  parseMoneyInput,
+  quantityCapMessage,
+  withinQuantityCap,
+} from '#utils/validation/common';
+import { number } from '#utils/validation/number';
+
+const t = translateIn('pantry');
+
+const amountOf = (text: string | null): number | null => {
+  const parsed = text === null ? null : parseFractionalInput(text);
+  return parsed === null || Number.isNaN(parsed) || parsed < 0 ? null : parsed;
+};
+
+/** A figure of the count: null as recorded, so one left alone follows the stack. */
+const figureRule = () =>
+  string()
+    .nullable()
+    .defined()
+    .test(
+      'amount',
+      () => t('errors.invalidQuantity'),
+      value => value === null || amountOf(value) !== null,
+    )
+    .test('quantity-cap', quantityCapMessage, withinQuantityCap);
+
+export const stockCountSchema = object({
+  amount: figureRule(),
+  /** How full the open package is; null as recorded. */
+  level: number().nullable().defined(),
+  /** The pieces left in the open package. */
+  left: figureRule(),
+  from: mixed<FoundStock['from']>().oneOf(['here', 'bought']).required(),
+  /** The day what is beyond the record expires; null for the rest's. */
+  expiresOn: string().nullable().defined(),
+  // Hidden unless they were bought, so left as typed it never blocks.
+  price: string()
+    .defined()
+    .when('from', {
+      is: 'bought',
+      then: () => optionalMoneyRule(() => t('errors.invalidAmountPaid')),
+    }),
+});
+
+export type StockCountValues = InferType<typeof stockCountSchema>;
+
+export const stockCountDefaults: StockCountValues = {
+  amount: null,
+  level: null,
+  left: null,
+  from: 'here',
+  expiresOn: null,
+  price: '',
+};
+
+/** What the values say of the stack; a figure that reads as none is as recorded. */
+export const enteredBy = (
+  opening: CountOpening,
+  { amount, level, left }: StockCountValues,
+): CountEntered =>
+  countEntered(opening, {
+    amount: amountOf(amount),
+    level,
+    left: amountOf(left),
+  });
+
+/** Whether there is any of it, so an open one among them. */
+export const countsAny = (
+  { recorded }: CountOpening,
+  { amount }: StockCountValues,
+): boolean => (amountOf(amount) ?? recorded) > 0;
+
+/** What saving the values records, and what was paid for stock just bought. */
+export function recordedBy(
+  opening: CountOpening,
+  values: StockCountValues,
+): CountRecorded & { paid?: number } {
+  const { from, expiresOn, price } = values;
+  return {
+    ...recordedAs(
+      opening,
+      enteredBy(opening, values),
+      from === 'here' ? { from, expiresOn } : { from },
+    ),
+    paid: parseMoneyInput(price) ?? undefined,
+  };
+}
+
+/** Fix the count: the count, and why where the person says. */
+export const fixCountSchema = object({
+  count: stockCountSchema.required(),
+  /** Null until a note is asked for. */
+  note: string().nullable().defined(),
+});
+
+export type FixCountValues = InferType<typeof fixCountSchema>;
+
+export const fixCountDefaults: FixCountValues = {
+  count: stockCountDefaults,
+  note: null,
+};
+
+const extraOf = (
+  { beyond, takesSource }: CountEntered,
+  { from, expiresOn }: StockCountValues,
+): 'none' | 'here' | 'dated' | 'bought' => {
+  if (!beyond || !takesSource) return 'none';
+  if (from === 'bought') return 'bought';
+  return expiresOn ? 'dated' : 'here';
+};
+
+/** What a saved count was, for `stock_counted`. */
+export function countEvent(opening: CountOpening, values: StockCountValues) {
+  const entered = enteredBy(opening, values);
+  return { went: entered.went, extra: extraOf(entered, values) };
+}

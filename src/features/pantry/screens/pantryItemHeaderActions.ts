@@ -71,9 +71,9 @@ export function pantryItemHeaderActions({
       ? ([
           {
             icon: 'swap-vertical-outline',
-            accessibilityLabel: t('adjustQuantity.title'),
-            onPress: () => actions.setAdjustModalVisible(true),
-            testID: pantryTestIDs.itemAdjustButton,
+            accessibilityLabel: t('stockCount.title'),
+            onPress: () => openSheet({ type: 'count' }),
+            testID: pantryTestIDs.itemCountButton,
           },
           {
             icon: 'create-outline',

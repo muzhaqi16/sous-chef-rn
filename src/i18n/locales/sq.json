@@ -39,7 +39,8 @@
       "premiumRequired": "Kjo kërkon planin Premium.",
       "validationFailed": "Kontrolloni të dhënat e futura dhe provoni sërish",
       "versionConflict": "Kjo u ndryshua diku tjetër pasi e hapët. Rifreskoni dhe provoni sërish.",
-      "unitChangeNeedsResolution": "Ky ndryshim njësie është vetëm një vlerësim. Zgjidhni nëse do të përdorni vlerësimin apo do të vendosni vetë sasinë."
+      "unitChangeNeedsResolution": "Ky ndryshim njësie është vetëm një vlerësim. Zgjidhni nëse do të përdorni vlerësimin apo do të vendosni vetë sasinë.",
+      "foundStockNeedsResolution": "Kjo është më shumë se sa ishte regjistruar. Numërojeni sërish për të treguar nga vjen teprica."
     },
     "homeNotFound": "Shtëpia nuk u gjet",
     "resourceGone": "Ky artikull nuk është më i disponueshëm",

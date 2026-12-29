@@ -1,20 +1,23 @@
 import type { ExpiryKind, StillGoodMove } from '#domain/expiry';
-import type { Measure } from '#domain/measure';
 import type { Seen } from '#domain/seen';
-import type { OpenPackage } from '#entities/pantryItem/domain/openPackage';
+import type {
+  PantryItemBatch,
+  StackWithUnit,
+} from '#entities/pantryItem/domain/pantryItem';
+import type { StockCount } from '#entities/pantryItem/domain/stockCount';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
 
 /**
- * One row's answer. "Some left" states what is there, in the stack's unit;
- * with `contents`, the packages found and what they hold, as a recount does.
+ * One row's answer. "Some left" states what is there, more than recorded or
+ * less, with the date of what is beyond the record; null for the rest's.
  */
 export type StockCheckChoice =
   | { answer: 'STILL_HAVE' }
   | { answer: 'STILL_GOOD' }
   | {
       answer: 'SOME_LEFT';
-      quantity: number;
-      contents?: { amount: number; unitId: string };
+      count: StockCount;
+      expiresOn: string | null;
     }
   | { answer: 'USED_UP' }
   | { answer: 'THREW_OUT'; reason: WasteReason };
@@ -42,20 +45,8 @@ export interface DatedStack {
 
 /** A held stack as a stock check asks about it, and what the person sees of it. */
 export interface StackToCheck extends DatedStack {
-  readonly amountLeft: Measure;
-  /** The stack's own unit, which "Some left" is counted in. */
-  readonly unitSymbol: string;
-  /** The unit what a package holds is counted in: "Some left" can count it too. */
-  readonly contents: {
-    readonly unitId: string;
-    readonly unitSymbol: string;
-    readonly isDisplayedAsFraction: boolean | null;
-  } | null;
-  /**
-   * The package "Some left" can say the level of: a count moves the open one
-   * first. Null where the stack's purchases hold packages of different sizes.
-   */
-  readonly openPackage: OpenPackage | null;
+  readonly stack: StackWithUnit;
+  readonly batches: readonly PantryItemBatch[];
 }
 
 /** One stack's answer, judged from what the person saw of it. */

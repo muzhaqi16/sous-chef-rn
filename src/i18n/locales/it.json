@@ -39,7 +39,8 @@
       "premiumRequired": "Serve un piano Premium.",
       "validationFailed": "Controlla i dati inseriti e riprova",
       "versionConflict": "È stato modificato altrove dopo che l'hai aperto. Aggiorna e riprova.",
-      "unitChangeNeedsResolution": "Questo cambio di unità è solo una stima. Scegli se usare la stima o inserire tu la quantità."
+      "unitChangeNeedsResolution": "Questo cambio di unità è solo una stima. Scegli se usare la stima o inserire tu la quantità.",
+      "foundStockNeedsResolution": "È più di quanto risultava. Contalo di nuovo per indicare da dove viene il resto."
     },
     "homeNotFound": "Casa non trovata",
     "resourceGone": "Questo elemento non è più disponibile",

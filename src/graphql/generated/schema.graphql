@@ -384,6 +384,14 @@ for the audit trail: a loss as an ADJUSTMENT, a find as a RESTOCK correction.
 """
 input AdjustPantryItemQuantityInput {
   """
+  Where stock found beyond the record goes. Required when packages counts more
+  than the stack holds: without it the recount is refused with
+  FOUND_STOCK_NEEDS_RESOLUTION on found, and nothing is saved. With quantity it is
+  taken on a stack counted by weight or volume, and one omitted keeps the find
+  separate. Refused when nothing is found beyond the record.
+  """
+  found: FoundStockInput
+  """
   The container weighed with what it holds, in a unit as remaining takes: the
   recount records grossWeight − tareWeight as the remaining contents. Refused
   with a ValidationError when the stack records no tare, when it weighs less
@@ -395,17 +403,23 @@ input AdjustPantryItemQuantityInput {
   """
   id: ID!
   """
-  The count found, in the unit it states: the stack's tracking unit, or one
-  converted exactly within its kind (2.5 lb onto a gram stack; dozens onto
-  pieces). Another kind is refused on quantity.unit. The recount's ledger row
-  keeps it as stated. A count lost is an ADJUSTMENT, drawn from the held
-  batches at their cost in the order a use draws them: the opened package
-  first, then the earliest date. A count found is a RESTOCK correction: the
-  whole packages are one new batch at the stack's average cost (uncosted when
-  that is not known) with no expiry date, and the fraction fills the part-used
-  package up to full.
+  The count package by package, in place of quantity, remaining and grossWeight.
+  Refused on a stack counted by weight or volume.
   """
-  quantity: QuantityInput!
+  packages: PackageCountInput
+  """
+  The count as one amount, for a stack counted by weight or volume; packages is
+  the full count of any other. Exactly one of the two is sent. In the unit it
+  states: the stack's tracking unit, or one converted exactly within its kind
+  (2.5 lb onto a gram stack; dozens onto pieces). Another kind is refused on
+  quantity.unit. The recount's ledger row keeps it as stated. A count lost is an
+  ADJUSTMENT, drawn from the held batches at their cost in the order a use draws
+  them: the opened package first, then the earliest date. A count found is a
+  RESTOCK correction: the fraction fills the part-used package up to full, and
+  the rest is a batch of its own unless found says otherwise, at the stack's
+  average cost (uncosted when that is not known) and the current stock's date.
+  """
+  quantity: QuantityInput
   """Why the adjustment was made (required for audit trail)"""
   reason: String!
   """
@@ -5460,6 +5474,10 @@ enum ErrorCode {
   """Authenticated, active and not allowed; carried by a ForbiddenError"""
   FORBIDDEN
   """
+  A recount found more packages than recorded and did not say where they go. Show the choices of FoundStockInput and resend with one.
+  """
+  FOUND_STOCK_NEEDS_RESOLUTION
+  """
   The caller is not a member of the home; carried by a ForbiddenError. A top-level error reports the same refusal as HOME_NOT_A_MEMBER.
   """
   HOME_ACCESS_DENIED
@@ -6016,6 +6034,54 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union ForkRecipeResult = AlreadyApplied | ConflictError | ForbiddenError | ForkRecipePayload | NotFoundError | ValidationError
+
+"""
+Found stock that was bought, recorded as restockPantryItem records it. Packages are bought whole: one already open is recorded full, and what is gone from it as a correction.
+"""
+input FoundNewStockInput {
+  """
+  The date printed on it as YYYY-MM-DD; the shelf life's estimate when omitted
+  """
+  expiresOn: LocalDate
+  """The store it was bought at; none when omitted"""
+  storeId: ID
+  """
+  The viewer's calendar date. With no expiresOn, the batch expires on this date plus the item's shelf life.
+  """
+  today: LocalDate!
+  """What was paid for all of the stock found, tax included; 0 for a gift"""
+  totalPrice: CurrencyAmountInput!
+}
+
+"""Found stock kept in a batch of its own."""
+input FoundSeparateStockInput {
+  """
+  The date printed on it as YYYY-MM-DD. Omitted, it takes the current stock's date, as FoundStockInput.isCombined defines it; none when the stack holds nothing.
+  """
+  expiresOn: LocalDate
+}
+
+"""
+Where stock a recount finds beyond the stock recorded goes: exactly one of the
+three. Offer them when the count is above the record, and send the answer with the
+count.
+"""
+input FoundStockInput @oneOf {
+  """
+  True: it is more of the current stock and joins that batch, taking its date and
+  its cost. The current stock is the sealed batch dated soonest, else the open one.
+  Refused when the stack holds nothing. Accepts only true.
+  """
+  isCombined: Boolean
+  """
+  It was bought: a batch of its own, with a purchase that counts as spending
+  """
+  newStock: FoundNewStockInput
+  """
+  It was there and never recorded: a batch of its own at the stack's average cost, never counted as spending
+  """
+  separate: FoundSeparateStockInput
+}
 
 """A point on Earth, in degrees."""
 input GeoPointInput {
@@ -12157,7 +12223,7 @@ type OfflineLimits {
 """Input for opening a specific batch"""
 input OpenPantryItemBatchInput {
   """
-  The batch to open; it must be ACTIVE and not yet open. The caller must be allowed to edit items in its pantry.
+  The batch to open; it must be ACTIVE and have no openedAt. The caller must be allowed to edit items in its pantry.
   """
   batchId: ID!
   """
@@ -12234,6 +12300,26 @@ type PackageBreakdown {
   contents' value times perUnit, in perUnit's unit and read in both unit systems; null with perUnit.
   """
   totalQuantity: Quantity
+}
+
+"""
+A stack counted package by package: the full ones, and what the open one still
+holds. Both are stated, so a count never leaves out an open package. For stock
+counted in packages (jars, cartons, eggs by the piece); one counted by weight or
+volume states `quantity`. The server owns the arithmetic: packages gone leave in
+the order a use draws them, and the open amount goes on the package already open,
+else on the next one a use would open.
+"""
+input PackageCountInput {
+  """The packages still full: a whole number, zero or more"""
+  fullPackages: Int!
+  """
+  What the open package still holds, zero when none is open: a part of one in the
+  stack's tracking unit (0.5 jar), a count in its portion unit (5 eggs), or a
+  weight or volume of the same kind as its net weight (200 g). At most what one
+  package holds.
+  """
+  openPackage: QuantityInput!
 }
 
 """
@@ -12333,6 +12419,29 @@ input PackagesInput {
   own unit. Omitted: the door's default, the list line's unit or the stack's.
   """
   unit: UnitRefInput
+}
+
+"""
+What to buy for a line: of the products priced for it, the one whose whole
+packages covering the line's quantity cost least. A teaspoon of cumin takes a jar.
+"""
+type PackagesToBuy {
+  """
+  The store's own listing of it, with its brand and size: null for ESTIMATED, or where none was kept
+  """
+  listing: StoreListing
+  """
+  How many packages; null for a product sold by weight or volume, which is bought as the line asks
+  """
+  packageCount: Int
+  """The net quantity one package holds; null when it is not known"""
+  packageSize: Quantity
+  """
+  The product to buy, which can be another than the line's best value; null for an ESTIMATED price of similar products
+  """
+  product: Item
+  """What all of it costs at the till"""
+  totalPrice: CurrencyAmount!
 }
 
 """
@@ -13440,12 +13549,20 @@ input PantryStockCheckEntryInput {
   What the household found; it decides which of the other fields the entry takes
   """
   answer: StockCheckAnswer!
+  """
+  SOME_LEFT only: where stock found beyond the record goes, as AdjustPantryItemQuantityInput.found. An entry that needs it and omits it fails alone with FOUND_STOCK_NEEDS_RESOLUTION.
+  """
+  found: FoundStockInput
+  """
+  SOME_LEFT only: what is left, package by package, as AdjustPantryItemQuantityInput.packages
+  """
+  packages: PackageCountInput
   """The stack the answer is about: an active stack of the request's pantry"""
   pantryItemId: ID!
   """
-  SOME_LEFT only, and required there: what is left, zero or more, in the unit
-  it states, as adjustPantryItemQuantity's quantity takes it. With remaining it
-  is the count of packages found.
+  SOME_LEFT only, which takes this or packages: what is left, zero or more, in
+  the unit it states, as adjustPantryItemQuantity's quantity takes it. With
+  remaining it is the count of packages found.
   """
   quantity: QuantityInput
   """
@@ -20027,7 +20144,13 @@ type StoreSavingsLine {
   """
   product: Item
   """
-  What the line's quantity costs at this price; null for NONE. One piece of what is sold by the pack costs the pack
+  What to buy for the line, and what that costs at the till. A counted can
+  takes one can where the store's is a little smaller, so its price can be
+  under totalPrice. Null for NONE, and for an ESTIMATED price of no one package
+  """
+  toBuy: PackagesToBuy
+  """
+  What the line's quantity costs at this price, not what is paid at the till: toBuy says that. Null for NONE. One piece of what is sold by the pack costs the pack
   """
   totalPrice: CurrencyAmount
 }
@@ -20637,6 +20760,10 @@ enum TopLevelErrorCode {
   Authenticated, active, and not allowed. The ONE authorization code, whichever layer refuses: the auth directive family, a service-thrown AuthorizationError, or the ForbiddenError union member.
   """
   FORBIDDEN
+  """
+  A recount found more packages than recorded and did not say where they go. A mutation reports this as a ValidationError union member on `found`.
+  """
+  FOUND_STOCK_NEEDS_RESOLUTION
   """
   A removed member refused by a door that cannot bring them back. The join and invite mutations report it as a ForbiddenError union member with this code.
   """

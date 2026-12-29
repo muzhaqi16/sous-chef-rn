@@ -186,15 +186,26 @@
     "emptyMessage": "No hay despensas disponibles",
     "viewAnalytics": "Análisis"
   },
+  "stockCount": {
+    "title": "Corregir la cantidad",
+    "howMany": "Cantidad de {{unit}}",
+    "howMuch": "Cuánto hay, en {{unit}}",
+    "openOne": "El envase abierto",
+    "openOneHolds": "Queda en el envase abierto, en {{unit}}",
+    "more": "{{amount}} más de lo que teníamos",
+    "alreadyHere": "Ya estaba aquí",
+    "joinsRest": "Se suma al resto, con la misma fecha",
+    "ownDate": "Con su propia fecha",
+    "noDateYet": "Sin fecha hasta que indiques una",
+    "expires": "Caduca",
+    "noDate": "Sin fecha",
+    "justBought": "Recién comprado",
+    "addsPurchase": "Añade una compra",
+    "addNote": "Añadir una nota",
+    "note": "Nota",
+    "failed": "No se pudo guardar la cantidad. Inténtalo de nuevo."
+  },
   "adjustQuantity": {
-    "description": "Corrige tus existencias e indica el motivo.",
-    "reasonRequired": "Indica un motivo para el ajuste",
-    "title": "Ajustar cantidad",
-    "adjust": "Ajustar",
-    "currentLabel": "Actual: ",
-    "newQuantity": "Nueva cantidad",
-    "reasonPlaceholder": "¿Por qué se ajusta la cantidad?",
-    "remainingWeightPlaceholder": "Déjalo en blanco para ajustar automáticamente",
     "countedAs": "Recuento: {{amount}}",
     "systemReason": {
       "stackMerged": "Ajuste tras combinar artículos",
@@ -314,12 +325,10 @@
     "stockCheckStillHave": "Todavía lo tengo",
     "stockCheckStillGood": "Sigue en buen estado",
     "stockCheckGone": "Ya no lo tengo",
-    "stockCheckOnlySomeLeft": "¿Solo queda algo?",
-    "stockCheckAllThere": "Está todo",
+    "stockCheckDifferentAmount": "¿Otra cantidad?",
+    "stockCheckAmountRight": "La cantidad es correcta",
     "stockCheckThrewItOut": "¿Lo tiraste?",
     "stockCheckUsedUp": "Se acabó",
-    "stockCheckLeft": "Queda, en {{unit}}",
-    "stockCheckInside": "Lo que contienen, en {{unit}}",
     "stockCheckStale": "Esto cambió desde que lo viste. Revísalo de nuevo.",
     "stockCheckFailed": "No se pudo guardar la revisión. Inténtalo de nuevo.",
     "stockCheckNoneAnswered": "Elige una respuesta para al menos un artículo.",
@@ -339,8 +348,7 @@
     "about": "Queda alrededor de {{fraction}}",
     "withAmount": "{{level}}, {{amount}}",
     "othersUnopened_one": "{{count}} más, sin abrir",
-    "othersUnopened_other": "{{count}} más, sin abrir",
-    "typeAmount": "Escribir la cantidad"
+    "othersUnopened_other": "{{count}} más, sin abrir"
   },
   "deduction": {
     "invalidWaste": "Introduce una cantidad de desperdicio válida",
@@ -427,7 +435,6 @@
     "storageNotes": "Notas de almacenamiento",
     "editTitle": "Editar artículo de la despensa",
     "quantityStock": "Cantidad y existencias",
-    "quantityCurrent": "Cantidad actual",
     "placeholderBrand": "p. ej., Kellogg’s"
   },
   "unitType": {

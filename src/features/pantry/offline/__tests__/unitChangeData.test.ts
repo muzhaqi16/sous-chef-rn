@@ -465,6 +465,7 @@ describe('without an account', () => {
       unit: { symbol: 'g', type: 'WEIGHT' },
     });
 
+    expect(phone.result.current.heldIn('pi-1', 'unit-kg')).toBe(1.5);
     await change(phone, { unitId: 'unit-kg' });
 
     expect(phone.result.current.stack).toMatchObject({
@@ -496,6 +497,7 @@ describe('without an account', () => {
   it('takes the amount held where no factor joins the units', async () => {
     const phone = onThePhone({ quantity: 3, unit: { symbol: 'pc' } });
 
+    expect(phone.result.current.heldIn('pi-1', 'unit-g')).toBeNull();
     let asked: PreviewOutcome | undefined;
     await act(async () => {
       asked = await phone.result.current.preview('pi-1', { unitId: 'unit-g' });
@@ -548,6 +550,7 @@ describe('without an account', () => {
   it('shows pieces in dozens, and back in pieces', async () => {
     const phone = onThePhone({ quantity: 24, unit: { symbol: 'pc' } });
 
+    expect(phone.result.current.heldIn('pi-1', 'unit-doz')).toBe(2);
     await change(phone, { unitId: 'unit-doz' });
     expect(phone.result.current.stack).toMatchObject({
       quantity: 24,

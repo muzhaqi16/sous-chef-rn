@@ -1,0 +1,163 @@
+import React from 'react';
+import { View } from 'react-native';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { yupResolver } from '@hookform/resolvers/yup';
+import { StyleSheet } from 'react-native-unistyles';
+import { useTranslation } from '#i18n';
+import { FormInput } from '#components/atoms/FormInput';
+import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
+import { Sheet } from '#components/templates/Sheet';
+import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { useOpening } from '#hooks/ui/useOpening';
+import { Telemetry } from '#services/telemetry';
+import { commonStyles } from '#styles/commonStyles';
+import { reportValidationErrors } from '#utils/validation/common';
+import { useRecordCount } from '#features/pantry/hooks/useRecordCount';
+import { useStackCount } from '#features/pantry/hooks/useStackCount';
+import { pantryTestIDs } from '#features/pantry/testIDs';
+import { StockCountFields } from '../StockCountFields';
+import {
+  countEvent,
+  fixCountDefaults,
+  fixCountSchema,
+  recordedBy,
+  type FixCountValues,
+  type StockCountValues,
+} from '../stockCountFormConfig';
+
+interface FixCountSheetProps {
+  visible: boolean;
+  pantryItemId: string;
+  onClose: () => void;
+}
+
+/** Fix the count: what the stack holds now, from what it is recorded to. */
+export const FixCountSheet: React.FC<FixCountSheetProps> = ({
+  visible,
+  pantryItemId,
+  onClose,
+}) => {
+  const opening = useOpening(visible);
+  return (
+    <Sheet
+      mode="form"
+      visible={visible}
+      onDismiss={onClose}
+      headerFromContent
+      contentContainerStyle={commonStyles.bottomSheetContent}
+    >
+      {opening ? (
+        <FixCountForm
+          key={opening.id}
+          pantryItemId={pantryItemId}
+          onClose={onClose}
+        />
+      ) : null}
+    </Sheet>
+  );
+};
+
+/** One opening's count. */
+const FixCountForm: React.FC<Omit<FixCountSheetProps, 'visible'>> = ({
+  pantryItemId,
+  onClose,
+}) => {
+  const { t } = useTranslation('pantry');
+  const stack = useStackCount(pantryItemId);
+  const recordCount = useRecordCount();
+  const {
+    control,
+    getValues,
+    handleSubmit,
+    setValue,
+    formState: { errors, isDirty, isSubmitted },
+  } = useForm<FixCountValues>({
+    resolver: yupResolver(fixCountSchema),
+    defaultValues: fixCountDefaults,
+  });
+  useSheetUnsavedInput(isDirty);
+  const [count, note] = useWatch({ control, name: ['count', 'note'] });
+
+  const change = (changed: Partial<StockCountValues>) =>
+    setValue(
+      'count',
+      { ...getValues('count'), ...changed },
+      { shouldDirty: true, shouldValidate: isSubmitted },
+    );
+
+  const save = handleSubmit(values => {
+    if (!stack) return;
+    onClose();
+    const { paid, ...recorded } = recordedBy(stack.opening, values.count);
+    Telemetry.trackEvent('stock_counted', {
+      where: 'item',
+      ...countEvent(stack.opening, values.count),
+    });
+    void recordCount(pantryItemId, recorded, {
+      note: values.note ?? undefined,
+      paid,
+    });
+  }, reportValidationErrors);
+
+  return (
+    <>
+      <SheetHeaderSlot>
+        <SheetHeader
+          title={t('stockCount.title')}
+          onClose={onClose}
+          confirm={{
+            onPress: () => {
+              void save();
+            },
+            testID: pantryTestIDs.countSave,
+          }}
+        />
+      </SheetHeaderSlot>
+      {stack ? (
+        <>
+          <Text role="heading">{stack.name}</Text>
+          <StockCountFields
+            opening={stack.opening}
+            values={count}
+            onChange={change}
+            errors={errors.count}
+          />
+          {note === null ? (
+            <View style={styles.linkRow}>
+              <TextLink
+                label={t('stockCount.addNote')}
+                onPress={() => setValue('note', '')}
+                testID={pantryTestIDs.countNote}
+              />
+            </View>
+          ) : (
+            <Controller
+              control={control}
+              name="note"
+              render={({ field }) => (
+                <FormInput
+                  ref={field.ref}
+                  label={t('stockCount.note')}
+                  value={field.value ?? ''}
+                  onChangeText={field.onChange}
+                  autoFocus
+                  testID={pantryTestIDs.countNote}
+                />
+              )}
+            />
+          )}
+        </>
+      ) : null}
+    </>
+  );
+};
+
+const styles = StyleSheet.create({
+  // A row, so the link keeps its own width rather than the column's.
+  linkRow: {
+    flexDirection: 'row',
+  },
+});

@@ -103,6 +103,7 @@ import {
 import {
   activePackagesOf,
   addPackage,
+  type CountedStock,
   countedStockFields,
   discardExpiredPackages,
   drawPackages,
@@ -125,7 +126,10 @@ import {
 } from '#entities/pantryItem/storageMoves';
 import { figureIn, unitRef } from '#entities/unit/unitData';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
-import { soonestDated } from '#entities/pantryItem/domain/packages';
+import {
+  type CountedPackages,
+  soonestDated,
+} from '#entities/pantryItem/domain/packages';
 import { isInFreezer } from '#entities/pantryItem/domain/pantryItem';
 import { isLowOnStock } from '#entities/pantryItem/domain/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
@@ -160,33 +164,40 @@ type PackageInputs = { ownsRows?: boolean; packageId?: string };
 
 export type CreateItemInputs = { row: LocalPantryItem; now: string };
 
-export type SetStockInputs = PackageInputs & {
-  /** What the stack holds; absent when only the server can convert the figure. */
-  held?: number;
-  /** How that amount shows, when it was given in a unit the stack shows in. */
-  shown?: Parameters<typeof heldStockFields>[3];
-  remainingNetWeight?: number;
-  now: string;
+/** What a count states, as its rows keep it. */
+export type CountInputs = {
+  /**
+   * What the stack holds, absolute; absent or null where an answer moves
+   * nothing, or only the server can convert the figure.
+   */
+  readonly held?: number | null;
+  /** What its packages were found to hold together, in their size's unit. */
+  readonly remainingNetWeight?: number;
+  /** Counted package by package, over both. */
+  readonly packages?: CountedPackages;
+  /** The date of what is beyond the record; null for the rest's. */
+  readonly found?: { readonly expiresOn: string | null };
 };
 
-/**
- * A stock check's rows, as found: what each stack holds now, absolute, or null
- * where the answer moves nothing (still have) or only the server can say; with
- * `remainingNetWeight`, what its packages were found to hold, in its own unit.
- */
+export type SetStockInputs = PackageInputs &
+  CountInputs & {
+    /** How that amount shows, when it was given in a unit the stack shows in. */
+    shown?: Parameters<typeof heldStockFields>[3];
+    now: string;
+  };
+
+/** A stock check's rows, each stack as it was found. */
 export type StockCheckInputs = PackageInputs & {
   pantryId: string;
-  rows: readonly {
+  rows: readonly (CountInputs & {
     pantryItemId: string;
     /** What a refusal names the row by. */
     itemName: string;
-    held: number | null;
-    remainingNetWeight?: number;
     /** The package stock found on this phone goes in (`PackageInputs`). */
     packageId?: string;
     /** A Still good on a date that has come: where it moves, from `today`. */
     stillGood?: { today: string; expiresOn: string; expiryKind: ExpiryKind };
-  }[];
+  })[];
   now: string;
 };
 
@@ -670,25 +681,34 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
   },
 };
 
+/** What a count moves a stack to; null where it moves nothing on the device. */
+const countedIn = ({
+  packages,
+  held,
+  remainingNetWeight,
+  found,
+}: CountInputs): CountedStock | null =>
+  packages
+    ? { packages, found }
+    : typeof held === 'number'
+    ? { held, remainingNetWeight, found }
+    : null;
+
 const setStockRows: RowMutator<SetStockInputs> = {
   capture: capturePackages,
-  apply: (
-    edit,
-    {
-      variables,
-      inputs: { held, shown, remainingNetWeight, now, ownsRows, packageId },
-    },
-  ) => {
+  apply: (edit, { variables, inputs }) => {
+    const { shown, now, ownsRows, packageId } = inputs;
     const id = stackIdOf(variables);
     const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
-    if (!id || !stack || held === undefined) return;
+    const counted = countedIn(inputs);
+    if (!id || !stack || !counted) return;
     if (ownsRows && packageId) {
-      recountPackages(edit, id, { held, remainingNetWeight, packageId }, now);
+      recountPackages(edit, id, { ...counted, packageId }, now);
       return;
     }
     edit.patch(PANTRY_ITEM_TABLE, id, {
       updatedAt: now,
-      ...countedStockFields(edit, stack, { held, shown, remainingNetWeight }),
+      ...countedStockFields(edit, stack, counted, shown),
     });
   },
 };
@@ -761,23 +781,19 @@ const stockCheckRows: RowMutator<StockCheckInputs> = {
   }),
   apply: (edit, { inputs: { rows, now, ownsRows } }) => {
     for (const row of rows) {
-      const { pantryItemId, held, remainingNetWeight, stillGood } = row;
+      const { pantryItemId, stillGood, packageId } = row;
+      const counted = countedIn(row);
       const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
       if (!stack) continue;
       if (stillGood) stillGoodRows(edit, stack, stillGood, now);
-      if (held === null) continue;
-      if (ownsRows && row.packageId) {
-        recountPackages(
-          edit,
-          pantryItemId,
-          { held, remainingNetWeight, packageId: row.packageId },
-          now,
-        );
+      if (!counted) continue;
+      if (ownsRows && packageId) {
+        recountPackages(edit, pantryItemId, { ...counted, packageId }, now);
         continue;
       }
       const after = edit.read(PANTRY_ITEM_TABLE, pantryItemId) ?? stack;
       edit.patch(PANTRY_ITEM_TABLE, pantryItemId, {
-        ...countedStockFields(edit, after, { held, remainingNetWeight }),
+        ...countedStockFields(edit, after, counted),
         updatedAt: now,
       });
     }
@@ -1000,7 +1016,8 @@ export const updatePantryItemWrite = defineRowWrite(UpdatePantryItemDocument, {
   prepare: withCurrentUnits,
   overwritesQuantity: 'whenSet',
 });
-export const updatePantryItemQuantityWrite = defineRowWrite(
+// No screen sends it: registered so one that waited in the queue still lands.
+const updatePantryItemQuantityWrite = defineRowWrite(
   UpdatePantryItemQuantityDocument,
   {
     // Stated, or the queue reads a type off its input's name:

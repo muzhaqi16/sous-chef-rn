@@ -128,16 +128,30 @@ export interface PackagesHeld {
 }
 
 /**
- * The packages a stack holds. Its count alone adds two halves up to one, so its
- * purchases say how many, wherever the device holds them as the stack counts
- * them. Its size is its default: it is each one's only where each says so.
+ * How many packages a stack holds, a part-used one counted whole. Its count
+ * alone adds two halves up to one, so its purchases say how many, wherever the
+ * device holds them as the stack counts them.
+ */
+export function startedAmong(
+  quantity: number,
+  batches: readonly Pick<PantryItemBatch, 'quantity' | 'status'>[],
+): number {
+  const counts = batches.filter(isActive).map(batch => batch.quantity);
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return snapStock(total) === snapStock(quantity)
+    ? counts.reduce((sum, count) => sum + packagesStarted(count), 0)
+    : packagesStarted(quantity);
+}
+
+/**
+ * The packages a stack holds. Its size is its default: it is each one's only
+ * where each says so.
  */
 export function packagesIn(
   stack: Pick<PantryItem, 'quantity' | 'activeBatchCount'> & Weighed,
   batches: readonly (Pick<PantryItemBatch, 'quantity' | 'status'> & Weighed)[],
 ): PackagesHeld {
   const active = batches.filter(isActive);
-  const total = active.reduce((sum, { quantity }) => sum + quantity, 0);
   const areOneSize =
     stack.activeBatchCount <= 1 ||
     (active.length === stack.activeBatchCount &&
@@ -147,13 +161,7 @@ export function packagesIn(
           netWeightUnit?.id === stack.netWeightUnit?.id,
       ));
   return {
-    started:
-      snapStock(total) === snapStock(stack.quantity)
-        ? active.reduce(
-            (sum, { quantity }) => sum + packagesStarted(quantity),
-            0,
-          )
-        : packagesStarted(stack.quantity),
+    started: startedAmong(stack.quantity, active),
     size: areOneSize ? stack.netWeight : null,
   };
 }
@@ -234,6 +242,76 @@ export function recountTo<T extends Drawn & PackageLeft>(
     });
   }
   return { left, found: snapStock(whole + part) };
+}
+
+/** A stack counted package by package. */
+export interface CountedPackages {
+  /** The ones still full. */
+  readonly full: number;
+  /** What the open one holds of a whole one; 0 where none is open. */
+  readonly part: number;
+}
+
+/** How many packages a count is of, the open one included. */
+export const startedIn = ({ full, part }: CountedPackages): number =>
+  full + (part > 0 ? 1 : 0);
+
+/**
+ * The packages once they are counted, as the API corrects them: ones gone leave
+ * from the front of the order they are used in; the part-used one kept, else
+ * the first kept, holds what the open one does, and every other is full. Of
+ * more than were held and none part-used, the open one is among those found.
+ */
+export function recountEach<T extends Drawn & PackageLeft>(
+  packages: readonly T[],
+  { full, part }: CountedPackages,
+): Recount {
+  const rows = [...packages].sort(byDrawOrder).map(pack => ({
+    pack,
+    started: packagesStarted(pack.held),
+    hasPart: !Number.isInteger(snapStock(pack.held)),
+  }));
+  const change =
+    startedIn({ full, part }) -
+    rows.reduce((sum, { started }) => sum + started, 0);
+  let gone = Math.max(0, -change);
+  const kept = rows.map(({ pack, started, hasPart }) => {
+    const leaving = Math.min(gone, started);
+    gone -= leaving;
+    return {
+      pack,
+      started: started - leaving,
+      hasPart: hasPart && leaving === 0,
+    };
+  });
+  const extra = Math.max(0, change);
+  const opened =
+    part > 0
+      ? kept.find(({ hasPart }) => hasPart) ??
+        (extra > 0 ? undefined : kept.find(({ started }) => started > 0))
+      : undefined;
+  return {
+    left: kept.flatMap(row => {
+      const held = row === opened ? row.started - 1 + part : row.started;
+      return snapStock(held - row.pack.held) === 0
+        ? []
+        : [{ id: row.pack.id, held }];
+    }),
+    found: part > 0 && !opened ? extra - 1 + part : extra,
+  };
+}
+
+/**
+ * The package more of the same is counted with: the sealed one dated soonest,
+ * else the soonest of all. Undefined where nothing is held.
+ */
+export function currentStockOf<T extends Drawn>(
+  packages: readonly T[],
+): T | undefined {
+  const sealed = packages.filter(({ isOpened }) => !isOpened);
+  return [...(sealed.length > 0 ? sealed : packages)].sort(
+    (a, b) => compareExpiry(a.expiresOn, b.expiresOn) || byDrawOrder(a, b),
+  )[0];
 }
 
 /** What a stack's packages add up to. */

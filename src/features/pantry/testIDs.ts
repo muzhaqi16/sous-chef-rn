@@ -15,11 +15,15 @@ export const pantryTestIDs = {
   batchUse: (batchId: string) => `pantry-batch-use-${batchId}`,
   stockCheckSave: 'pantry-stock-check-save',
   stockCheckRow: (pantryItemId: string) => `pantry-stock-check-${pantryItemId}`,
-  stockCheckLeft: (pantryItemId: string) =>
-    `pantry-stock-check-${pantryItemId}-left`,
-  /** Types the amount a stock check row's level stands for. */
-  stockCheckTypeAmount: (pantryItemId: string) =>
-    `pantry-stock-check-${pantryItemId}-type-amount`,
+  /** A count's parts, on Fix the count and in a stock check's row alike. */
+  countAmount: 'pantry-count-amount',
+  countLeft: 'pantry-count-left',
+  countAlreadyHere: 'pantry-count-already-here',
+  countExtraDate: 'pantry-count-extra-date',
+  countJustBought: 'pantry-count-just-bought',
+  countPrice: 'pantry-count-price',
+  countNote: 'pantry-count-note',
+  countSave: 'pantry-count-save',
   /** How full a package is, Empty to Full, and a mark that sets it. */
   packageLevel: 'pantry-package-level',
   packageLevelMark: (level: number) => `pantry-package-level-${level}`,
@@ -62,7 +66,7 @@ export const pantryTestIDs = {
   stockCheckFreeze: (pantryItemId: string) =>
     `pantry-stock-check-${pantryItemId}-freeze`,
   itemAddToListButton: 'pantry-item-add-to-list-button',
-  itemAdjustButton: 'pantry-item-adjust-button',
+  itemCountButton: 'pantry-item-count-button',
   itemEditButton: 'pantry-item-edit-button',
   itemDeleteButton: 'pantry-item-delete-button',
   itemReportPhotoButton: 'pantry-item-report-photo-button',

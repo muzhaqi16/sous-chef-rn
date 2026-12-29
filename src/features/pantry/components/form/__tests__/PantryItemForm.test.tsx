@@ -36,10 +36,7 @@ import {
   PAGE_LABEL_KEYS,
   type PageName,
 } from '#features/catalog/ui/AddItemForm/fields';
-import {
-  UpdatePantryItemDocument,
-  UpdatePantryItemQuantityDocument,
-} from '#features/pantry/graphql/pantry.generated';
+import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { PantryItemUnitChangePreviewDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import {
@@ -72,16 +69,19 @@ interface NamedUnit {
   symbol: string;
   type: UnitType;
   plural: string;
+  /** How many grams it is, where it is a weight. */
+  grams?: number;
 }
 
 /** A unit as a search or the device's preload names it. */
-const named = ({ id, name, symbol, type, plural }: NamedUnit) => ({
+const named = ({ id, name, symbol, type, plural, grams }: NamedUnit) => ({
   id,
   name,
   symbol,
   type,
   localizedSymbolForms: { one: symbol, other: symbol },
   localizedNameForms: { one: name, other: plural },
+  ...(grams && { baseUnitId: 'unit-g', conversionFactor: grams }),
 });
 
 const KILOGRAM: NamedUnit = {
@@ -90,6 +90,7 @@ const KILOGRAM: NamedUnit = {
   symbol: 'kg',
   type: 'WEIGHT',
   plural: 'kilograms',
+  grams: 1000,
 };
 const POUND: NamedUnit = {
   id: 'unit-lb',
@@ -97,6 +98,7 @@ const POUND: NamedUnit = {
   symbol: 'lb',
   type: 'WEIGHT',
   plural: 'pounds',
+  grams: 453.59237,
 };
 const STICK: NamedUnit = {
   id: 'unit-stick',
@@ -397,125 +399,82 @@ describe('saving', () => {
   });
 });
 
-describe('the quantity', () => {
-  it('reports unreadable text on the field, and saves a corrected amount', async () => {
-    openForm();
-    goTo('Inventory');
-    const quantity = screen.getByTestId(pantryTestIDs.editItemQuantityInput);
-    const user = userEvent.setup();
+describe('the unit', () => {
+  const amount = () =>
+    screen.queryByTestId(pantryTestIDs.editItemQuantityInput);
+  const unit = () => screen.getByTestId(pantryTestIDs.editItemUnitPicker);
 
-    await user.clear(quantity);
-    await user.type(quantity, 'abc');
-    expect(screen.getByText(t('errors.invalidQuantity'))).toBeTruthy();
-
-    await user.clear(quantity);
-    await user.type(quantity, '2');
-    expect(screen.queryByText(t('errors.invalidQuantity'))).toBeNull();
-
-    fireEvent.press(saveButton());
-    await server.requested(UpdatePantryItemQuantityDocument);
-    expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
-      expect.objectContaining({
-        input: expect.objectContaining({
-          id: 'item-1',
-          quantity: { value: '2', unit: { id: 'unit-kg' } },
-        }),
-      }),
-    ]);
-  });
-
-  it('saves the amount in the field when Save follows the typing at once', async () => {
+  it('asks for no amount while it stays, sends none, and links to the count', async () => {
     openForm();
     goTo('Inventory');
 
-    await inOneBatch(() => {
-      fireEvent.changeText(
-        screen.getByTestId(pantryTestIDs.editItemQuantityInput),
-        '2',
-      );
-      fireEvent.press(saveButton());
-    });
-    await server.requested(UpdatePantryItemQuantityDocument);
-
-    expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
-      expect.objectContaining({
-        input: expect.objectContaining({
-          quantity: { value: '2', unit: { id: 'unit-kg' } },
-        }),
-      }),
-    ]);
-  });
-
-  // The seeded amount reaches the schema through the resolver's context.
-  it('refuses an amount changed to nothing left, on the field', async () => {
-    openForm();
-    goTo('Inventory');
-    const quantity = screen.getByTestId(pantryTestIDs.editItemQuantityInput);
-    const user = userEvent.setup();
-
-    await user.clear(quantity);
-    await user.type(quantity, '0');
-
-    expect(screen.getByText(t('errors.invalidQuantity'))).toBeTruthy();
-    fireEvent.press(saveButton());
-    expect(server.received).toEqual([]);
-  });
-
-  it('lets an empty stack save its other fields, keeping its 0', async () => {
-    openForm({ stack: flour({ quantity: 0 }) });
-    pickFreezer();
-
-    await saveEdit();
-
-    expect(screen.queryByText(t('errors.invalidQuantity'))).toBeNull();
-    expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([]);
-  });
-
-  it('previews a change to a known unit typed just before Save', async () => {
-    openForm();
-    goTo('Inventory');
-
-    await inOneBatch(() => {
-      fireEvent.changeText(
-        screen.getByTestId(pantryTestIDs.editItemUnitPicker),
-        'stick',
-      );
-      fireEvent.press(saveButton());
-    });
-    await server.receives(PantryItemUnitChangePreviewDocument);
-
-    expect(
-      server.requestsFor(PantryItemUnitChangePreviewDocument),
-    ).toContainEqual({
-      input: expect.objectContaining({ trackingUnit: { id: 'unit-stick' } }),
-    });
-  });
-
-  it('previews a change to the unit picked from the search', async () => {
-    openForm();
-    goTo('Inventory');
-
-    fireEvent.changeText(
-      screen.getByTestId(pantryTestIDs.editItemUnitPicker),
-      'stick',
+    expect(amount()).toBeNull();
+    fireEvent.press(
+      screen.getByRole('button', { name: t('stockCount.title') }),
     );
+    expect(screen.getByTestId(pantryTestIDs.countAmount)).toBeVisible();
+
+    pickFreezer();
+    await saveEdit();
+    expect(server.received.map(({ operation }) => operation)).toEqual([
+      'UpdatePantryItem',
+    ]);
+  });
+
+  it('picked, says how many there are in it, and saves by converting', async () => {
+    openForm();
+    goTo('Inventory');
+
+    fireEvent.changeText(unit(), 'pou');
     await searchAnswered();
     fireEvent.press(
       screen.getByTestId(
         catalogTestIDs.suggestion(pantryTestIDs.editItemUnitPicker, 0),
       ),
     );
+    expect(amount()).toHaveDisplayValue('11.023');
+
     fireEvent.press(saveButton());
     await server.receives(PantryItemUnitChangePreviewDocument);
+    expect(server.requestsFor(PantryItemUnitChangePreviewDocument)).toEqual([
+      { input: { id: 'item-1', trackingUnit: { id: 'unit-lb' } } },
+    ]);
+  });
 
+  it('typed, takes the amount given in it, refusing none', async () => {
+    openForm();
+    goTo('Inventory');
+
+    fireEvent.changeText(unit(), 'stick');
+    expect(amount()).toHaveDisplayValue('');
+    fireEvent.changeText(amount()!, '0');
+    expect(await screen.findByText(t('errors.invalidQuantity'))).toBeTruthy();
+
+    // Save follows the typing at once.
+    await inOneBatch(() => {
+      fireEvent.changeText(amount()!, '2');
+      fireEvent.press(saveButton());
+    });
+    await server.receives(PantryItemUnitChangePreviewDocument);
     expect(
       server.requestsFor(PantryItemUnitChangePreviewDocument),
     ).toContainEqual({
-      input: expect.objectContaining({
+      input: {
         id: 'item-1',
         trackingUnit: { id: 'unit-stick' },
-      }),
+        resolution: 'RECOUNT',
+        quantity: { value: 2, unit: { id: 'unit-stick' } },
+      },
     });
+  });
+
+  it('asks for no amount of an empty stack', () => {
+    openForm({ stack: flour({ quantity: 0 }) });
+    goTo('Inventory');
+
+    fireEvent.changeText(unit(), 'stick');
+
+    expect(amount()).toBeNull();
   });
 });
 
@@ -569,18 +528,23 @@ describe('each entry the schema refuses', () => {
     () => Promise<void> | void,
   ][] = [
     [
-      'the quantity cleared',
-      { quantityInput: '' },
-      async () => {
+      'none of it in a new unit',
+      { quantityInput: '0' },
+      () => {
         goTo('Inventory');
-        await userEvent
-          .setup()
-          .clear(screen.getByTestId(pantryTestIDs.editItemQuantityInput));
+        fireEvent.changeText(
+          screen.getByTestId(pantryTestIDs.editItemUnitPicker),
+          'stick',
+        );
+        fireEvent.changeText(
+          screen.getByTestId(pantryTestIDs.editItemQuantityInput),
+          '0',
+        );
       },
     ],
     [
       'a weight with no unit',
-      { quantityInput: '1', netWeight: '500' },
+      { netWeight: '500' },
       () => {
         goTo('Product');
         fireEvent.changeText(
@@ -591,7 +555,7 @@ describe('each entry the schema refuses', () => {
     ],
     [
       'a weight unit picked with no weight',
-      { quantityInput: '1', netWeightUnit: 'lb', netWeightUnitId: 'unit-lb' },
+      { netWeightUnit: 'lb', netWeightUnitId: 'unit-lb' },
       async () => {
         goTo('Product');
         fireEvent.changeText(field(t('labels.ozGMl')), 'pou');

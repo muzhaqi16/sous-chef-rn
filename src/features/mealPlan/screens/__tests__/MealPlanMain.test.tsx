@@ -578,7 +578,9 @@ describe('the meal plan tab', () => {
       await answer(LENTILS, 'STILL_HAVE');
       await answer(LENTILS, 'SOME_LEFT');
       fireEvent.changeText(
-        screen.getByTestId(pantryTestIDs.stockCheckLeft(stackOf(LENTILS))),
+        within(
+          screen.getByTestId(pantryTestIDs.stockCheckRow(stackOf(LENTILS))),
+        ).getByTestId(pantryTestIDs.countAmount),
         '100',
       );
       await answer(FLOUR, 'USED_UP');

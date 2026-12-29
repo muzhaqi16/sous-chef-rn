@@ -487,6 +487,12 @@ table's first column here names a metric.
   use or a waste counts as it is sent, a stock check once its answer is
   recorded. Nothing is sent where the scale is not offered: a piece, a weight,
   a spoon.
+- **stock_counted** `{where: item|stock_check, went: up|down|nowhere, extra: none|here|dated|bought}`:
+  a count saved in Fix the count, or as "A different amount?" in a stock check.
+  `went` is which way it moved the stock. `extra` is what was said of stock
+  beyond the record: already here with the rest's date (`here`, the answer it
+  opens on) or a date of its own (`dated`), or `bought`; `none` where nothing
+  was beyond it.
 - **getting_started_item_done** `{item: stock|shop|cook|plan}`: a step of
   Today's Getting started card, once per account, as the step is added to the
   account's tutorial progress (`useGettingStarted`). A step that progress

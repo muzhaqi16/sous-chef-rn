@@ -4,7 +4,6 @@ import {
   openPackageOf,
   packageReached,
   PACKAGE_LEVELS,
-  stackAtLevel,
 } from '../openPackage';
 
 type Stack = Parameters<typeof openPackageOf>[0];
@@ -57,45 +56,6 @@ it.each<[string, Partial<Stack>, { level: number; others: number }]>([
   ],
 ])('starts %s where it is recorded', (_stack, over, expected) => {
   expect(openIn(over)).toMatchObject(expected);
-});
-
-it.each<
-  [
-    string,
-    Partial<Stack>,
-    number,
-    { packages: number; contents: number | null },
-  ]
->([
-  ['half a jar', {}, at(1 / 2), { packages: 0.5, contents: null }],
-  [
-    'half of one of three jars',
-    { held: 3, fullPackages: 3 },
-    at(1 / 2),
-    { packages: 2.5, contents: null },
-  ],
-  [
-    'a third of a 500 g bag, to the gram',
-    { size: { value: 500, step: 1 } },
-    at(1 / 3),
-    { packages: 1, contents: 167 },
-  ],
-  [
-    'seven eighths of a 2 fl oz bottle, between two half ounces',
-    { size: { value: 2, step: 0.5 } },
-    at(7 / 8),
-    { packages: 1, contents: 1.75 },
-  ],
-  [
-    'an eighth of the same bottle, a fifth full',
-    { held: 0.2, fullPackages: 0, size: { value: 2, step: 0.5 } },
-    at(1 / 8),
-    { packages: 1, contents: 0.25 },
-  ],
-  ['half of the open bag', BAGS, at(1 / 2), { packages: 3, contents: 12.5 }],
-  ['the open bag empty', BAGS, EMPTY_LEVEL, { packages: 2, contents: 10 }],
-])('counts %s', (_found, over, level, expected) => {
-  expect(stackAtLevel(openIn(over), level)).toEqual(expected);
 });
 
 it('takes a use from the open package first, then from the next one', () => {

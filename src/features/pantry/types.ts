@@ -111,21 +111,6 @@ export interface UsageRecord {
   isEstimated?: boolean;
 }
 
-/** The units a recount was typed in, where not the stack's own. */
-export interface RecountUnits {
-  newQuantityUnitId?: string;
-  remainingNetWeightUnitId?: string;
-}
-
-/** A recount of a stack: what it holds now, and why it changed. */
-export interface Recount {
-  newQuantity: number;
-  reason: string;
-  /** What its opened package holds now. */
-  remainingNetWeight?: number;
-  units?: RecountUnits;
-}
-
 export interface PackageSizeCorrectionInput {
   amount: number;
   unitId: string;

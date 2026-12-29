@@ -9,6 +9,7 @@ import {
   PANTRY_ROW_TABLES,
   PANTRY_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
+import type { CountedStock } from '#entities/pantryItem/packageRows';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
 import { referenceRowTables } from '#/test-utils/listRowSeed';
 import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
@@ -1053,7 +1054,7 @@ describe('what packages hold, as a write moves the stack', () => {
         count: number;
         purchases?: readonly Record<string, unknown>[];
       },
-      { held: number; remainingNetWeight?: number },
+      CountedStock,
       Record<string, unknown>,
     ]
   >([
@@ -1120,6 +1121,17 @@ describe('what packages hold, as a write moves the stack', () => {
       },
       { held: 1.5 },
       { heldQuantity: amount(1.5), stockBreakdown: { fullPackages: 1 } },
+    ],
+    [
+      'three bags counted where two were, the open one a fifth full',
+      { count: 2, ...BAG, remaining: weight(10, 'lb') },
+      { packages: { full: 2, part: 0.2 }, found: { expiresOn: null } },
+      {
+        quantity: { value: 3 },
+        heldQuantity: amount(2.2),
+        stockBreakdown: { fullPackages: 2 },
+        remaining: { value: 11, unitId: 'lb' },
+      },
     ],
   ])(
     'holds what a recount says is left in them: %s',

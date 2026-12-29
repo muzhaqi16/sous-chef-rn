@@ -186,15 +186,26 @@
     "emptyMessage": "Asnjë qilar i disponueshëm",
     "viewAnalytics": "Analitika"
   },
+  "stockCount": {
+    "title": "Korrigjo sasinë",
+    "howMany": "Sa {{unit}}",
+    "howMuch": "Sa ka, në {{unit}}",
+    "openOne": "Paketimi i hapur",
+    "openOneHolds": "Ka mbetur në paketimin e hapur, në {{unit}}",
+    "more": "{{amount}} më shumë nga sa kishim",
+    "alreadyHere": "Ishte këtu",
+    "joinsRest": "I shtohet pjesës tjetër, me të njëjtën datë",
+    "ownDate": "Me datën e vet",
+    "noDateYet": "Pa datë derisa të vendosësh një",
+    "expires": "Skadon",
+    "noDate": "Pa datë",
+    "justBought": "Sapo u ble",
+    "addsPurchase": "Shton një blerje",
+    "addNote": "Shto një shënim",
+    "note": "Shënim",
+    "failed": "Sasia nuk u ruajt. Provo sërish."
+  },
   "adjustQuantity": {
-    "description": "Korrigjo sasinë në stok dhe shëno arsyen.",
-    "reasonRequired": "Shkruaj një arsye për rregullimin",
-    "title": "Rregullo sasinë",
-    "adjust": "Rregullo",
-    "currentLabel": "Aktualisht: ",
-    "newQuantity": "Sasia e re",
-    "reasonPlaceholder": "Pse po rregullohet sasia?",
-    "remainingWeightPlaceholder": "Lëre bosh për rregullim automatik",
     "countedAs": "Numërimi: {{amount}}",
     "systemReason": {
       "stackMerged": "Rregullim pas bashkimit të artikujve",
@@ -314,12 +325,10 @@
     "stockCheckStillHave": "E kam ende",
     "stockCheckStillGood": "Ende në gjendje të mirë",
     "stockCheckGone": "Nuk e kam më",
-    "stockCheckOnlySomeLeft": "Ka mbetur vetëm pak?",
-    "stockCheckAllThere": "Asgjë s'ka mbaruar",
+    "stockCheckDifferentAmount": "Sasi tjetër?",
+    "stockCheckAmountRight": "Sasia është e saktë",
     "stockCheckThrewItOut": "E hodhe?",
     "stockCheckUsedUp": "Mbaroi",
-    "stockCheckLeft": "Ka mbetur, në {{unit}}",
-    "stockCheckInside": "Sa përmbajnë, në {{unit}}",
     "stockCheckStale": "Ka ndryshuar që kur e pe. Kontrolloje sërish.",
     "stockCheckFailed": "Kontrolli nuk u ruajt. Provo sërish.",
     "stockCheckNoneAnswered": "Zgjidh një përgjigje për të paktën një artikull.",
@@ -339,8 +348,7 @@
     "about": "Ka mbetur rreth {{fraction}}",
     "withAmount": "{{level}}, {{amount}}",
     "othersUnopened_one": "Edhe {{count}} e pahapur",
-    "othersUnopened_other": "Edhe {{count}} të pahapura",
-    "typeAmount": "Shkruaj sasinë"
+    "othersUnopened_other": "Edhe {{count}} të pahapura"
   },
   "deduction": {
     "invalidWaste": "Shkruaj një sasi të vlefshme mbeturinash",
@@ -427,7 +435,6 @@
     "storageNotes": "Shënime ruajtjeje",
     "editTitle": "Ndrysho artikullin e qilarit",
     "quantityStock": "Sasia dhe stoku",
-    "quantityCurrent": "Sasia aktuale",
     "placeholderBrand": "p.sh., Kellogg’s"
   },
   "unitType": {

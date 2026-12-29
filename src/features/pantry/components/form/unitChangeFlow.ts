@@ -39,8 +39,8 @@ export interface UnitChangeDeps {
 
 export interface UnitChangeTarget {
   unitId: string;
-  /** The form's Current Quantity: set as what the stack holds in the new unit. */
-  amount: number;
+  /** What the person says there is in the new unit; none converts the stock. */
+  amount?: number;
   /** The form's net weight: one package, for a measure becoming a count. */
   packageSize?: PackageSize;
   /** The stack as it reads now ("1 doz"); else its quantity in its own unit. */
@@ -210,14 +210,22 @@ async function decide(
   const { preview } = convert;
   const { fromUnit, toUnit } = preview;
   // What the stack reads as once set to the form's amount: "1 doz", not 12 pc.
-  const amount = set
-    ? shownAfter(set.preview)
-    : amountText(target.amount, toUnit);
+  const amount = set ? shownAfter(set.preview) : '';
   const withNotice = (message: string) =>
     notice ? `${notice}\n\n${message}` : message;
   const setChoice = set && {
     label: t('unitChange.setTo', { amount }),
     value: set,
+  };
+  const askHowMuch = () => {
+    deps.reportFieldError(
+      'quantityInput',
+      t('unitChange.noRoute', {
+        from: unitLabel(fromUnit),
+        to: unitLabel(toUnit),
+      }),
+    );
+    return null;
   };
   const setOrConvert = t('unitChange.setOrConvert', {
     amount,
@@ -229,6 +237,8 @@ async function decide(
       deps.reportFieldError('unit', refusalText(preview));
       return null;
     case 'packageSize': {
+      // Nothing said yet: the amount is asked for on the page the unit is on.
+      if (target.amount === undefined) return askHowMuch();
       const packageSizeNeeded = t('unitChange.packageSizeNeeded', {
         unit: unitLabel(toUnit),
       });
@@ -260,16 +270,7 @@ async function decide(
       return null;
     }
     case 'recount':
-      if (!setChoice) {
-        deps.reportFieldError(
-          'quantityInput',
-          t('unitChange.noRoute', {
-            from: unitLabel(fromUnit),
-            to: unitLabel(toUnit),
-          }),
-        );
-        return null;
-      }
+      if (!setChoice) return askHowMuch();
       return ask(
         withNotice(summaryMessage(setChoice.value.preview, target.shownBefore)),
         [{ label: t('unitChange.title'), value: setChoice.value }],
@@ -368,8 +369,8 @@ async function previewed(
 const MAX_PREVIEWS = 3;
 
 /**
- * Previews moving the stack onto `target.unitId` both ways — converted, and set
- * to the form's amount — asks the user in the app's alert, and makes the
+ * Previews moving the stack onto `target.unitId` converted, and set to the
+ * form's amount where it states one, asks the user in the app's alert, and makes the
  * change. Anything the user has to supply is reported on the form field that
  * takes it. Resolves true once changed.
  */
@@ -377,11 +378,14 @@ export async function runUnitChange(
   deps: UnitChangeDeps,
   target: UnitChangeTarget,
 ): Promise<boolean> {
-  const setRequest: UnitChangeRequest = {
-    unitId: target.unitId,
-    resolution: 'RECOUNT',
-    quantity: target.amount,
-  };
+  const setRequest: UnitChangeRequest | null =
+    target.amount === undefined
+      ? null
+      : {
+          unitId: target.unitId,
+          resolution: 'RECOUNT',
+          quantity: target.amount,
+        };
 
   const attempt = async (
     notice: string | null,
@@ -389,7 +393,7 @@ export async function runUnitChange(
   ): Promise<boolean> => {
     const [first, setPreview] = await Promise.all([
       previewed(deps, { unitId: target.unitId }),
-      previewed(deps, setRequest),
+      setRequest && previewed(deps, setRequest),
     ]);
     let convert = first;
     // One package's size is the form's net weight, sent only when asked for.
@@ -416,6 +420,7 @@ export async function runUnitChange(
     }
     // An empty stack takes no amount: the server ignores it.
     const set =
+      setPreview &&
       typeof setPreview !== 'string' &&
       unitChangeMode(setPreview.preview) === 'summary' &&
       !setPreview.preview.willIgnoreQuantity

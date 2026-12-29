@@ -43,13 +43,20 @@ import {
 import { pantryTestIDs } from '../../../src/features/pantry/testIDs';
 import { recipesTestIDs } from '../../../src/features/recipes/testIDs';
 import { mealPlanTestIDs } from '../../../src/features/mealPlan/testIDs';
-import { kitTestIDs } from '../../../src/components/testIDs';
 
 const WAIT = 15000;
 const COLD_START = 45000;
 const STOCK_CHECK = 'RecordPantryStockCheck';
 const USE = 'CreatePantryItemUsage';
 const COOK = 'MarkRecipeAsCooked';
+
+/** The amount a checked row's count states. */
+const countOf = (id: string) =>
+  element(
+    by
+      .id(pantryTestIDs.countAmount)
+      .withAncestor(by.id(pantryTestIDs.stockCheckRow(id))),
+  );
 
 describe('Pantry tracking when delivery goes wrong', () => {
   let proxy: ApiProxy;
@@ -133,7 +140,7 @@ describe('Pantry tracking when delivery goes wrong', () => {
     await element(
       by.id(pantryTestIDs.stockCheckAnswer(checked.id, 'SOME_LEFT')),
     ).tap();
-    const left = element(by.id(pantryTestIDs.stockCheckLeft(checked.id)));
+    const left = countOf(checked.id);
     await waitFor(left).toBeVisible().withTimeout(WAIT);
     await left.replaceText('6');
     await returnFromField(left, element(by.id(pantryTestIDs.stockCheckSave)));
@@ -302,7 +309,7 @@ describe('Pantry tracking when delivery goes wrong', () => {
     await element(
       by.id(pantryTestIDs.stockCheckAnswer(staleEggs.id, 'SOME_LEFT')),
     ).tap();
-    const eggsLeft = element(by.id(pantryTestIDs.stockCheckLeft(staleEggs.id)));
+    const eggsLeft = countOf(staleEggs.id);
     await waitFor(eggsLeft).toBeVisible().withTimeout(WAIT);
     await eggsLeft.replaceText('6');
     await returnFromField(
@@ -316,12 +323,12 @@ describe('Pantry tracking when delivery goes wrong', () => {
     // Only the eggs ask again.
     await waitFor(
       element(
-        by.id(
-          kitTestIDs.inputError(pantryTestIDs.stockCheckLeft(staleEggs.id)),
-        ),
+        by
+          .text(t('pantryScreen.stockCheckStale'))
+          .withAncestor(by.id(pantryTestIDs.stockCheckRow(staleEggs.id))),
       ),
     )
-      .toHaveText(t('pantryScreen.stockCheckStale'))
+      .toBeVisible()
       .withTimeout(WAIT);
     const milk = await confidenceOnServer(staleMilk.id);
     jestExpect(milk.quantity).toBe(2);

@@ -5,6 +5,7 @@ import {
   narrowedTo,
   packageHeld,
   packagesIn,
+  recountEach,
   recountTo,
   stackOf,
   type StockPackage,
@@ -281,6 +282,60 @@ describe('recounting packages', () => {
     expect(recountTo(halves, 2, { refills: true })).toEqual({
       left: [],
       found: 1,
+    });
+  });
+
+  const JARS = [
+    pack('open', { held: 1.5, isOpened: true, expiresOn: JAN_20 }),
+    pack('sealed', { held: 2, expiresOn: JAN_5 }),
+  ];
+
+  it.each([
+    [
+      'one gone, the open one of those bought with it',
+      { full: 3, part: 0 },
+      [{ id: 'open', held: 1 }],
+      0,
+    ],
+    [
+      'the open one emptier',
+      { full: 3, part: 0.25 },
+      [{ id: 'open', held: 1.25 }],
+      0,
+    ],
+    [
+      'one gone and the next one opened',
+      { full: 2, part: 0.25 },
+      [{ id: 'open', held: 0.25 }],
+      0,
+    ],
+    [
+      'every opened one gone, and one of the sealed opened',
+      { full: 1, part: 0.5 },
+      [
+        { id: 'open', held: 0 },
+        { id: 'sealed', held: 1.5 },
+      ],
+      0,
+    ],
+    ['one more, the open one as it was', { full: 4, part: 0.5 }, [], 1],
+    [
+      'none left',
+      { full: 0, part: 0 },
+      [
+        { id: 'open', held: 0 },
+        { id: 'sealed', held: 0 },
+      ],
+      0,
+    ],
+  ])('counts package by package: %s', (_count, counted, left, found) => {
+    expect(recountEach(JARS, counted)).toEqual({ left, found });
+  });
+
+  it('finds the open one among those beyond the record, where none was open', () => {
+    expect(recountEach([pack('jar')], { full: 2, part: 0.5 })).toEqual({
+      left: [],
+      found: 1.5,
     });
   });
 

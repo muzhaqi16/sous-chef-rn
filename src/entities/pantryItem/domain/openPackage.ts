@@ -92,22 +92,8 @@ export function contentsAtLevel(
 }
 
 /** The part of the package left at `level`, as recorded at the level it reads as. */
-const leftAtLevel = (open: OpenPackage, level: number): number =>
+export const leftAtLevel = (open: OpenPackage, level: number): number =>
   level === open.level ? open.left : PACKAGE_LEVELS[level] ?? 0;
-
-/** A stack found with its package at `level`, as a count of it states it. */
-export function stackAtLevel(
-  open: OpenPackage,
-  level: number,
-): { packages: number; contents: number | null } {
-  const contents = contentsAtLevel(open, level);
-  return contents === null || !open.size
-    ? { packages: open.others + leftAtLevel(open, level), contents: null }
-    : {
-        packages: open.others + (level === EMPTY_LEVEL ? 0 : 1),
-        contents: snapStock(open.others * open.size.value + contents),
-      };
-}
 
 /** An amount taken from a stack, in packages or in its size's unit. */
 export type TakenIn = 'packages' | 'contents';
