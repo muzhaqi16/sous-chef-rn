@@ -1,3 +1,4 @@
+import { Keyboard } from 'react-native';
 import {
   act,
   fireEvent,
@@ -1087,23 +1088,34 @@ describe('an empty list', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('is not one a search matched nothing on, which says so and adds what was searched for', async () => {
-    await openListTab({ lines: [BOUGHT_OATS] });
-    const user = userEvent.setup();
+  it.each([
+    ['only bought lines', [BOUGHT_OATS]],
+    ['nothing', []],
+  ])(
+    'is not one holding %s that a search matched nothing on, which keeps the typing, says so and adds what was searched for',
+    async (_holding, lines) => {
+      await openListTab({ lines });
+      const user = userEvent.setup();
+      const closeKeyboard = jest.spyOn(Keyboard, 'dismiss');
 
-    await user.type(screen.getByTestId(shoppingListTestIDs.searchInput), 'Zuc');
+      await user.type(
+        screen.getByTestId(shoppingListTestIDs.searchInput),
+        'Zuc',
+      );
 
-    expect(listCalledEmpty()).not.toBeOnTheScreen();
-    expect(
-      screen.getByText(t('empty.noResultsFor', { query: 'Zuc' })),
-    ).toBeTruthy();
-    expect(
-      screen.queryByText(t('shoppingListScreens.finishedTitle')),
-    ).not.toBeOnTheScreen();
-    await user.press(screen.getByText(t('labels.addItem')));
-    await addSheetOpened();
-    expect(screen.queryAllByRole('menuitem')).toEqual([]);
-  });
+      expect(closeKeyboard).not.toHaveBeenCalled();
+      expect(listCalledEmpty()).not.toBeOnTheScreen();
+      expect(
+        screen.getByText(t('empty.noResultsFor', { query: 'Zuc' })),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText(t('shoppingListScreens.finishedTitle')),
+      ).not.toBeOnTheScreen();
+      await user.press(screen.getByText(t('labels.addItem')));
+      await addSheetOpened();
+      expect(screen.queryAllByRole('menuitem')).toEqual([]);
+    },
+  );
 
   it('is not one whose lines are still coming', async () => {
     await openListTab({ lines: [MILK], held: ['list-2'] });
