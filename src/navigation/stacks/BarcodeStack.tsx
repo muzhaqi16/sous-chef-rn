@@ -5,12 +5,9 @@ import { barcodeScreens } from '#features/barcode/screens/registration';
 import { topInsetScreenLayout } from '#navigation/layouts/TopInsetLayout';
 
 export const BarcodeStack = createNativeStackNavigator({
-  screenOptions: ({ route, theme }) => ({
-    ...stackScreenOptions(theme),
-    // One product's card is a sheet over the scan. The camera and the
-    // confirmation are its steps, pushed over each other either way.
-    presentation: route.name === 'SearchResults' ? 'modal' : 'card',
-  }),
+  // Every step is pushed: on iOS a screen presented over another covers the
+  // app's own sheets, which would open behind it.
+  screenOptions: ({ theme }) => stackScreenOptions(theme),
   // The default `inactiveBehavior: 'pause'` releases the scanner's camera once
   // SearchResults is pushed; the screens also handle blur/refocus through
   // `useFocusEffect` → `camera.unmountOnBlur`.
