@@ -53,6 +53,10 @@ fragment PantryItemBatchReaders on PantryItemBatch {
     id
     name
   }
+  totalCost {
+    amount
+    currencyCode
+  }
   totalPrice {
     amount
     currencyCode

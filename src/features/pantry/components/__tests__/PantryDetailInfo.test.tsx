@@ -172,7 +172,7 @@ describe('PantryDetailInfo', () => {
           pricing: {
             isAveraged: true,
             isRateDiluted: false,
-            lastPurchase: { date: '2026-08-31T00:00:00Z', totalCost: usd(3) },
+            lastPurchase: { date: '2026-08-31T00:00:00Z', totalPrice: usd(3) },
           },
         },
       );
@@ -299,7 +299,7 @@ describe('PantryDetailInfo', () => {
           pricing: {
             isAveraged: true,
             isRateDiluted: false,
-            lastPurchase: { date: '2026-08-31T00:00:00Z', totalCost: usd(3) },
+            lastPurchase: { date: '2026-08-31T00:00:00Z', totalPrice: usd(3) },
           },
         },
       );
@@ -320,7 +320,7 @@ describe('PantryDetailInfo', () => {
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: { amount: 12, currencyCode: 'EUR' },
+              totalPrice: { amount: 12, currencyCode: 'EUR' },
             },
           },
         },
@@ -338,7 +338,7 @@ describe('PantryDetailInfo', () => {
           pricing: {
             isAveraged: true,
             isRateDiluted: false,
-            lastPurchase: { date: '2026-08-31T00:00:00Z', totalCost: null },
+            lastPurchase: { date: '2026-08-31T00:00:00Z', totalPrice: null },
           },
         },
       );

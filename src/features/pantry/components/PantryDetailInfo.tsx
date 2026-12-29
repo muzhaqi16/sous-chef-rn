@@ -108,7 +108,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const fromBatch = pricing?.lastPurchase ?? null;
   const purchasedAt = fromBatch?.date ?? item.purchase?.purchasedAt;
   const purchaseTotal = fromBatch
-    ? fromBatch.totalCost
+    ? fromBatch.totalPrice
     : item.purchase?.totalPrice;
   // Each amount is in its own currency; one the server cannot denominate (the
   // batches disagree) is null, and its row is omitted.

@@ -354,7 +354,11 @@ describe('from one batch', () => {
     await server.receives(CreatePantryItemUsageDocument);
 
     expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
-      wasted({ usageAmount: inPounds(1), targetBatchId: 'b1' }),
+      wasted({
+        usageAmount: inPounds(1),
+        targetBatchId: 'b1',
+        sealedBatchId: expect.any(String),
+      }),
     ]);
   });
 });

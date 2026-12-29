@@ -27,6 +27,7 @@ const pack = (
   id,
   held: 1,
   isOpened: false,
+  openedAt: null,
   expiresOn: null,
   expiryKind: fields.expiresOn ? 'LABEL' : null,
   createdAt: '2026-12-01T12:00:00.000Z',

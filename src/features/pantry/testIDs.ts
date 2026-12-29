@@ -37,6 +37,8 @@ export const pantryTestIDs = {
   actionConfirm: 'pantry-action-confirm',
   consumeQuantity: 'pantry-consume-quantity',
   wasteAmount: 'pantry-waste-amount',
+  openedCount: 'pantry-opened-count',
+  openedCountSave: 'pantry-opened-count-save',
   consumeUseAll: 'pantry-consume-use-all',
   consumeDetails: 'pantry-consume-details',
   /** Asks what one package holds, where a use rests on an estimate of it. */

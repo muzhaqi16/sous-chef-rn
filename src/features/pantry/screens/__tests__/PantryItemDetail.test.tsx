@@ -1,5 +1,10 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
@@ -32,6 +37,7 @@ import {
   DeletePantryItemDocument,
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { AdjustmentKind, UsagePurpose } from '#graphql/generated/schemaTypes';
@@ -916,6 +922,38 @@ describe('a stack in one part', () => {
       expect([action, headerAction(action) !== null]).toEqual([action, true]);
     }
     expect(shown('What you have')).toBe(false);
+  });
+
+  it('asks how many of its pieces were opened, and leaves the others sealed', async () => {
+    const server = await openDetail({
+      stack: { ...MILK, quantity: 6, unit: { symbol: 'pc' } },
+      batches: [{ ...ONE, quantity: 6 }],
+    });
+    const opened = () => screen.getByTestId(pantryTestIDs.openedCount);
+    const save = () =>
+      userEvent
+        .setup()
+        .press(screen.getByTestId(pantryTestIDs.openedCountSave));
+
+    pressHeaderAction(pantryTestIDs.itemOpenedTodayButton);
+    expect(opened()).toHaveDisplayValue('6');
+    fireEvent.changeText(opened(), '7');
+    await save();
+    expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([]);
+
+    fireEvent.changeText(opened(), '2');
+    await save();
+    await server.receives(OpenPantryItemBatchDocument);
+
+    expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          batchId: 'b1',
+          quantity: { value: 2, unit: { id: unitIdOf('pc') } },
+        }),
+      },
+    ]);
+    expect(shown('What you have')).toBe(true);
   });
 
   it('leaves both to each part once there are two', async () => {

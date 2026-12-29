@@ -301,8 +301,19 @@ then writes the stack from what they hold, so the two cannot disagree. The rules
 are pure (`domain/packages.ts`). A use takes an opened package first, then the
 soonest to expire, then the oldest, and a recount moves whole packages, both as
 the API's do: lower, it takes the difference as a use does; higher, whole
-packages join as an undated one and the part fills those already started. A stack with no package row holds its stock on its own row, which becomes its
-first package at the next change.
+packages take the date of the stock they join and the part fills those already
+started. A stack with no package row holds its stock on its own row, which
+becomes its first package at the next change.
+
+**Opening splits a row.** The row a package is opened in keeps its id and only
+what was opened, dated by its opened life; what stays sealed becomes a row of the
+same purchase under `sealedBatchId`, which the write mints so the server uses the
+same id. `leftSealedBy` says how much that is: a use opens the package it leaves
+part-used, a person opens one container, and food counted in pieces asks how many
+(`OpenedCountSheet`), as one piece may be a pack or a slice of one. Each row is
+worth what is left of it (`totalCost`); both keep the price of the whole purchase
+(`totalPrice`), so it is never added up. More found beside an opened package
+takes the date that package had while sealed (`dateWhileSealed`).
 
 **A list holds a food once.** An add, or a line a new list carries, lands on the
 list's line of the same food (`landLines`, `sameFood`), by the API's rule
@@ -479,9 +490,8 @@ and the pantry `localWrites.test.ts`. The API contracts behind this work are tra
 
 **From one batch.** The use and waste sheets take the batch they were opened on: what it holds is their
 cap and their "all", and a use from it shows no hint of the order packages are drawn in. A use (`targetBatchId`) moves that
-batch with its stack, as the server draws it: depleted once empty, opened where it leaves a package
-part-used or the food is held by weight or volume (`isLeftOpen`), and sealed where only whole packages
-went; all it holds is sent as `amount: { all: true }`. A whole batch thrown out is `WastePantryItemBatch` (`wasteBatch`), which marks it
+batch with its stack, as the server draws it: depleted once empty, split where it opens a package (the
+food held by weight or volume opens whole), and still sealed where only whole packages went; all it holds is sent as `usageAmount: { isWholeStack: true }`. A whole batch thrown out is `WastePantryItemBatch` (`wasteBatch`), which marks it
 wasted and takes what it held off its stack; part of one is a waste use from it. Which batches moved,
 their dates once opened and their versions are the server's, so every write that moves a stack's stock
 answers with all its batches (`restatedStack_batches`), a restock, an add, a count, a move and a cook

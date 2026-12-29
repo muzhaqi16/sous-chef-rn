@@ -15,6 +15,9 @@ type Stack = Parameters<typeof stockRecordOf>[0];
 
 const JAN_5 = '2030-01-05';
 const JAN_20 = '2030-01-20';
+/** When a package dated January 20 arrived, and when it was opened. */
+const DEC_31 = '2029-12-31T12:00:00.000Z';
+const JAN_4 = '2030-01-04T12:00:00.000Z';
 
 /** Unopened jars that say no size, unless said. */
 const holding = (heldQuantity: number, over: Partial<Stack> = {}): Stack => ({
@@ -32,6 +35,10 @@ const holding = (heldQuantity: number, over: Partial<Stack> = {}): Stack => ({
   remainingNetWeight: null,
   expiresOn: null,
   expiryKind: null,
+  shelfLifeDays: null,
+  storageState: 'NONE',
+  storageLocationType: null,
+  itemStorageState: 'NONE',
   unit: { type: 'COUNT', isContainer: true },
   ...over,
 });
@@ -79,6 +86,7 @@ const bought = (over: Partial<PantryItemBatch>): PantryItemBatch => ({
   portionsPerTrackingUnit: null,
   store: null,
   unitPrice: null,
+  totalPrice: null,
   totalCost: null,
   purchasedOn: null,
   createdAt: '2026-12-01T12:00:00.000Z',
@@ -323,11 +331,17 @@ describe('the stock a find joins', () => {
       JAN_20,
     ],
     ['the open one, with no other', [opened], JAN_5],
+    [
+      'one opened by hand, under the date it had sealed',
+      [{ ...opened, openedAt: JAN_4, createdAt: DEC_31 }],
+      JAN_20,
+    ],
     ['none, where all are used up', [], null],
   ])('is %s', (_joined, batches, expiresOn) => {
     const stack = holding(batches.length, {
       activeBatchCount: batches.length,
       expiresOn: JAN_5,
+      shelfLifeDays: 20,
     });
 
     expect(stockRecordOf(stack, batches).joins?.expiresOn ?? null).toBe(

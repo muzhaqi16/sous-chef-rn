@@ -643,6 +643,11 @@
       { "name": "status", "kind": "text" },
       { "name": "store", "kind": "json", "nested": ["id", "name"] },
       {
+        "name": "totalCost",
+        "kind": "json",
+        "nested": ["amount", "currencyCode"]
+      },
+      {
         "name": "totalPrice",
         "kind": "json",
         "nested": ["amount", "currencyCode"]

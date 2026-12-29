@@ -27,32 +27,77 @@ export const byDrawOrder = (a: Drawn, b: Drawn): number =>
 export const isPartUsed = (held: number): boolean =>
   !Number.isInteger(snapStock(held));
 
-/**
- * Whether a use that leaves `held` of a purchase leaves a package open: a
- * part-used one, or any at all in a unit that measures (grams), which never
- * says where one package ends.
- */
-export const isLeftOpen = (held: number, isCounted: boolean): boolean =>
-  held > 0 && (!isCounted || isPartUsed(held));
+/** What says how a stack's packages open: its unit counts them, and holds food in one. */
+export interface Packaging {
+  readonly isCounted: boolean;
+  /** A can or a bag, where a piece may be a pack or a slice of one. */
+  readonly isContainer: boolean;
+}
 
-/** What the part-used package among `held` still holds; 0 where all are whole. */
-const partOf = (held: number): number => snapStock(snapStock(held) % 1);
+export const packagingOf = (
+  unit:
+    | { readonly type: UnitType; readonly isContainer: boolean }
+    | null
+    | undefined,
+): Packaging => ({
+  isCounted: unit?.type === 'COUNT',
+  isContainer: unit?.isContainer ?? false,
+});
+
+/** Who opens a package: a use that leaves one part-used, or a person saying so. */
+export type Opening =
+  | { readonly by: 'use' }
+  /** `opened` is how much, where the person says. */
+  | { readonly by: 'hand'; readonly opened: number | null };
 
 /**
- * Whether taking a purchase from `was` to `held` finishes its open package: all
- * that is left is whole, or a use went on into the next one (`startsNext`).
+ * How many of the `held` packages an opening leaves sealed; null when it opens
+ * none. Food in a measuring unit opens whole, as nothing says where a package
+ * ends; a person who says no amount opened one container, the part-used first.
  */
-export const finishesPackage = (
-  was: number,
+export function leftSealedBy(
+  opening: Opening,
   held: number,
-  { startsNext }: { startsNext: boolean },
-): boolean => {
-  const before = partOf(was);
-  const after = partOf(held);
-  return (
-    held > 0 && before > 0 && (after === 0 || (startsNext && after > before))
-  );
-};
+  { isCounted, isContainer }: Packaging,
+): number | null {
+  if (opening.by === 'use') {
+    if (!isCounted) return 0;
+    return isPartUsed(held) ? Math.floor(held) : null;
+  }
+  if (opening.opened !== null) {
+    return Math.max(0, snapStock(held - opening.opened));
+  }
+  return isContainer ? Math.max(0, packagesStarted(held) - 1) : 0;
+}
+
+/**
+ * Whether a purchase's count and weight name as many packages. Where they
+ * don't, nobody can say which are sealed, so it opens whole.
+ */
+export const isCountedAsWeighed = ({
+  quantity,
+  held,
+  remainingNetWeight,
+}: {
+  quantity: number;
+  held: number;
+  remainingNetWeight: number | null;
+}): boolean =>
+  remainingNetWeight === null || packagesStarted(held) === snapStock(quantity);
+
+/** Whether a count finds the one part-used package a use opened to be full. */
+export const isFoundFull = (was: number, held: number): boolean =>
+  isPartUsed(was) && snapStock(was) < 1 && snapStock(held) === 1;
+
+/**
+ * Whether a purchase holds only what was opened of it, so no sealed package has
+ * a place in it. Pieces a person opened are one pack, and take more of it.
+ */
+export const holdsOpenedAlone = (
+  { openedAt, held }: { openedAt: string | null; held: number },
+  { isCounted, isContainer }: Packaging,
+): boolean =>
+  openedAt !== null && isCounted && (isContainer || isPartUsed(held));
 
 type Listed = Drawn & Pick<PantryItemBatch, 'status' | 'batchNumber'>;
 
@@ -90,6 +135,8 @@ export const takesASize = (
 export interface StockPackage extends Drawn {
   /** What it holds, in the stack's own unit: half a jar is 0.5. */
   readonly held: number;
+  /** When it was opened; null while sealed, or part used with no day known. */
+  readonly openedAt: string | null;
   readonly expiryKind: ExpiryKind | null;
   /** What one of it weighs, in the stack's package unit; null unweighed. */
   readonly size: number | null;
@@ -166,10 +213,34 @@ export function narrowedTo<Stack extends StackHolding>(
   };
 }
 
+/**
+ * How many pieces of a purchase may have been opened, where only the person
+ * knows: several of them, with nothing around each. Null where none is asked.
+ */
+export function piecesToOpen(
+  stack: StackHolding & Pick<PantryItem, 'unit'>,
+  batch: Parameters<typeof narrowedTo>[1],
+): number | null {
+  const { isCounted, isContainer } = packagingOf(stack.unit);
+  const { heldQuantity: held } = narrowedTo(stack, batch);
+  const started = packagesStarted(held);
+  const isAsked =
+    isCounted &&
+    !isContainer &&
+    started > 1 &&
+    isCountedAsWeighed({ ...batch, held });
+  return isAsked ? started : null;
+}
+
+/** What is open of `held` once `pieces` of it are, the part-used one among them. */
+export const openedAmount = (held: number, pieces: number): number =>
+  snapStock(held - packagesStarted(held) + pieces);
+
 type HeldPurchase = Drawn &
   Pick<
     PantryItemBatch,
     | 'status'
+    | 'openedAt'
     | 'expiryKind'
     | 'quantity'
     | 'netWeight'
@@ -194,6 +265,7 @@ export function purchasesOf(
       ? {
           id: batch.id,
           isOpened: batch.isOpened,
+          openedAt: batch.openedAt,
           expiresOn: batch.expiresOn,
           expiryKind: batch.expiryKind,
           createdAt: batch.createdAt,

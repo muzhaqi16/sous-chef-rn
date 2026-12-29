@@ -1,15 +1,15 @@
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import { lineTotal } from '#entities/shoppingList/domain/purchasePrice';
 
-type Priced = Pick<PantryItemBatch, 'unitPrice' | 'totalCost'>;
+type Priced = Pick<PantryItemBatch, 'unitPrice' | 'totalPrice'>;
 type Bought = Priced & Pick<PantryItemBatch, 'purchasedOn' | 'createdAt'>;
 
 /**
  * A batch recorded at 0.00 is priced at zero, not unpriced; one whose amount
  * nobody stated has its total and no price per unit.
  */
-export const isPriced = ({ unitPrice, totalCost }: Priced): boolean =>
-  unitPrice !== null || totalCost !== null;
+export const isPriced = ({ unitPrice, totalPrice }: Priced): boolean =>
+  unitPrice !== null || totalPrice !== null;
 
 /**
  * The newest priced purchase, by when it was bought, so an old receipt

@@ -246,7 +246,9 @@ export interface PantryItemBatch {
   readonly store: { readonly id: string; readonly name: string } | null;
   /** What was paid for `per` of the unit it was bought in. */
   readonly unitPrice: { readonly money: Money; readonly per: Amount } | null;
-  /** What it cost; what its stack's is worth where a count found it. */
+  /** What was paid for all its purchase brought; batches an opening split share it. */
+  readonly totalPrice: Money | null;
+  /** What is left of it is worth. */
   readonly totalCost: Money | null;
   /** The day of its purchase (a receipt's printed one); null when none is recorded. */
   readonly purchasedOn: string | null;

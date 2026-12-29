@@ -96,6 +96,8 @@ export interface PantryItemBatchSeed {
   remainingNetWeight?: number | null;
   storeName?: string | null;
   costPerUnit?: Money | null;
+  /** What was paid for its purchase, and what is left of it is worth: alike unless both are said. */
+  totalPrice?: Money | null;
   totalCost?: Money | null;
   purchasedOn?: string | null;
   createdAt?: string;
@@ -626,6 +628,7 @@ const batchRow = (
     remainingNetWeight,
     costPerUnit,
     totalCost,
+    totalPrice,
     ...batch
   }: PantryItemBatchSeed,
   netWeightUnit: UnitSeed | undefined,
@@ -654,7 +657,8 @@ const batchRow = (
   }),
   isExpiryManual: isExpiryManual,
   unitPrice: unitPriceRow(costPerUnit, trackingUnit.symbol),
-  totalPrice: statedMoney(totalCost),
+  totalPrice: statedMoney(totalPrice ?? totalCost),
+  totalCost: statedMoney(totalCost ?? totalPrice),
   packageSize: packageSizeRow(packageSize, netWeight, netWeightUnit),
   remaining: remainingRow(
     remaining,

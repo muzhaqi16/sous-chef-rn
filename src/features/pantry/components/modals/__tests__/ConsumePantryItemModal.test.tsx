@@ -632,6 +632,7 @@ describe('an amount it cannot use', () => {
         used({
           usageAmount: { isWholeStack: true },
           targetBatchId: 'b1',
+          sealedBatchId: expect.any(String),
         }),
       ]);
       expect(screen.queryByText(t('jobs.use'))).toBeNull();

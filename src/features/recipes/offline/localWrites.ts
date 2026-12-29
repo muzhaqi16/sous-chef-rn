@@ -977,7 +977,7 @@ const cookRows: RowMutator<CookRecipeInputs> = {
       drawStock(
         edit,
         pantryItemId,
-        { delta, stated, opens: false },
+        { delta, stated, opens: null },
         { now, ownsRows },
       );
     }

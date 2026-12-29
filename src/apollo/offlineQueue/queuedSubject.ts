@@ -346,6 +346,12 @@ export type SubjectIdKey =
   | 'clientId'
   | 'newRecipeId';
 
+/**
+ * `*Id` inputs that name a second row the write makes: the batch an opening
+ * sets apart. A write naming it later is held behind this one by their stack.
+ */
+export type SetApartIdKey = 'sealedBatchId';
+
 /** `*Id` inputs naming rows no queued write creates, so nothing waits on them. */
 export type NeverQueuedReference =
   // Catalog rows are created online only.

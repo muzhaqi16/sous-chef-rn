@@ -17,7 +17,7 @@ const each = (amount: number) => ({
 const batch = (overrides: Partial<PantryItemBatch> & { id: string }) => ({
   status: 'ACTIVE' as const,
   unitPrice: null,
-  totalCost: null,
+  totalPrice: null,
   createdAt: '2026-08-01',
   purchasedOn: overrides.createdAt ?? '2026-08-01',
   ...overrides,
@@ -34,11 +34,16 @@ describe('summarizeBatchPricing', () => {
     expect(summary.isRateDiluted).toBe(false);
   });
 
-  it('does not call a single priced batch an average', () => {
+  it.each([
+    ['a single priced batch', ['b1']],
+    ['one purchase, its opened package set apart', ['opened', 'sealed']],
+  ])('does not call %s an average', (_, ids) => {
     expect(
-      summarizeBatchPricing([
-        batch({ id: 'b1', quantity: 5, unitPrice: each(0.59) }),
-      ]).isAveraged,
+      summarizeBatchPricing(
+        ids.map(id =>
+          batch({ id, unitPrice: each(0.59), totalPrice: money(2.95) }),
+        ),
+      ).isAveraged,
     ).toBe(false);
   });
 
@@ -91,20 +96,20 @@ describe('summarizeBatchPricing', () => {
       batch({
         id: 'b1',
         unitPrice: each(0.59),
-        totalCost: money(2.95),
+        totalPrice: money(2.95),
         createdAt: '2026-08-01',
       }),
       batch({
         id: 'b2',
         unitPrice: each(1),
-        totalCost: money(3),
+        totalPrice: money(3),
         createdAt: '2026-08-31',
       }),
       // A count found these: worth what the stack is, and nobody paid it.
       batch({
         id: 'found',
         unitPrice: each(0.75),
-        totalCost: money(1.5),
+        totalPrice: money(1.5),
         createdAt: '2026-09-02',
         purchasedOn: null,
       }),
@@ -112,7 +117,7 @@ describe('summarizeBatchPricing', () => {
 
     expect(summary.lastPurchase).toEqual({
       date: '2026-08-31',
-      totalCost: money(3),
+      totalPrice: money(3),
     });
   });
 
@@ -122,15 +127,15 @@ describe('summarizeBatchPricing', () => {
       batch({
         id: 'counted',
         unitPrice: each(0.59),
-        totalCost: money(2.95),
+        totalPrice: money(2.95),
         createdAt: '2026-08-01',
       }),
-      batch({ id: 'bag', totalCost: money(5.89), createdAt: '2026-08-31' }),
+      batch({ id: 'bag', totalPrice: money(5.89), createdAt: '2026-08-31' }),
     ]);
 
     expect(summary.lastPurchase).toEqual({
       date: '2026-08-31',
-      totalCost: money(5.89),
+      totalPrice: money(5.89),
     });
     expect(summary.isRateDiluted).toBe(false);
   });
@@ -174,18 +179,18 @@ describe('which acquisition is the newest', () => {
       batch({
         id: 'older',
         unitPrice: each(1),
-        totalCost: money(10),
+        totalPrice: money(10),
         createdAt: '2026-08-20',
       }),
       batch({
         id: 'newer',
         unitPrice: each(2),
-        totalCost: money(99),
+        totalPrice: money(99),
         createdAt: '2026-08-20T00:00:00.500Z',
       }),
     ]);
 
-    expect(summary.lastPurchase?.totalCost?.amount).toBe(99);
+    expect(summary.lastPurchase?.totalPrice?.amount).toBe(99);
   });
 
   it('does not move backwards when the newest batch is consumed', () => {
@@ -194,13 +199,13 @@ describe('which acquisition is the newest', () => {
     const older = batch({
       id: 'older',
       unitPrice: each(1),
-      totalCost: money(10),
+      totalPrice: money(10),
       createdAt: '2026-08-01',
     });
     const newest = batch({
       id: 'newest',
       unitPrice: each(2),
-      totalCost: money(40),
+      totalPrice: money(40),
       createdAt: '2026-08-28',
     });
 
@@ -211,8 +216,8 @@ describe('which acquisition is the newest', () => {
     ]);
 
     expect(after.lastPurchase?.date).toBe(before.lastPurchase?.date);
-    expect(after.lastPurchase?.totalCost).toEqual(
-      before.lastPurchase?.totalCost,
+    expect(after.lastPurchase?.totalPrice).toEqual(
+      before.lastPurchase?.totalPrice,
     );
   });
 
@@ -222,14 +227,14 @@ describe('which acquisition is the newest', () => {
       batch({
         id: 'receipt',
         unitPrice: each(1.85),
-        totalCost: money(1.85),
+        totalPrice: money(1.85),
         createdAt: '2026-10-19T09:00:00Z',
         purchasedOn: '2026-10-10T00:00:00Z',
       }),
       batch({
         id: 'shop',
         unitPrice: each(2),
-        totalCost: money(4),
+        totalPrice: money(4),
         createdAt: '2026-10-15T18:30:00Z',
         purchasedOn: '2026-10-15T18:30:00Z',
       }),
@@ -237,7 +242,7 @@ describe('which acquisition is the newest', () => {
 
     expect(summary.lastPurchase).toMatchObject({
       date: '2026-10-15T18:30:00Z',
-      totalCost: money(4),
+      totalPrice: money(4),
     });
   });
 
@@ -246,7 +251,7 @@ describe('which acquisition is the newest', () => {
       batch({
         id: 'b1',
         unitPrice: each(2.99),
-        totalCost: money(2.99),
+        totalPrice: money(2.99),
         createdAt: '2026-10-19T09:00:00Z',
         purchasedOn: '2026-10-17T00:00:00Z',
       }),

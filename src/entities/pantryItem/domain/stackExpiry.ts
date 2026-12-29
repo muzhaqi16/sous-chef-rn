@@ -1,6 +1,16 @@
-import { addDaysToKey } from '#domain/dateKey';
-import { expiryAlert, readExpiry, type ExpiryKind } from '#domain/expiry';
-import { isInFreezer, type PantryItem, type StackStorage } from './pantryItem';
+import { addDaysToKey, daysBetweenKeys, toDateKey } from '#domain/dateKey';
+import {
+  estimateKindOf,
+  expiryAlert,
+  readExpiry,
+  type ExpiryKind,
+} from '#domain/expiry';
+import {
+  isInFreezer,
+  type PantryItem,
+  type PantryItemBatch,
+  type StackStorage,
+} from './pantryItem';
 
 interface DatedStack {
   readonly quantity: number;
@@ -37,4 +47,29 @@ export function estimatedExpiryOf(
   return shelfLifeDays !== null && shelfLifeDays > 0 && isKeptAsSold
     ? addDaysToKey(today, shelfLifeDays)
     : null;
+}
+
+/**
+ * The date a package opened since had while it was sealed: one a person set,
+ * which an opening leaves, else the guess its opening replaced. Null where the
+ * device can't work that out. A later date than the guess was given since.
+ */
+export function dateWhileSealed(
+  stack: StackStorage & Pick<PantryItem, 'shelfLifeDays'>,
+  batch: Pick<
+    PantryItemBatch,
+    'expiresOn' | 'expiryKind' | 'isExpiryManual' | 'createdAt'
+  >,
+): Pick<PantryItemBatch, 'expiresOn' | 'expiryKind'> {
+  const { expiresOn, expiryKind } = batch;
+  if (batch.isExpiryManual) return { expiresOn, expiryKind };
+  const arrivedOn = toDateKey(new Date(batch.createdAt));
+  const guessed = estimatedExpiryOf(stack, arrivedOn);
+  if (guessed === null) return { expiresOn: null, expiryKind: null };
+  return expiresOn !== null && expiresOn > guessed
+    ? { expiresOn, expiryKind }
+    : {
+        expiresOn: guessed,
+        expiryKind: estimateKindOf(daysBetweenKeys(arrivedOn, guessed)),
+      };
 }

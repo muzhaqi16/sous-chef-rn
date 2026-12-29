@@ -103,6 +103,7 @@ const PACKAGE = {
   version: 1,
   pantryItemId: ITEM_ID,
   status: 'ACTIVE',
+  openedAt: null,
   expiresOn: '2027-01-10',
 } as const;
 /** The stack's packages in use as the server holds them, by their dates. */

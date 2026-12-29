@@ -11,12 +11,14 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { addDaysToKey } from '#domain/dateKey';
+import type { Amount } from '#domain/measure';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
 import {
   useOpenPantryItemBatch,
   usePantryItem,
   usePantryItemBatch,
+  usePantryItemBatches,
 } from '../pantryItemData';
 import { OpenPantryItemBatchDocument } from '../pantryItemWrites.generated';
 
@@ -43,6 +45,7 @@ const openOn = (server: EdgeServer, seed = sealed()) =>
   renderHookOnDevice(
     () => ({
       batch: usePantryItemBatch('b1'),
+      batches: usePantryItemBatches('stack-1'),
       stack: usePantryItem('stack-1'),
       write: useOpenPantryItemBatch(),
     }),
@@ -68,7 +71,14 @@ describe('useOpenPantryItemBatch', () => {
       result.current.batch?.openedAt,
     );
     expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([
-      { input: { batchId: 'b1', today: expect.any(String), version: 1 } },
+      {
+        input: {
+          batchId: 'b1',
+          today: expect.any(String),
+          sealedBatchId: expect.any(String),
+          version: 1,
+        },
+      },
     ]);
   });
 
@@ -153,6 +163,85 @@ describe('useOpenPantryItemBatch', () => {
     expect(result.current.batch?.expiresOn).toBe(expiresOn);
     expect(result.current.stack?.expiresOn).toBe(expiresOn);
   });
+
+  const JARS = { unit: { symbol: 'jar' } };
+  it.each<{
+    what: string;
+    batch: Partial<PantryItemBatchSeed>;
+    stack?: Partial<PantryItemSeed>;
+    said?: Amount;
+    /** What each part holds, and whether it is open. */
+    left: [number, boolean][];
+  }>([
+    {
+      what: 'one of several jars',
+      batch: { quantity: 3 },
+      stack: JARS,
+      left: [
+        [1, true],
+        [2, false],
+      ],
+    },
+    {
+      what: 'the part-used jar',
+      batch: { quantity: 1.5 },
+      stack: JARS,
+      left: [
+        [0.5, true],
+        [1, false],
+      ],
+    },
+    {
+      what: 'all of the jars whose count and weight disagree',
+      batch: { quantity: 3, netWeight: 500, remainingNetWeight: 1000 },
+      stack: { ...JARS, netWeight: 500, netWeightUnit: { symbol: 'g' } },
+      left: [[2, true]],
+    },
+    {
+      what: 'all that is held in pieces',
+      batch: { quantity: 3 },
+      left: [[3, true]],
+    },
+    {
+      what: 'the pieces the person says',
+      batch: { quantity: 3 },
+      said: { quantity: 2, unitId: 'unit-pc' },
+      left: [
+        [2, true],
+        [1, false],
+      ],
+    },
+  ])(
+    'opens $what, and leaves the rest sealed under their date',
+    ({ batch, stack, said, left }) => {
+      const { result } = openOn(
+        new EdgeServer(),
+        sealed(
+          { ...batch, expiresOn: inDays(30) },
+          { ...FIVE_DAYS, ...stack, quantity: batch.quantity },
+        ),
+      );
+
+      act(() => {
+        void result.current.write.openBatch('b1', said);
+      });
+
+      expect(
+        result.current.batches.map(part => [
+          part.quantity,
+          part.isOpened,
+          part.expiresOn,
+        ]),
+      ).toEqual(
+        left.map(([held, isOpened]) => [
+          held,
+          isOpened,
+          inDays(isOpened ? 5 : 30),
+        ]),
+      );
+      expect(result.current.stack?.activeBatchCount).toBe(left.length);
+    },
+  );
 
   it('puts it back on a refusal and says so in its own words', async () => {
     const server = new EdgeServer().answers(OpenPantryItemBatchDocument, {

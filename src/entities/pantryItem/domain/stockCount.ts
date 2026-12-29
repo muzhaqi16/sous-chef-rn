@@ -15,11 +15,20 @@ import {
   activeInUseOrder,
   type CountedPackages,
   currentStockOf,
+  holdsOpenedAlone,
+  narrowedTo,
   openPackagePieces,
   packagesIn,
+  packagingOf,
   startedIn,
 } from './packages';
-import type { PantryItem, PantryItemBatch, StackUnit } from './pantryItem';
+import type {
+  PantryItem,
+  PantryItemBatch,
+  StackStorage,
+  StackUnit,
+} from './pantryItem';
+import { dateWhileSealed } from './stackExpiry';
 import { snapStock } from './stockDisplay';
 
 // How a stack is counted, from what it is recorded to hold, and what a count
@@ -59,7 +68,7 @@ export interface StockRecord {
   readonly joins: JoinedStock | null;
 }
 
-type CountedStack = Pick<
+type CountedFigures = Pick<
   PantryItem,
   | 'quantity'
   | 'heldQuantity'
@@ -75,7 +84,13 @@ type CountedStack = Pick<
   | 'remainingNetWeight'
   | 'expiresOn'
   | 'expiryKind'
-> & { readonly unit: Pick<StackUnit, 'type' | 'isContainer'> };
+  | 'shelfLifeDays'
+> &
+  StackStorage;
+
+type CountedUnit = Pick<StackUnit, 'type' | 'isContainer'>;
+
+type CountedStack = CountedFigures & { readonly unit: CountedUnit };
 
 /** The reason the server is given for a count, which asks a person for none. */
 export const COUNT_REASON = 'Count';
@@ -124,14 +139,26 @@ function countedBy(
 
 /** The stock that more of a stack joins; null where it holds none. */
 export function joinedStockOf(
-  stack: Pick<PantryItem, 'heldQuantity' | 'expiresOn' | 'expiryKind'>,
+  stack: CountedFigures & { readonly unit: CountedUnit | null },
   batches: readonly PantryItemBatch[],
 ): JoinedStock | null {
   if (stack.heldQuantity <= 0) return null;
+  const current = currentStockOf(activeInUseOrder(batches));
   // A stack whose purchases the device lacks is dated by its own row.
-  const { expiresOn, expiryKind } =
-    currentStockOf(activeInUseOrder(batches)) ?? stack;
-  return { expiresOn, expiryKind };
+  const { expiresOn, expiryKind } = current ?? stack;
+  const isOpenedAlone =
+    !!current &&
+    holdsOpenedAlone(
+      {
+        openedAt: current.openedAt,
+        held: narrowedTo(stack, current).heldQuantity,
+      },
+      packagingOf(stack.unit),
+    );
+  // More of an opened can is sealed, so it takes the date that can had.
+  return isOpenedAlone
+    ? dateWhileSealed(stack, current)
+    : { expiresOn, expiryKind };
 }
 
 /** How a stack is counted, and the stock more of it joins. */

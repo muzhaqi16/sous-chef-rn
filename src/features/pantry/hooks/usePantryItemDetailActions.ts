@@ -3,7 +3,6 @@ import {
   type PantryItem,
   type StackStorage,
 } from '#entities/pantryItem/domain/pantryItem';
-import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
 import { translateIn } from '#i18n';
@@ -29,6 +28,7 @@ import {
   unitLabel,
 } from '#utils/formatQuantity';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { useBatchOpening } from '#features/pantry/hooks/useBatchOpening';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import type {
   PackageSizeCorrectionInput,
@@ -90,8 +90,12 @@ export interface UsePantryItemDetailActionsResult {
   handleCorrectPackageSize: (
     input: PackageSizeCorrectionInput,
   ) => Promise<string | null>;
-  /** Marks a part opened today. */
+  /** Marks a part opened today, or asks how many of its pieces were. */
   handleOpenedToday: (batchId: string) => void;
+  /** The batch whose opened pieces are being asked for, if any. */
+  openingBatchId: string | null;
+  setOpeningBatchId: (batchId: string | null) => void;
+  handleConfirmOpened: ReturnType<typeof useBatchOpening>['openBatch'];
 }
 
 /**
@@ -135,7 +139,12 @@ export function usePantryItemDetailActions({
   const { addToList } = useAddPantryItemToShoppingList();
 
   const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste();
-  const { openBatch } = useOpenPantryItemBatch();
+  const {
+    openToday: handleOpenedToday,
+    openingBatchId,
+    setOpeningBatchId,
+    openBatch: handleConfirmOpened,
+  } = useBatchOpening(itemId);
 
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
@@ -249,10 +258,6 @@ export function usePantryItemDetailActions({
     return correctPackageSize(itemId, correctingBatchId, input);
   };
 
-  const handleOpenedToday = (batchId: string) => {
-    void openBatch(batchId);
-  };
-
   // Taken from the batch picked, which the server never swaps for another. The
   // sheet closes as the use is sent; it resolves on the answer.
   const handleConfirmBatchUse = ({
@@ -294,5 +299,8 @@ export function usePantryItemDetailActions({
     handleStopTrackingDate,
     handleCorrectPackageSize,
     handleOpenedToday,
+    openingBatchId,
+    setOpeningBatchId,
+    handleConfirmOpened,
   };
 }

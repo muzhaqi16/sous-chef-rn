@@ -99,20 +99,25 @@ describe('BatchListItem', () => {
   });
 
   describe('where a part came from', () => {
-    const bought = held({
+    const PURCHASE = {
       quantity: 2,
       purchasedOn: '2026-11-27T00:00:00Z',
+      totalPrice: { amount: 6.98, currencyCode: 'USD' },
       totalCost: { amount: 3.49, currencyCode: 'USD' },
       storeName: 'Corner Market',
-    });
+    };
+    const bought = held(PURCHASE);
 
-    it('says the day it was bought, what it cost and where', () => {
+    it.each<[string, PantryItemBatchSeed['status'], string]>([
+      ['what is left of it cost', 'ACTIVE', '$3.49'],
+      ['what it cost, once used up', 'DEPLETED', '$6.98'],
+    ])('says the day it was bought, %s and where', (_, status, cost) => {
       renderOnDevice(<HeldBatch />, {
-        seed: [anAccount({ pricesOn: true }), bought],
+        seed: [anAccount({ pricesOn: true }), held({ ...PURCHASE, status })],
       });
 
       expect(
-        screen.getByText('Bought Nov 27, 2026 · $3.49 · Corner Market'),
+        screen.getByText(`Bought Nov 27, 2026 · ${cost} · Corner Market`),
       ).toBeTruthy();
     });
 

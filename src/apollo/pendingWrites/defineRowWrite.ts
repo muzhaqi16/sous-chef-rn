@@ -22,6 +22,7 @@ import type { LocalInputs } from '#replica/pendingWrite';
 import type {
   NeverQueuedReference,
   ParentReferenceKey,
+  SetApartIdKey,
   SubjectIdKey,
 } from '#apollo/offlineQueue/queuedSubject';
 
@@ -43,12 +44,13 @@ type IdKeysOf<T, Depth extends 0[]> = 0 extends 1 & T
 /** An `*Id` input the drain does not know what to do with. */
 type UnclassifiedId<TVariables> = Exclude<
   IdKeysOf<TVariables, [0, 0]>,
-  SubjectIdKey | ParentReferenceKey | NeverQueuedReference
+  SubjectIdKey | ParentReferenceKey | SetApartIdKey | NeverQueuedReference
 >;
 
 /**
- * `unknown` while the drain knows each `*Id` a write sends: its own row, a
- * parent an earlier queued write may mint (so it waits), or never queued.
+ * `unknown` while the drain knows each `*Id` a write sends: its own row, one it
+ * sets apart, a parent an earlier queued write may mint (so it waits), or never
+ * queued.
  */
 type ClassifiedIds<TVariables> = [UnclassifiedId<TVariables>] extends [never]
   ? unknown

@@ -71,6 +71,7 @@ import { inTrackingUnit } from './stock';
 import { stackMeasureOf } from './stackMeasure';
 import { storageOf } from './stockRows';
 import { todayKey } from '#utils/dateUtils';
+import { generateEntityId } from '#utils/generateEntityId';
 
 const measureOrNull = (
   quantity: PantryItemRow['amountLeft'] | null,
@@ -165,7 +166,8 @@ const toPantryItemBatch = (
       unitId: row.unitPrice.per.unitId,
     },
   },
-  totalCost: row.totalPrice && moneyOf(row.totalPrice),
+  totalPrice: row.totalPrice && moneyOf(row.totalPrice),
+  totalCost: row.totalCost && moneyOf(row.totalCost),
   purchasedOn: row.purchase?.purchasedAt ?? null,
   createdAt: row.createdAt,
   depletedAt: row.depletedAt,
@@ -631,15 +633,19 @@ export function usePantryItemBatches(
 }
 
 /**
- * Marks a batch opened today. It shows at once and is sent until the server
- * answers; a refusal puts it back and says so. Resolves whether it stands.
+ * Opens a package of a batch today: `opened` of it where the person was asked.
+ * It shows at once and is sent until the server answers; a refusal puts it back
+ * and says so. Resolves whether it stands.
  */
 export function useOpenPantryItemBatch() {
   const { t } = useTranslation('common');
   const settle: WriteSettle = { fallback: t('errors.openBatchFailed') };
   const markOpened = useLocalWrite(openPantryItemBatchWrite, settle);
 
-  const openBatch = async (batchId: string): Promise<boolean> => {
+  const openBatch = async (
+    batchId: string,
+    opened?: Amount,
+  ): Promise<boolean> => {
     // The batch's own version is the lock, not its stack's.
     const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, batchId);
     if (!batch) {
@@ -653,6 +659,10 @@ export function useOpenPantryItemBatch() {
       {
         input: {
           batchId,
+          sealedBatchId: generateEntityId(),
+          ...(opened && {
+            quantity: { value: opened.quantity, unit: { id: opened.unitId } },
+          }),
           today: todayKey(),
           version: batch.version,
         },

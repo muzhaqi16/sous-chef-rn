@@ -63,7 +63,10 @@ import { RecordPantryAccuracyDocument } from '../hooks/useRecordPantryAccuracy.g
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { ChangePantryItemUnitDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
-import { openPantryItemBatchWrite } from '#entities/pantryItem/pantryItemWrites';
+import {
+  openedAsStated,
+  openPantryItemBatchWrite,
+} from '#entities/pantryItem/pantryItemWrites';
 import {
   createPantryWrite,
   otherDefaults,
@@ -810,17 +813,14 @@ const drawStockRows: RowMutator<DrawStockInputs> = {
     edit,
     {
       variables,
-      inputs: { delta, stated, usedUnitId, batchId, now, ownsRows },
+      inputs: { delta, stated, usedUnitId, batchId, now, ownsRows, packageId },
     },
   ) => {
     const id = stackIdOf(variables);
     if (!id || !edit.read(PANTRY_ITEM_TABLE, id)) return;
-    drawStock(
-      edit,
-      id,
-      { delta, stated, batchId, opens: true },
-      { now, ownsRows },
-    );
+    const { today, sealedId } = openedAsStated(variables);
+    const opens = { today, sealedId: sealedId ?? packageId ?? null };
+    drawStock(edit, id, { delta, stated, batchId, opens }, { now, ownsRows });
     // The unit a use remembers.
     if (usedUnitId) {
       edit.patch(PANTRY_ITEM_TABLE, id, {
@@ -846,7 +846,7 @@ const wasteBatchRows: RowMutator<WasteBatchInputs> = {
     drawStock(
       edit,
       pantryItemId,
-      { delta: -held, batchId, opens: false },
+      { delta: -held, batchId, opens: null },
       { now, ownsRows },
     );
     edit.patch(PANTRY_ITEM_BATCH_TABLE, batchId, {

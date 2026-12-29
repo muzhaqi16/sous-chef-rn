@@ -127,6 +127,8 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
       readingSystem,
     );
 
+  // What is left of one in use; one that is gone keeps what was paid for it.
+  const cost = isActive ? batch.totalCost : batch.totalPrice;
   const cameFrom = [
     batch.purchasedOn
       ? t('pantryItemDetail.batch.boughtOn', {
@@ -136,10 +138,7 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
           date: formatDate(batch.createdAt),
         }),
     // Found stock has its stack's worth, which nobody paid.
-    showsCost &&
-      !!batch.purchasedOn &&
-      batch.totalCost &&
-      money(batch.totalCost),
+    showsCost && !!batch.purchasedOn && cost && money(cost),
     batch.store?.name,
   ].filter(Boolean);
 
