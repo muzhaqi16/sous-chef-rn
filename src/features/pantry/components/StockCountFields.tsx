@@ -207,17 +207,19 @@ const ExtraStock: React.FC<
   const more = t('stockCount.more', {
     amount: formatQuantityWithUnit(beyond.quantity, beyond.unit),
   });
+  const restExpiresOn = joins?.expiresOn ?? null;
   if (!takesSource) {
     return (
       <>
         <Text role="bodyStrong">{more}</Text>
-        <Text role="caption" tone="secondary">
-          {t('stockCount.joinsRest')}
-        </Text>
+        {restExpiresOn !== null && (
+          <Text role="caption" tone="secondary">
+            {t('stockCount.joinsRest')}
+          </Text>
+        )}
       </>
     );
   }
-  const restExpiresOn = joins?.expiresOn ?? null;
   const dateKey = expiresOn ?? restExpiresOn;
   const dated = () => {
     if (expiresOn) return t('stockCount.ownDate');

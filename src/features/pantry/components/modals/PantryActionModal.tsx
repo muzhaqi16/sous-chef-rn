@@ -290,10 +290,15 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
         })
       : null;
 
-  const displayAsFractionOf = (unitId: string | undefined) =>
-    unitId === trackingUnitId
-      ? pantryItem?.unit.isDisplayedAsFraction ?? null
-      : allUnits.find(u => u.unitId === unitId)?.isDisplayedAsFraction ?? null;
+  const displayAsFractionOf = (unitId: string | undefined) => {
+    const ranked = allUnits.find(unit => unit.unitId === unitId);
+    const [unit, type] =
+      unitId === trackingUnitId
+        ? [pantryItem?.unit, pantryItem?.unit.type]
+        : [ranked, ranked?.unitType];
+    // A count reads in fractions whatever its unit says, as on the item's page.
+    return type === 'COUNT' || (unit?.isDisplayedAsFraction ?? null);
+  };
 
   const shared: PantryActionSharedState = {
     selectedUnitInfo,

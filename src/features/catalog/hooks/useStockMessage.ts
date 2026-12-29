@@ -4,10 +4,7 @@ import type { Amount } from '#domain/measure';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { amountMoved } from '#entities/pantryItem/domain/stackAmount';
 import { estimatedExpiryOf } from '#entities/pantryItem/domain/stackExpiry';
-import {
-  joinedStockOf,
-  type JoinedStock,
-} from '#entities/pantryItem/domain/stockCount';
+import { joinedStockOf } from '#entities/pantryItem/domain/stockCount';
 import {
   leftAsRead,
   leftReadingOf,
@@ -107,18 +104,15 @@ export function useStockMessage() {
 
   /**
    * The date the server gives stock nobody dated; a phone alone gives none.
-   * One the phone can't work out is promised only while it can still come:
-   * not once the server has answered, nor beside stock (`joins`) it found no
-   * date for.
+   * One the phone can't work out is promised until the server has answered.
    */
   const estimateText = (
     day: string | null,
-    { status, joins }: { status?: SettleStatus; joins?: JoinedStock | null },
+    status?: SettleStatus,
   ): string | null => {
     if (withoutAccount) return null;
     if (day) return t('stockChange.estimated', { date: dayOf(day) });
-    const isOver = status === 'applied' || (joins && !joins.expiresOn);
-    return isOver ? null : t('stockChange.willEstimate');
+    return status === 'applied' ? null : t('stockChange.willEstimate');
   };
 
   const changeText = (
@@ -149,13 +143,14 @@ export function useStockMessage() {
       changeText(change, amount, after.heldQuantity > before.heldQuantity),
     ];
     if (!expiresOn) {
-      const joins = joinedStockOf(before, batchesOfStackNow(before.id));
-      const isFound = did === 'counted' && after.quantity > before.quantity;
       if (did === 'bought') {
         const day = estimatedExpiryOf(before, todayKey());
-        details.push(estimateText(day, { status, joins }));
+        details.push(estimateText(day, status));
       }
-      if (isFound && joins?.expiresOn) {
+      const isFound = did === 'counted' && after.quantity > before.quantity;
+      const joins =
+        isFound && joinedStockOf(before, batchesOfStackNow(before.id));
+      if (joins && joins.expiresOn) {
         const date = dayOf(joins.expiresOn);
         details.push(t('stockChange.withRest', { date }));
       }
@@ -198,7 +193,7 @@ export function useStockMessage() {
       joined
         ? t('stockChange.joined', { amount: joined })
         : t('stockChange.added'),
-      expiresOn ? null : estimateText(day, { status }),
+      expiresOn ? null : estimateText(day, status),
     ]);
   };
 

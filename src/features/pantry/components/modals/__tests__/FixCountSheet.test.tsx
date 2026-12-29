@@ -104,6 +104,9 @@ const jars = (held: number) => ({
   unit: { symbol: 'jar' },
 });
 
+const namesNoDate = () =>
+  expect(screen.queryByText(t('stockCount.joinsRest'))).toBeNull();
+
 beforeEach(() => jest.clearAllMocks());
 
 it.each<{
@@ -162,7 +165,8 @@ it.each<{
       ],
     },
     opensOn: '3/4',
-    change: [type('1/2')],
+    // More of what has no date first, which is said without one.
+    change: [type('1'), namesNoDate, type('1/2')],
     sends: { quantity: inUnit(0.5, 'jar') },
     reads: '1/2 jar',
     says: 'Counted 1/4 jar less',

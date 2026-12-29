@@ -194,7 +194,7 @@ it('opens on all that is left in a part-used bag, which its Empty mark sets agai
     packageSize: { value: 5, unit: 'lbs', type: 'WEIGHT' },
     remaining: { value: 1.25, unit: 'lbs' },
   });
-  expect(amountInput()).toHaveDisplayValue('0.25');
+  expect(amountInput()).toHaveDisplayValue('1/4');
 
   typeAmount('0.1');
   fireEvent.press(

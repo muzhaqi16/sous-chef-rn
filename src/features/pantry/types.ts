@@ -43,7 +43,7 @@ export interface PantryActionSharedState {
   trackingQuantity: number;
   trackingUnit: UnitLabelSource;
   trackingUnitId: string | undefined;
-  /** A unit's own notation; null where its flag is unknown. */
+  /** A unit's notation as amounts of it are shown; null where unknown. */
   displayAsFractionOf: (unitId: string | undefined) => boolean | null;
   /** Selected unit, falling back to the tracking unit. */
   activeUnit: UnitLabelSource;

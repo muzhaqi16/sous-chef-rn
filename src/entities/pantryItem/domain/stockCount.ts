@@ -45,7 +45,7 @@ export type CountedBy =
   | { readonly by: 'amount'; readonly of: AmountOf };
 
 /** The date of the stock that more of the same joins; null where it has none. */
-export interface JoinedStock {
+interface JoinedStock {
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
 }

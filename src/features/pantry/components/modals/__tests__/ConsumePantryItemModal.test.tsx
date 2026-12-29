@@ -559,8 +559,8 @@ describe('an amount it cannot use', () => {
       expect(
         screen.getByText(
           t('deduction.exceedsAvailableConsume', {
-            amount: '0.25',
-            unit: 'bags',
+            amount: '1/4',
+            unit: 'bag',
           }),
         ),
       ).toBeOnTheScreen();
