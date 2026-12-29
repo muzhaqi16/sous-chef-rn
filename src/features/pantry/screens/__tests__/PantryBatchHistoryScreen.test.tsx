@@ -7,9 +7,11 @@ import {
   type PantryItemBatchSeed,
 } from '#/test-utils/builders/pantry';
 import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { BatchStatus } from '#entities/pantryItem/domain/pantryItem';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { pantryDetailScreens } from '../registration';
 
-/** The oregano stack's batch history. */
+/** Every part the oregano stack has had. */
 const openHistory = (options: Parameters<typeof renderScreenOnDevice>[2]) =>
   renderScreenOnDevice(
     pantryDetailScreens.PantryBatchHistory,
@@ -25,7 +27,7 @@ const stackWith = (...batches: PantryItemBatchSeed[]) =>
   aPantry({ id: 'p1', items: [aPantryItem({ id: 'pi1', batches })] });
 
 describe('PantryBatchHistoryScreen', () => {
-  it('counts the active batches', () => {
+  it('counts the parts that are left', () => {
     openHistory({
       seed: [
         stackWith(
@@ -41,12 +43,10 @@ describe('PantryBatchHistoryScreen', () => {
       ],
     });
 
-    expect(screen.getByText('2 active of 3')).toBeTruthy();
+    expect(screen.getByText('2 of 3 left')).toBeTruthy();
   });
 
-  it('orders active batches by expiry, as the detail section does', () => {
-    // `BatchSection` shows active batches FIFO. Ordering by batchNumber here
-    // reorders the rows the reader was looking at when they tapped View all.
+  it('orders the parts in use by expiry, as the item page does', () => {
     openHistory({
       seed: [
         stackWith(
@@ -66,18 +66,18 @@ describe('PantryBatchHistoryScreen', () => {
       ],
     });
 
-    expect(screen.getByText('2 active of 2')).toBeTruthy();
-    const [first, second] = screen.getAllByText(/Batch #/);
-
-    // #2 expires first, so it leads despite the lower batch number on #1.
-    expect(first).toHaveTextContent('Batch #2');
-    expect(second).toHaveTextContent('Batch #1');
+    expect(screen.getByText('2 of 2 left')).toBeTruthy();
+    // The 3 expire first, so they lead though they came in later.
+    expect(
+      screen.getAllByText(/^\d pc$/).map(({ props }) => props.children),
+    ).toEqual(['3 pc', '5 pc']);
   });
 
-  it('names the event that emptied the batch, not always depletion', () => {
-    // `depletedAt` is when the batch reached zero, whichever way — so a WASTED
-    // batch carries one too. Hardcoding the "Depleted" label put that word
-    // directly under a "Wasted" badge on the same row.
+  // `depletedAt` is when the part reached zero, whichever way it went.
+  it.each<[BatchStatus, RegExp]>([
+    ['WASTED', /^Threw out \w+ \d+, \d+$/],
+    ['DEPLETED', /^Used up \w+ \d+, \d+$/],
+  ])('says how a %s part went, and when', (status, said) => {
     openHistory({
       seed: [
         stackWith(
@@ -85,41 +85,22 @@ describe('PantryBatchHistoryScreen', () => {
             id: 'b1',
             batchNumber: 1,
             quantity: 0,
-            status: 'WASTED',
+            status,
             depletedAt: '2026-08-31',
           }),
         ),
       ],
     });
 
-    // Date rendered in the runner's zone, so match the LABEL, not the day.
-    expect(screen.getByText(/^Wasted \w+ \d+$/)).toBeTruthy();
-    expect(screen.queryByText(/^Depleted /)).toBeNull();
+    expect(screen.getByText(said)).toBeTruthy();
+    expect(screen.queryByTestId(pantryTestIDs.batchMenu('b1'))).toBeNull();
   });
 
-  it('still says depleted for a batch that was used up', () => {
-    openHistory({
-      seed: [
-        stackWith(
-          aPantryItemBatch({
-            id: 'b1',
-            batchNumber: 1,
-            quantity: 0,
-            status: 'DEPLETED',
-            depletedAt: '2026-08-31',
-          }),
-        ),
-      ],
-    });
-
-    expect(screen.getByText(/^Depleted \w+ \d+$/)).toBeTruthy();
-  });
-
-  it('shows the empty state when the item has no batches', () => {
+  it('shows the empty state when nothing has come in', () => {
     openHistory({
       seed: [stackWith()],
     });
 
-    expect(screen.getByText('No batches yet')).toBeTruthy();
+    expect(screen.getByText('Nothing here yet')).toBeTruthy();
   });
 });

@@ -298,10 +298,9 @@ purchase with its own amount, size, date, price, store and notes. Every stock
 write changes the packages first (`src/entities/pantryItem/packageRows.ts`) and
 then writes the stack from what they hold, so the two cannot disagree. The rules
 are pure (`domain/packages.ts`). A use takes an opened package first, then the
-soonest to expire, then the oldest, as the API's does. A recount is the phone's
-own rule: lower, it takes the difference as a use does, where the API takes from
-every package in proportion; higher, it refills part-used packages before it
-adds an undated one. A stack with no package row holds its stock on its own row, which becomes its
+soonest to expire, then the oldest, and a recount moves whole packages, both as
+the API's do: lower, it takes the difference as a use does; higher, whole
+packages join as an undated one and the part fills those already started. A stack with no package row holds its stock on its own row, which becomes its
 first package at the next change.
 
 **A list holds a food once.** An add, or a line a new list carries, lands on the
@@ -478,7 +477,7 @@ and the pantry `localWrites.test.ts`. The API contracts behind this work are tra
 `docs/pantry-tracking-api-alignment.md`.
 
 **From one batch.** The use and waste sheets take the batch they were opened on: what it holds is their
-cap and their "all", and a use from it shows no oldest-first hint. A use (`targetBatchId`) moves that
+cap and their "all", and a use from it shows no hint of the order packages are drawn in. A use (`targetBatchId`) moves that
 batch with its stack, as the server draws it: opened, and depleted once empty; all it holds is sent as
 `amount: { all: true }`. A whole batch thrown out is `WastePantryItemBatch` (`wasteBatch`), which marks it
 wasted and takes what it held off its stack; part of one is a waste use from it. Neither answer states a
@@ -500,14 +499,17 @@ own earlier write on that stack returned, as every queued write does, never onto
 row's absolute count ahead of the answer:
 
 - **Still have** moves nothing.
-- **Some left** sets the count in the stack's unit.
-- **Used up** and **Threw out** set zero.
+- **A different amount** (`SOME_LEFT`) counts the stack in the fields Fix the count uses (`StockCountFields`): how
+  many, how full the open package is where it can be judged by eye (`openPackageOf`), and where any
+  beyond the record came from. A count left as recorded is Still have, and none at all is Gone.
+- **Gone** (`USED_UP`) and **Threw it out** (`THREW_OUT`) set zero.
   A count stated with what the packages hold (CHECK-04: one carton holding 40 fl oz) sets at once what
-  the server records for it: the packages as stated and what is left in the open one, never a fraction the
-  device works out; the server owns any arithmetic past that. The ledger meaning is the API's:
-- Some left records an adjustment of the difference (10 eggs found as 6 is a correction of 4, CHECK-01).
-- Used up is a correction to zero, never consumption.
-- Threw out is waste.
+  the server records for it: the packages as stated, what they hold, and what is held as that over the
+  package size (40 of 64 fl oz is 0.625 of a carton), each package by its own size where the device holds
+  the stack's purchases (`countedStockFields`). Where it doesn't, the server owns that arithmetic. The ledger meaning is the API's:
+- A different amount records an adjustment of the difference (10 eggs found as 6 is a correction of 4, CHECK-01).
+- Gone is a correction to zero, never consumption.
+- Threw it out is waste.
 - Still have is a confirmation with no movement (CHECK-02).
   A confirmation does not force the level HIGH: the answer reads the stack's confidence again. The sheet
   keeps its answers in component state only, so a session end leaves nothing behind (REL-03).
@@ -761,8 +763,8 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   The list says how many changes wait for each. `retryRefusedChange` returns the entries to
   `PENDING`, newest, with `overwrites` set, and shows them on their rows again (one refused with
   `OPERATION_ID_REUSED` under a new key, as the server refuses its old one each time); on a conflict such a write
-  goes out at the row's version with no comparison, as the person chose it (a stock check's entries each
-  go at the version of the stack the device holds, `retryStockCheckAsItStands`). The toast and the list
+  goes out at the row's version with no comparison, as the person chose it (a count, a stock check's
+  entries included, goes at the version of the stack the device holds, `retryCountAsItStands`). The toast and the list
   name the change the same way (`nameOfChange`). A retry that finds the row
   gone stays listed with discard as the only choice (`namesNoRow`).
 - **Queue-health telemetry** at each drain: `offline_queue_depth` + `offline_queue_oldest_age_ms`

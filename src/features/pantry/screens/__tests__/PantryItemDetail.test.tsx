@@ -27,17 +27,26 @@ import { kitTestIDs } from '#components/testIDs';
 import type { ReadingSystem } from '#domain/measure';
 import type { Money } from '#domain/money';
 import { catalogTestIDs } from '#features/catalog/testIDs';
-import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import {
+  AdjustPantryItemQuantityDocument,
+  DeletePantryItemDocument,
+  UpdatePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { AdjustmentKind, UsagePurpose } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
-import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
+import {
+  GetPantryItemDocument,
+  type GetPantryItemQuery,
+} from '../usePantryItemDetailData.generated';
+import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
 import { PantryItemDetail } from '../PantryItemDetail';
 import { clockAt } from '#/test-utils/clockAt';
 
@@ -101,6 +110,8 @@ interface Open {
   batches?: readonly PantryItemBatchSeed[];
   itemId?: string;
   membership?: Membership;
+  /** The others in the home; nobody unless said. */
+  members?: HomeSeed['members'];
   readsIn?: ReadingSystem;
   server?: EdgeServer;
   stockChecks?: boolean;
@@ -133,6 +144,7 @@ function renderDetail({
   batches,
   itemId = 'pi1',
   membership = OWNER,
+  members,
   readsIn = 'METRIC',
   server = holdingIt(),
   stockChecks = true,
@@ -146,16 +158,19 @@ function renderDetail({
     items: stack ? [aPantryItem({ id: 'pi1', ...stack, batches })] : [],
   });
   renderOnDevice(
-    <PantryItemDetail
-      route={{ params: { itemId } }}
-      RecipesSection={RecipesSection}
-    />,
+    <>
+      <PantryItemDetail
+        route={{ params: { itemId } }}
+        RecipesSection={RecipesSection}
+      />
+      <FixCountSheet />
+    </>,
     {
       screens: reached,
       ...(fromTabs && { from: { name: 'Home' } }),
       seed: [
         anAccount({ readsIn, pricesOn: true }),
-        aHome({ id: 'home-1', pantries: ['p1'], ...membership }),
+        aHome({ id: 'home-1', pantries: ['p1'], members, ...membership }),
         aheadOfReference ? beforeTheReference(pantry) : pantry,
       ],
       link: server.link,
@@ -185,6 +200,39 @@ const pressHeaderAction = (testID: string) => {
   if (!action) throw new Error(`no header action ${testID}`);
   fireEvent.press(action);
 };
+
+/** The four jobs on the page, and what the sheet each opens asks for. */
+const JOBS = [
+  {
+    job: 'Bought more',
+    button: pantryTestIDs.itemBoughtMoreButton,
+    asks: () => screen.getByTestId(pantryTestIDs.restockQuantity),
+  },
+  {
+    job: 'Use',
+    button: pantryTestIDs.itemUseButton,
+    asks: () => screen.getByTestId(pantryTestIDs.consumeQuantity),
+  },
+  {
+    job: 'Throw out',
+    button: pantryTestIDs.itemThrowOutButton,
+    asks: () => screen.getByText(t('recordWaste.wasteReason')),
+  },
+  {
+    job: 'Fix the count',
+    button: pantryTestIDs.itemCountButton,
+    asks: () => screen.getByTestId(pantryTestIDs.countAmount),
+  },
+];
+
+/** What each job tells a person who taps it and can't do it; null where they can. */
+const whatJobsSay = () =>
+  JOBS.map(({ job, button }) => {
+    const tile = screen.getByTestId(button);
+    if (tile.props.accessibilityState?.disabled !== true) return [job, null];
+    fireEvent.press(tile);
+    return [job, jest.mocked(toastService.info).mock.lastCall?.[0]];
+  });
 
 const shown = (text: string | RegExp) => screen.queryAllByText(text).length > 0;
 
@@ -310,11 +358,11 @@ describe('what the stack is', () => {
     expect(shown('2 L')).toBe(true);
   });
 
-  // A recount is worked in the stack's unit, so it opens once that lands.
-  it('opens its recount once the device holds its unit', async () => {
+  // A count is worked in the stack's unit, so it is asked once that lands.
+  it('asks for its count once the device holds its unit', async () => {
     await openDetail({ aheadOfReference: true });
-    pressHeaderAction(pantryTestIDs.itemAdjustButton);
-    expect(shown(t('adjustQuantity.title'))).toBe(false);
+    fireEvent.press(screen.getByTestId(pantryTestIDs.itemCountButton));
+    expect(screen.queryByTestId(pantryTestIDs.countAmount)).toBeNull();
 
     act(() => {
       seedDevice(
@@ -324,7 +372,10 @@ describe('what the stack is', () => {
       );
     });
 
-    expect(shown(t('adjustQuantity.title'))).toBe(true);
+    expect(screen.getByTestId(pantryTestIDs.countAmount)).toHaveProp(
+      'value',
+      '2',
+    );
   });
 
   it('keeps decimals, to three places, for a unit that opts out of fractions', async () => {
@@ -474,7 +525,6 @@ describe('what a member may do', () => {
 
     for (const action of [
       pantryTestIDs.itemAddToListButton,
-      pantryTestIDs.itemAdjustButton,
       pantryTestIDs.itemEditButton,
       catalogTestIDs.entryPhotoChangeButton,
       pantryTestIDs.itemRelinkButton,
@@ -484,16 +534,16 @@ describe('what a member may do', () => {
     }
   });
 
-  // The API gates delete and discard on `canRemoveItems`.
-  it('offers edit but neither delete nor discard to a member who may not remove', async () => {
+  // The API gates delete alone on `canRemoveItems`.
+  it('offers edit and discard, but no delete, to a member who may not remove', async () => {
     await openDetail({
       membership: EDITS_NOT_REMOVES,
       stack: { ...MILK, expiresOn: day(-1), earliestBatchExpiresOn: day(-1) },
     });
 
     expect(headerAction(pantryTestIDs.itemEditButton)).not.toBeNull();
+    expect(headerAction(pantryTestIDs.itemDiscardButton)).not.toBeNull();
     expect(headerAction(pantryTestIDs.itemDeleteButton)).toBeNull();
-    expect(headerAction(pantryTestIDs.itemDiscardButton)).toBeNull();
   });
 
   it('offers a viewer no change to the stack', async () => {
@@ -508,6 +558,14 @@ describe('what a member may do', () => {
     ]) {
       expect([action, headerAction(action)]).toEqual([action, null]);
     }
+  });
+
+  it('tells a viewer who taps a job that they may only look', async () => {
+    await openDetail({ membership: VIEWER });
+
+    expect(whatJobsSay()).toEqual(
+      JOBS.map(({ job }) => [job, t('pantrySettings.readOnlyNote')]),
+    );
   });
 
   it('offers no catalog match to correct, and no recipes to try, without an account', async () => {
@@ -798,8 +856,80 @@ describe('vouching for a stack past its date', () => {
   });
 });
 
-// A use from one batch alone is part of stock tracking.
-describe('using one batch', () => {
+describe('what can be done to the stock', () => {
+  it.each(JOBS)('opens $job from its name', async ({ button, asks }) => {
+    await openDetail();
+
+    fireEvent.press(screen.getByTestId(button));
+
+    expect(asks()).toBeOnTheScreen();
+  });
+
+  it.each<{ why: string; stack: Stack; says: (string | null)[] }>([
+    {
+      why: 'none is left',
+      stack: { ...MILK, quantity: 0 },
+      says: [null, t('jobs.noneLeft'), t('jobs.noneLeft'), null],
+    },
+    {
+      why: 'the server has not named its unit',
+      stack: { ...MILK, madeHere: true },
+      says: JOBS.map(() => t('jobs.notSavedYet')),
+    },
+  ])(
+    'says which cannot be done, and why, while $why',
+    async ({ stack, says }) => {
+      await openDetail({ stack });
+
+      expect(whatJobsSay()).toEqual(
+        JOBS.map(({ job }, index) => [job, says[index]]),
+      );
+    },
+  );
+});
+
+// Several parts each say how opened they are, and have a menu of their own.
+describe('a stack in one part', () => {
+  const ONE: PantryItemBatchSeed = { id: 'b1', quantity: 2, packageSize: null };
+  const onThePart = [
+    pantryTestIDs.itemOpenedTodayButton,
+    pantryTestIDs.itemCorrectSizeButton,
+  ];
+  const JARS: Stack = { ...MILK, unit: { symbol: 'jar' } };
+
+  it('is opened and sized from the page, with no list of parts', async () => {
+    await openDetail({ stack: JARS, batches: [ONE] });
+
+    for (const action of onThePart) {
+      expect([action, headerAction(action) !== null]).toEqual([action, true]);
+    }
+    expect(shown('What you have')).toBe(false);
+  });
+
+  it('leaves both to each part once there are two', async () => {
+    await openDetail({ stack: JARS, batches: [ONE, { ...ONE, id: 'b2' }] });
+
+    for (const action of onThePart) {
+      expect([action, headerAction(action)]).toEqual([action, null]);
+    }
+    expect(shown('What you have')).toBe(true);
+  });
+
+  it.each([
+    ['when it was opened', '2026-12-20T12:00:00Z', 'Opened Dec 20, 2026'],
+    ['that it is part used where nobody said when', null, 'Part used'],
+  ])('says %s under its name', async (_, openedAt, says) => {
+    await openDetail({
+      stack: JARS,
+      batches: [{ ...ONE, isOpened: true, openedAt }],
+    });
+
+    expect(shown(says)).toBe(true);
+  });
+});
+
+// A use from one part alone is part of stock tracking.
+describe('using one part', () => {
   const TWO_BATCHES: PantryItemBatchSeed[] = [
     { id: 'b1', status: 'ACTIVE', quantity: 1 },
     { id: 'b2', status: 'ACTIVE', quantity: 1 },
@@ -809,18 +939,130 @@ describe('using one batch', () => {
     { tracking: 'on', stockChecks: true, offered: true },
     { tracking: 'off', stockChecks: false, offered: false },
   ])(
-    'is offered on each batch with stock tracking $tracking: $offered',
+    'is offered on each part with stock tracking $tracking: $offered',
     async ({ stockChecks, offered }) => {
       await openDetail({ batches: TWO_BATCHES, stockChecks });
 
-      expect(screen.getAllByLabelText(t('a11y.wasteBatch'))).toHaveLength(2);
+      expect(shown('What you have')).toBe(true);
       for (const { id } of TWO_BATCHES) {
+        fireEvent.press(screen.getByTestId(pantryTestIDs.batchMenu(id)));
         expect(screen.queryByTestId(pantryTestIDs.batchUse(id)) !== null).toBe(
           offered,
         );
       }
+      expect(screen.getAllByText('Throw this one out')).toHaveLength(2);
     },
   );
+});
+
+type HistoryRow = NonNullable<
+  GetPantryItemQuery['pantryItem']
+>['usageRecordsConnection']['edges'][number]['node'];
+
+describe('its history', () => {
+  /** A use of 1 L by the person signed in, unless said. */
+  const line = (id: string, row: Partial<HistoryRow>) => ({
+    node: {
+      id,
+      usedAt: '2026-12-28T12:00:00Z',
+      purpose: UsagePurpose.General,
+      quantityUsed: { value: 1, unitId: unitIdOf('L') },
+      usedBy: { id: 'user-1' },
+      adjustmentKind: null,
+      adjustmentReason: null,
+      notes: null,
+      wasteReason: null,
+      totalPrice: null,
+      statedAmount: null,
+      isEstimated: false,
+      ...row,
+    },
+  });
+
+  it('says what happened, who did it, what it cost and what they wrote', async () => {
+    const server = holdingIt().answers(GetPantryItemDocument, {
+      pantryItem: {
+        id: 'pi1',
+        version: 1,
+        usageRecordsConnection: {
+          totalCount: 4,
+          edges: [
+            line('counted', {
+              purpose: UsagePurpose.Restock,
+              adjustmentKind: AdjustmentKind.User,
+              adjustmentReason: 'Count',
+              notes: 'Count',
+            }),
+            line('bought', {
+              purpose: UsagePurpose.Restock,
+              totalPrice: {
+                __typename: 'CurrencyAmount',
+                amount: '3.49',
+                currencyCode: 'USD',
+              },
+              notes: 'On sale',
+            }),
+            line('used', { usedBy: { __typename: 'User', id: 'user-2' } }),
+            line('older', { purpose: UsagePurpose.Cooking }),
+          ],
+        },
+      },
+    });
+    await openDetail({
+      server,
+      members: [{ userId: 'user-2', name: 'Ana' }],
+    });
+
+    expect(shown('Counted')).toBe(true);
+    expect(shown('Count')).toBe(false);
+    expect(shown('Bought')).toBe(true);
+    expect(shown('$3.49')).toBe(true);
+    expect(shown('On sale')).toBe(true);
+    expect(shown('Dec 28, 2026 · You')).toBe(true);
+    expect(shown('Dec 28, 2026 · Ana')).toBe(true);
+    // The three newest; the rest are one tap away.
+    expect(shown('Cooked')).toBe(false);
+    expect(shown('See all')).toBe(true);
+  });
+
+  it('adds a change as its newest line once the server has taken it', async () => {
+    const server = await openDetail({
+      server: holdingIt()
+        .answers(AdjustPantryItemQuantityDocument, {
+          adjustPantryItemQuantity: {
+            __typename: 'AdjustPantryItemQuantityPayload',
+            pantryItem: { id: 'pi1', version: 2 },
+          },
+        })
+        .holds(AdjustPantryItemQuantityDocument),
+    });
+    fireEvent.press(screen.getByTestId(pantryTestIDs.itemCountButton));
+    fireEvent.changeText(screen.getByTestId(pantryTestIDs.countAmount), '1');
+    fireEvent.press(screen.getByTestId(pantryTestIDs.countSave));
+    await server.receives(AdjustPantryItemQuantityDocument);
+
+    expect(server.requestsFor(GetPantryItemDocument)).toHaveLength(1);
+
+    server.answers(GetPantryItemDocument, {
+      pantryItem: {
+        id: 'pi1',
+        version: 2,
+        usageRecordsConnection: {
+          totalCount: 1,
+          edges: [
+            line('counted', {
+              purpose: UsagePurpose.Adjustment,
+              adjustmentKind: AdjustmentKind.User,
+            }),
+          ],
+        },
+      },
+    });
+    await server.release(AdjustPantryItemQuantityDocument);
+    await server.answered(GetPantryItemDocument, 2);
+
+    expect(shown('Counted')).toBe(true);
+  });
 });
 
 describe('recipes to try', () => {
@@ -927,6 +1169,7 @@ describe('what the stock cost', () => {
     costPerUnit: costPerUnit === null ? null : usd(costPerUnit),
     totalCost: totalCost === null ? null : usd(totalCost),
     createdAt,
+    purchasedOn: totalCost === null ? null : createdAt,
   });
 
   it('labels a restocked rate as an average, and names the last purchase', async () => {

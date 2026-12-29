@@ -45,6 +45,11 @@ export const mirrorSettings = (values: Partial<MirroredSettings>): void => {
   useStore.getState().mirrorSettings(values);
 };
 
+/** Opens Fix the count for a pantry item, over whatever is on screen. */
+export const openFixCount = (pantryItemId: string): void => {
+  useStore.getState().setCountBeingFixed(pantryItemId);
+};
+
 /** The home the app shows; null before one is picked. */
 export const selectedHomeId = (): string | null =>
   useStore.getState().selectedHomeId;

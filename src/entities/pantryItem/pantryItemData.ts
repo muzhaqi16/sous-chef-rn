@@ -5,9 +5,9 @@ import {
 } from '#apollo/pendingWrites/useLocalWrite';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import type { Measure, ReadingSystem, UnitType } from '#domain/measure';
+import type { Amount, Measure, ReadingSystem, UnitType } from '#domain/measure';
 import { toShownNutrition } from '#domain/nutrition';
-import { foodNameKey } from '#domain/sameFood';
+import { foodNameKey, sameFood } from '#domain/sameFood';
 import { BatchStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
@@ -16,8 +16,10 @@ import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { absentFieldsOf } from '#replica/rowTables';
+import { serverStateOf } from '#replica/serverState';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
+import { useServerChange } from '#replica/useServerChange';
 import {
   type CategoryIndex,
   categoryIndexIn,
@@ -61,8 +63,10 @@ import {
   type PantryItemBatchRow,
   type PantryItemRow,
 } from './pantryRows.generated';
+import { answeredStackId } from './answeredStack';
 import { openPantryItemBatchWrite } from './pantryItemWrites';
 import { stackAmountIn } from './domain/stackAmount';
+import { writtenNote } from './domain/stockCount';
 import { inTrackingUnit } from './stock';
 import { stackMeasureOf } from './stackMeasure';
 import { storageOf } from './stockRows';
@@ -115,6 +119,7 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   storageLocationId: row.storageLocation?.id ?? null,
   storageLocationName: row.storageLocation?.name ?? null,
   ...storageOf(row),
+  shelfLifeDays: row.item.shelfLifeDays,
   fullPackages: row.stockBreakdown.fullPackages,
   activeBatchCount: row.activeBatchCount,
   netWeight: row.packageSize?.value ?? null,
@@ -141,6 +146,7 @@ const toPantryItemBatch = (
   quantity: row.quantity.value,
   status: row.status,
   isOpened: row.isOpened,
+  openedAt: row.openedAt,
   expiresOn: row.expiresOn,
   expiryKind: row.expiryKind,
   wasPastDateWhenFrozen: row.wasPastDateWhenFrozen,
@@ -150,13 +156,19 @@ const toPantryItemBatch = (
   packageSize: measureOrNull(row.packageSize, units),
   remaining: measureOrNull(row.remaining, units),
   remainingNetWeight: row.remaining?.value ?? null,
-  storeName: row.store?.name ?? null,
-  costPerUnit: row.unitPrice && moneyOf(row.unitPrice.money),
+  store: row.store && { id: row.store.id, name: row.store.name },
+  unitPrice: row.unitPrice && {
+    money: moneyOf(row.unitPrice.money),
+    per: {
+      quantity: row.unitPrice.per.value,
+      unitId: row.unitPrice.per.unitId,
+    },
+  },
   totalCost: row.totalPrice && moneyOf(row.totalPrice),
   purchasedOn: row.purchase?.purchasedAt ?? null,
   createdAt: row.createdAt,
   depletedAt: row.depletedAt,
-  notes: row.notes,
+  notes: writtenNote(row.notes),
 });
 
 /** A stack's packages; null until the device holds the unit they count in. */
@@ -229,6 +241,24 @@ export function usePantryItem(id: string | null): PantryItem | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
   const units = useUnitIndex();
   return row ? toPantryItem(row, units) : null;
+}
+
+/**
+ * Runs `changed` each time the server's copy of a pantry item moves: a feed
+ * page or a write's answer landed, never a local edit.
+ */
+export function usePantryItemServerChange(
+  id: string,
+  changed: () => void,
+): void {
+  const state = useTableRead(
+    heldReplica(),
+    PANTRY_ITEM_TABLE.name,
+    `pantryItem-server:${id}`,
+    open => serverStateOf(open, [{ table: PANTRY_ITEM_TABLE.name, id }]),
+    null,
+  );
+  useServerChange(state, changed);
 }
 
 /** `usePantryItem`, and once the device drops it the last it held: its list row draws it while it slides out. */
@@ -555,30 +585,50 @@ export function usePantryItemBatch(id: string | null): PantryItemBatch | null {
   return row ? toPantryItemBatch(row, units) : null;
 }
 
-/** A stack's batches the device holds, live, in no particular order. */
+/** The batches of a stack the device holds, read once with no watcher. */
+export function batchesOfStackNow(
+  pantryItemId: string,
+): readonly PantryItemBatch[] {
+  const store = heldReplica();
+  if (!store) return [];
+  const units = unitIndexIn(store);
+  return rowDb(store)
+    .select()
+    .from(pantryItemBatchRows)
+    .where(eq(pantryItemBatchRows.pantryItemId, pantryItemId))
+    .all()
+    .map(row => toPantryItemBatch(row, units));
+}
+
+/** The batches of these stacks the device holds, live, in no particular order. */
+export function useBatchesOfStacks(
+  pantryItemIds: readonly string[],
+): readonly PantryItemBatch[] {
+  return useTableRead<MappedRows<PantryItemBatch>>(
+    pantryItemIds.length > 0 ? heldReplica() : null,
+    BATCH_TABLES,
+    `pantryItemBatches:${pantryItemIds.join(',')}`,
+    (store, previous) =>
+      mapRows(
+        rowDb(store)
+          .select()
+          .from(pantryItemBatchRows)
+          .where(inArray(pantryItemBatchRows.pantryItemId, [...pantryItemIds]))
+          .orderBy(asc(pantryItemBatchRows.id))
+          .all(),
+        previous,
+        row => toPantryItemBatch(row, unitIndexIn(store)),
+        unitIndexIn(store),
+      ),
+    NO_MAPPED_ROWS,
+  ).values;
+}
+
+/** One stack's batches the device holds, live. */
 export function usePantryItemBatches(
   pantryItemId: string | null,
 ): readonly PantryItemBatch[] {
-  return useTableRead<MappedRows<PantryItemBatch>>(
-    pantryItemId ? heldReplica() : null,
-    BATCH_TABLES,
-    `pantryItemBatches:${pantryItemId ?? ''}`,
-    (store, previous) =>
-      pantryItemId
-        ? mapRows(
-            rowDb(store)
-              .select()
-              .from(pantryItemBatchRows)
-              .where(eq(pantryItemBatchRows.pantryItemId, pantryItemId))
-              .orderBy(asc(pantryItemBatchRows.id))
-              .all(),
-            previous,
-            row => toPantryItemBatch(row, unitIndexIn(store)),
-            unitIndexIn(store),
-          )
-        : NO_MAPPED_ROWS,
-    NO_MAPPED_ROWS,
-  ).values;
+  return useBatchesOfStacks(pantryItemId ? [pantryItemId] : []);
 }
 
 /**
@@ -734,6 +784,53 @@ export function findHeldPantryItemDuplicate(
     }
   }
   return null;
+}
+
+/** What an add put in a pantry, as the device shows it. */
+export interface AddedStock {
+  readonly stack: PantryItem;
+  /** How much went in, in the unit it was added in. */
+  readonly amount: Amount;
+  /** It went into stock already held, on a phone that owns its rows. */
+  readonly hasJoined: boolean;
+  /** More of the food is held, so the server may join it to that. */
+  readonly mayJoin: boolean;
+}
+
+/**
+ * Where the add of stack `id` landed: the stack it made, or the one whose
+ * package it became, which carries its id.
+ */
+export function addedStockNow(id: string): AddedStock | null {
+  const [made] = pantryItemsNow([id]);
+  if (made) {
+    return {
+      stack: made,
+      amount: { quantity: made.heldQuantity, unitId: made.unitId },
+      hasJoined: false,
+      mayJoin: heldStacksIn(made.pantryId).some(
+        stack =>
+          stack.id !== id &&
+          sameFood({ itemId: stack.itemId, name: stack.itemName }, made),
+      ),
+    };
+  }
+  const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, id);
+  const [joined] = batch ? pantryItemsNow([batch.pantryItemId]) : [];
+  return batch && joined
+    ? {
+        stack: joined,
+        amount: { quantity: batch.quantity.value, unitId: joined.unitId },
+        hasJoined: true,
+        mayJoin: false,
+      }
+    : null;
+}
+
+/** The stack a write's answer says it landed on, read once with no watcher. */
+export function answeredStackNow(data: unknown): PantryItem | null {
+  const id = answeredStackId(data);
+  return id ? pantryItemsNow([id])[0] ?? null : null;
 }
 
 /** A pantry's stacks of `itemId` that hold some of it, oldest first, read once with no watcher. */

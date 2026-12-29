@@ -40,7 +40,7 @@ const PantryBatchHistoryScreenContent: React.FC<
     <BatchListItem
       batch={item}
       onOpen={permissions.canEditItems ? openBatch : undefined}
-      onWaste={permissions.canRemoveItems ? setWastingBatchId : undefined}
+      onWaste={permissions.canEditItems ? setWastingBatchId : undefined}
     />
   );
 

@@ -999,7 +999,7 @@ Chrome is composed once, not per screen.
 - **`Sheet`** (`src/components/templates/Sheet.tsx`) is a bottom sheet's shell:
   `view | form | action | list`; `list` hands a scrollable that fills the sheet
   to the modal, since `BottomSheetView` cannot bound one. `form` brings the keyboard offset. In every
-  mode `ThemedTextInput` resolves to gorhom's `BottomSheetTextInput` rather than
+  mode `ThemedTextInput` resolves to the kit's `SheetTextInput` rather than
   RN's, which would leave the sheet blind to the keyboard, by asking gorhom
   whether it renders in a sheet. `ONE_DOOR_POLICIES` in `eslint/boundaries.js` hold the shell and the one input.
 - **`FormScreen`** is a full-screen form — a screen with a form's chrome. It is
@@ -1062,7 +1062,7 @@ conflict with it. How a sheet claims and releases it:
 [`ui-layer.md` § Bottom sheets](ui-layer.md#bottom-sheets). The two
 verified gorhom mechanics behind the sheet rules — why a scrollable must never
 sit inside `BottomSheetView`, and why sheet inputs must resolve to
-`BottomSheetTextInput` — are in [`ui-layer.md`](ui-layer.md), at the rules they
+`SheetTextInput` — are in [`ui-layer.md`](ui-layer.md), at the rules they
 shape.
 
 ### Theming and design tokens

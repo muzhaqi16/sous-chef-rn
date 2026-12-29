@@ -4,6 +4,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { holds, saidRecorded } from '#/test-utils/stockMessages';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { ConvertExpiredPantryItemToWasteDocument } from '#features/pantry/graphql/pantry.generated';
 import { translateIn } from '#i18n';
@@ -12,8 +13,6 @@ import { todayKey } from '#utils/dateUtils';
 import { useConvertExpiredToWaste } from '../useConvertExpiredToWaste';
 
 const t = translateIn('pantry');
-
-const onSuccess = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -26,7 +25,7 @@ const convertOver = (server: EdgeServer) =>
   renderHookOnDevice(
     () => ({
       stack: usePantryItem('item-1'),
-      write: useConvertExpiredToWaste({ onSuccess }),
+      write: useConvertExpiredToWaste(),
     }),
     {
       seed: [
@@ -46,21 +45,15 @@ const queued = () =>
     convertExpiredPantryItemToWaste: null,
   });
 
-const convert = async (
+const convert = (
   result: ReturnType<typeof convertOver>['result'],
   hasBatches: boolean,
-) => {
-  let stands: boolean | undefined;
-  await act(async () => {
-    stands = await result.current.write.convertExpiredPantryItemToWaste(
-      'item-1',
-      {
-        hasBatches,
-      },
-    );
-  });
-  return stands;
-};
+) =>
+  act(() =>
+    result.current.write.convertExpiredPantryItemToWaste('item-1', {
+      hasBatches,
+    }),
+  );
 
 /** The one request the convert sent, dated at the tap. */
 const sentOnce = (server: EdgeServer) =>
@@ -79,7 +72,7 @@ describe('useConvertExpiredToWaste', () => {
     const server = queued();
     const { result } = convertOver(server);
 
-    expect(await convert(result, false)).toBe(true);
+    await convert(result, false);
 
     expect(result.current.stack).toMatchObject({
       quantity: 0,
@@ -87,7 +80,9 @@ describe('useConvertExpiredToWaste', () => {
       condition: 'SPOILED',
     });
     sentOnce(server);
-    expect(onSuccess).toHaveBeenCalledWith({ hasBatches: false });
+    expect(saidRecorded()).toEqual([
+      'Item item-1: none left | Threw out what had expired',
+    ]);
   });
 
   // Which batches expired is the server's to say.
@@ -95,11 +90,13 @@ describe('useConvertExpiredToWaste', () => {
     const server = queued();
     const { result } = convertOver(server);
 
-    expect(await convert(result, true)).toBe(true);
+    await convert(result, true);
 
     expect(result.current.stack).toMatchObject(AS_SEEDED);
     sentOnce(server);
-    expect(onSuccess).toHaveBeenCalledWith({ hasBatches: true });
+    expect(saidRecorded()).toEqual([
+      'Item item-1 | Threw out what had expired',
+    ]);
   });
 
   it('takes the stack the server recomputed once the convert applies', async () => {
@@ -111,8 +108,9 @@ describe('useConvertExpiredToWaste', () => {
           pantryItem: {
             __typename: 'PantryItem',
             id: 'item-1',
+            itemName: 'Item item-1',
             quantity: { value: 1 },
-            heldQuantity: { value: 1, unitId: 'unit-pc' },
+            ...holds(1, 'unit-pc'),
             condition: 'GOOD',
             activeBatchCount: 1,
           },
@@ -121,13 +119,16 @@ describe('useConvertExpiredToWaste', () => {
     );
     const { result } = convertOver(server);
 
-    expect(await convert(result, true)).toBe(true);
+    await convert(result, true);
 
     expect(result.current.stack).toMatchObject({
       quantity: 1,
       heldQuantity: 1,
       condition: 'GOOD',
     });
+    expect(saidRecorded()).toEqual([
+      'Item item-1: 1 pc | Threw out what had expired',
+    ]);
   });
 
   it.each([false, true])(
@@ -147,10 +148,9 @@ describe('useConvertExpiredToWaste', () => {
       );
       const { result } = convertOver(server);
 
-      expect(await convert(result, hasBatches)).toBe(false);
+      await convert(result, hasBatches);
 
       expect(result.current.stack).toMatchObject(AS_SEEDED);
-      expect(onSuccess).not.toHaveBeenCalled();
       expect(alertService.alert).toHaveBeenCalledWith(
         t('errors.notFoundTitle'),
         expect.stringContaining('could not be found'),

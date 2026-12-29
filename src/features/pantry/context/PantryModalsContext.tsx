@@ -1,11 +1,8 @@
 import React, { useState, type ReactNode } from 'react';
 import { createActionsContext } from '#hooks/utils/createActionsContext';
 import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { usePantryItemActions } from '#features/pantry/hooks/usePantryItemActions';
-import { ConsumePantryItemModal } from '#features/pantry/components/modals/ConsumePantryItemModal';
-import { RecordWastePantryItemModal } from '#features/pantry/components/modals/RecordWastePantryItemModal';
-import { RestockPantryItemModal } from '#features/pantry/components/modals/RestockPantryItemModal';
+import { PantryJobSheets } from '#features/pantry/components/modals/PantryJobSheets';
 import { AddToPantrySheet } from '#features/pantry/components/modals/AddToPantrySheet/AddToPantrySheet';
 import { AddStorageLocationSheet } from '#features/catalog/ui/AddStorageLocationSheet/AddStorageLocationSheet';
 
@@ -69,8 +66,6 @@ export function PantryModalsProvider({
   };
   const [addLocationSheetVisible, setAddLocationSheetVisible] = useState(false);
 
-  // The compact use sheet ships with the stock check.
-  const compactUse = useFeatureFlag('pantryTrackingFoundation');
   const [itemsAdded, setItemsAdded] = useState(false);
 
   // Force-close pantry-bound sheets when pantryId vanishes. Adjusting state
@@ -85,29 +80,16 @@ export function PantryModalsProvider({
     }
   }
 
-  const {
-    consumeModal,
-    wasteModal,
-    restockModal,
-    handleConfirmConsume,
-    handleConfirmWaste,
-    handleConfirmRestock,
-    handleConsumeItem,
-    handleWasteItem,
-    handleRestockItem,
-    openRestockAsking,
-    handleEditItem,
-    handleDeleteItem,
-  } = usePantryItemActions({
+  const { jobs, handleEditItem, handleDeleteItem } = usePantryItemActions({
     pantryId,
     removeItem,
     navigateTo,
   });
 
   const actions: PantryModalsActions = {
-    handleConsumeItem,
-    handleWasteItem,
-    handleRestockItem,
+    handleConsumeItem: jobs.handleConsumeItem,
+    handleWasteItem: jobs.handleWasteItem,
+    handleRestockItem: jobs.handleRestockItem,
     handleEditItem,
     handleDeleteItem,
     openAddSheet: () => openAddSheetOn('search'),
@@ -131,7 +113,7 @@ export function PantryModalsProvider({
 
   // The add sheet gives way to the restock form when a + needs an amount.
   const handleRestockNeedsAmount = (itemId: string, reason: string) => {
-    if (!openRestockAsking(itemId, reason)) return false;
+    if (!jobs.openRestockAsking(itemId, reason)) return false;
     handleAddSheetClose();
     return true;
   };
@@ -140,34 +122,7 @@ export function PantryModalsProvider({
     <PantryModalsActionsProvider actions={actions}>
       {children}
 
-      {!!consumeModal.visible && (
-        <ConsumePantryItemModal
-          compact={compactUse}
-          visible={consumeModal.visible}
-          pantryItemId={consumeModal.itemId}
-          onClose={consumeModal.close}
-          onConfirm={handleConfirmConsume}
-        />
-      )}
-
-      {!!wasteModal.visible && (
-        <RecordWastePantryItemModal
-          visible={wasteModal.visible}
-          pantryItemId={wasteModal.itemId}
-          onClose={wasteModal.close}
-          onConfirm={handleConfirmWaste}
-        />
-      )}
-
-      {!!restockModal.visible && (
-        <RestockPantryItemModal
-          visible={restockModal.visible}
-          pantryItemId={restockModal.itemId}
-          reason={restockModal.reason}
-          onClose={restockModal.close}
-          onConfirm={handleConfirmRestock}
-        />
-      )}
+      <PantryJobSheets jobs={jobs} />
 
       {!!addSheetVisible && (
         <AddToPantrySheet

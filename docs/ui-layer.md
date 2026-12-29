@@ -122,7 +122,7 @@ because no check can tell them apart:
   scrolls once the content passes the window, as gorhom's own dynamic-sizing
   example does. `form` is the same for inputs: it names no stops, so it sizes
   to its content and gorhom lifts it above the keyboard. In every mode the
-  inputs inside resolve to gorhom's `BottomSheetTextInput` themselves. `list`
+  inputs inside resolve to the kit's `SheetTextInput` themselves. `list`
   puts its child in a plain `flex: 1` view the modal bounds, and clears the
   home indicator there unless `bottomInset="content"` says the content pads its
   own scroll. A scroll view bounds no height, which is why a sheet whose
@@ -153,8 +153,8 @@ because no check can tell them apart:
   - **One open sheet per screen** (`ui.md` § Sheets and dialogs). The sheets a
     screen opens from its own actions are one union in `useActiveSheet`:
     opening one closes the others, and a sheet's late dismiss never closes the
-    one that replaced it. A flow's sheet, such as a write's batch-use or
-    recount sheet, keeps the flow's state because the flow produces its data;
+    one that replaced it. A flow's sheet, such as those of an item's jobs
+    (`usePantryJobs`), keeps the flow's state because the flow produces its data;
     gorhom stacks presentations, not payloads.
   - **Unsaved input** (`ui.md` § Sheets and dialogs). With
     `useSheetUnsavedInput(formState.isDirty)` reported, closing the sheet by
@@ -239,6 +239,10 @@ core and have no React Native in them. A host registers what shows them:
 - **Toasts:** `ToastProvider` registers itself through `_setToastDispatch` and
   pairs each outcome type with its haptic (success, error, warning; `info` is
   silent; `Toast.test.tsx`).
+- **A change to stock** is told by `useStockMessage` (`tellChange`,
+  `tellAdded`), never by a toast of its own: what the item holds now, what
+  changed in the history's words, a date the app worked out, and Fix, which
+  opens the count. A stock check tells its round in one message.
 - **Alerts:** `installNativePlatform` registers the OS alert at startup, so an
   alert raised before the app renders still shows. `AlertProvider` replaces it
   with the app's dialog once it mounts. An alert that only tells is trouble,
@@ -601,8 +605,10 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   it opens sheets of its own, and runs with Show tutorials off. Not now puts a
   tour away until the next session; End marks every step shown.
 - **`ThemedTextInput` in a sheet.** A plain RN `TextInput` leaves the sheet
-  blind to the keyboard: gorhom's keyboard handling waits on its own input's
-  focus. `BottomSheetTextInput` throws outside a sheet, so `ThemedTextInput`
+  blind to the keyboard: gorhom's keyboard handling waits on an input telling
+  it of its focus, as `SheetTextInput` does with
+  [gorhom's own handlers](https://gorhom.dev/react-native-bottom-sheet/keyboard-handling)
+  moved to the UI thread. It throws outside a sheet, so `ThemedTextInput`
   asks gorhom where it renders (`useInBottomSheet`, over
   `useBottomSheetInternal(true)`, `null` outside a sheet), and every kit input,
   search field and counter is right in any sheet mode with no prop; one ref
@@ -615,8 +621,8 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   keyboard gorhom shrinks the content area to fit. A keyboard-aware scroll view
   would scroll by the field's position measured before gorhom moves the sheet,
   and overshoot by the move. Measured on the Pixel 7 emulator with the real
-  keyboard (2026-11-30): Adjust Quantity, the barcode Add Item form's
-  Description and its lowest field (SKU) all sat above the keyboard with the
+  keyboard (2026-11-30): the barcode Add Item form's
+  Description and its lowest field (SKU) both sat above the keyboard with the
   header in view; the lowest field sat flush on it, brought there by Android's
   own scroll-to-focus. iOS scrolls to a field only as it takes focus, before
   gorhom shrinks the content, so there `useFocusedFieldInView` scrolls to it
@@ -769,9 +775,7 @@ The rules are in `ui.md` § Forms; the mechanisms:
   `RecordWastePantryItemModal`).
 - **A form over data it reads** passes the seeded object as `values`, with
   `resetOptions: { keepDirtyValues: true }`, so a later read restates every
-  field the user has not touched (`PantryItemForm`, `PantrySettings`). A rule
-  that judges a field against what it was seeded with reads that from the
-  resolver's `context` (the edit form's amount).
+  field the user has not touched (`PantryItemForm`, `PantrySettings`).
 - **Lazy messages** (`const msg = key => () => t(key)`, pattern in
   `src/utils/validation/common.ts`). A schema is built once at module scope,
   so an eagerly-resolved message freezes whichever language was active at

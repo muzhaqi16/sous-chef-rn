@@ -1,22 +1,56 @@
 import type { ExpiryKind, StillGoodMove } from '#domain/expiry';
-import type { Measure } from '#domain/measure';
 import type { Seen } from '#domain/seen';
+import type {
+  PantryItemBatch,
+  StackWithUnit,
+} from '#entities/pantryItem/domain/pantryItem';
+import type { StockCount } from '#entities/pantryItem/domain/stockCount';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
 
 /**
- * One row's answer. "Some left" states what is there, in the stack's unit;
- * with `contents`, the packages found and what they hold, as a recount does.
+ * One row's answer. "Some left" states what is there, more than recorded or
+ * less, with the date of what is beyond the record; null for the rest's.
  */
 export type StockCheckChoice =
   | { answer: 'STILL_HAVE' }
   | { answer: 'STILL_GOOD' }
   | {
       answer: 'SOME_LEFT';
-      quantity: number;
-      contents?: { amount: number; unitId: string };
+      count: StockCount;
+      expiresOn: string | null;
     }
   | { answer: 'USED_UP' }
   | { answer: 'THREW_OUT'; reason: WasteReason };
+
+/** How a check found the stacks it recorded an answer for. */
+export interface CheckFound {
+  readonly right: number;
+  readonly changed: number;
+  readonly gone: number;
+}
+
+/** Sums up a check's answers; stock bought beyond the record changes it. */
+export function checkFound(
+  answers: readonly { choice: StockCheckChoice; bought?: unknown }[],
+): CheckFound {
+  const found = { right: 0, changed: 0, gone: 0 };
+  for (const { choice, bought } of answers) {
+    switch (choice.answer) {
+      case 'STILL_HAVE':
+      case 'STILL_GOOD':
+        found[bought ? 'changed' : 'right'] += 1;
+        break;
+      case 'SOME_LEFT':
+        found.changed += 1;
+        break;
+      case 'USED_UP':
+      case 'THREW_OUT':
+        found.gone += 1;
+        break;
+    }
+  }
+  return found;
+}
 
 /** A held stack and its dates, which "Still good" moves whatever it is counted in. */
 export interface DatedStack {
@@ -41,14 +75,8 @@ export interface DatedStack {
 
 /** A held stack as a stock check asks about it, and what the person sees of it. */
 export interface StackToCheck extends DatedStack {
-  readonly amountLeft: Measure;
-  /** The stack's own unit, which "Some left" is counted in. */
-  readonly unitSymbol: string;
-  /** The unit what a package holds is counted in: "Some left" can count it too. */
-  readonly contents: {
-    readonly unitId: string;
-    readonly unitSymbol: string;
-  } | null;
+  readonly stack: StackWithUnit;
+  readonly batches: readonly PantryItemBatch[];
 }
 
 /** One stack's answer, judged from what the person saw of it. */

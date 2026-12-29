@@ -182,9 +182,6 @@
     "priorityLow": "Bassa",
     "priorityHigh": "Alta",
     "store": "Negozio preferito",
-    "storePlaceholder": "es., Costco",
-    "boughtAt": "Acquistato da {{store}}",
-    "addBoughtAt": "Aggiungi dove l'hai comprato",
     "storeNotCorrected": "Il negozio non è stato salvato. Un articolo di uno scontrino o già in dispensa mantiene il suo.",
     "packageSizeCleared": "Questo articolo era già nella lista con un'altra dimensione della confezione, quindi la riga non ne registra più una.",
     "aisles": {

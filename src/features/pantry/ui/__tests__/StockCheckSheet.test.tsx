@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  act,
   fireEvent,
   screen,
   userEvent,
@@ -11,6 +12,7 @@ import { aHome } from '#/test-utils/builders/home';
 import {
   aPantry,
   aPantryItem,
+  aPantryItemBatch,
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import {
@@ -19,13 +21,23 @@ import {
   renderOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { counted } from '#/test-utils/countedEvents';
 import { Text as AppText } from '#components/atoms/Text';
-import { kitTestIDs } from '#components/testIDs';
+import {
+  EMPTY_LEVEL,
+  FULL_LEVEL,
+  PACKAGE_LEVELS,
+} from '#entities/pantryItem/domain/openPackage';
 import type {
   StockCheckAnswer,
   StockDoubtReason,
 } from '#entities/pantryItem/domain/stockCheck';
-import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import {
+  RestockPantryItemDocument,
+  UpdatePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
+import { saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { alertService } from '#services/alertService';
@@ -74,7 +86,6 @@ const refusing = (
   ...refused: readonly {
     id: string;
     code: 'VALIDATION_FAILED' | 'VERSION_CONFLICT';
-    path?: string;
   }[]
 ): AnswerOf<typeof RecordPantryStockCheckDocument> => ({
   recordPantryStockCheck: {
@@ -88,10 +99,10 @@ const refusing = (
       version: 1,
       stockToConfirm: [],
     },
-    results: refused.map(({ id, code, path }) => ({
+    results: refused.map(({ id, code }) => ({
       pantryItemId: id,
       didSucceed: false,
-      failure: { code, issues: path ? [{ path }] : [] },
+      failure: { code, issues: [] },
       pantryItem: null,
     })),
   },
@@ -118,6 +129,24 @@ const pick = (id: string, answer: StockCheckAnswer) =>
 const save = () =>
   fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
 
+const rowOf = (id: string) =>
+  within(screen.getByTestId(pantryTestIDs.stockCheckRow(id)));
+
+/** Opens a row's count, on what is recorded. */
+const recount = (id: string) => {
+  pick(id, 'STILL_HAVE');
+  pick(id, 'SOME_LEFT');
+};
+
+/** Opens a row's count and sets how many there are. */
+const countAs = (id: string, amount: string) => {
+  recount(id);
+  fireEvent.changeText(
+    rowOf(id).getByTestId(pantryTestIDs.countAmount),
+    amount,
+  );
+};
+
 const answerOf = (id: string, answer: StockCheckAnswer) =>
   screen.queryByTestId(pantryTestIDs.stockCheckAnswer(id, answer));
 
@@ -132,6 +161,10 @@ const yogurt = aPantryItem({
   expiresOn: addDaysToKey(todayKey(), -1),
   stillGoodStepDays: 4,
   stillGoodKind: 'PERISHABLE_ESTIMATE',
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
 });
 
 it('freezes a row near its date without recording a stock answer', async () => {
@@ -210,6 +243,7 @@ it("keeps a refused row's answer open and says why, the round saved", async () =
   expect(onDismiss).not.toHaveBeenCalled();
   // Put away for the day: the refused row is answered again in this opening.
   expect(onSaved).toHaveBeenCalledTimes(1);
+  expect(saidRecorded()).toEqual(['1 was right']);
 });
 
 it("asks before closing over a refused row's kept answer", async () => {
@@ -273,78 +307,277 @@ it('puts a stack answered Used up back on the check when the server refuses the 
   expect(screen.getByText('not saved: forbidden')).toBeVisible();
 });
 
-it('says why a counted row was refused on its amount, the field checked again', async () => {
+it('says why a counted row was refused, its count kept', async () => {
   const server = naming(doubted(eggs)).answers(
     RecordPantryStockCheckDocument,
     refusing({ id: 'eggs', code: 'VERSION_CONFLICT' }),
   );
   await openCheck(server, [eggs]);
 
-  pick('eggs', 'STILL_HAVE');
-  pick('eggs', 'SOME_LEFT');
-  const left = screen.getByTestId(pantryTestIDs.stockCheckLeft('eggs'));
-  fireEvent.changeText(left, '6');
+  countAs('eggs', '1');
   save();
   await server.answered(RecordPantryStockCheckDocument);
 
   expect(
-    screen.getByTestId(
-      kitTestIDs.inputError(pantryTestIDs.stockCheckLeft('eggs')),
-    ),
-  ).toHaveTextContent(t('pantryScreen.stockCheckStale'));
-  expect(left).toHaveProp('value', '6');
-});
-
-// The server names the input it refused: what is left inside, not the count.
-it('says why on what is left inside when the server names it', async () => {
-  const carton = aPantryItem({
-    id: 'milk',
-    name: 'Milk',
-    version: 2,
-    quantity: 2,
-    unit: { symbol: 'carton' },
-    packageSize: { value: 64, unit: 'fl oz', type: 'VOLUME' },
-    netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
-  });
-  const server = naming(doubted(carton)).answers(
-    RecordPantryStockCheckDocument,
-    refusing({
-      id: 'milk',
-      code: 'VALIDATION_FAILED',
-      path: 'remaining',
-    }),
-  );
-  await openCheck(server, [carton]);
-
-  pick('milk', 'STILL_HAVE');
-  pick('milk', 'SOME_LEFT');
-  fireEvent.changeText(
-    screen.getByTestId(pantryTestIDs.stockCheckLeft('milk')),
+    rowOf('eggs').getByText(t('pantryScreen.stockCheckStale')),
+  ).toBeVisible();
+  expect(rowOf('eggs').getByTestId(pantryTestIDs.countAmount)).toHaveProp(
+    'value',
     '1',
   );
-  fireEvent.changeText(screen.getByDisplayValue(''), '40');
+});
+
+/** One purchase of a jar that says no size. */
+const honey = aPantryItem({
+  id: 'honey',
+  name: 'Honey',
+  version: 3,
+  quantity: 1,
+  unit: { symbol: 'jar' },
+  batches: [aPantryItemBatch({ id: 'b1' })],
+});
+/** One purchase of a 64 fl oz carton. */
+const carton = aPantryItem({
+  id: 'milk',
+  name: 'Milk',
+  version: 2,
+  quantity: 1,
+  unit: { symbol: 'carton' },
+  packageSize: { value: 64, unit: 'fl oz', type: 'VOLUME' },
+  netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
+  batches: [aPantryItemBatch({ id: 'b1' })],
+});
+/** Two cartons bought on two days, the later of `size` fl oz. */
+const twoCartons = (size: number) => ({
+  ...carton,
+  quantity: 2,
+  batches: [64, size].map((value, index) =>
+    aPantryItemBatch({
+      id: `b${index + 1}`,
+      quantity: 1,
+      packageSize: { value, unit: 'fl oz', type: 'VOLUME' },
+    }),
+  ),
+});
+const HALF_LEVEL = PACKAGE_LEVELS.indexOf(1 / 2);
+
+it.each<[string, PantryItemSeed, number, string, object, string]>([
+  [
+    'half a jar as half of one',
+    honey,
+    HALF_LEVEL,
+    'About 1/2 left',
+    {
+      answer: 'SOME_LEFT',
+      packages: {
+        fullPackages: 0,
+        openPackage: { value: 0.5, unit: { id: 'unit-jar' } },
+      },
+    },
+    'level',
+  ],
+  [
+    'half a carton as what is in it',
+    carton,
+    HALF_LEVEL,
+    'About 1/2 left, 32 fl oz',
+    {
+      answer: 'SOME_LEFT',
+      packages: {
+        fullPackages: 0,
+        openPackage: { value: 32, unit: { id: 'unit-fl oz' } },
+      },
+    },
+    'level',
+  ],
+  [
+    'half a carton of two bought on two days as a full one and what is in it',
+    twoCartons(64),
+    HALF_LEVEL,
+    'About 1/2 left, 32 fl oz',
+    {
+      answer: 'SOME_LEFT',
+      packages: {
+        fullPackages: 1,
+        openPackage: { value: 32, unit: { id: 'unit-fl oz' } },
+      },
+    },
+    'level',
+  ],
+  [
+    'half a carton of two sizes as a part of one, which has no one size',
+    twoCartons(32),
+    HALF_LEVEL,
+    'About 1/2 left',
+    {
+      answer: 'SOME_LEFT',
+      packages: {
+        fullPackages: 1,
+        openPackage: { value: 0.5, unit: { id: 'unit-carton' } },
+      },
+    },
+    'level',
+  ],
+  [
+    'an empty jar as used up',
+    honey,
+    EMPTY_LEVEL,
+    'Empty',
+    { answer: 'USED_UP' },
+    'level',
+  ],
+  [
+    'a level left where it stood as still there',
+    honey,
+    FULL_LEVEL,
+    'Full',
+    { answer: 'STILL_HAVE' },
+    'preset',
+  ],
+])('records %s', async (_case, stack, level, says, answer, givenBy) => {
+  const server = naming(doubted(stack)).answers(
+    RecordPantryStockCheckDocument,
+    refusing(),
+  );
+  await openCheck(server, [stack]);
+
+  recount(stack.id);
+  fireEvent.press(screen.getByTestId(pantryTestIDs.packageLevelMark(level)));
+  expect(
+    screen.getByTestId(pantryTestIDs.packageLevel),
+  ).toHaveAccessibilityValue({ text: says });
   save();
   await server.answered(RecordPantryStockCheckDocument);
 
-  expect(screen.getByText(t('errors.codes.validationFailed'))).toBeVisible();
-  expect(
-    screen.queryByTestId(
-      kitTestIDs.inputError(pantryTestIDs.stockCheckLeft('milk')),
-    ),
-  ).toBeNull();
+  expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([
+    expect.objectContaining({
+      input: expect.objectContaining({
+        entries: [
+          { pantryItemId: stack.id, version: stack.version, ...answer },
+        ],
+      }),
+    }),
+  ]);
+  expect(counted('package_amount_stated')).toEqual([
+    { where: 'stock_check', by: givenBy },
+  ]);
 });
 
-it('refuses an amount left it cannot read on the field, and sends nothing', async () => {
+// Found stock joins the rest unless it was bought, which is a restock of its
+// own beside the answer, the recorded stock confirmed.
+it('records more than the pantry says as found, or as just bought, and says what it found', async () => {
+  const checked = [eggs, milk, honey, yogurt];
+  const server = naming(...checked.map(stack => doubted(stack))).answers(
+    RecordPantryStockCheckDocument,
+    refusing(),
+  );
+  await openCheck(server, checked);
+
+  countAs('eggs', '5');
+  countAs('milk', '3');
+  pick('honey', 'STILL_HAVE');
+  pick('yogurt', 'USED_UP');
+  fireEvent.press(rowOf('milk').getByTestId(pantryTestIDs.countJustBought));
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
+  await server.receives(RestockPantryItemDocument);
+
+  expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([
+    expect.objectContaining({
+      input: expect.objectContaining({
+        entries: [
+          {
+            pantryItemId: 'eggs',
+            answer: 'SOME_LEFT',
+            version: 4,
+            packages: {
+              fullPackages: 5,
+              openPackage: { value: 0, unit: { id: 'unit-pc' } },
+            },
+            found: { isCombined: true },
+          },
+          { pantryItemId: 'milk', answer: 'STILL_HAVE', version: 7 },
+          { pantryItemId: 'honey', answer: 'STILL_HAVE', version: 3 },
+          { pantryItemId: 'yogurt', answer: 'USED_UP', version: 2 },
+        ],
+      }),
+    }),
+  ]);
+  expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+    expect.objectContaining({
+      input: expect.objectContaining({ id: 'milk' }),
+    }),
+  ]);
+  expect(counted('stock_counted')).toEqual([
+    { where: 'stock_check', went: 'up', extra: 'here' },
+    { where: 'stock_check', went: 'up', extra: 'bought' },
+  ]);
+  expect(saidRecorded()).toEqual(['1 was right, 2 changed, 1 is gone']);
+});
+
+it("asks a refused level again from where the stack stands by then, so saving it unmoved keeps another member's use", async () => {
+  const server = naming(doubted(honey)).answers(
+    RecordPantryStockCheckDocument,
+    refusing({ id: 'honey', code: 'VERSION_CONFLICT' }),
+  );
+  await openCheck(server, [honey]);
+  const slider = () => screen.getByTestId(pantryTestIDs.packageLevel);
+  const mark = (level: number) =>
+    fireEvent.press(screen.getByTestId(pantryTestIDs.packageLevelMark(level)));
+
+  recount('honey');
+  mark(EMPTY_LEVEL);
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
+  // Another member used half of it.
+  act(() =>
+    seedDevice(
+      ...kitchen({ ...honey, version: 4, quantity: 0.5, fullPackages: 0 }),
+    ),
+  );
+
+  expect(screen.getByText(t('pantryScreen.stockCheckStale'))).toBeVisible();
+  expect(slider()).toHaveAccessibilityValue({ text: 'About 1/2 left' });
+
+  // Moved, the row is answered again, and says so no more.
+  mark(EMPTY_LEVEL);
+  expect(screen.queryByText(t('pantryScreen.stockCheckStale'))).toBeNull();
+  mark(HALF_LEVEL);
+  save();
+  await server.answered(RecordPantryStockCheckDocument, 2);
+
+  expect(server.requestsFor(RecordPantryStockCheckDocument)[1]).toMatchObject({
+    input: {
+      entries: [{ pantryItemId: 'honey', version: 4, answer: 'STILL_HAVE' }],
+    },
+  });
+});
+
+// No one level is of two open jars.
+it('asks for the one amount of a stack with two part-used jars', async () => {
+  const stack = {
+    ...honey,
+    quantity: 0.75,
+    fullPackages: 0,
+    batches: [
+      aPantryItemBatch({ id: 'b1', quantity: 0.25 }),
+      aPantryItemBatch({ id: 'b2', quantity: 0.5 }),
+    ],
+  };
+  await openCheck(naming(doubted(stack)), [stack]);
+
+  recount(stack.id);
+
+  expect(screen.getByTestId(pantryTestIDs.countAmount)).toBeVisible();
+  expect(screen.queryByTestId(pantryTestIDs.packageLevel)).toBeNull();
+});
+
+it('refuses a count it cannot read on the field, and sends nothing', async () => {
   const server = naming(doubted(eggs));
   const onDismiss = jest.fn();
   await openCheck(server, [eggs], { onDismiss });
 
-  pick('eggs', 'STILL_HAVE');
-  pick('eggs', 'SOME_LEFT');
-  fireEvent.changeText(
-    screen.getByTestId(pantryTestIDs.stockCheckLeft('eggs')),
-    'a few',
-  );
+  countAs('eggs', '');
   // Saving checks the form first, asynchronously.
   await userEvent
     .setup()
@@ -366,10 +599,8 @@ it("says the server's evidence once when every row shares it", async () => {
   );
   expect(screen.getAllByText(confirmed)).toHaveLength(1);
   const pastExpiry = t('pantryScreen.stockDoubtPastExpiry');
-  const row = (id: string) =>
-    within(screen.getByTestId(pantryTestIDs.stockCheckRow(id)));
-  expect(row('milk').getByText(pastExpiry)).toBeVisible();
-  expect(row('eggs').queryByText(pastExpiry)).toBeNull();
+  expect(rowOf('milk').getByText(pastExpiry)).toBeVisible();
+  expect(rowOf('eggs').queryByText(pastExpiry)).toBeNull();
 });
 
 it('offers Still good in place of Still have on a row whose date has come', async () => {

@@ -316,7 +316,6 @@ export const ShoppingListDetailsStep: React.FC<
           value={storeName}
           onChangeText={text => setFieldValue('storeName', text)}
           onStoreSelected={handleStoreSelected}
-          placeholder={t('shoppingListScreens.storePlaceholder')}
           helperText={t('labels.storeSelectHint')}
         />
 

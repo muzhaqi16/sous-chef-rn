@@ -15,10 +15,15 @@ import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { theKitchenUnits } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import type { SettleStatus } from '#apollo/utils/settleMutation';
 import type {
   PantryItem,
   PantryItemChanges,
 } from '#entities/pantryItem/domain/pantryItem';
+import {
+  countOfPieces,
+  type StockCount,
+} from '#entities/pantryItem/domain/stockCount';
 import {
   usePantryItem,
   usePantryItemBatch,
@@ -28,7 +33,6 @@ import {
   CorrectPantryItemPackageSizeDocument,
   UpdatePantryDocument,
   UpdatePantryItemDocument,
-  UpdatePantryItemQuantityDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
@@ -37,12 +41,11 @@ import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import {
-  useAdjustPantryItemQuantity,
   useCorrectPackageSize,
+  useCountPantryItem,
   useMovePantryItem,
   useSavePantry,
   useUpdatePantryItem,
-  useUpdatePantryItemQuantity,
 } from '../pantryData';
 
 const t = translateIn('pantry');
@@ -74,12 +77,11 @@ function onDevice(
 ) {
   return renderHookOnDevice(
     () => ({
-      ...useAdjustPantryItemQuantity(),
+      ...useCountPantryItem(),
       ...useCorrectPackageSize(),
       ...useMovePantryItem(),
       ...useSavePantry(),
       ...useUpdatePantryItem(),
-      ...useUpdatePantryItemQuantity(),
       stack: usePantryItem('jars'),
       batch: usePantryItemBatch('b1'),
     }),
@@ -101,6 +103,11 @@ const resize = (
 const correct = (writes: Writes, over?: Partial<PackageSizeCorrectionInput>) =>
   writes.correctPackageSize('jars', 'b1', resize(over));
 
+const oneAndAHalf = {
+  count: { packages: countOfPieces(1.5) },
+  expiresOn: null,
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
@@ -108,14 +115,17 @@ beforeEach(() => {
 describe('a latest write', () => {
   it.each([
     {
-      write: 'a recount',
+      write: 'a count',
       document: AdjustPantryItemQuantityDocument,
       send: (writes: Writes) =>
-        writes.adjustQuantity('jars', { newQuantity: 1.5, reason: 'Recount' }),
+        writes.countStock('jars', { ...oneAndAHalf, note: 'Recount' }),
       sent: {
         input: {
           id: 'jars',
-          quantity: { value: 1.5, unit: { id: 'unit-jar' } },
+          packages: {
+            fullPackages: 1,
+            openPackage: { value: 0.5, unit: { id: 'unit-jar' } },
+          },
           reason: 'Recount',
           version: 4,
         },
@@ -168,19 +178,6 @@ describe('a latest write', () => {
         batchesFirst: 100,
       },
     },
-    {
-      write: 'an amount',
-      document: UpdatePantryItemQuantityDocument,
-      send: (writes: Writes) =>
-        writes.updateQuantity('jars', { quantity: '3' }),
-      sent: {
-        input: {
-          id: 'jars',
-          quantity: { value: '3', unit: { id: 'unit-jar' } },
-          version: 4,
-        },
-      },
-    },
   ])(
     'sends $write at the version the device holds as it sends',
     async ({ document, send, sent }) => {
@@ -201,12 +198,11 @@ describe('a latest write', () => {
 
   it.each([
     {
-      write: 'recount',
-      send: (writes: Writes) =>
-        writes.adjustQuantity('jars', { newQuantity: 1, reason: 'Recount' }),
-      failed: false,
+      write: 'count',
+      send: (writes: Writes) => writes.countStock('jars', oneAndAHalf),
+      failed: expect.objectContaining({ status: 'failed' }),
       title: () => t('labels.error'),
-      body: () => t('errors.adjustQuantityFailed'),
+      body: () => t('stockCount.failed'),
     },
     {
       write: 'move',
@@ -232,14 +228,6 @@ describe('a latest write', () => {
       write: 'edit',
       send: (writes: Writes) =>
         writes.updatePantryItem('jars', { name: 'Clover honey' }),
-      failed: false,
-      title: () => t('labels.error'),
-      body: () => t('errors.updateItemFailed'),
-    },
-    {
-      write: 'amount',
-      send: (writes: Writes) =>
-        writes.updateQuantity('jars', { quantity: '3' }),
       failed: false,
       title: () => t('labels.error'),
       body: () => t('errors.updateItemFailed'),
@@ -276,63 +264,6 @@ describe('a latest write', () => {
   });
 });
 
-describe('an amount set', () => {
-  it('shows and sends nothing for an amount no parser can read', async () => {
-    const server = new EdgeServer();
-    const writes = onDevice(server);
-
-    let stands: boolean | undefined;
-    await act(async () => {
-      stands = await writes.current.updateQuantity('jars', { quantity: 'abc' });
-    });
-
-    expect(stands).toBe(false);
-    expect(writes.current.stack?.quantity).toBe(2);
-    expect(server.received).toEqual([]);
-    expect(alertService.alert).not.toHaveBeenCalled();
-  });
-
-  it('stated in the dozen a stack is shown in, holds the pieces it stands for', async () => {
-    const eggs = aPantryItem({
-      id: 'eggs',
-      quantity: 12,
-      unit: { symbol: 'pc' },
-      displayUnit: { symbol: 'doz', of: 'pc', factor: 12 },
-      displayAmount: { value: 1, unit: 'doz' },
-    });
-    const server = new EdgeServer();
-    const { result } = renderHookOnDevice(
-      () => ({
-        ...useUpdatePantryItemQuantity(),
-        stack: usePantryItem('eggs'),
-      }),
-      { seed: [aPantry({ id: 'p1', items: [eggs] })], link: server.link },
-    );
-
-    act(() => {
-      void result.current.updateQuantity('eggs', {
-        quantity: '2',
-        inShownUnit: true,
-      });
-    });
-    await server.receives(UpdatePantryItemQuantityDocument);
-
-    expect(result.current.stack).toMatchObject({
-      heldQuantity: 24,
-      displayAmount: { quantity: 2, unitId: 'unit-doz' },
-    });
-    expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
-      {
-        input: {
-          id: 'eggs',
-          quantity: { value: '2', unit: { id: 'unit-doz' } },
-          version: 1,
-        },
-      },
-    ]);
-  });
-});
-
 describe('a pantry save', () => {
   const larder = (version: number) =>
     aPantry({ id: 'p1', name: 'Kitchen', description: 'Main', version });
@@ -362,95 +293,146 @@ describe('a pantry save', () => {
   });
 });
 
-describe('a recount', () => {
-  it('shows what was counted in the stack’s own units at once, and stands queued', async () => {
-    const server = new EdgeServer().answers(AdjustPantryItemQuantityDocument, {
-      adjustPantryItemQuantity: null,
-    });
-    const writes = onDevice(server);
-
-    let stands: boolean | undefined;
-    await act(async () => {
-      stands = await writes.current.adjustQuantity('jars', {
-        newQuantity: 1.5,
-        reason: 'Recount',
-        remainingNetWeight: 10,
-      });
-    });
-
-    expect(stands).toBe(true);
-    expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([
-      {
-        input: expect.objectContaining({
-          remaining: { value: 10, unit: { id: 'unit-oz' } },
-        }),
-      },
-    ]);
-    expect(writes.current.stack).toMatchObject({
-      quantity: 1.5,
-      remainingNetWeight: 10,
-    });
+describe('a count', () => {
+  const CANS = {
+    quantity: 3,
+    unit: { symbol: 'can' },
+    expiresOn: '2030-01-05',
+  };
+  const BAGS = {
+    unit: { symbol: 'bag' },
+    netWeight: 500,
+    netWeightUnit: { symbol: 'g', type: 'WEIGHT' },
+  } as const;
+  const RICE = {
+    quantity: 500,
+    unit: { symbol: 'g', type: 'WEIGHT' },
+  } as const;
+  const NONE_OPEN = { value: 0, of: 'package' } as const;
+  const cans = (full: number): StockCount => ({
+    packages: { full, part: 0, open: NONE_OPEN },
+  });
+  const cansSent = (fullPackages: number) => ({
+    packages: {
+      fullPackages,
+      openPackage: { value: 0, unit: { id: 'unit-can' } },
+    },
+  });
+  const inUnit = (value: number, symbol: string) => ({
+    value,
+    unit: { id: `unit-${symbol}` },
   });
 
-  it('counts a stack in another unit that converts to its own', async () => {
-    const rice = aPantryItem({
-      id: 'jars',
-      quantity: 2,
-      unit: { symbol: 'kg', type: 'WEIGHT' },
-    });
-    const server = new EdgeServer().answers(AdjustPantryItemQuantityDocument, {
-      adjustPantryItemQuantity: null,
-    });
-    const writes = onDevice(server, [
-      aPantry({ id: 'p1', items: [rice] }),
-      theKitchenUnits(),
-    ]);
-
-    await act(async () => {
-      await writes.current.adjustQuantity('jars', {
-        newQuantity: 750,
-        reason: 'Recount',
-        units: { newQuantityUnitId: 'unit-g' },
-      });
-    });
-
-    expect(writes.current.stack).toMatchObject({ quantity: 0.75 });
-  });
-
-  // Only the server converts a figure no fixed factor joins to the stack's.
-  it.each([
+  it.each<{
+    what: string;
+    of: Partial<PantryItemSeed>;
+    count: StockCount;
+    dated?: string;
+    sends: Record<string, unknown>;
+    shows: Partial<PantryItem>;
+  }>([
     {
-      stated: 'the count',
-      units: { newQuantityUnitId: 'unit-lb' },
-      sent: { quantity: { value: 1.5, unit: { id: 'unit-lb' } } },
-      shown: { quantity: 2, remainingNetWeight: 16 },
+      what: 'one can fewer',
+      of: CANS,
+      count: cans(2),
+      sends: cansSent(2),
+      shows: { heldQuantity: 2, expiresOn: '2030-01-05' },
     },
     {
-      stated: 'the weight left',
-      units: { remainingNetWeightUnitId: 'unit-g' },
-      sent: { remaining: { value: 300, unit: { id: 'unit-g' } } },
-      shown: { quantity: 1.5, remainingNetWeight: 16 },
+      what: 'two cans more, already here',
+      of: CANS,
+      count: cans(5),
+      sends: { ...cansSent(5), found: { isCombined: true } },
+      shows: { heldQuantity: 5, expiresOn: '2030-01-05' },
+    },
+    {
+      what: 'two cans more, with a date of their own',
+      of: CANS,
+      count: cans(5),
+      dated: '2030-01-02',
+      sends: {
+        ...cansSent(5),
+        found: { separate: { expiresOn: '2030-01-02' } },
+      },
+      shows: { heldQuantity: 5, expiresOn: '2030-01-02' },
+    },
+    {
+      what: 'two cans where none were recorded, dated by nobody',
+      of: { ...CANS, quantity: 0, expiresOn: null },
+      count: cans(2),
+      sends: { ...cansSent(2), found: { separate: {} } },
+      shows: { heldQuantity: 2, expiresOn: null },
+    },
+    {
+      what: 'the open bag by what is in it',
+      of: { ...BAGS, quantity: 2, remainingNetWeight: 1000 },
+      count: {
+        packages: { full: 1, part: 0.5, open: { value: 250, of: 'contents' } },
+      },
+      sends: { packages: { fullPackages: 1, openPackage: inUnit(250, 'g') } },
+      shows: { heldQuantity: 1.5, remainingNetWeight: 750 },
+    },
+    {
+      what: 'the open carton by its pieces',
+      of: {
+        quantity: 2,
+        unit: { symbol: 'carton' },
+        portionUnit: 'pc',
+        portionsPerTrackingUnit: 12,
+      },
+      count: {
+        packages: { full: 1, part: 0.5, open: { value: 6, of: 'portions' } },
+      },
+      sends: { packages: { fullPackages: 1, openPackage: inUnit(6, 'pc') } },
+      shows: { heldQuantity: 1.5 },
+    },
+    {
+      what: 'more of a weight, already here',
+      of: RICE,
+      count: { of: 'measure', amount: { quantity: 750, unitId: 'unit-g' } },
+      sends: { quantity: inUnit(750, 'g'), found: { isCombined: true } },
+      shows: { heldQuantity: 750 },
+    },
+    {
+      what: 'less of a weight, in another unit of it',
+      of: RICE,
+      count: { of: 'measure', amount: { quantity: 0.25, unitId: 'unit-kg' } },
+      sends: { quantity: inUnit(0.25, 'kg') },
+      shows: { heldQuantity: 250 },
+    },
+    {
+      what: 'the weight left in several part-used bags',
+      of: { ...BAGS, quantity: 2, remainingNetWeight: 1000 },
+      count: { of: 'contents', amount: { quantity: 750, unitId: 'unit-g' } },
+      sends: { quantity: inUnit(2, 'bag'), remaining: inUnit(750, 'g') },
+      shows: { remainingNetWeight: 750 },
     },
   ])(
-    'sends $stated in another unit, and shows it only once the server has',
-    async ({ units, sent, shown }) => {
-      const server = new EdgeServer();
-      const writes = onDevice(server);
-
-      act(() => {
-        void writes.current.adjustQuantity('jars', {
-          newQuantity: 1.5,
-          reason: 'Recount',
-          remainingNetWeight: 300,
-          units,
-        });
-      });
-      await server.receives(AdjustPantryItemQuantityDocument);
-
-      expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([
-        { input: expect.objectContaining(sent) },
+    'of $what is sent as the API takes it, and shows at once',
+    async ({ of, count, dated = null, sends, shows }) => {
+      const server = new EdgeServer().answers(
+        AdjustPantryItemQuantityDocument,
+        { adjustPantryItemQuantity: null },
+      );
+      const writes = onDevice(server, [
+        aPantry({ id: 'p1', items: [aPantryItem({ id: 'jars', ...of })] }),
+        theKitchenUnits(),
       ]);
-      expect(writes.current.stack).toMatchObject(shown);
+
+      let status: SettleStatus | undefined;
+      await act(async () => {
+        const settled = await writes.current.countStock('jars', {
+          count,
+          expiresOn: dated,
+        });
+        status = settled.status;
+      });
+
+      expect(status).toBe('queued');
+      expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([
+        { input: { id: 'jars', reason: 'Count', version: 1, ...sends } },
+      ]);
+      expect(writes.current.stack).toMatchObject(shows);
     },
   );
 });
@@ -988,27 +970,6 @@ describe('without an account', () => {
           netWeightUnitId: 'unit-bag',
         }),
       () => t('errors.field.packageSize'),
-    ],
-    [
-      'a recount in a unit nothing converts',
-      (writes: Writes) =>
-        writes.adjustQuantity('jars', {
-          newQuantity: 1,
-          reason: 'Recount',
-          units: { newQuantityUnitId: 'unit-mL' },
-        }),
-      () => t('errors.unitNotConvertible'),
-    ],
-    [
-      'a weight left of another kind',
-      (writes: Writes) =>
-        writes.adjustQuantity('jars', {
-          newQuantity: 1,
-          reason: 'Recount',
-          remainingNetWeight: 300,
-          units: { remainingNetWeightUnitId: 'unit-mL' },
-        }),
-      () => t('errors.unitNotConvertible'),
     ],
   ])('refuses %s, and says why', async (_what, write, why) => {
     const writes = onThePhone();

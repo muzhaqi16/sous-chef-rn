@@ -41,9 +41,6 @@ export const pantrySheetConfig: AddItemSheetConfig<PantryItemSuggestion> = {
       dismissible: true,
     },
   ],
-  quickAdd: {
-    toastMessageKey: 'addItemSheet.added',
-  },
   addDetails: {
     enabled: true,
   },

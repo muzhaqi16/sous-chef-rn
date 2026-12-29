@@ -102,7 +102,7 @@ describe('useOpenPantryItemBatch', () => {
     expect(result.current.batch?.isOpened).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
-      'Could not open this batch.',
+      "Couldn't save that it was opened. Try again.",
     );
   });
 });

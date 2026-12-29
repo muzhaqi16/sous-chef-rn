@@ -4,8 +4,7 @@ query GetPantryItem($id: ID!) {
   pantryItem(id: $id) {
     version
     id
-    # A few for the summary panel; `totalCount` is the real figure it reports,
-    # since usage records are append-only and the fetched slice is not the total.
+    # The newest few for the page; `totalCount` says whether there are more.
     # Shares one cache field with GetPantryItemUsageHistory: same `orderBy` key,
     # and `pageInfo` on BOTH so neither write strips the cursor the other needs.
     # `first` is a window size, not a filter, so it is not part of the key.
@@ -36,6 +35,26 @@ query GetPantryItem($id: ID!) {
           totalPrice {
             amount
             currencyCode
+          }
+          usedBy {
+            id
+          }
+          notes
+          wasteReason
+          # As stated, where the stack moved by another amount: a recount's
+          # "2.5 lb" on a gram stack, a recipe's "1 tbsp" drawn on an estimate.
+          isEstimated
+          statedAmount {
+            value
+            unitId
+            metric {
+              value
+              unitId
+            }
+            imperial {
+              value
+              unitId
+            }
           }
         }
       }

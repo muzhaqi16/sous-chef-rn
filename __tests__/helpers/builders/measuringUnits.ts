@@ -63,6 +63,8 @@ export const heldUnit = (
   isMetric: false,
   sortOrder: 0,
   commonFractions: null,
+  isContainer: false,
+  step: 1,
   ...unit,
   ...over,
 });

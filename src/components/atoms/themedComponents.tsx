@@ -9,15 +9,12 @@ import {
 // RNGH's, not RN's — see `ThemedRefreshControl` below.
 import { RefreshControl } from 'react-native-gesture-handler';
 import { useRef } from 'react';
-import {
-  ANIMATION_STATUS,
-  BottomSheetTextInput,
-  useBottomSheetInternal,
-} from '@gorhom/bottom-sheet';
+import { ANIMATION_STATUS, useBottomSheetInternal } from '@gorhom/bottom-sheet';
 import { useAnimatedReaction, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useInBottomSheet } from '#hooks/ui/useInBottomSheet';
 import { assignRef } from '#components/atoms/inputRef';
+import { SheetTextInput } from '#components/atoms/SheetTextInput';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { StyleSheet, withUnistyles } from 'react-native-unistyles';
 
@@ -67,13 +64,7 @@ const inputProps = (
 const UniTextInput = withUnistyles(TextInput, (theme, rt) =>
   inputProps(theme, rt.themeName),
 );
-// gorhom types its ref with RNGH's TextInput, which the strict React Native
-// types read as a component, not an instance. What it hands back is RN's
-// TextInput, so this is the one place the ref takes that type.
-const SheetTextInput = BottomSheetTextInput as React.FC<
-  TextInputProps & { ref?: React.Ref<TextInputInstance> }
->;
-const UniBottomSheetTextInput = withUnistyles(SheetTextInput, (theme, rt) =>
+const UniSheetTextInput = withUnistyles(SheetTextInput, (theme, rt) =>
   inputProps(theme, rt.themeName),
 );
 
@@ -95,7 +86,7 @@ const withFieldStyle = (
 ) => [inputStyles.base, style].flat();
 
 /**
- * gorhom's input. `autoFocus` waits for the sheet to stop moving: a field
+ * A sheet's input. `autoFocus` waits for the sheet to stop moving: a field
  * focused while the sheet slides in is measured below the keyboard, and the
  * keyboard-aware scroll carries it out of view.
  */
@@ -122,7 +113,7 @@ const SheetFieldInput = ({
   );
 
   return (
-    <UniBottomSheetTextInput
+    <UniSheetTextInput
       {...rest}
       ref={node => {
         input.current = node;
@@ -134,8 +125,8 @@ const SheetFieldInput = ({
 
 /**
  * A TextInput carrying the theme's field color, placeholder and keyboard. Inside
- * a bottom sheet it is gorhom's, whose keyboard handling waits for its own
- * input's focus; the sheet is read from gorhom, so no caller says where it is.
+ * a bottom sheet it is the one gorhom's keyboard handling waits for the focus
+ * of; the sheet is read from gorhom, so no caller says where it is.
  */
 export const ThemedTextInput = ({
   style,

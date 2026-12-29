@@ -333,10 +333,24 @@ export const referenceRowTables = () => [
   ).STORE_CHAIN_ROW_TABLES,
 ];
 
+/** The containers tests hold stock in, by symbol. */
+const CONTAINERS: ReadonlySet<string> = new Set([
+  'bag',
+  'bottle',
+  'box',
+  'btl',
+  'can',
+  'carton',
+  'case',
+  'jar',
+  'pack',
+  'tub',
+]);
+
 /**
- * A reference row as a test states it: a unit is shown in decimals and is no
- * count of another unless it says, and a category's type is held under the
- * feed's alias.
+ * A reference row as a test states it: a unit is shown in decimals, is no
+ * count of another and is a container only by its symbol, unless it says; a
+ * category's type is held under the feed's alias.
  */
 export const statedReference = (
   stated: Record<string, unknown>,
@@ -352,6 +366,9 @@ export const statedReference = (
       isDisplayedAsFraction: false,
       hasStandardCountFactor: false,
       baseUnitId: null,
+      unitRole: CONTAINERS.has(String(stated.symbol))
+        ? 'CONTAINER'
+        : 'MEASUREMENT',
       ...stated,
     };
   }

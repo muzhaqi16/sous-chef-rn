@@ -1,4 +1,8 @@
 import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
+import {
+  countOpeningOf,
+  type CountOpening,
+} from '#entities/pantryItem/domain/countEntry';
 import type {
   StockConfidence,
   StockDoubtReason,
@@ -22,6 +26,10 @@ import {
 import { useTranslation, type TranslateFn } from '#i18n';
 import { dedupeById } from '#utils/dedupeById';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
+import {
+  useRestockExtra,
+  type BoughtExtra,
+} from '#features/pantry/hooks/useRecordCount';
 import type {
   StackToCheck,
   StockCheckChoice,
@@ -51,13 +59,8 @@ export interface StockCheckRow {
   name: string;
   /** What the pantry says is left, "2 lb"; null until the device holds its unit. */
   amount: string | null;
-  /** The stack's own unit, which "Some left" is counted in. */
-  unitSymbol: string;
-  /** The unit what a package holds is counted in: "Some left" can count it too. */
-  contents: {
-    unitId: string;
-    unitSymbol: string;
-  } | null;
+  /** What a count of it opens on. */
+  opening: CountOpening;
   level: StockConfidence | null;
   reasons: readonly StockDoubtReason[];
   /** When the stack's amount was last confirmed, as the server dates it. */
@@ -65,9 +68,8 @@ export interface StockCheckRow {
 }
 
 export interface StockCheckAnswered {
-  /** Rows the server refused, each with why and the field it names: to look at again. */
-  /** `why` is the app's own words for the refusal, never the server's. */
-  refused: { pantryItemId: string; why: string; field: string | null }[];
+  /** Rows the server refused, to look at again. `why` is the app's own words for the refusal, never the server's. */
+  refused: { pantryItemId: string; why: string }[];
   /** Rows whose pantry's check failed to send: nothing of theirs was recorded. */
   unsent: string[];
 }
@@ -105,9 +107,8 @@ const toStockCheckRow = (
   freeze: suggestedFreeze(stack, today),
   seen: stack.seen,
   name: stack.name,
-  amount: formatAmountLeft(stack, system),
-  unitSymbol: stack.unitSymbol,
-  contents: stack.contents,
+  amount: formatAmountLeft(stack.stack, system),
+  opening: countOpeningOf(stack.stack, stack.batches, system),
   ...(confirmed
     ? {
         level: stockConfidence?.level ?? null,
@@ -142,18 +143,27 @@ export type AnsweredRow = Pick<
   'id' | 'pantryId' | 'seen' | 'name' | 'stillGood'
 >;
 
+/** One row's answer, and the stock found beyond it that was just bought. */
+export interface RowAnswer {
+  row: AnsweredRow;
+  choice: StockCheckChoice;
+  bought?: BoughtExtra | null;
+}
+
 /**
  * Sends the answered rows only, each against what the household saw of it:
- * one check per pantry the rows are in, as a check belongs to one pantry.
+ * one check per pantry the rows are in, as a check belongs to one pantry, then
+ * a restock for what was bought of a row it recorded.
  * `onAnswered` runs for each pantry whose check the server recorded.
  */
 function useAnswerRows(onAnswered?: (pantryId: string) => void) {
   const { t } = useTranslation('pantry');
   const record = useRecordStockCheck();
+  const restockExtra = useRestockExtra({ quiet: true });
 
   const answerIn = async (
     pantryId: string,
-    answers: readonly { row: AnsweredRow; choice: StockCheckChoice }[],
+    answers: readonly RowAnswer[],
   ): Promise<StockCheckAnswered> => {
     const { sent, isAnswered, refused } = await record(
       pantryId,
@@ -166,19 +176,20 @@ function useAnswerRows(onAnswered?: (pantryId: string) => void) {
       })),
     );
     if (isAnswered) onAnswered?.(pantryId);
+    const unrecorded = new Set(refused.map(({ pantryItemId }) => pantryItemId));
+    for (const { row, bought } of sent ? answers : []) {
+      if (bought && !unrecorded.has(row.id)) void restockExtra(row.id, bought);
+    }
     return {
       unsent: sent ? [] : answers.map(({ row }) => row.id),
-      refused: refused.map(({ pantryItemId, kind, code, field }) => ({
+      refused: refused.map(({ pantryItemId, kind, code }) => ({
         pantryItemId,
         why: refusalOf(kind, code, t),
-        field,
       })),
     };
   };
 
-  return async (
-    answers: readonly { row: AnsweredRow; choice: StockCheckChoice }[],
-  ): Promise<StockCheckAnswered> => {
+  return async (answers: readonly RowAnswer[]): Promise<StockCheckAnswered> => {
     const pantryIds = [...new Set(answers.map(({ row }) => row.pantryId))];
     const refused: StockCheckAnswered['refused'] = [];
     const unsent: string[] = [];

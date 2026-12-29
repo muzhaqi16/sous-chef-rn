@@ -2,7 +2,10 @@ import {
   activeInUseOrder,
   byUseOrder,
   drawFrom,
+  narrowedTo,
   packageHeld,
+  packagesIn,
+  recountEach,
   recountTo,
   stackOf,
   type StockPackage,
@@ -46,6 +49,103 @@ describe('what a package holds, in its stack’s own unit', () => {
   ])('is, for %s', (_, size, remaining, otherwise, held) => {
     expect(packageHeld({ size, remaining, otherwise })).toBe(held);
   });
+});
+
+describe('a stack narrowed to one of its purchases', () => {
+  /** A 1 lb bag and a 5 lb one, a quarter of a pound and all five left. */
+  const BAGS = {
+    quantity: 2,
+    heldQuantity: 1.25,
+    fullPackages: 1,
+    netWeight: 1,
+    remainingNetWeight: 5.25,
+    portionsPerTrackingUnit: null,
+    remainingPortions: null,
+    activeBatchCount: 2,
+  };
+  /** Two cases of ten cans, one of them half used. */
+  const CASES = {
+    ...BAGS,
+    heldQuantity: 1.5,
+    netWeight: null,
+    remainingNetWeight: null,
+    portionsPerTrackingUnit: 10,
+    remainingPortions: 15,
+  };
+
+  it.each([
+    [
+      'a bag by its own size, not the stack’s',
+      BAGS,
+      { quantity: 1, netWeight: 5, remainingNetWeight: 2.5 },
+      { heldQuantity: 0.5, fullPackages: 0, netWeight: 5 },
+    ],
+    [
+      'a bag that states no size by the stack’s',
+      BAGS,
+      { quantity: 1, netWeight: null, remainingNetWeight: 0.25 },
+      { heldQuantity: 0.25, fullPackages: 0, netWeight: 1 },
+    ],
+    [
+      'a half-used case as its own cans',
+      CASES,
+      { quantity: 0.5, netWeight: null, remainingNetWeight: null },
+      { heldQuantity: 0.5, fullPackages: 0, remainingPortions: 5 },
+    ],
+  ])('reads %s', (_purchase, stack, batch, holds) => {
+    expect(narrowedTo(stack, batch)).toMatchObject({
+      quantity: batch.quantity,
+      remainingNetWeight: batch.remainingNetWeight,
+      ...holds,
+    });
+  });
+});
+
+describe('the packages a stack holds', () => {
+  const POUND = { id: 'lb' };
+  /** Purchases of `quantities`, of 5 lb a package unless stated. */
+  const holding = (quantities: number[], netWeight: number | null = 5) =>
+    quantities.map(quantity => ({
+      quantity,
+      netWeight,
+      netWeightUnit: netWeight === null ? null : POUND,
+      status: 'ACTIVE' as const,
+    }));
+  const usedUp = { ...holding([1], 2)[0]!, status: 'DEPLETED' as const };
+
+  it.each([
+    ['one half full', 0.5, 1, holding([0.5]), 1, 5],
+    ['two part-used ones', 0.75, 2, holding([0.25, 0.5]), 2, 5],
+    ['the ones in use, not one used up', 1, 1, [...holding([1]), usedUp], 1, 5],
+    [
+      'two sizes, which no one size says',
+      2,
+      2,
+      [...holding([1]), ...holding([1], 2)],
+      2,
+      null,
+    ],
+    [
+      'one that says no size beside one that does',
+      2,
+      2,
+      [...holding([1]), ...holding([1], null)],
+      2,
+      null,
+    ],
+    ['one purchase the device does not hold', 2, 1, [], 2, 5],
+    ['a purchase of two the device does not hold', 2, 2, holding([1]), 2, null],
+  ])(
+    'counts %s',
+    (_stack, quantity, activeBatchCount, batches, started, size) => {
+      expect(
+        packagesIn(
+          { quantity, activeBatchCount, netWeight: 5, netWeightUnit: POUND },
+          batches,
+        ),
+      ).toEqual({ started, size });
+    },
+  );
 });
 
 describe('the order packages are used in', () => {
@@ -167,7 +267,7 @@ describe('recounting packages', () => {
     });
   });
 
-  it('fills a part-used package before it finds another', () => {
+  it('fills a part-used package with the part of a count, and finds the whole ones', () => {
     const jars = [pack('part', { held: 0.25 }), pack('whole')];
 
     expect(recountTo(jars, 1.75, { refills: true })).toEqual({
@@ -177,6 +277,65 @@ describe('recounting packages', () => {
     expect(recountTo(jars, 3, { refills: true })).toEqual({
       left: [{ id: 'part', held: 1 }],
       found: 1,
+    });
+    const halves = [pack('a', { held: 0.5 }), pack('b', { held: 0.5 })];
+    expect(recountTo(halves, 2, { refills: true })).toEqual({
+      left: [],
+      found: 1,
+    });
+  });
+
+  const JARS = [
+    pack('open', { held: 1.5, isOpened: true, expiresOn: JAN_20 }),
+    pack('sealed', { held: 2, expiresOn: JAN_5 }),
+  ];
+
+  it.each([
+    [
+      'one gone, the open one of those bought with it',
+      { full: 3, part: 0 },
+      [{ id: 'open', held: 1 }],
+      0,
+    ],
+    [
+      'the open one emptier',
+      { full: 3, part: 0.25 },
+      [{ id: 'open', held: 1.25 }],
+      0,
+    ],
+    [
+      'one gone and the next one opened',
+      { full: 2, part: 0.25 },
+      [{ id: 'open', held: 0.25 }],
+      0,
+    ],
+    [
+      'every opened one gone, and one of the sealed opened',
+      { full: 1, part: 0.5 },
+      [
+        { id: 'open', held: 0 },
+        { id: 'sealed', held: 1.5 },
+      ],
+      0,
+    ],
+    ['one more, the open one as it was', { full: 4, part: 0.5 }, [], 1],
+    [
+      'none left',
+      { full: 0, part: 0 },
+      [
+        { id: 'open', held: 0 },
+        { id: 'sealed', held: 0 },
+      ],
+      0,
+    ],
+  ])('counts package by package: %s', (_count, counted, left, found) => {
+    expect(recountEach(JARS, counted)).toEqual({ left, found });
+  });
+
+  it('finds the open one among those beyond the record, where none was open', () => {
+    expect(recountEach([pack('jar')], { full: 2, part: 0.5 })).toEqual({
+      left: [],
+      found: 1.5,
     });
   });
 

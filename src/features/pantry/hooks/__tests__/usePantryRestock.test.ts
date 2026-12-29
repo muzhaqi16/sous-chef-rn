@@ -8,12 +8,16 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { saidRecorded } from '#/test-utils/stockMessages';
 import type { UnitType } from '#domain/measure';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import {
   CreatePantryItemDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { addDaysToKey, fromDateKey } from '#domain/dateKey';
+import { todayKey } from '#utils/dateUtils';
+import { formatMonthDayYear } from '#utils/formatters/date';
 import { usePantryRestock } from '../usePantryRestock';
 
 const ROW_ID = 'pi-oats';
@@ -39,6 +43,7 @@ const restockOver = (
                   id: ROW_ID,
                   quantity: 3,
                   unit: { symbol: 'bag', type: held.type },
+                  shelfLifeDays: 30,
                   batches: [aPantryItemBatch({ id: 'batch-1', quantity: 3 })],
                 }),
               ]
@@ -105,6 +110,10 @@ describe('usePantryRestock', () => {
       stockAmount: { measured: { value: 2, unit: { id: 'unit-bag' } } },
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
+    const lasts = formatMonthDayYear(fromDateKey(addDaysToKey(todayKey(), 30)));
+    expect(saidRecorded()).toEqual([
+      `Item ${ROW_ID}: 5 bags | Bought 2 bags · Expires ${lasts} (estimate)`,
+    ]);
   });
 
   it("shows the server's count and default expiry once it answers", async () => {

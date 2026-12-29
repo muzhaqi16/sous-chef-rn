@@ -21,7 +21,7 @@ import { useMoveToPantryItem } from '#features/shoppingList/components/moveToPan
 import { PantrySelector } from './PantrySelector';
 import { StorageStateControl } from './StorageStateControl';
 import { localizeNumericHint } from '#utils/formatters/number';
-import { BoughtAtLine } from '#features/shoppingList/components/BoughtAtLine';
+import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import type { StoreCorrecting } from '#features/shoppingList/hooks/useStoreCorrection';
 import { Sheet } from '#components/templates/Sheet';

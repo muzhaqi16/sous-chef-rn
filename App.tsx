@@ -21,6 +21,7 @@ import { NotificationProvider } from '#features/notifications/components/Notific
 import { AlertProvider } from '#components/providers/AlertProvider';
 import { CoreDataProvider } from '#bootstrap/CoreDataProvider';
 import { OwedAccountSetup } from '#features/onboarding/ui/OwedAccountSetup';
+import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
 import { UsageConsentPrompt } from '#features/profile/ui/UsageConsentPrompt';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
@@ -75,6 +76,8 @@ const App = () => {
                            offline/online transition to a screen reader once.
                         2b. OwedAccountSetup - renders null; finishes a setup
                             onboarding went past offline.
+                        2c. FixCountSheet - a portal, opened from any screen or
+                            from the message after a change to stock
                         3. GlobalBackdrop - covers everything including status bar
                         3b. ToastProvider - a LEAF, mounted last so the toast is
                             last in the native order; it exposes no context, so
@@ -94,6 +97,7 @@ const App = () => {
                           <OfflineTransitionAnnouncer />
                           <OwedAccountSetup />
                         </BackdropCoveredView>
+                        <FixCountSheet />
                         <GlobalBackdrop />
                         {/* Last, so the card composites above every screen's
                             header — including the ones on liquid glass. */}

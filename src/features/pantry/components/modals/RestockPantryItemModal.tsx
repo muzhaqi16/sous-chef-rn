@@ -11,6 +11,7 @@ import {
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
+import { EditableCounter } from '#components/molecules/EditableCounter';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { Link } from '#components/atoms/Link';
@@ -22,12 +23,12 @@ import {
   useHeldUnitResolver,
   useResolveUnit,
 } from '#features/catalog/hooks/useResolveUnit';
-import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   formatQuantityForInput,
   formatQuantityWithUnit,
+  unitLabel,
 } from '#utils/formatQuantity';
 import { useConversionPreview } from '#features/pantry/hooks/useConversionPreview';
 import { actionConversionOptions } from '#features/pantry/hooks/useQuantityFeedback';
@@ -37,7 +38,6 @@ import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
 import {
   restockContentsOf,
   type PackageContentsValues,
-  type RestockContents,
 } from '#domain/stockAmount';
 import { statedContents } from '#utils/packageContents';
 import { commonStyles } from '#styles/commonStyles';
@@ -47,15 +47,31 @@ import {
   PantryActionModal,
 } from '#features/pantry/components/modals/PantryActionModal';
 import { Text } from '#components/atoms/Text';
-import { localizeNumericHint } from '#utils/formatters/number';
 import {
   parseMoneyInput,
   reportValidationErrors,
 } from '#utils/validation/common';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
+import { useToday } from '#hooks/app/useToday';
+import { useUsesWithoutAccount } from '#store/useAppStore';
+import { formatMonthDayYear } from '#utils/formatters/date';
+import { fromDateKey, toDateKey } from '#domain/dateKey';
+import { estimatedExpiryOf } from '#entities/pantryItem/domain/stackExpiry';
+import type {
+  PantryItemBatch,
+  StackWithUnit,
+} from '#entities/pantryItem/domain/pantryItem';
+import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
+import {
+  lastPurchaseOf,
+  totalAsLastTime,
+} from '#features/pantry/domain/lastPurchase';
+import { RestockPriceFields } from './RestockPriceFields';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import type {
   PantryActionSharedState,
   ShownQuantity,
+  StatedRestock,
 } from '#features/pantry/types';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
@@ -71,16 +87,8 @@ interface RestockPantryItemModalProps {
   /** Why the amount is asked, shown on its field until it is edited. */
   reason?: string;
   onClose: () => void;
-  onConfirm: (
-    quantity: number,
-    quantityInput: string,
-    notes: string,
-    unitId?: string,
-    costPerUnit?: number,
-    totalCost?: number,
-    expiresAt?: Date | null,
-    contents?: RestockContents | null,
-  ) => Promise<string | null>;
+  /** Resolves to why the size was refused, which its field says; null once taken. */
+  onConfirm: (stated: StatedRestock) => Promise<string | null>;
 }
 
 /** The server sizes only packages counted in the stack's own unit. */
@@ -116,13 +124,12 @@ export const RestockPantryItemModal: React.FC<RestockPantryItemModalProps> = ({
       visible={visible}
       pantryItemId={pantryItemId}
       onClose={onClose}
-      unitToggleLabel={t('restockItem.restockBy')}
       currentQuantityLabel={t('restockItem.currentLabel')}
       operation={PantryOperation.Restock}
       renderForm={(shared, pantryItem) => (
         <RestockForm
           shared={shared}
-          ready={!!pantryItem}
+          stack={pantryItem}
           reason={reason}
           onClose={onClose}
           onConfirm={onConfirm}
@@ -134,8 +141,8 @@ export const RestockPantryItemModal: React.FC<RestockPantryItemModalProps> = ({
 
 interface RestockFormProps {
   shared: PantryActionSharedState;
-  /** The stack is read, so there is something to restock. */
-  ready: boolean;
+  /** Null until it is read. */
+  stack: StackWithUnit | null;
   reason: string | undefined;
   onClose: () => void;
   onConfirm: RestockPantryItemModalProps['onConfirm'];
@@ -143,7 +150,7 @@ interface RestockFormProps {
 
 const RestockForm: React.FC<RestockFormProps> = ({
   shared,
-  ready,
+  stack,
   reason,
   onClose,
   onConfirm,
@@ -166,6 +173,7 @@ const RestockForm: React.FC<RestockFormProps> = ({
     context: { countsPackages },
   });
   useSheetUnsavedInput(isDirty);
+  const last = lastPurchaseOf(usePantryItemBatches(stack?.id ?? null));
 
   // A size unit typed and not picked goes as the unit it names; the API is
   // asked for a spelling the device does not hold.
@@ -186,21 +194,21 @@ const RestockForm: React.FC<RestockFormProps> = ({
     // Packs of the stack's own unit are an amount in it, with no size to refuse.
     const contents = pack ? null : stated;
     const each = pack?.quantity ?? 1;
-    // Off, the cost fields are hidden: they send nothing.
-    const paid = (input: string) =>
-      asksCost ? parseMoneyInput(input) ?? undefined : undefined;
-    const costPerPackage = paid(values.costPerUnitInput);
+    // Off, the price is hidden: it sends nothing.
+    const totalPaid = asksCost
+      ? parseMoneyInput(values.totalCostInput) ?? null
+      : null;
     // Pass the quantity and unit directly — the backend handles conversion
-    const answer = onConfirm(
-      quantity * each,
-      values.quantityInput,
-      values.notes,
-      shared.activeUnitId,
-      costPerPackage === undefined ? undefined : costPerPackage / each,
-      paid(values.totalCostInput),
-      values.expiresAt,
-      contents && restockContentsOf(contents, shared.portionUnitId),
-    );
+    const answer = onConfirm({
+      quantity: quantity * each,
+      unitId: shared.activeUnitId,
+      contents: contents && restockContentsOf(contents, shared.portionUnitId),
+      totalPaid,
+      storeId:
+        totalPaid === null ? undefined : (values.store ?? last?.store)?.id,
+      expiresOn: values.expiresAt && toDateKey(values.expiresAt),
+      notes: values.notes,
+    });
     if (!contents) {
       onClose();
       await answer;
@@ -216,20 +224,21 @@ const RestockForm: React.FC<RestockFormProps> = ({
   return (
     <>
       <PantryActionHeader
-        title={t('restockItem.title')}
-        confirmLabel={t('labels.restock')}
+        title={t('jobs.boughtMore')}
+        confirmLabel={t('labels.save')}
         onClose={onClose}
         onConfirm={
-          ready ? () => adoptTypedSizeUnit().then(() => validate()) : null
+          stack ? () => adoptTypedSizeUnit().then(() => validate()) : null
         }
       />
-      {ready ? (
+      {stack ? (
         <RestockFields
           control={control}
           getValues={getValues}
           shared={shared}
+          stack={stack}
           reason={reason}
-          asksCost={asksCost}
+          last={asksCost ? last : undefined}
           askingSize={askingSize}
           onAskSize={() => setAskingSize(true)}
         />
@@ -242,21 +251,25 @@ const RestockFields: React.FC<{
   control: Control<RestockFormValues, RestockFormContext>;
   getValues: UseFormGetValues<RestockFormValues>;
   shared: PantryActionSharedState;
+  stack: StackWithUnit;
   reason: string | undefined;
-  asksCost: boolean;
+  /** The last purchase, if any; undefined where prices are off. */
+  last: PantryItemBatch | null | undefined;
   askingSize: boolean;
   onAskSize: () => void;
 }> = ({
   control,
   getValues,
   shared,
+  stack,
   reason,
-  asksCost,
+  last,
   askingSize,
   onAskSize,
 }) => {
   const { t } = useTranslation('pantry');
-  const expiryPlaceholder = useExpiryPlaceholder();
+  const currency = usePreferredCurrency();
+  const [noting, setNoting] = useState(false);
   const {
     field: { ref: amountRef, ...amount },
     fieldState: amountState,
@@ -269,7 +282,7 @@ const RestockFields: React.FC<{
     control,
     name: ['sizeInput', 'sizeUnitDisplay', 'sizeUnitId', 'sizeUnitType'],
   });
-  const { pack } = newPackage(
+  const { contents, pack } = newPackage(
     shared,
     { sizeInput, sizeUnitDisplay, sizeUnitId, sizeUnitType },
     useUnitIndex(),
@@ -324,27 +337,61 @@ const RestockFields: React.FC<{
     }
   }
 
+  // A package of a size of its own has no price to go by.
+  const asLastTime =
+    last && addAmount && (!contents || pack)
+      ? totalAsLastTime(
+          last,
+          unitId =>
+            shared.activeUnitId === undefined
+              ? null
+              : shared.convertHere(
+                  { quantity: addAmount, unitId: shared.activeUnitId },
+                  unitId,
+                ),
+          currency,
+        )
+      : null;
+
+  const isCounted =
+    (shared.selectedUnitInfo?.unitType ?? stack.unit.type) === 'COUNT';
+  const amountField = {
+    ref: amountRef,
+    value: amount.value,
+    onChangeText: amount.onChange,
+    error:
+      amountState.error?.message ?? (amountState.isDirty ? undefined : reason),
+    testID: pantryTestIDs.restockQuantity,
+  };
+
   return (
     <>
-      {/* Quantity Input */}
       <View style={styles.quantity}>
-        <FractionInput
-          ref={amountRef}
-          label={t('restockItem.quantityToAdd')}
-          value={amount.value}
-          onChangeText={amount.onChange}
-          required
-          error={
-            amountState.error?.message ??
-            (amountState.isDirty ? undefined : reason)
-          }
-        />
+        {isCounted ? (
+          <EditableCounter
+            {...amountField}
+            label={t('stockCount.howMany', {
+              unit: unitLabel(shared.activeUnit, { form: 'name', quantity: 2 }),
+            })}
+          />
+        ) : (
+          <FractionInput
+            {...amountField}
+            label={t('stockCount.howMuch', {
+              unit: unitLabel(shared.activeUnit),
+            })}
+          />
+        )}
         {newQuantity !== null || shared.isConvertedUnit ? (
           <View style={commonStyles.bottomSheetInfoRow}>
             {newQuantity !== null ? (
-              <Text role="label" tone="accent" style={styles.newQuantityText}>
-                {t('restockItem.newQuantityPrefix')}
-                {formatQuantityWithUnit(newQuantity.quantity, newQuantity.unit)}
+              <Text role="label" tone="accent">
+                {t('restockItem.willHave', {
+                  amount: formatQuantityWithUnit(
+                    newQuantity.quantity,
+                    newQuantity.unit,
+                  ),
+                })}
               </Text>
             ) : null}
             {shared.isConvertedUnit ? (
@@ -374,79 +421,86 @@ const RestockFields: React.FC<{
         </Link>
       )}
 
-      {/* Cost Tracking */}
-      {asksCost ? (
-        <View style={styles.costRow}>
-          <View style={styles.costField}>
-            <Controller
-              control={control}
-              name="costPerUnitInput"
-              render={({ field, fieldState }) => (
-                <FormInput
-                  ref={field.ref}
-                  label={t('restockItem.costPerUnit')}
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  placeholder={localizeNumericHint('0.00')}
-                  keyboardType="decimal-pad"
-                  error={fieldState.error?.message}
-                />
-              )}
-            />
-          </View>
-          <View style={styles.costField}>
-            <Controller
-              control={control}
-              name="totalCostInput"
-              render={({ field, fieldState }) => (
-                <FormInput
-                  ref={field.ref}
-                  label={t('labels.totalPaid')}
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  placeholder={localizeNumericHint('0.00')}
-                  keyboardType="decimal-pad"
-                  error={fieldState.error?.message}
-                />
-              )}
-            />
-          </View>
-        </View>
-      ) : null}
-
-      {/* Notes */}
-      <Controller
-        control={control}
-        name="notes"
-        render={({ field }) => (
-          <FormInput
-            ref={field.ref}
-            label={t('labels.notes')}
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            placeholder={t('restockItem.notesPlaceholder')}
-            multiline
-            numberOfLines={3}
-          />
-        )}
-      />
-
-      {/* Expiration Date */}
       <Controller
         control={control}
         name="expiresAt"
         render={({ field }) => (
-          <DatePickerField
-            label={t('labels.expirationDate')}
+          <RestockDate
+            stack={stack}
             value={field.value}
             onChange={field.onChange}
-            placeholder={expiryPlaceholder}
-            minimumDate={new Date()}
           />
         )}
       />
+
+      {last === undefined ? null : (
+        <RestockPriceFields
+          control={control}
+          asLastTime={asLastTime}
+          lastStore={last?.store ?? null}
+        />
+      )}
+
+      {noting ? (
+        <Controller
+          control={control}
+          name="notes"
+          render={({ field }) => (
+            <FormInput
+              ref={field.ref}
+              label={t('stockCount.note')}
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              autoFocus
+              testID={pantryTestIDs.restockNote}
+            />
+          )}
+        />
+      ) : (
+        <Link
+          onPress={() => setNoting(true)}
+          testID={pantryTestIDs.restockAddNote}
+        >
+          {t('stockCount.addNote')}
+        </Link>
+      )}
     </>
+  );
+};
+
+/**
+ * When what was bought expires: a day the person gives, else the estimate the
+ * server makes, shown where its item says how long it keeps. A phone with no
+ * account has no one to estimate it.
+ */
+const RestockDate: React.FC<{
+  stack: StackWithUnit;
+  value: Date | null;
+  onChange: (date: Date | null) => void;
+}> = ({ stack, value, onChange }) => {
+  const { t } = useTranslation('pantry');
+  const withoutAccount = useUsesWithoutAccount();
+  const estimate = estimatedExpiryOf(stack, useToday());
+  const unstated = () => {
+    if (withoutAccount) return t('stockCount.noDate');
+    return estimate
+      ? t('restockItem.estimatedDate', {
+          date: formatMonthDayYear(fromDateKey(estimate)),
+        })
+      : t('restockItem.willEstimate');
+  };
+  return (
+    <DatePickerField
+      presentation="row"
+      label={t('stockCount.expires')}
+      value={value}
+      onChange={onChange}
+      placeholder={unstated()}
+      minimumDate={new Date()}
+      clearable
+      testID={pantryTestIDs.restockDate}
+    />
   );
 };
 
@@ -509,16 +563,5 @@ const styles = StyleSheet.create(theme => ({
   // The field and the feedback on what it holds read as one block.
   quantity: {
     gap: theme.spacing.sm,
-  },
-  costRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-  },
-  costField: {
-    flex: 1,
-  },
-  // The row already spaces its children; a top margin here doubles the gap.
-  newQuantityText: {
-    marginTop: 0,
   },
 }));

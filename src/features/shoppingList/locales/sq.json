@@ -182,9 +182,6 @@
     "priorityLow": "E ulët",
     "priorityHigh": "E lartë",
     "store": "Dyqani i preferuar",
-    "storePlaceholder": "p.sh., Costco",
-    "boughtAt": "Blerë te {{store}}",
-    "addBoughtAt": "Shto ku e bleve",
     "storeNotCorrected": "Dyqani nuk u ruajt. Një artikull nga një faturë ose që është tashmë te qilari e ruan të vetin.",
     "packageSizeCleared": "Ky artikull ishte tashmë në listë me një madhësi tjetër paketimi, prandaj rreshti nuk ruan më asnjë.",
     "aisles": {

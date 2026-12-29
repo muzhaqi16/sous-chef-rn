@@ -1672,6 +1672,75 @@
       }
     },
     {
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "How an amount was given where the Empty-to-Full scale was offered for it, in the selected range: set on the scale, typed, or saved as the sheet filled it in.",
+      "id": 35,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlYlRd"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"package_amount_stated\" | by=\"level\" [$__range])) or vector(0)",
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "Scale"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"package_amount_stated\" | by=\"typed\" [$__range])) or vector(0)",
+          "refId": "B",
+          "queryType": "instant",
+          "legendFormat": "Typed"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"package_amount_stated\" | by=\"preset\" [$__range])) or vector(0)",
+          "refId": "C",
+          "queryType": "instant",
+          "legendFormat": "As filled in"
+        }
+      ],
+      "title": "Amount of an Open Package",
+      "type": "bargauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 70
+      }
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,

@@ -13,6 +13,12 @@ const answeredStack = (payload: Record<string, unknown>): unknown =>
 const idOf = (value: unknown): string | undefined =>
   isRecord(value) && typeof value.id === 'string' ? value.id : undefined;
 
+/** The id of the stack a write's answer says it landed on. */
+export const answeredStackId = (data: unknown): string | undefined => {
+  const payload: unknown = extractMutationPayload(data);
+  return isRecord(payload) ? idOf(answeredStack(payload)) : undefined;
+};
+
 /**
  * A replay the server answered with a stack other than the one it named: the
  * writes queued behind it move onto that stack. `subjectKey` is the input

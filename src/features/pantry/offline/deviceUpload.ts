@@ -167,6 +167,10 @@ function boughtLineIdOf(
     : undefined;
 }
 
+/** What was paid for one of a package; null for stock only counted, which has no total. */
+const paidPriceOf = ({ totalPrice, unitPrice }: PackageRow) =>
+  heldUnitPriceInputOf(totalPrice && unitPrice);
+
 const stockOfPackage = (
   stack: StackRow,
   pack: PackageRow,
@@ -178,7 +182,7 @@ const stockOfPackage = (
   purchase: {
     acquisitionMethod: stack.acquisitionMethod,
     storeId: store?.id ?? null,
-    unitPrice: heldUnitPriceInputOf(pack.unitPrice),
+    unitPrice: paidPriceOf(pack),
     ...(lineId !== undefined && { shoppingListItemId: lineId }),
   },
 });
@@ -267,7 +271,7 @@ function restockedStock(
 ): Pick<RestockPantryItemInput, 'stockAmount' | 'unitPrice'> {
   const count = snapStock(batchHeld(pack));
   const stockAmount = stockOf(count, stack, pack.unitPrice);
-  const unitPrice = heldUnitPriceInputOf(pack.unitPrice);
+  const unitPrice = paidPriceOf(pack);
   const size = contentsOf(pack.packageSize);
   const inside = contentsOf(pack.remaining);
   if (!size || !inside || isStackSize(stack, pack)) {
@@ -472,7 +476,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       purchase:
         'Its unit price and store state it, and no create dates a purchase',
       quantity: 'What is left of it is sent',
-      totalPrice: 'The unit price states it',
+      totalPrice: 'The unit price states it, sent only where there is a total',
     },
     after: ['pantry_item', 'store'],
     sends: (pack, context) => {

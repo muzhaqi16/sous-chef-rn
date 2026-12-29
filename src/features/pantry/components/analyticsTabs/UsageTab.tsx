@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatDecimal } from '#utils/formatters/number';
 import { View, ScrollView } from 'react-native';
+import { usagePurposeLabel } from '#features/pantry/utils/usagePurposes';
 import { useTranslation } from '#i18n';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -13,7 +14,6 @@ import {
   OfflineTabState,
   TopItemsBarChart,
   TrendLineChart,
-  formatPurpose,
   formatSource,
   styles,
 } from './shared';
@@ -39,7 +39,7 @@ export const UsageTab: React.FC<
 
   const usagePurposeData =
     usageData?.usageByPurpose.map(item => ({
-      label: formatPurpose(item.purpose, t),
+      label: usagePurposeLabel(item.purpose, t),
       value: item.count,
       percentage: item.percentage,
     })) ?? [];

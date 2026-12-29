@@ -205,10 +205,12 @@ describe('Pantry tracking', () => {
     ).tap();
     const someLeft = pantryTestIDs.stockCheckAnswer(checked.id, 'SOME_LEFT');
     await element(by.id(someLeft)).tap();
-    await waitFor(element(by.id(pantryTestIDs.stockCheckLeft(checked.id))))
-      .toBeVisible()
-      .withTimeout(WAIT);
-    const left = element(by.id(pantryTestIDs.stockCheckLeft(checked.id)));
+    const left = element(
+      by
+        .id(pantryTestIDs.countAmount)
+        .withAncestor(by.id(pantryTestIDs.stockCheckRow(checked.id))),
+    );
+    await waitFor(left).toBeVisible().withTimeout(WAIT);
     await left.replaceText('6');
     await returnFromField(left, element(by.id(pantryTestIDs.stockCheckSave)));
     await element(by.id(pantryTestIDs.stockCheckSave)).tap();

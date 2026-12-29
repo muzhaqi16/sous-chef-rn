@@ -9,6 +9,7 @@ import {
   PANTRY_ROW_TABLES,
   PANTRY_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
+import type { CountedStock } from '#entities/pantryItem/packageRows';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
 import { referenceRowTables } from '#/test-utils/listRowSeed';
 import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
@@ -841,7 +842,7 @@ describe('RestockPantryItem', () => {
     writeOf(
       RestockPantryItemDocument,
       { input: { id: 's-1' } },
-      { delta: 2, pantryId: 'pantry-1', now: NOW },
+      { delta: 2, now: NOW },
     );
 
   it('adds the stock as a batch of its own at once, and after a reopen', () => {
@@ -876,8 +877,15 @@ describe('RestockPantryItem', () => {
 });
 
 describe('what packages hold, as a write moves the stack', () => {
-  /** `s-pk`, holding `count` packages counted as the server counts whole ones. */
-  const packed = (count: number, over: Record<string, unknown>) =>
+  /**
+   * `s-pk`, holding `count` packages counted as the server counts whole ones,
+   * and the purchases they came in, where they are held.
+   */
+  const packed = (
+    count: number,
+    over: Record<string, unknown>,
+    purchases: readonly Record<string, unknown>[] = [],
+  ) =>
     rows.applyServer({
       rows: [
         {
@@ -889,9 +897,18 @@ describe('what packages hold, as a write moves the stack', () => {
               __typename: 'StockBreakdown',
               fullPackages: Math.floor(count),
             },
+            ...(purchases.length > 0 && { activeBatchCount: purchases.length }),
             ...over,
           }),
         },
+        ...purchases.map((purchase, index) => ({
+          table: 'pantry_item_batch',
+          row: serverBatch(`b-pk-${index}`, {
+            pantryItemId: 's-pk',
+            quantity: amount(1),
+            ...purchase,
+          }),
+        })),
       ],
     });
   const CASE = {
@@ -913,7 +930,7 @@ describe('what packages hold, as a write moves the stack', () => {
       writeOf(
         RestockPantryItemDocument,
         { input: { id: 's-pk' } },
-        { delta: 1, pantryId: 'pantry-1', now: NOW, contents },
+        { delta: 1, now: NOW, contents },
       ),
     );
 
@@ -955,23 +972,27 @@ describe('what packages hold, as a write moves the stack', () => {
   });
 
   it.each([
-    ['its own weight', { amount: 2, unitId: 'lb' }, 8],
-    ['another weight', { amount: 32, unitId: 'oz' }, 8],
-  ])('takes a use stated in %s from inside the bags', (_case, stated, left) => {
+    ['its own weight', { stated: { amount: 2, unitId: 'lb' }, delta: null }],
+    ['another weight', { stated: { amount: 32, unitId: 'oz' }, delta: null }],
+    ['bags', { delta: -0.4 }],
+  ])('takes a use stated in %s from inside the bags', (_case, use) => {
     packed(2, { ...BAG, remaining: weight(10, 'lb') });
 
     rows.begin(
       writeOf(
         CreatePantryItemUsageDocument,
         { input: { pantryItemId: 's-pk' } },
-        { delta: null, stated, now: NOW },
+        { ...use, now: NOW },
       ),
     );
 
+    // Two bags still, the opened one counted whole.
     expect(stack('s-pk')).toMatchObject({
+      quantity: { value: 2 },
       heldQuantity: amount(1.6),
-      remaining: { value: left, unitId: 'lb' },
-      amountLeft: { value: left, unitId: 'lb' },
+      stockBreakdown: { fullPackages: 1 },
+      remaining: { value: 8, unitId: 'lb' },
+      amountLeft: { value: 8, unitId: 'lb' },
     });
   });
 
@@ -1022,23 +1043,112 @@ describe('what packages hold, as a write moves the stack', () => {
     });
   });
 
-  it('holds what a recount says is left in them, whatever the count', () => {
-    packed(2, { ...BAG, remaining: weight(10, 'lb') });
+  const WEIGHED_CASE = {
+    ...CASE,
+    packageSize: { ...weight(120, 'oz'), unit: unit('oz') },
+  };
+  it.each<
+    [
+      string,
+      Record<string, unknown> & {
+        count: number;
+        purchases?: readonly Record<string, unknown>[];
+      },
+      CountedStock,
+      Record<string, unknown>,
+    ]
+  >([
+    [
+      'two 5 lb bags with 6 lb in them: one whole, and a fifth of the other',
+      { count: 2, ...BAG, remaining: weight(10, 'lb') },
+      { held: 2, remainingNetWeight: 6 },
+      {
+        heldQuantity: amount(1.2),
+        stockBreakdown: { fullPackages: 1 },
+        remaining: { value: 6, unitId: 'lb' },
+        amountLeft: { value: 6, unitId: 'lb' },
+      },
+    ],
+    [
+      'a bag a quarter full found full: one whole bag',
+      { count: 0.25, ...BAG, remaining: weight(1.25, 'lb') },
+      { held: 1, remainingNetWeight: 5 },
+      {
+        heldQuantity: amount(1),
+        stockBreakdown: { fullPackages: 1 },
+        amountLeft: { value: 1, unitId: 'bag' },
+      },
+    ],
+    [
+      'a case of ten cans found half as heavy: five cans',
+      {
+        count: 1,
+        ...WEIGHED_CASE,
+        remaining: weight(120, 'oz'),
+        remainingPortions: weight(10, 'can'),
+      },
+      { held: 1, remainingNetWeight: 60 },
+      {
+        heldQuantity: amount(0.5),
+        remainingPortions: { value: 5, unitId: 'can' },
+        amountLeft: { value: 5, unitId: 'can' },
+      },
+    ],
+    [
+      'two bags of two purchases with 9 lb in them: the open one fuller',
+      {
+        count: 1.5,
+        ...BAG,
+        remaining: weight(7.5, 'lb'),
+        purchases: [
+          { ...BAG, isOpened: true, remaining: weight(2.5, 'lb') },
+          { ...BAG, remaining: weight(5, 'lb') },
+        ],
+      },
+      { held: 2, remainingNetWeight: 9 },
+      {
+        heldQuantity: amount(1.8),
+        stockBreakdown: { fullPackages: 1 },
+        remaining: { value: 9, unitId: 'lb' },
+      },
+    ],
+    [
+      'a jar and a half of two part-used ones: the first filled, half in the next',
+      {
+        count: 0.75,
+        trackingUnit: unit('jar'),
+        purchases: [{ quantity: amount(0.25) }, { quantity: amount(0.5) }],
+      },
+      { held: 1.5 },
+      { heldQuantity: amount(1.5), stockBreakdown: { fullPackages: 1 } },
+    ],
+    [
+      'three bags counted where two were, the open one a fifth full',
+      { count: 2, ...BAG, remaining: weight(10, 'lb') },
+      { packages: { full: 2, part: 0.2 }, found: { expiresOn: null } },
+      {
+        quantity: { value: 3 },
+        heldQuantity: amount(2.2),
+        stockBreakdown: { fullPackages: 2 },
+        remaining: { value: 11, unitId: 'lb' },
+      },
+    ],
+  ])(
+    'holds what a recount says is left in them: %s',
+    (_case, { count, purchases, ...held }, recount, holds) => {
+      packed(count, held, purchases);
 
-    rows.begin(
-      writeOf(
-        AdjustPantryItemQuantityDocument,
-        { input: { id: 's-pk' } },
-        { held: 1.5, remainingNetWeight: 6, now: NOW },
-      ),
-    );
+      rows.begin(
+        writeOf(
+          AdjustPantryItemQuantityDocument,
+          { input: { id: 's-pk' } },
+          { ...recount, now: NOW },
+        ),
+      );
 
-    expect(stack('s-pk')).toMatchObject({
-      heldQuantity: amount(1.5),
-      remaining: { value: 6, unitId: 'lb' },
-      amountLeft: { value: 6, unitId: 'lb' },
-    });
-  });
+      expect(stack('s-pk')).toMatchObject(holds);
+    },
+  );
 
   /** An edit of `s-pk` stating `fields`. */
   const editStack = (fields: Record<string, unknown>) =>

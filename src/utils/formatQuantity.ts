@@ -4,7 +4,6 @@ import {
   cookingFraction,
   parseStoredQuantityText,
   QUANTITY_DECIMALS,
-  SAME_QUANTITY_TOLERANCE,
 } from '#domain/quantityText';
 import type { MeasureReadingShape } from '#domain/measure';
 import { getResolvedLanguage, isTranslationKey, t } from '#i18n';
@@ -221,17 +220,16 @@ export function formatReading(reading: MeasureReadingShape): string | null {
 
 const NO_BREAK_SPACE = String.fromCharCode(0xa0);
 
-/** A package's size in a caption that wraps: "12 oz" never splits across lines. */
+/** An amount inside text that wraps: "12 oz" never splits across lines. */
+export const unbroken = (amount: string): string =>
+  amount.replaceAll(' ', NO_BREAK_SPACE);
+
+/** A package's size in a caption that wraps. */
 export function formatPackageSize(
   quantity: number | null | undefined,
   unit: UnitLabelSource | null | undefined,
 ): string {
-  return formatQuantityWithUnit(quantity, unit).replaceAll(' ', NO_BREAK_SPACE);
-}
-
-/** Whether an edited quantity is the one that seeded it, as far as the field can show. */
-export function isUnchangedQuantity(edited: number, stored: number): boolean {
-  return Math.abs(edited - stored) <= SAME_QUANTITY_TOLERANCE;
+  return unbroken(formatQuantityWithUnit(quantity, unit));
 }
 
 /**

@@ -123,7 +123,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - What a sheet shows changing while open is read in its content component, a screen's context passed in as a prop: gorhom's portal re-commits the whole sheet when its owner hands it new children, and content sees only the providers above `BottomSheetModalProvider`. (@gorhom/portal 1.0.14; probe `gorhomPortal.library.test.tsx`)
 - One open sheet per screen, from `useActiveSheet`; a flow-owned sheet keeps the flow's state.
 - Typed input is never dropped without asking: a form in a sheet reports `useSheetUnsavedInput(formState.isDirty)`; a full-screen form takes `unsavedChanges` from `useFormScreenExit`, and a landed save leaves through its `leave`, never a `goBack`.
-- A text input is only ever `ThemedTextInput`, which resolves to gorhom's `BottomSheetTextInput` inside a sheet (`useInBottomSheet`); gorhom's throws outside one. (@gorhom/bottom-sheet 5.2.14)
+- A text input is only ever `ThemedTextInput`, which resolves to `SheetTextInput` inside a sheet (`useInBottomSheet`), the input gorhom's keyboard handling waits for. (@gorhom/bottom-sheet 5.2.14)
 - A form sheet names no stops: without `snapPoints` it sizes to its content and gorhom's `interactive` lift raises it above the keyboard; its scroll view is plain, never keyboard-aware; a sheet set to `extend` has one stop. (@gorhom/bottom-sheet 5.2.14)
 - Never hardcode `bottomOffset` or pass it `undefined` (it defaults to `theme.spacing.md`): it is the gap kept between the keyboard and the caret, the input's bottom edge until a selection arrives. (react-native-keyboard-controller 1.22.5)
 - A `Dialog` stays mounted and is driven by `visible`, so on iOS its content stays live through the fade-out and `onDismiss` fires; content goes in `DialogBody`, actions in `DialogFooter`. (react-native 0.88.2 `Modal`)
@@ -153,6 +153,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Quantities and money (§ Quantities; § Money)
 
+- Stock changes through four jobs, named alike wherever one is offered: Bought more, Use, Throw out (`jobs.*`) and Fix the count (`stockCount.title`). An item's page holds them under its amount (`PantryItemJobs`), and the list's swipe is their shortcut. Copy never says batch, restock, adjust or inventory.
 - An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` for a `decimal-pad` field); `quantityInput` is re-formatted, never shown verbatim.
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`).
 - Render code formats money through `useMoney` or `useFormatCurrency`.

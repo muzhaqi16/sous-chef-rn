@@ -35,6 +35,7 @@ export interface PantryItemFormValues {
   /** The brand picked from the suggestions; blank for a typed one. */
   brandId?: string;
 
+  /** What there is in the unit moved to; blank while the unit stays. */
   quantityInput?: string;
   unit: string; // Tracking unit (for counting items)
   /** The unit picked, or the stack's own; blank for a typed one. */
@@ -65,11 +66,6 @@ export type PantryItemFormDirty = Partial<
 
 type FieldName = keyof PantryItemFormValues;
 
-/** The resolver's context: the amount the form was seeded with. */
-export interface EditItemContext {
-  quantitySeed?: string;
-}
-
 // yup types a test's sibling values as `any`; these are the ones the rules read.
 type NetWeightSiblings = Partial<
   Pick<PantryItemFormValues, 'netWeight' | 'netWeightUnitId'>
@@ -86,30 +82,15 @@ export const TAB_FIELDS: Record<PageName, readonly FieldName[]> = {
 // The SAME message keys as `addPantryItemFormConfig.ts`, so the two cannot drift.
 export const editItemSchema = object({
   itemName: string(),
-  // The submit parses it with the same reader, so text it cannot read never gets there.
+  // Blank, the stock is converted. The submit parses it with the same reader,
+  // so text it cannot read never gets there.
   quantityInput: string()
-    .required(() => t('errors.invalidQuantity'))
     .test(
-      'parseable',
+      'some-left',
       () => t('errors.invalidQuantity'),
-      value => !value || parseFractionalInput(value) !== null,
+      value => !value || (parseFractionalInput(value) ?? 0) > 0,
     )
-    // Only an amount being sent is judged: an empty stack seeded "0" stays
-    // editable, but an amount changed to nothing left is refused.
-    .test(
-      'positive',
-      () => t('errors.invalidQuantity'),
-      (value, test) => {
-        const seed: unknown = test.options.context?.quantitySeed;
-        if (!value || value === seed) return true;
-        const parsed = parseFractionalInput(value);
-        return parsed === null || parsed > 0;
-      },
-    )
-    .test('quantity-cap', quantityCapMessage, (value, test) => {
-      const seed: unknown = test.options.context?.quantitySeed;
-      return value === seed || withinQuantityCap(value);
-    }),
+    .test('quantity-cap', quantityCapMessage, withinQuantityCap),
   unit: string(), // Tracking unit
   unitId: string(),
   minQuantity: string(),
@@ -172,17 +153,17 @@ const decimalQuantityInput = (value: number | null): string =>
   formatQuantityForInput(value, { notation: 'decimal' });
 
 /**
- * The form as it opens on a stack: the amount as the stack reads (1 doz), and
- * the size as stored, never as a reading rounds it, so a save that leaves it
+ * The form as it opens on a stack: the unit as the stack reads (doz), and the
+ * size as stored, never as a reading rounds it, so a save that leaves it
  * untouched leaves it as it was.
  */
 export function pantryItemFormValues(item: FilledFrom): PantryItemFormValues {
-  const edited = editedAmount(item);
+  const { unit } = editedAmount(item);
   return {
     itemName: item.name,
-    quantityInput: formatQuantityForInput(edited.quantity) || '1',
-    unit: unitLabel(edited.unit),
-    unitId: edited.unit.id,
+    quantityInput: '',
+    unit: unitLabel(unit),
+    unitId: unit.id,
     minQuantity: decimalQuantityInput(item.minQuantity),
     restockQuantity: decimalQuantityInput(item.restockQuantity),
     brand: item.brandName ?? '',

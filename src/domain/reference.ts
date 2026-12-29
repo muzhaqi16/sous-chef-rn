@@ -14,6 +14,10 @@ export interface Unit {
   readonly conversionFactor: number;
   readonly baseUnitId: string | null;
   readonly hasStandardCountFactor: boolean;
+  /** A container (jar, bag), not a piece, a portion or a measure. */
+  readonly isContainer: boolean;
+  /** The step an amount in it is rounded to (1 for g, 0.5 for fl oz). */
+  readonly step: number;
 }
 
 /** A currency, retired ones included: a cost recorded in one still shows. */

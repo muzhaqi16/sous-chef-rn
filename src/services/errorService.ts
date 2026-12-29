@@ -183,6 +183,7 @@ export class ErrorService {
     PANTRY_ITEM_ALREADY_EXISTS: 'pantryItemAlreadyExists',
     INSUFFICIENT_QUANTITY: 'insufficientQuantity',
     UNIT_CHANGE_NEEDS_RESOLUTION: 'unitChangeNeedsResolution',
+    FOUND_STOCK_NEEDS_RESOLUTION: 'foundStockNeedsResolution',
 
     // Application-Specific Errors
     HOME_ACCESS_DENIED: 'homeAccessDenied',

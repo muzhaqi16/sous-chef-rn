@@ -48,7 +48,7 @@ export const PAGE_LABEL_KEYS: Record<PageName, TranslationKey<'common'>> = {
   Basics: 'addItemForm.tabs.basics',
   Product: 'addItemForm.tabs.product',
   Storage: 'labels.storage',
-  Inventory: 'labels.inventory',
+  Inventory: 'labels.stock',
 };
 
 // Helper function to detect if scanned value is barcode or SKU

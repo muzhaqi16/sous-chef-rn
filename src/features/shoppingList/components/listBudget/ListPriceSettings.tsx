@@ -113,7 +113,6 @@ export const ListPriceSettings: React.FC<ListPriceSettingsProps> = ({
                   onPickStore({ id, name });
                   resetField('store', { defaultValue: name });
                 }}
-                placeholder={t('shoppingListScreens.storePlaceholder')}
                 helperText={t('labels.storeSelectHint')}
                 testID={shoppingListTestIDs.listBudgetStore}
               />

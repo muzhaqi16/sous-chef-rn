@@ -51,6 +51,7 @@ export function pantryActionShared(
     netWeightUnitId: undefined,
     isDualTracked: false,
     portionUnitId: null,
+    openPackage: null,
     ...overrides,
   };
   return state;

@@ -411,7 +411,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
         value={storeName}
         onChangeText={text => setFieldValue('storeName', text)}
         onStoreSelected={id => setFieldValue('storeId', id)}
-        placeholder={t('shoppingListScreens.storePlaceholder')}
         helperText={t('labels.storeSelectHint')}
       />
 

@@ -7,10 +7,12 @@ import type {
   UsagePurpose,
   WasteReason,
 } from '#entities/pantryItem/domain/usage';
+import type { OpenPackage } from '#entities/pantryItem/domain/openPackage';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import type { Amount, MeasureShape, UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 import type { Money } from '#domain/money';
+import type { RestockContents } from '#domain/stockAmount';
 
 /** A unit as `UnitPicker` renders it; the hooks that rank units produce this shape. */
 export interface PickableUnit {
@@ -87,40 +89,33 @@ export interface PantryActionSharedState {
   netWeightUnitId: string | undefined;
   isDualTracked: boolean;
   portionUnitId: string | null;
+  /** The package whose level the amount can be given by; null where none can. */
+  openPackage: OpenPackage | null;
 }
 
+/** One line of a stack's history: stock that came in, went out or was corrected. */
 export interface UsageRecord {
   id: string;
   usedAt: string;
   quantityUsed: number;
   purpose: UsagePurpose;
-  adjustmentKind?: AdjustmentKind | null;
-  adjustmentReason?: string | null;
-  usageUnit?: UnitLabelSource | null;
+  adjustmentKind: AdjustmentKind | null;
+  usageUnit: UnitLabelSource | null;
+  /** Who recorded it, where the home has more than one member. */
+  who: string | null;
+  /** What the person wrote on it; the server's fixed text is left out. */
+  note: string | null;
+  /** Why it was thrown out, where a reason was given. */
+  wasteReason: WasteReason | null;
   /** On a purchase, what was paid, in its own currency; null when unknown. */
-  totalCost?: Money | null;
+  totalCost: Money | null;
   /**
    * The amount as stated, read in both systems, where the stack moved by
    * another: a recount's, or a recipe's drawn on an estimate.
    */
-  statedAmount?: MeasureShape | null;
+  statedAmount: MeasureShape | null;
   /** The use is an estimate the person confirmed for `statedAmount`. */
-  isEstimated?: boolean;
-}
-
-/** The units a recount was typed in, where not the stack's own. */
-export interface RecountUnits {
-  newQuantityUnitId?: string;
-  remainingNetWeightUnitId?: string;
-}
-
-/** A recount of a stack: what it holds now, and why it changed. */
-export interface Recount {
-  newQuantity: number;
-  reason: string;
-  /** What its opened package holds now. */
-  remainingNetWeight?: number;
-  units?: RecountUnits;
+  isEstimated: boolean;
 }
 
 export interface PackageSizeCorrectionInput {
@@ -162,6 +157,9 @@ export type AddPantryItemFormData = {
   acquisitionMethod: OfferedAcquisitionMethod;
 };
 
+/** How an amount was given: a preset is one the sheet filled in or offered. */
+export type AmountGivenBy = 'level' | 'typed' | 'preset';
+
 /** A use as the sheet states it. */
 export interface StatedUse {
   /** In `usageUnitId`. */
@@ -190,9 +188,26 @@ export interface StatedWaste {
   estimate?: Amount | null;
 }
 
+/** More of a stack, as the sheet states it. */
+export interface StatedRestock {
+  /** In `unitId`; packages where `contents` says what each holds. */
+  quantity: number;
+  unitId: string | undefined;
+  contents: RestockContents | null;
+  /** What it all cost; null where the person gave no price. */
+  totalPaid: number | null;
+  /** Where it was bought, which only a price states. */
+  storeId: string | undefined;
+  /** The day it expires; null leaves it to the server's estimate. */
+  expiresOn: string | null;
+  notes: string;
+}
+
 /** A batch a use or a waste is taken from alone: what it holds bounds it. */
 export interface UsedBatch {
   /** In the stack's tracking unit. */
   quantity: number;
+  /** What one of its packages holds, in the stack's net-weight unit. */
+  netWeight: number | null;
   remainingNetWeight: number | null;
 }

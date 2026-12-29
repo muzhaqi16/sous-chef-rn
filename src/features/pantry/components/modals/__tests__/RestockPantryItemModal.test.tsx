@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { theReference } from '#/test-utils/builders/reference';
 import { aPantry, type PantryItemSeed } from '#/test-utils/builders/pantry';
 import {
@@ -15,6 +16,8 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { UnitType } from '#domain/measure';
 import { Button } from '#components/molecules/Button';
+import { kitTestIDs } from '#components/testIDs';
+import { addDaysToKey, fromDateKey } from '#domain/dateKey';
 import {
   PantryModalsProvider,
   usePantryModals,
@@ -26,6 +29,7 @@ import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
+import { formatMonthDayYear } from '#utils/formatters/date';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { RestockPantryItemModal } from '../RestockPantryItemModal';
 import { labelledField } from '#/test-utils/labelledField';
@@ -40,6 +44,25 @@ const FLOUR: PantryItemSeed = {
   quantity: 5,
   unit: { symbol: 'lbs', type: 'WEIGHT' },
   restockUnits: [{ symbol: 'lbs', type: 'WEIGHT' }],
+};
+/** A carton of milk, last bought for $3.49 at the corner market. */
+const MILK: PantryItemSeed = {
+  id: 'milk',
+  name: 'Milk',
+  quantity: 1,
+  unit: { symbol: 'carton' },
+  restockUnits: [{ symbol: 'carton' }],
+  shelfLifeDays: 7,
+  batches: [
+    {
+      id: 'bought',
+      quantity: 1,
+      costPerUnit: { amount: 3.49, currencyCode: 'USD' },
+      totalCost: { amount: 3.49, currencyCode: 'USD' },
+      storeName: 'Corner Market',
+      purchasedOn: '2026-12-20T12:00:00Z',
+    },
+  ],
 };
 /** Five cases of soup, restocked by the case or the can. */
 const SOUP: PantryItemSeed = {
@@ -75,6 +98,7 @@ function openRestock(
   stack: PantryItemSeed = FLOUR,
   {
     pricesOn = true,
+    withoutAccount = false,
     server = new EdgeServer(),
     units = [] as { id: string; name: string; symbol: string; type: string }[],
   } = {},
@@ -98,7 +122,7 @@ function openRestock(
     </PantryModalsProvider>,
     {
       seed: [
-        anAccount({ pricesOn }),
+        withoutAccount ? aDeviceProfile() : anAccount({ pricesOn }),
         aPantry({ id: 'p1', items: [stack] }),
         theReference({ units: [...found, ...units] }),
       ],
@@ -109,32 +133,27 @@ function openRestock(
   return server;
 }
 
-const QUANTITY = () => t('restockItem.quantityToAdd');
-const COST_PER_UNIT = () => t('restockItem.costPerUnit');
 const TOTAL_PAID = () => t('labels.totalPaid');
 const EACH_HOLDS = () => tCatalog('packageSize.eachHolds');
-const AMOUNT_HINT = () => localizeNumericHint(t('labels.eG1114Or15'));
 const MONEY_HINT = () => localizeNumericHint('0.00');
 const SIZE_HINT = () => localizeNumericHint(t('labels.eG145'));
 const INVALID_PAID = () => t('errors.invalidAmountPaid');
-const TITLE = () => t('restockItem.title');
+const TITLE = () => t('jobs.boughtMore');
 
 const typeInto = (label: string, placeholder: string, text: string) =>
   fireEvent.changeText(
     within(labelledField(label)).getByPlaceholderText(placeholder),
     text,
   );
+const amountInput = () => screen.getByTestId(pantryTestIDs.restockQuantity);
 const typeQuantity = (text: string) =>
-  typeInto(QUANTITY(), AMOUNT_HINT(), text);
-const typeCost = (label: string, text: string) =>
-  typeInto(label, MONEY_HINT(), text);
-const amountInput = () =>
-  within(labelledField(QUANTITY())).getByPlaceholderText(AMOUNT_HINT());
+  fireEvent.changeText(amountInput(), text);
+const typePaid = (text: string) => typeInto(TOTAL_PAID(), MONEY_HINT(), text);
 
 // The form checks as it confirms, and re-checks a field edited after a
 // confirm, both asynchronously: each awaits the user's event.
 const confirm = () =>
-  userEvent.setup().press(screen.getByLabelText(t('labels.restock')));
+  userEvent.setup().press(screen.getByLabelText(t('labels.save')));
 const retypeInto = async (label: string, placeholder: string, text: string) => {
   const user = userEvent.setup();
   const input = within(labelledField(label)).getByPlaceholderText(placeholder);
@@ -175,9 +194,8 @@ beforeEach(() => {
 });
 
 describe('restocking', () => {
-  it('restocks one of the stack’s own unit, asking no cost with prices off, and closes as it is sent', async () => {
+  it('restocks one of the stack’s own unit, asking no price with prices off, and closes as it is sent', async () => {
     const server = openRestock(FLOUR, { pricesOn: false });
-    expect(screen.queryByLabelText(COST_PER_UNIT())).toBeNull();
     expect(screen.queryByLabelText(TOTAL_PAID())).toBeNull();
     // A stack held in a measure has no package to size.
     expect(screen.queryByTestId(pantryTestIDs.restockDifferentSize)).toBeNull();
@@ -191,14 +209,17 @@ describe('restocking', () => {
     expect(screen.queryByText(TITLE())).toBeNull();
   });
 
-  it('sends what was paid, in the account’s currency, the notes and the expiry', async () => {
+  it('sends what was paid in all, in the account’s currency, the note and the expiry', async () => {
     const server = openRestock();
 
     typeQuantity('2');
-    typeCost(COST_PER_UNIT(), '1.25');
-    typeCost(TOTAL_PAID(), '2.50');
-    typeInto(t('labels.notes'), t('restockItem.notesPlaceholder'), 'on sale');
-    fireEvent.press(screen.getByText(t('instructions.expiryOptional')));
+    typePaid('2.50');
+    fireEvent.press(screen.getByTestId(pantryTestIDs.restockAddNote));
+    fireEvent.changeText(
+      screen.getByTestId(pantryTestIDs.restockNote),
+      'on sale',
+    );
+    fireEvent.press(screen.getByText(t('restockItem.willEstimate')));
     // Next month's 20th is ahead of any today; this month's may have passed.
     fireEvent.press(screen.getByLabelText(t('a11y.nextMonth')));
     const [day20] = screen.getAllByText('20');
@@ -211,11 +232,6 @@ describe('restocking', () => {
       restocked({
         stockAmount: measured(2, 'unit-lbs'),
         notes: 'on sale',
-        // The price of one of the unit restocked in.
-        unitPrice: {
-          money: { amount: '1.25', currencyCode: 'USD' },
-          per: { value: 1, unit: { id: 'unit-lbs' } },
-        },
         totalPrice: { amount: '2.5', currencyCode: 'USD' },
         expiresOn: expect.stringMatching(/-20$/),
       }),
@@ -225,8 +241,7 @@ describe('restocking', () => {
   it('starts fresh each time it opens, with no error left from the last', async () => {
     openRestock();
     typeQuantity('3');
-    typeCost(COST_PER_UNIT(), '1.25');
-    typeCost(TOTAL_PAID(), '-3');
+    typePaid('-3');
     await confirm();
     expect(
       within(labelledField(TOTAL_PAID())).getByText(INVALID_PAID()),
@@ -237,7 +252,6 @@ describe('restocking', () => {
     fireEvent.press(screen.getByText('Open'));
 
     expect(amountInput()).toHaveDisplayValue('1');
-    expect(screen.queryByDisplayValue('1.25')).toBeNull();
     expect(screen.queryByDisplayValue('-3')).toBeNull();
     expect(
       within(labelledField(TOTAL_PAID())).queryByText(INVALID_PAID()),
@@ -257,45 +271,148 @@ describe('restocking', () => {
       />,
       { seed: [aPantry({ id: 'p1', items: [FLOUR] })] },
     );
-    expect(within(labelledField(QUANTITY())).getByText(reason)).toBeTruthy();
+    expect(screen.getByText(reason)).toBeOnTheScreen();
 
     typeQuantity('2');
 
-    expect(within(labelledField(QUANTITY())).queryByText(reason)).toBeNull();
+    expect(screen.queryByText(reason)).toBeNull();
+  });
+});
+
+describe('when what was bought expires', () => {
+  const inAWeek = () => addDaysToKey(todayKey(), 7);
+  const day = (key: string) => formatMonthDayYear(fromDateKey(key));
+
+  it('needs nothing but Save for one more, and says what there will be and about when it expires', async () => {
+    const server = openRestock(MILK);
+
+    expect(
+      screen.getByText(t('restockItem.willHave', { amount: '2 cartons' })),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        t('restockItem.estimatedDate', { date: day(inAWeek()) }),
+      ),
+    ).toBeOnTheScreen();
+    await confirm();
+    await server.receives(RestockPantryItemDocument);
+
+    // The date is the server's to estimate, and a price not given is unknown.
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+      restocked({ id: 'milk', stockAmount: measured(1, 'unit-carton') }),
+    ]);
+  });
+
+  it.each([
+    {
+      who: 'says a date will be estimated where its item states no shelf life',
+      withoutAccount: false,
+      says: () => t('restockItem.willEstimate'),
+    },
+    {
+      who: 'promises none without an account',
+      withoutAccount: true,
+      says: () => t('stockCount.noDate'),
+    },
+  ])('$who, and takes one the person gives', ({ withoutAccount, says }) => {
+    openRestock({ ...MILK, shelfLifeDays: null }, { withoutAccount });
+
+    fireEvent.press(screen.getByText(says()));
+    fireEvent.press(
+      screen.getByTestId(
+        `${kitTestIDs.datePickerCalendar(
+          pantryTestIDs.restockDate,
+        )}.day_${todayKey()}`,
+      ),
+    );
+
+    expect(screen.getByText(day(todayKey()))).toBeOnTheScreen();
+    expect(screen.queryByText(says())).toBeNull();
+  });
+});
+
+describe('what it cost', () => {
+  const lastPrice = () => screen.queryByTestId(pantryTestIDs.restockLastPrice);
+
+  it('is the price last paid for as many at one tap, from the store it was bought at', async () => {
+    const server = openRestock(MILK);
+    typeQuantity('2');
+    expect(
+      screen.getByText(t('restockItem.asLastTime', { price: '$6.98' })),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId(pantryTestIDs.restockLastPrice));
+
+    expect(screen.getByDisplayValue('6.98')).toBeOnTheScreen();
+    expect(lastPrice()).toBeNull();
+    expect(
+      screen.getByText(
+        tCatalog('storePicker.boughtAt', { store: 'Corner Market' }),
+      ),
+    ).toBeOnTheScreen();
+    await confirm();
+    await server.receives(RestockPantryItemDocument);
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+      restocked({
+        id: 'milk',
+        stockAmount: measured(2, 'unit-carton'),
+        totalPrice: { amount: '6.98', currencyCode: 'USD' },
+        storeId: 'store-Corner Market',
+      }),
+    ]);
+  });
+
+  it('has no last price to offer where nothing was bought, or it was bought in another currency', () => {
+    openRestock(SOUP);
+    expect(lastPrice()).toBeNull();
+    screen.unmount();
+
+    openRestock({
+      ...MILK,
+      batches: [
+        {
+          id: 'abroad',
+          quantity: 1,
+          costPerUnit: { amount: 3, currencyCode: 'EUR' },
+          totalCost: { amount: 3, currencyCode: 'EUR' },
+          purchasedOn: '2026-12-20T12:00:00Z',
+        },
+      ],
+    });
+    expect(lastPrice()).toBeNull();
   });
 });
 
 describe('an entry that cannot be restocked', () => {
   // Negatives were sent as typed, and `4,99x` was read as 4.99.
   it.each([
-    { label: TOTAL_PAID, hint: MONEY_HINT, typed: '-3', error: INVALID_PAID },
     {
-      label: TOTAL_PAID,
-      hint: MONEY_HINT,
-      typed: '4,99x',
-      error: INVALID_PAID,
-    },
-    {
-      label: COST_PER_UNIT,
-      hint: MONEY_HINT,
+      field: 'the price',
+      type: typePaid,
       typed: '-3',
       error: INVALID_PAID,
     },
     {
-      label: QUANTITY,
-      hint: AMOUNT_HINT,
+      field: 'the price',
+      type: typePaid,
+      typed: '4,99x',
+      error: INVALID_PAID,
+    },
+    {
+      field: 'the amount',
+      type: typeQuantity,
       typed: '0',
       error: () => t('errors.invalidQuantity'),
     },
   ])(
-    'refuses $typed on its field, not in an alert, and restocks nothing',
-    async ({ label, hint, typed, error }) => {
+    'refuses $typed for $field under it, not in an alert, and restocks nothing',
+    async ({ type, typed, error }) => {
       const server = openRestock();
 
-      typeInto(label(), hint(), typed);
+      type(typed);
       await confirm();
 
-      expect(within(labelledField(label())).getByText(error())).toBeTruthy();
+      expect(screen.getByText(error())).toBeOnTheScreen();
       expect(alertService.alert).not.toHaveBeenCalled();
       expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
     },
@@ -304,7 +421,7 @@ describe('an entry that cannot be restocked', () => {
   it('says nothing before a confirm, and clears once fixed', async () => {
     openRestock();
 
-    typeCost(TOTAL_PAID(), '-3');
+    typePaid('-3');
     expect(
       within(labelledField(TOTAL_PAID())).queryByText(INVALID_PAID()),
     ).toBeNull();
@@ -422,7 +539,7 @@ describe('a package of a different size', () => {
     ]);
   });
 
-  it('adds what packs of the stack’s own unit hold, sharing the cost of one', async () => {
+  it('adds what packs of the stack’s own unit hold, at what they all cost', async () => {
     const server = openRestock({
       ...SOUP,
       unit: { symbol: 'can' },
@@ -432,10 +549,10 @@ describe('a package of a different size', () => {
     typeSize('4');
     await pickSizeUnit(server, 'can', 'can');
     typeQuantity('2');
-    typeCost(COST_PER_UNIT(), '5');
+    typePaid('10');
 
     expect(
-      screen.getByText(`${t('restockItem.newQuantityPrefix')}13 cans`),
+      screen.getByText(t('restockItem.willHave', { amount: '13 cans' })),
     ).toBeOnTheScreen();
     await confirm();
     await server.receives(RestockPantryItemDocument);
@@ -443,10 +560,7 @@ describe('a package of a different size', () => {
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
       soupRestocked({
         stockAmount: measured(8, 'unit-can'),
-        unitPrice: {
-          money: { amount: '1.25', currencyCode: 'USD' },
-          per: { value: 1, unit: { id: 'unit-can' } },
-        },
+        totalPrice: { amount: '10', currencyCode: 'USD' },
       }),
     ]);
   });
@@ -513,7 +627,7 @@ describe('a package of a different size', () => {
     await confirm();
 
     expect(server.requestsFor(RestockPantryItemDocument)).toHaveLength(1);
-    expect(screen.getByLabelText(t('labels.restock'))).toBeDisabled();
+    expect(screen.getByLabelText(t('labels.save'))).toBeDisabled();
   });
 
   it('holds a stated size to whole packages and a picked unit, on their fields', async () => {
@@ -524,11 +638,7 @@ describe('a package of a different size', () => {
 
     await confirm();
 
-    expect(
-      within(labelledField(QUANTITY())).getByText(
-        t('packageSize.wholePackages'),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(t('packageSize.wholePackages'))).toBeOnTheScreen();
     expect(screen.getByText(t('packageSize.unitRequired'))).toBeTruthy();
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
   });
@@ -555,7 +665,7 @@ describe('a stack of pieces shown in dozens', () => {
     openRestock(eggs(pieces));
 
     expect(
-      screen.getByText(`${t('restockItem.newQuantityPrefix')}${total}`),
+      screen.getByText(t('restockItem.willHave', { amount: total })),
     ).toBeOnTheScreen();
   });
 

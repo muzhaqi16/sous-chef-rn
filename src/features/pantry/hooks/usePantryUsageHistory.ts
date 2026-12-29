@@ -3,15 +3,16 @@ import { usePagination } from '#hooks/utils/usePagination';
 import { GetPantryItemUsageHistoryDocument } from '#features/pantry/graphql/pantry.generated';
 import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
-import type { UsageRecord } from '#features/pantry/types';
-import { measureIn, useUnitIndex } from '#entities/unit/unitData';
-import { heldEntry } from '#utils/heldEntry';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { useRecorderName } from '#features/pantry/hooks/useRecorderName';
+import { toUsageRecord } from '#features/pantry/offline/usageLedger';
 
 const PAGE_SIZE = 30;
 
 /** One page of a pantry item's usage ledger, oldest cursor forward. */
 export function usePantryUsageHistory(pantryItemId: string) {
   const units = useUnitIndex();
+  const nameOf = useRecorderName();
   const { data, loading, error, refetch, observable } = useQuery(
     GetPantryItemUsageHistoryDocument,
     {
@@ -25,13 +26,9 @@ export function usePantryUsageHistory(pantryItemId: string) {
   );
 
   const connection = data?.pantryItem?.usageRecordsConnection;
-  const records: UsageRecord[] =
-    connection?.edges.map(({ node }) => ({
-      ...node,
-      quantityUsed: node.quantityUsed.value,
-      usageUnit: heldEntry(units, node.quantityUsed.unit),
-      statedAmount: node.statedAmount && measureIn(units, node.statedAmount),
-    })) ?? [];
+  const records =
+    connection?.edges.map(({ node }) => toUsageRecord(node, units, nameOf)) ??
+    [];
 
   const totalCount = connection?.totalCount ?? records.length;
   const {

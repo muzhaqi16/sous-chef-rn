@@ -1,37 +1,46 @@
 import React from 'react';
-import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
-import { useMoney } from '#hooks/settings/useMoney';
-import { useTranslation } from '#i18n';
-import { expiryAlert, packageExpiryLabel, readExpiry } from '#domain/expiry';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { useTranslation, type TranslateFn } from '#i18n';
 import { Icon } from '#components/atoms/Icon';
+import { iconTargetSlack } from '#components/atoms/IconButton';
+import { Text } from '#components/atoms/Text';
+import { ActionMenu, type MenuItem } from '#components/molecules/ActionMenu';
+import { purchaseDay } from '#domain/dateKey';
+import { expiryAlert, packageExpiryLabel, readExpiry } from '#domain/expiry';
+import { currentReading } from '#domain/measure';
+import { narrowedTo, takesASize } from '#entities/pantryItem/domain/packages';
 import {
   isKeptFrozen,
+  type PantryItem,
   type PantryItemBatch,
 } from '#entities/pantryItem/domain/pantryItem';
+import {
+  leftAsRead,
+  shownStock,
+} from '#entities/pantryItem/domain/stockDisplay';
 import {
   usePantryItem,
   usePantryItemBatch,
 } from '#entities/pantryItem/pantryItemData';
+import { formatDate } from '#features/pantry/hooks/usePantryItemTransformation';
+import { useToday } from '#hooks/app/useToday';
+import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
+import { useMoney } from '#hooks/settings/useMoney';
+import { useReadingSystem } from '#hooks/settings/useReadingSystem';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import {
   formatQuantityForDisplay,
   formatQuantityWithUnit,
   formatReading,
 } from '#utils/formatQuantity';
-import { shownStock } from '#entities/pantryItem/domain/stockDisplay';
-import { currentReading } from '#domain/measure';
-import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { Text } from '#components/atoms/Text';
-import { Badge } from '#components/atoms/Badge';
-import { formatMonthDay } from '#utils/formatters/date';
-import { useToday } from '#hooks/app/useToday';
+import { formatMonthDayYear } from '#utils/formatters/date';
 import { pantryTestIDs } from '../testIDs';
+import { openedLabel } from './openedLabel';
 
 interface BatchListItemProps {
   batch: PantryItemBatch;
-  /** A use taken from this batch alone, not the stack's usual order. */
+  /** A use taken from this part alone, not the stack's usual order. */
   onUse?: (batchId: string) => void;
   onOpen?: (batchId: string) => void;
   onWaste?: (batchId: string) => void;
@@ -39,18 +48,37 @@ interface BatchListItemProps {
   onCorrectSize?: (batchId: string) => void;
 }
 
-/**
- * `undefined` as the locale makes Intl use the device's own, so the date reads
- * natively for the user. A hardcoded 'en-US' rendered "Mar 3" inside otherwise
- * translated UI, and put the month before the day for every locale that writes
- * it the other way round.
- */
-const formatDate = (dateString: string | null | undefined) => {
-  if (!dateString) return null;
-  return formatMonthDay(new Date(dateString));
-};
+/** What is left of the part, its part-used package counted as its part. */
+function amountOf(batch: PantryItemBatch, stack: PantryItem | null): string {
+  if (!stack?.unit) return formatQuantityForDisplay(batch.quantity);
+  const left = leftAsRead(
+    narrowedTo(stack, batch).heldQuantity,
+    stack.unit.type,
+  );
+  // As its stack reads: "1 doz" when that is whole or a common fraction of the
+  // dozen the stack is shown in, else its own unit.
+  const shown = shownStock(left, stack.unit, stack.displayUnit);
+  return formatQuantityWithUnit(shown.quantity, shown.unit);
+}
 
-const BatchListItemComponent: React.FC<BatchListItemProps> = ({
+/** How a part that holds nothing any more went, and the day it did. */
+function endOf(
+  { status, depletedAt }: PantryItemBatch,
+  t: TranslateFn<'pantry'>,
+): string {
+  const date = formatDate(depletedAt);
+  if (status === 'WASTED') {
+    return date
+      ? t('pantryItemDetail.batch.wastedOn', { date })
+      : t('pantryItemDetail.batch.wasted');
+  }
+  return date
+    ? t('pantryItemDetail.batch.depletedOn', { date })
+    : t('pantryItemDetail.batch.depleted');
+}
+
+/** Part of a stack that came at one time: what is left of it, and its own jobs. */
+export const BatchListItem: React.FC<BatchListItemProps> = ({
   batch: batchSource,
   onUse,
   onOpen,
@@ -62,31 +90,14 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
   const money = useMoney();
   const readingSystem = useReadingSystem();
   const showsCost = useBudgetAndPricesEnabled();
-  // The batch as the device holds it, so an open or a waste re-renders this
+  // The part as the device holds it, so an open or a waste re-renders this
   // cell alone; the prop stands in until the device holds it whole.
   const batch = usePantryItemBatch(batchSource.id) ?? batchSource;
-  // A batch reads as its stack does: "1 doz" when that is whole or a common
-  // fraction of the dozen the stack is shown in, else its own unit.
   const stack = usePantryItem(batch.pantryItemId);
-  const shown = stack?.unit
-    ? shownStock(batch.quantity, stack.unit, stack.displayUnit)
-    : null;
   const netWeightUnit = stack?.netWeightUnit ?? null;
-  const holdsContents =
-    batch.netWeight != null || stack?.unit?.type === 'COUNT';
 
-  // In the user's unit system while the reading still describes the stored
-  // size; after a local correction, as stored until the server answers.
-  const sizeReading = currentReading(
-    batch.packageSize,
-    { value: batch.netWeight, unitId: netWeightUnit?.id },
-    readingSystem,
-  );
-  const sizeText = sizeReading
-    ? formatReading(sizeReading)
-    : batch.netWeight != null && netWeightUnit
-    ? formatQuantityWithUnit(batch.netWeight, netWeightUnit)
-    : null;
+  const isActive = batch.status === 'ACTIVE';
+  const heading = isActive ? amountOf(batch, stack) : endOf(batch, t);
 
   const expiry = readExpiry(
     batch.expiresOn,
@@ -98,179 +109,144 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
         wasPastDateWhenFrozen: batch.wasPastDateWhenFrozen,
       }),
   );
-  const isActive = batch.status === 'ACTIVE';
+  const opened = openedLabel(batch, t);
+
+  // In the user's unit system while the reading still describes the stored
+  // size; after a local correction, as stored until the server answers.
+  const sizeReading = currentReading(
+    batch.packageSize,
+    { value: batch.netWeight, unitId: netWeightUnit?.id },
+    readingSystem,
+  );
+  const size = sizeReading
+    ? formatReading(sizeReading)
+    : batch.netWeight != null && netWeightUnit
+    ? formatQuantityWithUnit(batch.netWeight, netWeightUnit)
+    : null;
+
+  const cameFrom = [
+    batch.purchasedOn
+      ? t('pantryItemDetail.batch.boughtOn', {
+          date: formatMonthDayYear(purchaseDay(batch.purchasedOn)),
+        })
+      : t('pantryItemDetail.batch.addedOn', {
+          date: formatDate(batch.createdAt),
+        }),
+    // Found stock has its stack's worth, which nobody paid.
+    showsCost &&
+      !!batch.purchasedOn &&
+      batch.totalCost &&
+      money(batch.totalCost),
+    batch.store?.name,
+  ].filter(Boolean);
+
+  const choices: MenuItem[] = [
+    ...(onUse
+      ? [
+          {
+            label: t('pantryItemDetail.batch.useThis'),
+            icon: 'restaurant-outline',
+            onPress: () => onUse(batch.id),
+            testID: pantryTestIDs.batchUse(batch.id),
+          } satisfies MenuItem,
+        ]
+      : []),
+    // Part used with no day known, it may still be marked opened.
+    ...(onOpen && !batch.openedAt
+      ? [
+          {
+            label: t('pantryItemDetail.openedToday'),
+            icon: 'calendar-outline',
+            onPress: () => onOpen(batch.id),
+          } satisfies MenuItem,
+        ]
+      : []),
+    ...(onCorrectSize && takesASize(batch, stack?.unit?.type)
+      ? [
+          {
+            label: t('correctWeight.title'),
+            icon: 'scale-outline',
+            onPress: () => onCorrectSize(batch.id),
+          } satisfies MenuItem,
+        ]
+      : []),
+    ...(onWaste
+      ? [
+          {
+            label: t('pantryItemDetail.batch.throwOutThis'),
+            icon: 'trash-outline',
+            destructive: true,
+            onPress: () => onWaste(batch.id),
+          } satisfies MenuItem,
+        ]
+      : []),
+  ];
 
   return (
-    <View style={styles.container}>
-      <View style={styles.leftSection}>
-        <View style={styles.titleRow}>
-          <Text role="bodyStrong">
-            {t('pantryItemDetail.batch.number', { number: batch.batchNumber })}
+    <View style={styles.row}>
+      <View style={styles.what}>
+        <Text role="bodyStrong">{heading}</Text>
+        {expiry || opened ? (
+          <Text role="caption" tone="secondary">
+            {expiry ? (
+              <Text role="caption" tone={expiryAlert(expiry) ?? 'secondary'}>
+                {packageExpiryLabel(expiry, t)}
+              </Text>
+            ) : null}
+            {expiry && opened ? ' · ' : null}
+            {opened}
           </Text>
-          {!!batch.isOpened && (
-            <Badge variant="primary">
-              {t('pantryItemDetail.batch.opened')}
-            </Badge>
-          )}
-          {batch.status === 'WASTED' && (
-            <Badge variant="danger">{t('pantryItemDetail.batch.wasted')}</Badge>
-          )}
-          {batch.status === 'DEPLETED' && (
-            <Badge>{t('pantryItemDetail.batch.depleted')}</Badge>
-          )}
-        </View>
-
-        <Text role="caption" style={styles.quantityText}>
-          {shown
-            ? formatQuantityWithUnit(shown.quantity, shown.unit)
-            : formatQuantityForDisplay(batch.quantity)}
+        ) : null}
+        <Text role="caption" tone="secondary">
+          {cameFrom.join(' · ')}
         </Text>
-
-        {sizeText !== null && (
-          <Text role="caption" tone="tertiary" style={styles.metaText}>
-            {t('pantryItemDetail.batch.packageSize', { size: sizeText })}
-          </Text>
-        )}
-
-        {expiry ? (
-          <View style={styles.expiryRow}>
-            <Text role="caption" tone={expiryAlert(expiry) ?? 'tertiary'}>
-              {packageExpiryLabel(expiry, t)}
-            </Text>
-            {!!batch.isExpiryManual && (
-              <Icon name="lock-closed-outline" size="2xs" tone="textTertiary" />
-            )}
-          </View>
-        ) : null}
-
-        {batch.storeName ? (
-          <Text role="caption" tone="tertiary" style={styles.metaText}>
-            {batch.storeName}
+        {size ? (
+          <Text role="caption" tone="secondary">
+            {t('pantryItemDetail.batch.packageSize', { size })}
           </Text>
         ) : null}
-
-        {showsCost && batch.costPerUnit != null ? (
-          <Text role="caption" tone="tertiary" style={styles.metaText}>
-            {t('pantryItemDetail.batch.costPerUnit', {
-              cost: money(batch.costPerUnit),
-            })}
-          </Text>
-        ) : null}
-
-        {batch.depletedAt ? (
-          <Text role="caption" tone="tertiary" style={styles.metaText}>
-            {/* `depletedAt` is when the batch reached zero, whichever way —
-                so the label follows the STATUS. */}
-            {t(
-              batch.status === 'WASTED'
-                ? 'pantryItemDetail.batch.wastedOn'
-                : 'pantryItemDetail.batch.depletedOn',
-              { date: formatDate(batch.depletedAt) },
-            )}
-          </Text>
-        ) : null}
-
         {batch.notes ? (
-          <Text
-            role="caption"
-            tone="tertiary"
-            style={styles.metaText}
-            numberOfLines={1}
-          >
+          <Text role="caption" tone="secondary" numberOfLines={1}>
             {batch.notes}
           </Text>
         ) : null}
       </View>
-      {!!isActive && (
-        <View style={styles.actions}>
-          {onUse ? (
-            <IconButton
-              name="restaurant-outline"
-              size="xsPlus"
-              tone="primary"
-              onPress={() => onUse(batch.id)}
-              accessibilityLabel={t('a11y.useFromBatch')}
-              testID={pantryTestIDs.batchUse(batch.id)}
-            />
-          ) : null}
-          {!batch.isOpened && !!onOpen && (
-            <IconButton
-              name="open-outline"
-              size="xsPlus"
-              tone="primary"
-              onPress={() => onOpen(batch.id)}
-              accessibilityLabel={t('a11y.openBatch')}
-            />
+      {isActive && choices.length > 0 ? (
+        <ActionMenu
+          items={choices}
+          accessibilityLabel={accessibilityLabelOf(
+            t('labels.moreOptions'),
+            heading,
           )}
-          {onCorrectSize && holdsContents ? (
-            <IconButton
-              name="scale-outline"
-              size="xsPlus"
-              tone="primary"
-              onPress={() => onCorrectSize(batch.id)}
-              accessibilityLabel={t('correctWeight.title')}
-            />
-          ) : null}
-          {!!onWaste && (
-            <IconButton
-              name="trash-outline"
-              size="xsPlus"
-              tone="error"
-              onPress={() => onWaste(batch.id)}
-              accessibilityLabel={t('a11y.wasteBatch')}
-            />
-          )}
-        </View>
-      )}
+          style={styles.more}
+          testID={pantryTestIDs.batchMenu(batch.id)}
+        >
+          <Icon name="ellipsis-vertical" size="sm" tone="textSecondary" />
+        </ActionMenu>
+      ) : null}
     </View>
   );
 };
 
-// React Compiler memoizes JSX at the parent call site (BatchSection renders
-// BatchListItem via .map(), not FlashList), so React.memo + custom
-// comparator is redundant (`.claude/rules/react.md`).
-export const BatchListItem = BatchListItemComponent;
-
 const styles = StyleSheet.create(theme => ({
-  container: {
+  row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: theme.spacing.md,
     paddingVertical: theme.spacing.md,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
   },
-  leftSection: {
+  what: {
     flex: 1,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    // Wider than the meta gaps: the badge qualifies the title but is not part
-    // of it, so the space has to read as a separation rather than a word break.
-    gap: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
-  },
-  quantityText: {
-    marginTop: theme.spacing.xs,
-  },
-  expiryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: theme.spacing.xs,
-    marginTop: theme.spacing.xs,
   },
-  metaText: {
-    marginTop: theme.spacing.xs,
-  },
-  // Whole targets side by side, the run pulled by their slack at its ends: the
-  // first glyph a gap from the text, the last on the row's edge.
-  actions: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-    marginVertical: -iconTargetSlack(theme, 'xsPlus'),
-    marginStart: theme.spacing.md - iconTargetSlack(theme, 'xsPlus'),
-    marginEnd: -iconTargetSlack(theme, 'xsPlus'),
-    paddingTop: theme.spacing['2xs'],
+  // The whole target, pulled by its slack so the glyph sits on the row's edge.
+  more: {
+    width: theme.sizes.touchTarget.min,
+    height: theme.sizes.touchTarget.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: -iconTargetSlack(theme, 'sm'),
+    marginEnd: -iconTargetSlack(theme, 'sm'),
   },
 }));

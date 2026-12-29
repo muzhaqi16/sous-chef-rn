@@ -110,8 +110,12 @@ export const InfoRow: React.FC<InfoRowProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  // A value that does not fit beside its label takes the line below, as iOS
+  // sets one at its largest text sizes, rather than breaking the label's words.
   container: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: theme.spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.sm,
@@ -120,8 +124,10 @@ const styles = StyleSheet.create(theme => ({
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.divider,
   },
+  // No `flexGrow`: Yoga gives a row's only child that grows and shrinks a zero
+  // basis, so the value would always seem to fit. (react-native 0.88.2)
   label: {
-    flex: 1,
+    flexShrink: 1,
   },
   valueWithIcon: {
     flexDirection: 'row',

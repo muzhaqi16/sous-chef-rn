@@ -40,14 +40,15 @@ Your kitchen inventory, tracked accurately enough to be useful.
   so the things that need attention surface without hunting.
 - **Fast entry** — add by **barcode scan** (camera), by searching a shared item
   catalog, or manually. Item photos come from the catalog automatically.
-- **Item actions** — consume, restock, adjust quantity, correct weight, move
-  between locations, and **record waste** with a reason (expired, spoiled,
-  mold, pest, cooking fail, spilled, burnt, overstock, bad taste, gave away)
-  plus composted/recycled flags.
-- **Analytics** — Usage, Waste, and Ledger tabs over daily/weekly/monthly
-  windows: usage trends, usage by purpose and source, waste rate and estimated
-  value lost, top used / wasted / restocked items, total spent and average cost
-  per unit.
+- **Four jobs per item** — **Bought more**, **Use**, **Throw out** and **Fix the
+  count** — plus correcting a package's size and moving between locations.
+  Throwing out takes a reason (expired, spoiled, mold, pest, cooking fail,
+  spilled, burnt, overstock, bad taste, gave away) plus composted/recycled
+  flags.
+- **Analytics** — Usage, Thrown out, and Ledger tabs over daily/weekly/monthly
+  windows: usage trends, usage by purpose and source, the share thrown out and
+  its estimated value, top used / thrown out / bought items, total spent and
+  average cost per unit.
 - **Nutrition** — nutritional breakdown for what's on hand.
 - **Search and sort** across the whole pantry, with a "not found — add it?"
   path straight from the search box.

@@ -18,59 +18,39 @@ import {
   PANTRY_ITEM_TABLE,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
-import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
-import { heldStackIdsOf } from '#entities/pantryItem/pantryItemData';
+import {
+  isKeptFrozen,
+  withItsUnit,
+} from '#entities/pantryItem/domain/pantryItem';
+import { statedCountOf } from '#entities/pantryItem/countInput';
+import {
+  heldStackIdsOf,
+  useBatchesOfStacks,
+  usePantryItems,
+} from '#entities/pantryItem/pantryItemData';
 import { storageOf } from '#entities/pantryItem/stockRows';
 import type {
   DatedStack,
   StackAnswer,
   StackToCheck,
-  StockCheckChoice,
 } from '#features/pantry/domain/stockCheck';
 import { daysUntilExpiry, type StillGoodMove } from '#domain/expiry';
 import type { RefusalKind } from '#domain/refusal';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import { heldRow, useRows } from '#replica/useRow';
-import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import { unnamedUnit } from '#apollo/utils/unnamedUnit';
 import type {
   Pantry,
   PantryStockCheckEntryInput,
 } from '#graphql/generated/schemaTypes';
-import {
-  measureIn,
-  type UnitIndex,
-  unitOfRow,
-  useUnitIndex,
-} from '#entities/unit/unitData';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import {
+  type CountInputs,
   recordPantryStockCheckWrite,
   type StockCheckInputs,
 } from './localWrites';
 import { packagesSeenOf } from './pantryData';
-
-/** A stack to ask about; null until the device holds the unit it is in. */
-const toStackToCheck = (
-  stack: PantryItemRow,
-  units: UnitIndex,
-): StackToCheck | null => {
-  const unit = unitOfRow(units, stack.trackingUnit);
-  return (
-    unit && {
-      ...datedStackOf(stack),
-      amountLeft: measureIn(units, stack.amountLeft),
-      unitSymbol: unit.symbol,
-      contents: stack.packageSize
-        ? {
-            unitId: stack.packageSize.unit.id,
-            unitSymbol: units.get(stack.packageSize.unit.id)?.symbol ?? '',
-          }
-        : null,
-    }
-  );
-};
 
 const datedStackOf = (stack: PantryItemRow): DatedStack => ({
   id: stack.id,
@@ -94,16 +74,26 @@ const datedStackOf = (stack: PantryItemRow): DatedStack => ({
 
 /**
  * The named stacks still to check, live, in that order: null where the device
- * holds none whole, or holds it empty, as the server checks only stock it
- * holds. A refused check puts its stacks' rows back, so they are listed again.
+ * holds none whole with its unit, or holds it empty, as the server checks only
+ * stock it holds. A refused check puts its stacks' rows back, so they are listed again.
  */
 export function useStacksLeftToCheck(
   ids: readonly string[],
 ): (StackToCheck | null)[] {
-  const units = useUnitIndex();
-  return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
-    stack && stack.quantity.value > 0 ? toStackToCheck(stack, units) : null,
-  );
+  const stacks = usePantryItems(ids);
+  const batches = useBatchesOfStacks(ids);
+  return useRows(PANTRY_ITEM_TABLE, ids).map(row => {
+    const stack = withItsUnit(stacks.find(({ id }) => id === row?.id) ?? null);
+    return row && stack && row.quantity.value > 0
+      ? {
+          ...datedStackOf(row),
+          stack,
+          batches: batches.filter(
+            ({ pantryItemId }) => pantryItemId === row.id,
+          ),
+        }
+      : null;
+  });
 }
 
 /** What a Still good asks about, as the device holds it now; null when not held whole. */
@@ -118,25 +108,6 @@ export const datedStacksNow = (
   itemId: string,
 ): DatedStack[] =>
   heldStackIdsOf(pantryId, itemId).flatMap(id => datedStackNow(id) ?? []);
-
-/**
- * What the server records for an answer: an absolute count, never a delta, and
- * the packages as stated, what is left in an open one going with them. Still
- * have confirms and moves nothing.
- */
-const heldAfter = (choice: StockCheckChoice): number | null => {
-  switch (choice.answer) {
-    case 'SOME_LEFT':
-      return choice.quantity;
-    case 'USED_UP':
-    case 'THREW_OUT':
-      return 0;
-    case 'STILL_HAVE':
-    case 'STILL_GOOD':
-    default:
-      return null;
-  }
-};
 
 /** Whether a Still good moves one package alone, whose own step is the stack's. */
 function movesOnePackage(id: string, today: string): boolean {
@@ -166,12 +137,18 @@ function stillGoodDaysOf(
   return days <= MAX_STILL_GOOD_DAYS ? days : null;
 }
 
+/** One answer as it is sent, and what its rows show of it meanwhile. */
+interface StatedAnswer {
+  readonly entry: PantryStockCheckEntryInput;
+  readonly moves: CountInputs;
+}
+
 /**
- * What one answer sends, against the version its stack was answered at. "Some
- * left" is counted in the stack's own unit, what its packages hold in theirs;
- * null where the device holds no unit to state the count in.
+ * What one answer states, against the version its stack was answered at: an
+ * absolute count, never a delta. Still have confirms, and moves nothing. Null
+ * where the device holds no unit to state a count in.
  */
-function entryOf(
+function stated(
   {
     id,
     version,
@@ -179,32 +156,32 @@ function entryOf(
     choice,
   }: Pick<StackAnswer, 'id' | 'stillGood' | 'choice'> & { version: number },
   today: string,
-): PantryStockCheckEntryInput | null {
+): StatedAnswer | null {
   const entry = { pantryItemId: id, answer: choice.answer, version };
   switch (choice.answer) {
     case 'SOME_LEFT': {
-      const stack = heldRow(PANTRY_ITEM_TABLE, id);
-      const unit = stack && unitRefInputOf(stack.trackingUnit);
-      if (!unit) return null;
-      const { contents } = choice;
-      return {
-        ...entry,
-        quantity: { value: choice.quantity, unit },
-        ...(contents && {
-          remaining: { value: contents.amount, unit: { id: contents.unitId } },
-        }),
-      };
+      const count = statedCountOf(id, choice.count, choice.expiresOn);
+      return (
+        count && { entry: { ...entry, ...count.input }, moves: count.rows }
+      );
     }
     case 'THREW_OUT':
-      return { ...entry, wasteReason: choice.reason };
+      return {
+        entry: { ...entry, wasteReason: choice.reason },
+        moves: { held: 0 },
+      };
+    case 'USED_UP':
+      return { entry, moves: { held: 0 } };
     case 'STILL_GOOD': {
       const days = stillGood && stillGoodDaysOf(id, stillGood, today);
-      return days === null ? entry : { ...entry, stillGoodDays: days };
+      return {
+        entry: days === null ? entry : { ...entry, stillGoodDays: days },
+        moves: {},
+      };
     }
     case 'STILL_HAVE':
-    case 'USED_UP':
     default:
-      return entry;
+      return { entry, moves: {} };
   }
 }
 
@@ -264,8 +241,11 @@ export function useRecordStockCheck() {
       );
       return { sent: false, isAnswered: false, refused: [] };
     }
-    const entries = locked.flatMap(answer => entryOf(answer, today) ?? []);
-    if (entries.length < locked.length) {
+    const recorded = locked.flatMap(answer => {
+      const says = stated(answer, today);
+      return says ? [{ ...answer, ...says }] : [];
+    });
+    if (recorded.length < locked.length) {
       await unnamedUnit({
         ...settle,
         document: recordPantryStockCheckWrite.document,
@@ -276,12 +256,10 @@ export function useRecordStockCheck() {
     const inputs: StockCheckInputs = {
       pantryId,
       now: checkedAt,
-      rows: locked.map(({ id, name, stillGood, choice }) => ({
+      rows: recorded.map(({ id, name, stillGood, choice, moves }) => ({
         pantryItemId: id,
         itemName: name,
-        held: heldAfter(choice),
-        ...(choice.answer === 'SOME_LEFT' &&
-          choice.contents && { remainingNetWeight: choice.contents.amount }),
+        ...moves,
         ...(choice.answer === 'STILL_GOOD' &&
           stillGood && {
             stillGood: {
@@ -301,7 +279,7 @@ export function useRecordStockCheck() {
           checkedAt,
           // The household's day, which a Still good moves a passed date on from.
           today,
-          entries,
+          entries: recorded.map(({ entry }) => entry),
         },
       },
       inputs,

@@ -3,6 +3,7 @@ import { View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Icon, type IconName } from '#components/atoms/Icon';
 import { StyleSheet } from 'react-native-unistyles';
+import { AnimatedText } from '#components/atoms/Text';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { CachedImage } from '#components/atoms/CachedImage';
 import Animated, {
@@ -92,9 +93,9 @@ const ChipCount: React.FC<{
   });
   return (
     <Animated.View style={pillStyle}>
-      <Animated.Text style={[TABULAR_FIGURES, figuresStyle]}>
+      <AnimatedText style={[TABULAR_FIGURES, figuresStyle]}>
         {String(count)}
-      </Animated.Text>
+      </AnimatedText>
     </Animated.View>
   );
 };
@@ -286,13 +287,11 @@ export const Chip: React.FC<ChipProps> = ({
           )}
           {detail ? (
             <View>
-              <Animated.Text style={animatedTextStyle}>{label}</Animated.Text>
-              <Animated.Text style={animatedDetailStyle}>
-                {detail}
-              </Animated.Text>
+              <AnimatedText style={animatedTextStyle}>{label}</AnimatedText>
+              <AnimatedText style={animatedDetailStyle}>{detail}</AnimatedText>
             </View>
           ) : (
-            <Animated.Text style={animatedTextStyle}>{label}</Animated.Text>
+            <AnimatedText style={animatedTextStyle}>{label}</AnimatedText>
           )}
           {count === undefined ? null : (
             <ChipCount count={count} progress={selectedProgress} />

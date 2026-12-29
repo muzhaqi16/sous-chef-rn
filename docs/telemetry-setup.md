@@ -478,6 +478,21 @@ table's first column here names a metric.
   / **pantry_check_dismissed**: Today's question on how close the pantry is to
   the kitchen (`usePantryCheck`), shown at most once every 30 days for an
   account. A showing with neither of the other two was left alone.
+- **package_amount_stated** `{where: stock_check|use|waste, by: level|typed|preset}`:
+  an amount saved where the Empty-to-Full scale of the open package was offered
+  for it: how much is left in a stock check, or what a use or a waste takes.
+  `level` was set on the scale, `typed` in the field, and `preset` is an
+  amount the sheet filled in or offered, saved as it was: the one it opened on,
+  Use all, a fraction chip (in a stock check, a level left where it stood). A
+  use or a waste counts as it is sent, a stock check once its answer is
+  recorded. Nothing is sent where the scale is not offered: a piece, a weight,
+  a spoon.
+- **stock_counted** `{where: item|stock_check, went: up|down|nowhere, extra: none|here|dated|bought}`:
+  a count saved in Fix the count, or as "A different amount?" in a stock check.
+  `went` is which way it moved the stock. `extra` is what was said of stock
+  beyond the record: already here with the rest's date (`here`, the answer it
+  opens on) or a date of its own (`dated`), or `bought`; `none` where nothing
+  was beyond it.
 - **getting_started_item_done** `{item: stock|shop|cook|plan}`: a step of
   Today's Getting started card, once per account, as the step is added to the
   account's tutorial progress (`useGettingStarted`). A step that progress

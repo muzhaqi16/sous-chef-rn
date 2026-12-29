@@ -20,6 +20,9 @@ export interface UIState {
 
   pendingTabAdd: PendingTabAdd | null;
 
+  /** The pantry item whose count is being fixed, over whatever is on screen. */
+  countBeingFixed: string | null;
+
   // Tutorial reset signal (session-only counter; bumped by replayTipsFor)
   tutorialResetGeneration: number;
 
@@ -33,6 +36,7 @@ export interface UIState {
   setPendingTabAdd: (pending: PendingTabAdd) => void;
   /** Drops the add once it ran, said why it cannot, or its tab was left. */
   clearPendingTabAdd: () => void;
+  setCountBeingFixed: (pantryItemId: string | null) => void;
   setPendingCroppedImage: (image: ImageFile | null) => void;
   /** Reads and clears in one step, so two screens cannot both collect it. */
   takePendingCroppedImage: () => ImageFile | null;
@@ -42,6 +46,7 @@ export interface UIState {
 const initialUIState = {
   pendingPantryScrollToTop: false,
   pendingTabAdd: null,
+  countBeingFixed: null,
   tutorialResetGeneration: 0,
   pendingCroppedImage: null,
 };
@@ -69,6 +74,12 @@ export const createUISlice: StateCreator<
   clearPendingTabAdd: () => {
     set(state => {
       state.pendingTabAdd = null;
+    });
+  },
+
+  setCountBeingFixed: pantryItemId => {
+    set(state => {
+      state.countBeingFixed = pantryItemId;
     });
   },
 
@@ -104,5 +115,6 @@ export const createUISlice: StateCreator<
 export const TRANSIENT_UI_STATE = {
   pendingPantryScrollToTop: false,
   pendingTabAdd: null,
+  countBeingFixed: null,
   pendingCroppedImage: null,
 } satisfies Partial<UIState>;

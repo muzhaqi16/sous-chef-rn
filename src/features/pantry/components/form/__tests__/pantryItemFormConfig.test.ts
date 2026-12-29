@@ -19,30 +19,16 @@ describe('editItemSchema quantityInput', () => {
     ).rejects.toThrow(t('errors.invalidQuantity'));
   });
 
-  it.each(['2', '0.5', '1 1/4', '1/3'])('accepts %s', async value => {
+  it.each(['', '2', '0.5', '1 1/4', '1/3'])('accepts "%s"', async value => {
     await expect(
       editItemSchema.validateAt('quantityInput', { quantityInput: value }),
     ).resolves.toBe(value);
   });
 
-  it('refuses an amount changed to nothing left', async () => {
+  it('refuses none in the new unit', async () => {
     await expect(
-      editItemSchema.validateAt(
-        'quantityInput',
-        { quantityInput: '0' },
-        { context: { quantitySeed: '2' } },
-      ),
+      editItemSchema.validateAt('quantityInput', { quantityInput: '0' }),
     ).rejects.toThrow(t('errors.invalidQuantity'));
-  });
-
-  it('lets an empty stack keep its 0, so its other fields stay editable', async () => {
-    await expect(
-      editItemSchema.validateAt(
-        'quantityInput',
-        { quantityInput: '0' },
-        { context: { quantitySeed: '0' } },
-      ),
-    ).resolves.toBe('0');
   });
 });
 
@@ -271,10 +257,10 @@ describe('pantryItemFormValues', () => {
     opens: Partial<PantryItemFormValues>;
   }>([
     {
-      what: 'its name and amount, every other field blank',
+      what: 'its name and unit, every other field blank',
       opens: {
         itemName: 'Flour',
-        quantityInput: '5',
+        quantityInput: '',
         unit: 'kg',
         minQuantity: '',
         restockQuantity: '',
@@ -292,25 +278,17 @@ describe('pantryItemFormValues', () => {
       stack: { brandName: 'Acme' },
       opens: { brand: 'Acme' },
     },
-    // The amount takes a cooking fraction; the decimal-pad fields have no `/`.
+    // The decimal-pad fields have no `/`.
     {
-      what: 'its amounts as each field reads them',
+      what: 'its low-stock amounts as decimals',
       stack: {
-        quantity: 1.33333334,
-        displayAmount: { quantity: 1.33333334, unitId: 'unit-kg' },
         minQuantity: 0.33333334,
         restockQuantity: 177.4412,
       },
       opens: {
-        quantityInput: '1 1/3',
         minQuantity: '0.333',
         restockQuantity: '177.441',
       },
-    },
-    {
-      what: 'the 0 of an empty stack',
-      stack: { quantity: 0, displayAmount: { quantity: 0, unitId: 'unit-kg' } },
-      opens: { quantityInput: '0' },
     },
     {
       what: 'where and how it is kept, and when it expires',
@@ -343,7 +321,7 @@ describe('pantryItemFormValues', () => {
         netWeightUnitId: 'unit-g',
       },
     },
-    // 12 pc reads "1 doz", so the form edits dozens.
+    // 12 pc reads "1 doz", so the form shows dozens.
     {
       what: 'pieces shown in dozens, in dozens',
       stack: {
@@ -352,7 +330,7 @@ describe('pantryItemFormValues', () => {
         displayUnit: DOZEN,
         displayAmount: { quantity: 1, unitId: 'unit-doz' },
       },
-      opens: { quantityInput: '1', unit: 'doz' },
+      opens: { unit: 'doz' },
     },
     // 11 pc reads "11 pc": the dozen it may be shown in is not what it shows.
     {
@@ -363,7 +341,7 @@ describe('pantryItemFormValues', () => {
         displayUnit: DOZEN,
         displayAmount: { quantity: 11, unitId: 'unit-pc' },
       },
-      opens: { quantityInput: '11', unit: 'pc' },
+      opens: { unit: 'pc' },
     },
   ])('opens on $what', ({ stack, opens }) => {
     expect(pantryItemFormValues({ ...FLOUR, ...stack })).toMatchObject(opens);

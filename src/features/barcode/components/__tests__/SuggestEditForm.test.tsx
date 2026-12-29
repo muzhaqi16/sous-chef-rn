@@ -86,7 +86,7 @@ const subtitle = () => screen.getByTestId(catalogTestIDs.addItemFormSubtitle);
 
 /** Whether the form opens on `weight` as the size, on its Inventory page. */
 const opensOnSize = (weight: string) => {
-  fireEvent.press(screen.getByText(t('labels.inventory')));
+  fireEvent.press(screen.getByText(t('labels.stock')));
   return screen.queryByDisplayValue(weight) !== null;
 };
 

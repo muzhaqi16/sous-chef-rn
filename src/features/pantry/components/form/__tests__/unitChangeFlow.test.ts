@@ -422,25 +422,35 @@ describe('runUnitChange', () => {
       );
     });
 
-    it('asks for an amount on its field where the server takes none', async () => {
-      const d = deps(
-        ready(noRoute),
-        ready(
-          setTo(0.5, {
-            method: null,
-            refusal: refusal('quantity'),
-          }),
-        ),
-      );
+    // Beside an amount, a package's size is the other way in; with neither,
+    // the amount is asked for where the unit is.
+    it.each<[string, UnitChangePreview, UnitChangeTarget, number]>([
+      ['the server takes none', noRoute, CHICKEN, 2],
+      ['none was given', noRoute, { unitId: 'u-lb' }, 1],
+      [
+        'none was given and a package size would do',
+        { ...noRoute, refusal: refusal('packageSize') },
+        { unitId: 'u-lb' },
+        1,
+      ],
+    ])(
+      'asks for an amount on its field where %s',
+      async (_where, asked, target, previews) => {
+        const d = deps(
+          ready(asked),
+          ready(setTo(0.5, { method: null, refusal: refusal('quantity') })),
+        );
 
-      await expect(runUnitChange(d, CHICKEN)).resolves.toBe(false);
+        await expect(runUnitChange(d, target)).resolves.toBe(false);
 
-      expect(d.reportFieldError).toHaveBeenCalledWith(
-        'quantityInput',
-        "pc can't be converted to lb for this item, so enter how much you have in lb.",
-      );
-      expect(mockAlert).not.toHaveBeenCalled();
-    });
+        expect(d.preview).toHaveBeenCalledTimes(previews);
+        expect(d.reportFieldError).toHaveBeenCalledWith(
+          'quantityInput',
+          "pc can't be converted to lb for this item, so enter how much you have in lb.",
+        );
+        expect(mockAlert).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('an approximate route', () => {

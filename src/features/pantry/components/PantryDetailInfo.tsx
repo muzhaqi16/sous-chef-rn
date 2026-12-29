@@ -1,5 +1,4 @@
 import React from 'react';
-import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
@@ -57,8 +56,6 @@ interface PantryDetailInfoProps {
   packageBreakdownText: string | null;
   shelfLifeDays: number | null | undefined;
   shelfLifeOpenedDays: number | null | undefined;
-  /** Offered when one weighed batch holds the stock: corrects its size. */
-  onCorrectPackageSize?: () => void;
   /**
    * What the batches say about the item's money fields — which rows to label as
    * a blend, and when the rate is too diluted to show. {@link summarizeBatchPricing}
@@ -73,7 +70,6 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   packageBreakdownText,
   shelfLifeDays,
   shelfLifeOpenedDays,
-  onCorrectPackageSize,
   pricing,
 }) => {
   const { t } = useTranslation('pantry');
@@ -142,21 +138,9 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
           icon="scale-outline"
           showColon={false}
           labelTone="secondary"
+          valueTone="primary"
           containerStyle={styles.rowContainer}
-        >
-          <Text role="bodyStrong">{netWeightText}</Text>
-          {!!onCorrectPackageSize && (
-            <IconButton
-              name="create-outline"
-              size="xs"
-              tone="primary"
-              onPress={onCorrectPackageSize}
-              accessibilityLabel={t('correctWeight.title')}
-              pulled="end"
-              style={styles.correctWeightButton}
-            />
-          )}
-        </InfoRow>
+        />
       )}
       {/* Package Details Row */}
       {!!packageBreakdownText && (
@@ -297,7 +281,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
       {/* Restock At Row */}
       {item.restockQuantity != null && item.restockQuantity > 0 && (
         <InfoRow
-          label={t('pantryItemDetail.fields.restockAt')}
+          label={t('labels.restockTo')}
           value={formatQuantityWithUnit(item.restockQuantity, item.unit)}
           icon="refresh-outline"
           showColon={false}
@@ -387,10 +371,6 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.md,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.divider,
-  },
-  // The glyph a gap from the value; the target reaches past it.
-  correctWeightButton: {
-    marginStart: theme.spacing.sm - iconTargetSlack(theme, 'xs'),
   },
   notesSection: {
     marginTop: theme.spacing.md,

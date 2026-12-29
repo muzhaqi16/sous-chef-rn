@@ -35,7 +35,7 @@ Conditionals and `??` / `||` on the string side are followed branch by branch, s
 - Literal text whose touching word is an SI or measurement symbol (`g`, `kg`, `mL`, `L`, `oz`, `lb`, `kcal`, `ms`, `s`, `min`, `h`, `MB`, `x`, …): "250g", "(5s)". A unit held in a string is reported whatever its name; `formatQuantityWithUnit` joins it.
 - A date, time or money string: a name matching `date|time|month|weekday` or `currency`, or `money` / `formatMoney` / `formatCurrency` / `formatPrice`.
 - Separators and symbols: text whose touching character is not a letter (`·`, `/`, `:`, `%`, `×`, `•`).
-- A translated prefix before a number (`{t('restockItem.newQuantityPrefix')}{n}`): its key carries its own punctuation, which types cannot see.
+- A translated prefix before a number (`{t('correctWeight.netWeightPrefix')}{n}`): its key carries its own punctuation, which types cannot see.
 - Two numbers, and a `ReactNode` that may be an element.
 - Text only a developer reads: logger, telemetry and `Error` arguments, and a `const` whose references reach only those.
 - A template in a non-copy position: a `key`, a `testID`, a cache id.

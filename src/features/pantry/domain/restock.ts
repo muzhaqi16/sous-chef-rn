@@ -1,29 +1,8 @@
-import type { Money } from '#domain/money';
 import {
   flexibleQuantityValue,
   type HeldUnit,
   type StockAmount,
 } from '#domain/stockAmount';
-
-/** What a restock states of its cost: for one of what it adds, or for it all. */
-export interface StatedCost {
-  readonly costPerUnit?: Money | undefined;
-  readonly totalCost?: Money | undefined;
-}
-
-/** What a restock paid for `amount`, whose price is for one of what it states. */
-export function paidFor(
-  { costPerUnit, totalCost }: StatedCost,
-  { measured, packages }: StockAmount,
-): Money | null {
-  if (totalCost) return totalCost;
-  const count = measured
-    ? flexibleQuantityValue(measured.quantity)
-    : packages.count;
-  return costPerUnit && count !== null
-    ? { ...costPerUnit, amount: costPerUnit.amount * count }
-    : null;
-}
 
 /**
  * What `amount` adds to a stack held in `heldUnit`, in that unit; null where

@@ -1,0 +1,278 @@
+import {
+  currentReading,
+  type Amount,
+  type MeasureReadingShape,
+  type ReadingSystem,
+} from '#domain/measure';
+import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
+import type { PantryItemBatch, StackWithUnit } from './pantryItem';
+import {
+  boughtBeyond,
+  countAtLevel,
+  countOfPieces,
+  countOfPortions,
+  packagesBeyond,
+  stockRecordOf,
+  type AmountOf,
+  type CountedBy,
+  type CountOfPackages,
+  type FoundStock,
+  type StockCount,
+  type StockRecord,
+} from './stockCount';
+import {
+  countFactorOver,
+  inCountedUnit,
+  shownStock,
+  snapStock,
+} from './stockDisplay';
+
+// A count as a person gives it: what it opens on, in the units the stack reads
+// in, and what the parts they changed say.
+
+/** The unit a figure of a count is in, as it reads. */
+export interface CountUnit {
+  readonly id: string;
+  readonly name?: string;
+  readonly symbol: string;
+  readonly isDisplayedAsFraction?: boolean | null;
+}
+
+/** What a count of a stack opens on. */
+export interface CountOpening extends StockRecord {
+  /** What is recorded, in `unit`: its packages, its pieces or the one amount. */
+  readonly recorded: number;
+  readonly unit: CountUnit;
+  /** How many of the stack's own unit one of `unit` is: 12 for a dozen. */
+  readonly factor: number;
+  /** What the open package holds is stated in; null where it has no size. */
+  readonly insideUnit: CountUnit | null;
+  /** The stack's own unit, which what is beyond the record reads in. */
+  readonly ownUnit: CountUnit;
+}
+
+/** What a person changed of a count; each null while it is as recorded. */
+export interface CountEntry {
+  /** How many, or the one amount, in the opening's unit. */
+  readonly amount: number | null;
+  /** The level the open package is at. */
+  readonly level: number | null;
+  /** The pieces left in the open package. */
+  readonly left: number | null;
+}
+
+/** Which way a count moves the stock. */
+export type CountWent = 'up' | 'down' | 'nowhere';
+
+/** What a count says of a stack. */
+export interface CountEntered {
+  readonly count: StockCount;
+  readonly went: CountWent;
+  /** Nothing is left. */
+  readonly isNone: boolean;
+  /** What is beyond the record; null where nothing is. */
+  readonly beyond: {
+    readonly quantity: number;
+    readonly unit: CountUnit;
+  } | null;
+  /** Whether where that came from can be said: one amount of packages can't. */
+  readonly takesSource: boolean;
+}
+
+type Figure = Pick<CountOpening, 'recorded' | 'unit'>;
+
+const inReading = (
+  reading: (MeasureReadingShape & { unitId: string }) | null,
+): Figure | null =>
+  reading && {
+    recorded: reading.value,
+    unit: { ...reading, id: reading.unitId },
+  };
+
+/** The one amount a stack is recorded at, as its row reads it. */
+function recordedAmount(
+  stack: StackWithUnit,
+  of: AmountOf,
+  system: ReadingSystem,
+): Figure {
+  const own = { recorded: stack.heldQuantity, unit: stack.unit };
+  switch (of) {
+    case 'measure': {
+      const { quantity: value, unitId } = stack.displayAmount;
+      const read = currentReading(stack.amountLeft, { value, unitId }, system);
+      return inReading(read) ?? own;
+    }
+    case 'contents': {
+      const { remainingNetWeight: value, netWeightUnit: unit } = stack;
+      if (value === null || !unit) return own;
+      const stored = { value, unitId: unit.id };
+      return (
+        inReading(currentReading(stack.remaining, stored, system)) ?? {
+          recorded: value,
+          unit,
+        }
+      );
+    }
+    case 'portions': {
+      const { portionUnit, portionsPerTrackingUnit: each } = stack;
+      return portionUnit && each
+        ? { recorded: snapStock(stack.heldQuantity * each), unit: portionUnit }
+        : own;
+    }
+    case 'packages':
+      return own;
+  }
+}
+
+function recordedIn(
+  stack: StackWithUnit,
+  counted: CountedBy,
+  system: ReadingSystem,
+): Figure & Pick<CountOpening, 'factor' | 'insideUnit'> {
+  const { unit } = stack;
+  switch (counted.by) {
+    case 'level':
+      return {
+        recorded: counted.packages,
+        unit,
+        factor: 1,
+        insideUnit: counted.open.size && stack.netWeightUnit,
+      };
+    case 'portions':
+      return {
+        recorded: counted.packages,
+        unit,
+        factor: 1,
+        insideUnit: stack.portionUnit,
+      };
+    case 'pieces': {
+      const shown = shownStock(counted.pieces, unit, stack.displayUnit);
+      const factor =
+        stack.displayUnit && shown.unit === stack.displayUnit
+          ? countFactorOver(stack.displayUnit, unit.id)
+          : null;
+      return {
+        recorded: shown.quantity,
+        unit: shown.unit,
+        factor: factor ?? 1,
+        insideUnit: null,
+      };
+    }
+    case 'amount':
+      return {
+        ...recordedAmount(stack, counted.of, system),
+        factor: 1,
+        insideUnit: null,
+      };
+  }
+}
+
+/** What a count of a stack opens on, in `system`. */
+export function countOpeningOf(
+  stack: StackWithUnit,
+  batches: readonly PantryItemBatch[],
+  system: ReadingSystem,
+): CountOpening {
+  const record = stockRecordOf(stack, batches);
+  return {
+    ...record,
+    ...recordedIn(stack, record.counted, system),
+    ownUnit: stack.unit,
+  };
+}
+
+const wentBy = (change: number, slack = 0): CountWent => {
+  if (Math.abs(change) <= slack) return 'nowhere';
+  return change > 0 ? 'up' : 'down';
+};
+
+function packagesEntered(
+  counted: Exclude<CountedBy, { by: 'amount' }>,
+  amount: number,
+  { level, left }: Pick<CountEntry, 'level' | 'left'>,
+): CountOfPackages {
+  switch (counted.by) {
+    case 'level':
+      return countAtLevel(counted.open, amount, level ?? counted.open.level);
+    case 'portions':
+      return countOfPortions(amount, left ?? counted.left, counted.each);
+    case 'pieces':
+      return countOfPieces(amount);
+  }
+}
+
+const heldIn = ({ full, part }: CountOfPackages): number => full + part;
+
+/** What a count says once what was changed of it is read over its opening. */
+export function countEntered(
+  { counted, recorded, unit, factor, ownUnit }: CountOpening,
+  entry: CountEntry,
+): CountEntered {
+  const amount = entry.amount ?? recorded;
+  if (counted.by === 'amount') {
+    const change = snapStock(amount - recorded);
+    const went = wentBy(change, SAME_QUANTITY_TOLERANCE);
+    return {
+      count: {
+        of: counted.of,
+        amount: { quantity: amount, unitId: unit.id },
+      },
+      went,
+      isNone: amount <= 0,
+      beyond: went === 'up' ? { quantity: change, unit } : null,
+      takesSource: counted.of === 'measure',
+    };
+  }
+  const own = inCountedUnit(amount, factor);
+  const packages = packagesEntered(counted, own, entry);
+  const asRecorded = packagesEntered(counted, inCountedUnit(recorded, factor), {
+    level: null,
+    left: null,
+  });
+  const beyond = packagesBeyond(counted, packages);
+  return {
+    count: { packages },
+    went: wentBy(snapStock(heldIn(packages) - heldIn(asRecorded))),
+    isNone: heldIn(packages) <= 0,
+    beyond: beyond > 0 ? { quantity: beyond, unit: ownUnit } : null,
+    takesSource: true,
+  };
+}
+
+/** What is recorded of a count, in this order. */
+export interface CountRecorded {
+  /** The count, extra stock in it dated; null where the record stands. */
+  readonly counted: {
+    readonly count: StockCount;
+    readonly expiresOn: string | null;
+  } | null;
+  /** Extra stock that was bought, and the count its open package needs after. */
+  readonly bought: {
+    readonly amount: Amount;
+    readonly after: StockCount | null;
+  } | null;
+}
+
+/** What a count records, extra stock in it going where `found` says. */
+export function recordedAs(
+  { counted }: Pick<CountOpening, 'counted'>,
+  { count, went, beyond, takesSource }: CountEntered,
+  found: FoundStock,
+): CountRecorded {
+  if (went === 'nowhere') return { counted: null, bought: null };
+  if (!beyond || !takesSource) {
+    return { counted: { count, expiresOn: null }, bought: null };
+  }
+  if (found.from === 'here') {
+    return { counted: { count, expiresOn: found.expiresOn }, bought: null };
+  }
+  const amount = { quantity: beyond.quantity, unitId: beyond.unit.id };
+  if (!count.packages) {
+    return { counted: null, bought: { amount, after: null } };
+  }
+  const { before, after } = boughtBeyond(counted, count.packages);
+  return {
+    counted: before && { count: { packages: before }, expiresOn: null },
+    bought: { amount, after: after && { packages: after } },
+  };
+}

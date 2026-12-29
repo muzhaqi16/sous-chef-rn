@@ -6,13 +6,14 @@ import type { PantryItemSheet } from '#features/pantry/components/PantryItemDeta
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
 import type { PantryPermissions } from '#features/pantry/domain/pantryPermissions';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { solePackage, takesASize } from '#entities/pantryItem/domain/packages';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 
 interface PantryItemHeaderActionsOptions {
   item: Pick<
     PantryItemDetail,
-    'quantity' | 'condition' | 'earliestBatchExpiresOn' | 'expiresOn'
+    'quantity' | 'unit' | 'condition' | 'earliestBatchExpiresOn' | 'expiresOn'
   >;
   batches: readonly PantryItemBatch[];
   today: string;
@@ -51,6 +52,8 @@ export function pantryItemHeaderActions({
         isDiscardedOn(batch.expiresOn, today),
     );
   const added = actions.addToListStatus === 'success';
+  // Several parts each have their own menu, in "What you have".
+  const sole = permissions.canEditItems ? solePackage(batches) : null;
 
   return [
     ...(permissions.canAddItems
@@ -69,12 +72,6 @@ export function pantryItemHeaderActions({
       : []),
     ...(permissions.canEditItems
       ? ([
-          {
-            icon: 'swap-vertical-outline',
-            accessibilityLabel: t('adjustQuantity.title'),
-            onPress: () => actions.setAdjustModalVisible(true),
-            testID: pantryTestIDs.itemAdjustButton,
-          },
           {
             icon: 'create-outline',
             accessibilityLabel: t('labels.edit'),
@@ -99,6 +96,26 @@ export function pantryItemHeaderActions({
           },
         ] satisfies HeaderAction[])
       : []),
+    ...(sole && !sole.openedAt
+      ? ([
+          {
+            icon: 'calendar-outline',
+            accessibilityLabel: t('pantryItemDetail.openedToday'),
+            onPress: () => actions.handleOpenedToday(sole.id),
+            testID: pantryTestIDs.itemOpenedTodayButton,
+          },
+        ] satisfies HeaderAction[])
+      : []),
+    ...(sole && takesASize(sole, item.unit?.type)
+      ? ([
+          {
+            icon: 'scale-outline',
+            accessibilityLabel: t('correctWeight.title'),
+            onPress: () => actions.setCorrectingBatchId(sole.id),
+            testID: pantryTestIDs.itemCorrectSizeButton,
+          },
+        ] satisfies HeaderAction[])
+      : []),
     ...(item.expiresOn && permissions.canEditItems
       ? ([
           {
@@ -109,11 +126,11 @@ export function pantryItemHeaderActions({
           },
         ] satisfies HeaderAction[])
       : []),
-    ...(hasExpiredBatches && permissions.canRemoveItems
+    ...(hasExpiredBatches && permissions.canEditItems
       ? ([
           {
             icon: 'close-circle-outline',
-            accessibilityLabel: t('labels.discard'),
+            accessibilityLabel: t('pantryItemDetail.throwOutPassedTitle'),
             onPress: actions.handleDiscardExpired,
             variant: 'error',
             testID: pantryTestIDs.itemDiscardButton,

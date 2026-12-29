@@ -51,7 +51,7 @@ export const pantrySwipeActions = ({
     left.push({
       key: 'consume',
       icon: 'restaurant-outline',
-      label: t('swipeActions.consume'),
+      label: t('jobs.use'),
       onPress: onConsume,
       haptic: false,
     });
@@ -59,7 +59,7 @@ export const pantrySwipeActions = ({
     left.push({
       key: 'waste',
       icon: 'warning-outline',
-      label: t('swipeActions.recordWaste'),
+      label: t('jobs.throwOut'),
       onPress: onWaste,
       haptic: false,
     });
@@ -67,7 +67,7 @@ export const pantrySwipeActions = ({
     left.push({
       key: 'restock',
       icon: 'add-circle-outline',
-      label: t('labels.restock'),
+      label: t('jobs.boughtMore'),
       onPress: onRestock,
       haptic: false,
     });

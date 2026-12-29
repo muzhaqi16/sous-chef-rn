@@ -9,12 +9,15 @@ import {
   type UnitLabelSource,
 } from '#utils/formatQuantity';
 import { useTranslation } from '#i18n';
+import type { Translate } from '#i18n/types';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';
-import type { ShownQuantity } from '#features/pantry/types';
+import type { DeductionLevel } from '#features/pantry/utils/deductionLevel';
+import type { AmountGivenBy, ShownQuantity } from '#features/pantry/types';
+import { PackageLevelSlider } from '#features/pantry/ui/PackageLevelSlider';
 
 interface QuantityInputFeedbackProps {
   /** What is left after the input, as it will read (null = no valid input) */
@@ -31,10 +34,12 @@ interface QuantityInputFeedbackProps {
   previewLoading: boolean;
   /** Conversion confidence (for approx label) */
   conversionConfidence: number | null;
+  /** The level the amount leaves, set in place of the chips; null where none is judged. */
+  level: DeductionLevel | null;
   /** Quick-select fraction values */
   commonFractions: readonly number[] | null;
-  /** Called when a quick-select chip is pressed */
-  onFractionSelect: (value: number) => void;
+  /** Called with the amount a chip or a level stands for, and which it was */
+  onAmountSelect: (value: number, by: AmountGivenBy) => void;
   /** Currently selected fraction value (highlights the chip) */
   selectedFractionValue?: number;
   /** Asks what a package holds, where that would replace an estimate. */
@@ -42,10 +47,8 @@ interface QuantityInputFeedbackProps {
 }
 
 /**
- * Shows conversion preview + remaining quantity on one row,
- * followed by quick-select fraction chips.
- *
- * Used below FractionInput in consume / waste modals.
+ * What the amount above it comes to: what remains and any conversion, with the
+ * level of the package it leaves, or the unit's usual fractions, to pick it by.
  */
 export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
   remaining,
@@ -55,40 +58,34 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
   previewLoading,
   conversionConfidence,
   consumeUnit,
+  level,
   commonFractions,
-  onFractionSelect,
+  onAmountSelect,
   selectedFractionValue,
   onEnterSize,
 }) => {
   const { t } = useTranslation('pantry');
   const showConversion = isConvertedUnit;
-  const showRemaining = remaining !== null;
+  const said = remaining && saidOf(remaining, available, t);
 
   return (
     <>
-      {commonFractions != null && commonFractions.length > 0 ? (
+      {!level && commonFractions != null && commonFractions.length > 0 ? (
         <FractionQuickSelect
           fractions={commonFractions}
-          onSelect={onFractionSelect}
+          onSelect={value => onAmountSelect(value, 'preset')}
           selectedValue={selectedFractionValue}
           unit={consumeUnit}
         />
       ) : null}
-      {showRemaining || showConversion ? (
+      {said || showConversion ? (
         <View style={commonStyles.bottomSheetInfoRow}>
-          {showRemaining ? (
+          {said ? (
             <Text
               role={remaining.quantity < 0 ? 'error' : 'caption'}
               tone={remaining.quantity < 0 ? 'error' : 'secondary'}
             >
-              {remaining.quantity >= 0 || available === null
-                ? t('deduction.remainingAfter', {
-                    amount: formatQuantityForDisplay(remaining.quantity),
-                    unit: unitLabel(remaining.unit, {
-                      quantity: remaining.quantity,
-                    }),
-                  })
-                : t('deduction.exceedsAvailable', shownParts(available))}
+              {said}
             </Text>
           ) : null}
           {showConversion ? (
@@ -99,6 +96,15 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
             />
           ) : null}
         </View>
+      ) : null}
+      {level ? (
+        <PackageLevelSlider
+          level={level.level}
+          max={level.max}
+          onChange={next => onAmountSelect(level.amountAt(next), 'level')}
+          says={said ?? level.words}
+          others={level.others}
+        />
       ) : null}
       {onEnterSize ? (
         <View style={styles.linkRow}>
@@ -112,6 +118,19 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
     </>
   );
 };
+
+/** What is left after the amount, or that there is not that much. */
+const saidOf = (
+  remaining: ShownQuantity,
+  available: ShownQuantity | null,
+  t: Translate<'pantry'>,
+): string =>
+  remaining.quantity >= 0 || available === null
+    ? t('deduction.remainingAfter', {
+        amount: formatQuantityForDisplay(remaining.quantity),
+        unit: unitLabel(remaining.unit, { quantity: remaining.quantity }),
+      })
+    : t('deduction.exceedsAvailable', shownParts(available));
 
 const styles = StyleSheet.create({
   // A row, so the link keeps its own width rather than the column's.

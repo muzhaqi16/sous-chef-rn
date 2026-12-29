@@ -161,7 +161,7 @@ const foodOf = ({
   name: itemName,
 });
 
-/** The preview worked out on the phone, whose rows are the only ones there are. */
+/** The preview worked out on the phone, from its rows and the units' factors. */
 function previewHere(
   id: string,
   request: UnitChangeRequest,
@@ -283,5 +283,16 @@ export function usePantryUnitChange() {
     };
   };
 
-  return { preview, change };
+  /**
+   * What stack `id` holds in the unit `unitId`, by what the device knows: null
+   * where nothing it holds joins the two, or the stack would not read in it.
+   */
+  const heldIn = (id: string, unitId: string): number | null => {
+    const outcome = previewHere(id, { unitId }, units);
+    const after =
+      outcome.status === 'ready' ? outcome.preview.displayAmountAfter : null;
+    return after?.unit.id === unitId ? after.quantity : null;
+  };
+
+  return { preview, change, heldIn };
 }

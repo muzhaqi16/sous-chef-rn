@@ -2,22 +2,17 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import {
   usePantryItemBatches,
   usePantryItemDetail,
+  usePantryItemServerChange,
 } from '#entities/pantryItem/pantryItemData';
-import type { UsageRecord } from '#features/pantry/types';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { useRecorderName } from '#features/pantry/hooks/useRecorderName';
+import { toUsageRecord } from '#features/pantry/offline/usageLedger';
 import { GetPantryItemDocument } from './usePantryItemDetailData.generated';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { isResourceNotFoundError } from '#features/pantry/offline/notFound';
 import { isResourceAccessLostError } from '#apollo/utils/graphqlErrors';
-import { useUnitIndex } from '#entities/unit/unitData';
-import { heldEntry } from '#utils/heldEntry';
 import type { RefreshOutcome } from '#utils/refreshOutcome';
-
-/** The stack's latest uses, and how many it has in all. */
-interface RecentUsage {
-  readonly edges: readonly { readonly node: UsageRecord }[];
-  readonly totalCount: number | null;
-}
 
 /** The detail screen's item, its batches, and what the server says about both. */
 export function usePantryItemDetailData(itemId: string) {
@@ -28,6 +23,7 @@ export function usePantryItemDetailData(itemId: string) {
   // trigger; the optimistic entity renders meanwhile.
   const isUnconfirmed = useIsCreateUnconfirmed(itemId);
   const units = useUnitIndex();
+  const nameOf = useRecorderName();
 
   const {
     data: itemData,
@@ -38,6 +34,12 @@ export function usePantryItemDetailData(itemId: string) {
     GetPantryItemDocument,
     isUnconfirmed ? skipToken : { variables: { id: itemId } },
   );
+
+  // A write's answer settles in the rows alone, so what it added to the ledger
+  // is read once the server's copy of the stack has moved.
+  usePantryItemServerChange(itemId, () => {
+    if (!isUnconfirmed) void refetch();
+  });
 
   // Keyed by the row, not by the query result: that is what lets a locally-created
   // item render with no API at all, since `data` is undefined while the query is
@@ -65,18 +67,12 @@ export function usePantryItemDetailData(itemId: string) {
 
   // The usage ledger is history, read online: none is shown until it answers.
   const usage = itemData?.pantryItem?.usageRecordsConnection;
-  const recentUsage: RecentUsage | null = usage
-    ? {
-        totalCount: usage.totalCount,
-        edges: usage.edges.map(({ node }) => ({
-          node: {
-            ...node,
-            quantityUsed: node.quantityUsed.value,
-            usageUnit: heldEntry(units, node.quantityUsed.unit),
-          },
-        })),
-      }
-    : null;
+  const history = {
+    records: (usage?.edges ?? []).map(({ node }) =>
+      toUsageRecord(node, units, nameOf),
+    ),
+    totalCount: usage?.totalCount ?? 0,
+  };
 
   const refreshAll = async (): Promise<RefreshOutcome | null> => {
     if (isUnconfirmed) return null;
@@ -90,7 +86,7 @@ export function usePantryItemDetailData(itemId: string) {
     // values from these same batches.
     batchPricing: summarizeBatchPricing(batches),
     batchTotalCount: batches.length,
-    recentUsage,
+    history,
     deletedOnServer,
     hiddenFromViewer,
     mergedIntoId,

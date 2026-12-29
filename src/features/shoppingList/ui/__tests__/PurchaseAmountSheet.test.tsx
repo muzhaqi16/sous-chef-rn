@@ -19,6 +19,7 @@ import { alertService } from '#services/alertService';
 import { PurchaseAmountSheet } from '../PurchaseAmountSheet';
 
 const t = translateIn('shoppingList');
+const tCatalog = translateIn('catalog');
 
 type PurchaseAmountSheetProps = React.ComponentProps<
   typeof PurchaseAmountSheet
@@ -289,8 +290,8 @@ describe('PurchaseAmountSheet', () => {
 
 describe('the store it is bought at', () => {
   const ALDI = { id: 's-aldi', name: 'ALDI' };
-  const boughtAtAldi = t('shoppingListScreens.boughtAt', { store: 'ALDI' });
-  const addStore = t('shoppingListScreens.addBoughtAt');
+  const boughtAtAldi = tCatalog('storePicker.boughtAt', { store: 'ALDI' });
+  const addStore = tCatalog('storePicker.addBoughtAt');
   const storeLine = () =>
     screen.queryByTestId(shoppingListTestIDs.purchaseStore);
 
@@ -320,7 +321,7 @@ describe('the store it is bought at', () => {
     fireEvent.press(screen.getByText('Giant Eagle'));
     expect(
       screen.getByText(
-        t('shoppingListScreens.boughtAt', { store: 'Giant Eagle' }),
+        tCatalog('storePicker.boughtAt', { store: 'Giant Eagle' }),
       ),
     ).toBeTruthy();
 

@@ -305,7 +305,7 @@ it("reads a stack's detail and its batches from the rows", () => {
   ]);
   expect(result.current.batchTotalCount).toBe(1);
   // The usage ledger is the online read's, which has not answered.
-  expect(result.current.recentUsage).toBeNull();
+  expect(result.current.history).toEqual({ records: [], totalCount: 0 });
 });
 
 describe('over whole feed rows', () => {

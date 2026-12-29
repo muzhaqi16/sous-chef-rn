@@ -14,11 +14,7 @@ import { TopItemsBarChart as BaseTopItemsBarChart } from '#features/pantry/compo
 import type { usePantryAnalytics } from '#features/pantry/hooks/usePantryAnalytics';
 import type { Translate } from '#i18n/types';
 import { isOwnKey } from '#domain/isOwnKey';
-import type {
-  UsagePurpose,
-  UsageSource,
-  WasteReason,
-} from '#entities/pantryItem/domain/usage';
+import type { UsageSource } from '#entities/pantryItem/domain/usage';
 
 // Wrapped only so `uniProps` type-checks at the call sites; no static theme
 // mapping — every theme read happens via `uniProps={t => ({ … })}`.
@@ -35,39 +31,12 @@ export interface SharedTabProps {
 
 // The server can send a member newer than this build's codegen; with no copy
 // here it reads as unknown, never as the raw member.
-const PURPOSE_LABEL_KEYS: Record<UsagePurpose, TranslationKey<'pantry'>> = {
-  ADJUSTMENT: 'pantryAnalytics.purposeAdjustment',
-  COOKING: 'pantryAnalytics.purposeCooking',
-  GENERAL: 'labels.general',
-  GIFT: 'usagePurpose.GIFT',
-  MEAL_PREP: 'labels.mealPrep',
-  RESTOCK: 'pantryAnalytics.purposeRestock',
-  SNACK: 'usagePurpose.SNACK',
-  TRANSFER: 'usagePurpose.TRANSFER',
-  WASTE: 'pantryAnalytics.purposeWaste',
-};
-
 const SOURCE_LABEL_KEYS: Record<UsageSource, TranslationKey<'pantry'>> = {
   MANUAL: 'pantryAnalytics.sourceManual',
   RECIPE_AUTO: 'pantryAnalytics.sourceRecipeAuto',
   RECIPE_MANUAL: 'pantryAnalytics.sourceRecipeManual',
   TRANSFER: 'usagePurpose.TRANSFER',
-  WASTE: 'pantryAnalytics.purposeWaste',
-};
-
-const REASON_LABEL_KEYS: Record<WasteReason, TranslationKey<'pantry'>> = {
-  BURNT: 'pantryAnalytics.reasonBurnt',
-  COOKING_FAIL: 'labels.cookingFail',
-  EXPIRED: 'pantryAnalytics.reasonExpired',
-  GAVE_AWAY: 'labels.gaveAway',
-  MOLD: 'labels.mold',
-  OTHER: 'itemType.OTHER',
-  OVERSTOCK: 'labels.overstock',
-  PEST: 'labels.pest',
-  SPILLED: 'pantryAnalytics.reasonSpilled',
-  SPOILED: 'pantryAnalytics.reasonSpoiled',
-  TASTE: 'pantryAnalytics.reasonTaste',
-  UNKNOWN_LOSS: 'labels.unknownLoss',
+  WASTE: 'usagePurpose.WASTE',
 };
 
 interface ItemTotal {
@@ -111,30 +80,12 @@ export function totalsByItem<T extends ItemTotal>(entries: readonly T[]): T[] {
   return [...merged.values()].sort((a, b) => b.count - a.count);
 }
 
-export function formatPurpose(
-  purpose: UsagePurpose,
-  t: Translate<'pantry'>,
-): string {
-  return isOwnKey(PURPOSE_LABEL_KEYS, purpose)
-    ? t(PURPOSE_LABEL_KEYS[purpose])
-    : t('labels.unknown');
-}
-
 export function formatSource(
   source: UsageSource,
   t: Translate<'pantry'>,
 ): string {
   return isOwnKey(SOURCE_LABEL_KEYS, source)
     ? t(SOURCE_LABEL_KEYS[source])
-    : t('labels.unknown');
-}
-
-export function formatReason(
-  reason: WasteReason,
-  t: Translate<'pantry'>,
-): string {
-  return isOwnKey(REASON_LABEL_KEYS, reason)
-    ? t(REASON_LABEL_KEYS[reason])
     : t('labels.unknown');
 }
 

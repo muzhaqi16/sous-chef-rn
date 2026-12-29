@@ -8,8 +8,8 @@ import {
   ChipScrollRow,
   type ChipOption,
 } from '#components/molecules/ChipScrollRow';
-import { DetailLine } from '#features/shoppingList/components/DetailLine';
-import { StorePickLine } from '#features/shoppingList/components/StorePickLine';
+import { DetailLine } from '#features/catalog/ui/DetailLine';
+import { StorePickLine } from '#features/catalog/ui/StorePickLine';
 import { useTranslation } from '#i18n';
 import type { AisleHeaderRow } from '#features/shoppingList/components/SortableShoppingList/types';
 import type { AisleRouteNote } from '#features/shoppingList/screens/useLearnedRouteNote';

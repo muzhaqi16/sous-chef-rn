@@ -800,7 +800,6 @@ mutation ConvertExpiredPantryItemToWaste(
         id
         ...PantryItemReaders
         ...useConvertExpiredToWaste_pantryItem
-        ...restatedStack_usage
         ...restatedStack_batches
       }
       pantry {
@@ -887,8 +886,7 @@ query GetPantryItemUsageHistory(
   pantryItem(id: $pantryItemId) {
     version
     id
-    # Newest first, stated rather than assumed: the summary panel labels
-    # `usageRecords[0]` the most recent entry, and a default order is the
+    # Newest first, stated rather than assumed: a default order is the
     # server's to change.
     usageRecordsConnection(
       first: $first
@@ -919,6 +917,11 @@ query GetPantryItemUsageHistory(
             amount
             currencyCode
           }
+          usedBy {
+            id
+          }
+          notes
+          wasteReason
           # As stated, where the stack moved by another amount: a recount's
           # "2.5 lb" on a gram stack, a recipe's "1 tbsp" drawn on an estimate.
           isEstimated

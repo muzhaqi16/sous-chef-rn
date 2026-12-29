@@ -43,6 +43,7 @@ import { isRecord } from '#utils/isRecord';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 
 const t = translateIn('shoppingList');
+const tCatalog = translateIn('catalog');
 
 // The keypad's decimal separator is the device's.
 jest.mock('#utils/deviceLocale', () => ({
@@ -377,7 +378,7 @@ describe('an add', () => {
     fireEvent.changeText(screen.getByTestId(ADD.priceInput), '3.50');
     fireEvent.press(screen.getByText(t('shoppingListScreens.priorityHigh')));
     fireEvent.changeText(
-      screen.getByPlaceholderText(t('shoppingListScreens.storePlaceholder')),
+      screen.getByPlaceholderText(tCatalog('storePicker.example')),
       'Cor',
     );
     await server.requested(SearchStoresDocument);

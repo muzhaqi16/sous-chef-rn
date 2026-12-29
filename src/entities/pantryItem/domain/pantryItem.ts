@@ -33,6 +33,14 @@ export type AcquisitionMethod =
 /** The unit a stack is held in, with the fractions it is shown in. */
 export interface StackUnit extends Unit {
   readonly commonFractions: readonly number[] | null;
+  /** A container (jar, bag), not a piece, a portion or a measure. */
+  readonly isContainer: boolean;
+}
+
+/** The unit a package's size is stated in. */
+export interface SizeUnit extends Unit {
+  /** The step an amount in it is rounded to. */
+  readonly step: number;
 }
 
 /** A unit the server offers for using or restocking a stack, by its rank. */
@@ -74,7 +82,7 @@ export interface PantryItem {
   readonly unit: StackUnit | null;
   /** A count multiple the stack reads in where it comes out whole (1 doz). */
   readonly displayUnit: CountedUnit | null;
-  readonly netWeightUnit: Unit | null;
+  readonly netWeightUnit: SizeUnit | null;
   readonly portionUnitId: string | null;
   readonly amountLeft: Measure;
   /** The amount as the stack shows it, in its display unit when it has one. */
@@ -114,6 +122,8 @@ export interface PantryItem {
   readonly storageState: StorageState;
   /** How its item is normally kept, or that item's concept. */
   readonly itemStorageState: StorageState;
+  /** How many days its item keeps unopened; null where neither it nor its concept says. */
+  readonly shelfLifeDays: number | null;
   readonly condition: ItemCondition;
   readonly storageNotes: string | null;
   readonly tags: readonly string[];
@@ -138,6 +148,13 @@ const holdsItsUnit = <S extends PantryItem>(
 export const withItsUnit = <S extends PantryItem>(
   stack: S | null,
 ): StackWithUnit<S> | null => (stack && holdsItsUnit(stack) ? stack : null);
+
+/**
+ * Whether the stack's unit is named: one added by name while offline waits for
+ * the server to say it, and no amount can be stated before then.
+ */
+export const hasNamedUnit = ({ unitId }: Pick<PantryItem, 'unitId'>): boolean =>
+  unitId !== '';
 
 /**
  * A brand or location picked by its id, else typed: the server finds or
@@ -201,14 +218,17 @@ export const isKeptFrozen = (
   stack: StackStorage & Pick<PantryItem, 'wasPastDateWhenFrozen'>,
 ): boolean => isInFreezer(stack) && !stack.wasPastDateWhenFrozen;
 
-/** One purchase of a stack, used and dated on its own. */
+/** Stock of a stack that came at one time, used and dated on its own. */
 export interface PantryItemBatch {
   readonly id: string;
   readonly pantryItemId: string;
   readonly batchNumber: number;
   readonly quantity: number;
   readonly status: BatchStatus;
+  /** A package of it is open: opened, drawn on, or left part-used. */
   readonly isOpened: boolean;
+  /** The day it was opened; null while closed, or while nobody said when. */
+  readonly openedAt: string | null;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
   /** It was already past its date when it was frozen. */
@@ -220,10 +240,12 @@ export interface PantryItemBatch {
   readonly packageSize: Measure | null;
   readonly remaining: Measure | null;
   readonly remainingNetWeight: number | null;
-  readonly storeName: string | null;
-  readonly costPerUnit: Money | null;
+  readonly store: { readonly id: string; readonly name: string } | null;
+  /** What was paid for `per` of the unit it was bought in. */
+  readonly unitPrice: { readonly money: Money; readonly per: Amount } | null;
+  /** What it cost; what its stack's is worth where a count found it. */
   readonly totalCost: Money | null;
-  /** The day of its purchase (a receipt's printed one), when one is known. */
+  /** The day of its purchase (a receipt's printed one); null when none is recorded. */
   readonly purchasedOn: string | null;
   readonly createdAt: string;
   readonly depletedAt: string | null;

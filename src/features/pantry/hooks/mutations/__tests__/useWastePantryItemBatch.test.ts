@@ -111,7 +111,7 @@ describe('useWastePantryItemBatch', () => {
     });
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
-      'Could not mark this as wasted.',
+      "Couldn't throw this one out.",
     );
   });
 

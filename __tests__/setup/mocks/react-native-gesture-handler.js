@@ -12,7 +12,7 @@ jest.mock('react-native-gesture-handler', () => {
     RefreshControl: require('react-native').RefreshControl,
     Slider: View,
     Switch: View,
-    TextInput: View,
+    TextInput: require('react-native').TextInput,
     ToolbarAndroid: View,
     ViewPagerAndroid: View,
     DrawerLayoutAndroid: View,

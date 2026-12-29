@@ -3,10 +3,7 @@ import {
   measurementProfileInputOf,
   stockAmountInputOf,
 } from '#entities/pantryItem/stockAmountInput';
-import {
-  currencyAmountInputOf,
-  unitPriceInputOf,
-} from '#entities/currency/moneyInput';
+import { currencyAmountInputOf } from '#entities/currency/moneyInput';
 import { PIECE_REF } from '#entities/unit/domain/unit';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import type {
@@ -16,7 +13,6 @@ import type {
 } from '#domain/stockAmount';
 import type {
   QuantityInput,
-  RestockPantryItemInput,
   StockAmountInput,
   UnitRefInput,
   UsageAmountInput,
@@ -34,24 +30,8 @@ export function heldTrackingUnitOf(pantryItemId: string): UnitRefInput | null {
   return row && unitRefInputOf(row.trackingUnit);
 }
 
-/**
- * What a restock paid, as sent: its price for one of the unit its amount names
- * (a package for packages, which name none in the stack's own unit), and its
- * total, which the server records exactly.
- */
-export const restockPriceOf = (
-  pantryItemId: string,
-  { costPerUnit, totalCost }: { costPerUnit?: Money; totalCost?: Money },
-  amount: StockAmountInput,
-): Pick<RestockPantryItemInput, 'unitPrice' | 'totalPrice'> => ({
-  ...(costPerUnit && {
-    unitPrice: unitPriceInputOf(
-      costPerUnit,
-      unitNamedBy(amount) ?? heldTrackingUnitOf(pantryItemId) ?? PIECE_REF,
-    ),
-  }),
-  ...(totalCost && { totalPrice: currencyAmountInputOf(totalCost) }),
-});
+/** What a restock cost in all, which the server records exactly. */
+export const restockPaidInputOf = (paid: Money) => currencyAmountInputOf(paid);
 
 /** A store the device holds, as the package bought there names it. */
 export const storeNamed = (id: string | undefined) => {

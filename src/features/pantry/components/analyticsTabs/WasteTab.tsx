@@ -3,6 +3,7 @@ import { View, ScrollView } from 'react-native';
 import { moneyByCurrency } from '#domain/money';
 import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { formatPercent } from '#utils/formatters/number';
+import { wasteReasonLabel } from '#features/pantry/utils/wasteReasons';
 import { useTranslation } from '#i18n';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
@@ -16,7 +17,6 @@ import {
   OfflineTabState,
   TopItemsBarChart,
   TrendLineChart,
-  formatReason,
   styles,
 } from './shared';
 import type { AnalyticsResult, SharedTabProps } from './shared';
@@ -43,7 +43,7 @@ export const WasteTab: React.FC<
 
   const wasteReasonData =
     wasteData?.wasteByReason.map(item => ({
-      label: formatReason(item.wasteReason, t),
+      label: wasteReasonLabel(item.wasteReason, t),
       value: item.count,
       percentage: item.percentage,
     })) ?? [];

@@ -21,12 +21,17 @@ import {
   UnitType,
   WasteReason,
 } from '#graphql/generated/schemaTypes';
+import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 import type { RowEdit, RowRead } from '#replica/rowWrites';
 import {
+  type CountedPackages,
   countOf,
+  currentStockOf,
   drawFrom,
   packageHeld,
   type PackageLeft,
+  type Recount,
+  recountEach,
   recountTo,
   stackOf,
   type StockPackage,
@@ -36,7 +41,7 @@ import {
   stackAmountIn,
   stackMeasure,
 } from './domain/stackAmount';
-import { snapStock } from './domain/stockDisplay';
+import { packagesStarted, snapStock } from './domain/stockDisplay';
 import {
   PANTRY_ITEM_BATCH_DEFAULTS,
   PANTRY_ITEM_BATCH_TABLE,
@@ -49,13 +54,33 @@ import {
 import type { Size } from './restatedPackages';
 import { typedExpiryKind } from './restatedStack';
 import { stackMeasureOf } from './stackMeasure';
-import { heldStockFields, readingOf, remainingAt } from './stockRows';
+import {
+  heldStockFields,
+  readingOf,
+  remainingAt,
+  stackUnitsIn,
+} from './stockRows';
 
 type StackRow = PantryItemFields;
 type BatchRow = PantryItemBatchFields;
 
 /** A package in use, with the row it is read from. */
 type HeldPackage = StockPackage & { readonly batch: BatchRow };
+
+/** A package's date, and what a move in or out of the freezer makes of it. */
+type PackageDates = Pick<
+  BatchRow,
+  | 'expiresOn'
+  | 'expiryKind'
+  | 'isExpiryManual'
+  | 'ifFrozenExpiresOn'
+  | 'ifFrozenExpiryKind'
+  | 'ifThawedDaysLeft'
+  | 'ifThawedExpiryKind'
+  | 'wasPastDateWhenFrozen'
+  | 'willLoseDateIfFrozen'
+  | 'willLoseDateIfThawed'
+>;
 
 /** Stock put in a stack at once, in the stack's own unit. */
 export interface NewPackage {
@@ -66,7 +91,11 @@ export interface NewPackage {
   portions?: number | null | undefined;
   /** What all of it cost. */
   paid?: Money | null | undefined;
+  /** What all of it is worth where nothing was paid: stock a count found. */
+  worth?: Money | null | undefined;
   expiresOn?: string | null | undefined;
+  /** The dates of the stock it is more of, over a date of its own. */
+  datedAs?: PackageDates | undefined;
   store?: BatchRow['store'] | undefined;
   notes?: string | null | undefined;
 }
@@ -130,6 +159,20 @@ function packageOf(
     unitCost: batch.unitPrice && moneyOf(batch.unitPrice.money),
   };
 }
+
+const datesOf = (batch: BatchRow | undefined): PackageDates | undefined =>
+  batch && {
+    expiresOn: batch.expiresOn,
+    expiryKind: batch.expiryKind,
+    isExpiryManual: batch.isExpiryManual,
+    ifFrozenExpiresOn: batch.ifFrozenExpiresOn,
+    ifFrozenExpiryKind: batch.ifFrozenExpiryKind,
+    ifThawedDaysLeft: batch.ifThawedDaysLeft,
+    ifThawedExpiryKind: batch.ifThawedExpiryKind,
+    wasPastDateWhenFrozen: batch.wasPastDateWhenFrozen,
+    willLoseDateIfFrozen: batch.willLoseDateIfFrozen,
+    willLoseDateIfThawed: batch.willLoseDateIfThawed,
+  };
 
 /** What a package's row shows once it holds `held` of the stack's unit. */
 const heldIn = (
@@ -198,7 +241,8 @@ function putPackage(
   units: UnitIndex,
 ): void {
   if (pack.held <= 0 || edit.read(PANTRY_ITEM_BATCH_TABLE, pack.id)) return;
-  const { size = sizeOf(stack), expiresOn = null } = pack;
+  const { size = sizeOf(stack), expiresOn = null, paid } = pack;
+  const value = paid ?? pack.worth;
   const weighed = weighedAsStack(stack, size, units);
   const row: BatchRow = {
     ...PANTRY_ITEM_BATCH_DEFAULTS.fields,
@@ -217,11 +261,21 @@ function putPackage(
     expiresOn,
     expiryKind: typedExpiryKind(expiresOn),
     isExpiryManual: expiresOn !== null,
+    ...pack.datedAs,
     store: pack.store ?? null,
     notes: pack.notes ?? null,
-    ...(pack.paid && {
-      unitPrice: priceOf(pack.paid, pack.held, stack.trackingUnit.id),
-      totalPrice: totalOf(pack.paid),
+    ...(value && {
+      unitPrice: priceOf(value, pack.held, stack.trackingUnit.id),
+    }),
+    // Only a purchase has a total: the sign-up upload sends a price for it alone.
+    ...(paid && {
+      totalPrice: totalOf(paid),
+      purchase: {
+        __typename: 'Purchase',
+        id: pack.id,
+        purchasedAt: now,
+        version: NEW_ROW_VERSION,
+      },
     }),
   };
   edit.put(PANTRY_ITEM_BATCH_TABLE, { ...row, ...heldIn(row, pack.held) });
@@ -272,6 +326,45 @@ function packaged(
   };
 }
 
+const countsPackages = (stack: StackRow, units: UnitIndex): boolean =>
+  units.get(stack.trackingUnit.id)?.type === UnitType.Count;
+
+/** A stack's figures and date as its packages say them. */
+function readOff(
+  stack: StackRow,
+  packages: readonly StockPackage[],
+  units: UnitIndex,
+  shown?: StackRow['displayAmount'],
+): Partial<StackRow> {
+  const stock = stackOf(packages);
+  const { portionUnit } = stack;
+  const inside: StackRow = {
+    ...stack,
+    heldQuantity: figureIn(stock.held, stack.trackingUnit.id),
+    stockBreakdown: {
+      ...stack.stockBreakdown,
+      fullPackages: stock.fullPackages,
+    },
+    remaining: stack.packageSize ? remainingAt(stack, stock.remaining) : null,
+    remainingPortions:
+      portionUnit && stock.remainingPortions !== null
+        ? figureIn(stock.remainingPortions, portionUnit.id)
+        : null,
+  };
+  const { remaining, remainingPortions, stockBreakdown } = inside;
+  return {
+    quantity: { __typename: 'Quantity', value: stock.quantity },
+    remaining,
+    remainingPortions,
+    stockBreakdown,
+    ...heldStockFields(inside, stock.held, units, shown),
+    activeBatchCount: packages.length,
+    expiresOn: stock.expiresOn,
+    expiryKind: stock.expiryKind,
+    earliestBatchExpiresOn: stock.expiresOn,
+  };
+}
+
 /** The stack written from the packages it holds now. */
 function restack(
   edit: RowEdit,
@@ -283,37 +376,23 @@ function restack(
   if (!stack) return;
   const active = activePackagesOf(edit, stackId);
   const packages = active.map(batch => packageOf(stack, batch, units));
-  const stock = stackOf(packages);
-  const inside: StackRow = {
-    ...stack,
-    heldQuantity: figureIn(stock.held, stack.trackingUnit.id),
-    stockBreakdown: {
-      ...stack.stockBreakdown,
-      fullPackages: stock.fullPackages,
-    },
-    remaining: stack.packageSize ? remainingAt(stack, stock.remaining) : null,
-    remainingPortions:
-      stack.portionUnit && stock.remainingPortions !== null
-        ? figureIn(stock.remainingPortions, stack.portionUnit.id)
-        : null,
-  };
-  const { remaining, remainingPortions, stockBreakdown } = inside;
+  // A part-used package is an open one, whoever left it so, and is drawn first.
+  // Only an opening or a use says the day, and with none a full one is sealed.
+  for (const { batch, held } of countsPackages(stack, units) ? packages : []) {
+    const isPartUsed = !Number.isInteger(snapStock(held));
+    if (isPartUsed ? !batch.isOpened : batch.isOpened && !batch.openedAt) {
+      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, { isOpened: isPartUsed });
+    }
+  }
+  const { quantity, value } = stackOf(packages);
   edit.patch(PANTRY_ITEM_TABLE, stackId, {
-    quantity: { __typename: 'Quantity', value: stock.quantity },
-    remaining,
-    remainingPortions,
-    stockBreakdown,
-    ...heldStockFields(inside, stock.held, units),
-    activeBatchCount: packages.length,
-    expiresOn: stock.expiresOn,
-    expiryKind: stock.expiryKind,
-    earliestBatchExpiresOn: stock.expiresOn,
+    ...readOff(stack, packages, units),
     wasPastDateWhenFrozen: active.some(batch => batch.wasPastDateWhenFrozen),
-    totalCost: stock.value && totalOf(stock.value),
+    totalCost: value && totalOf(value),
     // Over every package held, one part used counted whole, as the server's.
     unitCost:
-      stock.value && stock.quantity > 0
-        ? priceOf(stock.value, stock.quantity, stack.trackingUnit.id)
+      value && quantity > 0
+        ? priceOf(value, quantity, stack.trackingUnit.id)
         : null,
     updatedAt: now,
   });
@@ -367,6 +446,16 @@ const measureOf = (
     portionUnitId: portionUnit?.id,
   });
 
+/** New stock is good, so it ends the state of a stack that held none. */
+const stockedAgain = ({
+  condition,
+}: Pick<StackRow, 'condition'>): Pick<StackRow, 'condition'> => ({
+  condition:
+    condition === ItemCondition.Expired || condition === ItemCondition.Spoiled
+      ? ItemCondition.Good
+      : condition,
+});
+
 /** Puts stock in a held stack as a package of its own. */
 export function addPackage(
   edit: RowEdit,
@@ -379,13 +468,11 @@ export function addPackage(
   if (!held) return;
   putPackage(edit, held.stack, pack, now, held.units);
   restack(edit, stackId, now, held.units);
-  // New stock is good, so it ends the state of a stack that held none.
-  const { condition } = held.stack;
   if (
-    condition === ItemCondition.Expired ||
-    (condition === ItemCondition.Spoiled && held.packages.length === 0)
+    held.packages.length === 0 ||
+    held.stack.condition === ItemCondition.Expired
   ) {
-    edit.patch(PANTRY_ITEM_TABLE, stackId, { condition: ItemCondition.Good });
+    edit.patch(PANTRY_ITEM_TABLE, stackId, stockedAgain(held.stack));
   }
 }
 
@@ -574,57 +661,211 @@ export function drawPackages(
   edit.patch(PANTRY_ITEM_TABLE, stackId, { lastUsedAt: now });
 }
 
-/** What a count found: the stack's stock, or what its packages hold. */
-export interface PackageCount {
-  /** In the stack's own unit. */
-  held: number;
-  /** In the unit its packages are weighed in; it decides over `held`. */
-  remainingNetWeight?: number | undefined;
-  /** The id of the package the stock found goes in. */
-  packageId: string;
+/** What a count states of a stack: an amount of it, or its packages. */
+export type CountedStock = (
+  | {
+      readonly packages?: undefined;
+      /** In the stack's own unit. */
+      readonly held: number;
+      /** In the unit its packages are weighed in; it decides over `held`. */
+      readonly remainingNetWeight?: number;
+    }
+  | { readonly packages: CountedPackages }
+) & {
+  /** The date of stock beyond the record; null for the rest's. */
+  readonly found?: { readonly expiresOn: string | null };
+};
+
+/** A stack and its packages as the rules read them, each with a row or not. */
+interface PackagesRead {
+  readonly stack: StackRow;
+  readonly units: UnitIndex;
+  readonly packages: readonly StockPackage[];
+}
+
+/**
+ * The recount a count asks of `packages`, in what each of them weighs where it
+ * is `weighedBy` a size, else in the stack's own unit.
+ */
+function recountOf(
+  { stack, units, packages }: PackagesRead,
+  count: CountedStock,
+): Recount & { weighedBy: number | null } {
+  if (count.packages) {
+    return { ...recountEach(packages, count.packages), weighedBy: null };
+  }
+  const { held, remainingNetWeight } = count;
+  const refills = countsPackages(stack, units);
+  const size = stack.packageSize?.value;
+  return remainingNetWeight !== undefined &&
+    size &&
+    packages.every(pack => pack.size !== null)
+    ? {
+        ...recountTo(packages, remainingNetWeight, {
+          refills,
+          per: pack => pack.size ?? 0,
+        }),
+        weighedBy: size,
+      }
+    : { ...recountTo(packages, held, { refills }), weighedBy: null };
+}
+
+/** A stack's stock as the one package it could be, for one held out of step. */
+const asOnePackage = (stack: StackRow): StockPackage => ({
+  id: stack.id,
+  isOpened: false,
+  expiresOn: stack.expiresOn,
+  expiryKind: stack.expiryKind,
+  createdAt: stack.createdAt,
+  held: stack.heldQuantity.value,
+  size: stack.packageSize?.value ?? null,
+  portions: stack.portionsPerTrackingUnit,
+  unitCost: null,
+});
+
+/**
+ * What a count leaves the server's packages holding, by the rule it moves them:
+ * stock found joins the current package, unless the count gives it a date or
+ * states one amount and no place for it, which is a package of its own.
+ */
+function packagesCounted(
+  held: PackagesRead,
+  count: CountedStock,
+): StockPackage[] {
+  const { stack, packages } = held;
+  const { left, found, weighedBy } = recountOf(held, count);
+  const extra = found / (weighedBy ?? 1);
+  const current = currentStockOf(packages);
+  const joins = count.found
+    ? count.found.expiresOn === null
+    : count.packages !== undefined;
+  const changed = new Map(left.map(pack => [pack.id, pack.held]));
+  const after = packages.map(pack => ({
+    ...pack,
+    held:
+      (changed.get(pack.id) ?? pack.held) +
+      (joins && pack === current ? extra : 0),
+  }));
+  const beside: StockPackage | null =
+    extra > 0 && !(joins && current)
+      ? {
+          ...asOnePackage(stack),
+          held: extra,
+          ...foundDates(count.found, current ?? null),
+        }
+      : null;
+  return [...after, ...(beside ? [beside] : [])].filter(pack => pack.held > 0);
+}
+
+/** The date of found stock: the one given it, else the current stock's. */
+const foundDates = (
+  found: CountedStock['found'],
+  current: Pick<StockPackage, 'expiresOn' | 'expiryKind'> | null,
+): Pick<StockPackage, 'expiresOn' | 'expiryKind'> =>
+  found?.expiresOn
+    ? {
+        expiresOn: found.expiresOn,
+        expiryKind: typedExpiryKind(found.expiresOn),
+      }
+    : {
+        expiresOn: current?.expiresOn ?? null,
+        expiryKind: current?.expiryKind ?? null,
+      };
+
+/** The stock a stack shows, as the packages `active` where they add up to it. */
+function packagesShown(
+  stack: StackRow,
+  active: readonly BatchRow[],
+  units: UnitIndex,
+): PackagesRead {
+  const rows = active
+    .map(batch => packageOf(stack, batch, units))
+    .filter(pack => pack.held > 0);
+  const total = stack.heldQuantity.value;
+  const isInStep = stackOf(rows).held === snapStock(total);
+  const packages = isInStep ? rows : total > 0 ? [asOnePackage(stack)] : [];
+  return { stack, units, packages };
+}
+
+/** How many packages a stack holds once they weigh `remainingNetWeight`. */
+export const packagesWeighing = (
+  stack: StackRow,
+  active: readonly BatchRow[],
+  remainingNetWeight: number,
+  units: UnitIndex,
+): number =>
+  packagesCounted(packagesShown(stack, active, units), {
+    held: stack.heldQuantity.value,
+    remainingNetWeight,
+  }).reduce((sum, { held }) => sum + packagesStarted(held), 0);
+
+/** A stack's figures once counted, until the server that owns its packages answers. */
+export function countedStockFields(
+  read: Pick<RowRead, 'select'>,
+  stack: StackRow,
+  count: CountedStock,
+  shown?: StackRow['displayAmount'],
+): Partial<StackRow> {
+  const units = stackUnitsIn(read, stack);
+  const held = packagesShown(stack, activePackagesOf(read, stack.id), units);
+  const { packages } = held;
+  const total = stack.heldQuantity.value;
+  const after = packagesCounted(held, count);
+  const fields = readOff(stack, after, units, shown);
+  return {
+    ...fields,
+    // One amount is the person's own count of the packages, a part-used one whole.
+    ...(!count.packages && {
+      quantity: { __typename: 'Quantity', value: count.held },
+      ...(count.remainingNetWeight !== undefined && {
+        remaining: remainingAt(stack, count.remainingNetWeight),
+      }),
+    }),
+    activeBatchCount:
+      after.length > 0
+        ? stack.activeBatchCount + after.length - packages.length
+        : 0,
+    ...(total <= 0 && after.length > 0 && stockedAgain(stack)),
+  };
 }
 
 /** Sets a stack to what was counted: less is drawn, more is found stock. */
 export function recountPackages(
   edit: RowEdit,
   stackId: string,
-  { held: counted, remainingNetWeight, packageId }: PackageCount,
+  { packageId, ...count }: CountedStock & { packageId: string },
   now: string,
 ): void {
   const held = packaged(edit, stackId, now);
   if (!held) return;
   const { stack, units, packages } = held;
-  const size = stack.packageSize?.value;
-  const weighed =
-    remainingNetWeight !== undefined &&
-    !!size &&
-    packages.every(pack => pack.size !== null);
-  const refills = units.get(stack.trackingUnit.id)?.type === UnitType.Count;
-  const { left, found } = weighed
-    ? recountTo(packages, remainingNetWeight, {
-        refills,
-        per: pack => pack.size ?? 0,
-      })
-    : recountTo(packages, counted, { refills });
+  const { left, found, weighedBy } = recountOf(held, count);
   leave(edit, packages, left, now, { opens: false });
-  const { value, quantity, remaining } = stackOf(packages);
-  const holds = weighed ? remaining : quantity;
+  const { value, held: holds } = stackOf(packages);
+  const extra = found / (weighedBy ?? 1);
+  const expiresOn = count.found?.expiresOn;
   putPackage(
     edit,
     stack,
     {
       id: packageId,
-      held: weighed ? found / size : found,
+      held: extra,
       // Found stock is worth what the stack's is, so a miscount and its correction cancel.
-      paid:
+      worth:
         value && holds
-          ? { ...value, amount: (value.amount * found) / holds }
+          ? { ...value, amount: (value.amount * extra) / holds }
           : null,
+      ...(expiresOn
+        ? { expiresOn }
+        : { datedAs: datesOf(currentStockOf(packages)?.batch) }),
     },
     now,
     units,
   );
   restack(edit, stackId, now, units);
+  if (packages.length === 0 && found > 0) {
+    edit.patch(PANTRY_ITEM_TABLE, stackId, stockedAgain(stack));
+  }
 }
 
 /** Throws one package out whole. */

@@ -12,7 +12,11 @@ import { DataStateView } from '#components/organisms/DataStateView';
 
 import { useSelectedPantryId, useSelectedHomeId } from '#store/useAppStore';
 import { usePantryItemFormData } from './usePantryItemFormData';
-import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
+import {
+  useHeldUnitResolver,
+  useResolveUnit,
+} from '#features/catalog/hooks/useResolveUnit';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '#components/molecules/DynamicFormFields';
 import { FormInput } from '#components/atoms/FormInput';
@@ -29,7 +33,6 @@ import {
   TAB_FIELDS,
   editItemSchema,
   pantryItemFormValues,
-  type EditItemContext,
   type PantryItemFormValues,
 } from './pantryItemFormConfig';
 import {
@@ -51,7 +54,7 @@ const EMPTY_FORM_VALUES: PantryItemFormValues = {
   itemName: '',
   brand: '',
   brandId: '',
-  quantityInput: '1',
+  quantityInput: '',
   unit: '',
   unitId: '',
   minQuantity: '',
@@ -92,22 +95,21 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
   } = usePantryItemFormData({ itemId, selectedHomeId, selectedPantryId });
 
   const { resolveUnitId } = useResolveUnit();
+  const { unitNamedBy } = useHeldUnitResolver();
 
   const seeded = existingPantryItem
     ? pantryItemFormValues(existingPantryItem)
     : undefined;
   const {
     control,
+    getValues,
     handleSubmit,
     formState: { errors, dirtyFields, isDirty },
     setValue,
     setError,
     trigger,
-  } = useForm<PantryItemFormValues, EditItemContext>({
-    resolver: yupResolver(editItemSchema) as Resolver<
-      PantryItemFormValues,
-      EditItemContext
-    >,
+  } = useForm<PantryItemFormValues>({
+    resolver: yupResolver(editItemSchema) as Resolver<PantryItemFormValues>,
     // `values` lands in an effect that runs before this component's own
     // `useWatch` subscribes, so an item cached at mount seeds the defaults too.
     defaultValues: seeded ?? EMPTY_FORM_VALUES,
@@ -116,8 +118,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     // refuses. A field the user has touched keeps what they typed.
     values: seeded,
     resetOptions: { keepDirtyValues: true },
-    // Read at each validation: the schema judges only an amount that changed.
-    context: { quantitySeed: seeded?.quantityInput },
     mode: 'onChange',
   });
 
@@ -135,10 +135,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     }
   };
 
-  const handleUnitSelected = (unitId: string | null) => {
-    setValue('unitId', unitId ?? '', { shouldDirty: true });
-  };
-
   // The all-or-nothing net-weight rule reports on `netWeightUnit` while its
   // inputs are `netWeight` and `netWeightUnitId`, so writing either half has to
   // re-run both — `shouldValidate` re-runs only the field it wrote.
@@ -153,7 +149,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
 
   const { unsavedChanges, leave } = useFormScreenExit(isDirty);
 
-  const { handleSave } = usePantryItemFormSubmit({
+  const { handleSave, amountIn } = usePantryItemFormSubmit({
     itemId,
     currentPantryId,
     existingPantryItem,
@@ -166,6 +162,27 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     },
     onSuccess: leave,
   });
+
+  /** The unit the stock moves to; null as it stands, or with none to move. */
+  const movesTo = (
+    unitId: string | undefined,
+    unitText: string | undefined,
+  ) => {
+    const unit = unitNamedBy(firstNonBlank(unitId) ?? null, unitText ?? '');
+    const isMoved =
+      !!existingPantryItem?.heldQuantity && unit?.id !== seeded?.unitId;
+    return unit && isMoved ? unit : null;
+  };
+
+  // The amount follows the unit: what there is in it, where the device can say.
+  const handleUnitSelected = (unitId: string | null) => {
+    setValue('unitId', unitId ?? '', { shouldDirty: true });
+    const unit = movesTo(unitId ?? '', getValues('unit'));
+    setValue('quantityInput', unit ? amountIn(unit.id) : '', {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
 
   const [isSaving, setIsSaving] = useState(false);
   const submit = async () => {
@@ -318,9 +335,9 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
         <>
           <QuantitySection
             control={control}
+            pantryItemId={itemId}
+            movesTo={movesTo(watchedValues.unitId, watchedValues.unit)}
             onUnitSelected={handleUnitSelected}
-            testID={pantryTestIDs.editItemQuantityInput}
-            unitTestID={pantryTestIDs.editItemUnitPicker}
           />
 
           <CollapsibleSection

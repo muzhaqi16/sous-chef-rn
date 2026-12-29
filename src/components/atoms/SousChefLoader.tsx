@@ -13,7 +13,7 @@ import {
   type SkPaint,
 } from '@shopify/react-native-skia';
 import { StyleSheet } from 'react-native-unistyles';
-import Animated, {
+import {
   Easing,
   cancelAnimation,
   useAnimatedStyle,
@@ -23,7 +23,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { Text } from '#components/atoms/Text';
+import { AnimatedText, Text } from '#components/atoms/Text';
 import { useMotionEnabled } from '#hooks/animations/useMotionEnabled';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { colors } from '#theme/foundations/colors';
@@ -484,11 +484,11 @@ const BannerLetter: React.FC<BannerLetterProps> = ({
   });
 
   return (
-    <Animated.Text
+    <AnimatedText
       style={[componentStyles.letter, componentStyles[role], motionStyle]}
     >
       {char}
-    </Animated.Text>
+    </AnimatedText>
   );
 };
 

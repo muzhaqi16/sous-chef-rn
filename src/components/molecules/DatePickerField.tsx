@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import { InfoRow } from '#components/atoms/InfoRow';
@@ -54,6 +54,27 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
 
+  const toggle = () => {
+    // A keyboard left up by another field would cover the calendar.
+    if (!open) Keyboard.dismiss();
+    setOpen(!open);
+  };
+
+  const clear =
+    clearable && value ? (
+      <IconButton
+        name="close"
+        size="sm"
+        tone="textSecondary"
+        onPress={() => onChange(null)}
+        accessibilityLabel={t('a11y.clearField', {
+          label: label ?? t('labels.selectDate'),
+        })}
+        // Its start stays whole beside the field.
+        pulled="end"
+      />
+    ) : null;
+
   const calendar = (
     <Reveal open={open}>
       <MonthCalendar
@@ -72,28 +93,32 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
   if (presentation === 'row') {
     return (
       <View testID={testID}>
-        <AppPressable
-          onPress={() => setOpen(prev => !prev)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-        >
-          <InfoRow
-            label={label ?? t('labels.selectDate')}
-            value={null}
-            icon="calendar-outline"
-            showColon={false}
-            showBorder={false}
+        <View style={styles.row}>
+          <AppPressable
+            style={styles.known}
+            onPress={toggle}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
           >
-            <View style={styles.rowValue}>
-              <Text role="bodyStrong">
-                {value
-                  ? formatMonthDayYear(value)
-                  : placeholder ?? t('labels.selectDate')}
-              </Text>
-              <ExpandChevron expanded={open} />
-            </View>
-          </InfoRow>
-        </AppPressable>
+            <InfoRow
+              label={label ?? t('labels.selectDate')}
+              value={null}
+              icon="calendar-outline"
+              showColon={false}
+              showBorder={false}
+            >
+              <View style={styles.rowValue}>
+                <Text role="bodyStrong">
+                  {value
+                    ? formatMonthDayYear(value)
+                    : placeholder ?? t('labels.selectDate')}
+                </Text>
+                <ExpandChevron expanded={open} />
+              </View>
+            </InfoRow>
+          </AppPressable>
+          {clear}
+        </View>
         {calendar}
       </View>
     );
@@ -106,7 +131,7 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
         <View style={styles.row}>
           <AppPressable
             style={[styles.input, error && styles.inputError]}
-            onPress={() => setOpen(prev => !prev)}
+            onPress={toggle}
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
           >
@@ -117,19 +142,7 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
                 : placeholder ?? t('labels.selectDate')}
             </Text>
           </AppPressable>
-          {clearable && value ? (
-            <IconButton
-              name="close"
-              size="sm"
-              tone="textSecondary"
-              onPress={() => onChange(null)}
-              accessibilityLabel={t('a11y.clearField', {
-                label: label ?? t('labels.selectDate'),
-              })}
-              // Its start stays whole beside the field.
-              pulled="end"
-            />
-          ) : null}
+          {clear}
         </View>
       </View>
       {error ? (
@@ -164,6 +177,9 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
+  },
+  known: {
+    flex: 1,
   },
   inputError: {
     borderColor: theme.colors.error,

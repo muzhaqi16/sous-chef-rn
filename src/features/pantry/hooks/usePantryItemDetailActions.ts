@@ -3,16 +3,15 @@ import {
   type PantryItem,
   type StackStorage,
 } from '#entities/pantryItem/domain/pantryItem';
+import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
-import { toastService } from '#services/toastService';
 import { translateIn } from '#i18n';
 import { errorService } from '#services/errorService';
 import { typedItemRef } from '#utils/refInput';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
 import {
-  useAdjustPantryItemQuantity,
   useCorrectPackageSize,
   useUpdatePantryItem,
 } from '#features/pantry/offline/pantryData';
@@ -31,7 +30,6 @@ import { destructiveConfirm } from '#services/destructiveConfirm';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import type {
   PackageSizeCorrectionInput,
-  RecountUnits,
   StatedUse,
 } from '#features/pantry/types';
 
@@ -77,8 +75,6 @@ type AddToListStatus = 'idle' | 'loading' | 'success' | 'error';
 
 export interface UsePantryItemDetailActionsResult {
   addToListStatus: AddToListStatus;
-  adjustModalVisible: boolean;
-  setAdjustModalVisible: (v: boolean) => void;
   /** The batch whose package size is being corrected, if any. */
   correctingBatchId: string | null;
   setCorrectingBatchId: (batchId: string | null) => void;
@@ -97,15 +93,11 @@ export interface UsePantryItemDetailActionsResult {
   handleDiscardExpired: () => void;
   /** Clears the stack's date: no reminder, count or list includes it after. */
   handleStopTrackingDate: () => void;
-  handleConfirmAdjust: (
-    newQuantity: number,
-    reason: string,
-    remainingNetWeight?: number,
-    units?: RecountUnits,
-  ) => void;
   handleCorrectPackageSize: (
     input: PackageSizeCorrectionInput,
   ) => Promise<string | null>;
+  /** Marks a part opened today. */
+  handleOpenedToday: (batchId: string) => void;
 }
 
 /**
@@ -123,7 +115,6 @@ export function usePantryItemDetailActions({
 }: UsePantryItemDetailActionsParams): UsePantryItemDetailActionsResult {
   const [addToListStatus, setAddToListStatus] =
     useState<AddToListStatus>('idle');
-  const [adjustModalVisible, setAdjustModalVisible] = useState(false);
   const [correctingBatchId, setCorrectingBatchId] = useState<string | null>(
     null,
   );
@@ -149,17 +140,9 @@ export function usePantryItemDetailActions({
 
   const { addRow } = useAddShoppingRows();
 
-  const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste({
-    onSuccess: ({ hasBatches }) => {
-      toastService.success(
-        hasBatches
-          ? t('success.expiredBatchesDiscarded')
-          : t('success.expiredItemDiscarded'),
-      );
-    },
-  });
+  const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste();
+  const { openBatch } = useOpenPantryItemBatch();
 
-  const { adjustQuantity } = useAdjustPantryItemQuantity();
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
   const { updatePantryItem } = useUpdatePantryItem();
@@ -244,34 +227,28 @@ export function usePantryItemDetailActions({
       quantity: formatQuantityForDisplay(item.quantity, { notation }),
       unit: unitLabel(item.unit, { quantity: item.quantity, notation }),
     };
-    const title = hasBatches
-      ? t(
-          dueCheck
-            ? 'pantryItemDetail.discardPassedBatchesTitle'
-            : 'pantryItemDetail.discardBatchesTitle',
-        )
-      : t(
-          dueCheck
-            ? 'pantryItemDetail.discardPassedItemTitle'
-            : 'pantryItemDetail.discardItemTitle',
-        );
+    const title = t(
+      dueCheck
+        ? 'pantryItemDetail.throwOutPassedTitle'
+        : 'pantryItemDetail.throwOutExpiredTitle',
+    );
     const body = hasBatches
       ? t(
           dueCheck
-            ? 'pantryItemDetail.discardPassedBatchesBody'
-            : 'pantryItemDetail.discardBatchesBody',
+            ? 'pantryItemDetail.throwOutPassedBody'
+            : 'pantryItemDetail.throwOutExpiredBody',
         )
       : t(
           dueCheck
-            ? 'pantryItemDetail.discardPassedItemBody'
-            : 'pantryItemDetail.discardItemBody',
+            ? 'pantryItemDetail.throwOutPassedAmount'
+            : 'pantryItemDetail.throwOutExpiredAmount',
           amount,
         );
 
     alertService.alert(
       title,
       body,
-      destructiveConfirm(t('labels.discard'), () => {
+      destructiveConfirm(t('jobs.throwOut'), () => {
         void convertExpiredPantryItemToWaste(item.id, { hasBatches });
       }),
     );
@@ -289,25 +266,15 @@ export function usePantryItemDetailActions({
     );
   };
 
-  const handleConfirmAdjust = (
-    newQuantity: number,
-    reason: string,
-    remainingNetWeight?: number,
-    units?: RecountUnits,
-  ) => {
-    void adjustQuantity(itemId, {
-      newQuantity,
-      reason,
-      remainingNetWeight,
-      units,
-    });
-  };
-
   const handleCorrectPackageSize = async (
     input: PackageSizeCorrectionInput,
   ): Promise<string | null> => {
     if (!correctingBatchId) return null;
     return correctPackageSize(itemId, correctingBatchId, input);
+  };
+
+  const handleOpenedToday = (batchId: string) => {
+    void openBatch(batchId);
   };
 
   // Taken from the batch picked, which the server never swaps for another. The
@@ -337,8 +304,6 @@ export function usePantryItemDetailActions({
 
   return {
     addToListStatus,
-    adjustModalVisible,
-    setAdjustModalVisible,
     correctingBatchId,
     setCorrectingBatchId,
     usingBatchId,
@@ -351,7 +316,7 @@ export function usePantryItemDetailActions({
     handleAddToShoppingList,
     handleDiscardExpired,
     handleStopTrackingDate,
-    handleConfirmAdjust,
     handleCorrectPackageSize,
+    handleOpenedToday,
   };
 }

@@ -12,11 +12,22 @@ export const pantryTestIDs = {
   stockCheckEntry: 'pantry-stock-check-entry',
   stockCheckNotNow: 'pantry-stock-check-not-now',
   /** A batch row's use, taken from that batch alone. */
+  batchMenu: (batchId: string) => `pantry-batch-menu-${batchId}`,
   batchUse: (batchId: string) => `pantry-batch-use-${batchId}`,
   stockCheckSave: 'pantry-stock-check-save',
   stockCheckRow: (pantryItemId: string) => `pantry-stock-check-${pantryItemId}`,
-  stockCheckLeft: (pantryItemId: string) =>
-    `pantry-stock-check-${pantryItemId}-left`,
+  /** A count's parts, on Fix the count and in a stock check's row alike. */
+  countAmount: 'pantry-count-amount',
+  countLeft: 'pantry-count-left',
+  countAlreadyHere: 'pantry-count-already-here',
+  countExtraDate: 'pantry-count-extra-date',
+  countJustBought: 'pantry-count-just-bought',
+  countPrice: 'pantry-count-price',
+  countNote: 'pantry-count-note',
+  countSave: 'pantry-count-save',
+  /** How full a package is, Empty to Full, and a mark that sets it. */
+  packageLevel: 'pantry-package-level',
+  packageLevelMark: (level: number) => `pantry-package-level-${level}`,
   stockCheckAnswer: (pantryItemId: string, answer: string) =>
     `pantry-stock-check-${pantryItemId}-${answer}`,
   screen: 'pantry-screen',
@@ -56,7 +67,13 @@ export const pantryTestIDs = {
   stockCheckFreeze: (pantryItemId: string) =>
     `pantry-stock-check-${pantryItemId}-freeze`,
   itemAddToListButton: 'pantry-item-add-to-list-button',
-  itemAdjustButton: 'pantry-item-adjust-button',
+  /** The four jobs under the amount on the detail. */
+  itemBoughtMoreButton: 'pantry-item-bought-more-button',
+  itemUseButton: 'pantry-item-use-button',
+  itemThrowOutButton: 'pantry-item-throw-out-button',
+  itemCountButton: 'pantry-item-count-button',
+  itemOpenedTodayButton: 'pantry-item-opened-today-button',
+  itemCorrectSizeButton: 'pantry-item-correct-size-button',
   itemEditButton: 'pantry-item-edit-button',
   itemDeleteButton: 'pantry-item-delete-button',
   itemReportPhotoButton: 'pantry-item-report-photo-button',
@@ -76,6 +93,15 @@ export const pantryTestIDs = {
   addDetailsSizeInput: 'add-pantry-item-size-input',
   addDetailsSizeUnitPicker: 'add-pantry-item-size-unit-picker',
   restockDifferentSize: 'restock-different-size',
+  restockQuantity: 'restock-quantity',
+  restockDate: 'restock-date',
+  restockPrice: 'restock-price',
+  /** Fills in what this amount costs at the price last paid. */
+  restockLastPrice: 'restock-last-price',
+  restockStore: 'restock-store',
+  restockStoreField: 'restock-store-field',
+  restockAddNote: 'restock-add-note',
+  restockNote: 'restock-note',
   addDetailsSubmitButton: 'add-pantry-item-submit-button',
   addDetailsCancelButton: 'add-pantry-item-cancel-button',
 

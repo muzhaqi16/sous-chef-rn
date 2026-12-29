@@ -1,15 +1,14 @@
 import type { StackWithUnit } from './pantryItem';
 
-/** What the edit form reads a stack's amount from. */
+/** What the edit form reads a stack's unit from. */
 export type EditedStack = Pick<
   StackWithUnit,
   'quantity' | 'unit' | 'displayAmount' | 'displayUnit'
 >;
 
 /**
- * What the form edits: a stack of pieces shown in whole dozens edits as dozens
- * ("1 doz"), stated in the dozen; any other stack edits its own quantity in its
- * own unit.
+ * How the form reads a stack: one of pieces shown in whole dozens in the dozen
+ * ("1 doz"), any other by its own quantity in its own unit.
  */
 export function editedAmount({
   quantity,
@@ -18,11 +17,7 @@ export function editedAmount({
   displayUnit,
 }: EditedStack) {
   if (displayUnit && displayAmount.unitId === displayUnit.id) {
-    return {
-      quantity: displayAmount.quantity,
-      unit: displayUnit,
-      statedIn: displayUnit,
-    };
+    return { quantity: displayAmount.quantity, unit: displayUnit };
   }
-  return { quantity, unit, statedIn: null };
+  return { quantity, unit };
 }

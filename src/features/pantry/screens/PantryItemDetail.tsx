@@ -37,6 +37,11 @@ import {
   type PantryItemSheet,
 } from '#features/pantry/components/PantryItemDetailSheets';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
+import { solePackage } from '#entities/pantryItem/domain/packages';
+import { PantryItemJobs } from '#features/pantry/components/PantryItemJobs';
+import { PantryJobSheets } from '#features/pantry/components/modals/PantryJobSheets';
+import { openedLabel } from '#features/pantry/components/openedLabel';
+import { usePantryJobs } from '#features/pantry/hooks/usePantryJobs';
 
 type PantryItemDetailProps = StaticScreenProps<{ itemId: string }> & {
   /** Recipes that use the item: a later feature's, filled in by navigation. */
@@ -113,6 +118,7 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
       ),
   });
 
+  const jobs = usePantryJobs(item?.pantryId ?? selectedPantryId ?? undefined);
   const askStillGood = useStillGood();
   const freezeStack = useFreezeStack();
   const handleFreeze = () => {
@@ -206,6 +212,7 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
   }
 
   const quantityText = formatAmountLeft(item, readingSystem);
+  const sole = solePackage(data.batches);
 
   return (
     <>
@@ -248,6 +255,14 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
         <PantryItemQuantitySection
           item={item}
           quantityText={quantityText}
+          opened={sole ? openedLabel(sole, t) : null}
+          jobs={
+            <PantryItemJobs
+              item={item}
+              canEdit={permissions.canEditItems}
+              jobs={jobs}
+            />
+          }
           onFreeze={permissions.canEditItems ? handleFreeze : undefined}
           onStillGood={
             permissions.canEditItems && askStillGood
@@ -275,6 +290,7 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
         canEdit={permissions.canEditItems}
         onConflictRefresh={handleRefresh}
       />
+      <PantryJobSheets jobs={jobs} />
     </>
   );
 };

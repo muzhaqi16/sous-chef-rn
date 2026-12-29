@@ -12,6 +12,7 @@ import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { addDaysToKey } from '#domain/dateKey';
 import type { ExpiryKind } from '#domain/expiry';
 import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { translateIn } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
 import { BatchListItem } from '../BatchListItem';
@@ -41,6 +42,15 @@ const held = (
       }),
     ],
   });
+
+const openChoices = () =>
+  fireEvent.press(screen.getByTestId(pantryTestIDs.batchMenu('b1')));
+
+/** Opens the part's own menu and takes a choice from it. */
+const choose = (label: string) => {
+  openChoices();
+  fireEvent.press(screen.getByText(label));
+};
 
 describe('BatchListItem', () => {
   // IN-06: a shelf-life estimate says so; a date stated on a label does not.
@@ -88,36 +98,51 @@ describe('BatchListItem', () => {
     expect(screen.getByText('1 1/4 cups')).toBeTruthy();
   });
 
-  describe('what a batch cost', () => {
-    const priced = held({
+  describe('where a part came from', () => {
+    const bought = held({
       quantity: 2,
-      costPerUnit: { amount: 1.25, currencyCode: 'USD' },
+      purchasedOn: '2026-11-27T00:00:00Z',
+      totalCost: { amount: 3.49, currencyCode: 'USD' },
+      storeName: 'Corner Market',
     });
 
-    it('shows the cost per unit with budget & prices on', () => {
+    it('says the day it was bought, what it cost and where', () => {
       renderOnDevice(<HeldBatch />, {
-        seed: [anAccount({ pricesOn: true }), priced],
+        seed: [anAccount({ pricesOn: true }), bought],
       });
 
-      expect(screen.getByText('$1.25/unit')).toBeTruthy();
+      expect(
+        screen.getByText('Bought Nov 27, 2026 · $3.49 · Corner Market'),
+      ).toBeTruthy();
     });
 
-    it('shows no cost with budget & prices off, and still the batch', () => {
+    it('leaves the price out with budget & prices off', () => {
       renderOnDevice(<HeldBatch />, {
-        seed: [anAccount({ pricesOn: false }), priced],
+        seed: [anAccount({ pricesOn: false }), bought],
       });
 
-      expect(screen.queryByText(/1\.25/)).toBeNull();
+      expect(
+        screen.getByText('Bought Nov 27, 2026 · Corner Market'),
+      ).toBeTruthy();
       expect(screen.getByText('2 pc')).toBeTruthy();
     });
-  });
 
-  it('names the store a batch was bought at', () => {
-    renderOnDevice(<HeldBatch />, {
-      seed: [held({ storeName: 'Corner Market' })],
+    // The server gives found stock its stack's worth, and the count's reason.
+    it('says the day stock a count found was added, never as bought', () => {
+      renderOnDevice(<HeldBatch />, {
+        seed: [
+          anAccount({ pricesOn: true }),
+          held({
+            createdAt: '2026-12-28T12:00:00Z',
+            totalCost: { amount: 6.98, currencyCode: 'USD' },
+            notes: 'Count',
+          }),
+        ],
+      });
+
+      expect(screen.getByText('Added Dec 28, 2026')).toBeTruthy();
+      expect(screen.queryByText(/6\.98|Bought|Count/)).toBeNull();
     });
-
-    expect(screen.getByText('Corner Market')).toBeTruthy();
   });
 
   // The stack's packages hold 16 oz unless said; this jar is a 22 oz one.
@@ -134,27 +159,70 @@ describe('BatchListItem', () => {
     expect(screen.getByText('Package: 22 oz')).toBeTruthy();
   });
 
-  it('offers a use from this batch alone', () => {
-    const onUse = jest.fn();
-    renderOnDevice(<HeldBatch onUse={onUse} />, {
-      seed: [held({ quantity: 2 })],
+  it('counts a part-used package as the part that is left', () => {
+    renderOnDevice(<HeldBatch />, {
+      seed: [
+        held(
+          { quantity: 2, netWeight: 16, remainingNetWeight: 24 },
+          {
+            unit: { symbol: 'jar' },
+            netWeight: 16,
+            netWeightUnit: { symbol: 'oz', type: 'WEIGHT' },
+          },
+        ),
+      ],
     });
 
-    fireEvent.press(screen.getByLabelText(t('a11y.useFromBatch')));
+    expect(screen.getByText('1 1/2 jars')).toBeTruthy();
+  });
+
+  it('runs a job on this part alone', () => {
+    const onUse = jest.fn();
+    const onCorrectSize = jest.fn();
+    const onWaste = jest.fn();
+    renderOnDevice(
+      <HeldBatch
+        onUse={onUse}
+        onCorrectSize={onCorrectSize}
+        onWaste={onWaste}
+      />,
+      { seed: [held({ quantity: 2, netWeight: 32 })] },
+    );
+
+    choose('Use from this one');
+    choose('Correct the size');
+    choose('Throw this one out');
 
     expect(onUse).toHaveBeenCalledWith('b1');
-  });
-
-  it('offers a correction on a weighed batch', () => {
-    const onCorrectSize = jest.fn();
-    renderOnDevice(<HeldBatch onCorrectSize={onCorrectSize} />, {
-      seed: [held({ netWeight: 32 })],
-    });
-
-    fireEvent.press(screen.getByLabelText('Correct package size'));
-
     expect(onCorrectSize).toHaveBeenCalledWith('b1');
+    expect(onWaste).toHaveBeenCalledWith('b1');
   });
+
+  it.each<[string, Omit<PantryItemBatchSeed, 'id'>, string | null, boolean]>([
+    ['nobody opened', {}, null, true],
+    ['part used on a day nobody said', { isOpened: true }, 'Part used', true],
+    [
+      'opened on a known day',
+      { isOpened: true, openedAt: '2026-12-20T12:00:00.000Z' },
+      'Opened Dec 20, 2026',
+      false,
+    ],
+  ])(
+    'offers "Opened today" until the day is known, on a package %s',
+    (_case, batch, says, offered) => {
+      const onOpen = jest.fn();
+      renderOnDevice(<HeldBatch onOpen={onOpen} onWaste={jest.fn()} />, {
+        seed: [held(batch)],
+      });
+
+      expect(
+        screen.queryByText(/^(Part used|Opened)/)?.props.children ?? null,
+      ).toEqual(says === null ? null : expect.arrayContaining([says]));
+
+      openChoices();
+      expect(screen.queryByText('Opened today') !== null).toBe(offered);
+    },
+  );
 
   // A case with no size yet still has to be able to say it holds 10 cans.
   it('offers a correction on a counted stack', () => {
@@ -162,20 +230,28 @@ describe('BatchListItem', () => {
       seed: [held({}, { unit: { symbol: 'case' } })],
     });
 
-    expect(screen.getByLabelText('Correct package size')).toBeTruthy();
+    openChoices();
+    expect(screen.getByText('Correct the size')).toBeTruthy();
   });
 
   it('offers no correction on a measured stack', () => {
-    renderOnDevice(<HeldBatch onCorrectSize={jest.fn()} />, {
-      seed: [held({}, { unit: { symbol: 'mL', type: 'VOLUME' } })],
-    });
+    renderOnDevice(
+      <HeldBatch onCorrectSize={jest.fn()} onWaste={jest.fn()} />,
+      { seed: [held({}, { unit: { symbol: 'mL', type: 'VOLUME' } })] },
+    );
 
-    expect(screen.queryByLabelText('Correct package size')).toBeNull();
+    openChoices();
+    expect(screen.queryByText('Correct the size')).toBeNull();
   });
 
   it('rounds a batch quantity no fraction fits to three decimals', () => {
     renderOnDevice(<HeldBatch />, {
-      seed: [held({ quantity: 177.4412 }, { unit: { symbol: 'mL' } })],
+      seed: [
+        held(
+          { quantity: 177.4412 },
+          { unit: { symbol: 'mL', type: 'VOLUME' } },
+        ),
+      ],
     });
 
     expect(screen.getByText('177.441 mL')).toBeTruthy();

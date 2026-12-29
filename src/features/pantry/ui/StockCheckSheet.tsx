@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation, type TranslationKey } from '#i18n';
@@ -12,7 +12,6 @@ import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
-import { FractionInput } from '#components/molecules/FractionInput';
 import { formatRelativeToNow } from '#utils/formatters/date';
 import type { Translate } from '#i18n/types';
 import type {
@@ -36,12 +35,24 @@ import {
 import { useFreezeStack } from '../hooks/useFreezeStack';
 import { usePantryPermissions } from '../hooks/usePantryPermissions';
 import { pantryTestIDs } from '../testIDs';
+import { StockCountFields } from '../components/StockCountFields';
 import {
+  countEvent,
+  onlyAsked,
+  stockCountDefaults,
+  type StockCountValues,
+} from '../components/stockCountFormConfig';
+import {
+  amountGivenBy,
   stockCheckChoice,
   stockCheckSchema,
   type StockCheckFormValues,
+  type StockCheckRowValues,
 } from '../components/stockCheckFormConfig';
+import { checkFound } from '../domain/stockCheck';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { toastService } from '#services/toastService';
+import { Telemetry } from '#services/telemetry';
 
 /** A row whose date has come is vouched for, Still good, rather than only held. */
 const stillOf = (row: StockCheckRow): StockCheckAnswer =>
@@ -96,7 +107,7 @@ const shownChoice = (
 
 /**
  * The detail a first answer opens, one tap further, and the way back: Still
- * have opens an amount left, Gone opens Threw out with its reason.
+ * have opens another amount, Gone opens Threw out with its reason.
  */
 const refinementOf = (
   row: StockCheckRow,
@@ -111,13 +122,13 @@ const refinementOf = (
     case 'STILL_GOOD':
       return {
         to: 'SOME_LEFT',
-        label: 'pantryScreen.stockCheckOnlySomeLeft',
+        label: 'pantryScreen.stockCheckDifferentAmount',
         opens: true,
       };
     case 'SOME_LEFT':
       return {
         to: stillOf(row),
-        label: 'pantryScreen.stockCheckAllThere',
+        label: 'pantryScreen.stockCheckAmountRight',
         opens: false,
       };
     case 'USED_UP':
@@ -221,7 +232,9 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
     setError,
     clearErrors,
     reset,
-    formState: { errors, isSubmitting, isDirty },
+    trigger,
+    getValues,
+    formState: { errors, isSubmitting, isSubmitted, isDirty },
   } = useForm<StockCheckFormValues>({
     resolver: yupResolver(stockCheckSchema),
     defaultValues: { rows: {} },
@@ -232,11 +245,26 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   const freezeStack = useFreezeStack();
   const { canEditItems } = usePantryPermissions();
 
+  // Why an answer was refused is said until the row is answered again.
+  const setCount = (id: string, count: StockCountValues | undefined) => {
+    setValue(`rows.${id}.count`, count, { shouldDirty: true });
+    clearErrors(`rows.${id}`);
+  };
+
+  const changeCount = (id: string, changed: Partial<StockCountValues>) => {
+    setCount(id, {
+      ...stockCountDefaults,
+      ...getValues(`rows.${id}.count`),
+      ...changed,
+    });
+    if (isSubmitted) void trigger(`rows.${id}.count`);
+  };
+
   const choose = (row: StockCheckRow, next: StockCheckAnswer) => {
     setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
     setValue(`rows.${row.id}.seen`, row.seen);
+    setCount(row.id, next === 'SOME_LEFT' ? stockCountDefaults : undefined);
     clearErrors('root.noneAnswered');
-    clearErrors([`rows.${row.id}.answer`, `rows.${row.id}.left`]);
   };
 
   // While today's answer is on its way, yesterday's evidence is not shown.
@@ -252,10 +280,10 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
 
   const onValid = async (values: StockCheckFormValues) => {
     const answered = rows.flatMap(row => {
-      const choice = stockCheckChoice(row, values.rows[row.id]);
-      if (!choice) return [];
+      const says = stockCheckChoice(row, values.rows[row.id]);
+      if (!says) return [];
       const seen = values.rows[row.id]?.seen;
-      return [{ row: seen === undefined ? row : { ...row, seen }, choice }];
+      return [{ row: seen === undefined ? row : { ...row, seen }, ...says }];
     });
     if (answered.length === 0) {
       setError('root.noneAnswered', {
@@ -269,9 +297,31 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       ...unsent,
       ...refused.map(({ pantryItemId }) => pantryItemId),
     ]);
-    onSaved?.(
-      answered.flatMap(({ row }) => (failed.has(row.id) ? [] : [row.id])),
-    );
+    const recorded = answered.filter(({ row }) => !failed.has(row.id));
+    for (const { row } of recorded) {
+      const given = values.rows[row.id];
+      if (given?.answer === 'SOME_LEFT' && given.count) {
+        Telemetry.trackEvent('stock_counted', {
+          where: 'stock_check',
+          ...countEvent(row.opening, given.count),
+        });
+      }
+      const by = amountGivenBy(row, given);
+      if (by) {
+        Telemetry.trackEvent('package_amount_stated', {
+          where: 'stock_check',
+          by,
+        });
+      }
+    }
+    const { right, changed, gone } = checkFound(recorded);
+    const found = [
+      right > 0 && t('pantryScreen.stockCheckRight', { count: right }),
+      changed > 0 && t('pantryScreen.stockCheckChanged', { count: changed }),
+      gone > 0 && t('pantryScreen.stockCheckAreGone', { count: gone }),
+    ].filter(Boolean);
+    if (found.length > 0) toastService.success(found.join(', '));
+    onSaved?.(recorded.map(({ row }) => row.id));
     if (refused.length === 0 && unsent.length === 0) {
       onDismiss();
       return;
@@ -284,19 +334,25 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
           ...Object.fromEntries(
             refused.map(({ pantryItemId }) => [
               pantryItemId,
-              { ...values.rows[pantryItemId], seen: undefined },
+              refusedValues(values.rows[pantryItemId]),
             ]),
           ),
         },
       },
       { keepDefaultValues: true },
     );
-    for (const { pantryItemId, why, field } of refused) {
-      const counted = values.rows[pantryItemId]?.answer === 'SOME_LEFT';
-      setError(`rows.${pantryItemId}.${refusedField(field, counted)}`, {
-        message: why,
-      });
+    for (const { pantryItemId, why } of refused) {
+      setError(`rows.${pantryItemId}.answer`, { message: why });
     }
+  };
+
+  const submit = handleSubmit(onValid, reportValidationErrors);
+  const save = () => {
+    for (const { id, opening } of rows) {
+      const count = getValues(`rows.${id}.count`);
+      if (count) setValue(`rows.${id}.count`, onlyAsked(opening, count));
+    }
+    return submit();
   };
 
   return (
@@ -311,7 +367,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
               ? undefined
               : {
                   onPress: () => {
-                    void handleSubmit(onValid, reportValidationErrors)();
+                    void save();
                   },
                   loading: isSubmitting,
                   testID: pantryTestIDs.stockCheckSave,
@@ -333,6 +389,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
         const rowError = errors.rows?.[row.id]?.answer?.message;
         const own = evidence.filter(part => !shared.includes(part));
         const refinement = refinementOf(row, picked);
+        const count = answers[row.id]?.count;
         return (
           <View
             key={row.id}
@@ -391,42 +448,13 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
                 />
               </View>
             ) : null}
-            {picked === 'SOME_LEFT' ? (
-              <>
-                <Controller
-                  control={control}
-                  name={`rows.${row.id}.left`}
-                  render={({ field, fieldState }) => (
-                    <FractionInput
-                      ref={field.ref}
-                      label={t('pantryScreen.stockCheckLeft', {
-                        unit: row.unitSymbol,
-                      })}
-                      value={field.value ?? ''}
-                      onChangeText={field.onChange}
-                      error={fieldState.error?.message}
-                      testID={pantryTestIDs.stockCheckLeft(row.id)}
-                    />
-                  )}
-                />
-                {row.contents ? (
-                  <Controller
-                    control={control}
-                    name={`rows.${row.id}.inside`}
-                    render={({ field, fieldState }) => (
-                      <FractionInput
-                        ref={field.ref}
-                        label={t('pantryScreen.stockCheckInside', {
-                          unit: row.contents?.unitSymbol,
-                        })}
-                        value={field.value ?? ''}
-                        onChangeText={field.onChange}
-                        error={fieldState.error?.message}
-                      />
-                    )}
-                  />
-                ) : null}
-              </>
+            {picked === 'SOME_LEFT' && count ? (
+              <StockCountFields
+                opening={row.opening}
+                values={count}
+                onChange={changed => changeCount(row.id, changed)}
+                errors={errors.rows?.[row.id]?.count}
+              />
             ) : null}
             {picked === 'THREW_OUT' ? (
               <CollapsibleChipPicker
@@ -461,30 +489,22 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
 };
 
 /**
- * The row field a refusal goes on: the input the server names, else the amount
- * when one was counted, as that is what is checked again, else the answer,
- * whose message sits under the waste reason too.
+ * A refused row's answer, asked again over the stack as it is now: the open
+ * one goes back to where that stands, so saving it unmoved undoes no one's use.
  */
-const refusedField = (
-  field: string | null,
-  counted: boolean,
-): 'left' | 'inside' | 'answer' => {
-  switch (field) {
-    case 'quantity':
-      return 'left';
-    case 'remaining':
-      return 'inside';
-    case 'wasteReason':
-      return 'answer';
-    case null:
-    default:
-      return counted ? 'left' : 'answer';
-  }
-};
+const refusedValues = (
+  values: StockCheckRowValues | undefined,
+): StockCheckRowValues => ({
+  ...values,
+  seen: undefined,
+  ...(values?.count && {
+    count: { ...values.count, level: null, left: null },
+  }),
+});
 
 /**
- * Up to five doubtful stacks, each answered Still have or Gone, with Some left
- * and Threw out one tap further. Only answered rows are sent; closing leaves
+ * Up to five doubtful stacks, each answered Still have or Gone, with another
+ * amount and Threw out one tap further. Only answered rows are sent; closing leaves
  * the rest as they were.
  */
 export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({

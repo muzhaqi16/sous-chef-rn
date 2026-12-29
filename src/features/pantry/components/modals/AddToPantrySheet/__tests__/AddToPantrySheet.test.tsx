@@ -17,6 +17,7 @@ import {
   usePantryItems,
   usePantryItemsIn,
 } from '#entities/pantryItem/pantryItemData';
+import { holds, saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -31,6 +32,7 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { isRecord } from '#utils/isRecord';
 import { AddToPantrySheet } from '../AddToPantrySheet';
 
 const t = translateIn('pantry');
@@ -114,6 +116,7 @@ const milkStack = (unitType: UnitType) =>
   });
 const STOCKED_ITEM = 'item-pi-1';
 const STOCKED_UNIT = 'unit-piece';
+const PIECE = { id: STOCKED_UNIT, symbol: 'piece', type: 'COUNT' } as const;
 
 const ADDED = {
   createPantryItem: {
@@ -121,6 +124,20 @@ const ADDED = {
     pantryItem: { id: 'pi-new' },
   },
 } as const;
+
+/** The server: it adds each stack under the id it was sent, one piece of it. */
+const adding = (itemName: string) =>
+  new EdgeServer().answersFrom(CreatePantryItemDocument, ({ input }) => ({
+    createPantryItem: {
+      __typename: 'CreatePantryItemPayload',
+      pantryItem: {
+        id: isRecord(input) ? String(input.id) : '',
+        itemName,
+        ...holds(1, STOCKED_UNIT),
+        expiresOn: null,
+      },
+    },
+  }));
 
 const FORBIDDEN = {
   __typename: 'ForbiddenError',
@@ -155,7 +172,7 @@ interface Setup {
   searchFinds?: Found[];
   signedIn?: boolean;
   /** Units the device holds, beyond those its rows name. */
-  units?: readonly { id: string; type: UnitType }[];
+  units?: readonly { id: string; type: UnitType; symbol?: string }[];
 }
 
 /** What the device holds of the stack of milk, as the pantry shows it. */
@@ -346,19 +363,18 @@ describe('opening', () => {
 });
 
 describe('a suggestion', () => {
-  it('leaves the list at once and is added, with a toast', async () => {
+  it('leaves the list at once and is added, saying so', async () => {
     const server = await openSheet({
       sections: { popular: [popular('item-b', 'Bread')] },
-      server: new EdgeServer().answers(CreatePantryItemDocument, ADDED),
+      units: [PIECE],
+      server: adding('Bread'),
     });
 
     fireEvent.press(tile('Bread'));
 
     expect(shown('Bread')).toBe(false);
-    expect(toastService.success).toHaveBeenCalledWith(
-      t('addItemSheet.added', { name: 'Bread' }),
-    );
     await server.answered(CreatePantryItemDocument);
+    expect(saidRecorded()).toEqual(['Bread: 1 piece | Added to your pantry']);
     // Bread names no unit: one package, counted as its stack counts.
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
       expect.objectContaining({
@@ -433,10 +449,7 @@ describe('a suggestion', () => {
       }),
     ]);
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
-    expect(toastService.success).toHaveBeenCalledTimes(1);
-    expect(toastService.success).toHaveBeenCalledWith(
-      t('addToPantry.restocked', { name: 'Milk' }),
-    );
+    expect(saidRecorded()).toEqual(['Milk: 4 piece | Bought 1 piece']);
     expect(onItemAdded).toHaveBeenCalledTimes(1);
   });
 
@@ -605,20 +618,19 @@ describe('a row that names its stack', () => {
 });
 
 describe('a search result', () => {
-  it('is added, with a toast', async () => {
+  it('is added, saying so', async () => {
     const server = await openSheet({
-      server: new EdgeServer().answers(CreatePantryItemDocument, ADDED),
+      units: [PIECE],
+      server: adding('Eggs'),
       searchFinds: [found('item-e', 'Eggs', null)],
     });
     await search(server, 'Eg');
 
     fireEvent.press(result('Eggs'));
 
-    expect(toastService.success).toHaveBeenCalledWith(
-      t('addItemSheet.added', { name: 'Eggs' }),
-    );
     await server.requested(CreatePantryItemDocument);
     await server.answered(CreatePantryItemDocument);
+    expect(saidRecorded()).toEqual(['Eggs: 1 piece | Added to your pantry']);
     expect(onItemAdded).toHaveBeenCalledTimes(1);
   });
 
@@ -637,7 +649,6 @@ describe('a search result', () => {
     await search(server, 'Egg');
     fireEvent.press(result('Eggs'));
 
-    expect(toastService.success).toHaveBeenCalledTimes(1);
     expect(server.requestsFor(CreatePantryItemDocument)).toHaveLength(1);
     // Nor joined onto the stack its first add made.
     expect(heldStacks()).toBe(added);
@@ -838,7 +849,8 @@ describe('adding by hand', () => {
   it('closes, says so and refreshes the suggestions once the form adds', async () => {
     const server = await openSheet({
       props: { startStep: 'details' },
-      server: new EdgeServer().answers(CreatePantryItemDocument, ADDED),
+      units: [PIECE],
+      server: adding('Oats'),
     });
     const user = userEvent.setup();
     await user.type(
@@ -850,9 +862,7 @@ describe('adding by hand', () => {
     await server.requested(CreatePantryItemDocument);
     await server.answered(CreatePantryItemDocument);
 
-    expect(toastService.success).toHaveBeenCalledWith(
-      t('addToPantry.itemAdded'),
-    );
+    expect(saidRecorded()).toEqual(['Oats: 1 piece | Added to your pantry']);
     expect(onItemAdded).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(server.requestsFor(GetPantryItemSuggestionsDocument)).toHaveLength(

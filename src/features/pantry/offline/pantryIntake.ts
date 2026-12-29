@@ -132,20 +132,20 @@ const purchaseInputOf = (
 });
 
 /**
- * The pantry's one create, sent forced under a minted id: the server joins a
+ * The pantry's one create, sent forced under the `id` minted for it: the server joins a
  * stack of the product it holds where the amount converts, else opens one.
  */
 export function useSendPantryIntake(settle: WriteSettle) {
   const create = useLocalWrite(createPantryItemWrite, settle);
 
   const send = (
+    id: string,
     pantryId: string,
     itemName: string,
     stack: NewPantryItem,
     preview: NewPantryItemPreview | undefined,
     settleNow: Partial<WriteSettle>,
   ) => {
-    const id = generateEntityId();
     const sent = createInputOf(stack);
     const local: Omit<LocalPantryItem, 'pantryId' | 'itemName'> | undefined =
       preview && { ...preview, tags: preview.tags && [...preview.tags] };

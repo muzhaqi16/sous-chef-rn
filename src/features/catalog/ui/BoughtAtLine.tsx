@@ -1,6 +1,6 @@
 import React from 'react';
-import { DetailLine } from '#features/shoppingList/components/DetailLine';
-import { StorePickLine } from '#features/shoppingList/components/StorePickLine';
+import { DetailLine } from '#features/catalog/ui/DetailLine';
+import { StorePickLine } from '#features/catalog/ui/StorePickLine';
 import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
 import { useTranslation } from '#i18n';
 
@@ -24,10 +24,10 @@ export const BoughtAtLine: React.FC<BoughtAtLineProps> = ({
   testID,
   fieldTestID,
 }) => {
-  const { t } = useTranslation('shoppingList');
+  const { t } = useTranslation('catalog');
   const text = store
-    ? t('shoppingListScreens.boughtAt', { store: store.name })
-    : t('shoppingListScreens.addBoughtAt');
+    ? t('storePicker.boughtAt', { store: store.name })
+    : t('storePicker.addBoughtAt');
 
   return canChange ? (
     <StorePickLine

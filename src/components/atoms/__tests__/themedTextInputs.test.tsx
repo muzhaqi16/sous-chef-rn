@@ -11,8 +11,8 @@ import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Sheet, type SheetMode } from '#components/templates/Sheet';
 import { ThemedTextInput, type ThemedTextInputRef } from '../themedComponents';
 
-// Gorhom's keyboard handling waits for its own input's focus, so inside any
-// sheet the field is gorhom's; anywhere else gorhom's throws.
+// Gorhom's keyboard handling waits for one of its sheet's inputs to say it has
+// the focus.
 const fieldIn = (mode: SheetMode) =>
   function SheetHoldingField({ children }: { children: React.ReactNode }) {
     return (
@@ -44,7 +44,7 @@ describe('ThemedTextInput in a sheet', () => {
     },
   );
 
-  // Gorhom's input reads the sheet it sits in, and throws outside one.
+  // A sheet's input reads the sheet it sits in, and throws outside one.
   it("is React Native's input outside one", () => {
     render(<ThemedTextInput testID="input" />);
 

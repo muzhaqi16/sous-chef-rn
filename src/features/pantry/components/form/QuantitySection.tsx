@@ -1,30 +1,40 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import type { Control } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormInput } from '#components/atoms/FormInput';
+import { Reveal } from '#components/atoms/Reveal';
+import { TextLink } from '#components/atoms/TextLink';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { FieldRow } from '#components/atoms/FieldRow';
+import type { Unit } from '#domain/reference';
+import { pantryTestIDs } from '#features/pantry/testIDs';
+import { openFixCount } from '#store/accessors';
+import { unitLabel } from '#utils/formatQuantity';
 import type { PantryItemFormValues } from './pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
 interface QuantitySectionProps {
   control: Control<PantryItemFormValues>;
-  onUnitSelected?: (unitId: string | null) => void;
-  testID?: string;
-  unitTestID?: string;
+  pantryItemId: string;
+  /** The unit the stock is moving to, which asks how many there are in it. */
+  movesTo: Pick<Unit, 'name' | 'symbol'> | null;
+  onUnitSelected: (unitId: string | null) => void;
 }
 
 export const QuantitySection: React.FC<QuantitySectionProps> = ({
   control,
+  pantryItemId,
+  movesTo,
   onUnitSelected,
-  testID,
-  unitTestID,
 }) => {
   const { t } = useTranslation('pantry');
+  // Named through the close, so the label doesn't change as it slides shut.
+  const [asked, setAsked] = useState(movesTo);
+  if (movesTo && movesTo !== asked) setAsked(movesTo);
   return (
     <View style={styles.section}>
       <SectionHeader style={styles.sectionTitle}>
@@ -33,22 +43,8 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
 
       {/* Each field reads its own `fieldState`: a save's `setError` updates the
           form's `errors` in place, which re-renders nothing that took it as a prop. */}
-      {/* Row 1: Quantity + Tracking Unit */}
-      <FieldRow>
-        <Controller
-          control={control}
-          name="quantityInput"
-          render={({ field: { onChange, value, ref }, fieldState }) => (
-            <FractionInput
-              ref={ref}
-              label={t('itemForm.quantityCurrent')}
-              value={value ?? ''}
-              onChangeText={onChange}
-              error={fieldState.error?.message}
-              testID={testID}
-            />
-          )}
-        />
+      {/* No gap: the amount asked for brings its own space as it opens. */}
+      <View>
         <Controller
           control={control}
           name="unit"
@@ -61,13 +57,40 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
               placeholder={t('labels.pcsDozen')}
               onUnitSelected={onUnitSelected}
               error={fieldState.error?.message}
-              testID={unitTestID}
+              testID={pantryTestIDs.editItemUnitPicker}
             />
           )}
         />
-      </FieldRow>
+        <Reveal open={movesTo !== null}>
+          <View style={styles.revealed}>
+            <Controller
+              control={control}
+              name="quantityInput"
+              render={({ field: { onChange, value, ref }, fieldState }) => (
+                <FractionInput
+                  ref={ref}
+                  label={t('stockCount.howMany', {
+                    unit: unitLabel(asked, { form: 'name', quantity: 2 }),
+                  })}
+                  value={value ?? ''}
+                  onChangeText={onChange}
+                  error={fieldState.error?.message}
+                  testID={pantryTestIDs.editItemQuantityInput}
+                />
+              )}
+            />
+          </View>
+        </Reveal>
+      </View>
+      <View style={styles.linkRow}>
+        <TextLink
+          label={t('stockCount.title')}
+          onPress={() => openFixCount(pantryItemId)}
+          testID={pantryTestIDs.itemCountButton}
+        />
+      </View>
 
-      {/* Row 2: Low Stock Settings */}
+      {/* Low Stock Settings */}
       <FieldRow>
         <Controller
           control={control}
@@ -109,6 +132,13 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
 const styles = StyleSheet.create(theme => ({
   section: {
     gap: theme.layout.stackGap,
+  },
+  revealed: {
+    paddingTop: theme.layout.stackGap,
+  },
+  // A row, so the link keeps its own width rather than the column's.
+  linkRow: {
+    flexDirection: 'row',
   },
   sectionTitle: {
     paddingBottom: theme.spacing.sm,

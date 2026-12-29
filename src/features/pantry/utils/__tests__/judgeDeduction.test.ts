@@ -51,7 +51,7 @@ describe('judgeDeduction', () => {
       validateDeductionQuantity('200', shared(177.4412), 'waste', onError),
     ).toBeNull();
     expect(onError).toHaveBeenCalledWith(
-      'Cannot waste more than available quantity (177.441 cups)',
+      "You can't throw out more than you have (177.441 cups)",
     );
   });
 
@@ -82,7 +82,7 @@ describe('judgeDeduction', () => {
       validateDeductionQuantity('1 1/3', shared(1.32), 'consume', onError),
     ).toBeNull();
     expect(onError).toHaveBeenCalledWith(
-      'Cannot consume more than available quantity (1.32 cups)',
+      "You can't use more than you have (1.32 cups)",
     );
   });
 
@@ -98,7 +98,7 @@ describe('judgeDeduction', () => {
       validateDeductionQuantity('2.46', shared(2.456), 'waste', onError),
     ).toBeNull();
     expect(onError).toHaveBeenCalledWith(
-      'Cannot waste more than available quantity (2.456 cups)',
+      "You can't throw out more than you have (2.456 cups)",
     );
   });
 
@@ -107,7 +107,7 @@ describe('judgeDeduction', () => {
       validateDeductionQuantity('1', eggsShared(11, 'doz'), 'consume', onError),
     ).toBeNull();
     expect(onError).toHaveBeenCalledWith(
-      'Cannot consume more than available quantity (11 pc)',
+      "You can't use more than you have (11 pc)",
     );
   });
 
@@ -116,7 +116,7 @@ describe('judgeDeduction', () => {
       validateDeductionQuantity('3', eggsShared(32, 'doz'), 'waste', onError),
     ).toBeNull();
     expect(onError).toHaveBeenCalledWith(
-      'Cannot waste more than available quantity (2 2/3 doz)',
+      "You can't throw out more than you have (2 2/3 doz)",
     );
   });
 
@@ -145,7 +145,7 @@ describe('judgeDeduction', () => {
       ),
     ).toBeNull();
     expect(onError).toHaveBeenCalledWith(
-      'Cannot consume more than available quantity (3 doz)',
+      "You can't use more than you have (3 doz)",
     );
   });
 });

@@ -470,7 +470,7 @@ describe('ShoppingListItemDetail', () => {
       bread({ purchase: { quantity: 2, price: usd(3.5), by, at } });
 
     const named = (store: string) =>
-      screen.queryByText(t('shoppingListScreens.boughtAt', { store }));
+      screen.queryByText(tCatalog('storePicker.boughtAt', { store }));
 
     const findingGiantEagle = () =>
       new EdgeServer().answers(SearchStoresDocument, {
@@ -596,7 +596,7 @@ describe('ShoppingListItemDetail', () => {
       openDetail(boughtBy(SAM), { pricesOn, list: MINE });
 
       expect(
-        screen.queryByText(t('shoppingListScreens.addBoughtAt')) !== null,
+        screen.queryByText(tCatalog('storePicker.addBoughtAt')) !== null,
       ).toBe(pricesOn);
     });
   });

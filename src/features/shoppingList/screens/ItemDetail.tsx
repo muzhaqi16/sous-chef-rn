@@ -39,7 +39,7 @@ import {
   priorityLabelKey,
 } from '#features/shoppingList/utils/priority';
 import { totalFromUnitPrice } from '#entities/shoppingList/domain/purchasePrice';
-import { BoughtAtLine } from '#features/shoppingList/components/BoughtAtLine';
+import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { purchaseDay } from '#domain/dateKey';

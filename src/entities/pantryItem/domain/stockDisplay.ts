@@ -24,7 +24,10 @@ export type DisplayUnitShape = UnitShape &
 const DEFAULT_COMMON_FRACTIONS = [1 / 8, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4];
 
 /** The fractions a part-used package whose unit states none reads in (the API's list). */
-const PART_USED_FRACTIONS = [...DEFAULT_COMMON_FRACTIONS, 7 / 8];
+export const PART_USED_FRACTIONS: readonly number[] = [
+  ...DEFAULT_COMMON_FRACTIONS,
+  7 / 8,
+];
 
 /** How far a stated common fraction may sit from the one it names (0.333 is ⅓). */
 const FRACTION_WINDOW = 0.002;

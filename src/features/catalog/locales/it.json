@@ -357,7 +357,10 @@
     "locationOff": "La posizione è disattivata per {{appName}}. Attivala in Impostazioni o inserisci un CAP.",
     "locationFailed": "Impossibile capire dove ti trovi. Inserisci un CAP.",
     "hasPrices": "Prezzi disponibili",
-    "takeBackHint": "Lo rimuove dai tuoi negozi"
+    "takeBackHint": "Lo rimuove dai tuoi negozi",
+    "boughtAt": "Acquistato da {{store}}",
+    "addBoughtAt": "Aggiungi dove l'hai comprato",
+    "example": "es., Costco"
   },
   "barcode": {
     "upc": "UPC/codice a barre"
@@ -379,5 +382,22 @@
     "eachHolds": "Ognuno contiene",
     "unitPlaceholder": "lb, lattina",
     "sizeInvalid": "Inserisci una dimensione maggiore di 0."
+  },
+  "stockChange": {
+    "now": "{{name}}: {{amount}}",
+    "noneLeft": "{{name}}: finito",
+    "bought": "Comprato: {{amount}}",
+    "used": "Usato: {{amount}}",
+    "cooked": "Cucinato: {{amount}}",
+    "threwOut": "Buttato: {{amount}}",
+    "threwOutExpired": "Buttato ciò che era scaduto",
+    "countedMore": "Contato: {{amount}} in più",
+    "countedLess": "Contato: {{amount}} in meno",
+    "added": "Aggiunto alla tua dispensa",
+    "joined": "Aggiunto a quello che avevi: {{amount}}",
+    "estimated": "Scade il {{date}} (stima)",
+    "withRest": "Scade il {{date}}, come il resto",
+    "willEstimate": "Ne stimeremo la data",
+    "fix": "Correggi"
   }
 }
