@@ -162,7 +162,7 @@
       "purchaseDiffersPaid": "Il prezzo non è quello registrato dall'acquisto scelto.",
       "purchaseDiffersDiscount": "Lo sconto non è quello registrato dall'acquisto scelto.",
       "purchaseDiffersItem": "L'acquisto scelto è di un altro prodotto.",
-      "purchaseDiffersStore": "L'acquisto scelto è di un altro negozio."
+      "purchaseNotUsable": "L'acquisto scelto è di un altro negozio o di un'altra casa."
     },
     "photoSend": {
       "title": "Inviare la foto per leggerla?",

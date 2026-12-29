@@ -271,13 +271,13 @@ describe('receiptDraftStore', () => {
         failure: { code: ErrorCode.ValidationFailed, field },
       });
 
-      actions().settleCheckIn(checkInId, [refusedOn('totalPaid')]);
-      expect(draft()?.failedOn).toEqual({ 1: 'totalPaid' });
+      actions().settleCheckIn(checkInId, [refusedOn('totalPrice')]);
+      expect(draft()?.failedOn).toEqual({ 1: 'totalPrice' });
 
       actions().settleCheckIn(checkInId, [refusedOn(null)]);
       expect(draft()?.failedOn).toEqual({});
 
-      actions().settleCheckIn(checkInId, [refusedOn('amount')]);
+      actions().settleCheckIn(checkInId, [refusedOn('stockAmount')]);
       actions().settleCheckIn(checkInId, [{ index: 1, didSucceed: true }]);
       expect(draft()?.failedOn).toEqual({});
     });

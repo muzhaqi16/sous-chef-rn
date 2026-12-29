@@ -420,6 +420,7 @@ describe('useReceiptReview', () => {
         // No time was read: noon that day, on the phone's clock.
         purchasedAt: new Date(2026, 8, 28, 12).toISOString(),
         today: expect.any(String),
+        language: expect.any(String),
         // No store is on file for it: the API places the receipt by its header.
         merchantHeader: 'KROGER',
         lines: [
@@ -637,7 +638,7 @@ describe('useReceiptReview', () => {
   });
 
   // A line filling an earlier purchase is told what that purchase holds otherwise.
-  // `shownOn`: the line fact the sheet shows it under; none for the receipt's store.
+  // `shownOn`: the line fact the sheet shows it under; none for the purchase itself.
   it.each([
     [
       ErrorCode.VersionConflict,
@@ -653,8 +654,8 @@ describe('useReceiptReview', () => {
     ],
     [
       ErrorCode.ValidationFailed,
-      'storeId',
-      'receipts.review.purchaseDiffersStore',
+      'existingPurchase',
+      'receipts.review.purchaseNotUsable',
       undefined,
     ],
     [
@@ -793,6 +794,7 @@ describe('useReceiptReview', () => {
             input: {
               merchantHeader: 'KROGER',
               pantryId: PANTRY,
+              language: expect.any(String),
               parsedBy: parser,
               lines: [
                 { clientId: '1', text: 'KRO WHL MILK' },

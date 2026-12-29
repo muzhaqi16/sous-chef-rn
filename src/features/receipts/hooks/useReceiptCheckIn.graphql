@@ -20,8 +20,8 @@ mutation CreateReceiptCheckIn($input: CreateReceiptCheckInInput!) {
       results {
         index
         didSucceed
-        # `code` decides what the user is told, `field` which fact it is told
-        # on; `errorId` goes to diagnostics. `reason` is a server string never shown.
+        # `code` decides what the user is told, the issue's path which fact it is
+        # told on; `errorId` goes to diagnostics.
         failure {
           code
           disposition
