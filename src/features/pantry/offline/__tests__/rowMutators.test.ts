@@ -797,27 +797,32 @@ describe('DeletePantryItem', () => {
 });
 
 describe('CreatePantryItemUsage', () => {
-  const use = () =>
+  const use = (delta = -1) =>
     writeOf(
       CreatePantryItemUsageDocument,
       { input: { pantryItemId: 's-1' } },
-      { delta: -1, batchId: 'b-1', usedUnitId: 'unit-pc', now: NOW },
+      { delta, batchId: 'b-1', usedUnitId: 'unit-pc', now: NOW },
     );
 
-  it('draws the stack and its batch at once, and after a reopen', () => {
-    showsAndHolds(use(), () => {
-      expect(stack('s-1')).toMatchObject({
-        quantity: { value: 3 },
-        heldQuantity: amount(3),
-        lastUsedAt: NOW,
-        consumeUnit: { id: 'unit-pc' },
+  it.each([
+    ['whole ones', -1, 3, { isOpened: false, openedAt: null }],
+    ['part of one', -0.5, 3.5, { isOpened: true, openedAt: NOW }],
+  ])(
+    'draws %s from the stack and its batch at once, and after a reopen',
+    (_, delta, left, opening) => {
+      showsAndHolds(use(delta), () => {
+        expect(stack('s-1')).toMatchObject({
+          heldQuantity: amount(left),
+          lastUsedAt: NOW,
+          consumeUnit: { id: 'unit-pc' },
+        });
+        expect(batch('b-1')).toMatchObject({
+          quantity: { value: left },
+          ...opening,
+        });
       });
-      expect(batch('b-1')).toMatchObject({
-        quantity: { value: 3 },
-        isOpened: true,
-      });
-    });
-  });
+    },
+  );
 
   it("settles on the server's stack", () => {
     const write = use();

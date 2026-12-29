@@ -236,14 +236,36 @@ describe('using a stack', () => {
 
     expect(stackOn(phone)).toMatchObject({ quantity: 10, expiresOn: LATER });
     expect(phone.current.packages).toMatchObject([
-      { id: 'twelve', quantity: 10, isOpened: true },
-      { id: 'six', quantity: 0, status: 'DEPLETED' },
+      { id: 'twelve', quantity: 10, isOpened: false },
+      { id: 'six', quantity: 0, status: 'DEPLETED', isOpened: false },
+    ]);
+  });
+
+  const OPENED = { isOpened: true, openedAt: expect.any(String) };
+  const SEALED = { isOpened: false, openedAt: null };
+
+  it.each([
+    ['leaves whole cans sealed', 'pc', 3, 1, SEALED],
+    ['opens the can it leaves part-used', 'pc', 3, 1.5, OPENED],
+    ['opens a food held by weight, whatever it takes', 'g', 500, 100, OPENED],
+  ])('%s', async (_, unit, quantity, used, opening) => {
+    const phone = onThePhone(
+      eggs([{ id: 'only', quantity }], { unit: { symbol: unit } }),
+    );
+
+    await use(phone, used, { unitId: `unit-${unit}` });
+
+    expect(phone.current.packages).toMatchObject([
+      { quantity: quantity - used, ...opening },
     ]);
   });
 
   it('takes from an opened package, though another is due sooner', async () => {
     const phone = onThePhone(
-      eggs([SIX_SOON, { ...TWELVE_LATER, isOpened: true }]),
+      eggs([
+        SIX_SOON,
+        { ...TWELVE_LATER, isOpened: true, openedAt: `${YESTERDAY}T09:00:00Z` },
+      ]),
     );
 
     await use(phone, 2);
@@ -260,8 +282,8 @@ describe('using a stack', () => {
     await use(phone, 2, { batchId: 'twelve' });
 
     expect(phone.current.packages).toMatchObject([
-      { id: 'twelve', quantity: 10 },
       { id: 'six', quantity: 6 },
+      { id: 'twelve', quantity: 10 },
     ]);
   });
 

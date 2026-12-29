@@ -479,8 +479,9 @@ and the pantry `localWrites.test.ts`. The API contracts behind this work are tra
 
 **From one batch.** The use and waste sheets take the batch they were opened on: what it holds is their
 cap and their "all", and a use from it shows no hint of the order packages are drawn in. A use (`targetBatchId`) moves that
-batch with its stack, as the server draws it: opened, and depleted once empty; all it holds is sent as
-`amount: { all: true }`. A whole batch thrown out is `WastePantryItemBatch` (`wasteBatch`), which marks it
+batch with its stack, as the server draws it: depleted once empty, opened where it leaves a package
+part-used or the food is held by weight or volume (`isLeftOpen`), and sealed where only whole packages
+went; all it holds is sent as `amount: { all: true }`. A whole batch thrown out is `WastePantryItemBatch` (`wasteBatch`), which marks it
 wasted and takes what it held off its stack; part of one is a waste use from it. Which batches moved,
 their dates once opened and their versions are the server's, so every write that moves a stack's stock
 answers with all its batches (`restatedStack_batches`), a restock, an add, a count, a move and a cook

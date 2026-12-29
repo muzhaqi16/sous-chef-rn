@@ -28,6 +28,8 @@ import {
   countOf,
   currentStockOf,
   drawFrom,
+  isLeftOpen,
+  isPartUsed,
   packageHeld,
   type PackageLeft,
   type Recount,
@@ -396,9 +398,9 @@ function restack(
   // A part-used package is an open one, whoever left it so, and is drawn first.
   // Only an opening or a use says the day, and with none a full one is sealed.
   for (const { batch, held } of countsPackages(stack, units) ? packages : []) {
-    const isPartUsed = !Number.isInteger(snapStock(held));
-    if (isPartUsed ? !batch.isOpened : batch.isOpened && !batch.openedAt) {
-      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, { isOpened: isPartUsed });
+    const isOpened = isPartUsed(held);
+    if (isOpened ? !batch.isOpened : batch.isOpened && !batch.openedAt) {
+      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, { isOpened });
     }
   }
   const { quantity, value } = stackOf(packages);
@@ -418,19 +420,24 @@ function restack(
 /** Packages left holding what a change says; one that holds nothing is used up. */
 function leave(
   edit: RowEdit,
-  packages: readonly HeldPackage[],
+  { stack, units, packages }: PackagedStack,
   left: readonly PackageLeft[],
   now: string,
   { opens }: { opens: boolean },
 ): void {
   const byId = new Map(packages.map(pack => [pack.id, pack.batch]));
+  const isCounted = countsPackages(stack, units);
   for (const { id, held } of left) {
     const batch = byId.get(id);
     if (!batch) continue;
     edit.patch(PANTRY_ITEM_BATCH_TABLE, id, {
       ...heldIn(batch, held),
       ...(held === 0 && { status: BatchStatus.Depleted, depletedAt: now }),
-      ...(opens && { isOpened: true, openedAt: batch.openedAt ?? now }),
+      ...(opens &&
+        isLeftOpen(held, isCounted) && {
+          isOpened: true,
+          openedAt: batch.openedAt ?? now,
+        }),
       updatedAt: now,
     });
   }
@@ -747,7 +754,7 @@ export function drawStock(
   if (ownsRows) {
     const held = packaged(edit, stackId, now);
     if (!held) return;
-    leave(edit, held.packages, leftByDraw(held, draw) ?? [], now, { opens });
+    leave(edit, held, leftByDraw(held, draw) ?? [], now, { opens });
     restack(edit, stackId, now, held.units);
     edit.patch(PANTRY_ITEM_TABLE, stackId, { lastUsedAt: now });
     return;
@@ -761,7 +768,7 @@ export function drawStock(
   const left = leftByDraw(held, draw);
   const fields = drawnStockFields(held, draw, left, now);
   if (fields) edit.patch(PANTRY_ITEM_TABLE, stackId, fields);
-  if (batchId && left) leave(edit, packages, left, now, { opens });
+  if (batchId && left) leave(edit, held, left, now, { opens });
 }
 
 /** What a count states of a stack: an amount of it, or its packages. */
@@ -996,7 +1003,7 @@ export function recountPackages(
   if (!held) return;
   const { stack, units, packages } = held;
   const { left, found, weighedBy } = recountOf(held, count);
-  leave(edit, packages, left, now, { opens: false });
+  leave(edit, held, left, now, { opens: false });
   const { value, held: holds } = stackOf(packages);
   const extra = found / (weighedBy ?? 1);
   const expiresOn = count.found?.expiresOn;

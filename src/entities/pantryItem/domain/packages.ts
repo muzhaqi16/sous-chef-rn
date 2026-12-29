@@ -23,6 +23,18 @@ export const byDrawOrder = (a: Drawn, b: Drawn): number =>
   byText(a.createdAt, b.createdAt) ||
   byText(a.id, b.id);
 
+/** Whether what is held of a purchase counted in packages is part of one. */
+export const isPartUsed = (held: number): boolean =>
+  !Number.isInteger(snapStock(held));
+
+/**
+ * Whether a use that leaves `held` of a purchase leaves a package open: a
+ * part-used one, or any at all in a unit that measures (grams), which never
+ * says where one package ends.
+ */
+export const isLeftOpen = (held: number, isCounted: boolean): boolean =>
+  held > 0 && (!isCounted || isPartUsed(held));
+
 type Listed = Drawn & Pick<PantryItemBatch, 'status' | 'batchNumber'>;
 
 const isActive = (batch: Pick<Listed, 'status'>) => batch.status === 'ACTIVE';
