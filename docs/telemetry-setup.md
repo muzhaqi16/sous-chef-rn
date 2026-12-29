@@ -487,6 +487,8 @@ table's first column here names a metric.
   use or a waste counts as it is sent, a stock check once its answer is
   recorded. Nothing is sent where the scale is not offered: a piece, a weight,
   a spoon.
+  `by` is a reserved word in LogQL, so a query reads it under another name:
+  `| json stated_by="by" | stated_by="level"`.
 - **stock_counted** `{where: item|stock_check, went: up|down|nowhere, extra: none|here|dated|bought}`:
   a count saved in Fix the count, or as "A different amount?" in a stock check.
   `went` is which way it moved the stock. `extra` is what was said of stock
