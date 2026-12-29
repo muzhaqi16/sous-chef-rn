@@ -29,7 +29,7 @@ const OATS = { source: { id: 'item-oats' }, name: 'Oats' };
  */
 const restockOver = (
   server: EdgeServer,
-  held: { type: UnitType } | null = { type: 'COUNT' },
+  held: { type: UnitType; name?: string } | null = { type: 'COUNT' },
 ) =>
   renderHookOnDevice(
     () => ({ stack: usePantryItem(ROW_ID), write: usePantryRestock('p-1') }),
@@ -41,6 +41,7 @@ const restockOver = (
             ? [
                 aPantryItem({
                   id: ROW_ID,
+                  name: held.name ?? 'Oats',
                   quantity: 3,
                   unit: { symbol: 'bag', type: held.type },
                   shelfLifeDays: 30,
@@ -112,8 +113,24 @@ describe('usePantryRestock', () => {
     });
     const lasts = formatMonthDayYear(fromDateKey(addDaysToKey(todayKey(), 30)));
     expect(saidRecorded()).toEqual([
-      `Item ${ROW_ID}: 5 bags | Bought 2 bags · Expires ${lasts} (estimate)`,
+      `Oats: 5 bags | Bought 2 bags · Expires ${lasts} (estimate)`,
     ]);
+  });
+
+  it('says the amount after a name too long to say whole', async () => {
+    const { result } = restockOver(queued(), {
+      type: 'COUNT',
+      name: 'Old Fashioned Whole Grain Rolled Oats, Family Size Resealable Bag',
+    });
+
+    await restock(result, {
+      amount: { measured: { quantity: 2 } },
+      present: 'none',
+    });
+
+    expect(saidRecorded().at(-1)).toMatch(
+      /^Old Fashioned Whole Grain Rolled Oats…: 5 bags \|/,
+    );
   });
 
   it("shows the server's count and default expiry once it answers", async () => {

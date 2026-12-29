@@ -50,6 +50,20 @@ interface Sent {
   readonly status: SettleStatus;
 }
 
+/** The longest name said whole: the amount after it always has room. */
+const NAME_LENGTH = 40;
+
+/** A long product name, cut after its last whole word that fits. */
+const saidName = (name: string): string => {
+  const letters = Array.from(name);
+  return letters.length > NAME_LENGTH
+    ? `${letters
+        .slice(0, NAME_LENGTH)
+        .join('')
+        .replace(/[\s,]+\S*$/, '')}…`
+    : name;
+};
+
 const stackNow = (id: string): PantryItem | null =>
   pantryItemsNow([id])[0] ?? null;
 
@@ -86,7 +100,8 @@ export function useStockMessage() {
     details: readonly (string | null)[],
     isKnown = true,
   ) => {
-    const { id, name } = stack;
+    const { id } = stack;
+    const name = saidName(stack.name);
     const amount = formatReading(leftReadingOf(stack, system));
     const now = amount
       ? t('stockChange.now', { name, amount: unbroken(amount) })
