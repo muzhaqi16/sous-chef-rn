@@ -4,7 +4,7 @@ import {
   type Measure,
   type ReadingSystem,
 } from '#domain/measure';
-import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
+import { isSameQuantity } from '#domain/quantityText';
 import {
   quantityIn,
   type MeasuringUnits,
@@ -165,20 +165,39 @@ export function insideOf(
   return shareOfMeasure(amountLeft, amount / heldQuantity);
 }
 
-type MovedStack = Pick<
+type PackagedStack = Pick<
   PantryItem,
-  | 'heldQuantity'
-  | 'unitId'
-  | 'unit'
-  | 'amountLeft'
-  | 'portionsPerTrackingUnit'
-  | 'portionUnitId'
+  'unitId' | 'unit' | 'portionsPerTrackingUnit' | 'portionUnitId'
 >;
 
 /**
- * What a stack gained or lost, as a person says it: whole packages, a part of
- * one in its pieces where it holds any (7 eggs of a carton), and what is
- * weighed in the unit they read it in. Null where it did not move.
+ * An amount in a stack's own unit as a person says it: whole packages, and a
+ * part of one in its pieces where it holds any (7 eggs of a carton).
+ */
+export function asPackagesOrPieces(
+  amount: number,
+  { unitId, unit, portionsPerTrackingUnit, portionUnitId }: PackagedStack,
+): Amount {
+  const isWhole = isSameQuantity(amount, Math.round(amount));
+  const isPieces =
+    unit?.type === 'COUNT' &&
+    !isWhole &&
+    portionsPerTrackingUnit &&
+    portionUnitId;
+  return isPieces
+    ? {
+        quantity: snapStock(amount * portionsPerTrackingUnit),
+        unitId: portionUnitId,
+      }
+    : { quantity: amount, unitId };
+}
+
+type MovedStack = PackagedStack &
+  Pick<PantryItem, 'heldQuantity' | 'amountLeft'>;
+
+/**
+ * What a stack gained or lost, as a person says it: by its packages, and what
+ * is weighed in the unit they read it in. Null where it did not move.
  */
 export function amountMoved(
   before: MovedStack,
@@ -186,15 +205,8 @@ export function amountMoved(
   system: ReadingSystem,
 ): Amount | null {
   const held = Math.abs(after.heldQuantity - before.heldQuantity);
-  const own = held > 0 ? { quantity: held, unitId: before.unitId } : null;
-  if (before.unit?.type === 'COUNT') {
-    const isWhole =
-      Math.abs(held - Math.round(held)) <= SAME_QUANTITY_TOLERANCE;
-    const { portionsPerTrackingUnit: pieces, portionUnitId } = before;
-    return own && !isWhole && pieces && portionUnitId
-      ? { quantity: snapStock(held * pieces), unitId: portionUnitId }
-      : own;
-  }
+  const own = held > 0 ? asPackagesOrPieces(held, before) : null;
+  if (before.unit?.type === 'COUNT') return own;
   const was = readingOf(before.amountLeft, system);
   const is = readingOf(after.amountLeft, system);
   if (was.unitId !== is.unitId) return own;

@@ -9,6 +9,7 @@ import {
   formatQuantityWithUnit,
 } from '#utils/formatQuantity';
 import { formatMonthDayYear } from '#utils/formatters/date';
+import { isSameQuantity } from '#domain/quantityText';
 import { purchaseDay } from '#domain/dateKey';
 import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
@@ -119,7 +120,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   return (
     <>
       {/* Packages Row: a partly used package still counts as one */}
-      {item.quantity !== item.heldQuantity && (
+      {!isSameQuantity(item.quantity, item.heldQuantity) && (
         <InfoRow
           label={t('pantryItemDetail.packages')}
           value={formatQuantityForDisplay(item.quantity)}

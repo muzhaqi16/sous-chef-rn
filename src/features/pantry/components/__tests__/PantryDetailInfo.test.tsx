@@ -255,8 +255,12 @@ describe('PantryDetailInfo', () => {
   it('shows the packages when one is partly used', () => {
     // 1 1/4 jars held in 2 jars: one full, one a quarter left.
     showDetail({ quantity: 2, heldQuantity: 1.25 });
-
     expect(shown('Packages')).toBe(true);
+    screen.unmount();
+
+    // One amount, rounded twice: nothing more to say than the amount above.
+    showDetail({ quantity: 1.666666667, heldQuantity: 1.6666666666666667 });
+    expect(shown('Packages')).toBe(false);
   });
 
   it('states a package size, never what is left by weight, portions or packages', () => {

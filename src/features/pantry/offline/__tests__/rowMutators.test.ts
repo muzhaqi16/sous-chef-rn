@@ -996,6 +996,62 @@ describe('what packages hold, as a write moves the stack', () => {
     });
   });
 
+  it.each<
+    [
+      string,
+      Record<string, unknown> & { count: number },
+      { amount: number; unitId: string },
+      Record<string, unknown>,
+    ]
+  >([
+    [
+      'cans, of cases alike',
+      { count: 2.5, ...CASE, remainingPortions: weight(25, 'can') },
+      { amount: 4, unitId: 'can' },
+      {
+        heldQuantity: amount(2.1),
+        stockBreakdown: { fullPackages: 2 },
+        amountLeft: { value: 21, unitId: 'can' },
+      },
+    ],
+    [
+      'weight, of bags alike',
+      { count: 2, ...BAG, remaining: weight(10, 'lb') },
+      { amount: 2, unitId: 'lb' },
+      {
+        quantity: { value: 2 },
+        heldQuantity: amount(1.6),
+        stockBreakdown: { fullPackages: 1 },
+        amountLeft: { value: 8, unitId: 'lb' },
+      },
+    ],
+    [
+      'weight, of jars that differ, whose count only the server knows',
+      { count: 2, ...JAR, remaining: weight(40, 'oz') },
+      { amount: 16, unitId: 'oz' },
+      {
+        heldQuantity: amount(2),
+        remaining: { value: 24, unitId: 'oz' },
+        amountLeft: { value: 24, unitId: 'oz' },
+      },
+    ],
+  ])(
+    'takes a use from what several purchases hold: in %s',
+    (_case, { count, ...held }, stated, holds) => {
+      packed(count, { ...held, activeBatchCount: 2 });
+
+      rows.begin(
+        writeOf(
+          CreatePantryItemUsageDocument,
+          { input: { pantryItemId: 's-pk' } },
+          { stated, delta: null, now: NOW },
+        ),
+      );
+
+      expect(stack('s-pk')).toMatchObject(holds);
+    },
+  );
+
   it('leaves the contents unknown for a size in a unit the stack does not hold', () => {
     packed(1, { ...JAR, remaining: weight(16, 'oz') });
 

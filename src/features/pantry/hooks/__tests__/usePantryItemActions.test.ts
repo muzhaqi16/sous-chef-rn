@@ -574,7 +574,7 @@ describe('using what a package holds', () => {
     });
   });
 
-  it('USE-04 moves only the total across two packs until the server says which it drew', async () => {
+  it('USE-04 moves every figure across two packs alike before the answer, which agrees', async () => {
     const server = new EdgeServer()
       .answers(CreatePantryItemUsageDocument, {
         createPantryItemUsage: {
@@ -605,13 +605,13 @@ describe('using what a package holds', () => {
       });
     });
 
-    // 32 - 12 = 20 oz is certain; which pack it came from is not, yet.
+    // 32 - 12 = 20 oz, whichever pack it came from: 1.25 packs, one unopened.
     expect(result.current.stack).toMatchObject({
       remainingNetWeight: 20,
       amountLeft: { value: 20, unitId: 'unit-oz' },
-      heldQuantity: 2,
+      heldQuantity: 1.25,
       quantity: 2,
-      fullPackages: 2,
+      fullPackages: 1,
     });
 
     await server.release(CreatePantryItemUsageDocument);

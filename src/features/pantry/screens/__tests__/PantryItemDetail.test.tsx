@@ -1025,6 +1025,46 @@ describe('its history', () => {
     expect(shown('See all')).toBe(true);
   });
 
+  it('says part of a package in the pieces it holds, and whole ones as packages', async () => {
+    const cartons = (value: number): HistoryRow['quantityUsed'] => ({
+      __typename: 'Quantity',
+      value,
+      unitId: unitIdOf('carton'),
+    });
+    const server = holdingIt().answers(GetPantryItemDocument, {
+      pantryItem: {
+        id: 'pi1',
+        version: 1,
+        usageRecordsConnection: {
+          totalCount: 2,
+          edges: [
+            line('counted', {
+              quantityUsed: cartons(0.916666667),
+              purpose: UsagePurpose.Restock,
+              adjustmentKind: AdjustmentKind.User,
+            }),
+            line('bought', {
+              quantityUsed: cartons(1),
+              purpose: UsagePurpose.Restock,
+            }),
+          ],
+        },
+      },
+    });
+    await openDetail({
+      server,
+      stack: {
+        name: 'Eggs',
+        unit: { symbol: 'carton' },
+        portionUnit: 'pc',
+        portionsPerTrackingUnit: 12,
+      },
+    });
+
+    expect(shown('+11 pc')).toBe(true);
+    expect(shown('+1 carton')).toBe(true);
+  });
+
   it('adds a change as its newest line once the server has taken it', async () => {
     const server = await openDetail({
       server: holdingIt()

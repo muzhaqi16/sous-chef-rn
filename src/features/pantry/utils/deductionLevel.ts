@@ -4,8 +4,7 @@ import {
   type OpenPackage,
   type TakenIn,
 } from '#entities/pantryItem/domain/openPackage';
-import { snapStock } from '#entities/pantryItem/domain/stockDisplay';
-import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
+import { isSameQuantity } from '#domain/quantityText';
 import type { PantryActionSharedState } from '#features/pantry/types';
 import { allHeld } from './judgeDeduction';
 import { packageLevelWords } from './packageLevelWords';
@@ -65,10 +64,7 @@ export function deductionLevelOf(
     max,
     others: open.others,
     words: packageLevelWords(open, level, shared.netWeightUnit ?? null),
-    amount:
-      snapStock(Math.abs(exact - entered)) <= SAME_QUANTITY_TOLERANCE
-        ? exact
-        : entered,
+    amount: isSameQuantity(exact, entered) ? exact : entered,
     amountAt,
   };
 }

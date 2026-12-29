@@ -5,6 +5,7 @@ import {
   unitRef,
   unitsReadIn,
 } from '#entities/unit/unitData';
+import { isSameQuantity } from '#domain/quantityText';
 import { quantityIn } from '#entities/unit/domain/conversion';
 import type { RowRead } from '#replica/rowWrites';
 import { statedFraction } from '#utils/formatQuantity';
@@ -288,16 +289,28 @@ export function drawInsideFields(
       }
     : { remaining: remainingAt(row, left) };
   const moved = { ...inside, updatedAt: now, lastUsedAt: now };
-  // One batch (or stock held on the row) moves every figure exactly; with more,
-  // only the total is known until the server says which package it drew.
-  if (row.activeBatchCount <= 1 && held > 0) {
-    const after = heldAfterDraw(row.heldQuantity.value, held, left);
+  // Packages that hold the same move every figure exactly, whichever is drawn;
+  // of ones that differ, only the total is known until the server says which.
+  const { quantity, heldQuantity, stockBreakdown } = row;
+  const each = portionUnit
+    ? row.portionsPerTrackingUnit
+    : row.packageSize?.value;
+  const holdTheSame =
+    row.activeBatchCount <= 1 ||
+    (!!each && isSameQuantity(heldQuantity.value * each, held));
+  if (holdTheSame && held > 0) {
+    const after = heldAfterDraw(heldQuantity.value, held, left);
+    // Portions keep exact fractions of a pack. A part-used weighed package
+    // counts whole, and none is used up while the unopened ones stand.
+    const started =
+      after > stockBreakdown.fullPackages
+        ? quantity.value
+        : packagesStarted(after);
     return {
       ...moved,
-      // Portions keep exact fractions of a pack; a weighed package counts whole.
       quantity: {
         __typename: 'Quantity',
-        value: portionUnit ? after : packagesStarted(after),
+        value: portionUnit ? after : started,
       },
       ...heldStockFields({ ...row, ...inside }, after, units),
     };

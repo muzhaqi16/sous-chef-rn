@@ -27,6 +27,12 @@ const COOKING_DENOMINATORS = new Set([2, 3, 4, 6, 8]);
 // float32 round trip (the API echoes 1/3 as 0.33333334) still reads 1/3.
 export const SAME_QUANTITY_TOLERANCE = 0.5 * 10 ** -QUANTITY_DECIMALS;
 
+const FLOAT_NOISE = 1e-9;
+
+/** Whether two figures are one quantity: 0.3125 is the 0.313 a field shows. */
+export const isSameQuantity = (one: number, other: number): boolean =>
+  Math.abs(one - other) < SAME_QUANTITY_TOLERANCE + FLOAT_NOISE;
+
 // Seeds the fraction as an integer PAIR: fraction.js's float constructor
 // searches for an exact rational, and that search costs 273 ms for 0.33333334
 // on device. Six digits is three orders past what a quantity displays.

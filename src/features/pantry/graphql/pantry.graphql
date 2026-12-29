@@ -904,9 +904,6 @@ query GetPantryItemUsageHistory(
           quantityUsed {
             value
             unitId
-            unit {
-              id
-            }
           }
           usedAt
           purpose
