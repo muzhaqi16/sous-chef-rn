@@ -15,6 +15,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { saidRecorded } from '#/test-utils/stockMessages';
 import type { UnitType } from '#domain/measure';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
@@ -339,6 +340,9 @@ describe('a pantry add', () => {
     expect(onScanAnother).toHaveBeenCalledTimes(1);
     expect(useStore.getState().pendingPantryScrollToTop).toBe(true);
     expect(server.requestsFor(CreatePantryItemDocument)).toHaveLength(1);
+    expect(saidRecorded()).toEqual([
+      "Organic Milk: 1 pc | Added to your pantry · We'll estimate its date",
+    ]);
   });
 
   // The pantry holds it the moment it is added, before the server answers: a

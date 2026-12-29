@@ -9,12 +9,12 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import { holds, saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
 import { isRecord } from '#utils/isRecord';
 import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
 import { alertService } from '#services/alertService';
-import { toastService } from '#services/toastService';
 import {
   ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
@@ -487,16 +487,16 @@ describe('discarding what expired', () => {
     {
       held: 'in batches',
       activeBatchCount: 2,
-      toast: () => t('success.expiredBatchesDiscarded'),
+      says: 'Milk: 1 pc | Threw out what had expired',
     },
     {
       held: 'whole',
       activeBatchCount: 0,
-      toast: () => t('success.expiredItemDiscarded'),
+      says: 'Milk: none left | Threw out what had expired',
     },
   ])(
     'discards a stack held $held once confirmed, and says so',
-    async ({ activeBatchCount, toast }) => {
+    async ({ activeBatchCount, says }) => {
       const { result, server } = renderActions(
         { item: { ...milk, activeBatchCount } },
         {
@@ -505,7 +505,12 @@ describe('discarding what expired', () => {
             {
               convertExpiredPantryItemToWaste: {
                 __typename: 'ConvertExpiredPantryItemToWastePayload',
-                pantryItem: { id: 'item-1' },
+                pantryItem: {
+                  id: 'item-1',
+                  itemName: 'Milk',
+                  quantity: { value: 1 },
+                  ...holds(1, 'unit-pc'),
+                },
               },
             },
           ),
@@ -523,11 +528,11 @@ describe('discarding what expired', () => {
           input: expect.objectContaining({ id: 'item-1' }),
         }),
       ]);
-      expect(toastService.success).toHaveBeenCalledWith(toast());
+      expect(saidRecorded()).toEqual([says]);
     },
   );
 
-  it('says nothing was discarded when the server refuses', async () => {
+  it('says the discard was not saved when the server refuses', async () => {
     const { result, server } = renderActions(
       {},
       {
@@ -548,7 +553,10 @@ describe('discarding what expired', () => {
     confirm();
     await server.answered(ConvertExpiredPantryItemToWasteDocument);
 
-    expect(toastService.success).not.toHaveBeenCalled();
+    expect(lastAlert()).toMatchObject({
+      title: t('labels.error'),
+      body: translateIn('common')('errors.codes.forbidden'),
+    });
   });
 });
 

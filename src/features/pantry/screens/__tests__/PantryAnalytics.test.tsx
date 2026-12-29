@@ -328,9 +328,7 @@ describe('the screen', () => {
 
       expect(toastService.error).toHaveBeenCalledTimes(1);
       expect(screen.getByText('42')).toBeVisible();
-      expect(
-        screen.getByText(t('pantryAnalytics.purposeCooking')),
-      ).toBeVisible();
+      expect(screen.getByText(t('usagePurpose.COOKING'))).toBeVisible();
       // The trend, the sources and the top items had nothing to draw before it.
       expect(screen.getAllByText(t('labels.noDataAvailable'))).toHaveLength(3);
     },

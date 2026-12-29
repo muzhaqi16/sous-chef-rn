@@ -110,7 +110,6 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
       return;
     }
     suggestionsResult.settle(item.id);
-    toastService.success(t('addToPantry.restocked', { name: item.name }));
     onItemAdded?.();
   };
 
@@ -132,16 +131,12 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
       return;
     }
 
-    toastService.success(
-      t(pantrySheetConfig.quickAdd.toastMessageKey, { name: item.name }),
-    );
-
     // A stack the local check could not see (a windowed list, a collaborator's
     // add) is joined by the server: the add is forced.
     const outcome = await addItem(item.id, item.name, item.defaultUnit?.id);
     pendingItemIds.current.delete(item.id);
     if (outcome.status === 'rejected') {
-      // The success toast has already fired; correct it.
+      // The add was already said; correct it.
       suggestionsResult.putBack(item.id);
       toastService.error(t('errors.addItemFailedRetry'));
       return;
@@ -179,10 +174,6 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
       return;
     }
 
-    toastService.success(
-      t(pantrySheetConfig.quickAdd.toastMessageKey, { name: pantryItem.name }),
-    );
-
     const outcome = await addItem(
       pantryItem.itemId,
       pantryItem.name,
@@ -190,7 +181,7 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
     );
     pendingItemIds.current.delete(pantryItem.itemId);
     if (outcome.status === 'rejected') {
-      // Put the tile back and correct the toast that already fired.
+      // Put the tile back and correct what was already said.
       suggestionsResult.putBack(pantryItem.itemId);
       toastService.error(t('errors.addItemFailed'));
       return;
@@ -207,7 +198,6 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
   // whole sheet.
   const handleAddSuccess = () => {
     suggestionsResult.refetch();
-    toastService.success(t('addToPantry.itemAdded'));
     onItemAdded?.();
     onClose();
   };

@@ -15,9 +15,11 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { Telemetry } from '#services/telemetry';
 import { commonStyles } from '#styles/commonStyles';
 import { reportValidationErrors } from '#utils/validation/common';
+import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { useRecordCount } from '#features/pantry/hooks/useRecordCount';
 import { useStackCount } from '#features/pantry/hooks/useStackCount';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { useCountBeingFixed, useSetCountBeingFixed } from '#store/useAppStore';
 import { StockCountFields } from '../StockCountFields';
 import {
   countEvent,
@@ -29,46 +31,51 @@ import {
   type StockCountValues,
 } from '../stockCountFormConfig';
 
-interface FixCountSheetProps {
-  visible: boolean;
-  pantryItemId: string;
-  onClose: () => void;
-}
-
-/** Fix the count: what the stack holds now, from what it is recorded to. */
-export const FixCountSheet: React.FC<FixCountSheetProps> = ({
-  visible,
-  pantryItemId,
-  onClose,
-}) => {
-  const opening = useOpening(visible);
+/**
+ * Fix the count: what a stack holds now, from what it is recorded to. The app
+ * mounts one, and `openFixCount` opens it over whatever is on screen.
+ */
+export const FixCountSheet: React.FC = () => {
+  const pantryItemId = useCountBeingFixed();
+  const setCountBeingFixed = useSetCountBeingFixed();
+  const isOpen = pantryItemId !== null;
+  // Kept through the close, so the form stays as the sheet slides shut.
+  const opening = useOpening(isOpen, pantryItemId);
+  const close = () => setCountBeingFixed(null);
   return (
     <Sheet
       mode="form"
-      visible={visible}
-      onDismiss={onClose}
+      visible={isOpen}
+      onDismiss={close}
       headerFromContent
+      modalOptions={{ stackBehavior: 'push' }}
       contentContainerStyle={commonStyles.bottomSheetContent}
     >
-      {opening ? (
+      {opening?.payload ? (
         <FixCountForm
           key={opening.id}
-          pantryItemId={pantryItemId}
-          onClose={onClose}
+          pantryItemId={opening.payload}
+          onClose={close}
         />
       ) : null}
     </Sheet>
   );
 };
 
+interface FixCountFormProps {
+  pantryItemId: string;
+  onClose: () => void;
+}
+
 /** One opening's count. */
-const FixCountForm: React.FC<Omit<FixCountSheetProps, 'visible'>> = ({
+const FixCountForm: React.FC<FixCountFormProps> = ({
   pantryItemId,
   onClose,
 }) => {
   const { t } = useTranslation('pantry');
   const stack = useStackCount(pantryItemId);
   const recordCount = useRecordCount();
+  const { canEditItems } = usePantryPermissions();
   const {
     control,
     getValues,
@@ -117,6 +124,7 @@ const FixCountForm: React.FC<Omit<FixCountSheetProps, 'visible'>> = ({
             onPress: () => {
               void save();
             },
+            disabled: !canEditItems,
             testID: pantryTestIDs.countSave,
           }}
         />
@@ -124,6 +132,11 @@ const FixCountForm: React.FC<Omit<FixCountSheetProps, 'visible'>> = ({
       {stack ? (
         <>
           <Text role="heading">{stack.name}</Text>
+          {canEditItems ? null : (
+            <Text role="caption" tone="secondary">
+              {t('pantrySettings.readOnlyNote')}
+            </Text>
+          )}
           <StockCountFields
             opening={stack.opening}
             values={count}

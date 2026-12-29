@@ -9,14 +9,16 @@ import {
   storeNamed,
 } from '#features/pantry/offline/stackInputs';
 import type { AddStockInputs } from '#features/pantry/offline/localWrites';
+import { useStockMessage } from '#features/catalog/hooks/useStockMessage';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import type { NewStackItem } from '#entities/pantryItem/domain/newPantryItem';
-import type {
-  MeasurementProfile,
-  PackageSize,
-  StockAmount,
+import {
+  measuredAmountOf,
+  type MeasurementProfile,
+  type PackageSize,
+  type StockAmount,
 } from '#domain/stockAmount';
 import {
   addedStock,
@@ -75,6 +77,8 @@ type PantryRestockOptions = Stated & {
   present: 'alert' | 'none';
   fallback?: string;
   on?: SettleOptions['on'];
+  /** Leaves saying what was bought to the caller, which records several at once. */
+  quiet?: boolean;
 };
 
 /**
@@ -88,6 +92,7 @@ export function usePantryRestock(pantryId: string | undefined) {
   const { t } = useTranslation('pantry');
   const inTrackingUnit = useInTrackingUnit();
   const intake = usePantryIntake(pantryId);
+  const { tellChange } = useStockMessage();
 
   const restockPantryItem = useLocalWrite(restockPantryItemWrite, {
     fallback: t('errors.restockFailedRetry'),
@@ -101,6 +106,7 @@ export function usePantryRestock(pantryId: string | undefined) {
       present,
       fallback,
       on,
+      quiet = false,
       ...details
     }: PantryRestockOptions,
   ): Promise<PantryRestockOutcome> => {
@@ -132,6 +138,7 @@ export function usePantryRestock(pantryId: string | undefined) {
         {
           present,
           fallback: refusal,
+          quiet,
           ...(itemId ? { local: { itemId, unitId: bought.unitId } } : {}),
         },
       );
@@ -185,22 +192,34 @@ export function usePantryRestock(pantryId: string | undefined) {
       },
     };
 
-    const settled = await restockPantryItem.send(
-      restockVariables({
-        id: pantryItemId,
-        stockAmount: quantity,
-        ...rest,
-        ...restockPriceOf(pantryItemId, { costPerUnit, totalCost }, quantity),
-        ...(packagePortions !== undefined && {
-          portionsPerPackage: packagePortions,
+    const send = () =>
+      restockPantryItem.send(
+        restockVariables({
+          id: pantryItemId,
+          stockAmount: quantity,
+          ...rest,
+          ...restockPriceOf(pantryItemId, { costPerUnit, totalCost }, quantity),
+          ...(packagePortions !== undefined && {
+            portionsPerPackage: packagePortions,
+          }),
+          ...(measurementProfile && {
+            measurementProfile: restockProfileInputOf(measurementProfile),
+          }),
         }),
-        ...(measurementProfile && {
-          measurementProfile: restockProfileInputOf(measurementProfile),
-        }),
-      }),
-      inputs,
-      { settle: { fallback: refusal, on, present } },
-    );
+        inputs,
+        { settle: { fallback: refusal, on, present } },
+      );
+    const settled = await (quiet
+      ? send()
+      : tellChange(
+          pantryItemId,
+          {
+            did: 'bought',
+            stated: measuredAmountOf(amount),
+            expiresOn: batch.expiresOn ?? null,
+          },
+          send,
+        ));
     if (settled.status === 'failed') {
       // `stockAmount.packages.size` is the input's one field named `size`.
       const { failure } = settled;

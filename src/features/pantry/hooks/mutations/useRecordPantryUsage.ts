@@ -5,6 +5,10 @@ import { alertService } from '#services/alertService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { rereadRankedUnits } from '#features/pantry/offline/rankedUnits';
+import {
+  useStockMessage,
+  type StockChange,
+} from '#features/catalog/hooks/useStockMessage';
 import { useInTrackingUnit } from '#entities/pantryItem/pantryItemData';
 import { usageAmountInputOf } from '#features/pantry/offline/stackInputs';
 import type {
@@ -27,6 +31,12 @@ const REMEMBERS_ITS_UNIT: ReadonlySet<UsagePurpose> = new Set<UsagePurpose>([
   'MEAL_PREP',
   'GENERAL',
 ]);
+
+/** What a use is said to have done, where that is more exact than used. */
+const DID_BY_PURPOSE: Partial<Record<UsagePurpose, StockChange['did']>> = {
+  COOKING: 'cooked',
+  WASTE: 'threwOut',
+};
 
 export interface PantryUsage {
   pantryItemId: string;
@@ -67,6 +77,8 @@ export function useRecordPantryUsage() {
       },
     },
   });
+
+  const { tellChange } = useStockMessage();
 
   const recordUsage = async ({
     pantryItemId,
@@ -116,16 +128,22 @@ export function useRecordPantryUsage() {
       ...(batchId ? { targetBatchId: batchId } : {}),
       today: todayKey(),
     };
+    const told: StockChange = {
+      did: DID_BY_PURPOSE[usage.purpose] ?? 'used',
+      stated: usageUnitId ? { quantity, unitId: usageUnitId } : null,
+    };
     try {
-      const settled = await createUsage.send({ input }, inputs, {
-        settle: {
-          fallback,
-          on: {
-            [TopLevelErrorCode.UnitInvalid]: () =>
-              rereadRankedUnits(pantryItemId),
+      const settled = await tellChange(pantryItemId, told, () =>
+        createUsage.send({ input }, inputs, {
+          settle: {
+            fallback,
+            on: {
+              [TopLevelErrorCode.UnitInvalid]: () =>
+                rereadRankedUnits(pantryItemId),
+            },
           },
-        },
-      });
+        }),
+      );
       return settled.status;
     } catch (error) {
       errorService.reportError(error, { operation: 'Record pantry usage' });

@@ -1,4 +1,5 @@
 import type { CountRecorded } from '#entities/pantryItem/domain/countEntry';
+import { useStockMessage } from '#features/catalog/hooks/useStockMessage';
 import { useCountPantryItem } from '#features/pantry/offline/pantryData';
 import { usePantryRestock } from '#features/pantry/hooks/usePantryRestock';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
@@ -9,12 +10,31 @@ export type BoughtExtra = NonNullable<CountRecorded['bought']> & {
   readonly paid?: number;
 };
 
+/** A count, which says what it changed unless `quiet`. */
+function useTellingCount({ quiet }: { quiet: boolean }) {
+  const { countStock } = useCountPantryItem();
+  const { tellChange } = useStockMessage();
+  return (
+    pantryItemId: string,
+    count: Parameters<typeof countStock>[1],
+  ): Promise<unknown> => {
+    const send = () => countStock(pantryItemId, count);
+    return quiet
+      ? send()
+      : tellChange(
+          pantryItemId,
+          { did: 'counted', expiresOn: count.expiresOn },
+          send,
+        );
+  };
+}
+
 /**
  * Restocks what a count found and someone just bought, as Bought more would:
  * the price may be unknown, and it is dated the day it is recorded.
  */
-export function useRestockExtra() {
-  const { countStock } = useCountPantryItem();
+export function useRestockExtra({ quiet = false }: { quiet?: boolean } = {}) {
+  const countStock = useTellingCount({ quiet });
   const { restock } = usePantryRestock(undefined);
   const currency = usePreferredCurrency();
 
@@ -29,6 +49,7 @@ export function useRestockExtra() {
           ? undefined
           : { amount: paid, currencyCode: currency },
       present: 'alert',
+      quiet,
     });
     if (after && status === 'restocked') {
       await countStock(pantryItemId, { count: after, expiresOn: null });
@@ -38,7 +59,7 @@ export function useRestockExtra() {
 
 /** Records a count: what was there first, then what was bought beyond it. */
 export function useRecordCount() {
-  const { countStock } = useCountPantryItem();
+  const countStock = useTellingCount({ quiet: false });
   const restockExtra = useRestockExtra();
 
   return async (

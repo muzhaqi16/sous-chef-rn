@@ -37,6 +37,7 @@ import {
   RestockPantryItemDocument,
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { alertService } from '#services/alertService';
@@ -242,6 +243,7 @@ it("keeps a refused row's answer open and says why, the round saved", async () =
   expect(onDismiss).not.toHaveBeenCalled();
   // Put away for the day: the refused row is answered again in this opening.
   expect(onSaved).toHaveBeenCalledTimes(1);
+  expect(saidRecorded()).toEqual(['1 was right']);
 });
 
 it("asks before closing over a refused row's kept answer", async () => {
@@ -463,15 +465,18 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
 
 // Found stock joins the rest unless it was bought, which is a restock of its
 // own beside the answer, the recorded stock confirmed.
-it('records more than the pantry says as found, or as just bought', async () => {
-  const server = naming(doubted(eggs), doubted(milk)).answers(
+it('records more than the pantry says as found, or as just bought, and says what it found', async () => {
+  const checked = [eggs, milk, honey, yogurt];
+  const server = naming(...checked.map(stack => doubted(stack))).answers(
     RecordPantryStockCheckDocument,
     refusing(),
   );
-  await openCheck(server, [eggs, milk]);
+  await openCheck(server, checked);
 
   countAs('eggs', '5');
   countAs('milk', '3');
+  pick('honey', 'STILL_HAVE');
+  pick('yogurt', 'USED_UP');
   fireEvent.press(rowOf('milk').getByTestId(pantryTestIDs.countJustBought));
   save();
   await server.answered(RecordPantryStockCheckDocument);
@@ -492,6 +497,8 @@ it('records more than the pantry says as found, or as just bought', async () => 
             found: { isCombined: true },
           },
           { pantryItemId: 'milk', answer: 'STILL_HAVE', version: 7 },
+          { pantryItemId: 'honey', answer: 'STILL_HAVE', version: 3 },
+          { pantryItemId: 'yogurt', answer: 'USED_UP', version: 2 },
         ],
       }),
     }),
@@ -505,6 +512,7 @@ it('records more than the pantry says as found, or as just bought', async () => 
     { where: 'stock_check', went: 'up', extra: 'here' },
     { where: 'stock_check', went: 'up', extra: 'bought' },
   ]);
+  expect(saidRecorded()).toEqual(['1 was right, 2 changed, 1 is gone']);
 });
 
 it("asks a refused level again from where the stack stands by then, so saving it unmoved keeps another member's use", async () => {

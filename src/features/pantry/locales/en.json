@@ -35,7 +35,7 @@
     "noShoppingListSelectedTitle": "No shopping list selected",
     "noShoppingListSelectedMessage": "Please select a shopping list first.",
     "goToShoppingLists": "Go to shopping lists",
-    "usageHistory": "Usage history",
+    "usageHistory": "History",
     "fields": {
       "shelfLife": "Shelf life",
       "acquired": "Acquired",
@@ -46,21 +46,24 @@
       "lastUsed": "Last used",
       "added": "Added"
     },
+    "whatYouHave": "What you have",
+    "openedToday": "Opened today",
     "batch": {
-      "number": "Batch #{{number}}",
-      "opened": "Opened",
-      "wasted": "Wasted",
-      "depleted": "Depleted",
-      "depletedOn": "Depleted {{date}}",
-      "wastedOn": "Wasted {{date}}",
-      "costPerUnit": "{{cost}}/unit",
-      "sectionHeader_one": "Batch ({{count}} active)",
-      "sectionHeader_other": "Batches ({{count}} active)",
-      "historyTitle": "Batch history",
-      "historySummary_one": "{{active}} active of {{total}}",
-      "historySummary_other": "{{active}} active of {{total}}",
-      "emptyTitle": "No batches yet",
-      "packageSize": "Package: {{size}}"
+      "partUsed": "Part used",
+      "openedOn": "Opened {{date}}",
+      "boughtOn": "Bought {{date}}",
+      "addedOn": "Added {{date}}",
+      "wasted": "Threw out",
+      "wastedOn": "Threw out {{date}}",
+      "depleted": "Used up",
+      "depletedOn": "Used up {{date}}",
+      "packageSize": "Package: {{size}}",
+      "useThis": "Use from this one",
+      "throwOutThis": "Throw this one out",
+      "historyTitle": "What came in",
+      "historySummary_one": "{{active}} of {{total}} left",
+      "historySummary_other": "{{active}} of {{total}} left",
+      "emptyTitle": "Nothing here yet"
     },
     "discardBatchesTitle": "Discard expired batches",
     "discardBatchesBody": "This will mark all expired batches as wasted.",
@@ -71,11 +74,9 @@
     "discardPassedItemTitle": "Discard item past its date",
     "discardPassedItemBody": "This will mark the remaining {{quantity}} {{unit}} as wasted.",
     "usage": {
-      "entries": "Entries",
-      "mostRecent": "Most recent",
       "totalEntries_one": "{{count}} entry",
       "totalEntries_other": "{{count}} entries",
-      "emptyTitle": "No usage yet"
+      "emptyTitle": "Nothing recorded yet"
     },
     "shelfLifeBoth": "{{days}}d ({{openedDays}}d once opened)",
     "shelfLifeOpened": "{{days}}d once opened",
@@ -142,18 +143,9 @@
     "consumptionByUnit": "Consumption by unit",
     "topRestockedItems": "Top restocked items",
     "transactionCount": "({{count}} transactions)",
-    "purposeAdjustment": "Adjustment",
-    "purposeCooking": "Cooking",
-    "purposeRestock": "Restock",
-    "purposeWaste": "Waste",
     "sourceManual": "Manual",
     "sourceRecipeAuto": "Recipe (auto)",
     "sourceRecipeManual": "Recipe (manual)",
-    "reasonBurnt": "Burnt",
-    "reasonExpired": "Expired",
-    "reasonSpilled": "Spilled",
-    "reasonSpoiled": "Spoiled",
-    "reasonTaste": "Taste",
     "offlineTitle": "No data offline",
     "needsAccountTitle": "Pantry charts need an account",
     "offlineDescription": "These charts haven't been loaded for this period yet. Reconnect to see them."
@@ -208,7 +200,7 @@
   "adjustQuantity": {
     "countedAs": "Counted as {{amount}}",
     "systemReason": {
-      "stackMerged": "Adjustment after merging items",
+      "stackMerged": "Combined with another entry of the same item",
       "stackPurged": "Administrative removal"
     }
   },
@@ -256,13 +248,12 @@
   "correctWeight": {
     "invalidWeight": "Please enter a valid size",
     "reasonRequired": "Please provide a reason for the correction",
-    "title": "Correct package size",
+    "title": "Correct the size",
     "correct": "Correct",
     "netWeightPrefix": "Package size: ",
     "reasonPlaceholder": "Why is the size being corrected?"
   },
   "addToPantry": {
-    "restocked": "Restocked {{name}}",
     "amountLeft_one": "{{amount}} left",
     "amountLeft_other": "{{amount}} left",
     "lowStockSettings": "Low stock settings",
@@ -272,7 +263,6 @@
     "itemNamePlaceholder": "e.g., Milk, Eggs, Bread...",
     "brandPlaceholder": "e.g., Whole Foods, Organic Valley",
     "restockFailed": "Failed to restock item.",
-    "itemAdded": "Item added to pantry",
     "pageMain": "Main",
     "pageStock": "Stock",
     "addItemDetails": "Add item details",
@@ -332,6 +322,12 @@
     "stockCheckStale": "This changed since you looked. Check it again.",
     "stockCheckFailed": "Couldn't save the check. Try again.",
     "stockCheckNoneAnswered": "Pick an answer for at least one item.",
+    "stockCheckRight_one": "{{count}} was right",
+    "stockCheckRight_other": "{{count}} were right",
+    "stockCheckChanged_one": "{{count}} changed",
+    "stockCheckChanged_other": "{{count}} changed",
+    "stockCheckAreGone_one": "{{count}} is gone",
+    "stockCheckAreGone_other": "{{count}} are gone",
     "stockCheckAllGoneTitle": "These items are no longer in your pantry",
     "stockCheckAllGoneBody": "They were used up or removed, perhaps from another device.",
     "stockDoubtNotConfirmed": "Not checked in a while",
@@ -379,10 +375,6 @@
   "conversionPreview": {
     "approximate": "(approx.)"
   },
-  "batchSection": {
-    "viewAll_one": "View all {{count}} batch",
-    "viewAll_other": "View all {{count}} batches"
-  },
   "pantryItemCard": {
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
@@ -402,7 +394,7 @@
     "ifSet": "If set to {{amount}}:",
     "ifConverted": "If converted:",
     "noRoute": "{{from}} can't be converted to {{to}} for this item, so enter how much you have in {{to}}.",
-    "batches": "Each batch",
+    "batches": "Each part",
     "dropsNetWeight": "The package size will be removed.",
     "dropsPortions": "The portions per package will be removed.",
     "dropsThresholds": "The low-stock alert levels will be cleared.",

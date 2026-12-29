@@ -3,11 +3,13 @@ import type {
   NewPantryItemPreview,
 } from '#entities/pantryItem/domain/newPantryItem';
 import { readHeldStackUnit } from '#entities/pantryItem/pantryItemData';
+import { useStockMessage } from '#features/catalog/hooks/useStockMessage';
 import { useSendPantryIntake } from '#features/pantry/offline/pantryIntake';
 import { useTranslation } from '#i18n';
+import { generateEntityId } from '#utils/generateEntityId';
 
 /**
- * What became of an add. The caller owns the toast and the animation. An add
+ * What became of an add. The caller owns the animation. An add
  * of a held product joins its stack or opens one of its own (USM-2), so it is
  * never refused as a duplicate.
  */
@@ -26,6 +28,8 @@ interface AddItemOptions {
   present?: 'alert' | 'none';
   /** The refusal copy when nothing more specific describes it. */
   fallback?: string;
+  /** Leaves saying what was added to the caller, which adds several at once. */
+  quiet?: boolean;
 }
 
 /**
@@ -36,6 +40,7 @@ interface AddItemOptions {
 export function usePantryIntake(pantryId: string | undefined) {
   const { t } = useTranslation('pantry');
 
+  const { tellAdded } = useStockMessage();
   const create = useSendPantryIntake({
     fallback: t('errors.addItemFailedRetry'),
     present: 'none',
@@ -49,6 +54,7 @@ export function usePantryIntake(pantryId: string | undefined) {
       local,
       present = 'none',
       fallback = t('errors.addItemFailedRetry'),
+      quiet = false,
     }: AddItemOptions = {},
   ): Promise<AddPantryItemOutcome> => {
     if (!pantryId) {
@@ -56,10 +62,12 @@ export function usePantryIntake(pantryId: string | undefined) {
     }
 
     // A refusal naming a field reads as its localized `errors.field.*` copy.
-    const settled = await create.send(pantryId, itemName, stack, local, {
-      fallback,
-      present,
-    });
+    const id = generateEntityId();
+    const send = () =>
+      create.send(id, pantryId, itemName, stack, local, { fallback, present });
+    const settled = await (quiet
+      ? send()
+      : tellAdded({ id, expiresOn: stack.expiresOn ?? null }, send));
     let outcome: AddPantryItemOutcome = { status: 'added' };
     if (settled.status === 'failed') {
       // A nested field by its whole path (`stockAmountMeasuredUnit`): its last

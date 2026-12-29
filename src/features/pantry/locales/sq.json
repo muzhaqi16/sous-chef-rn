@@ -35,7 +35,7 @@
     "noShoppingListSelectedTitle": "Asnjë listë blerjesh e zgjedhur",
     "noShoppingListSelectedMessage": "Ju lutemi zgjidhni fillimisht një listë blerjesh.",
     "goToShoppingLists": "Shko te listat e blerjeve",
-    "usageHistory": "Historiku i përdorimit",
+    "usageHistory": "Historiku",
     "fields": {
       "shelfLife": "Afati i ruajtjes",
       "acquired": "Marrë më",
@@ -46,21 +46,24 @@
       "lastUsed": "Përdorur së fundi",
       "added": "Shtuar"
     },
+    "whatYouHave": "Çfarë ke",
+    "openedToday": "Hapur sot",
     "batch": {
-      "number": "Grupi #{{number}}",
-      "opened": "Hapur",
-      "wasted": "Shpenzuar",
+      "partUsed": "Përdorur pjesërisht",
+      "openedOn": "Hapur më {{date}}",
+      "boughtOn": "Blerë më {{date}}",
+      "addedOn": "Shtuar më {{date}}",
+      "wasted": "Hedhur",
+      "wastedOn": "Hedhur më {{date}}",
       "depleted": "Mbaruar",
       "depletedOn": "Mbaruar më {{date}}",
-      "wastedOn": "Hedhur {{date}}",
-      "costPerUnit": "{{cost}}/njësi",
-      "sectionHeader_one": "Grupi ({{count}} aktiv)",
-      "sectionHeader_other": "Grupet ({{count}} aktive)",
-      "historyTitle": "Historiku i loteve",
-      "historySummary_one": "{{active}} aktiv nga {{total}}",
-      "historySummary_other": "{{active}} aktive nga {{total}}",
-      "emptyTitle": "Ende pa lote",
-      "packageSize": "Paketimi: {{size}}"
+      "packageSize": "Paketimi: {{size}}",
+      "useThis": "Përdor nga ky",
+      "throwOutThis": "Hidhe këtë",
+      "historyTitle": "Çfarë ka hyrë",
+      "historySummary_one": "Ka mbetur {{active}} nga {{total}}",
+      "historySummary_other": "Kanë mbetur {{active}} nga {{total}}",
+      "emptyTitle": "Ende asgjë"
     },
     "discardBatchesTitle": "Hidh grupet e skaduara",
     "discardBatchesBody": "Kjo do t'i shënojë të gjitha grupet e skaduara si të shpenzuara.",
@@ -71,11 +74,9 @@
     "discardPassedItemTitle": "Hidh artikullin që i ka kaluar data",
     "discardPassedItemBody": "Kjo do të shënojë {{quantity}} {{unit}} të mbetura si të shpenzuara.",
     "usage": {
-      "entries": "Regjistrime",
-      "mostRecent": "Më i fundit",
       "totalEntries_one": "{{count}} regjistrim",
       "totalEntries_other": "{{count}} regjistrime",
-      "emptyTitle": "Ende pa përdorim"
+      "emptyTitle": "Ende asgjë e regjistruar"
     },
     "shelfLifeBoth": "{{days}} d ({{openedDays}} d pas hapjes)",
     "shelfLifeOpened": "{{days}} d pas hapjes",
@@ -142,18 +143,9 @@
     "consumptionByUnit": "Konsumi sipas njësisë",
     "topRestockedItems": "Artikujt më të riblerë",
     "transactionCount": "({{count}} transaksione)",
-    "purposeAdjustment": "Rregullim",
-    "purposeCooking": "Gatim",
-    "purposeRestock": "Riblerje",
-    "purposeWaste": "Mbeturinë",
     "sourceManual": "Manual",
     "sourceRecipeAuto": "Recetë (auto)",
     "sourceRecipeManual": "Recetë (manual)",
-    "reasonBurnt": "I djegur",
-    "reasonExpired": "I skaduar",
-    "reasonSpilled": "I derdhur",
-    "reasonSpoiled": "I prishur",
-    "reasonTaste": "Shije",
     "offlineTitle": "Asnjë të dhënë jashtë linje",
     "needsAccountTitle": "Grafikët e qilarit kërkojnë një llogari",
     "offlineDescription": "Këto grafikë nuk janë ngarkuar ende për këtë periudhë. Rilidhu për t'i parë."
@@ -208,7 +200,7 @@
   "adjustQuantity": {
     "countedAs": "Numërimi: {{amount}}",
     "systemReason": {
-      "stackMerged": "Rregullim pas bashkimit të artikujve",
+      "stackMerged": "U bashkua me një zë tjetër të njëjtë",
       "stackPurged": "Heqje administrative"
     }
   },
@@ -256,13 +248,12 @@
   "correctWeight": {
     "invalidWeight": "Shkruaj një madhësi të vlefshme",
     "reasonRequired": "Shkruaj një arsye për korrigjimin",
-    "title": "Korrigjo madhësinë e paketimit",
+    "title": "Korrigjo madhësinë",
     "correct": "Korrigjo",
     "netWeightPrefix": "Madhësia e paketimit: ",
     "reasonPlaceholder": "Pse po korrigjohet madhësia?"
   },
   "addToPantry": {
-    "restocked": "U rimbush {{name}}",
     "amountLeft_one": "Mbetet {{amount}}",
     "amountLeft_other": "Mbeten {{amount}}",
     "lowStockSettings": "Cilësimet e stokut të ulët",
@@ -272,7 +263,6 @@
     "itemNamePlaceholder": "p.sh. Qumësht, vezë, bukë...",
     "brandPlaceholder": "p.sh. Whole Foods, Organic Valley",
     "restockFailed": "Nuk u riplotësua dot artikulli.",
-    "itemAdded": "Artikulli u shtua te qilari",
     "pageMain": "Kryesore",
     "pageStock": "Stoku",
     "addItemDetails": "Shto detajet e artikullit",
@@ -332,6 +322,12 @@
     "stockCheckStale": "Ka ndryshuar që kur e pe. Kontrolloje sërish.",
     "stockCheckFailed": "Kontrolli nuk u ruajt. Provo sërish.",
     "stockCheckNoneAnswered": "Zgjidh një përgjigje për të paktën një artikull.",
+    "stockCheckRight_one": "{{count}} ishte e saktë",
+    "stockCheckRight_other": "{{count}} ishin të sakta",
+    "stockCheckChanged_one": "{{count}} ndryshoi",
+    "stockCheckChanged_other": "{{count}} ndryshuan",
+    "stockCheckAreGone_one": "{{count}} mbaroi",
+    "stockCheckAreGone_other": "{{count}} mbaruan",
     "stockCheckAllGoneTitle": "Këta artikuj nuk janë më në qilarin tënd",
     "stockCheckAllGoneBody": "U përdorën ose u hoqën, ndoshta nga një pajisje tjetër.",
     "stockDoubtNotConfirmed": "Pa u kontrolluar prej kohësh",
@@ -379,10 +375,6 @@
   "conversionPreview": {
     "approximate": "(afërsisht)"
   },
-  "batchSection": {
-    "viewAll_one": "Shih {{count}} lot",
-    "viewAll_other": "Shih të gjitha {{count}} lotet"
-  },
   "pantryItemCard": {
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
@@ -402,7 +394,7 @@
     "ifSet": "Nëse vendoset {{amount}}:",
     "ifConverted": "Nëse konvertohet:",
     "noRoute": "{{from}} nuk mund të konvertohet në {{to}} për këtë artikull, prandaj vendosni sa keni në {{to}}.",
-    "batches": "Çdo grup",
+    "batches": "Çdo pjesë",
     "dropsNetWeight": "Madhësia e paketimit do të hiqet.",
     "dropsPortions": "Porcionet për paketim do të hiqen.",
     "dropsThresholds": "Nivelet e alarmit për stok të ulët do të fshihen.",

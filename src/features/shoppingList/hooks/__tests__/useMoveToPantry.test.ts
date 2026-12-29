@@ -15,6 +15,7 @@ import {
   usePantryItemDetail,
   usePantryItemsIn,
 } from '#entities/pantryItem/pantryItemData';
+import { holds, saidRecorded } from '#/test-utils/stockMessages';
 import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { MoveShoppingItemToPantryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -80,6 +81,8 @@ const echoes = (
         __typename: 'PantryItem',
         id: pantryItemIdOf(variables),
         pantryId: 'pantry-1',
+        itemName: 'Milk',
+        ...holds(2, 'unit-L'),
         ...(expiresOn && { expiresOn }),
       },
     },
@@ -210,14 +213,19 @@ describe('moving a line to the pantry', () => {
     });
   });
 
-  it('closes, tells the guide, and records it once it is done', async () => {
+  it('closes, says so, tells the guide, and records it once it is done', async () => {
     const heard = jest.fn();
     const stop = onTutorialEvent(heard);
 
-    const { onSuccess } = await moveLine(echoes(new EdgeServer()));
+    const { onSuccess } = await moveLine(
+      echoes(new EdgeServer(), { expiresOn: '2025-03-09' }),
+    );
     stop();
 
     expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(saidRecorded()).toEqual([
+      'Milk: 2 L | Added to your pantry · Expires Mar 9, 2025 (estimate)',
+    ]);
     expect(heard).toHaveBeenCalledWith('list.movedToPantry');
     expect(Telemetry.trackEvent).toHaveBeenCalledWith(
       'shopping_item_moved_to_pantry',

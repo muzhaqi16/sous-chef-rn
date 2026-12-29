@@ -379,5 +379,22 @@
     "eachHolds": "Cada uno contiene",
     "unitPlaceholder": "lb, lata",
     "sizeInvalid": "Introduce un tamaño mayor que 0."
+  },
+  "stockChange": {
+    "now": "{{name}}: {{amount}}",
+    "noneLeft": "{{name}}: no queda",
+    "bought": "Comprado: {{amount}}",
+    "used": "Usado: {{amount}}",
+    "cooked": "Cocinado: {{amount}}",
+    "threwOut": "Tirado: {{amount}}",
+    "threwOutExpired": "Se tiró lo que estaba caducado",
+    "countedMore": "Contado: {{amount}} más",
+    "countedLess": "Contado: {{amount}} menos",
+    "added": "Añadido a tu despensa",
+    "joined": "Se sumó {{amount}} a lo que tenías",
+    "estimated": "Caduca el {{date}} (estimación)",
+    "withRest": "Caduca el {{date}}, como el resto",
+    "willEstimate": "Estimaremos su fecha",
+    "fix": "Corregir"
   }
 }

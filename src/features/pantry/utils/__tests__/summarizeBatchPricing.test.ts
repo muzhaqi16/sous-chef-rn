@@ -7,12 +7,13 @@ const money = (amount: number, currencyCode = 'USD'): Money => ({
   currencyCode,
 });
 
+/** A batch bought the day it was recorded, unless said. */
 const batch = (overrides: Partial<PantryItemBatch> & { id: string }) => ({
   status: 'ACTIVE' as const,
   costPerUnit: null,
   totalCost: null,
-  purchasedOn: null,
   createdAt: '2026-08-01',
+  purchasedOn: overrides.createdAt ?? '2026-08-01',
   ...overrides,
 });
 
@@ -77,7 +78,7 @@ describe('summarizeBatchPricing', () => {
     expect(summary.isRateDiluted).toBe(false);
   });
 
-  it('names the newest priced batch as the last purchase', () => {
+  it('names the newest priced purchase as the last one', () => {
     // `PantryItem.purchase` is the FIRST acquisition, so the batch is the only
     // place a restock's cost is recorded.
     const summary = summarizeBatchPricing([
@@ -92,6 +93,14 @@ describe('summarizeBatchPricing', () => {
         costPerUnit: money(1),
         totalCost: money(3),
         createdAt: '2026-08-31',
+      }),
+      // A count found these: worth what the stack is, and nobody paid it.
+      batch({
+        id: 'found',
+        costPerUnit: money(0.75),
+        totalCost: money(1.5),
+        createdAt: '2026-09-02',
+        purchasedOn: null,
       }),
     ]);
 

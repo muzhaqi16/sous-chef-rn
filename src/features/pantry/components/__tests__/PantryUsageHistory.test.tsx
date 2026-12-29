@@ -1,75 +1,64 @@
 'use no memo';
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
-import { PantryUsageHistory } from '../PantryUsageHistory';
+import { screen, userEvent } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { UsageRecord } from '#features/pantry/types';
+import { PantryUsageHistory } from '../PantryUsageHistory';
 
-const makeRecord = (
-  id: string,
-  overrides: Partial<UsageRecord> = {},
-): { node: UsageRecord } => ({
-  node: {
-    id,
-    usedAt: `2024-01-0${id}T12:00:00Z`,
-    quantityUsed: 1,
-    purpose: 'GENERAL',
-    adjustmentReason: null,
-    usageUnit: { symbol: 'L' },
-    ...overrides,
-  },
+const aRecord = (day: number): UsageRecord => ({
+  id: String(day),
+  usedAt: `2024-01-0${day}T12:00:00Z`,
+  quantityUsed: 1,
+  purpose: 'GENERAL',
+  adjustmentKind: null,
+  usageUnit: { symbol: 'L' },
+  who: null,
+  note: null,
+  wasteReason: null,
+  totalCost: null,
+  statedAmount: null,
+  isEstimated: false,
 });
 
-describe('PantryUsageHistory', () => {
-  const onViewAll = jest.fn();
+const onSeeAll = jest.fn();
 
+/** The section over the days given, newest first, of `totalCount` in all. */
+const showHistory = (days: readonly number[], totalCount = days.length) =>
+  renderOnDevice(
+    <PantryUsageHistory
+      records={days.map(aRecord)}
+      totalCount={totalCount}
+      readingSystem="METRIC"
+      onSeeAll={onSeeAll}
+    />,
+    { seed: [anAccount()] },
+  );
+
+describe('PantryUsageHistory', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('returns null when there are no usage records', () => {
-    const { toJSON } = render(
-      <PantryUsageHistory usageRecords={[]} onViewAll={onViewAll} />,
-    );
-    expect(toJSON()).toBeNull();
+  it('shows nothing while nothing is recorded', () => {
+    showHistory([]);
+    expect(screen.queryByText('History')).toBeNull();
   });
 
-  it('summarizes rather than listing — the ledger is unbounded', () => {
-    render(
-      <PantryUsageHistory
-        usageRecords={[makeRecord('1'), makeRecord('2')]}
-        totalCount={87}
-        onViewAll={onViewAll}
-      />,
-    );
+  it('shows the three newest lines, and the way to the rest', async () => {
+    showHistory([5, 4, 3, 2, 1], 87);
 
-    expect(screen.getByText('Usage history')).toBeTruthy();
-    // The server's total, not the handful the detail query fetched.
-    expect(screen.getByText('87')).toBeTruthy();
-    expect(screen.getByText('Jan 1, 2024')).toBeTruthy();
-    // No second row: this is a summary.
-    expect(screen.queryByText('Jan 2, 2024')).toBeNull();
+    expect(screen.getByText('History')).toBeTruthy();
+    expect(
+      screen.getAllByText(/2024/).map(({ props }) => props.children),
+    ).toEqual(['Jan 5, 2024', 'Jan 4, 2024', 'Jan 3, 2024']);
+
+    await userEvent.setup().press(screen.getByText('See all'));
+    expect(onSeeAll).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to the fetched count when the server sent no total', () => {
-    render(
-      <PantryUsageHistory
-        usageRecords={[makeRecord('1'), makeRecord('2')]}
-        onViewAll={onViewAll}
-      />,
-    );
-    expect(screen.getByText('2')).toBeTruthy();
-  });
-
-  it('opens the full history when tapped', async () => {
-    const user = userEvent.setup();
-    render(
-      <PantryUsageHistory
-        usageRecords={[makeRecord('1')]}
-        onViewAll={onViewAll}
-      />,
-    );
-
-    await user.press(screen.getByText('View details'));
-    expect(onViewAll).toHaveBeenCalled();
+  it('offers no more when every line shows', () => {
+    showHistory([2, 1]);
+    expect(screen.queryByText('See all')).toBeNull();
   });
 });

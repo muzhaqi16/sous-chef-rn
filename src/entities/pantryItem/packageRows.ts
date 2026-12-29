@@ -21,6 +21,7 @@ import {
   UnitType,
   WasteReason,
 } from '#graphql/generated/schemaTypes';
+import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 import type { RowEdit, RowRead } from '#replica/rowWrites';
 import {
   type CountedPackages,
@@ -267,7 +268,15 @@ function putPackage(
       unitPrice: priceOf(value, pack.held, stack.trackingUnit.id),
     }),
     // Only a purchase has a total: the sign-up upload sends a price for it alone.
-    ...(paid && { totalPrice: totalOf(paid) }),
+    ...(paid && {
+      totalPrice: totalOf(paid),
+      purchase: {
+        __typename: 'Purchase',
+        id: pack.id,
+        purchasedAt: now,
+        version: NEW_ROW_VERSION,
+      },
+    }),
   };
   edit.put(PANTRY_ITEM_BATCH_TABLE, { ...row, ...heldIn(row, pack.held) });
 }

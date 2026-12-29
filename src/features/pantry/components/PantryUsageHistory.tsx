@@ -1,49 +1,49 @@
 import React from 'react';
-import { useTranslation } from '#i18n';
-import { ClickableInfoPanel } from '#components/molecules/ClickableInfoPanel';
-import { formatDate } from '#features/pantry/hooks/usePantryItemTransformation';
+import { DetailSection } from '#components/molecules/DetailSection';
+import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
+import type { ReadingSystem } from '#domain/measure';
+import { UsageHistoryRow } from '#features/pantry/components/UsageHistoryRow';
 import type { UsageRecord } from '#features/pantry/types';
+import { useTranslation } from '#i18n';
+
+/** Lines shown on the item's page; the rest are on the history's own screen. */
+const SHOWN = 3;
 
 interface PantryUsageHistoryProps {
-  usageRecords: ReadonlyArray<{ node: UsageRecord }>;
-  /** Every record, not just the slice the detail query fetched. */
-  totalCount?: number;
-  onViewAll: () => void;
+  /** The newest lines first. */
+  records: readonly UsageRecord[];
+  /** Every line the server has, not only the ones read here. */
+  totalCount: number;
+  readingSystem: ReadingSystem;
+  onSeeAll: () => void;
 }
 
-/**
- * A summary, not the ledger: usage records are append-only and never pruned, so
- * the full list belongs on its own paginated screen.
- */
+/** An item's newest history, and the way to all of it; nothing while it has none. */
 export const PantryUsageHistory: React.FC<PantryUsageHistoryProps> = ({
-  usageRecords,
+  records,
   totalCount,
-  onViewAll,
+  readingSystem,
+  onSeeAll,
 }) => {
   const { t } = useTranslation('pantry');
-  if (usageRecords.length === 0) return null;
-
-  const latest = usageRecords[0]?.node;
-  const count = totalCount ?? usageRecords.length;
-  // `formatDate` returns null for an unparseable stamp; the row is dropped
-  // rather than rendering an empty value.
-  const latestDate = latest ? formatDate(latest.usedAt) : null;
-
+  if (records.length === 0) return null;
   return (
-    <ClickableInfoPanel
-      title={t('pantryItemDetail.usageHistory')}
-      onPress={onViewAll}
-      items={[
-        { label: t('pantryItemDetail.usage.entries'), value: count },
-        ...(latestDate
-          ? [
-              {
-                label: t('pantryItemDetail.usage.mostRecent'),
-                value: latestDate,
-              },
-            ]
-          : []),
-      ]}
-    />
+    <DetailSection>
+      <SectionHeaderRow
+        title={t('pantryItemDetail.usageHistory')}
+        action={
+          totalCount > SHOWN
+            ? { label: t('labels.seeAll'), onPress: onSeeAll }
+            : undefined
+        }
+      />
+      {records.slice(0, SHOWN).map(record => (
+        <UsageHistoryRow
+          key={record.id}
+          usage={record}
+          readingSystem={readingSystem}
+        />
+      ))}
+    </DetailSection>
   );
 };

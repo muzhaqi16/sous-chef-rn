@@ -1,5 +1,6 @@
 import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
+import { useStockMessage } from '#features/catalog/hooks/useStockMessage';
 import { Telemetry } from '#services/telemetry';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
@@ -31,6 +32,7 @@ export function useMoveToPantry({
   // A price paid off the list is in the list's currency, as the server records it.
   const listCurrency = useListCurrency(currentListId);
   const preferred = usePreferredCurrency();
+  const { tellAdded } = useStockMessage();
   const move = useLocalWrite(moveShoppingItemToPantryWrite, {
     fallback: t('errors.moveToPantryFailedRetry'),
   });
@@ -53,23 +55,27 @@ export function useMoveToPantry({
     // Read when the user acts, so a default expiry counts from the day of the
     // move, not the day a queued replay syncs.
     const today = todayKey();
-    const settled = await move.send(
-      {
-        input: {
-          id: item.id,
-          pantryId: input.pantryId,
-          pantryItemId,
-          stockAmount: movedAmountInput(input),
-          measurementProfile: movedProfileInput(input),
-          storageState: input.storageState,
-          expiresOn: input.expiresOn,
-          today,
-          shouldRemoveFromList: input.shouldRemoveFromList,
-          totalPrice: movedPriceInput(totalCost),
-          notes: input.notes,
-        },
-      },
-      inputs,
+    const settled = await tellAdded(
+      { id: pantryItemId, expiresOn: input.expiresOn ?? null },
+      () =>
+        move.send(
+          {
+            input: {
+              id: item.id,
+              pantryId: input.pantryId,
+              pantryItemId,
+              stockAmount: movedAmountInput(input),
+              measurementProfile: movedProfileInput(input),
+              storageState: input.storageState,
+              expiresOn: input.expiresOn,
+              today,
+              shouldRemoveFromList: input.shouldRemoveFromList,
+              totalPrice: movedPriceInput(totalCost),
+              notes: input.notes,
+            },
+          },
+          inputs,
+        ),
     );
     // Not `onCompleted`, which a refusal's answer fires too.
     if (settled.status === 'failed') return false;

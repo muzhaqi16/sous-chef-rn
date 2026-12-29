@@ -18,8 +18,8 @@ fragment restatedStack_batches on PantryItem {
   }
 }
 
-# The detail's selection of the field (`usePantryItemDetailData.graphql`): a node
-# short a field it reads leaves the detail's read incomplete.
+# The head of a stack's ledger, which the write added to: every field its
+# readers select, as a node short of one leaves their reads incomplete.
 fragment restatedStack_usage on PantryItem {
   version
   id
@@ -35,21 +35,7 @@ fragment restatedStack_usage on PantryItem {
     edges {
       node {
         id
-        quantityUsed {
-          value
-          unitId
-          unit {
-            id
-          }
-        }
-        usedAt
-        purpose
-        adjustmentReason
-        adjustmentKind
-        totalPrice {
-          amount
-          currencyCode
-        }
+        ...PantryItemUsageReaders
       }
     }
   }

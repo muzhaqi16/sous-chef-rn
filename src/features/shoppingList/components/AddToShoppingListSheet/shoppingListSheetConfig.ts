@@ -29,9 +29,6 @@ export const shoppingListSheetConfig: AddItemSheetConfig<ListSuggestion> = {
       dismissible: true,
     },
   ],
-  quickAdd: {
-    toastMessageKey: 'addItemSheet.added',
-  },
   addDetails: {
     enabled: false,
   },

@@ -15,7 +15,6 @@ import {
   settleMutation,
   type Settled,
   type SettleOptions,
-  type SettleStatus,
 } from '#apollo/utils/settleMutation';
 import { localBrand } from '#entities/brand/localBrand';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
@@ -125,26 +124,19 @@ export function useCountPantryItem() {
   const { document } = adjustPantryItemQuantityWrite;
   const adjust = useLocalWrite(adjustPantryItemQuantityWrite, settle);
 
-  /** Resolves whether the count stands or waits to be sent. */
-  const countStock = async (
+  const countStock = (
     id: string,
     { count, expiresOn, note }: CountToRecord,
-  ): Promise<boolean> => {
+  ): Promise<Settled<unknown>> => {
     const stack = heldRow(PANTRY_ITEM_TABLE, id);
-    if (!stack) {
-      await unread({ ...settle, document });
-      return false;
-    }
+    if (!stack) return unread({ ...settle, document });
     const stated = statedCountOf(id, count, expiresOn);
-    if (!stated) {
-      await unnamedUnit({ ...settle, document });
-      return false;
-    }
+    if (!stated) return unnamedUnit({ ...settle, document });
     const inputs: SetStockInputs = {
       now: new Date().toISOString(),
       ...stated.rows,
     };
-    const settled = await adjust.send(
+    return adjust.send(
       {
         input: {
           id,
@@ -155,7 +147,6 @@ export function useCountPantryItem() {
       },
       inputs,
     );
-    return settled.status !== 'failed';
   };
 
   return { countStock };
@@ -621,21 +612,17 @@ export function useMarkPantryAsDefault() {
 export function useWasteBatch(settle: WriteSettle) {
   const waste = useLocalWrite(wastePantryItemBatchWrite, settle);
 
-  const send = async (
+  const send = (
     input: Omit<WastePantryItemBatchInput, 'version'>,
     inputs: WasteBatchInputs,
-  ): Promise<SettleStatus> => {
+  ): Promise<Settled<unknown>> => {
     const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, input.batchId);
-    const settled = batch
-      ? await waste.send(
-          { input: { ...input, version: batch.version } },
-          inputs,
-        )
-      : await unread(
+    return batch
+      ? waste.send({ input: { ...input, version: batch.version } }, inputs)
+      : unread(
           { ...settle, document: wastePantryItemBatchWrite.document },
           'PantryItemBatch',
         );
-    return settled.status;
   };
 
   return { send };

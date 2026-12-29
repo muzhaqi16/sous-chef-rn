@@ -4,7 +4,6 @@ import { ItemPhotoViewer } from '#features/catalog/ui/ItemPhotoViewer/ItemPhotoV
 import { useEntryPhoto } from '#features/catalog/hooks/useEntryPhoto';
 import { RelinkItemSheet } from '#features/pantry/components/RelinkItemSheet';
 import { ConsumePantryItemModal } from '#features/pantry/components/modals/ConsumePantryItemModal';
-import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
 import type { UsedBatch } from '#features/pantry/types';
 import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
 import type { WastedBatch } from '#features/pantry/hooks/mutations/useWastePantryItemBatch';
@@ -19,7 +18,6 @@ import { useSelectedHomeId } from '#store/useAppStore';
 // The sheets the screen opens itself. Using a batch and correcting a package
 // size are opened by the writes that own them, in the actions hook.
 export type PantryItemSheet =
-  | { type: 'count' }
   | { type: 'viewer'; index: number }
   | { type: 'photo' }
   | { type: 'relink' };
@@ -66,11 +64,6 @@ export const PantryItemDetailSheets: React.FC<PantryItemDetailSheetsProps> = ({
 
   return (
     <>
-      <FixCountSheet
-        visible={active?.type === 'count'}
-        pantryItemId={itemId}
-        onClose={() => close('count')}
-      />
       <ConsumePantryItemModal
         compact
         visible={!!actions.usingBatchId}

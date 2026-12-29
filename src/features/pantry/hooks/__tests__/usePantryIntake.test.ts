@@ -10,6 +10,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { holds, saidRecorded } from '#/test-utils/stockMessages';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
@@ -40,7 +41,7 @@ const sentId = (server: EdgeServer, nth = 1) => {
   return typeof id === 'string' ? id : '';
 };
 
-/** The server: it answers with the add's own stack, unless it `joined` one. */
+/** The server: it answers with the add's own stack, unless it `joined` one, of three cans. */
 const answering = ({
   joined,
   matchedItem,
@@ -61,6 +62,11 @@ const answering = ({
           id: joined ?? id,
           version: 1,
           pantryId: PANTRY_ID,
+          ...(joined && {
+            itemName: 'Milk',
+            ...holds(3, 'unit-can'),
+            item: { id: 'item-milk', shelfLifeDays: null },
+          }),
           ...(matchedItem
             ? { itemId: matchedItem, item: { id: matchedItem, version: 1 } }
             : {}),
@@ -181,7 +187,7 @@ describe('an add', () => {
     expect(result.current.unconfirmed).toBe(false);
   });
 
-  it('shows its stack with what the caller knows beyond the input', async () => {
+  it('shows its stack with what the caller knows beyond the input, and says so', async () => {
     const { start, added } = renderIntake(holding());
 
     await start(
@@ -201,6 +207,9 @@ describe('an add', () => {
       itemId: 'item-oats',
       unit: { id: 'unit-bag' },
     });
+    expect(saidRecorded()).toEqual([
+      "Oats: 1 bag | Added to your pantry · We'll estimate its date",
+    ]);
   });
 
   it('shows what a package holds as a count until the server answers', async () => {
@@ -283,12 +292,18 @@ describe('a typed item', () => {
 describe('the server’s answer', () => {
   it('drops the stack when it joins the add to a stack the pantry holds', async () => {
     const { add, result } = renderIntake(answering({ joined: 'pi-1' }), {
-      items: [aPantryItem({ id: 'pi-1' })],
+      items: [aPantryItem({ id: 'pi-1', item: { id: 'item-milk' } })],
     });
+    const twoBags = { quantity: 2, unitId: 'unit-bag' };
 
-    expect(await add('Milk', MILK)).toEqual({ status: 'added' });
+    expect(
+      await add('Milk', { ...MILK, amount: { measured: twoBags } }),
+    ).toEqual({ status: 'added' });
 
     expect(result.current.shown.map(({ id }) => id)).toEqual(['pi-1']);
+    expect(saidRecorded()).toEqual([
+      'Milk: 3 cans | Added 2 bags to what you had',
+    ]);
   });
 
   it('keeps the stack under its own id when it stands the add apart', async () => {

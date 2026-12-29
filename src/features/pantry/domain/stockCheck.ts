@@ -22,6 +22,36 @@ export type StockCheckChoice =
   | { answer: 'USED_UP' }
   | { answer: 'THREW_OUT'; reason: WasteReason };
 
+/** How a check found the stacks it recorded an answer for. */
+export interface CheckFound {
+  readonly right: number;
+  readonly changed: number;
+  readonly gone: number;
+}
+
+/** Sums up a check's answers; stock bought beyond the record changes it. */
+export function checkFound(
+  answers: readonly { choice: StockCheckChoice; bought?: unknown }[],
+): CheckFound {
+  const found = { right: 0, changed: 0, gone: 0 };
+  for (const { choice, bought } of answers) {
+    switch (choice.answer) {
+      case 'STILL_HAVE':
+      case 'STILL_GOOD':
+        found[bought ? 'changed' : 'right'] += 1;
+        break;
+      case 'SOME_LEFT':
+        found.changed += 1;
+        break;
+      case 'USED_UP':
+      case 'THREW_OUT':
+        found.gone += 1;
+        break;
+    }
+  }
+  return found;
+}
+
 /** A held stack and its dates, which "Still good" moves whatever it is counted in. */
 export interface DatedStack {
   readonly id: string;

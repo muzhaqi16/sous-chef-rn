@@ -46,6 +46,8 @@ const selectSetPendingTabAdd = (state: RootState) => state.setPendingTabAdd;
 const selectSetPendingPantryScrollToTop = (state: RootState) =>
   state.setPendingPantryScrollToTop;
 const selectPendingTabAdd = (state: RootState) => state.pendingTabAdd;
+const selectCountBeingFixed = (state: RootState) => state.countBeingFixed;
+const selectSetCountBeingFixed = (state: RootState) => state.setCountBeingFixed;
 
 const selectIsHomeSelectionReady = (state: RootState) =>
   state.isHomeSelectionReady;
@@ -149,6 +151,10 @@ export const useSetPendingPantryScrollToTop = () =>
   useAppStore(selectSetPendingPantryScrollToTop);
 /** The add another tab left for its tab to start. */
 export const usePendingTabAdd = () => useAppStore(selectPendingTabAdd);
+/** The pantry item whose count is being fixed; `openFixCount` starts one. */
+export const useCountBeingFixed = () => useAppStore(selectCountBeingFixed);
+export const useSetCountBeingFixed = () =>
+  useAppStore(selectSetCountBeingFixed);
 export const useSelectedShoppingListId = () =>
   useAppStore(selectSelectedShoppingListId);
 /** Shows a list in the Shopping tab; null lets the default list show. */

@@ -20,8 +20,13 @@ const record = (overrides: Partial<UsageRecord> = {}): UsageRecord => ({
   quantityUsed: 1,
   purpose: 'GENERAL',
   adjustmentKind: null,
-  adjustmentReason: null,
   usageUnit: { symbol: 'L' },
+  who: null,
+  note: null,
+  wasteReason: null,
+  totalCost: null,
+  statedAmount: null,
+  isEstimated: false,
   ...overrides,
 });
 
@@ -39,19 +44,33 @@ const showRow = (
   );
 
 describe('UsageHistoryRow', () => {
-  it('shows the day it was used', () => {
+  it('shows the day, and who recorded it where that is known', () => {
     showRow(record());
     expect(screen.getByText('Jan 15, 2024')).toBeTruthy();
+    screen.unmount();
+
+    showRow(record({ who: 'Ana' }));
+    expect(screen.getByText('Jan 15, 2024 · Ana')).toBeTruthy();
   });
 
-  it.each<[number, UsagePurpose, string]>([
-    [2, 'GENERAL', '-2 L'],
-    [1.25, 'COOKING', '-1 1/4 L'],
-    [0.5, 'ADJUSTMENT', '-1/2 L'],
-    [1, 'RESTOCK', '+1 L'],
-  ])('signs %s of a %s use as %s', (quantityUsed, purpose, shown) => {
+  it.each<[UsagePurpose, number, string, string]>([
+    ['GENERAL', 2, 'Used', '-2 L'],
+    ['COOKING', 1.25, 'Cooked', '-1 1/4 L'],
+    ['MEAL_PREP', 1, 'Meal prep', '-1 L'],
+    ['WASTE', 0.5, 'Threw out', '-1/2 L'],
+    ['RESTOCK', 1, 'Bought', '+1 L'],
+  ])('says %s of %s as %s, %s', (purpose, quantityUsed, did, shown) => {
     showRow(record({ quantityUsed, purpose }));
+    expect(screen.getByText(did)).toBeTruthy();
     expect(screen.getByText(shown)).toBeTruthy();
+  });
+
+  it('shows the note and the reason food was thrown out', () => {
+    showRow(
+      record({ purpose: 'WASTE', wasteReason: 'MOLD', note: 'Left out' }),
+    );
+    expect(screen.getByText(t('labels.mold'))).toBeTruthy();
+    expect(screen.getByText('Left out')).toBeTruthy();
   });
 
   it('omits the unit when the record carries none', () => {
@@ -87,53 +106,34 @@ describe('UsageHistoryRow', () => {
   });
 
   it.each<[AdjustmentKind, string]>([
-    ['STACK_MERGE', 'Adjustment after merging items'],
+    ['STACK_MERGE', 'Combined with another entry of the same item'],
     ['STACK_PURGED', 'Administrative removal'],
-  ])(
-    'renders %s as local copy, never the server reason beside it',
-    (adjustmentKind, copy) => {
-      showRow(
-        record({
-          purpose: 'ADJUSTMENT',
-          adjustmentKind,
-          adjustmentReason: 'stack merge reconciliation',
-        }),
-      );
-      expect(screen.getByText(copy)).toBeTruthy();
-      expect(screen.queryByText('stack merge reconciliation')).toBeNull();
-    },
-  );
+  ])('says what the server corrected for %s', (adjustmentKind, copy) => {
+    showRow(record({ purpose: 'ADJUSTMENT', adjustmentKind }));
+    expect(screen.getByText('Counted')).toBeTruthy();
+    expect(screen.getByText(copy)).toBeTruthy();
+  });
 
   // A correction that finds stock is recorded as a restock, and nobody bought it.
   it.each<[UsagePurpose, string]>([
     ['ADJUSTMENT', '-1 L'],
     ['RESTOCK', '+1 L'],
   ])(
-    "shows a person's correction on a %s row as one, with their own reason",
+    "reads a person's correction on a %s row as counted, with their note",
     (purpose, shown) => {
       showRow(
         record({
           purpose,
           adjustmentKind: 'USER',
-          adjustmentReason: 'Found two more at the back',
+          note: 'Found two more at the back',
         }),
       );
-      expect(screen.getByText('Inventory adjusted')).toBeTruthy();
+      expect(screen.getByText('Counted')).toBeTruthy();
+      expect(screen.queryByText('Bought')).toBeNull();
       expect(screen.getByText(shown)).toBeTruthy();
       expect(screen.getByText('Found two more at the back')).toBeTruthy();
     },
   );
-
-  it('shows no correction line on an ordinary row carrying no kind', () => {
-    showRow(
-      record({
-        purpose: 'RESTOCK',
-        adjustmentReason: 'stack merge reconciliation',
-      }),
-    );
-    expect(screen.queryByText('stack merge reconciliation')).toBeNull();
-    expect(screen.queryByText('Adjustment after merging items')).toBeNull();
-  });
 
   // A recount typed as "2.5 lb" on a gram stack says so, in the reader's system.
   describe('an amount stated in a unit', () => {

@@ -15,6 +15,7 @@ import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { theKitchenUnits } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import type { SettleStatus } from '#apollo/utils/settleMutation';
 import type {
   PantryItem,
   PantryItemChanges,
@@ -199,7 +200,7 @@ describe('a latest write', () => {
     {
       write: 'count',
       send: (writes: Writes) => writes.countStock('jars', oneAndAHalf),
-      failed: false,
+      failed: expect.objectContaining({ status: 'failed' }),
       title: () => t('labels.error'),
       body: () => t('stockCount.failed'),
     },
@@ -418,15 +419,16 @@ describe('a count', () => {
         theKitchenUnits(),
       ]);
 
-      let stands: boolean | undefined;
+      let status: SettleStatus | undefined;
       await act(async () => {
-        stands = await writes.current.countStock('jars', {
+        const settled = await writes.current.countStock('jars', {
           count,
           expiresOn: dated,
         });
+        status = settled.status;
       });
 
-      expect(stands).toBe(true);
+      expect(status).toBe('queued');
       expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([
         { input: { id: 'jars', reason: 'Count', version: 1, ...sends } },
       ]);

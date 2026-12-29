@@ -21,7 +21,7 @@ interface PantryItemInfoSectionsProps {
   item: PantryItemDetail;
   data: Pick<
     PantryItemDetailData,
-    'batches' | 'batchPricing' | 'batchTotalCount' | 'recentUsage'
+    'batches' | 'batchPricing' | 'batchTotalCount' | 'history'
   >;
   actions: UsePantryItemDetailActionsResult;
   canEdit: boolean;
@@ -31,7 +31,7 @@ interface PantryItemInfoSectionsProps {
 export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   itemId,
   item,
-  data: { batches, batchPricing, batchTotalCount, recentUsage },
+  data: { batches, batchPricing, batchTotalCount, history },
   actions,
   canEdit,
 }) => {
@@ -112,35 +112,32 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
       </DetailSection>
 
       {batches.length > 1 && (
-        <DetailSection flush>
-          <BatchSection
-            batches={batches}
-            totalCount={batchTotalCount}
-            onViewAll={() =>
-              toPantryBatchHistory({
-                pantryItemId: itemId,
-                itemName: item.name,
-              })
-            }
-            onUse={canEdit ? onUseBatch : undefined}
-            onWaste={actions.setWastingBatchId}
-            onCorrectSize={canEdit ? actions.setCorrectingBatchId : undefined}
-          />
-        </DetailSection>
-      )}
-
-      {!!recentUsage && recentUsage.edges.length > 0 && (
-        <PantryUsageHistory
-          usageRecords={recentUsage.edges}
-          totalCount={recentUsage.totalCount ?? undefined}
-          onViewAll={() =>
-            toPantryUsageHistory({
+        <BatchSection
+          batches={batches}
+          totalCount={batchTotalCount}
+          onSeeAll={() =>
+            toPantryBatchHistory({
               pantryItemId: itemId,
               itemName: item.name,
             })
           }
+          onUse={canEdit ? onUseBatch : undefined}
+          onWaste={actions.setWastingBatchId}
+          onCorrectSize={canEdit ? actions.setCorrectingBatchId : undefined}
         />
       )}
+
+      <PantryUsageHistory
+        records={history.records}
+        totalCount={history.totalCount}
+        readingSystem={readingSystem}
+        onSeeAll={() =>
+          toPantryUsageHistory({
+            pantryItemId: itemId,
+            itemName: item.name,
+          })
+        }
+      />
     </>
   );
 };

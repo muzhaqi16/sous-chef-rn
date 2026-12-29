@@ -4,28 +4,25 @@
  * server's recompute.
  */
 
+import { useStockMessage } from '#features/catalog/hooks/useStockMessage';
 import type { DiscardExpiredInputs } from '#features/pantry/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
 import { convertExpiredToWasteWrite } from '#features/pantry/offline/localWrites';
 
-interface UseConvertExpiredToWasteOptions {
-  onSuccess?: (wasted: { hasBatches: boolean }) => void;
-}
-
-export function useConvertExpiredToWaste({
-  onSuccess,
-}: UseConvertExpiredToWasteOptions = {}) {
+export function useConvertExpiredToWaste() {
   const { t } = useTranslation('pantry');
   const convert = useLocalWrite(convertExpiredToWasteWrite, {
     fallback: t('errors.discardExpiredFailed'),
   });
 
+  const { tellChange } = useStockMessage();
+
   const convertExpiredPantryItemToWaste = async (
     pantryItemId: string,
     { hasBatches }: { hasBatches: boolean },
-  ): Promise<boolean> => {
+  ): Promise<void> => {
     // Captured at the tap, so a replay judges the day the user saw.
     const today = todayKey();
     const inputs: DiscardExpiredInputs = {
@@ -33,15 +30,9 @@ export function useConvertExpiredToWaste({
       today,
       now: new Date().toISOString(),
     };
-    const settled = await convert.send(
-      {
-        input: { id: pantryItemId, today },
-      },
-      inputs,
+    await tellChange(pantryItemId, { did: 'threwOutExpired' }, () =>
+      convert.send({ input: { id: pantryItemId, today } }, inputs),
     );
-    if (settled.status === 'failed') return false;
-    onSuccess?.({ hasBatches });
-    return true;
   };
 
   return { convertExpiredPantryItemToWaste };

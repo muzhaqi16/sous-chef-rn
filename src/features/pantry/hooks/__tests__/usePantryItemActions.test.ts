@@ -13,6 +13,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import { saidRecorded } from '#/test-utils/stockMessages';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import {
@@ -423,7 +424,7 @@ describe('using some', () => {
     );
   });
 
-  it('keeps a queued use, closes the modal and says nothing', async () => {
+  it('keeps a queued use, closes the modal and says what was used', async () => {
     const { result } = renderActions(using(QUEUED));
 
     await consume(result, { quantity: 2 });
@@ -435,6 +436,7 @@ describe('using some', () => {
       displayAmount: { quantity: 3, unitId: EACH },
     });
     expect(alertService.alert).not.toHaveBeenCalled();
+    expect(saidRecorded()).toEqual(['Item item-1: 3 ea | Cooked 2 ea']);
     expect(result.current.actions.consumeModal.visible).toBe(false);
   });
 
@@ -616,7 +618,7 @@ describe('using what a package holds', () => {
 });
 
 describe('wasting some', () => {
-  it('keeps a queued waste, closes the modal and says nothing', async () => {
+  it('keeps a queued waste, closes the modal and says what was thrown out', async () => {
     const { result, server } = renderActions(using(QUEUED));
 
     await waste(result);
@@ -627,6 +629,7 @@ describe('wasting some', () => {
       heldQuantity: 4,
     });
     expect(alertService.alert).not.toHaveBeenCalled();
+    expect(saidRecorded()).toEqual(['Item item-1: 4 ea | Threw out 1 ea']);
     expect(result.current.actions.wasteModal.visible).toBe(false);
   });
 

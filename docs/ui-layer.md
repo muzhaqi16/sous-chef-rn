@@ -239,6 +239,10 @@ core and have no React Native in them. A host registers what shows them:
 - **Toasts:** `ToastProvider` registers itself through `_setToastDispatch` and
   pairs each outcome type with its haptic (success, error, warning; `info` is
   silent; `Toast.test.tsx`).
+- **A change to stock** is told by `useStockMessage` (`tellChange`,
+  `tellAdded`), never by a toast of its own: what the item holds now, what
+  changed in the history's words, a date the app worked out, and Fix, which
+  opens the count. A stock check tells its round in one message.
 - **Alerts:** `installNativePlatform` registers the OS alert at startup, so an
   alert raised before the app renders still shows. `AlertProvider` replaces it
   with the app's dialog once it mounts. An alert that only tells is trouble,

@@ -122,6 +122,8 @@ export interface PantryItem {
   readonly storageState: StorageState;
   /** How its item is normally kept, or that item's concept. */
   readonly itemStorageState: StorageState;
+  /** How many days its item keeps unopened; null where neither it nor its concept says. */
+  readonly shelfLifeDays: number | null;
   readonly condition: ItemCondition;
   readonly storageNotes: string | null;
   readonly tags: readonly string[];
@@ -209,7 +211,7 @@ export const isKeptFrozen = (
   stack: StackStorage & Pick<PantryItem, 'wasPastDateWhenFrozen'>,
 ): boolean => isInFreezer(stack) && !stack.wasPastDateWhenFrozen;
 
-/** One purchase of a stack, used and dated on its own. */
+/** Stock of a stack that came at one time, used and dated on its own. */
 export interface PantryItemBatch {
   readonly id: string;
   readonly pantryItemId: string;
@@ -233,8 +235,9 @@ export interface PantryItemBatch {
   readonly remainingNetWeight: number | null;
   readonly storeName: string | null;
   readonly costPerUnit: Money | null;
+  /** What it cost; what its stack's is worth where a count found it. */
   readonly totalCost: Money | null;
-  /** The day of its purchase (a receipt's printed one), when one is known. */
+  /** The day of its purchase (a receipt's printed one); null when none is recorded. */
   readonly purchasedOn: string | null;
   readonly createdAt: string;
   readonly depletedAt: string | null;

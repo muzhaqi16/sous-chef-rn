@@ -159,7 +159,7 @@ export interface RowAnswer {
 function useAnswerRows(onAnswered?: (pantryId: string) => void) {
   const { t } = useTranslation('pantry');
   const record = useRecordStockCheck();
-  const restockExtra = useRestockExtra();
+  const restockExtra = useRestockExtra({ quiet: true });
 
   const answerIn = async (
     pantryId: string,

@@ -1,4 +1,10 @@
-import type { Amount, Measure } from '#domain/measure';
+import {
+  readingOf,
+  type Amount,
+  type Measure,
+  type ReadingSystem,
+} from '#domain/measure';
+import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
 import {
   quantityIn,
   type MeasuringUnits,
@@ -157,4 +163,41 @@ export function insideOf(
     amountLeft.unitId === unitId || amountLeft.unitId === displayUnit?.id;
   if (byCount || heldQuantity <= 0) return null;
   return shareOfMeasure(amountLeft, amount / heldQuantity);
+}
+
+type MovedStack = Pick<
+  PantryItem,
+  | 'heldQuantity'
+  | 'unitId'
+  | 'unit'
+  | 'amountLeft'
+  | 'portionsPerTrackingUnit'
+  | 'portionUnitId'
+>;
+
+/**
+ * What a stack gained or lost, as a person says it: whole packages, a part of
+ * one in its pieces where it holds any (7 eggs of a carton), and what is
+ * weighed in the unit they read it in. Null where it did not move.
+ */
+export function amountMoved(
+  before: MovedStack,
+  after: MovedStack,
+  system: ReadingSystem,
+): Amount | null {
+  const held = Math.abs(after.heldQuantity - before.heldQuantity);
+  const own = held > 0 ? { quantity: held, unitId: before.unitId } : null;
+  if (before.unit?.type === 'COUNT') {
+    const isWhole =
+      Math.abs(held - Math.round(held)) <= SAME_QUANTITY_TOLERANCE;
+    const { portionsPerTrackingUnit: pieces, portionUnitId } = before;
+    return own && !isWhole && pieces && portionUnitId
+      ? { quantity: snapStock(held * pieces), unitId: portionUnitId }
+      : own;
+  }
+  const was = readingOf(before.amountLeft, system);
+  const is = readingOf(after.amountLeft, system);
+  if (was.unitId !== is.unitId) return own;
+  const read = snapStock(Math.abs(is.value - was.value));
+  return read > 0 ? { quantity: read, unitId: is.unitId } : null;
 }

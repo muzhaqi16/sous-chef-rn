@@ -35,7 +35,7 @@
     "noShoppingListSelectedTitle": "Nessuna lista della spesa selezionata",
     "noShoppingListSelectedMessage": "Seleziona prima una lista della spesa.",
     "goToShoppingLists": "Vai alle liste della spesa",
-    "usageHistory": "Cronologia d'uso",
+    "usageHistory": "Cronologia",
     "fields": {
       "shelfLife": "Conservazione",
       "acquired": "Acquisito",
@@ -46,21 +46,24 @@
       "lastUsed": "Ultimo utilizzo",
       "added": "Aggiunto"
     },
+    "whatYouHave": "Quello che hai",
+    "openedToday": "Aperto oggi",
     "batch": {
-      "number": "Lotto n. {{number}}",
-      "opened": "Aperto",
-      "wasted": "Sprecato",
-      "depleted": "Esaurito",
-      "depletedOn": "Esaurito il {{date}}",
-      "wastedOn": "Sprecato {{date}}",
-      "costPerUnit": "{{cost}}/unità",
-      "sectionHeader_one": "Lotto ({{count}} attivo)",
-      "sectionHeader_other": "Lotti ({{count}} attivi)",
-      "historyTitle": "Cronologia lotti",
-      "historySummary_one": "{{active}} attivo su {{total}}",
-      "historySummary_other": "{{active}} attivi su {{total}}",
-      "emptyTitle": "Nessun lotto",
-      "packageSize": "Confezione: {{size}}"
+      "partUsed": "Usato in parte",
+      "openedOn": "Aperto il {{date}}",
+      "boughtOn": "Comprato il {{date}}",
+      "addedOn": "Aggiunto il {{date}}",
+      "wasted": "Buttato",
+      "wastedOn": "Buttato il {{date}}",
+      "depleted": "Finito",
+      "depletedOn": "Finito il {{date}}",
+      "packageSize": "Confezione: {{size}}",
+      "useThis": "Usa da questo",
+      "throwOutThis": "Butta questo",
+      "historyTitle": "Quello che è entrato",
+      "historySummary_one": "Ne resta {{active}} su {{total}}",
+      "historySummary_other": "Ne restano {{active}} su {{total}}",
+      "emptyTitle": "Ancora niente"
     },
     "discardBatchesTitle": "Scarta i lotti scaduti",
     "discardBatchesBody": "Questo segnerà tutti i lotti scaduti come sprecati.",
@@ -71,11 +74,9 @@
     "discardPassedItemTitle": "Scarta articolo oltre la data",
     "discardPassedItemBody": "Questo segnerà i {{quantity}} {{unit}} rimanenti come sprecati.",
     "usage": {
-      "entries": "Voci",
-      "mostRecent": "Più recente",
       "totalEntries_one": "{{count}} voce",
       "totalEntries_other": "{{count}} voci",
-      "emptyTitle": "Nessun utilizzo"
+      "emptyTitle": "Ancora niente di registrato"
     },
     "shelfLifeBoth": "{{days}} g ({{openedDays}} g dopo l'apertura)",
     "shelfLifeOpened": "{{days}} g dopo l'apertura",
@@ -142,18 +143,9 @@
     "consumptionByUnit": "Consumo per unità",
     "topRestockedItems": "Articoli più riassortiti",
     "transactionCount": "({{count}} transazioni)",
-    "purposeAdjustment": "Aggiustamento",
-    "purposeCooking": "Cucina",
-    "purposeRestock": "Riassortimento",
-    "purposeWaste": "Spreco",
     "sourceManual": "Manuale",
     "sourceRecipeAuto": "Ricetta (auto)",
     "sourceRecipeManual": "Ricetta (manuale)",
-    "reasonBurnt": "Bruciato",
-    "reasonExpired": "Scaduto",
-    "reasonSpilled": "Versato",
-    "reasonSpoiled": "Andato a male",
-    "reasonTaste": "Gusto",
     "offlineTitle": "Nessun dato offline",
     "needsAccountTitle": "I grafici della dispensa richiedono un account",
     "offlineDescription": "Questi grafici non sono ancora stati caricati per questo periodo. Riconnettiti per vederli."
@@ -208,7 +200,7 @@
   "adjustQuantity": {
     "countedAs": "Conteggio: {{amount}}",
     "systemReason": {
-      "stackMerged": "Rettifica dopo l'unione di articoli",
+      "stackMerged": "Unito a un'altra voce dello stesso articolo",
       "stackPurged": "Rimozione amministrativa"
     }
   },
@@ -256,13 +248,12 @@
   "correctWeight": {
     "invalidWeight": "Inserisci una dimensione valida",
     "reasonRequired": "Fornisci un motivo per la correzione",
-    "title": "Correggi dimensione della confezione",
+    "title": "Correggi la dimensione",
     "correct": "Correggi",
     "netWeightPrefix": "Dimensione della confezione: ",
     "reasonPlaceholder": "Perché stai correggendo la dimensione?"
   },
   "addToPantry": {
-    "restocked": "Scorta di {{name}} aggiornata",
     "amountLeft_one": "Rimane {{amount}}",
     "amountLeft_other": "Rimangono {{amount}}",
     "lowStockSettings": "Impostazioni scorte basse",
@@ -272,7 +263,6 @@
     "itemNamePlaceholder": "es., Latte, Uova, Pane...",
     "brandPlaceholder": "es., Whole Foods, Organic Valley",
     "restockFailed": "Impossibile rifornire l'articolo.",
-    "itemAdded": "Articolo aggiunto alla dispensa",
     "pageMain": "Principale",
     "pageStock": "Scorte",
     "addItemDetails": "Aggiungi dettagli articolo",
@@ -332,6 +322,12 @@
     "stockCheckStale": "È cambiato da quando l'hai visto. Controllalo di nuovo.",
     "stockCheckFailed": "Impossibile salvare il controllo. Riprova.",
     "stockCheckNoneAnswered": "Scegli una risposta per almeno un articolo.",
+    "stockCheckRight_one": "{{count}} era giusto",
+    "stockCheckRight_other": "{{count}} erano giusti",
+    "stockCheckChanged_one": "{{count}} è cambiato",
+    "stockCheckChanged_other": "{{count}} sono cambiati",
+    "stockCheckAreGone_one": "{{count}} è finito",
+    "stockCheckAreGone_other": "{{count}} sono finiti",
     "stockCheckAllGoneTitle": "Questi articoli non sono più nella tua dispensa",
     "stockCheckAllGoneBody": "Sono stati consumati o rimossi, forse da un altro dispositivo.",
     "stockDoubtNotConfirmed": "Non controllato da un po'",
@@ -379,10 +375,6 @@
   "conversionPreview": {
     "approximate": "(circa)"
   },
-  "batchSection": {
-    "viewAll_one": "Vedi il lotto",
-    "viewAll_other": "Vedi tutti i {{count}} lotti"
-  },
   "pantryItemCard": {
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
@@ -402,7 +394,7 @@
     "ifSet": "Impostando {{amount}}:",
     "ifConverted": "Convertendo:",
     "noRoute": "{{from}} non può essere convertito in {{to}} per questo articolo, quindi inserisci quanto ne hai in {{to}}.",
-    "batches": "Ogni lotto",
+    "batches": "Ogni parte",
     "dropsNetWeight": "La dimensione della confezione verrà rimossa.",
     "dropsPortions": "Le porzioni per confezione verranno rimosse.",
     "dropsThresholds": "I livelli di avviso per scorte basse verranno azzerati.",

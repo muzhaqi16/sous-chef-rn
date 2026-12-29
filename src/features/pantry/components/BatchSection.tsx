@@ -1,102 +1,69 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from '#i18n';
-import { View } from 'react-native';
-import { TextLink } from '#components/atoms/TextLink';
-import { StyleSheet } from 'react-native-unistyles';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import { activeInUseOrder } from '#entities/pantryItem/domain/packages';
 import { BatchListItem } from './BatchListItem';
 import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
-import { CollapsibleSection } from '#components/molecules/CollapsibleSection';
+import { DetailSection } from '#components/molecules/DetailSection';
+import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
 
-/** Active batches shown inline; the rest live on the history screen. */
-const INLINE_LIMIT = 3;
+/** Parts in use shown on the page; every part is on its own screen. */
+const SHOWN = 3;
 
 interface BatchSectionProps {
   /**
-   * Every batch the device holds of the stack, used-up ones included.
+   * Every part the device holds of the stack, used-up ones included.
    * `BatchListItem` reads its own row, so a change re-renders that row alone.
    */
   batches: ReadonlyArray<PantryItemBatch>;
-  /** How many batches the stack has, used-up ones included. */
+  /** How many parts the stack has had, used-up ones included. */
   totalCount?: number;
-  onViewAll: () => void;
+  onSeeAll: () => void;
   onUse?: (batchId: string) => void;
-  /** Opens the waste sheet on a batch; absent for someone who cannot remove. */
+  /** Opens the waste sheet on a part; absent for someone who cannot remove. */
   onWaste?: (batchId: string) => void;
   onCorrectSize?: (batchId: string) => void;
 }
 
+/** What an item's stock is made of, in the order it is used, and the way to all of it. */
 export const BatchSection: React.FC<BatchSectionProps> = ({
   batches,
   totalCount,
-  onViewAll,
+  onSeeAll,
   onUse,
   onWaste,
   onCorrectSize,
 }) => {
   const { t } = useTranslation('pantry');
-  const [expanded, setExpanded] = useState(true);
-
   const { openBatch } = useOpenPantryItemBatch();
   const permissions = usePantryPermissions();
 
-  const activeBatches = activeInUseOrder(batches);
-
-  const activeBatchCount = activeBatches.length;
-  // Depleted and wasted batches are never pruned, so the full set is unbounded
-  // — it belongs on its own paginated screen, not inline.
-  const shownBatches = activeBatches.slice(0, INLINE_LIMIT);
-  const allBatchCount = totalCount ?? batches.length;
-  const hasMore = allBatchCount > shownBatches.length;
-
+  const shown = activeInUseOrder(batches).slice(0, SHOWN);
   const handleOpen = (batchId: string) => {
     void openBatch(batchId);
   };
 
   return (
-    <View>
-      <CollapsibleSection
-        title={t('pantryItemDetail.batch.sectionHeader', {
-          count: activeBatchCount,
-        })}
-        expanded={expanded}
-        onToggle={() => setExpanded(shown => !shown)}
-        inset
-      >
-        <View style={styles.content}>
-          {shownBatches.map(batch => (
-            <BatchListItem
-              key={batch.id}
-              batch={batch}
-              onUse={onUse}
-              onOpen={permissions.canEditItems ? handleOpen : undefined}
-              onWaste={permissions.canEditItems ? onWaste : undefined}
-              onCorrectSize={onCorrectSize}
-            />
-          ))}
-
-          {!!hasMore && (
-            <View style={styles.showAll}>
-              <TextLink
-                label={t('batchSection.viewAll', { count: allBatchCount })}
-                onPress={onViewAll}
-              />
-            </View>
-          )}
-        </View>
-      </CollapsibleSection>
-    </View>
+    <DetailSection>
+      <SectionHeaderRow
+        title={t('pantryItemDetail.whatYouHave')}
+        action={
+          (totalCount ?? batches.length) > shown.length
+            ? { label: t('labels.seeAll'), onPress: onSeeAll }
+            : undefined
+        }
+      />
+      {shown.map(batch => (
+        <BatchListItem
+          key={batch.id}
+          batch={batch}
+          onUse={onUse}
+          onOpen={permissions.canEditItems ? handleOpen : undefined}
+          onWaste={permissions.canEditItems ? onWaste : undefined}
+          onCorrectSize={onCorrectSize}
+        />
+      ))}
+    </DetailSection>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  content: {
-    paddingHorizontal: theme.spacing.lg,
-  },
-  showAll: {
-    paddingVertical: theme.spacing.sm,
-    alignItems: 'center',
-  },
-}));

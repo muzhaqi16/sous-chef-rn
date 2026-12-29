@@ -140,7 +140,7 @@
     "moveToPantryFailedRetry": "Impossibile spostare l'articolo nella dispensa. Riprova.",
     "adjustQuantityFailed": "Impossibile regolare la quantità.",
     "correctWeightFailed": "Impossibile correggere la dimensione della confezione.",
-    "openBatchFailed": "Impossibile aprire questo lotto.",
+    "openBatchFailed": "Impossibile salvare l'apertura. Riprova.",
     "wasteBatchFailed": "Impossibile contrassegnare come sprecato.",
     "changedElsewhereTitle": "Modificato altrove",
     "changedElsewhereLatestShown": "È stato modificato altrove dopo che l'hai aperto, quindi la tua modifica non è stata salvata. Ora viene mostrata la versione più recente.",
@@ -170,7 +170,7 @@
       "quantityUnit": "Fai il conteggio in un'unità dello stesso tipo di quella dell'articolo (peso con peso, volume con volume).",
       "remainingUnit": "Inserisci il peso rimasto in un'unità di peso, come g o oz.",
       "itemName": "Inserisci un nome per questo articolo.",
-      "batchId": "Quel lotto non è più disponibile. Aggiorna e riprova.",
+      "batchId": "Quello non è più disponibile. Aggiorna e riprova.",
       "pantryId": "Non hai il permesso di aggiungere articoli a questa dispensa.",
       "newPassword": "Quella password non rispetta le regole: da 8 a 72 caratteri, con una maiuscola, una minuscola e un numero.",
       "currentPassword": "La password attuale non è corretta. Controllala e riprova.",
@@ -201,9 +201,7 @@
   },
   "success": {
     "storageLocationDeleted": "Posizione eliminata",
-    "invitationDeclinedTo": "Invito a {{entityName}} rifiutato",
-    "expiredBatchesDiscarded": "I lotti scaduti sono stati eliminati.",
-    "expiredItemDiscarded": "L'articolo scaduto è stato eliminato."
+    "invitationDeclinedTo": "Invito a {{entityName}} rifiutato"
   },
   "loading": {
     "loading": "Caricamento...",
@@ -761,9 +759,6 @@
     "markComplete": "Segna come completato",
     "markIncomplete": "Segna come non completato",
     "revokeInvite": "Revoca invito",
-    "openBatch": "Apri lotto",
-    "wasteBatch": "Registra il lotto come sprecato",
-    "useFromBatch": "Usa da questo lotto",
     "quickAdd": "Aggiungi {{name}} rapidamente",
     "removeNamed": "Rimuovi {{name}}",
     "editNamed": "Modifica {{name}}",
@@ -1815,7 +1810,7 @@
       "usual_store": "Negozio abituale",
       "pantry": "Dispensa",
       "pantry_item": "Articolo della dispensa",
-      "pantry_item_batch": "Lotto della dispensa",
+      "pantry_item_batch": "Scorta della dispensa",
       "shopping_list": "Lista della spesa",
       "shopping_list_item": "Articolo della spesa",
       "recipe": "Ricetta",
@@ -1885,13 +1880,13 @@
     "formatsHint": "Formati: 1/4, 1 1/4, 0.75 o 2"
   },
   "usagePurpose": {
-    "ADJUSTMENT": "Inventario corretto",
+    "ADJUSTMENT": "Contato",
     "COOKING": "Cucinato",
-    "GENERAL": "Consumato",
+    "GENERAL": "Usato",
     "MEAL_PREP": "Preparazione pasti",
-    "RESTOCK": "Rifornito",
+    "RESTOCK": "Comprato",
     "TRANSFER": "Trasferimento",
-    "WASTE": "Sprecato",
+    "WASTE": "Buttato",
     "GIFT": "Regalo",
     "SNACK": "Spuntino"
   },

@@ -382,14 +382,14 @@ describe('PantryDetailInfo', () => {
     const onCorrectPackageSize = jest.fn();
     showDetail({}, { netWeightText: '500g', onCorrectPackageSize });
 
-    fireEvent.press(screen.getByLabelText('Correct package size'));
+    fireEvent.press(screen.getByLabelText('Correct the size'));
     expect(onCorrectPackageSize).toHaveBeenCalled();
   });
 
   it('offers no correction when the screen passes none', () => {
     showDetail({}, { netWeightText: '500g' });
 
-    expect(screen.queryByLabelText('Correct package size')).toBeNull();
+    expect(screen.queryByLabelText('Correct the size')).toBeNull();
   });
 
   it.each<[number, number | null, string]>([

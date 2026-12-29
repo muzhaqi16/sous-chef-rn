@@ -1,5 +1,6 @@
 import type { Amount, UnitType } from '#domain/measure';
 import type { ExpiryKind } from '#domain/expiry';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import {
   contentsAtLevel,
   FULL_LEVEL,
@@ -74,6 +75,15 @@ type CountedStack = Pick<
 /** The reason the server is given for a count, which asks a person for none. */
 export const COUNT_REASON = 'Count';
 
+/** Reasons nobody wrote: a count's own, and the one the server gives a check. */
+const FIXED_REASONS: readonly string[] = [COUNT_REASON, 'Stock check'];
+
+/** A note as someone wrote it; null for none, and for a reason nobody wrote. */
+export const writtenNote = (note: string | null | undefined): string | null => {
+  const written = firstNonBlank(note) ?? null;
+  return written && FIXED_REASONS.includes(written) ? null : written;
+};
+
 export const isMeasured = (type: UnitType): boolean =>
   type === 'WEIGHT' || type === 'VOLUME';
 
@@ -118,19 +128,26 @@ function countedBy(
   };
 }
 
-/** How a stack is counted, and the stock more of it joins. */
-export function stockRecordOf(
-  stack: CountedStack,
+/** The stock that more of a stack joins; null where it holds none. */
+export function joinedStockOf(
+  stack: Pick<PantryItem, 'heldQuantity' | 'expiresOn' | 'expiryKind'>,
   batches: readonly PantryItemBatch[],
-): StockRecord {
+): JoinedStock | null {
+  if (stack.heldQuantity <= 0) return null;
   // A stack whose purchases the device lacks is dated by its own row.
   const { expiresOn, expiryKind } =
     currentStockOf(activeInUseOrder(batches)) ?? stack;
-  return {
-    counted: countedBy(stack, batches),
-    joins: stack.heldQuantity > 0 ? { expiresOn, expiryKind } : null,
-  };
+  return { expiresOn, expiryKind };
 }
+
+/** How a stack is counted, and the stock more of it joins. */
+export const stockRecordOf = (
+  stack: CountedStack,
+  batches: readonly PantryItemBatch[],
+): StockRecord => ({
+  counted: countedBy(stack, batches),
+  joins: joinedStockOf(stack, batches),
+});
 
 /** What the open package holds, as a count states it. */
 interface OpenStated {

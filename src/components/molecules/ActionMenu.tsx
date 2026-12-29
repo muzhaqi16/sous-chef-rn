@@ -69,6 +69,7 @@ const SF_SYMBOL: Partial<Record<IconName, string>> = {
   'refresh-outline': 'arrow.clockwise',
   'remove-circle-outline': 'minus.circle',
   'restaurant-outline': 'fork.knife',
+  'scale-outline': 'scalemass',
   'scan-outline': 'viewfinder',
   search: 'magnifyingglass',
   'search-outline': 'magnifyingglass',

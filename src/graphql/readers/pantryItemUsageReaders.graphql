@@ -4,6 +4,7 @@ fragment PantryItemUsageReaders on PantryItemUsage {
   adjustmentKind
   adjustmentReason
   isEstimated
+  notes
   pantryItem {
     id
     version
@@ -33,4 +34,8 @@ fragment PantryItemUsageReaders on PantryItemUsage {
     currencyCode
   }
   usedAt
+  usedBy {
+    id
+  }
+  wasteReason
 }

@@ -92,23 +92,29 @@ export interface PantryActionSharedState {
   openPackage: OpenPackage | null;
 }
 
+/** One line of a stack's history: stock that came in, went out or was corrected. */
 export interface UsageRecord {
   id: string;
   usedAt: string;
   quantityUsed: number;
   purpose: UsagePurpose;
-  adjustmentKind?: AdjustmentKind | null;
-  adjustmentReason?: string | null;
-  usageUnit?: UnitLabelSource | null;
+  adjustmentKind: AdjustmentKind | null;
+  usageUnit: UnitLabelSource | null;
+  /** Who recorded it, where the home has more than one member. */
+  who: string | null;
+  /** What the person wrote on it; the server's fixed text is left out. */
+  note: string | null;
+  /** Why it was thrown out, where a reason was given. */
+  wasteReason: WasteReason | null;
   /** On a purchase, what was paid, in its own currency; null when unknown. */
-  totalCost?: Money | null;
+  totalCost: Money | null;
   /**
    * The amount as stated, read in both systems, where the stack moved by
    * another: a recount's, or a recipe's drawn on an estimate.
    */
-  statedAmount?: MeasureShape | null;
+  statedAmount: MeasureShape | null;
   /** The use is an estimate the person confirmed for `statedAmount`. */
-  isEstimated?: boolean;
+  isEstimated: boolean;
 }
 
 export interface PackageSizeCorrectionInput {

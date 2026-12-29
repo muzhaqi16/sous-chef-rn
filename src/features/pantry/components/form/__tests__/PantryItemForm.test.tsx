@@ -45,6 +45,7 @@ import {
 } from '#operations/item/unit.generated';
 import { inOneBatch } from '#/test-utils/inOneBatch';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
+import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
 import { PantryItemForm } from '../PantryItemForm';
 import {
   editItemSchema,
@@ -145,6 +146,7 @@ function openForm({ stack = flour() }: Render = {}) {
   renderOnDevice(
     <FieldRendererProvider renderers={catalogFieldRenderers}>
       <PantryItemForm itemId="item-1" />
+      <FixCountSheet />
     </FieldRendererProvider>,
     {
       seed: [

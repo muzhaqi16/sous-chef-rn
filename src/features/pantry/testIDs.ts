@@ -12,6 +12,7 @@ export const pantryTestIDs = {
   stockCheckEntry: 'pantry-stock-check-entry',
   stockCheckNotNow: 'pantry-stock-check-not-now',
   /** A batch row's use, taken from that batch alone. */
+  batchMenu: (batchId: string) => `pantry-batch-menu-${batchId}`,
   batchUse: (batchId: string) => `pantry-batch-use-${batchId}`,
   stockCheckSave: 'pantry-stock-check-save',
   stockCheckRow: (pantryItemId: string) => `pantry-stock-check-${pantryItemId}`,

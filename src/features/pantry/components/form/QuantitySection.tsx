@@ -12,8 +12,8 @@ import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAut
 import { FieldRow } from '#components/atoms/FieldRow';
 import type { Unit } from '#domain/reference';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { openFixCount } from '#store/accessors';
 import { unitLabel } from '#utils/formatQuantity';
-import { FixCountSheet } from '../modals/FixCountSheet';
 import type { PantryItemFormValues } from './pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
@@ -32,7 +32,6 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
   onUnitSelected,
 }) => {
   const { t } = useTranslation('pantry');
-  const [fixingCount, setFixingCount] = useState(false);
   // Named through the close, so the label doesn't change as it slides shut.
   const [asked, setAsked] = useState(movesTo);
   if (movesTo && movesTo !== asked) setAsked(movesTo);
@@ -86,7 +85,7 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
       <View style={styles.linkRow}>
         <TextLink
           label={t('stockCount.title')}
-          onPress={() => setFixingCount(true)}
+          onPress={() => openFixCount(pantryItemId)}
           testID={pantryTestIDs.itemCountButton}
         />
       </View>
@@ -126,12 +125,6 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
           )}
         />
       </FieldRow>
-
-      <FixCountSheet
-        visible={fixingCount}
-        pantryItemId={pantryItemId}
-        onClose={() => setFixingCount(false)}
-      />
     </View>
   );
 };

@@ -222,13 +222,6 @@ const CorrectPackageSizeForm: React.FC<
             <Text role="heading" style={commonStyles.bottomSheetItemName}>
               {pantryItem.name}
             </Text>
-            <View style={commonStyles.bottomSheetItemRow}>
-              <Text role="body" tone="secondary">
-                {t('pantryItemDetail.batch.number', {
-                  number: batch.batchNumber,
-                })}
-              </Text>
-            </View>
             {!!sizeText && (
               <View style={commonStyles.bottomSheetItemRow}>
                 <Text role="body" tone="secondary">

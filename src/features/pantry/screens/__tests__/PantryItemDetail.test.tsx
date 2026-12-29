@@ -31,13 +31,18 @@ import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.genera
 import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { AdjustmentKind, UsagePurpose } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
-import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
+import {
+  GetPantryItemDocument,
+  type GetPantryItemQuery,
+} from '../usePantryItemDetailData.generated';
+import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
 import { PantryItemDetail } from '../PantryItemDetail';
 import { clockAt } from '#/test-utils/clockAt';
 
@@ -101,6 +106,8 @@ interface Open {
   batches?: readonly PantryItemBatchSeed[];
   itemId?: string;
   membership?: Membership;
+  /** The others in the home; nobody unless said. */
+  members?: HomeSeed['members'];
   readsIn?: ReadingSystem;
   server?: EdgeServer;
   stockChecks?: boolean;
@@ -133,6 +140,7 @@ function renderDetail({
   batches,
   itemId = 'pi1',
   membership = OWNER,
+  members,
   readsIn = 'METRIC',
   server = holdingIt(),
   stockChecks = true,
@@ -146,16 +154,19 @@ function renderDetail({
     items: stack ? [aPantryItem({ id: 'pi1', ...stack, batches })] : [],
   });
   renderOnDevice(
-    <PantryItemDetail
-      route={{ params: { itemId } }}
-      RecipesSection={RecipesSection}
-    />,
+    <>
+      <PantryItemDetail
+        route={{ params: { itemId } }}
+        RecipesSection={RecipesSection}
+      />
+      <FixCountSheet />
+    </>,
     {
       screens: reached,
       ...(fromTabs && { from: { name: 'Home' } }),
       seed: [
         anAccount({ readsIn, pricesOn: true }),
-        aHome({ id: 'home-1', pantries: ['p1'], ...membership }),
+        aHome({ id: 'home-1', pantries: ['p1'], members, ...membership }),
         aheadOfReference ? beforeTheReference(pantry) : pantry,
       ],
       link: server.link,
@@ -801,8 +812,8 @@ describe('vouching for a stack past its date', () => {
   });
 });
 
-// A use from one batch alone is part of stock tracking.
-describe('using one batch', () => {
+// A use from one part alone is part of stock tracking.
+describe('using one part', () => {
   const TWO_BATCHES: PantryItemBatchSeed[] = [
     { id: 'b1', status: 'ACTIVE', quantity: 1 },
     { id: 'b2', status: 'ACTIVE', quantity: 1 },
@@ -812,18 +823,91 @@ describe('using one batch', () => {
     { tracking: 'on', stockChecks: true, offered: true },
     { tracking: 'off', stockChecks: false, offered: false },
   ])(
-    'is offered on each batch with stock tracking $tracking: $offered',
+    'is offered on each part with stock tracking $tracking: $offered',
     async ({ stockChecks, offered }) => {
       await openDetail({ batches: TWO_BATCHES, stockChecks });
 
-      expect(screen.getAllByLabelText(t('a11y.wasteBatch'))).toHaveLength(2);
+      expect(shown('What you have')).toBe(true);
       for (const { id } of TWO_BATCHES) {
+        fireEvent.press(screen.getByTestId(pantryTestIDs.batchMenu(id)));
         expect(screen.queryByTestId(pantryTestIDs.batchUse(id)) !== null).toBe(
           offered,
         );
       }
+      expect(screen.getAllByText('Throw this one out')).toHaveLength(2);
     },
   );
+});
+
+type HistoryRow = NonNullable<
+  GetPantryItemQuery['pantryItem']
+>['usageRecordsConnection']['edges'][number]['node'];
+
+describe('its history', () => {
+  /** A use of 1 L by the person signed in, unless said. */
+  const line = (id: string, row: Partial<HistoryRow>) => ({
+    node: {
+      id,
+      usedAt: '2026-12-28T12:00:00Z',
+      purpose: UsagePurpose.General,
+      quantityUsed: { value: 1, unitId: unitIdOf('L') },
+      usedBy: { id: 'user-1' },
+      adjustmentKind: null,
+      adjustmentReason: null,
+      notes: null,
+      wasteReason: null,
+      totalPrice: null,
+      statedAmount: null,
+      isEstimated: false,
+      ...row,
+    },
+  });
+
+  it('says what happened, who did it, what it cost and what they wrote', async () => {
+    const server = holdingIt().answers(GetPantryItemDocument, {
+      pantryItem: {
+        id: 'pi1',
+        version: 1,
+        usageRecordsConnection: {
+          totalCount: 4,
+          edges: [
+            line('counted', {
+              purpose: UsagePurpose.Restock,
+              adjustmentKind: AdjustmentKind.User,
+              adjustmentReason: 'Count',
+              notes: 'Count',
+            }),
+            line('bought', {
+              purpose: UsagePurpose.Restock,
+              totalPrice: {
+                __typename: 'CurrencyAmount',
+                amount: '3.49',
+                currencyCode: 'USD',
+              },
+              notes: 'On sale',
+            }),
+            line('used', { usedBy: { __typename: 'User', id: 'user-2' } }),
+            line('older', { purpose: UsagePurpose.Cooking }),
+          ],
+        },
+      },
+    });
+    await openDetail({
+      server,
+      members: [{ userId: 'user-2', name: 'Ana' }],
+    });
+
+    expect(shown('Counted')).toBe(true);
+    expect(shown('Count')).toBe(false);
+    expect(shown('Bought')).toBe(true);
+    expect(shown('$3.49')).toBe(true);
+    expect(shown('On sale')).toBe(true);
+    expect(shown('Dec 28, 2026 · You')).toBe(true);
+    expect(shown('Dec 28, 2026 · Ana')).toBe(true);
+    // The three newest; the rest are one tap away.
+    expect(shown('Cooked')).toBe(false);
+    expect(shown('See all')).toBe(true);
+  });
 });
 
 describe('recipes to try', () => {
@@ -930,6 +1014,7 @@ describe('what the stock cost', () => {
     costPerUnit: costPerUnit === null ? null : usd(costPerUnit),
     totalCost: totalCost === null ? null : usd(totalCost),
     createdAt,
+    purchasedOn: totalCost === null ? null : createdAt,
   });
 
   it('labels a restocked rate as an average, and names the last purchase', async () => {

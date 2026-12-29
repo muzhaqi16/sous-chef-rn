@@ -49,7 +49,9 @@ import {
   type StockCheckFormValues,
   type StockCheckRowValues,
 } from '../components/stockCheckFormConfig';
+import { checkFound } from '../domain/stockCheck';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 
 /** A row whose date has come is vouched for, Still good, rather than only held. */
@@ -312,6 +314,13 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
         });
       }
     }
+    const { right, changed, gone } = checkFound(recorded);
+    const found = [
+      right > 0 && t('pantryScreen.stockCheckRight', { count: right }),
+      changed > 0 && t('pantryScreen.stockCheckChanged', { count: changed }),
+      gone > 0 && t('pantryScreen.stockCheckAreGone', { count: gone }),
+    ].filter(Boolean);
+    if (found.length > 0) toastService.success(found.join(', '));
     onSaved?.(recorded.map(({ row }) => row.id));
     if (refused.length === 0 && unsent.length === 0) {
       onDismiss();

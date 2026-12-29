@@ -220,12 +220,16 @@ export function formatReading(reading: MeasureReadingShape): string | null {
 
 const NO_BREAK_SPACE = String.fromCharCode(0xa0);
 
-/** A package's size in a caption that wraps: "12 oz" never splits across lines. */
+/** An amount inside text that wraps: "12 oz" never splits across lines. */
+export const unbroken = (amount: string): string =>
+  amount.replaceAll(' ', NO_BREAK_SPACE);
+
+/** A package's size in a caption that wraps. */
 export function formatPackageSize(
   quantity: number | null | undefined,
   unit: UnitLabelSource | null | undefined,
 ): string {
-  return formatQuantityWithUnit(quantity, unit).replaceAll(' ', NO_BREAK_SPACE);
+  return unbroken(formatQuantityWithUnit(quantity, unit));
 }
 
 /**

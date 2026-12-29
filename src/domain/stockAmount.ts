@@ -1,4 +1,4 @@
-import type { UnitType } from '#domain/measure';
+import type { Amount, UnitType } from '#domain/measure';
 import { parseStoredQuantityText } from '#domain/quantityText';
 
 /** One package's net content: 500 g. */
@@ -46,6 +46,14 @@ export const flexibleQuantityValue = (
   quantity: number | string,
 ): number | null =>
   typeof quantity === 'number' ? quantity : parseStoredQuantityText(quantity);
+
+/** An amount stated in a unit; null for packages, or one naming no unit. */
+export function measuredAmountOf({ measured }: StockAmount): Amount | null {
+  const quantity = measured && flexibleQuantityValue(measured.quantity);
+  return measured?.unitId && quantity != null
+    ? { quantity, unitId: measured.unitId }
+    : null;
+}
 
 interface StockAmountOptions {
   /** Records `quantity` as that many whole packages, not an amount in a unit. */

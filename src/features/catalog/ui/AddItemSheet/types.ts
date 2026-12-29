@@ -20,11 +20,6 @@ export interface SuggestionGroupConfig<
   dismissible?: boolean;
 }
 
-export interface QuickAddConfig {
-  /** Interpolates `{{name}}`. */
-  toastMessageKey: TranslationKey<'common'>;
-}
-
 export interface AddDetailsConfig {
   /** Shows the "Add Manually" affordance. */
   enabled: boolean;
@@ -42,7 +37,6 @@ export interface AddItemSheetConfig<
   testIDPrefix: string;
   searchPlaceholderKey: TranslationKey<'catalog'>;
   suggestionGroups: SuggestionGroupConfig<T>[];
-  quickAdd: QuickAddConfig;
   addDetails: AddDetailsConfig;
   /** Defer the query past the sheet's open animation (a frame, then idle). */
   deferFetch: boolean;

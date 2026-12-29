@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import React from 'react';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   aPantry,
@@ -12,6 +17,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { counted } from '#/test-utils/countedEvents';
+import { saidRecorded, tapFix } from '#/test-utils/stockMessages';
 import { Text } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 import { PACKAGE_LEVELS } from '#entities/pantryItem/domain/openPackage';
@@ -23,6 +29,7 @@ import {
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { translateIn } from '#i18n';
+import { openFixCount } from '#store/accessors';
 import { FixCountSheet } from '../FixCountSheet';
 
 const t = translateIn('pantry');
@@ -30,15 +37,10 @@ const t = translateIn('pantry');
 /** The stack's amount as its page shows it, under the count of it. */
 function CountedStack() {
   const stack = usePantryItem('stack');
-  const [visible, setVisible] = useState(true);
   return (
     <>
       <Text>{`now ${stack ? formatAmountLeft(stack, 'METRIC') : 'none'}`}</Text>
-      <FixCountSheet
-        visible={visible}
-        pantryItemId="stack"
-        onClose={() => setVisible(false)}
-      />
+      <FixCountSheet />
     </>
   );
 }
@@ -55,6 +57,9 @@ const openOn = (stack: Omit<PantryItemSeed, 'id'>) => {
       aPantry({ id: 'P1', items: [aPantryItem({ id: 'stack', ...stack })] }),
     ],
     link: server.link,
+  });
+  act(() => {
+    openFixCount('stack');
   });
   return server;
 };
@@ -109,6 +114,7 @@ it.each<{
   more?: string;
   sends: object;
   reads: string;
+  says: string;
 }>([
   {
     what: 'one jar fewer, the open one as it was',
@@ -117,6 +123,7 @@ it.each<{
     change: [type('2')],
     sends: packages(1, 0.5, 'jar'),
     reads: '1 1/2 jars',
+    says: 'Counted 1 jar less',
   },
   {
     what: 'the open one emptier than recorded',
@@ -125,6 +132,7 @@ it.each<{
     change: [setLevel(1 / 2)],
     sends: packages(1, 0.5, 'jar'),
     reads: '1 1/2 jars',
+    says: 'Counted 1/2 jar less',
   },
   {
     what: 'the open one fuller than recorded, which is nothing more',
@@ -133,6 +141,7 @@ it.each<{
     change: [setLevel(1 / 2)],
     sends: packages(1, 0.5, 'jar'),
     reads: '1 1/2 jars',
+    says: 'Counted 1/4 jar more',
   },
   {
     what: 'loose rice as one amount',
@@ -141,6 +150,7 @@ it.each<{
     change: [type('450')],
     sends: { quantity: inUnit(450, 'g') },
     reads: '450 g',
+    says: 'Counted 50 g less',
   },
   {
     what: 'two part-used jars as one amount',
@@ -155,6 +165,7 @@ it.each<{
     change: [type('1/2')],
     sends: { quantity: inUnit(0.5, 'jar') },
     reads: '1/2 jar',
+    says: 'Counted 1/4 jar less',
   },
   {
     what: 'two more at the back of the cupboard, with the rest',
@@ -165,6 +176,7 @@ it.each<{
     more: '2 cans',
     sends: { ...packages(5, 0, 'can'), found: { isCombined: true } },
     reads: '5 cans',
+    says: 'Counted 2 cans more · Expires Jan 5, 2030 with the rest',
   },
   {
     what: 'two of what was used up, with no date',
@@ -174,6 +186,7 @@ it.each<{
     more: '2 cans',
     sends: { ...packages(2, 0, 'can'), found: { separate: {} } },
     reads: '2 cans',
+    says: 'Counted 2 cans more',
   },
   {
     what: 'a dozen and a half eggs, read in dozens',
@@ -187,6 +200,7 @@ it.each<{
     more: '6 pc',
     sends: { ...packages(18, 0, 'pc'), found: { isCombined: true } },
     reads: '1 1/2 dozen',
+    says: 'Counted 6 pc more',
   },
   {
     what: 'the eggs left in the open carton',
@@ -203,30 +217,35 @@ it.each<{
     ],
     sends: packages(1, 5, 'pc'),
     reads: '17 pc',
+    says: 'Counted 7 pc less',
   },
-])('counts $what', async ({ of, opensOn, change, more, sends, reads }) => {
-  const server = openOn(of);
-  expect(field()).toHaveProp('value', opensOn);
+])(
+  'counts $what',
+  async ({ of, opensOn, change, more, sends, reads, says }) => {
+    const server = openOn(of);
+    expect(field()).toHaveProp('value', opensOn);
 
-  for (const step of change) step();
-  expect(screen.queryByTestId(pantryTestIDs.countAlreadyHere) !== null).toBe(
-    more !== undefined,
-  );
-  if (more) {
-    expect(
-      screen.getByText(t('stockCount.more', { amount: more })),
-    ).toBeOnTheScreen();
-  }
-  await save();
-  await server.receives(AdjustPantryItemQuantityDocument);
+    for (const step of change) step();
+    expect(screen.queryByTestId(pantryTestIDs.countAlreadyHere) !== null).toBe(
+      more !== undefined,
+    );
+    if (more) {
+      expect(
+        screen.getByText(t('stockCount.more', { amount: more })),
+      ).toBeOnTheScreen();
+    }
+    await save();
+    await server.receives(AdjustPantryItemQuantityDocument);
 
-  expect(sent(server)).toEqual({
-    corrections: [{ id: 'stack', reason: 'Count', version: 1, ...sends }],
-    restocks: [],
-  });
-  expect(screen.getByText(`now ${reads}`)).toBeVisible();
-  expect(screen.queryByTestId(pantryTestIDs.countSave)).toBeNull();
-});
+    expect(sent(server)).toEqual({
+      corrections: [{ id: 'stack', reason: 'Count', version: 1, ...sends }],
+      restocks: [],
+    });
+    expect(screen.getByText(`now ${reads}`)).toBeVisible();
+    expect(screen.queryByTestId(pantryTestIDs.countSave)).toBeNull();
+    expect(saidRecorded()).toEqual([`Item stack: ${reads} | ${says}`]);
+  },
+);
 
 it.each<{
   what: string;
@@ -322,6 +341,17 @@ it('sends the note given as why', async () => {
   expect(sent(server).corrections).toEqual([
     expect.objectContaining({ reason: 'Dropped one' }),
   ]);
+});
+
+it('opens again on the amount after, from the message a change gave', async () => {
+  const server = openOn(CANS);
+  type('2')();
+  await save();
+  await server.receives(AdjustPantryItemQuantityDocument);
+
+  tapFix();
+
+  expect(field()).toHaveProp('value', '2');
 });
 
 it('records nothing where nothing was changed, and refuses what is no amount', async () => {

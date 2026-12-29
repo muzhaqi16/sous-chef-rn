@@ -17,11 +17,11 @@ export interface BatchPricingSummary {
    */
   isRateDiluted: boolean;
   /**
-   * The newest priced batch: what the last acquisition cost, in its own
-   * currency (a batch bought abroad keeps it), and when.
+   * The newest priced purchase: what it cost, in its own currency (a batch
+   * bought abroad keeps it), and when. Stock a count found was not bought.
    */
   lastPurchase: {
-    /** Its purchase's day (a receipt's printed one), else when it was recorded. */
+    /** Its day: a receipt's printed one, else when it was made. */
     date: string;
     totalCost: Money | null;
   } | null;
@@ -33,9 +33,6 @@ export interface BatchPricingSummary {
  */
 const isPriced = (batch: Priced): boolean =>
   batch.costPerUnit != null || batch.totalCost != null;
-
-const acquiredAt = (batch: Priced): string =>
-  batch.purchasedOn ?? batch.createdAt;
 
 /**
  * `PantryItem.unitCost`/`totalCost` are the server's, derived from these same
@@ -51,29 +48,24 @@ export function summarizeBatchPricing(
   // ALL batches, not just active: consuming the newest would otherwise walk
   // this back to an older acquisition. Newest by when it was bought, so an old
   // receipt confirmed late doesn't pass for the latest purchase.
-  const acquired = batches.filter(isPriced);
-  const newest =
-    acquired.length > 0
-      ? acquired.reduce((latest, b) => {
-          // Instants, not strings: '.500Z' sorts below 'Z' lexicographically.
-          const at = Date.parse(acquiredAt(b));
-          const latestAt = Date.parse(acquiredAt(latest));
-          const later =
-            at > latestAt ||
-            (at === latestAt &&
-              Date.parse(b.createdAt) > Date.parse(latest.createdAt));
-          return later ? b : latest;
-        })
-      : null;
+  const [newest] = batches
+    .flatMap(batch =>
+      batch.purchasedOn !== null && isPriced(batch)
+        ? [{ ...batch, date: batch.purchasedOn }]
+        : [],
+    )
+    // Instants, not strings: '.500Z' sorts below 'Z' lexicographically.
+    .sort(
+      (a, b) =>
+        Date.parse(b.date) - Date.parse(a.date) ||
+        Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    );
 
   return {
     isAveraged: priced.length > 1,
     isRateDiluted: priced.length > 0 && priced.length < active.length,
     lastPurchase: newest
-      ? {
-          date: acquiredAt(newest),
-          totalCost: newest.totalCost,
-        }
+      ? { date: newest.date, totalCost: newest.totalCost }
       : null,
   };
 }

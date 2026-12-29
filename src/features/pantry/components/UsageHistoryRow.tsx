@@ -1,7 +1,5 @@
 import React from 'react';
-import { isTranslationKey, useTranslation } from '#i18n';
-import type { TranslationKey } from '#i18n';
-import type { Translate } from '#i18n/types';
+import { useTranslation, type TranslationKey } from '#i18n';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import type { AdjustmentKind } from '#entities/pantryItem/domain/usage';
@@ -11,106 +9,82 @@ import { formatQuantityWithUnit, formatReading } from '#utils/formatQuantity';
 import { useMoney } from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import type { UsageRecord } from '#features/pantry/types';
+import { usagePurposeLabel } from '#features/pantry/utils/usagePurposes';
+import { wasteReasonLabel } from '#features/pantry/utils/wasteReasons';
+import { isOwnKey } from '#domain/isOwnKey';
 import { readingOf, type ReadingSystem } from '#domain/measure';
 
-/** Local copy for the kinds the server writes itself. */
+/** Local copy for the kinds the server writes itself; a person's has a note. */
 const SYSTEM_REASON_KEY: Record<
   AdjustmentKind,
   TranslationKey<'pantry'> | null
 > = {
-  // A person's own words; nothing to substitute.
   USER: null,
   STACK_MERGE: 'adjustQuantity.systemReason.stackMerged',
   STACK_PURGED: 'adjustQuantity.systemReason.stackPurged',
 };
 
-/**
- * The line a correction shows: local copy for a kind the server wrote, the
- * person's own text for their own correction. Null when there is nothing to
- * say — an unknown kind included, since its reason is then the server's.
- */
-const correctionText = (
-  usage: UsageRecord,
-  t: Translate<'pantry'>,
-): string | null => {
-  const kind = usage.adjustmentKind;
-  if (!kind) return null;
-  const key = SYSTEM_REASON_KEY[kind];
-  if (key) return t(key);
-  // A kind this build does not know reaches neither arm: its reason is the
-  // server's, not a person's, so it stays off the screen.
-  if (kind !== 'USER') return null;
-  return usage.adjustmentReason ?? null;
-};
-
-/** One ledger line of the full-history screen. */
-export const UsageHistoryRow: React.FC<{
+interface UsageHistoryRowProps {
   usage: UsageRecord;
   /** The system a recount stated in a unit reads in. */
   readingSystem: ReadingSystem;
-}> = ({ usage, readingSystem }) => {
+}
+
+/** One line of an item's history: what happened, when, who did it, how much. */
+export const UsageHistoryRow: React.FC<UsageHistoryRowProps> = ({
+  usage,
+  readingSystem,
+}) => {
   const { t } = useTranslation('pantry');
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
 
+  const { adjustmentKind, wasteReason, totalCost, statedAmount } = usage;
   // Read off the kind, not the purpose: found stock is a RESTOCK row too.
-  const isCorrection = usage.adjustmentKind != null;
-  // Only a purchase carries one; 0 is a price, null is unknown.
-  const pricePaid =
-    !showsCost || usage.totalCost == null ? null : money(usage.totalCost);
-  const correction = correctionText(usage, t);
-  const stated = usage.statedAmount
-    ? formatReading(readingOf(usage.statedAmount, readingSystem))
+  const isCorrection = adjustmentKind !== null;
+  const did = usagePurposeLabel(isCorrection ? 'ADJUSTMENT' : usage.purpose, t);
+  const systemReason =
+    adjustmentKind && isOwnKey(SYSTEM_REASON_KEY, adjustmentKind)
+      ? SYSTEM_REASON_KEY[adjustmentKind]
+      : null;
+  const stated = statedAmount
+    ? formatReading(readingOf(statedAmount, readingSystem))
     : null;
   // An estimate is good for "3 tbsp", not for the 0.094 carton it took off.
   const estimatedFor = usage.isEstimated ? stated : null;
-  // `string`: the wire can carry a purpose this client's enum predates;
-  // `PURPOSE_LABEL_KEYS` (`analyticsTabs/shared.tsx`) types the ones it knows.
-  const purposeKey: string = `usagePurpose.${
-    isCorrection ? 'ADJUSTMENT' : usage.purpose
-  }`;
-  const purposeLabel = isTranslationKey(purposeKey, 'pantry')
-    ? t(purposeKey)
-    : t('labels.unknown');
+  const facts = [
+    systemReason && t(systemReason),
+    wasteReason && wasteReasonLabel(wasteReason, t),
+    stated &&
+      (estimatedFor
+        ? t('consumeItem.estimated')
+        : t('adjustQuantity.countedAs', { amount: stated })),
+    // 0 is a price, null is unknown.
+    showsCost && totalCost && money(totalCost),
+  ].filter(Boolean);
   // The amount is never negative: only a RESTOCK row puts stock in.
-  const quantityPrefix = usage.purpose === 'RESTOCK' ? '+' : '-';
+  const sign = usage.purpose === 'RESTOCK' ? '+' : '-';
 
   return (
     <View style={styles.row}>
-      <View style={styles.dateStore}>
-        <Text role="bodyStrong">{formatDate(usage.usedAt)}</Text>
-        {!!purposeLabel && (
-          <Text
-            role="caption"
-            tone={isCorrection ? undefined : 'secondary'}
-            style={[styles.store, isCorrection && styles.adjustmentPurpose]}
-          >
-            {purposeLabel}
+      <View style={styles.what}>
+        <Text role="bodyStrong">{did}</Text>
+        <Text role="caption" tone="secondary">
+          {[formatDate(usage.usedAt), usage.who].filter(Boolean).join(' · ')}
+        </Text>
+        {facts.length > 0 ? (
+          <Text role="caption" tone="secondary">
+            {facts.join(' · ')}
           </Text>
-        )}
-        {!!correction && (
-          <Text role="caption" tone="tertiary" style={styles.adjustmentReason}>
-            {correction}
+        ) : null}
+        {usage.note ? (
+          <Text role="caption" tone="secondary">
+            {usage.note}
           </Text>
-        )}
-        {!!stated && (
-          <Text role="caption" tone="tertiary" style={styles.adjustmentReason}>
-            {estimatedFor
-              ? t('consumeItem.estimated')
-              : t('adjustQuantity.countedAs', { amount: stated })}
-          </Text>
-        )}
-        {pricePaid !== null && (
-          <Text role="caption" tone="tertiary" style={styles.adjustmentReason}>
-            {pricePaid}
-          </Text>
-        )}
+        ) : null}
       </View>
-      <Text
-        role="bodyStrong"
-        style={isCorrection ? styles.adjustmentQuantity : undefined}
-      >
-        {quantityPrefix}
+      <Text role="bodyStrong">
+        {sign}
         {estimatedFor ??
           formatQuantityWithUnit(usage.quantityUsed, usage.usageUnit)}
       </Text>
@@ -122,22 +96,12 @@ const styles = StyleSheet.create(theme => ({
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: theme.spacing.md,
     paddingVertical: theme.spacing.md,
   },
-  dateStore: {
+  what: {
     flex: 1,
-  },
-  store: {
-    marginTop: theme.spacing.xs,
-  },
-  adjustmentPurpose: {
-    color: theme.colors.warning,
-  },
-  adjustmentReason: {
-    marginTop: theme.spacing.xs,
-  },
-  adjustmentQuantity: {
-    color: theme.colors.warning,
+    gap: theme.spacing.xs,
   },
 }));

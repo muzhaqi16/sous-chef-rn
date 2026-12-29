@@ -8,11 +8,12 @@ import type { PantryPermissions } from '#features/pantry/domain/pantryPermission
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
+import { openFixCount } from '#store/accessors';
 
 interface PantryItemHeaderActionsOptions {
   item: Pick<
     PantryItemDetail,
-    'quantity' | 'condition' | 'earliestBatchExpiresOn' | 'expiresOn'
+    'id' | 'quantity' | 'condition' | 'earliestBatchExpiresOn' | 'expiresOn'
   >;
   batches: readonly PantryItemBatch[];
   today: string;
@@ -72,7 +73,7 @@ export function pantryItemHeaderActions({
           {
             icon: 'swap-vertical-outline',
             accessibilityLabel: t('stockCount.title'),
-            onPress: () => openSheet({ type: 'count' }),
+            onPress: () => openFixCount(item.id),
             testID: pantryTestIDs.itemCountButton,
           },
           {

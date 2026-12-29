@@ -379,5 +379,22 @@
     "eachHolds": "Each holds",
     "unitPlaceholder": "lb, can",
     "sizeInvalid": "Enter a size greater than 0."
+  },
+  "stockChange": {
+    "now": "{{name}}: {{amount}}",
+    "noneLeft": "{{name}}: none left",
+    "bought": "Bought {{amount}}",
+    "used": "Used {{amount}}",
+    "cooked": "Cooked {{amount}}",
+    "threwOut": "Threw out {{amount}}",
+    "threwOutExpired": "Threw out what had expired",
+    "countedMore": "Counted {{amount}} more",
+    "countedLess": "Counted {{amount}} less",
+    "added": "Added to your pantry",
+    "joined": "Added {{amount}} to what you had",
+    "estimated": "Expires {{date}} (estimate)",
+    "withRest": "Expires {{date}} with the rest",
+    "willEstimate": "We'll estimate its date",
+    "fix": "Fix"
   }
 }

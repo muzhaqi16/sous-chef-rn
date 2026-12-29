@@ -542,6 +542,7 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
           }
           isLowStock
           ...useCreatePantryItemUsage_pantryItem
+          ...restatedStack_usage
         }
         usedBy {
           id
@@ -622,6 +623,7 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
         pantryItem {
           id
           ...PantryItemReaders
+          ...restatedStack_usage
         }
       }
     }
@@ -709,6 +711,7 @@ mutation AdjustPantryItemQuantity($input: AdjustPantryItemQuantityInput!) {
         id
         ...PantryItemReaders
         ...useAdjustPantryItemQuantity_pantryItem
+        ...restatedStack_usage
       }
       pantry {
         id
@@ -843,6 +846,7 @@ mutation WastePantryItemBatch($input: WastePantryItemBatchInput!) {
         id
         ...PantryItemReaders
         ...useWastePantryItemBatch_pantryItem
+        ...restatedStack_usage
       }
       pantry {
         id
@@ -887,8 +891,7 @@ query GetPantryItemUsageHistory(
   pantryItem(id: $pantryItemId) {
     version
     id
-    # Newest first, stated rather than assumed: the summary panel labels
-    # `usageRecords[0]` the most recent entry, and a default order is the
+    # Newest first, stated rather than assumed: a default order is the
     # server's to change.
     usageRecordsConnection(
       first: $first
@@ -919,6 +922,11 @@ query GetPantryItemUsageHistory(
             amount
             currencyCode
           }
+          usedBy {
+            id
+          }
+          notes
+          wasteReason
           # As stated, where the stack moved by another amount: a recount's
           # "2.5 lb" on a gram stack, a recipe's "1 tbsp" drawn on an estimate.
           isEstimated

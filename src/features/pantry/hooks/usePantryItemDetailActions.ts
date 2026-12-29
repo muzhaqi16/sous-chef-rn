@@ -5,7 +5,6 @@ import {
 } from '#entities/pantryItem/domain/pantryItem';
 import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
-import { toastService } from '#services/toastService';
 import { translateIn } from '#i18n';
 import { errorService } from '#services/errorService';
 import { typedItemRef } from '#utils/refInput';
@@ -138,15 +137,7 @@ export function usePantryItemDetailActions({
 
   const { addRow } = useAddShoppingRows();
 
-  const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste({
-    onSuccess: ({ hasBatches }) => {
-      toastService.success(
-        hasBatches
-          ? t('success.expiredBatchesDiscarded')
-          : t('success.expiredItemDiscarded'),
-      );
-    },
-  });
+  const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste();
 
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();

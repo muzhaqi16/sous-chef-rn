@@ -99,7 +99,7 @@ function ShoppingListAddContent({
     pendingItemIds.current.add(item.itemId);
     suggestionsResult.takeOut(item.itemId);
     toastService.success(
-      t(shoppingListSheetConfig.quickAdd.toastMessageKey, { name: item.name }),
+      t('addItemSheet.added', { name: item.name }),
       offerAfterAdd?.({ ...item, listId: shoppingListId }),
     );
 

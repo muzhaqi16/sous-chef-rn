@@ -5,9 +5,9 @@ import {
 } from '#apollo/pendingWrites/useLocalWrite';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import type { Measure, ReadingSystem, UnitType } from '#domain/measure';
+import type { Amount, Measure, ReadingSystem, UnitType } from '#domain/measure';
 import { toShownNutrition } from '#domain/nutrition';
-import { foodNameKey } from '#domain/sameFood';
+import { foodNameKey, sameFood } from '#domain/sameFood';
 import { BatchStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
@@ -61,8 +61,10 @@ import {
   type PantryItemBatchRow,
   type PantryItemRow,
 } from './pantryRows.generated';
+import { answeredStackId } from './answeredStack';
 import { openPantryItemBatchWrite } from './pantryItemWrites';
 import { stackAmountIn } from './domain/stackAmount';
+import { writtenNote } from './domain/stockCount';
 import { inTrackingUnit } from './stock';
 import { stackMeasureOf } from './stackMeasure';
 import { storageOf } from './stockRows';
@@ -115,6 +117,7 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   storageLocationId: row.storageLocation?.id ?? null,
   storageLocationName: row.storageLocation?.name ?? null,
   ...storageOf(row),
+  shelfLifeDays: row.item.shelfLifeDays,
   fullPackages: row.stockBreakdown.fullPackages,
   activeBatchCount: row.activeBatchCount,
   netWeight: row.packageSize?.value ?? null,
@@ -157,7 +160,7 @@ const toPantryItemBatch = (
   purchasedOn: row.purchase?.purchasedAt ?? null,
   createdAt: row.createdAt,
   depletedAt: row.depletedAt,
-  notes: row.notes,
+  notes: writtenNote(row.notes),
 });
 
 /** A stack's packages; null until the device holds the unit they count in. */
@@ -556,6 +559,21 @@ export function usePantryItemBatch(id: string | null): PantryItemBatch | null {
   return row ? toPantryItemBatch(row, units) : null;
 }
 
+/** The batches of a stack the device holds, read once with no watcher. */
+export function batchesOfStackNow(
+  pantryItemId: string,
+): readonly PantryItemBatch[] {
+  const store = heldReplica();
+  if (!store) return [];
+  const units = unitIndexIn(store);
+  return rowDb(store)
+    .select()
+    .from(pantryItemBatchRows)
+    .where(eq(pantryItemBatchRows.pantryItemId, pantryItemId))
+    .all()
+    .map(row => toPantryItemBatch(row, units));
+}
+
 /** The batches of these stacks the device holds, live, in no particular order. */
 export function useBatchesOfStacks(
   pantryItemIds: readonly string[],
@@ -740,6 +758,53 @@ export function findHeldPantryItemDuplicate(
     }
   }
   return null;
+}
+
+/** What an add put in a pantry, as the device shows it. */
+export interface AddedStock {
+  readonly stack: PantryItem;
+  /** How much went in, in the unit it was added in. */
+  readonly amount: Amount;
+  /** It went into stock already held, on a phone that owns its rows. */
+  readonly hasJoined: boolean;
+  /** More of the food is held, so the server may join it to that. */
+  readonly mayJoin: boolean;
+}
+
+/**
+ * Where the add of stack `id` landed: the stack it made, or the one whose
+ * package it became, which carries its id.
+ */
+export function addedStockNow(id: string): AddedStock | null {
+  const [made] = pantryItemsNow([id]);
+  if (made) {
+    return {
+      stack: made,
+      amount: { quantity: made.heldQuantity, unitId: made.unitId },
+      hasJoined: false,
+      mayJoin: heldStacksIn(made.pantryId).some(
+        stack =>
+          stack.id !== id &&
+          sameFood({ itemId: stack.itemId, name: stack.itemName }, made),
+      ),
+    };
+  }
+  const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, id);
+  const [joined] = batch ? pantryItemsNow([batch.pantryItemId]) : [];
+  return batch && joined
+    ? {
+        stack: joined,
+        amount: { quantity: batch.quantity.value, unitId: joined.unitId },
+        hasJoined: true,
+        mayJoin: false,
+      }
+    : null;
+}
+
+/** The stack a write's answer says it landed on, read once with no watcher. */
+export function answeredStackNow(data: unknown): PantryItem | null {
+  const id = answeredStackId(data);
+  return id ? pantryItemsNow([id])[0] ?? null : null;
 }
 
 /** A pantry's stacks of `itemId` that hold some of it, oldest first, read once with no watcher. */
