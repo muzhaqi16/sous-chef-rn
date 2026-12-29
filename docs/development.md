@@ -814,9 +814,9 @@ Play builds need no tag: every merge to `main` reaches the internal track, and
 `npm run codegen` writes the tables this version ships to
 `src/replica/releasedTables/<version>.json`, which later builds must carry a
 phone's rows from ([`data-tiers.md`](data-tiers.md) § Rows only the phone
-holds): run it in the version-bump commit too. Once a version is in a store its
-file stays as shipped, so a later change to those tables starts with the next
-version.
+holds): run it in the version-bump commit too. Every merge to `main` builds the
+store apps, so a version `main` holds keeps its file as it is there (CI compares
+them), and a later change to those tables starts with the next version.
 
 Pipelines, environments, and secrets: [`CI_CD.md`](CI_CD.md) and
 [`github-actions-environments.md`](github-actions-environments.md).

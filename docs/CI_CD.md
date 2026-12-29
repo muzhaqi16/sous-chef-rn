@@ -338,7 +338,7 @@ If a newer build has replaced it on the internal track, the promotion fails; tes
 
 ### 6. Build iOS (`build-ios.yml`)
 
-Xcode Cloud builds the app the App Store gets (`ios/ci_scripts/ci_post_clone.sh`). This workflow is a second way to build and sign it, started by hand.
+Xcode Cloud builds the app the App Store gets on every merge to `main`, with no tag (`ios/ci_scripts/ci_post_clone.sh`). This workflow is a second way to build and sign it, started by hand.
 
 **Triggers:**
 
