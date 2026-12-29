@@ -9,7 +9,6 @@ import { Reveal } from '#components/atoms/Reveal';
 import { TextLink } from '#components/atoms/TextLink';
 import { AmountInput } from '#components/molecules/AmountInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
-import { FieldRow } from '#components/atoms/FieldRow';
 import type { Unit } from '#domain/reference';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { openFixCount } from '#store/accessors';
@@ -97,41 +96,38 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
         </Reveal>
       </View>
 
-      {/* Low Stock Settings */}
-      <FieldRow>
-        <Controller
-          control={control}
-          name="minQuantity"
-          render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
-            <FormInput
-              ref={ref}
-              label={labelInUnit(t('labels.alertDownTo'), levelUnit)}
-              value={value?.toString() ?? ''}
-              onChangeText={onChange}
-              onBlur={onBlur}
-              placeholder={t('labels.eG2')}
-              keyboardType="decimal-pad"
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="restockQuantity"
-          render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
-            <FormInput
-              ref={ref}
-              label={labelInUnit(t('labels.restockTo'), levelUnit)}
-              value={value?.toString() ?? ''}
-              onChangeText={onChange}
-              onBlur={onBlur}
-              placeholder={t('labels.eG6')}
-              keyboardType="decimal-pad"
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-      </FieldRow>
+      <Controller
+        control={control}
+        name="minQuantity"
+        render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
+          <FormInput
+            ref={ref}
+            label={labelInUnit(t('labels.alertDownTo'), levelUnit)}
+            value={value?.toString() ?? ''}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            placeholder={t('labels.eG2')}
+            keyboardType="decimal-pad"
+            error={fieldState.error?.message}
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="restockQuantity"
+        render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
+          <FormInput
+            ref={ref}
+            label={labelInUnit(t('labels.restockTo'), levelUnit)}
+            value={value?.toString() ?? ''}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            placeholder={t('labels.eG6')}
+            keyboardType="decimal-pad"
+            error={fieldState.error?.message}
+          />
+        )}
+      />
     </View>
   );
 };

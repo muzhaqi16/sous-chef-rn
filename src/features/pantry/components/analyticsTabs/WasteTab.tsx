@@ -83,11 +83,11 @@ export const WasteTab: React.FC<
           subtitle={t('pantryAnalytics.itemsWasted')}
         />
         <AnalyticsSummaryCard
-          title={t('pantryAnalytics.wasteRate')}
+          title={t('pantryAnalytics.wasted')}
           value={wasteData ? formatPercent(wasteData.wasteRate) : null}
           icon="pie-chart"
           uniProps={theme => ({ color: theme.colors.warning })}
-          subtitle={t('pantryAnalytics.ofTotal')}
+          subtitle={t('pantryAnalytics.ofWhatLeft')}
         />
       </View>
 

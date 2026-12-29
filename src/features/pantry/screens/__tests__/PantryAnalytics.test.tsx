@@ -351,7 +351,7 @@ describe('the screen', () => {
       tab: 'ledger',
       title: () => t('pantryAnalytics.tabLedger'),
       read: GetPantryLedgerAnalyticsDocument,
-      figures: 6,
+      figures: 2,
     },
   ])(
     'says the $tab tab could not be loaded, never that it is empty, and loads it when asked again',
@@ -646,7 +646,7 @@ describe('the ledger', () => {
     expect(screen.getByText('1.5 kg')).toBeTruthy();
   });
 
-  it('shows totals over mixed units, which no number states, as unknown', async () => {
+  it('counts the movements over mixed units, whose amounts do not add', async () => {
     await openAnalytics({
       ledgerAnswer: ledger({
         summary: {
@@ -662,8 +662,10 @@ describe('the ledger', () => {
 
     openTab(t('pantryAnalytics.tabLedger'));
 
-    expect(screen.getAllByText(UNKNOWN_AMOUNT)).toHaveLength(4);
-    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.queryByText(t('pantryAnalytics.netChange'))).toBeNull();
+    expect(screen.queryByText(UNKNOWN_AMOUNT)).toBeNull();
   });
 
   describe('what it cost', () => {

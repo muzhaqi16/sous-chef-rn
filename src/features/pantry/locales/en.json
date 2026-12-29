@@ -40,7 +40,6 @@
       "shelfLife": "Shelf life",
       "acquired": "Acquired",
       "costPerUnit": "Cost/unit",
-      "minStock": "Min stock",
       "lastPurchase": "Last purchase",
       "lastUsed": "Last used",
       "added": "Added"
@@ -111,8 +110,7 @@
     "itemsPerDay": "items/day",
     "totalWaste": "Total thrown out",
     "itemsWasted": "items thrown out",
-    "wasteRate": "Share thrown out",
-    "ofTotal": "of total",
+    "ofWhatLeft": "of what left your pantry",
     "estValueLost": "Est. value lost",
     "composted": "Composted",
     "recycled": "Recycled",

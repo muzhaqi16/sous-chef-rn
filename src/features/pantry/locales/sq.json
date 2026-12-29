@@ -40,7 +40,6 @@
       "shelfLife": "Afati i ruajtjes",
       "acquired": "Marrë më",
       "costPerUnit": "Kosto/njësi",
-      "minStock": "Stoku minimal",
       "lastPurchase": "Blerja e fundit",
       "lastUsed": "Përdorur së fundi",
       "added": "Shtuar"
@@ -111,8 +110,7 @@
     "itemsPerDay": "artikuj/ditë",
     "totalWaste": "Gjithsej të hedhura",
     "itemsWasted": "artikuj të hedhur",
-    "wasteRate": "Pjesa e hedhur",
-    "ofTotal": "i totalit",
+    "ofWhatLeft": "e asaj që doli nga qilari yt",
     "estValueLost": "Vlera e humbur (vlerësim)",
     "composted": "Kompostuar",
     "recycled": "Riciluar",

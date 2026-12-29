@@ -261,7 +261,7 @@ describe('PantryDetailInfo', () => {
       'Default package size',
       'Cost/unit',
       'Stock value',
-      'Min stock',
+      'Alert when down to',
       'Stock up to',
       'Last used',
       'Shelf life',
@@ -387,7 +387,7 @@ describe('PantryDetailInfo', () => {
   it('reads its thresholds in cooking fractions of its unit', () => {
     showDetail({ minQuantity: 0.5, restockQuantity: 1.3333334 });
 
-    expect(shown('Min stock')).toBe(true);
+    expect(shown('Alert when down to')).toBe(true);
     expect(shown('1/2 L')).toBe(true);
     expect(shown('Stock up to')).toBe(true);
     expect(shown('1 1/3 L')).toBe(true);

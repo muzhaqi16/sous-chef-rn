@@ -40,7 +40,6 @@
       "shelfLife": "Vida útil",
       "acquired": "Adquirido",
       "costPerUnit": "Coste/unidad",
-      "minStock": "Stock mínimo",
       "lastPurchase": "Última compra",
       "lastUsed": "Último uso",
       "added": "Añadido"
@@ -111,8 +110,7 @@
     "itemsPerDay": "artículos/día",
     "totalWaste": "Total tirado",
     "itemsWasted": "artículos tirados",
-    "wasteRate": "Parte tirada",
-    "ofTotal": "del total",
+    "ofWhatLeft": "de lo que salió de tu despensa",
     "estValueLost": "Valor estimado perdido",
     "composted": "Compostado",
     "recycled": "Reciclado",

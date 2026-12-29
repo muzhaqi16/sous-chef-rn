@@ -86,6 +86,7 @@ export const LedgerTab: React.FC<
   // One average per currency AND unit: a kilogram and a piece do not average.
   const unitCosts = costAnalytics?.averageCostPerUnit ?? [];
   const summary = ledgerData?.summary;
+  const net = summary?.netQuantity ?? null;
   const [onlyUnitCost] = unitCosts.length === 1 ? unitCosts : [];
 
   const ledgerPeriodData =
@@ -148,45 +149,46 @@ export const LedgerTab: React.FC<
         </View>
       </View>
 
-      {/* Summary Cards */}
-      <View style={styles.summaryRow}>
-        <AnalyticsSummaryCard
-          title={t('pantryAnalytics.added')}
-          value={totalIn(summary?.totalAdded, summary?.unit)}
-          icon="add-circle-outline"
-          uniProps={theme => ({ color: theme.colors.success })}
-          subtitle={t('pantryAnalytics.totalQuantity')}
-        />
-        <AnalyticsSummaryCard
-          title={t('pantryAnalytics.consumed')}
-          value={totalIn(summary?.totalConsumed, summary?.unit)}
-          icon="restaurant"
-          uniProps={theme => ({ color: theme.colors.primaryText })}
-          subtitle={t('pantryAnalytics.totalQuantity')}
-        />
-      </View>
+      {/* Amounts in different units don't add, so there is a total only in one. */}
+      {summary && net !== null ? (
+        <>
+          <View style={styles.summaryRow}>
+            <AnalyticsSummaryCard
+              title={t('pantryAnalytics.added')}
+              value={totalIn(summary.totalAdded, summary.unit)}
+              icon="add-circle-outline"
+              uniProps={theme => ({ color: theme.colors.success })}
+              subtitle={t('pantryAnalytics.totalQuantity')}
+            />
+            <AnalyticsSummaryCard
+              title={t('pantryAnalytics.consumed')}
+              value={totalIn(summary.totalConsumed, summary.unit)}
+              icon="restaurant"
+              uniProps={theme => ({ color: theme.colors.primaryText })}
+              subtitle={t('pantryAnalytics.totalQuantity')}
+            />
+          </View>
 
-      <View style={styles.summaryRow}>
-        <AnalyticsSummaryCard
-          title={t('pantryAnalytics.wasted')}
-          value={totalIn(summary?.totalWasted, summary?.unit)}
-          icon="trash-outline"
-          uniProps={theme => ({ color: theme.colors.error })}
-          subtitle={t('pantryAnalytics.totalQuantity')}
-        />
-        <AnalyticsSummaryCard
-          title={t('pantryAnalytics.netChange')}
-          value={totalIn(summary?.netQuantity, summary?.unit)}
-          icon="trending-up"
-          uniProps={theme => ({
-            color:
-              (summary?.netQuantity ?? 0) >= 0
-                ? theme.colors.success
-                : theme.colors.error,
-          })}
-          subtitle={t('pantryAnalytics.netChangeFormula')}
-        />
-      </View>
+          <View style={styles.summaryRow}>
+            <AnalyticsSummaryCard
+              title={t('pantryAnalytics.wasted')}
+              value={totalIn(summary.totalWasted, summary.unit)}
+              icon="trash-outline"
+              uniProps={theme => ({ color: theme.colors.error })}
+              subtitle={t('pantryAnalytics.totalQuantity')}
+            />
+            <AnalyticsSummaryCard
+              title={t('pantryAnalytics.netChange')}
+              value={totalIn(net, summary.unit)}
+              icon="trending-up"
+              uniProps={theme => ({
+                color: net >= 0 ? theme.colors.success : theme.colors.error,
+              })}
+              subtitle={t('pantryAnalytics.netChangeFormula')}
+            />
+          </View>
+        </>
+      ) : null}
 
       {/* Transaction Counts */}
       <View style={styles.summaryRow}>

@@ -287,7 +287,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
       {/* Min Stock Row */}
       {levels.minQuantity !== null && levels.minQuantity > 0 && (
         <InfoRow
-          label={t('pantryItemDetail.fields.minStock')}
+          label={t('labels.alertDownTo')}
           value={formatQuantityWithUnit(levels.minQuantity, levels.unit)}
           icon="alert-circle-outline"
           showColon={false}
