@@ -18,11 +18,10 @@ import type {
 } from '#features/pantry/types';
 
 interface QuantityFeedbackResult {
-  /** Conversion preview (text, loading state, server certainty) */
+  /** What an estimated amount comes to, and whether it is still being asked */
   conversion: {
     previewText: string | null;
     previewLoading: boolean;
-    confidence: number | null;
   };
   /** What is left after the input, as it will read (null if no valid input) */
   remaining: ShownQuantity | null;
@@ -46,11 +45,6 @@ export function actionConversionOptions(
     selectedUnit: shared.activeUnit,
     selectedDisplayAsFraction: shared.displayAsFractionOf(shared.activeUnitId),
     trackingUnitId,
-    trackingUnit:
-      toNetWeight && shared.netWeightUnit !== undefined
-        ? shared.netWeightUnit
-        : shared.trackingUnit,
-    trackingDisplayAsFraction: shared.displayAsFractionOf(trackingUnitId),
     convertHere: shared.convertHere,
   };
 }
@@ -81,13 +75,9 @@ export function useQuantityFeedback(
   const { t } = useTranslation('pantry');
   const aboutWords = useEstimateWords();
   // For dual-tracked items, convert input to net weight unit (e.g. cups → grams)
-  const converted = useConversionPreview(
+  const conversion = useConversionPreview(
     actionConversionOptions(shared.estimate ? null : inputQuantity, shared),
   );
-  const conversion = {
-    ...converted,
-    previewText: shared.isSizeKnown ? converted.previewText : null,
-  };
 
   const hasInput = inputQuantity !== null && !isNaN(inputQuantity);
   const inActiveUnit = (quantity: number) => inSelectedUnit(quantity, shared);
@@ -108,7 +98,6 @@ export function useQuantityFeedback(
             ? t('estimate.takes', { amount, about })
             : t('estimate.takesLittle', { amount })),
         previewLoading: false,
-        confidence: null,
       },
       remaining: over
         ? inActiveUnit(cap - taken)

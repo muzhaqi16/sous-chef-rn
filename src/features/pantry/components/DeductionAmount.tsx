@@ -103,7 +103,6 @@ export const DeductionAmount: React.FC<DeductionAmountProps> = ({
           <ConversionPreview
             previewText={conversion.previewText}
             loading={conversion.previewLoading}
-            confidence={conversion.confidence}
           />
         ) : null}
       </AmountInput>

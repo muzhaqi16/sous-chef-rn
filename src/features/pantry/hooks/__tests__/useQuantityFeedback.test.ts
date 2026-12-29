@@ -44,27 +44,6 @@ const convertedFeedback = async (
 };
 
 describe('useQuantityFeedback', () => {
-  it('says what an amount converts to only where every package agrees', () => {
-    const typedInPieces = (isSizeKnown: boolean) =>
-      renderHookOnDevice(() =>
-        useQuantityFeedback(
-          6,
-          pantryActionShared(2, {
-            activeUnit: { symbol: 'pc' },
-            activeUnitId: 'pc',
-            isConvertedUnit: true,
-            exactFactor: null,
-            ownFactor: null,
-            convertHere: ({ quantity }) => quantity / 12,
-            isSizeKnown,
-          }),
-        ),
-      ).result.current.conversion.previewText;
-
-    expect(typedInPieces(true)).toContain('cup');
-    expect(typedInPieces(false)).toBeNull();
-  });
-
   it('subtracts in the tracking unit', () => {
     expect(feedback(0.5, pantryActionShared(2))).toEqual({
       remaining: '1.5 cup',

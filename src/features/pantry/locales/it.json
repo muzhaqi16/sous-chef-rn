@@ -361,9 +361,6 @@
     "failedTitle": "Impossibile spostare questa voce",
     "failedBody": "È rimasta com'era. Controlla la connessione e riprova."
   },
-  "conversionPreview": {
-    "approximate": "(circa)"
-  },
   "pantryItemCard": {
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",

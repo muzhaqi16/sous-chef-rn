@@ -361,9 +361,6 @@
     "failedTitle": "Kjo hyrje nuk u kalua",
     "failedBody": "Mbeti siç ishte. Kontrollo lidhjen dhe provo përsëri."
   },
-  "conversionPreview": {
-    "approximate": "(afërsisht)"
-  },
   "pantryItemCard": {
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",

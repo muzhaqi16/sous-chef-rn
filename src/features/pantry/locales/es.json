@@ -361,9 +361,6 @@
     "failedTitle": "No se pudo mover esta entrada",
     "failedBody": "Sigue como estaba. Comprueba tu conexión e inténtalo de nuevo."
   },
-  "conversionPreview": {
-    "approximate": "(aprox.)"
-  },
   "pantryItemCard": {
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",

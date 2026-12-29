@@ -429,7 +429,6 @@ const RestockFields: React.FC<{
           <ConversionPreview
             previewText={conversion.previewText}
             loading={conversion.previewLoading}
-            confidence={conversion.confidence}
           />
         ) : null}
       </AmountInput>
