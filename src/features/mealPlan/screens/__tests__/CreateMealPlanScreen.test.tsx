@@ -296,14 +296,14 @@ describe('a refused plan', () => {
     expect(tabs()).not.toBeVisible();
   });
 
-  it('says why in an alert when it names no field', async () => {
+  it('says why in an alert when it names no field, as for dates a personal plan has', async () => {
     const { server } = openCreate({
       server: new EdgeServer().answers(CreateMealPlanDocument, {
         createMealPlan: {
-          __typename: 'ForbiddenError',
-          code: ErrorCode.Forbidden,
+          __typename: 'ConflictError',
+          code: ErrorCode.Conflict,
           disposition: ErrorDisposition.Fail,
-          message: 'No',
+          message: 'Overlaps',
         },
       }),
     });
@@ -314,7 +314,10 @@ describe('a refused plan', () => {
     await server.answered(CreateMealPlanDocument);
     await act(async () => undefined);
 
-    expect(alertService.alert).toHaveBeenCalled();
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('labels.error'),
+      t('mealPlan.overlaps'),
+    );
     expect(tabs()).not.toBeVisible();
   });
 });

@@ -32,7 +32,7 @@ const planOn = (plans: readonly PlanSpan[], day: string): PlanSpan | null =>
 
 /**
  * The days a plan made for `day` covers: the free days of its week from today
- * on, the next plan cutting it short, as the API refuses plans of one person
+ * on, the next plan cutting it short, as the API refuses a person's own plans
  * that overlap.
  */
 function freeSpan(

@@ -29,14 +29,11 @@ import {
 } from '#features/recipes/graphql/recipe.generated';
 import { usePhonePantry } from '#features/recipes/offline/phoneCook';
 import { useRecipeRead } from '#features/recipes/offline/recipeData';
+import type { CookPantry } from '#features/recipes/types';
 import { RecipeIngredientStockState } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
-import {
-  useSelectedHomeId,
-  useSelectedPantryId,
-  useUsesWithoutAccount,
-} from '#store/useAppStore';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { logger } from '#utils/environment';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
 import { heldEntry } from '#utils/heldEntry';
@@ -92,14 +89,16 @@ export type CookLinesStatus = 'loading' | 'shown' | 'unavailable';
 
 /**
  * A recipe's lines at the servings cooked, each with what the cook takes for
- * it from the selected pantry. The person's choices are kept by line, so they
+ * it from the pantry. The person's choices are kept by line, so they
  * stand when the servings or the stock change.
  */
-export function useCookLines(recipeId: string | undefined, servings: number) {
+export function useCookLines(
+  recipeId: string | undefined,
+  servings: number,
+  { homeId, pantryId }: CookPantry,
+) {
   const { t } = useTranslation('recipes');
   const units = useUnitIndex();
-  const pantryId = useSelectedPantryId();
-  const homeId = useSelectedHomeId();
   const withoutAccount = useUsesWithoutAccount();
   const phonePantry = usePhonePantry(withoutAccount ? pantryId : null);
   // The answers name lines by id: the recipe's own, as its page shows them.

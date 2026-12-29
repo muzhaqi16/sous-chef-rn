@@ -182,6 +182,7 @@
       "remainingUnit": "Enter the weight left in a weight unit, like g or oz.",
       "itemName": "Enter a name for this item.",
       "batchId": "That one is no longer available. Refresh and try again.",
+      "recipeId": "That recipe is no longer available. Pick another.",
       "pantryId": "You don't have permission to add items to this pantry.",
       "newPassword": "That password doesn’t meet the rules: 8–72 characters, with an uppercase letter, a lowercase letter and a number.",
       "currentPassword": "That current password isn’t right. Check it and try again.",

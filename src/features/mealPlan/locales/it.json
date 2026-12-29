@@ -15,6 +15,7 @@
     "startDateRequiredMessage": "Seleziona una data di inizio.",
     "failedToCreate": "Impossibile creare il piano dei pasti.",
     "needsThePlan": "Questo piano non è ancora su questo dispositivo. Connettiti a internet per caricarlo.",
+    "overlaps": "Hai già un piano personale in alcune di quelle date. Scegli altre date o condividi il piano con una casa.",
     "addNeedsPlan": "Crea prima un piano pasti, poi aggiungi i pasti.",
     "noAddPermission": "Puoi vedere questo piano, ma non aggiungervi pasti.",
     "needsTheTemplate": "Questo modello non è ancora su questo dispositivo. Connettiti a internet per caricarlo.",
@@ -207,7 +208,8 @@
     "failedToRemoveItem": "Impossibile rimuovere il pasto",
     "savedRecipe": "Ricetta salvata",
     "chooseRecipe": "Scegli una ricetta salvata",
-    "changeRecipe": "Cambia ricetta"
+    "changeRecipe": "Cambia ricetta",
+    "slotTaken": "Quel giorno ha già un pasto di questo tipo. Scegli un altro giorno o tipo di pasto."
   },
   "mealPlanSelector": {
     "title": "Seleziona piano pasti",
@@ -222,6 +224,8 @@
     "savedAsTemplate": "Piano dei pasti salvato come modello!",
     "templateDeleted": "Modello eliminato",
     "templateDuplicated": "Modello duplicato!",
+    "crowdedOut_one": "{{count}} pasto è stato escluso: un modello ne conserva uno solo per giorno e tipo di pasto.",
+    "crowdedOut_other": "{{count}} pasti sono stati esclusi: un modello ne conserva uno solo per giorno e tipo di pasto.",
     "deleteFailed": "Impossibile eliminare il modello"
   },
   "weekPlanner": {

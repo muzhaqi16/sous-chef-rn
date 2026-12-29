@@ -79,6 +79,8 @@ export const recipesTestIDs = {
   householdUnchecked: 'recipe-household-unchecked',
   /** Its note on an earlier answer. */
   householdStale: 'recipe-household-stale',
+  /** Its note that the recipe breaks a restriction no ingredient shows. */
+  householdConflict: 'recipe-household-conflict',
   /** An ingredient's tile on the recipe page, keyed by its place in the list. */
   ingredientTile: (index: number) => `recipe-ingredient-${index}`,
   /** An ingredient tile's photo, by the tile's id. */

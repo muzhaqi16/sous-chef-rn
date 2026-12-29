@@ -58,7 +58,10 @@ export function filterMealPlans<T extends FilterablePlan>(
   });
 }
 
-/** Active (latest-starting on a tie) beats the nearest upcoming; else `null`. */
+/**
+ * Active (latest-starting, then the first listed) beats the nearest upcoming;
+ * else `null`.
+ */
 export function resolveCurrentMealPlan<T extends PlanWindow>(
   plans: readonly T[],
   today: string,
@@ -75,3 +78,9 @@ export function resolveCurrentMealPlan<T extends PlanWindow>(
   }
   return active ?? upcoming;
 }
+
+/** The plan the plan screens open on: today's, else the first listed. */
+export const planToOpen = <T extends PlanWindow>(
+  plans: readonly T[],
+  today: string,
+): T | null => resolveCurrentMealPlan(plans, today) ?? plans[0] ?? null;

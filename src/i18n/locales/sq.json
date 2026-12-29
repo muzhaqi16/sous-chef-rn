@@ -182,6 +182,7 @@
       "remainingUnit": "Shkruaj peshën e mbetur në një njësi peshe, si g ose oz.",
       "itemName": "Vendos një emër për këtë artikull.",
       "batchId": "Ai nuk është më i disponueshëm. Rifresko dhe provo përsëri.",
+      "recipeId": "Ajo recetë nuk është më e disponueshme. Zgjidh një tjetër.",
       "pantryId": "Nuk ke leje të shtosh artikuj në këtë qilar.",
       "newPassword": "Ai fjalëkalim nuk i plotëson rregullat: 8–72 karaktere, me një shkronjë të madhe, një të vogël dhe një numër.",
       "currentPassword": "Fjalëkalimi aktual nuk është i saktë. Kontrollo dhe provo përsëri.",

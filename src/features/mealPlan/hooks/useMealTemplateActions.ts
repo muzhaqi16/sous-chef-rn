@@ -32,9 +32,16 @@ export function useMealTemplateActions() {
     removal: true,
   });
 
-  const reportSkipped = (count: number) => {
-    if (count === 0) return;
-    toastService.info(t('duplicatePlan.someSkipped', { count }));
+  const reportSkipped = (skipped: number, crowdedOut = 0) => {
+    const said = [
+      ...(skipped > 0
+        ? [t('duplicatePlan.someSkipped', { count: skipped })]
+        : []),
+      ...(crowdedOut > 0
+        ? [t('mealTemplateActions.crowdedOut', { count: crowdedOut })]
+        : []),
+    ];
+    if (said.length > 0) toastService.info(said.join(' '));
   };
 
   const createPlanFromTemplate = async ({
@@ -75,7 +82,7 @@ export function useMealTemplateActions() {
     if (made.status === 'failed') return null;
 
     toastService.success(t('mealTemplateActions.savedAsTemplate'));
-    reportSkipped(made.skipped);
+    reportSkipped(made.skipped, made.crowdedOut);
     Telemetry.trackEvent('template_created_from_meal_plan', {
       meal_plan_id: mealPlanId,
       copied_meals: made.copied,

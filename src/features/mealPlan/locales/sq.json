@@ -15,6 +15,7 @@
     "startDateRequiredMessage": "Zgjidh një datë fillimi.",
     "failedToCreate": "Nuk u krijua dot plani i vakteve.",
     "needsThePlan": "Ky plan nuk është ende në këtë pajisje. Lidhu me internetin për ta ngarkuar.",
+    "overlaps": "Ke tashmë një plan personal në disa nga ato data. Zgjidh data të tjera ose ndaje planin me një shtëpi.",
     "addNeedsPlan": "Krijo fillimisht një plan vaktesh, pastaj shto vaktet.",
     "noAddPermission": "Mund ta shohësh këtë plan, por jo t'i shtosh vakte.",
     "needsTheTemplate": "Ky model nuk është ende në këtë pajisje. Lidhu me internetin për ta ngarkuar.",
@@ -207,7 +208,8 @@
     "failedToRemoveItem": "Vakti nuk u hoq",
     "savedRecipe": "Recetë e ruajtur",
     "chooseRecipe": "Zgjidh një recetë të ruajtur",
-    "changeRecipe": "Ndrysho recetën"
+    "changeRecipe": "Ndrysho recetën",
+    "slotTaken": "Ajo ditë ka tashmë një vakt të këtij lloji. Zgjidh një ditë ose lloj tjetër vakti."
   },
   "mealPlanSelector": {
     "title": "Zgjidh planin e vakteve",
@@ -222,6 +224,8 @@
     "savedAsTemplate": "Plani i vakteve u ruajt si model!",
     "templateDeleted": "Modeli u fshi",
     "templateDuplicated": "Modeli u dyfishua!",
+    "crowdedOut_one": "{{count}} vakt u la jashtë: një model mban vetëm një për çdo ditë dhe lloj vakti.",
+    "crowdedOut_other": "{{count}} vakte u lanë jashtë: një model mban vetëm një për çdo ditë dhe lloj vakti.",
     "deleteFailed": "Fshirja e modelit dështoi"
   },
   "weekPlanner": {

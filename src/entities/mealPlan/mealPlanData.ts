@@ -60,7 +60,12 @@ const readPlans = (
     rowDb(store)
       .select()
       .from(mealPlanRows)
-      .orderBy(desc(mealPlanRows.startsOn), asc(mealPlanRows.id))
+      // As the API picks between plans that start together.
+      .orderBy(
+        desc(mealPlanRows.startsOn),
+        desc(mealPlanRows.createdAt),
+        asc(mealPlanRows.id),
+      )
       .all(),
     previous,
     toMealPlan,

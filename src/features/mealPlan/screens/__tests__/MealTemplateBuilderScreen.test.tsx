@@ -40,7 +40,7 @@ const tabs = () =>
 
 const ME = 'user-1';
 
-/** Week A, for three, with Lasagna for dinner on its second day. */
+/** Week A, for three: Lasagna for four on its second day, soup stating none on its fourth. */
 const weekA = (description = 'Easy week'): Seed =>
   aMealTemplate({
     id: 'tpl-1',
@@ -55,6 +55,13 @@ const weekA = (description = 'Easy week'): Seed =>
         servings: 4,
         recipe: { id: 'recipe-1' },
         customMealName: null,
+      }),
+      aTemplateMeal({
+        id: 'item-2',
+        dayOffset: 3,
+        mealType: 'LUNCH',
+        servings: null,
+        customMealName: 'Soup',
       }),
     ],
   });
@@ -214,6 +221,37 @@ describe('a new template', () => {
     expect(screen.getByText(t('mealTemplateBuilder.noMeals'))).toBeTruthy();
   });
 
+  it('holds one meal per day and meal type, offering the next free day after each', async () => {
+    openBuilder();
+    const user = userEvent.setup();
+    const dayField = () => counter(t('mealTemplateBuilder.dayNumber'));
+    const addMeal = async (name: string) => {
+      await user.type(
+        screen.getByTestId(mealPlanTestIDs.templateItemNameInput),
+        name,
+      );
+      await user.press(
+        screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
+      );
+    };
+    await addMeal('Toast');
+    expect(dayField().props.value).toBe('2');
+
+    setCounter(t('mealTemplateBuilder.dayNumber'), '1');
+    await addMeal('Porridge');
+    expect(screen.queryByText('Porridge')).toBeNull();
+    expect(
+      screen.getByText(t('mealTemplateBuilder.slotTaken')),
+    ).toBeOnTheScreen();
+
+    setCounter(t('mealTemplateBuilder.dayNumber'), '2');
+    expect(screen.queryByText(t('mealTemplateBuilder.slotTaken'))).toBeNull();
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
+    );
+    expect(screen.getByText('Porridge')).toBeOnTheScreen();
+  });
+
   it('names a picked recipe and takes its meal type, keeping no typed name', async () => {
     const { server } = openBuilder();
     const user = userEvent.setup();
@@ -324,6 +362,16 @@ describe('an edited template', () => {
           day: 2,
           meal: t(MEAL_TYPE_LABEL_KEYS.DINNER),
           servings: 4,
+        }),
+      ),
+    ).toBeTruthy();
+    // A meal stating none is for the template's own.
+    expect(
+      screen.getByText(
+        t('mealTemplateBuilder.itemSummary', {
+          day: 4,
+          meal: t(MEAL_TYPE_LABEL_KEYS.LUNCH),
+          servings: 3,
         }),
       ),
     ).toBeTruthy();

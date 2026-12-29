@@ -8,6 +8,7 @@ import {
   INTOLERANCE_OPTIONS,
   INTOLERANCE_OPTIONS_MAJOR_FIRST,
   canAlert,
+  canScreen,
   householdCheckOf,
   oneDietPerGroup,
   restrictionLabelKey,
@@ -90,6 +91,14 @@ describe('canAlert', () => {
 
   it('lets a religious diet alert its owner', () => {
     expect(canAlert({ religiousDiet: ReligiousDiet.Halal })).toBe(true);
+  });
+
+  it('lets no diet that only a recipe’s tag states alert, though it screens', () => {
+    for (const diet of [Diet.Paleo, Diet.Keto, Diet.LowFodmap]) {
+      expect(canAlert({ diet })).toBe(false);
+      expect(canScreen({ diet })).toBe(true);
+    }
+    expect(canAlert({ diet: Diet.GlutenFree })).toBe(true);
   });
 
   it('never lets a health goal alert', () => {

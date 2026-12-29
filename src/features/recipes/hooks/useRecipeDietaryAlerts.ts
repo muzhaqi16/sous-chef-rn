@@ -10,6 +10,7 @@ import { useRestrictionsInPlay } from '#features/profile/hooks/useRestrictionsIn
 import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
 import {
   useSelectedHomeId,
+  useSelectedPantryId,
   useUser,
   useIsApiUnavailable,
 } from '#store/useAppStore';
@@ -24,6 +25,7 @@ const NO_ALERTS: HouseholdAlert[] = [];
 export function useRecipeDietaryAlerts(recipeId: string | undefined) {
   const { t } = useTranslation('recipes');
   const homeId = useSelectedHomeId();
+  const pantryId = useSelectedPantryId();
   const currentUserId = useUser()?.id;
   const offline = useIsApiUnavailable();
   const restrictionsInPlay = useRestrictionsInPlay(homeId);
@@ -35,6 +37,7 @@ export function useRecipeDietaryAlerts(recipeId: string | undefined) {
           variables: {
             recipeId,
             homeId,
+            ...(pantryId && { pantryId, withPantry: true }),
             ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
           },
         }
@@ -66,6 +69,9 @@ export function useRecipeDietaryAlerts(recipeId: string | undefined) {
     check,
     /** Some ingredient row is flagged. */
     flagged: byIngredient.size > 0,
+    /** The recipe breaks a restriction no ingredient row shows. */
+    breaksDiet:
+      byIngredient.size === 0 && !!recipe?.pantryMatch?.hasDietaryConflict,
     /** Unsure counts as yes: only a known absence of restrictions is no. */
     restrictionsApply: restrictionsInPlay !== false,
     /** One ingredient row's alerts; none for a row nothing flags. */

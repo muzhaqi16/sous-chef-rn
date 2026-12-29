@@ -87,6 +87,7 @@ const aStack = (
   aPantryItem({ id, name: `Stack ${id}`, quantity: 5, ...stack });
 
 const HOME = aHome({ id: 'home-1', pantries: ['pantry-1'] });
+const THE_PANTRY = { homeId: 'home-1', pantryId: 'pantry-1' };
 
 /** The units the recipe, its stacks and the server's answers are stated in. */
 const UNITS = theReference({
@@ -296,7 +297,7 @@ const cookingOn = async (
   {
     servings = 4,
     ...context
-  }: Omit<CookContext, 'startedFrom'> & { servings?: number } = {},
+  }: Partial<Omit<CookContext, 'startedFrom'>> & { servings?: number } = {},
 ) => {
   const { result } = renderHookOnDevice(
     () =>
@@ -304,6 +305,7 @@ const cookingOn = async (
         recipeId: RECIPE,
         servings,
         startedFrom: 'today',
+        pantry: THE_PANTRY,
         ...context,
       }),
     { seed: [UNITS, HOME, ...seed], link: server.link },
@@ -398,7 +400,9 @@ describe('a cook whose ingredients cannot be shown', () => {
   // Omitted, the server deducts from the default pantry of the default home.
   it('names no pantry when none is selected, and asks for no lines', async () => {
     const server = taking(new EdgeServer());
-    const cooking = await cookingOn(server, [theRecipe()]);
+    const cooking = await cookingOn(server, [theRecipe()], {
+      pantry: { homeId: 'home-1', pantryId: null },
+    });
 
     await cook(cooking);
 
@@ -1459,6 +1463,7 @@ describe('without an account', () => {
           recipeId: RECIPE,
           servings: 2,
           startedFrom: 'plan',
+          pantry: THE_PANTRY,
         }),
         stacks: usePantryItemsIn('pantry-1') ?? [],
       }),

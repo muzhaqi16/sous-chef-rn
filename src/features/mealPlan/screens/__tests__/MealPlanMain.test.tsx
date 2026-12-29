@@ -444,14 +444,6 @@ describe('the meal plan tab', () => {
                 }
               : { stacks: [] },
           })),
-          recipe: {
-            id: 'recipe-1',
-            missingIngredientsConnection: {
-              edges: ingredients.map(({ name }) => ({
-                node: { id: `ri-${name}` },
-              })),
-            },
-          },
         })
         .answersFrom(StockCheckOfStacksDocument, ({ ids }) => ({
           pantryItemsByIds: [ids].flat().map(id => ({

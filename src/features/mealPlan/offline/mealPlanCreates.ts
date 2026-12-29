@@ -93,6 +93,10 @@ export function useCreateMealPlan() {
   const { t } = useTranslation('mealPlan');
   const create = useLocalWrite(createMealPlanWrite, {
     fallback: t('mealPlan.failedToCreate'),
+    // Only a personal plan is refused for its dates.
+    copy: {
+      CONFLICT: { title: t('labels.error'), body: t('mealPlan.overlaps') },
+    },
   });
 
   const createMealPlan = async (

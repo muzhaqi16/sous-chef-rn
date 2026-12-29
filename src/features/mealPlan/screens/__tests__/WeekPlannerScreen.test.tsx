@@ -8,6 +8,7 @@ import {
   aPlannedMeal,
   noMealPlans,
 } from '#/test-utils/builders/mealPlan';
+import { aPantry } from '#/test-utils/builders/pantry';
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import {
   aRefusal,
@@ -23,10 +24,12 @@ import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { formatWeekdayMonthDay } from '#utils/formatters/date';
 import { addDaysToKey, fromDateKey } from '#domain/dateKey';
 import {
+  FeatureFlagName,
   ErrorCode,
   ErrorDisposition,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
 import {
   CreateMealPlanDocument,
@@ -111,9 +114,18 @@ const mealMade = ({
   };
 };
 
+/** A server with recipe suggestions on for the person, unless stated. */
+const suggesting = (isEnabled = true) =>
+  new EdgeServer().answers(MyFeatureFlagsDocument, {
+    me: {
+      id: ME,
+      featureFlags: [{ flag: FeatureFlagName.PantrySuggestions, isEnabled }],
+    },
+  });
+
 /** A server that suggests nothing, and makes every plan, meal and list it is sent. */
-const making = () =>
-  new EdgeServer()
+const making = (server = suggesting()) =>
+  server
     .answers(DinnerSuggestionsDocument, { recipeSuggestions: [] })
     .answersFrom(CreateMealPlanDocument, variables => ({
       createMealPlan: {
@@ -131,7 +143,7 @@ const making = () =>
 
 /** The offline queue, which takes each write and answers nothing. */
 const queueing = () =>
-  new EdgeServer()
+  suggesting()
     .answers(CreateMealPlanDocument, { createMealPlan: null })
     .answers(CreateMealPlanItemDocument, { createMealPlanItem: null })
     .answers(CreateShoppingListDocument, { createShoppingList: null });
@@ -435,6 +447,23 @@ describe('the proposed week', () => {
     expect(screen.getByText(t('weekPlanner.savedOnly'))).toBeOnTheScreen();
   });
 
+  it('asks for no suggestions where the server turned them off, and misses none', async () => {
+    const server = openPlanner({
+      server: making(suggesting(false)),
+      recipes: saved('a', 'b'),
+    });
+    const user = userEvent.setup();
+    await chooseNights(user, 1, 2);
+
+    await propose(user);
+
+    expect(shownOn(1, 2).sort()).toEqual(['a', 'b']);
+    expect(server.requestsFor(DinnerSuggestionsDocument)).toEqual([]);
+    expect(
+      screen.queryByText(t('weekPlanner.savedOnly')),
+    ).not.toBeOnTheScreen();
+  });
+
   it('swaps one night for another dinner and leaves the others as they are', async () => {
     openPlanner({ recipes: saved('a', 'b', 'c', 'd') });
     const user = userEvent.setup();
@@ -580,24 +609,28 @@ describe('what the household cannot eat', () => {
 
   const FAILED = [aRefusal(TopLevelErrorCode.InternalServerError)];
 
-  /** A server that finds peanuts in the ingredients of `recipeIds`. */
+  /** A server that finds peanuts in `recipeIds`, by an ingredient unless stated. */
   const findingPeanutsIn = (
     recipeIds: readonly string[],
-    options: AnswerOptions = {},
+    { byName = false, ...options }: AnswerOptions & { byName?: boolean } = {},
   ) =>
     making().answersFrom(
       RecipeDietaryAlertsDocument,
       ({ recipeId }): AnswerOf<typeof RecipeDietaryAlertsDocument> => ({
         recipe: {
           id: recipeId,
+          pantryMatch: {
+            hasDietaryConflict: byName && recipeIds.includes(recipeId),
+          },
           ingredientsConnection: {
             edges: [
               {
                 node: {
                   id: `line-${recipeId}`,
-                  dietaryAlerts: recipeIds.includes(recipeId)
-                    ? [{ restriction: { id: 'allergy' } }]
-                    : [],
+                  dietaryAlerts:
+                    !byName && recipeIds.includes(recipeId)
+                      ? [{ restriction: { id: 'allergy' } }]
+                      : [],
                 },
               },
             ],
@@ -607,8 +640,12 @@ describe('what the household cannot eat', () => {
       options,
     );
 
-  it.each<[string, AnswerOptions]>([
+  it.each<[string, Parameters<typeof findingPeanutsIn>[1]]>([
     ['', {}],
+    [
+      ', where only the recipe as a whole breaks a restriction',
+      { byName: true },
+    ],
     [
       ', found beside a failure too',
       {
@@ -621,7 +658,10 @@ describe('what the household cannot eat', () => {
     async (_, options) => {
       openPlanner({
         server: findingPeanutsIn(['a', 'c'], options),
-        recipes: saved('a', 'b', 'c', 'd'),
+        recipes: [
+          ...saved('a', 'b', 'c', 'd'),
+          aPantry({ id: 'p1', homeId: 'h1', selected: true }),
+        ],
         home: withAllergy,
       });
       const user = userEvent.setup();

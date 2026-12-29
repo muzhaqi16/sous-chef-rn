@@ -251,7 +251,7 @@ account.
 **Accepting.** Nothing is written until then. `acceptedWeek` puts each dinner on the
 latest-starting plan covering its day that the person may edit, else on a new plan
 named for its dates, covering the free days of that week from today on and cut short by
-the next plan, as the API refuses overlapping plans. "Add to plan and make list" then
+the next plan, as the API refuses personal plans that overlap. "Add to plan and make list" then
 makes the shopping list for the meals that landed, as Generating a shopping list
 describes, and opens it; "Add to plan only" returns to the Plan tab. A refused meal is
 named, and the rest stay. Telemetry gets `week_planned` and `week_list_made`.
@@ -332,12 +332,14 @@ and one with no catalog item is listed by its name.
 
 **What the pantry covers** (`domain/pantryCover.ts`):
 
+- The pantry is the selected one, or for a plan of another home that home's default
+  (`usePlanPantry`): the API lets a home's plan draw on that home's pantries alone.
 - Online, `usePlanPantryMatches` asks `recipeIngredientMatches` once for each recipe
   and number of servings, so two products of one food match. Its `stock.stacks` names
   every stack that serves a line, in the order a cook draws them, each in the line's
-  unit, so a stack the device cannot compare (a loaf against grams) still counts. The
-  same request reads `missingIngredientsConnection`: a line with no stock that is not in
-  it is a pantry basic (salt, oil), which is named to check rather than listed.
+  unit, so a stack the device cannot compare (a loaf against grams) still counts. A line
+  whose `stock.state` is `UNTRACKED_BASIC` (salt, oil, with no stack of it) is named to
+  check rather than listed.
 - With the API out of reach, or when any of those reads fails, the whole list uses the
   device's own match, the stacks of the exact item. It knows no basics. The two are
   never mixed in one list. Without an account this match is the only one, finds a

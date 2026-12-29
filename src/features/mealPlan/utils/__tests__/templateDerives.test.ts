@@ -278,6 +278,25 @@ describe('cutting a template from a plan', () => {
     expect(template.meals.map(i => i.dayOffset)).toEqual([0, 3]);
   });
 
+  it('keeps the first meal of each day and meal type, as a template holds one', () => {
+    const { template, skipped } = templateFromPlan(
+      {
+        ...source,
+        meals: [
+          dinner,
+          { ...dinner, id: 'second-dinner' },
+          { ...dinner, id: 'next-day', plannedOn: '2026-01-06' },
+        ],
+      },
+      { name: 'Cut', mintId },
+    );
+
+    expect(template.meals.map(i => i.dayOffset)).toEqual([0, 1]);
+    expect(skipped).toEqual([
+      { sourceId: 'second-dinner', reason: 'slot-taken' },
+    ]);
+  });
+
   it('counts the span inclusively', () => {
     const { template } = templateFromPlan(source, { name: 'Cut', mintId });
 

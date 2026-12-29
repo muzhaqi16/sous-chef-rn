@@ -68,7 +68,7 @@ export const oneDietPerGroup = (diets: readonly Diet[]): Diet[] =>
   );
 
 export const DIETARY_LIMITS = {
-  cookTime: { min: 0, max: 480 },
+  cookTime: { min: 1, max: 480 },
   calories: { min: 0, max: 10000 },
   protein: { min: 0, max: 500 },
   carbs: { min: 0, max: 1000 },
@@ -279,17 +279,33 @@ export function toHouseholdAlert(
   };
 }
 
-/** Whether a restriction can flag a product or recipe: a health goal never does. */
-export const canAlert = (restriction: {
+interface Restricting {
   diet?: Diet | null;
   intolerance?: Intolerance | null;
   item?: { id: string } | null;
   religiousDiet?: ReligiousDiet | null;
-}): boolean =>
+}
+
+/** Whether a restriction screens what is suggested: a health goal never does. */
+export const canScreen = (restriction: Restricting): boolean =>
   !!restriction.diet ||
   !!restriction.intolerance ||
   !!restriction.item ||
   !!restriction.religiousDiet;
+
+/** Diets no ingredient rules out: only a recipe's tag says it suits them. */
+const DIETS_BY_TAG: ReadonlySet<Diet> = new Set([
+  ...EATING_STYLE_DIETS,
+  'LOW_FODMAP',
+]);
+
+/** Whether a restriction can flag a product or recipe. */
+export const canAlert = (restriction: Restricting): boolean =>
+  canScreen(
+    restriction.diet && DIETS_BY_TAG.has(restriction.diet)
+      ? { ...restriction, diet: null }
+      : restriction,
+  );
 
 /** An allergy or intolerance reads as a warning; a preference or goal, a note. */
 export const isStrictSeverity = (severity: RestrictionSeverity): boolean =>

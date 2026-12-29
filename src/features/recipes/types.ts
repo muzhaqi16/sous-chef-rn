@@ -79,5 +79,11 @@ export interface RecipeFormState {
   ingredientsUnread: boolean;
 }
 
+/** The pantry a cook draws on, and its home; null where there is none. */
+export interface CookPantry {
+  readonly homeId: string | null;
+  readonly pantryId: string | null;
+}
+
 /** What became of a confirmed cook: the sheet closes, or stays as entered. */
 export type CookConfirmOutcome = 'done' | 'retry';

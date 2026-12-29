@@ -36,6 +36,7 @@ import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useDismissRecipe } from '#entities/recipe/recipeDismissalData';
 import { useDataState } from '#hooks/app/useDataState';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useTranslation } from '#i18n';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
@@ -91,6 +92,7 @@ export function useWeekPlanner(weekOf?: string) {
     undoFailed: t('weekPlanner.notForMeUndoFailed'),
   });
   const readSuggested = useSuggestedDinners();
+  const suggests = useFeatureFlag('pantrySuggestions');
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [choosing, setChoosing] = useState<'week' | { day: string } | null>(
     null,
@@ -109,9 +111,10 @@ export function useWeekPlanner(weekOf?: string) {
     if (!userId) return;
     setChoosing('week');
     const saved = savedDinnersNow({ userId, pantryId, restrictions, today });
-    const suggested = offline
-      ? null
-      : await readSuggested({ userId, homeId, today });
+    const suggested =
+      offline || !suggests
+        ? null
+        : await readSuggested({ userId, homeId, today });
     const basis: WeekBasis = {
       candidates: [...saved, ...(suggested ?? [])],
       planned: filledNightsNow(dinners),
@@ -128,8 +131,8 @@ export function useWeekPlanner(weekOf?: string) {
       ...chosen,
       basis,
       answers,
-      // Without an account no suggestions are expected, so none are missing.
-      savedOnly: suggested === null && !withoutAccount,
+      // Where no suggestions are expected, none are missing.
+      savedOnly: suggested === null && suggests && !withoutAccount,
     });
     setChoosing(null);
   };

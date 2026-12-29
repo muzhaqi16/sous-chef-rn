@@ -182,6 +182,7 @@
       "remainingUnit": "Inserisci il peso rimasto in un'unità di peso, come g o oz.",
       "itemName": "Inserisci un nome per questo articolo.",
       "batchId": "Quello non è più disponibile. Aggiorna e riprova.",
+      "recipeId": "Quella ricetta non è più disponibile. Scegline un'altra.",
       "pantryId": "Non hai il permesso di aggiungere articoli a questa dispensa.",
       "newPassword": "Quella password non rispetta le regole: da 8 a 72 caratteri, con una maiuscola, una minuscola e un numero.",
       "currentPassword": "La password attuale non è corretta. Controllala e riprova.",

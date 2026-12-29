@@ -200,6 +200,7 @@ const RecipeDetailScreen: React.FC<{ AddToMealPlanSheet: MealPlanSheet }> = ({
           <DietaryCheckNote
             check={household.check}
             flagged={household.flagged}
+            breaksDiet={household.breaksDiet}
             restrictionsApply={household.restrictionsApply}
             onRetry={household.retry}
           />

@@ -64,6 +64,18 @@ describe('useMealPlans', () => {
     expect(result.current.todaysPlan?.id).toBe('active');
   });
 
+  it('opens on the plan made last of those that start together, as the API does', () => {
+    const made = (id: string, createdAt: string) =>
+      aMealPlan({ id, createdAt, startsOn: YESTERDAY, endsOn: TOMORROW });
+    const { result } = renderPlans(
+      signedIn,
+      made('a-first', '2026-03-01T08:00:00.000Z'),
+      made('b-last', '2026-03-02T08:00:00.000Z'),
+    );
+
+    expect(result.current.currentPlan?.id).toBe('b-last');
+  });
+
   // Today names no plan once every plan has ended; the plan screens still open one.
   it('names no plan for today once every plan has ended, and opens the latest', () => {
     const { result } = renderPlans(
