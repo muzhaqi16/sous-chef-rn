@@ -13,6 +13,7 @@ import {
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
   editedAmount,
+  stockLevels,
   type EditedStack,
 } from '#entities/pantryItem/domain/editedAmount';
 import {
@@ -24,6 +25,7 @@ import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
 import { usePantryUnitChange } from '#features/pantry/offline/unitChangeData';
 import {
   pantryItemChanges,
+  stockLevelChanges,
   type PantryItemFormDirty,
   type PantryItemFormValues,
 } from './pantryItemFormConfig';
@@ -39,6 +41,8 @@ type StackToEdit = EditedStack &
     | 'storageLocationType'
     | 'itemStorageState'
     | 'heldQuantity'
+    | 'minQuantity'
+    | 'restockQuantity'
   >;
 
 export interface UsePantryItemFormSubmitParams {
@@ -134,7 +138,16 @@ async function saveEdit(
   const alreadyShownIn =
     unitId === currentItem.displayUnit?.id && amount === null;
 
-  if (unitId && unitId !== edited.unit.id && !alreadyShownIn) {
+  // Before the unit: a level is in the unit it was asked in, which the change
+  // converts with the stock.
+  const levels = stockLevelChanges(
+    values,
+    params.dirtyFields,
+    stockLevels(currentItem).unit.id,
+  );
+  const movesUnit = !!unitId && unitId !== edited.unit.id && !alreadyShownIn;
+  if (movesUnit) {
+    if (!(await updatePantryItem(itemId, levels))) return;
     // The net weight is one package when a measure becomes a count.
     const changed = await runUnitChange(
       {
@@ -156,7 +169,10 @@ async function saveEdit(
   }
 
   // After the unit: the edit locks at the version its answer left.
-  const changes = pantryItemChanges(values, params.dirtyFields);
+  const changes = {
+    ...pantryItemChanges(values, params.dirtyFields),
+    ...(!movesUnit && levels),
+  };
   const { packagesSeen } = params;
   if (!(await updatePantryItem(itemId, changes, { packagesSeen }))) return;
   if (takenOutToThaw(itemId, currentItem)) {

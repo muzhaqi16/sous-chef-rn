@@ -17,6 +17,7 @@ import {
   useResolveUnit,
 } from '#features/catalog/hooks/useResolveUnit';
 import { firstNonBlank } from '#domain/firstNonBlank';
+import { stockLevels } from '#entities/pantryItem/domain/editedAmount';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '#components/molecules/DynamicFormFields';
 import { FormInput } from '#components/atoms/FormInput';
@@ -338,6 +339,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
             pantryItemId={itemId}
             movesTo={movesTo(watchedValues.unitId, watchedValues.unit)}
             onUnitSelected={handleUnitSelected}
+            levelUnit={stockLevels(existingPantryItem).unit}
           />
 
           <CollapsibleSection

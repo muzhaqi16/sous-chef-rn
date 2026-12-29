@@ -18,6 +18,7 @@ import { useTranslation } from '#i18n';
 import {
   formatQuantityForDisplay,
   formatQuantityForInput,
+  labelInUnit,
   unitLabel,
 } from '#utils/formatQuantity';
 import { parseFractionalInput } from '#utils/fractionUtils';
@@ -50,8 +51,6 @@ export const DeductionAmount: React.FC<DeductionAmountProps> = ({
     shared,
   );
   const level = actionLevelOf(amount, shared);
-  // A row made offline holds a unit with no symbol to name.
-  const unit = unitLabel(shared.activeUnit);
   const isShort = !!remaining && !!available && remaining.quantity < 0;
   const exceeds = isShort
     ? t('deduction.exceedsAvailable', shownParts(available))
@@ -61,11 +60,7 @@ export const DeductionAmount: React.FC<DeductionAmountProps> = ({
     <View style={styles.block}>
       <AmountInput
         ref={ref}
-        label={
-          unit
-            ? `${t('pantryAction.howMuch')} (${unit})`
-            : t('pantryAction.howMuch')
-        }
+        label={labelInUnit(t('pantryAction.howMuch'), shared.activeUnit)}
         required
         value={value}
         onChangeText={text => onGive(text, 'typed')}

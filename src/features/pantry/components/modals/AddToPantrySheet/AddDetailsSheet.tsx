@@ -350,8 +350,11 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
         <StockSettingsPage
           minQuantity={minQuantity}
           setMinQuantity={setMinQuantity}
+          minQuantityError={errors.minQuantity?.message}
           restockQuantity={restockQuantity}
           setRestockQuantity={setRestockQuantity}
+          restockQuantityError={errors.restockQuantity?.message}
+          levelUnit={unitNamedBy(unitId, unit) ?? null}
           storeName={storeName}
           setStoreName={setStoreName}
           handleStoreSelected={handleStoreSelected}

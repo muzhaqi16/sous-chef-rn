@@ -384,7 +384,7 @@
     "dropsNetWeight": "La dimensione della confezione verrà rimossa.",
     "dropsPortions": "Le porzioni per confezione verranno rimosse.",
     "dropsThresholds": "I livelli di avviso per scorte basse verranno azzerati.",
-    "alertBelowAfter": "Avvisa sotto: {{amount}}",
+    "alertBelowAfter": "Avvisa quando restano: {{amount}}",
     "conflicting": "Hai già questo articolo registrato in {{unit}}. Modifica quello, oppure scegli un'altra unità.",
     "needsConnection": "Per cambiare l'unità serve una connessione, così possiamo mostrarti prima cosa succede alle scorte.",
     "previewFailed": "Impossibile verificare cosa farebbe questa modifica. Riprova.",

@@ -244,13 +244,48 @@ describe('using a stack', () => {
   const OPENED = { isOpened: true, openedAt: expect.any(String) };
   const SEALED = { isOpened: false, openedAt: null };
 
-  it.each([
-    ['leaves whole cans sealed', 'pc', 3, 1, SEALED],
-    ['opens the can it leaves part-used', 'pc', 3, 1.5, OPENED],
-    ['opens a food held by weight, whatever it takes', 'g', 500, 100, OPENED],
-  ])('%s', async (_, unit, quantity, used, opening) => {
+  /** Two and a half cans, the open one started on New Year's Day. */
+  const STARTED = {
+    quantity: 2.5,
+    isOpened: true,
+    openedAt: '2026-01-01T12:00:00.000Z',
+  };
+
+  it.each<[string, string, Partial<PantryItemBatchSeed>, number, object]>([
+    ['leaves whole cans sealed', 'pc', { quantity: 3 }, 1, SEALED],
+    ['opens the can it leaves part-used', 'pc', { quantity: 3 }, 1.5, OPENED],
+    [
+      'opens a food held by weight, whatever it takes',
+      'g',
+      { quantity: 500 },
+      100,
+      OPENED,
+    ],
+    [
+      'keeps the day the open can was started',
+      'pc',
+      STARTED,
+      0.25,
+      { isOpened: true, openedAt: STARTED.openedAt },
+    ],
+    [
+      'seals the rest once the open can is finished',
+      'pc',
+      STARTED,
+      0.5,
+      SEALED,
+    ],
+    [
+      'opens the next can once it goes on to it',
+      'pc',
+      STARTED,
+      0.75,
+      { isOpened: true, openedAt: expect.not.stringContaining('2026-01-01') },
+    ],
+  ])('%s', async (_, unit, only, used, opening) => {
+    const { quantity = 0 } = only;
     const phone = onThePhone(
-      eggs([{ id: 'only', quantity }], { unit: { symbol: unit } }),
+      eggs([{ id: 'only', ...only }], { unit: { symbol: unit } }),
     );
 
     await use(phone, used, { unitId: `unit-${unit}` });
@@ -552,13 +587,23 @@ describe('discarding what has expired', () => {
     ]);
   });
 
-  it('takes the whole of a stack marked expired with no date passed', async () => {
-    const phone = onThePhone(eggs([SIX_SOON], { condition: 'EXPIRED' }));
+  it.each<[string, PantryItemSeed, object]>([
+    [
+      'leaves what is in date of a stack marked expired',
+      eggs([SIX_SOON], { condition: 'EXPIRED' }),
+      { quantity: 6, condition: 'EXPIRED' },
+    ],
+    [
+      'takes the whole of a stack marked expired and held in no package',
+      eggs([], { quantity: 6, condition: 'EXPIRED' }),
+      { quantity: 0, condition: 'SPOILED' },
+    ],
+  ])('%s', async (_, stack, left) => {
+    const phone = onThePhone(stack);
 
     await discard(phone);
 
-    expect(stackOn(phone)).toMatchObject({ quantity: 0, condition: 'SPOILED' });
-    expect(inUse(phone)).toEqual([]);
+    expect(stackOn(phone)).toMatchObject(left);
   });
 
   it('is good again once restocked', async () => {

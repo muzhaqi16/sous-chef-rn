@@ -172,13 +172,12 @@ describe('formatAmountWithUnit', () => {
 });
 
 describe('statedFraction', () => {
-  it('states a fraction where the unit shows one', () => {
-    expect(statedFraction(1.25, true)).toBe('1/4');
-    expect(statedFraction(0.25, true)).toBe('1/4');
-  });
-
-  it('states none where the unit shows a number', () => {
-    expect(statedFraction(0.5, false)).toBeNull();
+  it.each([
+    [1.25, '1/4'],
+    [0.25, '1/4'],
+    [2, null],
+  ])('reads %s dozen as %s', (dozens, fraction) => {
+    expect(statedFraction(dozens)).toBe(fraction);
   });
 });
 

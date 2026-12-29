@@ -522,6 +522,30 @@ describe('a unit change', () => {
     ]);
   });
 
+  // The change converts the levels the stack holds, whatever unit they are in.
+  it('saves a low-stock level first, in the unit it was asked in', async () => {
+    const form = renderSave({
+      server: milkToKg(),
+      unitId: picked(KG),
+      dirtyFields: { unit: true, minQuantity: true },
+    });
+
+    await saveAnswering(form, { unit: 'kg', minQuantity: '1' });
+
+    expect(sent(form.server)).toEqual([
+      'UpdatePantryItem',
+      'PantryItemUnitChangePreview',
+      'ChangePantryItemUnit',
+    ]);
+    expect(form.server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          thresholds: { minQuantity: { value: 1, unit: { id: 'unit-L' } } },
+        }),
+      }),
+    ]);
+  });
+
   it('saves nothing else, and keeps the form open, when not made', async () => {
     const form = renderSave({
       server: milkToKg(),

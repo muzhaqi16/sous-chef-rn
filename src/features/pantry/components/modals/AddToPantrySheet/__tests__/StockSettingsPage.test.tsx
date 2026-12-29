@@ -10,6 +10,7 @@ import { StockSettingsPage } from '../StockSettingsPage';
 const t = translateIn('pantry');
 
 const props: React.ComponentProps<typeof StockSettingsPage> = {
+  levelUnit: { symbol: 'kg' },
   minQuantity: '',
   setMinQuantity: jest.fn(),
   restockQuantity: '',
@@ -43,7 +44,7 @@ describe('StockSettingsPage', () => {
     expect(screen.queryByText('Cost per unit')).toBeNull();
     expect(screen.getByText('Store')).toBeTruthy();
     expect(screen.getByText('How acquired')).toBeTruthy();
-    expect(screen.getByText('Alert when below')).toBeTruthy();
+    expect(screen.getByText('Alert when down to (kg)')).toBeTruthy();
   });
 
   it('promises a low-stock notification only with an account, which the server sends it to', () => {
@@ -53,6 +54,6 @@ describe('StockSettingsPage', () => {
     act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
 
     expect(screen.queryByText(t('addToPantry.lowStockHint'))).toBeNull();
-    expect(screen.getByText('Alert when below')).toBeTruthy();
+    expect(screen.getByText('Alert when down to (kg)')).toBeTruthy();
   });
 });

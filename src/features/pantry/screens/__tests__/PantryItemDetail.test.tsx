@@ -605,18 +605,29 @@ describe('deleting the stack', () => {
   });
 });
 
-// The server's EXPIRED flag can be a day late east of UTC; the date decides.
+// The server refuses it where no batch it holds is past its date.
 describe('discarding what has expired', () => {
-  it.each<{ why: string; stack: Stack; offered: boolean }>([
+  it.each<{
+    why: string;
+    stack: Stack;
+    batches?: Open['batches'];
+    offered: boolean;
+  }>([
     {
-      why: "the batches' date has passed",
+      why: 'its date has passed',
       stack: { ...MILK, expiresOn: day(-1), earliestBatchExpiresOn: day(-1) },
       offered: true,
     },
     {
-      why: 'the server flags it expired',
+      why: 'it is marked expired, and held in no batch',
       stack: { ...MILK, condition: 'EXPIRED' },
       offered: true,
+    },
+    {
+      why: 'it is marked expired, and its batch is in date',
+      stack: { ...MILK, condition: 'EXPIRED' },
+      batches: [{ id: 'b1', expiresOn: day(5) }],
+      offered: false,
     },
     {
       // The server takes a guess on its day of grace, before it marks it.
@@ -638,6 +649,7 @@ describe('discarding what has expired', () => {
       // An edit moves only the item's date; the server finds no expired batch.
       why: 'only the item date, not its batches, has passed',
       stack: { ...MILK, expiresOn: day(-1), earliestBatchExpiresOn: null },
+      batches: [{ id: 'b1', expiresOn: null }],
       offered: false,
     },
     {
@@ -645,8 +657,8 @@ describe('discarding what has expired', () => {
       stack: { ...MILK, quantity: 0, condition: 'EXPIRED' },
       offered: false,
     },
-  ])('is offered when $why: $offered', async ({ stack, offered }) => {
-    await openDetail({ stack });
+  ])('is offered when $why: $offered', async ({ stack, batches, offered }) => {
+    await openDetail({ stack, batches });
 
     expect(headerAction(pantryTestIDs.itemDiscardButton) !== null).toBe(
       offered,

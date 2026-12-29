@@ -824,7 +824,7 @@ The rules are in `ui.md` § Quantities and money; the mechanisms:
   for sized packages (`wholeOnly`), which the API records whole. A host whose
   food has no "one", such as bacon by the ounce, passes a `slider` over all
   there is. People, days and minutes give no `unit` and get no slider; a
-  threshold ("Alert when below") or a package's size is a plain number field.
+  threshold ("Alert when down to") or a package's size is a plain number field.
 - **`QuantityTextInput`** is the field `AmountInput` types in. It opens iOS's
   numbers-and-punctuation pad, which has `/` and a space, and Android's decimal
   pad, since Android has no number pad with `/` (React Native maps

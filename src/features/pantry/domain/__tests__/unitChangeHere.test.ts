@@ -35,7 +35,7 @@ const flour = (over: Partial<MovedStack> = {}): MovedStack => ({
 });
 
 const moved = (stack: MovedStack, request: UnitChangeRequest) =>
-  unitChangeHere(stack, request, HELD, () => null);
+  unitChangeHere(stack, request, HELD, quantity => `${quantity} written`);
 
 describe('unitChangeHere', () => {
   it('moves the amount, the minimum and the packages by the units’ factor', () => {
@@ -46,6 +46,7 @@ describe('unitChangeHere', () => {
       heldQuantityAfter: 1.5,
       minQuantityAfter: 0.5,
       batches: [{ batchId: 'b-1', quantityAfter: 1.5 }],
+      displayAmountAfter: { quantity: 1.5, fraction: null },
       refusal: null,
     });
   });
@@ -77,7 +78,11 @@ describe('unitChangeHere', () => {
     expect(moved(eggs, { unitId: 'doz' })).toMatchObject({
       toUnit: { id: 'pc' },
       quantityAfter: 24,
-      displayAmountAfter: { quantity: 2, unit: { id: 'doz' } },
+      displayAmountAfter: {
+        quantity: 2,
+        unit: { id: 'doz' },
+        fraction: '2 written',
+      },
     });
   });
 

@@ -3,35 +3,50 @@ import {
   aPantry,
   aPantryItem,
   aPantryItemBatch,
+  type PantryItemBatchSeed,
+  type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { addDaysToKey } from '#domain/dateKey';
 import { alertService } from '#services/alertService';
-import { useOpenPantryItemBatch, usePantryItemBatch } from '../pantryItemData';
+import { todayKey } from '#utils/dateUtils';
+import {
+  useOpenPantryItemBatch,
+  usePantryItem,
+  usePantryItemBatch,
+} from '../pantryItemData';
 import { OpenPantryItemBatchDocument } from '../pantryItemWrites.generated';
 
 /** A sealed batch, held at version 1, of a stack held at version 5. */
-const sealed = aPantry({
-  id: 'p1',
-  items: [
-    aPantryItem({
-      id: 'stack-1',
-      version: 5,
-      batches: [aPantryItemBatch({ id: 'b1' })],
-    }),
-  ],
-});
+const sealed = (
+  batch: Partial<PantryItemBatchSeed> = {},
+  stack: Partial<PantryItemSeed> = {},
+) =>
+  aPantry({
+    id: 'p1',
+    items: [
+      aPantryItem({
+        id: 'stack-1',
+        version: 5,
+        expiresOn: batch.expiresOn ?? null,
+        batches: [aPantryItemBatch({ id: 'b1', ...batch })],
+        ...stack,
+      }),
+    ],
+  });
 
-/** The batch as the device shows it, and the write that opens it. */
-const openOn = (server: EdgeServer) =>
+/** The batch and its stack as the device shows them, and the write that opens it. */
+const openOn = (server: EdgeServer, seed = sealed()) =>
   renderHookOnDevice(
     () => ({
       batch: usePantryItemBatch('b1'),
+      stack: usePantryItem('stack-1'),
       write: useOpenPantryItemBatch(),
     }),
-    { seed: [sealed], link: server.link },
+    { seed: [seed], link: server.link },
   );
 
 beforeEach(() => {
@@ -49,6 +64,9 @@ describe('useOpenPantryItemBatch', () => {
     await server.receives(OpenPantryItemBatchDocument);
 
     expect(result.current.batch?.isOpened).toBe(true);
+    expect(result.current.stack?.lastUsedAt).toBe(
+      result.current.batch?.openedAt,
+    );
     expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([
       { input: { batchId: 'b1', today: expect.any(String), version: 1 } },
     ]);
@@ -80,6 +98,60 @@ describe('useOpenPantryItemBatch', () => {
 
     expect(stands).toBe(true);
     expect(result.current.batch?.isOpened).toBe(true);
+  });
+
+  const inDays = (days: number) => addDaysToKey(todayKey(), days);
+  const FIVE_DAYS = { shelfLifeOpenedDays: 5 };
+
+  it.each<{
+    why: string;
+    batch?: Partial<PantryItemBatchSeed>;
+    stack?: Partial<PantryItemSeed>;
+    expiresOn: string | null;
+  }>([
+    {
+      why: 'its opened life, sooner than its date',
+      batch: { expiresOn: inDays(30) },
+      stack: FIVE_DAYS,
+      expiresOn: inDays(5),
+    },
+    {
+      why: 'its opened life, with no date',
+      stack: FIVE_DAYS,
+      expiresOn: inDays(5),
+    },
+    {
+      why: 'its own date, sooner than its opened life',
+      batch: { expiresOn: inDays(3) },
+      stack: FIVE_DAYS,
+      expiresOn: inDays(3),
+    },
+    {
+      why: 'the date a person set',
+      batch: { expiresOn: inDays(30), isExpiryManual: true },
+      stack: FIVE_DAYS,
+      expiresOn: inDays(30),
+    },
+    {
+      why: 'its own date, with no opened life known',
+      batch: { expiresOn: inDays(30) },
+      expiresOn: inDays(30),
+    },
+    {
+      why: 'its own date in the freezer, where only the server knows its life',
+      batch: { expiresOn: inDays(30) },
+      stack: { ...FIVE_DAYS, storageState: 'FROZEN' },
+      expiresOn: inDays(30),
+    },
+  ])('dates it and its stack by $why', async ({ batch, stack, expiresOn }) => {
+    const { result } = openOn(new EdgeServer(), sealed(batch, stack));
+
+    act(() => {
+      void result.current.write.openBatch('b1');
+    });
+
+    expect(result.current.batch?.expiresOn).toBe(expiresOn);
+    expect(result.current.stack?.expiresOn).toBe(expiresOn);
   });
 
   it('puts it back on a refusal and says so in its own words', async () => {

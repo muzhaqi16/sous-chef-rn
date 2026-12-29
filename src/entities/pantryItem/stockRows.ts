@@ -104,12 +104,12 @@ function shownAmount(
   };
   const display = row.displayUnit && units.get(row.displayUnit.id);
   const amount = shownStock(heldQuantity, tracking, display);
-  const shownIn = units.get(amount.unit.id);
   return {
     __typename: 'DisplayAmount',
     value: amount.quantity,
-    // As the server states it, by the same rule, until it answers.
-    fraction: statedFraction(amount.quantity, shownIn?.isDisplayedAsFraction),
+    // The server states one for a dozen alone: its own unit shows a number.
+    fraction:
+      amount.unit.id === tracking.id ? null : statedFraction(amount.quantity),
     unit: unitRef(amount.unit.id),
   };
 }
@@ -231,23 +231,33 @@ export function bumpStockFields(
 ): Partial<StackRow> {
   const inside = movedContents(row, delta, units, contents);
   const held = settledStock(Math.max(0, row.heldQuantity.value + delta));
+  const isDraw = delta < 0;
+  const counted = (amount: number) =>
+    isCounted(row, units)
+      ? countOf({
+          held: amount,
+          size: contents?.size?.netWeight ?? row.packageSize?.value ?? null,
+          portions: contents?.portions ?? row.portionsPerTrackingUnit,
+        })
+      : amount;
   return {
     quantity: {
       __typename: 'Quantity',
-      // A draw from one purchase is counted by what is left of it, a part-used
-      // weighed package whole; of several, only the server knows which it drew.
+      // What came in, or is left of one purchase, counts a part-used weighed
+      // package whole; of several, only the server knows which was drawn.
       value:
-        delta < 0 && row.activeBatchCount <= 1 && isCounted(row, units)
-          ? countOf({
-              held,
-              size: row.packageSize?.value ?? null,
-              portions: row.portionsPerTrackingUnit,
-            })
-          : settledStock(Math.max(0, row.quantity.value + delta)),
+        isDraw && row.activeBatchCount <= 1
+          ? counted(held)
+          : settledStock(
+              Math.max(
+                0,
+                row.quantity.value + (isDraw ? delta : counted(delta)),
+              ),
+            ),
     },
     ...inside,
     updatedAt: now,
-    lastUsedAt: now,
+    ...(isDraw && { lastUsedAt: now }),
     ...heldStockFields({ ...row, ...inside }, held, units),
   };
 }

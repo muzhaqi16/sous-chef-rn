@@ -432,7 +432,8 @@ const relinkRows: RowMutator<RelinkInputs> = {
     edit.patch(PANTRY_ITEM_TABLE, id, {
       item: sibling?.item ?? item,
       itemId: item.id,
-      itemName: item.name,
+      // A name the household typed stays; one still the old item's follows.
+      ...(stack.itemName === stack.item.name && { itemName: item.name }),
       image: sibling?.image ?? null,
     });
   },

@@ -28,6 +28,7 @@ import {
   countOf,
   currentStockOf,
   drawFrom,
+  finishesPackage,
   isLeftOpen,
   isPartUsed,
   packageHeld,
@@ -425,18 +426,22 @@ function leave(
   now: string,
   { opens }: { opens: boolean },
 ): void {
-  const byId = new Map(packages.map(pack => [pack.id, pack.batch]));
+  const byId = new Map(packages.map(pack => [pack.id, pack]));
   const isCounted = countsPackages(stack, units);
   for (const { id, held } of left) {
-    const batch = byId.get(id);
-    if (!batch) continue;
+    const pack = byId.get(id);
+    if (!pack) continue;
+    const { batch } = pack;
+    const isFinished =
+      isCounted && finishesPackage(pack.held, held, { startsNext: opens });
     edit.patch(PANTRY_ITEM_BATCH_TABLE, id, {
       ...heldIn(batch, held),
       ...(held === 0 && { status: BatchStatus.Depleted, depletedAt: now }),
+      ...(isFinished && { isOpened: false, openedAt: null }),
       ...(opens &&
         isLeftOpen(held, isCounted) && {
           isOpened: true,
-          openedAt: batch.openedAt ?? now,
+          openedAt: (isFinished ? null : batch.openedAt) ?? now,
         }),
       updatedAt: now,
     });
@@ -1048,8 +1053,8 @@ export function wastePackage(
 }
 
 /**
- * Throws out the packages dated before `today`; all of them where none is, but
- * the person marked the stack expired. The stack is spoiled once none is left.
+ * Throws out the packages dated before `today`, or the whole of a stack held
+ * outside packages. The stack is spoiled once none is left.
  */
 export function discardExpiredPackages(
   edit: RowEdit,
@@ -1060,14 +1065,13 @@ export function discardExpiredPackages(
   const held = packaged(edit, stackId, now);
   if (!held) return;
   const { stack, packages, units } = held;
-  const passed = packages.filter(
-    ({ batch }) =>
-      batch.expiresOn !== null && isDiscardedOn(batch.expiresOn, today),
-  );
   const expired =
-    passed.length === 0 && stack.condition === ItemCondition.Expired
+    stack.activeBatchCount === 0
       ? packages
-      : passed;
+      : packages.filter(
+          ({ batch }) =>
+            batch.expiresOn !== null && isDiscardedOn(batch.expiresOn, today),
+        );
   if (expired.length === 0) return;
   for (const { batch } of expired) {
     throwOut(edit, batch, WasteReason.Expired, now);

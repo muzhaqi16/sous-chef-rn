@@ -179,6 +179,8 @@ export interface PantryItemChanges {
   readonly tags?: readonly string[];
   readonly minQuantity?: number | null;
   readonly restockQuantity?: number | null;
+  /** The unit both levels are in; the stack's own where none is given. */
+  readonly levelUnitId?: string;
   /** What one package holds, in `netWeightUnitId` when that is given. */
   readonly netWeight?: number | null;
   readonly netWeightUnitId?: string | null;

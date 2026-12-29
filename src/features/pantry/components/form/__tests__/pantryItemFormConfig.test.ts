@@ -6,6 +6,7 @@ import {
   editItemSchema,
   pantryItemChanges,
   pantryItemFormValues,
+  stockLevelChanges,
   type PantryItemFormDirty,
   type PantryItemFormValues,
 } from '../pantryItemFormConfig';
@@ -42,6 +43,24 @@ describe('editItemSchema quantityInput', () => {
       ).rejects.toThrow(t(message));
     },
   );
+});
+
+describe('editItemSchema', () => {
+  it.each([
+    ['itemName', ' ', 'errors.itemNameRequired'],
+    ['minQuantity', 'abc', 'errors.invalidQuantity'],
+    ['restockQuantity', '-1', 'errors.invalidQuantity'],
+  ] as const)('refuses a %s of "%s"', async (field, typed, message) => {
+    await expect(
+      editItemSchema.validateAt(field, { ...MILK, [field]: typed }),
+    ).rejects.toThrow(t(message));
+  });
+
+  it.each(['', '0', '1.5'])('takes "%s" as a low-stock level', async typed => {
+    await expect(
+      editItemSchema.validateAt('minQuantity', { ...MILK, minQuantity: typed }),
+    ).resolves.toBe(typed);
+  });
 });
 
 /** Milk as the form holds it, a 1.5 package size typed in a unit picked. */
@@ -135,28 +154,6 @@ describe('pantryItemChanges', () => {
       dirty: { tags: [true] },
       changes: { tags: [] },
     },
-    {
-      what: 'a low-stock threshold',
-      dirty: { minQuantity: true },
-      changes: { minQuantity: 2 },
-    },
-    {
-      what: 'no threshold for a field emptied',
-      values: { minQuantity: '' },
-      dirty: { minQuantity: true },
-      changes: { minQuantity: null },
-    },
-    {
-      what: 'a restock amount',
-      dirty: { restockQuantity: true },
-      changes: { restockQuantity: 5 },
-    },
-    {
-      what: 'no restock amount for a field emptied',
-      values: { restockQuantity: '' },
-      dirty: { restockQuantity: true },
-      changes: { restockQuantity: null },
-    },
     // The field opens in the reading shown; a bare value would land in the
     // stack's own unit.
     {
@@ -224,6 +221,43 @@ describe('pantryItemChanges', () => {
     },
   ])('reads $what', ({ values, dirty, changes }) => {
     expect(pantryItemChanges({ ...MILK, ...values }, dirty)).toEqual(changes);
+  });
+});
+
+describe('stockLevelChanges', () => {
+  it.each<{
+    what: string;
+    values?: Partial<PantryItemFormValues>;
+    dirty: PantryItemFormDirty;
+    changes: PantryItemChanges;
+  }>([
+    { what: 'nothing, with neither changed', dirty: {}, changes: {} },
+    {
+      what: 'a low-stock threshold',
+      dirty: { minQuantity: true },
+      changes: { levelUnitId: 'unit-doz', minQuantity: 2 },
+    },
+    {
+      what: 'no threshold for a field emptied',
+      values: { minQuantity: '' },
+      dirty: { minQuantity: true },
+      changes: { levelUnitId: 'unit-doz', minQuantity: null },
+    },
+    {
+      what: 'a restock amount',
+      dirty: { restockQuantity: true },
+      changes: { levelUnitId: 'unit-doz', restockQuantity: 5 },
+    },
+    {
+      what: 'no restock amount for a field emptied',
+      values: { restockQuantity: '' },
+      dirty: { restockQuantity: true },
+      changes: { levelUnitId: 'unit-doz', restockQuantity: null },
+    },
+  ])('reads $what', ({ values, dirty, changes }) => {
+    expect(
+      stockLevelChanges({ ...MILK, ...values }, dirty, 'unit-doz'),
+    ).toEqual(changes);
   });
 });
 
@@ -301,6 +335,26 @@ describe('pantryItemFormValues', () => {
         minQuantity: '0.333',
         restockQuantity: '177.441',
       },
+    },
+    {
+      what: 'the low-stock amounts of pieces shown in dozens, in dozens',
+      stack: {
+        unit: PIECE,
+        displayUnit: DOZEN,
+        minQuantity: 6,
+        restockQuantity: 24,
+      },
+      opens: { minQuantity: '0.5', restockQuantity: '2' },
+    },
+    {
+      what: 'both in pieces where one of them is no part of a dozen',
+      stack: {
+        unit: PIECE,
+        displayUnit: DOZEN,
+        minQuantity: 5,
+        restockQuantity: 24,
+      },
+      opens: { minQuantity: '5', restockQuantity: '24' },
     },
     {
       what: 'where and how it is kept, and when it expires',

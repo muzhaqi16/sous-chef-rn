@@ -52,7 +52,9 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 import { usesWithoutAccount } from '#store/accessors';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { presentFailure } from '#utils/errors/presentFailure';
+import { stackAmountIn } from '#entities/pantryItem/domain/stackAmount';
 import { findHeldPantryItemDuplicate } from '#entities/pantryItem/pantryItemData';
+import { stackMeasureOf } from '#entities/pantryItem/stackMeasure';
 import { statedCountOf } from '#entities/pantryItem/countInput';
 import {
   COUNT_REASON,
@@ -88,9 +90,6 @@ const unread = (
     () => Promise.reject(new UnreadVersionError(typename)),
     settle,
   );
-
-const figureOrNull = (value: number | null, unitId: string) =>
-  value === null ? null : figureIn(value, unitId);
 
 /** The unit a held stack's own amount is in, as a write states it. */
 const trackingUnitOf = (stack: PantryItemRow) =>
@@ -289,15 +288,19 @@ function fieldsInputOf(
   if (Object.keys(storage).length > 0) input.storage = storage;
   if (changes.expiresOn !== undefined) input.expiresOn = changes.expiresOn;
   if (changes.tags) input.tags = [...changes.tags];
-  // A threshold is in the stack's own unit.
-  const inTracking = (value: number | null): QuantityInput | null =>
-    value === null || !tracking ? null : { value, unit: tracking };
+  const levelUnit = changes.levelUnitId
+    ? { id: changes.levelUnitId }
+    : tracking;
+  const levelInput = (value: number | null): QuantityInput | null =>
+    value === null || !levelUnit ? null : { value, unit: levelUnit };
   const thresholds: InventoryThresholdsInput = {};
   if (changes.minQuantity !== undefined) {
-    thresholds.minQuantity = inTracking(changes.minQuantity);
+    thresholds.minQuantity = levelInput(changes.minQuantity);
+    // The API notifies of a stack at its minimum only once this is on.
+    input.isLowStockAlertEnabled = changes.minQuantity !== null;
   }
   if (changes.restockQuantity !== undefined) {
-    thresholds.restockQuantity = inTracking(changes.restockQuantity);
+    thresholds.restockQuantity = levelInput(changes.restockQuantity);
   }
   if (Object.keys(thresholds).length > 0) input.thresholds = thresholds;
   if (size !== undefined) {
@@ -312,6 +315,26 @@ function fieldsInputOf(
   return input;
 }
 
+/**
+ * A level typed in `levelUnitId` as the stack shows it, in its own unit;
+ * undefined, so left as it was, where the device can't restate it.
+ */
+function levelIn(
+  stack: PantryItemRow,
+  level: number | null | undefined,
+  levelUnitId: string | undefined,
+) {
+  if (level === undefined || level === null) return level;
+  const ownUnitId = stack.trackingUnit.id;
+  const own = stackAmountIn(
+    { quantity: level, unitId: levelUnitId ?? ownUnitId },
+    ownUnitId,
+    stackMeasureOf(stack),
+    unitIndexIn(heldReplica()),
+  );
+  return own === null ? undefined : figureIn(own, ownUnitId);
+}
+
 /** What the stack shows until the server answers, in its own fields. */
 function shownFields(
   changes: PantryItemChanges,
@@ -320,6 +343,9 @@ function shownFields(
   cache: ApolloCache,
 ): Partial<PantryItemFields> {
   const { location, brand } = changes;
+  const { levelUnitId } = changes;
+  const minQuantity = levelIn(stack, changes.minQuantity, levelUnitId);
+  const restockQuantity = levelIn(stack, changes.restockQuantity, levelUnitId);
   return {
     updatedAt: new Date().toISOString(),
     ...(changes.name !== undefined && { itemName: changes.name }),
@@ -328,14 +354,10 @@ function shownFields(
     ...(changes.expiresOn !== undefined && { expiresOn: changes.expiresOn }),
     ...(changes.tags && { tags: [...changes.tags] }),
     ...(changes.minQuantity !== undefined && {
-      minQuantity: figureOrNull(changes.minQuantity, stack.trackingUnit.id),
+      isLowStockAlertEnabled: changes.minQuantity !== null,
     }),
-    ...(changes.restockQuantity !== undefined && {
-      restockQuantity: figureOrNull(
-        changes.restockQuantity,
-        stack.trackingUnit.id,
-      ),
-    }),
+    ...(minQuantity !== undefined && { minQuantity }),
+    ...(restockQuantity !== undefined && { restockQuantity }),
     ...(size !== undefined && { packageSize: size && packageSizeAt(size) }),
     ...(changes.storageNotes !== undefined && {
       storageNotes: changes.storageNotes,
@@ -428,7 +450,7 @@ export function useUpdatePantryItem() {
     const threshold = changes.minQuantity ?? changes.restockQuantity;
     if (
       (typeof changes.netWeight === 'number' && !size) ||
-      (typeof threshold === 'number' && !tracking)
+      (typeof threshold === 'number' && !changes.levelUnitId && !tracking)
     ) {
       await unnamedUnit({
         ...settle,

@@ -384,7 +384,7 @@
     "dropsNetWeight": "Se eliminará el tamaño del paquete.",
     "dropsPortions": "Se eliminarán las porciones por paquete.",
     "dropsThresholds": "Se borrarán los niveles de alerta de existencias bajas.",
-    "alertBelowAfter": "Avisar por debajo de: {{amount}}",
+    "alertBelowAfter": "Avisar al llegar a: {{amount}}",
     "conflicting": "Ya tienes este artículo registrado en {{unit}}. Cambia ese, o elige otra unidad.",
     "needsConnection": "Para cambiar la unidad hace falta conexión, así podemos mostrarte primero qué pasa con tus existencias.",
     "previewFailed": "No se pudo comprobar qué haría este cambio. Inténtalo de nuevo.",

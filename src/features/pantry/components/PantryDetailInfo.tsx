@@ -12,6 +12,7 @@ import { formatMonthDayYear } from '#utils/formatters/date';
 import { isSameQuantity } from '#domain/quantityText';
 import { purchaseDay } from '#domain/dateKey';
 import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
+import { stockLevels } from '#entities/pantryItem/domain/editedAmount';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { useMoney } from '#hooks/settings/useMoney';
 import {
@@ -47,6 +48,7 @@ interface PantryDetailInfoProps {
     | 'minQuantity'
     | 'restockQuantity'
     | 'unit'
+    | 'displayUnit'
     | 'lastUsedAt'
     | 'storageNotes'
     | 'tags'
@@ -80,6 +82,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
   const expiry = readExpiry(item.expiresOn, item.expiryKind, useToday());
+  const levels = stockLevels(item);
   // The server marks a stack by its date alone, and frozen food past it is only
   // past its best. A mark its date does not explain is a person's, and shows.
   const isOnlyPastBest =
@@ -282,10 +285,10 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
         />
       )}
       {/* Min Stock Row */}
-      {item.minQuantity != null && item.minQuantity > 0 && (
+      {levels.minQuantity !== null && levels.minQuantity > 0 && (
         <InfoRow
           label={t('pantryItemDetail.fields.minStock')}
-          value={formatQuantityWithUnit(item.minQuantity, item.unit)}
+          value={formatQuantityWithUnit(levels.minQuantity, levels.unit)}
           icon="alert-circle-outline"
           showColon={false}
           labelTone="secondary"
@@ -294,10 +297,10 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
         />
       )}
       {/* Restock At Row */}
-      {item.restockQuantity != null && item.restockQuantity > 0 && (
+      {levels.restockQuantity !== null && levels.restockQuantity > 0 && (
         <InfoRow
           label={t('labels.restockTo')}
-          value={formatQuantityWithUnit(item.restockQuantity, item.unit)}
+          value={formatQuantityWithUnit(levels.restockQuantity, levels.unit)}
           icon="refresh-outline"
           showColon={false}
           labelTone="secondary"

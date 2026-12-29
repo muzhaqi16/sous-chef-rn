@@ -384,7 +384,7 @@
     "dropsNetWeight": "The package size will be removed.",
     "dropsPortions": "The portions per package will be removed.",
     "dropsThresholds": "The low-stock alert levels will be cleared.",
-    "alertBelowAfter": "Alert when below: {{amount}}",
+    "alertBelowAfter": "Alert when down to: {{amount}}",
     "conflicting": "You already have this item tracked in {{unit}}. Change that one instead, or pick a different unit.",
     "needsConnection": "Changing the unit needs a connection, so we can show what happens to your stock first.",
     "previewFailed": "Couldn't check what this change would do. Try again.",

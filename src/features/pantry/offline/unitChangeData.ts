@@ -207,7 +207,7 @@ function previewHere(
     },
     request,
     units,
-    (quantity, unit) => statedFraction(quantity, unit.isDisplayedAsFraction),
+    statedFraction,
   );
   return preview
     ? { status: 'ready', preview, seen: see({ id, version: row.version }) }

@@ -35,6 +35,7 @@ function Reporting() {
         control={control}
         pantryItemId="item-1"
         movesTo={heldUnit(OUNCE)}
+        levelUnit={heldUnit(OUNCE)}
         onUnitSelected={jest.fn()}
       />
       <SaveButton

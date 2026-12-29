@@ -13,7 +13,7 @@ import { FieldRow } from '#components/atoms/FieldRow';
 import type { Unit } from '#domain/reference';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { openFixCount } from '#store/accessors';
-import { unitLabel } from '#utils/formatQuantity';
+import { labelInUnit, unitLabel, type ShownUnit } from '#utils/formatQuantity';
 import type { PantryItemFormValues } from './pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
@@ -23,6 +23,8 @@ interface QuantitySectionProps {
   /** The unit the stock is moving to, which asks how many there are in it. */
   movesTo: Unit | null;
   onUnitSelected: (unitId: string | null) => void;
+  /** The unit the low-stock levels are asked in. */
+  levelUnit: ShownUnit | null;
 }
 
 export const QuantitySection: React.FC<QuantitySectionProps> = ({
@@ -30,6 +32,7 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
   pantryItemId,
   movesTo,
   onUnitSelected,
+  levelUnit,
 }) => {
   const { t } = useTranslation('pantry');
   // Named through the close, so the label doesn't change as it slides shut.
@@ -102,7 +105,7 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
           render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
             <FormInput
               ref={ref}
-              label={t('labels.alertWhenBelow')}
+              label={labelInUnit(t('labels.alertDownTo'), levelUnit)}
               value={value?.toString() ?? ''}
               onChangeText={onChange}
               onBlur={onBlur}
@@ -118,7 +121,7 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
           render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
             <FormInput
               ref={ref}
-              label={t('labels.restockTo')}
+              label={labelInUnit(t('labels.restockTo'), levelUnit)}
               value={value?.toString() ?? ''}
               onChangeText={onChange}
               onBlur={onBlur}

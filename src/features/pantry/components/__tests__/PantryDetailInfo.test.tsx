@@ -1,6 +1,7 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aUnit } from '#/test-utils/builders/pantry';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { addDaysToKey } from '#domain/dateKey';
 import type { Money } from '#domain/money';
@@ -30,6 +31,7 @@ const LITRES: Item = {
     commonFractions: null,
     isContainer: false,
   },
+  displayUnit: null,
   storageLocationName: null,
   storeName: null,
   condition: 'GOOD',
@@ -45,6 +47,23 @@ const LITRES: Item = {
   storageNotes: null,
   tags: [],
   createdAt: '2024-01-01T12:00:00',
+};
+
+const piece = { ...aUnit({ symbol: 'pc' }), commonFractions: null };
+/** Two dozen eggs, counted in pieces and shown in dozens. */
+const EGGS: Partial<Item> = {
+  quantity: 24,
+  heldQuantity: 24,
+  unit: piece,
+  displayUnit: {
+    ...piece,
+    id: 'unit-doz',
+    name: 'dozen',
+    symbol: 'doz',
+    baseUnitId: piece.id,
+    conversionFactor: 12,
+    hasStandardCountFactor: true,
+  },
 };
 
 /** The detail's rows over `item`, for a person who keeps prices unless said. */
@@ -372,6 +391,21 @@ describe('PantryDetailInfo', () => {
     expect(shown('1/2 L')).toBe(true);
     expect(shown('Stock up to')).toBe(true);
     expect(shown('1 1/3 L')).toBe(true);
+  });
+
+  it('reads both thresholds in dozens where each comes out in them', () => {
+    const { unmount } = showDetail({
+      ...EGGS,
+      minQuantity: 6,
+      restockQuantity: 24,
+    });
+    expect(shown('1/2 doz')).toBe(true);
+    expect(shown('2 doz')).toBe(true);
+    unmount();
+
+    showDetail({ ...EGGS, minQuantity: 5, restockQuantity: 24 });
+    expect(shown('5 pc')).toBe(true);
+    expect(shown('24 pc')).toBe(true);
   });
 
   it('says when it was last used', () => {

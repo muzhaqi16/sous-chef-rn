@@ -69,6 +69,14 @@ export function usePantryItemSubmission({
     );
     const landsIn = pack?.unitId ?? unitId;
 
+    // Typed for one of what was counted, as a cost is: a pack's is its pieces.
+    const levelOf = (typed: string) =>
+      typed.trim() ? parseDecimalInput(typed) * (pack?.quantity ?? 1) : null;
+    const levels = {
+      minQuantity: levelOf(minQuantity),
+      restockQuantity: levelOf(restockQuantity),
+    };
+
     // Sent only when the user gave some: `storeId` comes from a picked store
     // (no free-text store name), and `acquisitionMethod` rides along with any
     // purchase field or a non-default method. With prices off, no cost is sent,
@@ -124,14 +132,10 @@ export function usePantryItemSubmission({
       expiresOn,
       tags: tagList,
       thresholds:
-        minQuantity || restockQuantity
+        levels.minQuantity !== null || levels.restockQuantity !== null
           ? {
-              minQuantity: minQuantity
-                ? parseDecimalInput(minQuantity)
-                : undefined,
-              restockQuantity: restockQuantity
-                ? parseDecimalInput(restockQuantity)
-                : undefined,
+              minQuantity: levels.minQuantity ?? undefined,
+              restockQuantity: levels.restockQuantity ?? undefined,
             }
           : undefined,
       netWeight: packageSize ?? undefined,
@@ -150,10 +154,7 @@ export function usePantryItemSubmission({
       expiresOn: expiresOn ?? null,
       storageLocationId: selectedStorageLocationId,
       location: storageLocation.trim() || null,
-      minQuantity: minQuantity ? parseDecimalInput(minQuantity) : null,
-      restockQuantity: restockQuantity
-        ? parseDecimalInput(restockQuantity)
-        : null,
+      ...levels,
       condition,
       acquisitionMethod,
       costPerUnit: cost ?? null,

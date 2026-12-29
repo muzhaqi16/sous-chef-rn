@@ -37,13 +37,13 @@ export type MovedStack = Pick<
  * What moving `stack` as `request` would do, worked out by the units' factors
  * and by what each purchase says its packages hold. Units nothing joins have no
  * route, so the person is asked how much there is. Null where the device holds
- * neither unit. `fractionOf` writes the fraction an amount reads with, if any.
+ * neither unit. `fractionOf` writes the fraction an amount in dozens reads with.
  */
 export function unitChangeHere(
   stack: MovedStack,
   request: UnitChangeRequest,
   units: ReadonlyMap<string, Unit>,
-  fractionOf: (quantity: number, unit: Unit) => string | null,
+  fractionOf: (quantity: number) => string | null,
 ): UnitChangePreview | null {
   const { measure } = stack;
   const fromUnit = units.get(measure.unitId);
@@ -123,7 +123,7 @@ export function unitChangeHere(
     displayAmountAfter: shown && {
       quantity: shown.quantity,
       unit: shown.unit,
-      fraction: fractionOf(shown.quantity, shown.unit),
+      fraction: shown.unit.id === toUnit.id ? null : fractionOf(shown.quantity),
     },
     refusal: null,
   };

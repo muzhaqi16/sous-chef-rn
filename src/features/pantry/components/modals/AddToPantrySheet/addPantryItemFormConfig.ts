@@ -17,6 +17,7 @@ import {
   isWholeWhenSized,
   packageContentsFields,
 } from '#features/catalog/ui/packageContentsRules';
+import { stockLevelRule } from '#features/pantry/utils/stockLevelRule';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 
 const t = translateIn('pantry');
@@ -32,6 +33,8 @@ export const FIELD_PAGE: Partial<Record<keyof AddPantryItemFormData, number>> =
     unitId: 1,
     sizeInput: 1,
     sizeUnitId: 1,
+    minQuantity: 3,
+    restockQuantity: 3,
   };
 
 export const addPantryItemDefaults = (
@@ -113,8 +116,8 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
   storageNotes: string().defined(),
   condition: mixed<ItemCondition>().oneOf(ITEM_CONDITION_OPTIONS).defined(),
   tags: string().defined(),
-  minQuantity: string().defined(),
-  restockQuantity: string().defined(),
+  minQuantity: stockLevelRule,
+  restockQuantity: stockLevelRule,
   storeName: string().defined(),
   storeId: string().nullable().defined(),
   costPerUnit: string().defined(),

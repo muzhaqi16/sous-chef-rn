@@ -200,6 +200,15 @@ export function formatQuantityWithUnit(
   return `${formatQuantityForDisplay(quantity, options)} ${label}`.trim();
 }
 
+/** A field's label with the unit its amount is in: "Quantity (kg)". */
+export function labelInUnit(
+  label: string,
+  unit: UnitLabelSource | null | undefined,
+): string {
+  const named = unitLabel(unit);
+  return named ? `${label} (${named})` : label;
+}
+
 /** A reading's unit's own notation; a count as every count reads. */
 export function readingNotation(
   reading: Pick<MeasureReadingShape, 'isDisplayedAsFraction' | 'type'>,
@@ -291,15 +300,11 @@ export function formatAmountWithUnit(amount: HeldAmount): string {
 }
 
 /**
- * The fraction a held amount shows, as the server states it, for a write
- * before it answers: null where its unit shows the amount as a number.
+ * The fraction an amount shown in dozens reads as, for a write before the
+ * server states it; null for a whole number of them.
  */
-export function statedFraction(
-  quantity: number,
-  isDisplayedAsFraction: boolean | null | undefined,
-): string | null {
-  const notation = resolveQuantityNotation(isDisplayedAsFraction);
-  const figure = formatQuantityAsFraction(Math.abs(quantity), notation);
+export function statedFraction(quantity: number): string | null {
+  const figure = formatQuantityAsFraction(Math.abs(quantity));
   return (figure.includes('/') ? figure.split(' ').pop() : null) ?? null;
 }
 

@@ -19,7 +19,7 @@ import { Label } from '#components/atoms/Label';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { AmountInput } from '#components/molecules/AmountInput';
 import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
-import { formatQuantityForInput } from '#utils/formatQuantity';
+import { formatQuantityForInput, labelInUnit } from '#utils/formatQuantity';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   currencySymbol,
@@ -255,11 +255,9 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
               value={field.value}
               onChangeText={field.onChange}
               error={fieldState.error?.message}
-              label={
-                item.unitName
-                  ? `${t('labels.quantity')} (${item.unitName})`
-                  : t('labels.quantity')
-              }
+              label={labelInUnit(t('labels.quantity'), {
+                name: item.unitName,
+              })}
               required
               unit={unitNamedBy(null, item.unitName ?? '') ?? null}
               testID={shoppingListTestIDs.purchaseQuantityInput}

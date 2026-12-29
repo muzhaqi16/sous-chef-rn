@@ -112,6 +112,8 @@ export interface PantryItemSeed {
   /** The catalog item it is a stack of; `item-<its id>` unless said. */
   item?: { id: string };
   name?: string;
+  /** The catalog's name for it, where the household typed its own. */
+  catalogName?: string;
   quantity?: number;
   unit?: UnitSeed;
   displayUnit?: CountedUnitSeed;
@@ -167,8 +169,9 @@ export interface PantryItemSeed {
   stillGoodStepDays?: number | null;
   /** The most days a Still good may give; unstated, the API's own ceiling. */
   stillGoodMaxDays?: number;
-  /** How long the catalog says it keeps unopened. */
+  /** How long the catalog says it keeps unopened, and once opened. */
   shelfLifeDays?: number | null;
+  shelfLifeOpenedDays?: number | null;
   stillGoodKind?: ExpiryKind | null;
   image?: Partial<ImageSet>;
   /** The catalog photo its own image is, by id; none (its own upload) unless said. */
@@ -472,6 +475,7 @@ const itemFields = (stack: PantryItemSeed) => {
       __typename: 'Item',
       id: itemId,
       version: 1,
+      name: stack.catalogName ?? stack.name ?? `Item ${id}`,
       imageUrl: originalUrl,
       images: renditions.map((rendition, index) => ({
         __typename: 'ItemImage',
@@ -479,6 +483,7 @@ const itemFields = (stack: PantryItemSeed) => {
         ...rendition,
       })),
       shelfLifeDays: stack.shelfLifeDays ?? null,
+      shelfLifeOpenedDays: stack.shelfLifeOpenedDays ?? null,
       storageState: stack.itemStorageState ?? 'AMBIENT',
       ...catalogFields(itemId, stack),
     },

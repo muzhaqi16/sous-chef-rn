@@ -1,7 +1,10 @@
 import type { FieldNamesMarkedBoolean } from 'react-hook-form';
 import { translateIn } from '#i18n';
 import { object, string } from 'yup';
-import { editedAmount } from '#entities/pantryItem/domain/editedAmount';
+import {
+  editedAmount,
+  stockLevels,
+} from '#entities/pantryItem/domain/editedAmount';
 import {
   STORAGE_STATES,
   type ItemCondition,
@@ -11,12 +14,14 @@ import {
   type StorageState,
 } from '#entities/pantryItem/domain/pantryItem';
 import { ITEM_CONDITION_OPTIONS } from '#features/pantry/utils/itemEnumLabels';
+import { stockLevelRule } from '#features/pantry/utils/stockLevelRule';
 import { fromDateKey, toDateKey } from '#domain/dateKey';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
+  itemNameText,
   netWeightRule,
   quantityCapMessage,
   withinQuantityCap,
@@ -82,7 +87,7 @@ export const TAB_FIELDS: Record<PageName, readonly FieldName[]> = {
 
 // The SAME message keys as `addPantryItemFormConfig.ts`, so the two cannot drift.
 export const editItemSchema = object({
-  itemName: string(),
+  itemName: itemNameText(() => t('errors.itemNameRequired')),
   // Blank, the stock is converted. The submit parses it with the same reader,
   // so text it cannot read never gets there.
   quantityInput: string()
@@ -94,8 +99,8 @@ export const editItemSchema = object({
     .test('quantity-cap', quantityCapMessage, withinQuantityCap),
   unit: string(), // Tracking unit
   unitId: string(),
-  minQuantity: string(),
-  restockQuantity: string(),
+  minQuantity: stockLevelRule,
+  restockQuantity: stockLevelRule,
   // All-or-nothing: `usePantryItemSubmission` drops the weight unless BOTH a
   // value and a resolved unit id are present, so not refusing the half-filled
   // pair discards what the user typed with nothing reported.
@@ -153,13 +158,14 @@ const decimalQuantityInput = (value: number | null): string =>
  */
 export function pantryItemFormValues(item: FilledFrom): PantryItemFormValues {
   const { unit } = editedAmount(item);
+  const levels = stockLevels(item);
   return {
     itemName: item.name,
     quantityInput: '',
     unit: unitLabel(unit),
     unitId: unit.id,
-    minQuantity: decimalQuantityInput(item.minQuantity),
-    restockQuantity: decimalQuantityInput(item.restockQuantity),
+    minQuantity: decimalQuantityInput(levels.minQuantity),
+    restockQuantity: decimalQuantityInput(levels.restockQuantity),
     brand: item.brandName ?? '',
     brandId: '',
     netWeight: formatNumberForInput(item.netWeight),
@@ -211,9 +217,27 @@ function packageSizeChanges(
   };
 }
 
+/** The low-stock levels a save changes, in the unit the form asked them in. */
+export function stockLevelChanges(
+  values: PantryItemFormValues,
+  dirty: PantryItemFormDirty,
+  levelUnitId: string,
+): PantryItemChanges {
+  if (!dirty.minQuantity && !dirty.restockQuantity) return {};
+  return {
+    levelUnitId,
+    ...(dirty.minQuantity && {
+      minQuantity: amountOrNull(values.minQuantity),
+    }),
+    ...(dirty.restockQuantity && {
+      restockQuantity: amountOrNull(values.restockQuantity),
+    }),
+  };
+}
+
 /**
  * What a save changes: each field the person changed, in the app's values. The
- * amount and its unit are their own writes, so neither is here.
+ * amount, its unit and the stock levels are their own, so none is here.
  */
 export function pantryItemChanges(
   values: PantryItemFormValues,
@@ -236,12 +260,6 @@ export function pantryItemChanges(
         : null,
     }),
     ...(dirty.tags && { tags: values.tags ?? [] }),
-    ...(dirty.minQuantity && {
-      minQuantity: amountOrNull(values.minQuantity),
-    }),
-    ...(dirty.restockQuantity && {
-      restockQuantity: amountOrNull(values.restockQuantity),
-    }),
     ...packageSizeChanges(values, dirty),
   };
 }

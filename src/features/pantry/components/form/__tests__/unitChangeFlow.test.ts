@@ -203,7 +203,7 @@ describe('runUnitChange', () => {
         [
           'Is it 1 doz, or should 1 pc be converted?',
           'If set to 1 doz:',
-          'Alert when below: 6 doz',
+          'Alert when down to: 6 doz',
           'If converted:',
           'The low-stock alert levels will be cleared.',
         ].join('\n'),

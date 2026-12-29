@@ -813,6 +813,8 @@ describe('CreatePantryItemUsage', () => {
       showsAndHolds(use(delta), () => {
         expect(stack('s-1')).toMatchObject({
           heldQuantity: amount(left),
+          // Only an amount in dozens reads as a fraction.
+          displayAmount: { value: left, fraction: null },
           lastUsedAt: NOW,
           consumeUnit: { id: 'unit-pc' },
         });
@@ -861,13 +863,14 @@ describe('RestockPantryItem', () => {
       { delta: 2, now: NOW },
     );
 
-  it('adds the stock as a batch of its own at once, and after a reopen', () => {
+  it('adds the stock as a batch of its own at once, no use of it, and after a reopen', () => {
     showsAndHolds(restock(), () => {
       expect(stack('s-1')).toMatchObject({
         quantity: { value: 6 },
         heldQuantity: amount(6),
         activeBatchCount: 2,
       });
+      expect(stack('s-1')?.lastUsedAt).not.toBe(NOW);
     });
   });
 
@@ -941,12 +944,12 @@ describe('what packages hold, as a write moves the stack', () => {
     trackingUnit: unit('jar'),
     packageSize: { ...weight(16, 'oz'), unit: unit('oz') },
   };
-  const restock = (contents?: AddStockInputs['contents']) =>
+  const restock = (contents?: AddStockInputs['contents'], delta = 1) =>
     rows.begin(
       writeOf(
         RestockPantryItemDocument,
         { input: { id: 's-pk' } },
-        { delta: 1, now: NOW, contents },
+        { delta, now: NOW, contents },
       ),
     );
 
@@ -969,6 +972,17 @@ describe('what packages hold, as a write moves the stack', () => {
     expect(stack('s-pk')).toMatchObject({
       stockBreakdown: { fullPackages: 2 },
       amountLeft: { value: 2, unitId: 'bag' },
+    });
+  });
+
+  it('counts part of a weighed bag that came in as one', () => {
+    packed(1, { ...BAG, remaining: weight(5, 'lb') });
+
+    restock(undefined, 0.5);
+
+    expect(stack('s-pk')).toMatchObject({
+      quantity: { value: 2 },
+      heldQuantity: amount(1.5),
     });
   });
 
@@ -1451,7 +1465,11 @@ describe.each([
     writeOf(
       document,
       { input: { [idKey]: 'b-1' } },
-      { entity: { __typename: 'PantryItemBatch', id: 'b-1' }, fields },
+      {
+        entity: { __typename: 'PantryItemBatch', id: 'b-1' },
+        pantryItemId: 's-1',
+        fields,
+      },
     );
 
   it('changes the batch at once, and after a reopen', () => {

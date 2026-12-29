@@ -532,6 +532,21 @@ describe('each entry the schema refuses', () => {
     () => Promise<void> | void,
   ][] = [
     [
+      'a name of spaces',
+      { itemName: '  ' },
+      () => {
+        fireEvent.changeText(field(t('itemForm.placeholderItemName')), '  ');
+      },
+    ],
+    [
+      'an alert below nothing',
+      { minQuantity: '-1' },
+      () => {
+        goTo('Inventory');
+        fireEvent.changeText(field(t('labels.eG2')), '-1');
+      },
+    ],
+    [
       'none of it in a new unit',
       { quantityInput: '0' },
       () => {
@@ -573,6 +588,9 @@ describe('each entry the schema refuses', () => {
     'shows every message the schema reports: %s',
     async (_entry, entered, enter) => {
       const messages = await messagesFor(editItemSchema, {
+        itemName: 'Flour',
+        minQuantity: '',
+        restockQuantity: '',
         netWeight: '',
         ...entered,
       });

@@ -35,6 +35,25 @@ export const isPartUsed = (held: number): boolean =>
 export const isLeftOpen = (held: number, isCounted: boolean): boolean =>
   held > 0 && (!isCounted || isPartUsed(held));
 
+/** What the part-used package among `held` still holds; 0 where all are whole. */
+const partOf = (held: number): number => snapStock(snapStock(held) % 1);
+
+/**
+ * Whether taking a purchase from `was` to `held` finishes its open package: all
+ * that is left is whole, or a use went on into the next one (`startsNext`).
+ */
+export const finishesPackage = (
+  was: number,
+  held: number,
+  { startsNext }: { startsNext: boolean },
+): boolean => {
+  const before = partOf(was);
+  const after = partOf(held);
+  return (
+    held > 0 && before > 0 && (after === 0 || (startsNext && after > before))
+  );
+};
+
 type Listed = Drawn & Pick<PantryItemBatch, 'status' | 'batchNumber'>;
 
 const isActive = (batch: Pick<Listed, 'status'>) => batch.status === 'ACTIVE';

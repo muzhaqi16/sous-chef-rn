@@ -246,7 +246,7 @@
     "adding": "Añadiendo...",
     "added": "Añadido",
     "admin": "Administrador",
-    "alertWhenBelow": "Avisar cuando esté por debajo de",
+    "alertDownTo": "Avisar al llegar a",
     "allergiesIntolerances": "Alergias e intolerancias",
     "anyAdditionalNotes": "Cualquier nota adicional...",
     "appSettings": "Ajustes de la app",

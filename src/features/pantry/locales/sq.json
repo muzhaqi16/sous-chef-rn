@@ -384,7 +384,7 @@
     "dropsNetWeight": "Madhësia e paketimit do të hiqet.",
     "dropsPortions": "Porcionet për paketim do të hiqen.",
     "dropsThresholds": "Nivelet e alarmit për stok të ulët do të fshihen.",
-    "alertBelowAfter": "Njofto nën: {{amount}}",
+    "alertBelowAfter": "Sinjalizo kur mbeten: {{amount}}",
     "conflicting": "E keni tashmë këtë artikull të regjistruar në {{unit}}. Ndryshoni atë, ose zgjidhni një njësi tjetër.",
     "needsConnection": "Ndryshimi i njësisë kërkon lidhje, që t'ju tregojmë fillimisht çfarë ndodh me stokun.",
     "previewFailed": "Nuk u kontrollua dot çfarë do të bënte ky ndryshim. Provoni përsëri.",
