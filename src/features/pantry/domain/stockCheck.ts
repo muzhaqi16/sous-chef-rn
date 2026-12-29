@@ -27,14 +27,23 @@ export interface CheckFound {
   readonly right: number;
   readonly changed: number;
   readonly gone: number;
+  readonly frozen: number;
 }
 
 /** Sums up a check's answers; stock bought beyond the record changes it. */
 export function checkFound(
-  answers: readonly { choice: StockCheckChoice; bought?: unknown }[],
+  answers: readonly {
+    choice: StockCheckChoice;
+    bought?: unknown;
+    isFrozen?: boolean;
+  }[],
 ): CheckFound {
-  const found = { right: 0, changed: 0, gone: 0 };
-  for (const { choice, bought } of answers) {
+  const found = { right: 0, changed: 0, gone: 0, frozen: 0 };
+  for (const { choice, bought, isFrozen } of answers) {
+    if (isFrozen) {
+      found.frozen += 1;
+      continue;
+    }
     switch (choice.answer) {
       case 'STILL_HAVE':
       case 'STILL_GOOD':
@@ -70,6 +79,8 @@ export interface DatedStack {
   /** How long the food keeps unopened; null when unknown. */
   readonly shelfLifeDays: number | null;
   readonly isKeptFrozen: boolean;
+  /** In the freezer now, whether or not it went in before its date passed. */
+  readonly isInFreezer: boolean;
   readonly seen: Seen;
 }
 

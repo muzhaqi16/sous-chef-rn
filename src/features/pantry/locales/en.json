@@ -12,12 +12,16 @@
   },
   "stillGood": {
     "title": "Is it still good?",
-    "body": "Check how it looks and smells. Raw meat and fish can be unsafe even when they seem fine. Never move the date on baby formula or a safety “use by” date.",
+    "look": "Check how it looks and smells.",
+    "unseen": "It can be unsafe even when it seems fine.",
+    "labelDate": "Never move the date on baby formula or a safety “use by” date.",
+    "askAgain": "Good for {{duration}} more, then we’ll ask again.",
     "confirm": "Yes, for {{duration}} more",
     "done": "{{name}} is good for {{duration}} more"
   },
   "freeze": {
     "action": "Freeze",
+    "stated": "I froze it",
     "suggestion": "Freeze to keep about {{duration}}",
     "done": "{{name}} moved to the freezer",
     "thawed": "{{name}} is out of the freezer",
@@ -325,6 +329,8 @@
     "stockCheckChanged_other": "{{count}} changed",
     "stockCheckAreGone_one": "{{count}} is gone",
     "stockCheckAreGone_other": "{{count}} are gone",
+    "stockCheckAreFrozen_one": "{{count}} is in the freezer",
+    "stockCheckAreFrozen_other": "{{count}} are in the freezer",
     "stockCheckAllGoneTitle": "These items are no longer in your pantry",
     "stockCheckAllGoneBody": "They were used up or removed, perhaps from another device.",
     "stockDoubtNotConfirmed": "Not checked in a while",

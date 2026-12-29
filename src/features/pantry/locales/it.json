@@ -12,12 +12,16 @@
   },
   "stillGood": {
     "title": "È ancora buono?",
-    "body": "Controlla aspetto e odore. Carne e pesce crudi possono non essere sicuri anche se sembrano a posto. Non spostare mai la data del latte in polvere per neonati o una data “da consumare entro”.",
+    "look": "Controlla aspetto e odore.",
+    "unseen": "Può non essere sicuro anche se sembra a posto.",
+    "labelDate": "Non spostare mai la data del latte in polvere per neonati o una data “da consumare entro”.",
+    "askAgain": "Ancora buono per {{duration}}, poi te lo richiediamo.",
     "confirm": "Sì, ancora per {{duration}}",
     "done": "{{name}}: ancora {{duration}}"
   },
   "freeze": {
     "action": "Congela",
+    "stated": "L'ho congelato",
     "suggestion": "Congela per conservare circa {{duration}}",
     "done": "{{name}} è nel congelatore",
     "thawed": "{{name}} non è più nel congelatore",
@@ -325,6 +329,8 @@
     "stockCheckChanged_other": "{{count}} sono cambiati",
     "stockCheckAreGone_one": "{{count}} è finito",
     "stockCheckAreGone_other": "{{count}} sono finiti",
+    "stockCheckAreFrozen_one": "{{count}} è nel congelatore",
+    "stockCheckAreFrozen_other": "{{count}} sono nel congelatore",
     "stockCheckAllGoneTitle": "Questi articoli non sono più nella tua dispensa",
     "stockCheckAllGoneBody": "Sono stati usati o rimossi, forse da un altro dispositivo.",
     "stockDoubtNotConfirmed": "Non controllato da un po'",

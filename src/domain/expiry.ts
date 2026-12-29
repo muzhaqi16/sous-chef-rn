@@ -243,6 +243,19 @@ interface VouchedStack {
   stillGoodKind?: ExpiryKind | null;
 }
 
+/** The most days the API lets one Still good give any food. */
+export const MAX_STILL_GOOD_DAYS = 365;
+
+/**
+ * Whether food may be unsafe with no sign of it: the API gives fewer days to
+ * raw meat and fish, and to food that keeps four days or fewer.
+ */
+export const spoilsUnseen = ({
+  stillGoodMaxDays,
+}: {
+  stillGoodMaxDays: number;
+}): boolean => stillGoodMaxDays < MAX_STILL_GOOD_DAYS;
+
 /** Whether a Still good would move this stack's date: it has come, and has a step. */
 export const isStillGoodDue = (stack: VouchedStack, today: string): boolean =>
   !!stack.expiresOn &&

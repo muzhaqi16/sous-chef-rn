@@ -177,6 +177,7 @@ it('sends each answer against the version seen, and hands back a stale row', asy
         why: t('pantryScreen.stockCheckStale'),
       },
     ],
+    frozen: [],
   });
 });
 

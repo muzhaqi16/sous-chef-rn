@@ -27,6 +27,7 @@ import {
 import { useTranslation, type TranslateFn } from '#i18n';
 import { dedupeById } from '#utils/dedupeById';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
+import { useMoveToFreezer } from '#features/pantry/hooks/useFreezeStack';
 import {
   useRestockExtra,
   type BoughtExtra,
@@ -55,6 +56,8 @@ export interface StockCheckRow {
   stillGood: StillGoodMove | null;
   /** The date freezing would set, near enough its date to suggest it. */
   freeze: FrozenDate | null;
+  /** Out of the freezer, with a date near or past that being frozen answers. */
+  mayBeFrozen: boolean;
   /** What the household sees of it: a count found against it fails if it moved. */
   seen: Seen;
   name: string;
@@ -74,6 +77,8 @@ export interface StockCheckAnswered {
   refused: { pantryItemId: string; why: string }[];
   /** Rows whose pantry's check failed to send: nothing of theirs was recorded. */
   unsent: string[];
+  /** Rows now in the freezer; a refused move has said so itself. */
+  frozen: string[];
 }
 
 /** Why the server refused one row, in the app's words. */
@@ -102,24 +107,29 @@ const toStockCheckRow = (
   system: ReadingSystem,
   confirmed: boolean,
   today: string,
-): StockCheckRow => ({
-  id: stack.id,
-  pantryId: stack.pantryId,
-  stillGood: stillGoodMove(stack, today),
-  freeze: suggestedFreeze(stack, today),
-  seen: stack.seen,
-  name: stack.name,
-  photoUrl: imageUrl(stack.stack.image),
-  amount: formatAmountLeft(stack.stack, system),
-  opening: countOpeningOf(stack.stack, stack.batches, system),
-  ...(confirmed
-    ? {
-        level: stockConfidence?.level ?? null,
-        reasons: stockConfidence?.reasons ?? [],
-        lastConfirmedAt: stockConfidence?.lastConfirmedAt ?? null,
-      }
-    : { level: null, reasons: [], lastConfirmedAt: null }),
-});
+): StockCheckRow => {
+  const stillGood = stillGoodMove(stack, today);
+  const freeze = suggestedFreeze(stack, today);
+  return {
+    id: stack.id,
+    pantryId: stack.pantryId,
+    stillGood,
+    freeze,
+    mayBeFrozen: !stack.isInFreezer && (stillGood !== null || freeze !== null),
+    seen: stack.seen,
+    name: stack.name,
+    photoUrl: imageUrl(stack.stack.image),
+    amount: formatAmountLeft(stack.stack, system),
+    opening: countOpeningOf(stack.stack, stack.batches, system),
+    ...(confirmed
+      ? {
+          level: stockConfidence?.level ?? null,
+          reasons: stockConfidence?.reasons ?? [],
+          lastConfirmedAt: stockConfidence?.lastConfirmedAt ?? null,
+        }
+      : { level: null, reasons: [], lastConfirmedAt: null }),
+  };
+};
 
 /**
  * The stacks an answer names, as the pantry's rows hold them: one not held,
@@ -151,18 +161,21 @@ export interface RowAnswer {
   row: AnsweredRow;
   choice: StockCheckChoice;
   bought?: BoughtExtra | null;
+  /** It was frozen: the answer goes first, as freezing leaves a passed date. */
+  isFrozen?: boolean;
 }
 
 /**
  * Sends the answered rows only, each against what the household saw of it:
  * one check per pantry the rows are in, as a check belongs to one pantry, then
- * a restock for what was bought of a row it recorded.
+ * for a row it recorded, a restock of what was bought and the freezer.
  * `onAnswered` runs for each pantry whose check the server recorded.
  */
 function useAnswerRows(onAnswered?: (pantryId: string) => void) {
   const { t } = useTranslation('pantry');
   const record = useRecordStockCheck();
   const restockExtra = useRestockExtra({ quiet: true });
+  const moveToFreezer = useMoveToFreezer();
 
   const answerIn = async (
     pantryId: string,
@@ -180,15 +193,26 @@ function useAnswerRows(onAnswered?: (pantryId: string) => void) {
     );
     if (isAnswered) onAnswered?.(pantryId);
     const unrecorded = new Set(refused.map(({ pantryItemId }) => pantryItemId));
-    for (const { row, bought } of sent ? answers : []) {
-      if (bought && !unrecorded.has(row.id)) void restockExtra(row.id, bought);
+    const recorded = sent
+      ? answers.filter(({ row }) => !unrecorded.has(row.id))
+      : [];
+    for (const { row, bought } of recorded) {
+      if (bought) void restockExtra(row.id, bought);
     }
+    const frozen = await Promise.all(
+      recorded
+        .filter(({ isFrozen }) => isFrozen)
+        .map(async ({ row }) =>
+          (await moveToFreezer(row.id)) ? row.id : null,
+        ),
+    );
     return {
       unsent: sent ? [] : answers.map(({ row }) => row.id),
       refused: refused.map(({ pantryItemId, kind, code }) => ({
         pantryItemId,
         why: refusalOf(kind, code, t),
       })),
+      frozen: frozen.filter(id => id !== null),
     };
   };
 
@@ -196,6 +220,7 @@ function useAnswerRows(onAnswered?: (pantryId: string) => void) {
     const pantryIds = [...new Set(answers.map(({ row }) => row.pantryId))];
     const refused: StockCheckAnswered['refused'] = [];
     const unsent: string[] = [];
+    const frozen: string[] = [];
     for (const pantryId of pantryIds) {
       const outcome = await answerIn(
         pantryId,
@@ -203,8 +228,9 @@ function useAnswerRows(onAnswered?: (pantryId: string) => void) {
       );
       refused.push(...outcome.refused);
       unsent.push(...outcome.unsent);
+      frozen.push(...outcome.frozen);
     }
-    return { refused, unsent };
+    return { refused, unsent, frozen };
   };
 }
 

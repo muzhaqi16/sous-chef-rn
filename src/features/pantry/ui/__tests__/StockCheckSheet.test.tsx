@@ -25,10 +25,7 @@ import { seedDevice } from '#/test-utils/builders/seed';
 import { counted } from '#/test-utils/countedEvents';
 import { Text as AppText } from '#components/atoms/Text';
 import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
-import type {
-  StockCheckAnswer,
-  StockDoubtReason,
-} from '#entities/pantryItem/domain/stockCheck';
+import type { StockDoubtReason } from '#entities/pantryItem/domain/stockCheck';
 import {
   RestockPantryItemDocument,
   UpdatePantryItemDocument,
@@ -45,6 +42,7 @@ import {
   StockCheckOfStacksDocument,
   StockToConfirmDocument,
 } from '../../hooks/useStockCheck.generated';
+import type { GivenAnswer } from '../../components/stockCheckFormConfig';
 import { pantryTestIDs } from '../../testIDs';
 import { StockCheckSheet } from '../StockCheckSheet';
 
@@ -119,7 +117,7 @@ const openCheck = async (
   await server.answered(StockToConfirmDocument);
 };
 
-const pick = (id: string, answer: StockCheckAnswer) =>
+const pick = (id: string, answer: GivenAnswer) =>
   fireEvent.press(
     screen.getByTestId(pantryTestIDs.stockCheckAnswer(id, answer)),
   );
@@ -145,7 +143,7 @@ const countAs = (id: string, amount: string) => {
   );
 };
 
-const answerOf = (id: string, answer: StockCheckAnswer) =>
+const answerOf = (id: string, answer: GivenAnswer) =>
   screen.queryByTestId(pantryTestIDs.stockCheckAnswer(id, answer));
 
 const eggs = aPantryItem({ id: 'eggs', name: 'Eggs', version: 4, quantity: 2 });
@@ -165,28 +163,53 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-it('freezes a row near its date without recording a stock answer', async () => {
+it('answers a row near or past its date as frozen: recorded as held, then moved', async () => {
   const beef = aPantryItem({
     id: 'beef',
     name: 'Beef',
+    version: 3,
     expiresOn: addDaysToKey(todayKey(), 2),
     expiryKind: 'PERISHABLE_ESTIMATE',
     ifFrozenExpiresOn: addDaysToKey(todayKey(), 90),
     ifFrozenExpiryKind: 'PERISHABLE_ESTIMATE',
   });
-  const server = naming(doubted(beef), doubted(eggs));
-  await openCheck(server, [beef, eggs]);
+  const peas = aPantryItem({
+    ...yogurt,
+    id: 'peas',
+    name: 'Peas',
+    storageState: 'FROZEN',
+  });
+  const stacks = [beef, yogurt, peas, eggs];
+  const server = naming(...stacks.map(stack => doubted(stack)))
+    .answers(RecordPantryStockCheckDocument, refusing())
+    .answers(UpdatePantryItemDocument, { updatePantryItem: null });
+  await openCheck(server, stacks);
   expect(
-    screen.queryByTestId(pantryTestIDs.stockCheckFreeze('eggs')),
-  ).toBeNull();
+    stacks
+      .filter(({ id }) => answerOf(id, 'FROZE_IT') !== null)
+      .map(({ id }) => id),
+  ).toEqual(['beef', 'yogurt']);
 
-  fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckFreeze('beef')));
-  await server.receives(UpdatePantryItemDocument);
+  pick('beef', 'FROZE_IT');
+  pick('yogurt', 'FROZE_IT');
+  save();
+  await server.answered(UpdatePantryItemDocument, 2);
 
-  expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
-  expect(
-    screen.queryByTestId(pantryTestIDs.stockCheckFreeze('beef')),
-  ).toBeNull();
+  expect(server.requestsFor(RecordPantryStockCheckDocument)).toMatchObject([
+    {
+      input: {
+        entries: [
+          { pantryItemId: 'beef', answer: 'STILL_HAVE', version: 3 },
+          { pantryItemId: 'yogurt', answer: 'STILL_GOOD', version: 2 },
+        ],
+      },
+    },
+  ]);
+  expect(server.requestsFor(UpdatePantryItemDocument)).toMatchObject([
+    { input: { id: 'beef', storage: { storageState: 'FROZEN' } } },
+    { input: { id: 'yogurt', storage: { storageState: 'FROZEN' } } },
+  ]);
+  expect(saidRecorded()).toEqual(['2 are in the freezer']);
 });
 
 it('records Threw out with the reason picked', async () => {
@@ -666,20 +689,21 @@ it('offers Still good in place of Still have on a row whose date has come', asyn
   expect(answerOf('rice', 'STILL_GOOD')).toBeNull();
 });
 
-it('keeps Still good named while its save moves the date on', async () => {
+it.each<{ answer: GivenAnswer; name: string }>([
+  { answer: 'STILL_GOOD', name: t('pantryScreen.stockCheckStillGood') },
+  { answer: 'FROZE_IT', name: t('freeze.stated') },
+])('keeps "$name" shown while its save moves the date on', async row => {
   const server = naming(doubted(yogurt)).holds(RecordPantryStockCheckDocument);
   await openCheck(server, [yogurt]);
 
-  pick('yogurt', 'STILL_GOOD');
+  pick('yogurt', row.answer);
   save();
   // Sent and unanswered: the device holds the date moved on already.
   await server.receives(RecordPantryStockCheckDocument);
 
-  const stillGood = answerOf('yogurt', 'STILL_GOOD');
-  expect(stillGood).toBeSelected();
-  expect(
-    within(stillGood!).getByText(t('pantryScreen.stockCheckStillGood')),
-  ).toBeVisible();
+  const given = answerOf('yogurt', row.answer);
+  expect(given).toBeSelected();
+  expect(within(given!).getByText(row.name)).toBeVisible();
 });
 
 // Each check's stacks are cached under its own ids (`Query.pantryItemsByIds`).

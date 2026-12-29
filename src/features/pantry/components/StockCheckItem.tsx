@@ -12,10 +12,11 @@ import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
 import { Chip } from '#components/molecules/Chip';
 import { useScrollToView } from '#context/ScrollToViewContext';
+import { daysUntilExpiry, frozenDuration, spanOf } from '#domain/expiry';
 import { countedAmount } from '#entities/pantryItem/domain/countEntry';
-import type { StockCheckAnswer } from '#entities/pantryItem/domain/stockCheck';
 import { leftAsRead } from '#entities/pantryItem/domain/stockDisplay';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
+import { useToday } from '#hooks/app/useToday';
 import { commonStyles } from '#styles/commonStyles';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
 import type { StockCheckRow } from '../hooks/useStockCheck';
@@ -27,11 +28,11 @@ import {
 } from '../utils/wasteReasons';
 import { CollapsibleChipPicker } from './CollapsibleChipPicker';
 import { StockCountFields } from './StockCountFields';
-import type { StockCheckRowValues } from './stockCheckFormConfig';
+import type { GivenAnswer, StockCheckRowValues } from './stockCheckFormConfig';
 import { enteredBy, type StockCountValues } from './stockCountFormConfig';
 
 /** A row whose date has come is vouched for, Still good, rather than only held. */
-const stillOf = (row: StockCheckRow): StockCheckAnswer =>
+const stillOf = (row: StockCheckRow): GivenAnswer =>
   row.stillGood ? 'STILL_GOOD' : 'STILL_HAVE';
 
 /**
@@ -40,15 +41,26 @@ const stillOf = (row: StockCheckRow): StockCheckAnswer =>
  */
 const heldAnswerOf = (
   row: StockCheckRow,
-  picked: StockCheckAnswer | null,
-): StockCheckAnswer =>
+  picked: GivenAnswer | null,
+): GivenAnswer =>
   picked === 'STILL_GOOD' || picked === 'STILL_HAVE' ? picked : stillOf(row);
 
-/** The two first answers; Gone is Used up, a correction to zero. */
+interface FirstAnswer {
+  key: GivenAnswer;
+  label: TranslationKey<'pantry'>;
+}
+const GONE: FirstAnswer = {
+  key: 'USED_UP',
+  label: 'pantryScreen.stockCheckGone',
+};
+const FROZE_IT: FirstAnswer = { key: 'FROZE_IT', label: 'freeze.stated' };
+
+/** The first answers; Gone is Used up, a correction to zero. */
 const choicesOf = (
   row: StockCheckRow,
-  picked: StockCheckAnswer | null,
-): { key: StockCheckAnswer; label: TranslationKey<'pantry'> }[] => {
+  picked: GivenAnswer | null,
+  offersFreezer: boolean,
+): FirstAnswer[] => {
   const held = heldAnswerOf(row, picked);
   return [
     {
@@ -58,18 +70,22 @@ const choicesOf = (
           ? 'pantryScreen.stockCheckStillGood'
           : 'pantryScreen.stockCheckStillHave',
     },
-    { key: 'USED_UP', label: 'pantryScreen.stockCheckGone' },
+    GONE,
+    // Saving it moves its date on, and the answer given stays shown.
+    ...(offersFreezer || picked === 'FROZE_IT' ? [FROZE_IT] : []),
   ];
 };
 
 /** The first answer a picked answer shows as chosen. */
 const shownChoice = (
   row: StockCheckRow,
-  picked: StockCheckAnswer | null,
-): StockCheckAnswer | null => {
+  picked: GivenAnswer | null,
+): GivenAnswer | null => {
   switch (picked) {
     case null:
       return null;
+    case 'FROZE_IT':
+      return 'FROZE_IT';
     case 'USED_UP':
     case 'THREW_OUT':
       return 'USED_UP';
@@ -87,9 +103,9 @@ const shownChoice = (
  */
 const refinementOf = (
   row: StockCheckRow,
-  picked: StockCheckAnswer | null,
+  picked: GivenAnswer | null,
 ): {
-  to: StockCheckAnswer;
+  to: GivenAnswer;
   label: TranslationKey<'pantry'>;
   opens: boolean;
 } | null => {
@@ -119,6 +135,8 @@ const refinementOf = (
         label: 'pantryScreen.stockCheckUsedUp',
         opens: false,
       };
+    // Frozen is where it is, with nothing more to say of it.
+    case 'FROZE_IT':
     case null:
     default:
       return null;
@@ -144,17 +162,17 @@ interface StockCheckItemProps {
   /** The one being answered: marked, and its detail open. */
   isOpen: boolean;
   onToggle: () => void;
-  onAnswer: (answer: StockCheckAnswer) => void;
+  onAnswer: (answer: GivenAnswer) => void;
   onCount: (changed: Partial<StockCountValues>) => void;
   onReason: (reason: WasteReason) => void;
-  /** Offers the freezer, in the words given; null where it does not help. */
-  freeze: { label: string; onPress: () => void } | null;
+  /** The person may say it was frozen. */
+  offersFreezer: boolean;
   error: string | undefined;
   countErrors: FieldErrors<StockCountValues> | undefined;
 }
 
 /**
- * One stack of a check. Its two answers always show; what an answer asks next
+ * One stack of a check. Its first answers always show; what an answer asks next
  * is open on the row being answered, and folds into what it says on the others.
  */
 export const StockCheckItem: React.FC<StockCheckItemProps> = ({
@@ -166,11 +184,12 @@ export const StockCheckItem: React.FC<StockCheckItemProps> = ({
   onAnswer,
   onCount,
   onReason,
-  freeze,
+  offersFreezer,
   error,
   countErrors,
 }) => {
   const { t } = useTranslation('pantry');
+  const today = useToday();
   const variantStyles = styles.useVariants({ isOpen });
   const item = useRef<ViewInstance>(null);
   const scrollToView = useScrollToView();
@@ -212,7 +231,7 @@ export const StockCheckItem: React.FC<StockCheckItemProps> = ({
                 {amount}
               </Text>
             </View>
-            {picked === null ? null : <ExpandChevron expanded={isOpen} />}
+            {refinement === null ? null : <ExpandChevron expanded={isOpen} />}
           </AppPressable>
           {evidence.length > 0 ? (
             <Text role="caption" tone="secondary">
@@ -220,7 +239,7 @@ export const StockCheckItem: React.FC<StockCheckItemProps> = ({
             </Text>
           ) : null}
           <View style={commonStyles.chipGrid}>
-            {choicesOf(row, picked).map(({ key, label }) => (
+            {choicesOf(row, picked, offersFreezer).map(({ key, label }) => (
               <Chip
                 key={key}
                 label={t(label)}
@@ -233,6 +252,13 @@ export const StockCheckItem: React.FC<StockCheckItemProps> = ({
               />
             ))}
           </View>
+          {offersFreezer && row.freeze ? (
+            <Text role="caption" tone="secondary">
+              {t('freeze.suggestion', {
+                duration: frozenDuration(row.freeze, today, t),
+              })}
+            </Text>
+          ) : null}
           {!isOpen && picked === 'THREW_OUT' ? (
             <Text role="caption" tone="secondary">
               {`${t('pantryItemDetail.batch.wasted')} · ${wasteReasonLabel(
@@ -240,16 +266,6 @@ export const StockCheckItem: React.FC<StockCheckItemProps> = ({
                 t,
               )}`}
             </Text>
-          ) : null}
-          {/* Where the food goes, not how much is left: saved at once, no answer. */}
-          {freeze && picked === null ? (
-            <View style={variantStyles.linkRow}>
-              <TextLink
-                label={freeze.label}
-                onPress={freeze.onPress}
-                testID={pantryTestIDs.stockCheckFreeze(row.id)}
-              />
-            </View>
           ) : null}
           {error ? (
             <Text role="error" tone="error">
@@ -259,6 +275,16 @@ export const StockCheckItem: React.FC<StockCheckItemProps> = ({
         </View>
         <Reveal open={showsDetail}>
           <View style={variantStyles.detail}>
+            {picked === 'STILL_GOOD' && row.stillGood ? (
+              <Text role="caption" tone="secondary">
+                {t('stillGood.askAgain', {
+                  duration: spanOf(
+                    daysUntilExpiry(row.stillGood.expiresOn, today),
+                    t,
+                  ),
+                })}
+              </Text>
+            ) : null}
             {refinement !== null ? (
               <View style={variantStyles.linkRow}>
                 <TextLink

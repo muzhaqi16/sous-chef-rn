@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import {
   aPantry,
   aPantryItem,
@@ -11,8 +11,10 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { withoutUnit } from '#/test-utils/builders/reference';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { addDaysToKey } from '#domain/dateKey';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -28,9 +30,9 @@ function pastDate(
   over: Partial<PantryItemSeed> = {},
   lacks: readonly string[] = [],
 ) {
-  const server = new EdgeServer().answers(RecordPantryStockCheckDocument, {
-    recordPantryStockCheck: null,
-  });
+  const server = new EdgeServer()
+    .answers(RecordPantryStockCheckDocument, { recordPantryStockCheck: null })
+    .answers(UpdatePantryItemDocument, { updatePantryItem: null });
   const alert = jest.spyOn(alertService, 'alert').mockImplementation();
   const { result } = renderHookOnDevice(
     () => ({ ask: useStillGood(), stack: usePantryItem('yogurt') }),
@@ -89,19 +91,60 @@ beforeEach(() => {
   jest.spyOn(toastService, 'success').mockImplementation();
 });
 
-it.each([
-  { most: 4, others: [] },
-  { most: 365, others: [t('stillGood.confirm', { duration: '7 days' })] },
+const FROZE_IT = t('freeze.stated');
+
+it.each<{ food: string; over: Partial<PantryItemSeed>; choices: string[] }>([
+  {
+    food: 'food allowed 4 days',
+    over: { stillGoodMaxDays: 4 },
+    choices: [YES, FROZE_IT],
+  },
+  {
+    food: 'food allowed a year',
+    over: { stillGoodMaxDays: 365 },
+    choices: [YES, t('stillGood.confirm', { duration: '7 days' }), FROZE_IT],
+  },
+  {
+    food: 'food in the freezer already',
+    over: { stillGoodMaxDays: 4, storageState: 'FROZEN' },
+    choices: [YES],
+  },
 ])(
-  'asks whether it is still good for the step the server gives, and another week where it allows $most days',
-  ({ most, others }) => {
+  'asks for the step the server gives, another week where it allows one, or whether it was frozen: $food',
+  ({ over, choices }) => {
     expect(
-      pastDate({ stillGoodMaxDays: most })
+      pastDate(over)
         .ask()
         .map(({ text }) => text),
-    ).toEqual([YES, ...others, t('labels.cancel')]);
+    ).toEqual([...choices, t('labels.cancel')]);
   },
 );
+
+it.each<{ food: string; over: Partial<PantryItemSeed>; advice: string[] }>([
+  {
+    food: 'food that keeps, by a guessed date',
+    over: { stillGoodMaxDays: 365, expiryKind: 'PERISHABLE_ESTIMATE' },
+    advice: [t('stillGood.look')],
+  },
+  {
+    food: 'raw meat, by a guessed date',
+    over: { stillGoodMaxDays: 2, expiryKind: 'PERISHABLE_ESTIMATE' },
+    advice: [t('stillGood.look'), t('stillGood.unseen')],
+  },
+  {
+    food: "food that keeps, by its label's date",
+    over: { stillGoodMaxDays: 365, expiryKind: 'LABEL' },
+    advice: [t('stillGood.look'), t('stillGood.labelDate')],
+  },
+])('gives the advice that fits $food', ({ over, advice }) => {
+  const stack = pastDate(over);
+  stack.ask();
+  expect(stack.alert).toHaveBeenCalledWith(
+    t('stillGood.title'),
+    advice.join(' '),
+    expect.anything(),
+  );
+});
 
 it.each([
   { why: 'the date is ahead', over: { expiresOn: day(2) } },
@@ -178,6 +221,7 @@ it('offers a few days or another week too, and sends the days picked', async () 
     offered('3 days'),
     offered('7 days'),
     offered('11 days'),
+    FROZE_IT,
     t('labels.cancel'),
   ]);
 
@@ -190,3 +234,40 @@ it('offers a few days or another week too, and sends the days picked', async () 
     { input: { entries: [{ answer: 'STILL_GOOD', stillGoodDays: 7 }] } },
   ]);
 });
+
+it.each([
+  {
+    move: 'stands',
+    refused: false,
+    storageState: 'FROZEN',
+    said: t('freeze.done', { name: 'Yogurt' }),
+  },
+  {
+    move: 'is refused',
+    refused: true,
+    storageState: 'REFRIGERATED',
+    said: t('stillGood.done', { name: 'Yogurt', duration: '4 days' }),
+  },
+])(
+  'answers food that was frozen as still good, then moves it, and says what happened: the move $move',
+  async ({ refused, storageState, said }) => {
+    const yogurt = pastDate({ storageState: 'REFRIGERATED' });
+    if (refused) {
+      yogurt.server.fails(UpdatePantryItemDocument, aRefusal('FORBIDDEN'));
+    }
+    await yogurt.pick(FROZE_IT);
+    await yogurt.server.answered(UpdatePantryItemDocument);
+
+    expect(
+      yogurt.server.requestsFor(RecordPantryStockCheckDocument),
+    ).toMatchObject([
+      {
+        input: { entries: [{ pantryItemId: 'yogurt', answer: 'STILL_GOOD' }] },
+      },
+    ]);
+    await waitFor(() =>
+      expect(toastService.success).toHaveBeenCalledWith(said),
+    );
+    expect(yogurt.stack()?.storageState).toBe(storageState);
+  },
+);

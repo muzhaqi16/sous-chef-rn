@@ -11,12 +11,7 @@ import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { Text } from '#components/atoms/Text';
 import { formatRelativeToNow } from '#utils/formatters/date';
 import type { Translate } from '#i18n/types';
-import type {
-  StockCheckAnswer,
-  StockDoubtReason,
-} from '#entities/pantryItem/domain/stockCheck';
-import { frozenDuration } from '#domain/expiry';
-import { useToday } from '#hooks/app/useToday';
+import type { StockDoubtReason } from '#entities/pantryItem/domain/stockCheck';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
@@ -24,7 +19,6 @@ import {
   useStockCheckOf,
   type StockCheckRow,
 } from '../hooks/useStockCheck';
-import { useFreezeStack } from '../hooks/useFreezeStack';
 import { usePantryPermissions } from '../hooks/usePantryPermissions';
 import { pantryTestIDs } from '../testIDs';
 import { StockCheckItem } from '../components/StockCheckItem';
@@ -38,6 +32,7 @@ import {
   amountGivenBy,
   stockCheckChoice,
   stockCheckSchema,
+  type GivenAnswer,
   type StockCheckFormValues,
   type StockCheckRowValues,
 } from '../components/stockCheckFormConfig';
@@ -138,8 +133,6 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   });
   useSheetUnsavedInput(isDirty);
   const answers = useWatch({ control, name: 'rows' });
-  const today = useToday();
-  const freezeStack = useFreezeStack();
   const { canEditItems } = usePantryPermissions();
   // One row is answered at a time: opening another folds it.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -159,7 +152,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
     if (isSubmitted) void trigger(`rows.${id}.count`);
   };
 
-  const choose = (row: StockCheckRow, next: StockCheckAnswer) => {
+  const choose = (row: StockCheckRow, next: GivenAnswer) => {
     setOpenId(row.id);
     setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
     setValue(`rows.${row.id}.seen`, row.seen);
@@ -191,7 +184,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       });
       return;
     }
-    const { refused, unsent } = await answer(answered);
+    const { refused, unsent, frozen: inFreezer } = await answer(answered);
     if (unsent.length === answered.length) return;
     const failed = new Set([
       ...unsent,
@@ -214,11 +207,18 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
         });
       }
     }
-    const { right, changed, gone } = checkFound(recorded);
+    const { right, changed, gone, frozen } = checkFound(
+      recorded.map(({ row, choice, bought }) => ({
+        choice,
+        bought,
+        isFrozen: inFreezer.includes(row.id),
+      })),
+    );
     const found = [
       right > 0 && t('pantryScreen.stockCheckRight', { count: right }),
       changed > 0 && t('pantryScreen.stockCheckChanged', { count: changed }),
       gone > 0 && t('pantryScreen.stockCheckAreGone', { count: gone }),
+      frozen > 0 && t('pantryScreen.stockCheckAreFrozen', { count: frozen }),
     ].filter(Boolean);
     if (found.length > 0) toastService.success(found.join(', '));
     onSaved?.(recorded.map(({ row }) => row.id));
@@ -289,40 +289,24 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
           {shared.join(' · ')}
         </Text>
       ) : null}
-      {checked.map(({ row, evidence }) => {
-        const toFreezer = canEditItems ? row.freeze : null;
-        return (
-          <StockCheckItem
-            key={row.id}
-            row={row}
-            evidence={evidence.filter(part => !shared.includes(part))}
-            values={answers[row.id]}
-            isOpen={row.id === openId}
-            onToggle={() =>
-              setOpenId(open => (open === row.id ? null : row.id))
-            }
-            onAnswer={next => choose(row, next)}
-            onCount={changed => changeCount(row.id, changed)}
-            onReason={reason =>
-              setValue(`rows.${row.id}.reason`, reason, { shouldDirty: true })
-            }
-            freeze={
-              toFreezer === null
-                ? null
-                : {
-                    label: t('freeze.suggestion', {
-                      duration: frozenDuration(toFreezer, today, t),
-                    }),
-                    onPress: () => {
-                      void freezeStack(row.id);
-                    },
-                  }
-            }
-            error={errors.rows?.[row.id]?.answer?.message}
-            countErrors={errors.rows?.[row.id]?.count}
-          />
-        );
-      })}
+      {checked.map(({ row, evidence }) => (
+        <StockCheckItem
+          key={row.id}
+          row={row}
+          evidence={evidence.filter(part => !shared.includes(part))}
+          values={answers[row.id]}
+          isOpen={row.id === openId}
+          onToggle={() => setOpenId(open => (open === row.id ? null : row.id))}
+          onAnswer={next => choose(row, next)}
+          onCount={changed => changeCount(row.id, changed)}
+          onReason={reason =>
+            setValue(`rows.${row.id}.reason`, reason, { shouldDirty: true })
+          }
+          offersFreezer={row.mayBeFrozen ? canEditItems : false}
+          error={errors.rows?.[row.id]?.answer?.message}
+          countErrors={errors.rows?.[row.id]?.count}
+        />
+      ))}
       {errors.root?.noneAnswered ? (
         <Text role="error" tone="error">
           {errors.root.noneAnswered.message}
@@ -358,9 +342,9 @@ const refusedValues = (
 };
 
 /**
- * Up to five doubtful stacks, each answered Still have or Gone, with another
- * amount and Threw out one tap further. Only answered rows are sent; closing leaves
- * the rest as they were.
+ * Up to five doubtful stacks, each answered Still have or Gone, or frozen where
+ * its date is near or past, with another amount and Threw out one tap further.
+ * Only answered rows are sent; closing leaves the rest as they were.
  */
 export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
   visible,
