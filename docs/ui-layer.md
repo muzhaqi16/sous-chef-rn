@@ -110,6 +110,15 @@ because no check can tell them apart:
   it. That is why an
   action that must stay reachable while typing goes in the footer
   (`OnboardingStepScaffold`).
+- **An empty or failed page centres above the keyboard.** A full-size
+  `EmptyState` and a centred `ErrorState` sit in `PageCentre`,
+  react-native-keyboard-controller's `KeyboardAvoidingView` in its `height`
+  mode: its `padding` mode, inside a scroller, grows the height it measures.
+- **A tap works while the keyboard is up.** React Native spends the first tap
+  in a scroller on closing the keyboard. `Screen`, `Sheet`,
+  `SwipeAwareScrollComponent` (a page's list) and `BottomSheetScrollable` (a
+  sheet's list) each turn that off, so no list sets it. Dragging a page closes
+  the keyboard, and so does opening a sheet, whose own field focuses after.
 - **Presets.** `SubScreen` is a pushed screen whose back returns to the
   previous screen; `FormScreen` a full-screen form (close + save);
   `PaginatedHistoryScreen` a `SubScreen` over one paginated list; `AuthWrapper`
