@@ -256,7 +256,6 @@
     "lowStockSettings": "Low stock settings",
     "lowStockHint": "Get notified when this item is running low.",
     "emptyHint": "Leave empty to disable low stock alerts for this item.",
-    "quantityPlaceholder": "1",
     "itemNamePlaceholder": "e.g., Milk, Eggs, Bread...",
     "brandPlaceholder": "e.g., Whole Foods, Organic Valley",
     "restockFailed": "Couldn't add what you bought.",

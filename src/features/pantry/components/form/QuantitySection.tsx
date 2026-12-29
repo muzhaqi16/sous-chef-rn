@@ -7,7 +7,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { FormInput } from '#components/atoms/FormInput';
 import { Reveal } from '#components/atoms/Reveal';
 import { TextLink } from '#components/atoms/TextLink';
-import { FractionInput } from '#components/molecules/FractionInput';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { FieldRow } from '#components/atoms/FieldRow';
 import type { Unit } from '#domain/reference';
@@ -21,7 +21,7 @@ interface QuantitySectionProps {
   control: Control<PantryItemFormValues>;
   pantryItemId: string;
   /** The unit the stock is moving to, which asks how many there are in it. */
-  movesTo: Pick<Unit, 'name' | 'symbol'> | null;
+  movesTo: Unit | null;
   onUnitSelected: (unitId: string | null) => void;
 }
 
@@ -67,13 +67,14 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
               control={control}
               name="quantityInput"
               render={({ field: { onChange, value, ref }, fieldState }) => (
-                <FractionInput
+                <AmountInput
                   ref={ref}
                   label={t('stockCount.howMany', {
                     unit: unitLabel(asked, { form: 'name', quantity: 2 }),
                   })}
                   value={value ?? ''}
                   onChangeText={onChange}
+                  unit={asked}
                   error={fieldState.error?.message}
                   testID={pantryTestIDs.editItemQuantityInput}
                 />

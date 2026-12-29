@@ -27,7 +27,6 @@ export interface RankedUnitInfo {
   isTrackingUnit: boolean;
   rank: number;
   defaultIncrement: number | null;
-  commonFractions: readonly number[] | null;
   isWholeContainer: boolean;
   isDisplayedAsFraction: boolean;
   /** 12 for a dozen of the pieces the stack counts in; null for any other unit. */
@@ -56,7 +55,6 @@ interface UseOperationUnitsResult {
   allUnits: RankedUnitInfo[];
   defaultUnit: SelectedUnitInfo | null;
   defaultIncrement: number | null;
-  defaultCommonFractions: readonly number[] | null;
   loading: boolean;
 }
 
@@ -80,7 +78,6 @@ function toRankedUnitInfo(
     isTrackingUnit: ru.unit.id === trackingUnitId,
     rank: ru.rank,
     defaultIncrement: ru.defaultIncrement,
-    commonFractions: ru.commonFractions,
     isWholeContainer: ru.isWholeContainer,
     isDisplayedAsFraction: ru.unit.isDisplayedAsFraction,
     countFactor: countFactorOver(ru.unit, trackingUnitId),
@@ -99,7 +96,6 @@ const toEstimatedUnitInfo = (
       unit,
       rank,
       defaultIncrement: null,
-      commonFractions: unit.commonFractions,
       isWholeContainer: false,
     },
     trackingUnitId,
@@ -195,7 +191,6 @@ export function useOperationUnits({
     allUnits,
     defaultUnit,
     defaultIncrement: defaultRankedUnit?.defaultIncrement ?? null,
-    defaultCommonFractions: defaultRankedUnit?.commonFractions ?? null,
     loading,
   };
 }

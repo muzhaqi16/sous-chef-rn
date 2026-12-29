@@ -41,6 +41,7 @@ export const recipesTestIDs = {
   pasteIngredientsButton: 'recipe-form-paste-ingredients',
   pasteIngredientsInput: 'recipe-form-paste-ingredients-input',
   pasteIngredientsAdd: 'recipe-form-paste-ingredients-add',
+  ingredientQuantity: 'recipe-form-ingredient-quantity',
   /** The ingredient and step sheets' saves, beside the form's own. */
   ingredientEditorSave: 'recipe-form-ingredient-save',
   stepEditorSave: 'recipe-form-step-save',

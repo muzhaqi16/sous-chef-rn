@@ -266,8 +266,7 @@
     "averagePrice": "Mesatare / blerje:"
   },
   "quantityEditSheet": {
-    "title": "Modifiko sasinë",
-    "orTypeToSearch": "Ose shkruaj për të kërkuar..."
+    "title": "Modifiko sasinë"
   },
   "purchaseAmountSheet": {
     "title": "Shëno si të blerë",

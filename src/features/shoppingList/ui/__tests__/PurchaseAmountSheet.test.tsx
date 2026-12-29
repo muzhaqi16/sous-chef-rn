@@ -97,9 +97,9 @@ describe('PurchaseAmountSheet', () => {
     expect(screen.getByText('Milk')).toBeTruthy();
   });
 
-  it('renders Quantity and Total paid section labels', () => {
+  it('asks how many of the line’s unit, and the total paid', () => {
     render(<PurchaseAmountSheet {...buildProps()} />);
-    expect(screen.getByText('Quantity')).toBeTruthy();
+    expect(screen.getByText(/^Quantity \(cups\)/)).toBeTruthy();
     expect(screen.getByText('Total paid')).toBeTruthy();
   });
 
@@ -174,11 +174,6 @@ describe('PurchaseAmountSheet', () => {
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '9.98');
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '1');
     expect(screen.queryByText(/per unit/)).toBeNull();
-  });
-
-  it('renders the unit suffix when unitName is present', () => {
-    render(<PurchaseAmountSheet {...buildProps()} />);
-    expect(screen.getByText('cups')).toBeTruthy();
   });
 
   it('hints a sample amount when there is no estimate', () => {
@@ -380,7 +375,7 @@ describe('an unusable quantity is refused, not substituted', () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
 
-    fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), 'abc');
+    fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '1/0');
     await confirm();
 
     expect(onConfirm).not.toHaveBeenCalled();
@@ -396,16 +391,6 @@ describe('an unusable quantity is refused, not substituted', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('waits for the person to finish the field before it says so', async () => {
-    renderWithInit(buildProps());
-
-    fireEvent.changeText(quantityInput(), '');
-    expect(screen.queryByTestId('purchase-quantity-error')).toBeNull();
-
-    fireEvent(quantityInput(), 'blur', { nativeEvent: {} });
-    expect(await screen.findByTestId('purchase-quantity-error')).toBeTruthy();
-  });
-
   it('says so on the field, in its name and aloud, at every press', async () => {
     const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
     renderWithInit(buildProps());
@@ -415,12 +400,10 @@ describe('an unusable quantity is refused, not substituted', () => {
     await confirm();
     await confirm();
 
-    expect(screen.getByTestId('purchase-quantity-error')).toHaveTextContent(
-      message,
-    );
+    expect(screen.getByText(message)).toBeOnTheScreen();
     expect(quantityInput()).toHaveProp(
       'accessibilityLabel',
-      `Quantity, Error: ${message}`,
+      `Quantity (cups) value, required, Error: ${message}`,
     );
     expect(announce.mock.calls).toEqual([[message], [message]]);
     announce.mockRestore();
@@ -438,7 +421,9 @@ describe('an unusable quantity is refused, not substituted', () => {
     fireEvent.changeText(quantityInput(), '4');
 
     await waitFor(() =>
-      expect(screen.queryByTestId('purchase-quantity-error')).toBeNull(),
+      expect(
+        screen.queryByText('Enter a quantity greater than zero'),
+      ).toBeNull(),
     );
     await confirm();
     expect(onConfirm).toHaveBeenCalledWith(4, null, null);
@@ -462,6 +447,16 @@ describe('a total paid that is no amount', () => {
       expect(onConfirm).not.toHaveBeenCalled();
     },
   );
+
+  it('waits for the person to finish the field before it says so', async () => {
+    renderWithInit(buildProps());
+
+    fireEvent.changeText(priceInput(), '4,99x');
+    expect(screen.queryByTestId('purchase-price-error')).toBeNull();
+
+    fireEvent(priceInput(), 'blur', { nativeEvent: {} });
+    expect(await screen.findByTestId('purchase-price-error')).toBeTruthy();
+  });
 
   it('clears the message and confirms once the total is usable', async () => {
     const onConfirm = jest.fn();

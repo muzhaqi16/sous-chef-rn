@@ -266,8 +266,7 @@
     "averagePrice": "Media / acquisto:"
   },
   "quantityEditSheet": {
-    "title": "Modifica quantità",
-    "orTypeToSearch": "Oppure digita per cercare..."
+    "title": "Modifica quantità"
   },
   "purchaseAmountSheet": {
     "title": "Segna come acquistato",

@@ -70,6 +70,7 @@ export const ShoppingListDetailsStep: React.FC<
     setFocus,
     errors,
     values: { unit, category, brand, priority, storeName },
+    amountUnit,
     setFieldValue,
     buildUnitInput,
     parseNetWeightInput,
@@ -197,36 +198,36 @@ export const ShoppingListDetailsStep: React.FC<
           placeholder={t('labels.eGDairyProduce')}
         />
 
-        <FieldRow>
-          <Controller
-            control={control}
-            name="quantityInput"
-            render={({ field: { value, onChange, ref } }) => (
-              <AmountInput
-                label={t('labels.quantity')}
-                required
-                error={errors.quantityInput?.message}
-                value={value}
-                onChangeText={onChange}
-                placeholder="1"
-                ref={ref}
-                returnKeyType="next"
-                submitBehavior="submit"
-                onSubmitEditing={() => setFocus('netWeight')}
-                testID={shoppingListTestIDs.addSheetQuantityInput}
-              />
-            )}
-          />
-          <UnitAutocompleteField
-            variant="modal"
-            label={t('labels.unit')}
-            value={unit}
-            onChangeText={text => setFieldValue('unit', text)}
-            onUnitSelected={handleUnitSelect}
-            placeholder={t('labels.pcsKgEtc')}
-            testID={shoppingListTestIDs.addSheetUnitPicker}
-          />
-        </FieldRow>
+        <Controller
+          control={control}
+          name="quantityInput"
+          render={({ field: { value, onChange, ref } }) => (
+            <AmountInput
+              label={t('labels.quantity')}
+              required
+              error={errors.quantityInput?.message}
+              value={value}
+              onChangeText={onChange}
+              ref={ref}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => setFocus('netWeight')}
+              testID={shoppingListTestIDs.addSheetQuantityInput}
+              unit={amountUnit}
+              unitField={
+                <UnitAutocompleteField
+                  variant="modal"
+                  label={t('labels.unit')}
+                  value={unit}
+                  onChangeText={text => setFieldValue('unit', text)}
+                  onUnitSelected={handleUnitSelect}
+                  placeholder={t('labels.pcsKgEtc')}
+                  testID={shoppingListTestIDs.addSheetUnitPicker}
+                />
+              }
+            />
+          )}
+        />
 
         <FieldRow>
           <Controller

@@ -5,7 +5,7 @@ import { useTranslation } from '#i18n';
 import { DropdownStack } from '#components/atoms/DropdownStack';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
-import { FractionInput } from '#components/molecules/FractionInput';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { SheetHeader } from '#components/templates/SheetHeader';
@@ -131,17 +131,16 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
 
       {/* Quantity and Unit Input */}
       <DropdownStack>
-        <View style={styles.quantityUnitRow}>
-          <View style={styles.quantityField}>
-            <FractionInput
-              label={t('labels.quantity')}
-              value={form.quantityInput}
-              onChangeText={form.changeQuantity}
-              required
-              error={errors.quantityInput?.message}
-            />
-          </View>
-          <View style={styles.unitField}>
+        <AmountInput
+          label={t('labels.quantity')}
+          value={form.quantityInput}
+          onChangeText={form.changeQuantity}
+          required
+          error={errors.quantityInput?.message}
+          testID={shoppingListTestIDs.moveToPantryQuantity}
+          unit={form.amountUnit}
+          wholeOnly={form.isSized}
+          unitField={
             <UnitAutocompleteField
               variant="inline"
               label={t('labels.unit')}
@@ -154,8 +153,8 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
                 form.selectUnit(picked, pickedType)
               }
             />
-          </View>
-        </View>
+          }
+        />
 
         {/* Remove from List Toggle */}
         <View style={styles.toggleSection}>
@@ -344,16 +343,6 @@ const styles = StyleSheet.create(theme => ({
   },
   itemName: {
     marginBottom: theme.spacing.xs,
-  },
-  quantityUnitRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-  },
-  quantityField: {
-    flex: 0.4,
-  },
-  unitField: {
-    flex: 0.6,
   },
   toggleSection: {
     flexDirection: 'row',

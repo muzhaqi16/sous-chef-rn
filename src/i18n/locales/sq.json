@@ -300,7 +300,6 @@
     "dismissNamed": "Hiq {{name}}",
     "done": "U bë",
     "duplicatePlan": "Dublo planin",
-    "eG1114Or15": "p.sh. 1, 1 1/4 ose 1.5",
     "eG12": "p.sh. 12",
     "eG145": "p.sh. 14.5",
     "eG2": "p.sh. 2",
@@ -1880,9 +1879,6 @@
     "percentRemaining": "({{percent}}% e mbetur)",
     "contentUnitCount_one": "{{count}} {{unit}}",
     "contentUnitCount_other": "{{count}} {{unit}}"
-  },
-  "fractionInput": {
-    "formatsHint": "Formatet: 1/4, 1 1/4, 0.75 ose 2"
   },
   "usagePurpose": {
     "ADJUSTMENT": "Numëruar",

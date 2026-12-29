@@ -166,14 +166,9 @@ it('says a confirm that threw failed, and takes another press', async () => {
 
 describe('the unit it measures in', () => {
   const POUNDS: RankedUnitSeed = { symbol: 'lbs', type: 'WEIGHT', rank: 0 };
-  const OUNCES: RankedUnitSeed = {
-    symbol: 'oz',
-    type: 'WEIGHT',
-    rank: 1,
-    increment: 4,
-  };
+  const OUNCES: RankedUnitSeed = { symbol: 'oz', type: 'WEIGHT', rank: 1 };
 
-  it('is the one ranked first, until another is picked with its own step; each opening starts there again', () => {
+  it('is the one ranked first, until another is picked; each opening starts there again', () => {
     const view = openOn({ ...FLOUR, useUnits: [OUNCES, POUNDS] });
     expect(shared()).toMatchObject({
       activeUnitId: 'unit-lbs',
@@ -183,7 +178,6 @@ describe('the unit it measures in', () => {
     fireEvent.press(screen.getByRole('button', { name: 'oz' }));
     expect(shared()).toMatchObject({
       activeUnitId: 'unit-oz',
-      defaultIncrement: 4,
       isConvertedUnit: true,
     });
 

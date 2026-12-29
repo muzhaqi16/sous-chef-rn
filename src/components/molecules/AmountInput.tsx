@@ -24,6 +24,7 @@ import {
   PartSlider,
   type PartSliderProps,
 } from '#components/molecules/PartSlider';
+import { DropdownStack } from '#components/atoms/DropdownStack';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { amountStepOf, takesParts, type AmountUnit } from '#domain/partLevels';
 
@@ -43,6 +44,8 @@ interface AmountInputProps {
    * one is asked for, such as people or minutes.
    */
   unit?: AmountUnit | null;
+  /** Only whole ones can be recorded, as with sized packages: no slider. */
+  wholeOnly?: boolean;
   /** The field the unit is picked in, beside the number; the slider runs under both. */
   unitField?: React.ReactNode;
   disabled?: boolean;
@@ -75,9 +78,10 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   value,
   onChangeText,
   error,
-  placeholder = '1',
   min = 0,
+  placeholder = String(min),
   unit,
+  wholeOnly = false,
   step = amountStepOf(unit),
   unitField,
   disabled = false,
@@ -112,19 +116,15 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     error: !!error,
   });
 
-  const handleIncrement = (e?: GestureResponderEvent) => {
+  // Blank steps from none. Text that reads as no amount is not stepped over: it
+  // would be lost with no undo.
+  const typed = value.trim() === '' ? 0 : parseFractionalInput(value);
+  const cannotStep = disabled || typed === null;
+  const stepBy = (change: number) => (e?: GestureResponderEvent) => {
     e?.stopPropagation();
-    if (disabled) return;
-    const currentValue = parseFractionalInput(value) ?? 0;
-    onChangeText(formatQuantityForInput(currentValue + step, { notation }));
-  };
-
-  const handleDecrement = (e?: GestureResponderEvent) => {
-    e?.stopPropagation();
-    if (disabled) return;
-    const currentValue = parseFractionalInput(value) ?? 0;
+    if (cannotStep) return;
     onChangeText(
-      formatQuantityForInput(Math.max(min, currentValue - step), { notation }),
+      formatQuantityForInput(Math.max(min, typed + change), { notation }),
     );
   };
 
@@ -148,7 +148,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
 
   const { others, ...last } = useLastOne(value, onChangeText);
   const overLastOne: Omit<PartSliderProps, 'says'> | null =
-    unit === undefined || !takesParts(unit)
+    unit === undefined || wholeOnly || !takesParts(unit)
       ? null
       : {
           ...last,
@@ -174,12 +174,12 @@ export const AmountInput: React.FC<AmountInputProps> = ({
           <IconButton
             name="remove-outline"
             size="xs"
-            tone={disabled ? 'iconDisabled' : 'onPrimary'}
-            onPress={handleDecrement}
+            tone={cannotStep ? 'iconDisabled' : 'onPrimary'}
+            onPress={stepBy(-step)}
             accessibilityLabel={t('amountInput.decrease')}
             accessibilityHint={t('a11y.currentQuantity', { value })}
             accessibilityRole="button"
-            disabled={disabled}
+            disabled={cannotStep}
             filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
             style={variantStyles.stepper}
           />
@@ -188,22 +188,20 @@ export const AmountInput: React.FC<AmountInputProps> = ({
             ref={node => assignRef(ref, node)}
             {...inputProps}
             takesFractions={notation !== 'decimal'}
-            // Between the steppers of a half-width counter it would leave no
-            // room for "1 1/4".
-            slashKey="above"
           />
 
           <IconButton
             name="add"
             size="xs"
-            tone={disabled ? 'iconDisabled' : 'onPrimary'}
-            onPress={handleIncrement}
+            tone={cannotStep ? 'iconDisabled' : 'onPrimary'}
+            onPress={stepBy(step)}
             accessibilityLabel={t('amountInput.increase')}
             accessibilityHint={t('a11y.currentQuantity', { value })}
             accessibilityRole="button"
-            disabled={disabled}
+            disabled={cannotStep}
             filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
             style={variantStyles.stepper}
+            testID={testID ? kitTestIDs.amountIncrease(testID) : undefined}
           />
         </View>
         {accessory}
@@ -224,15 +222,18 @@ export const AmountInput: React.FC<AmountInputProps> = ({
 
   return (
     <View style={variantStyles.amount}>
-      {unitField ? (
-        <FieldRow>
-          {amount}
-          {unitField}
-        </FieldRow>
-      ) : (
-        amount
-      )}
-      {shownSlider ? <PartSlider {...shownSlider} says={says} /> : null}
+      {/* The unit's suggestions open over the slider. */}
+      <DropdownStack>
+        {unitField ? (
+          <FieldRow>
+            {amount}
+            {unitField}
+          </FieldRow>
+        ) : (
+          amount
+        )}
+        {shownSlider ? <PartSlider {...shownSlider} says={says} /> : null}
+      </DropdownStack>
     </View>
   );
 };

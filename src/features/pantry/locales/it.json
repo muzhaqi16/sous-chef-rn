@@ -256,7 +256,6 @@
     "lowStockSettings": "Impostazioni scorte basse",
     "lowStockHint": "Ricevi una notifica quando questo articolo sta per finire.",
     "emptyHint": "Lascia vuoto per disattivare gli avvisi di scorte basse per questo articolo.",
-    "quantityPlaceholder": "1",
     "itemNamePlaceholder": "es., Latte, Uova, Pane...",
     "brandPlaceholder": "es., Whole Foods, Organic Valley",
     "restockFailed": "Impossibile aggiungere ciò che hai comprato.",

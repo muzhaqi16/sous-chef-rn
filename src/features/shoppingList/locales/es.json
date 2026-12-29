@@ -266,8 +266,7 @@
     "averagePrice": "Prom. / compra:"
   },
   "quantityEditSheet": {
-    "title": "Editar cantidad",
-    "orTypeToSearch": "O escribe para buscar..."
+    "title": "Editar cantidad"
   },
   "purchaseAmountSheet": {
     "title": "Marcar como comprado",

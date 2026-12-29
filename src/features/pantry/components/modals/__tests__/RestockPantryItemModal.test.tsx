@@ -239,6 +239,27 @@ describe('restocking', () => {
     ]);
   });
 
+  it('sends the part of the last one its slider is moved to', async () => {
+    const server = openRestock();
+
+    typeQuantity('2');
+    fireEvent.press(
+      screen.getByTestId(
+        kitTestIDs.partSliderMark(
+          kitTestIDs.partSlider(pantryTestIDs.restockQuantity),
+          4,
+        ),
+      ),
+    );
+    expect(amountInput()).toHaveDisplayValue('1 1/2');
+    await confirm();
+    await server.receives(RestockPantryItemDocument);
+
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+      restocked({ stockAmount: measured(1.5, 'unit-lbs') }),
+    ]);
+  });
+
   it('starts fresh each time it opens, with no error left from the last', async () => {
     openRestock();
     typeQuantity('3');
@@ -647,10 +668,8 @@ describe('a package of a different size', () => {
 });
 
 describe('a stack of pieces shown in dozens', () => {
-  const eggs = (
-    pieces: number,
-    fractions = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4],
-  ): PantryItemSeed => ({
+  const fractions = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4];
+  const eggs = (pieces: number): PantryItemSeed => ({
     id: 'eggs',
     name: 'Eggs',
     quantity: pieces,
@@ -669,13 +688,5 @@ describe('a stack of pieces shown in dozens', () => {
     expect(
       screen.getByText(t('restockItem.willHave', { amount: total })),
     ).toBeOnTheScreen();
-  });
-
-  it('takes a quick fraction of a dozen as the amount', () => {
-    openRestock(eggs(36, [1 / 2]));
-
-    fireEvent.press(screen.getByText('1/2 doz'));
-
-    expect(amountInput()).toHaveDisplayValue('1/2');
   });
 });

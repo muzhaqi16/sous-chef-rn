@@ -471,7 +471,7 @@ const PRODUCTION_FIXTURES: Fixture[] = [
     invalid: [
       'const a = <Controller control={control} name="name" render={({ field }) => <FormInput value={field.value} />} />;',
       'const b = <Controller control={control} name="unit" render={({ field }) => <UnitAutocompleteField variant="inline" value={field.value} />} />;',
-      'const c = <Controller control={control} name="size" render={({ field: size }) => <Controller control={control} name="unit" render={({ field }) => <View><FractionInput ref={field.ref} value={field.value} /><ThemedTextInput value={size.value} /></View>} />} />;',
+      'const c = <Controller control={control} name="size" render={({ field: size }) => <Controller control={control} name="unit" render={({ field }) => <View><AmountInput ref={field.ref} value={field.value} /><ThemedTextInput value={size.value} /></View>} />} />;',
       'const d = <Controller control={control} name="name" render={function render({ field }) { return <BaseInput {...field} />; }} />;',
       'const e = <Controller control={control} name="tags" render={({ field }) => <TagInput value={field.value} />} />;',
     ],

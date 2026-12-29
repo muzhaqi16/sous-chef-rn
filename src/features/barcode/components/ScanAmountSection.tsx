@@ -10,15 +10,14 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { Card } from '#components/atoms/Card';
-import { FieldRow } from '#components/atoms/FieldRow';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { DatePickerField } from '#components/molecules/DatePickerField';
-import { FractionInput } from '#components/molecules/FractionInput';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
-import { takesContents } from '#domain/stockAmount';
+import { statesContents, takesContents } from '#domain/stockAmount';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import {
   formatQuantityWithUnit,
@@ -58,7 +57,7 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
 }) => {
   const { t } = useTranslation('barcode');
   const { control, getValues, setValue, trigger } = form;
-  const { pickedOrHeld } = useHeldUnitResolver();
+  const { pickedOrHeld, unitNamedBy } = useHeldUnitResolver();
   const [
     quantityInput,
     unitDisplay,
@@ -163,59 +162,66 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
       <Text role="caption" tone="secondary">
         {t('barcode.amount.title')}
       </Text>
-      <FieldRow>
-        <Controller
-          control={control}
-          name="quantityInput"
-          render={({ field, fieldState }) => (
-            <FractionInput
-              ref={field.ref}
-              label={t('labels.quantity')}
-              required
-              value={field.value}
-              onChangeText={field.onChange}
-              error={fieldState.error?.message}
-              testID={barcodeTestIDs.scanAmountQuantity}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="unitDisplay"
-          render={({ field }) => (
-            <UnitAutocompleteField
-              variant="modal"
-              label={t('labels.unit')}
-              required
-              value={field.value}
-              onChangeText={field.onChange}
-              onUnitSelected={(unitId, unitName, pickedType, unitSymbol) => {
-                // A keystroke drops the pick, leaving the held unit the text
-                // names; only a unit is checked here, so the error waits for a
-                // submit without one.
-                const unit = pickedOrHeld(
-                  unitId,
-                  pickedType,
-                  getValues('unitDisplay'),
-                );
-                setValue('unitType', unit.type);
-                setValue('unitId', unit.id, {
-                  shouldValidate: unit.id !== null,
-                });
-                const shown = unitSymbol ?? unitName;
-                if (shown) setValue('unitDisplay', shown);
-                // A measure holds nothing, which retires a contents message.
-                if (form.formState.isSubmitted) {
-                  void trigger(['quantityInput', 'sizeUnitId']);
-                }
-              }}
-              error={unitError}
-              placeholder={t('labels.pcsDozen')}
-              testID={barcodeTestIDs.scanAmountUnit}
-            />
-          )}
-        />
-      </FieldRow>
+      <Controller
+        control={control}
+        name="quantityInput"
+        render={({ field: quantity, fieldState }) => (
+          <AmountInput
+            ref={quantity.ref}
+            label={t('labels.quantity')}
+            required
+            value={quantity.value}
+            onChangeText={quantity.onChange}
+            error={fieldState.error?.message}
+            testID={barcodeTestIDs.scanAmountQuantity}
+            unit={unitNamedBy(packageUnitId, unitDisplay) ?? null}
+            wholeOnly={statesContents({ unitType, sizeInput })}
+            unitField={
+              <Controller
+                control={control}
+                name="unitDisplay"
+                render={({ field }) => (
+                  <UnitAutocompleteField
+                    variant="modal"
+                    label={t('labels.unit')}
+                    required
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    onUnitSelected={(
+                      unitId,
+                      unitName,
+                      pickedType,
+                      unitSymbol,
+                    ) => {
+                      // A keystroke drops the pick, leaving the held unit the text
+                      // names; only a unit is checked here, so the error waits for a
+                      // submit without one.
+                      const unit = pickedOrHeld(
+                        unitId,
+                        pickedType,
+                        getValues('unitDisplay'),
+                      );
+                      setValue('unitType', unit.type);
+                      setValue('unitId', unit.id, {
+                        shouldValidate: unit.id !== null,
+                      });
+                      const shown = unitSymbol ?? unitName;
+                      if (shown) setValue('unitDisplay', shown);
+                      // A measure holds nothing, which retires a contents message.
+                      if (form.formState.isSubmitted) {
+                        void trigger(['quantityInput', 'sizeUnitId']);
+                      }
+                    }}
+                    error={unitError}
+                    placeholder={t('labels.pcsDozen')}
+                    testID={barcodeTestIDs.scanAmountUnit}
+                  />
+                )}
+              />
+            }
+          />
+        )}
+      />
 
       {holdsContents ? (
         <PackageContentsFields

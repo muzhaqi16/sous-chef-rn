@@ -4,7 +4,7 @@ import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
-import { unitLabel, type UnitLabelSource } from '#utils/formatQuantity';
+import { unitLabel } from '#utils/formatQuantity';
 import { useEditListLine } from '#features/shoppingList/offline/listWrites';
 import { useListedLine } from '#entities/shoppingList/shoppingListData';
 
@@ -14,13 +14,6 @@ export interface QuantityEditItem {
   quantity: number;
   unitName: string | null;
   unitId: string | null;
-  categoryName: string | null;
-  itemUnits: Array<{
-    id: string;
-    unit: UnitLabelSource;
-    isDefault: boolean;
-    isPreferred: boolean;
-  }>;
 }
 
 export interface UseQuantityEditModalResult {
@@ -61,14 +54,9 @@ export function useQuantityEditModal(): UseQuantityEditModalResult {
         itemName: firstNonBlank(line.itemName) ?? t('labels.item'),
         quantity: shown?.value ?? line.quantity ?? 0,
         unitName:
-          // As the sheet's chip reads it, so an untouched sheet saves nothing.
+          // As the unit field writes it, so an untouched sheet saves nothing.
           firstNonBlank(unitLabel(shownUnit?.unit), line.unitLabel) ?? null,
         unitId: shownUnit?.id ?? null,
-        categoryName: firstNonBlank(line.categoryName) ?? null,
-        // The line holds no unit list: the shown unit is the only option.
-        itemUnits: shownUnit
-          ? [{ ...shownUnit, isDefault: true, isPreferred: true }]
-          : [],
       }
     : null;
 

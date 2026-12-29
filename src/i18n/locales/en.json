@@ -300,7 +300,6 @@
     "dismissNamed": "Dismiss {{name}}",
     "done": "Done",
     "duplicatePlan": "Duplicate plan",
-    "eG1114Or15": "e.g., 1, 1 1/4, or 1.5",
     "eG12": "e.g., 12",
     "eG145": "e.g., 14.5",
     "eG2": "e.g., 2",
@@ -1880,9 +1879,6 @@
     "percentRemaining": "({{percent}}% remaining)",
     "contentUnitCount_one": "{{count}} {{unit}}",
     "contentUnitCount_other": "{{count}} {{unit}}"
-  },
-  "fractionInput": {
-    "formatsHint": "Formats: 1/4, 1 1/4, 0.75, or 2"
   },
   "usagePurpose": {
     "ADJUSTMENT": "Counted",

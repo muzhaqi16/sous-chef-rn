@@ -12,12 +12,10 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { AmountInput } from '#components/molecules/AmountInput';
-import { FractionInput } from '#components/molecules/FractionInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { Link } from '#components/atoms/Link';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { ConversionPreview } from '#features/pantry/components/ConversionPreview';
-import { FractionQuickSelect } from '#features/pantry/components/FractionQuickSelect';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import {
   useHeldUnitResolver,
@@ -25,11 +23,7 @@ import {
 } from '#features/catalog/hooks/useResolveUnit';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { parseFractionalInput } from '#utils/fractionUtils';
-import {
-  formatQuantityForInput,
-  formatQuantityWithUnit,
-  unitLabel,
-} from '#utils/formatQuantity';
+import { formatQuantityWithUnit, unitLabel } from '#utils/formatQuantity';
 import { packageSizeText } from '#features/pantry/utils/packageSizeText';
 import { useConversionPreview } from '#features/pantry/hooks/useConversionPreview';
 import { actionConversionOptions } from '#features/pantry/hooks/useQuantityFeedback';
@@ -40,11 +34,11 @@ import { piecesHeld } from '#entities/unit/domain/piecesHeld';
 import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
 import {
   restockContentsOf,
+  statesContents,
   type PackageContents,
   type PackageContentsValues,
 } from '#domain/stockAmount';
 import { statedContents } from '#utils/packageContents';
-import { commonStyles } from '#styles/commonStyles';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
   PantryActionHeader,
@@ -396,63 +390,49 @@ const RestockFields: React.FC<{
 
   const isCounted =
     (shared.selectedUnitInfo?.unitType ?? stack.unit.type) === 'COUNT';
-  const amountField = {
-    ref: amountRef,
-    value: amount.value,
-    onChangeText: amount.onChange,
-    error:
-      amountState.error?.message ?? (amountState.isDirty ? undefined : reason),
-    testID: pantryTestIDs.restockQuantity,
-  };
+  const unitName = unitLabel(
+    shared.activeUnit,
+    isCounted ? { form: 'name', quantity: 2 } : undefined,
+  );
 
   return (
     <>
-      <View style={styles.quantity}>
-        {isCounted ? (
-          <AmountInput
-            {...amountField}
-            label={t('stockCount.howMany', {
-              unit: unitLabel(shared.activeUnit, { form: 'name', quantity: 2 }),
-            })}
-          />
-        ) : (
-          <FractionInput
-            {...amountField}
-            label={t('stockCount.howMuch', {
-              unit: unitLabel(shared.activeUnit),
-            })}
-          />
-        )}
-        {newQuantity !== null || shared.isConvertedUnit ? (
-          <View style={commonStyles.bottomSheetInfoRow}>
-            {newQuantity !== null ? (
-              <Text role="label" tone="accent">
-                {t('restockItem.willHave', {
-                  amount: formatQuantityWithUnit(
-                    newQuantity.quantity,
-                    newQuantity.unit,
-                  ),
-                })}
-              </Text>
-            ) : null}
-            {shared.isConvertedUnit ? (
-              <ConversionPreview
-                previewText={conversion.previewText}
-                loading={conversion.previewLoading}
-                confidence={conversion.confidence}
-              />
-            ) : null}
-          </View>
-        ) : null}
-        {shared.commonFractions != null && shared.commonFractions.length > 0 ? (
-          <FractionQuickSelect
-            fractions={shared.commonFractions}
-            onSelect={value => amount.onChange(formatQuantityForInput(value))}
-            selectedValue={typedAmount ?? undefined}
-            unit={shared.activeUnit}
+      <AmountInput
+        ref={amountRef}
+        label={t(isCounted ? 'stockCount.howMany' : 'stockCount.howMuch', {
+          unit: unitName,
+        })}
+        value={amount.value}
+        onChangeText={amount.onChange}
+        unit={shared.activeUnitInfo}
+        wholeOnly={
+          countedInOwnUnit(shared) &&
+          statesContents({ unitType: 'COUNT', sizeInput })
+        }
+        error={
+          amountState.error?.message ??
+          (amountState.isDirty ? undefined : reason)
+        }
+        testID={pantryTestIDs.restockQuantity}
+        says={
+          newQuantity === null
+            ? null
+            : t('restockItem.willHave', {
+                amount: formatQuantityWithUnit(
+                  newQuantity.quantity,
+                  newQuantity.unit,
+                ),
+              })
+        }
+      >
+        {shared.isConvertedUnit ? (
+          <ConversionPreview
+            previewText={conversion.previewText}
+            loading={conversion.previewLoading}
+            confidence={conversion.confidence}
           />
         ) : null}
-      </View>
+      </AmountInput>
 
       {!countedInOwnUnit(shared) ? null : askingSize ? (
         <SizeFields control={control} getValues={getValues} />
@@ -612,10 +592,6 @@ const SizeFields: React.FC<{
 };
 
 const styles = StyleSheet.create(theme => ({
-  // The field and the feedback on what it holds read as one block.
-  quantity: {
-    gap: theme.spacing.sm,
-  },
   size: {
     flexDirection: 'row',
     flexWrap: 'wrap',

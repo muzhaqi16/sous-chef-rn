@@ -137,9 +137,7 @@ const renderSheet = (
   });
 
 const quantityInput = () =>
-  within(labelledField(t('labels.quantity'))).getByPlaceholderText(
-    localizeNumericHint(t('labels.eG1114Or15')),
-  );
+  screen.getByTestId(shoppingListTestIDs.moveToPantryQuantity);
 const totalPaidInput = () =>
   within(labelledField(t('labels.totalPaid'))).getByPlaceholderText(
     localizeNumericHint('0.00'),

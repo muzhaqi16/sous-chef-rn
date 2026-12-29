@@ -49,7 +49,6 @@ export interface RankedUnit {
   readonly rank: number;
   /** The step an amount in it moves by. */
   readonly defaultIncrement: number | null;
-  readonly commonFractions: readonly number[] | null;
   readonly isWholeContainer: boolean;
 }
 

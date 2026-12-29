@@ -149,7 +149,6 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     allUnits,
     defaultUnit,
     defaultIncrement,
-    defaultCommonFractions,
     loading: unitsLoading,
   } = useOperationUnits({
     pantryItemId: pantryItem?.id,
@@ -293,10 +292,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     packagesOfNetWeight,
     pantryItemId: pantryItem?.id,
     defaultUnit,
-    defaultIncrement: selectedRankedUnit?.defaultIncrement ?? defaultIncrement,
     defaultUnitIncrement: defaultIncrement,
-    commonFractions:
-      selectedRankedUnit?.commonFractions ?? defaultCommonFractions,
     availableInSelectedUnit,
     availableLoading,
     conversionUnavailable,

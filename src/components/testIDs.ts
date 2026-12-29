@@ -36,6 +36,8 @@ export const kitTestIDs = {
   tabBarAddMenu: 'tab-bar-add-menu',
   /** An add menu entry that names no id of its own, by its key. */
   tabBarAddAction: (key: string) => `tab-bar-add-action-${key}`,
+  /** The + of the amount field `field` names. */
+  amountIncrease: (field: string) => `${field}-increase`,
   /** The slider under the amount field `field` names. */
   partSlider: (field: string) => `${field}-part`,
   /** A mark under the slider `slider` names, by its level. */

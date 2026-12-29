@@ -17,6 +17,7 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { isOwnKey } from '#domain/isOwnKey';
+import { statesContents } from '#domain/stockAmount';
 import { pieceUnitIn } from '#entities/unit/domain/pieceUnit';
 import { useUnitIndex } from '#entities/unit/unitData';
 import {
@@ -133,6 +134,10 @@ export function useMoveToPantryForm({
   const quantityInput = useWatch({ control, name: 'quantityInput' });
   const actualPriceInput = useWatch({ control, name: 'actualPriceInput' });
   const unitValue = useWatch({ control, name: 'unitValue' });
+  const [unitId, unitType, packageSizeInput] = useWatch({
+    control,
+    name: ['unitId', 'unitType', 'packageSizeInput'],
+  });
   const pantryId = useWatch({ control, name: 'pantryId' });
   const expirationDate = useWatch({ control, name: 'expirationDate' });
 
@@ -233,7 +238,7 @@ export function useMoveToPantryForm({
   // A unit typed and not picked goes as the unit it names, from the units the
   // device holds as it is typed (`cartoon` names carton), else from the API on
   // confirm. Its text then reads as that unit.
-  const { pickedOrHeld } = useHeldUnitResolver();
+  const { pickedOrHeld, unitNamedBy } = useHeldUnitResolver();
   const { unitToAdopt } = useResolveUnit();
   const resolveTypedUnits = async () => {
     const values = getValues();
@@ -285,6 +290,10 @@ export function useMoveToPantryForm({
     errors,
     quantityInput,
     unitValue,
+    /** The unit the amount is in, where the device holds it. */
+    amountUnit: unitNamedBy(unitId, unitValue) ?? null,
+    /** What each package holds is stated. */
+    isSized: statesContents({ unitType, sizeInput: packageSizeInput }),
     pantryId,
     expirationDate,
     actualPriceInput,

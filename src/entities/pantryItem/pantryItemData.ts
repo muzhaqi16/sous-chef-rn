@@ -288,7 +288,6 @@ const rankedIn = (
             unit,
             rank: rank.rank,
             defaultIncrement: rank.defaultIncrement?.value ?? null,
-            commonFractions: rank.commonFractions,
             isWholeContainer: rank.isWholeContainer,
           },
         ]
@@ -310,7 +309,6 @@ const rankedByDevice = (unit: CountedUnit, rank: number): RankedUnit => ({
   unit,
   rank,
   defaultIncrement: null,
-  commonFractions: unit.commonFractions,
   isWholeContainer: false,
 });
 

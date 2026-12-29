@@ -763,9 +763,8 @@ The rules are in `ui.md` § Forms; the mechanisms:
   shared by the AddEditItem screen and the AddToShoppingList sheet.
 - **`field.ref`.** A failed submit focuses the first field in error, and the
   keyboard-aware scroller brings it into view, only through that ref. A kit
-  input takes it as `ref` (`FormInput`, `FractionInput`, `FormTextArea`,
-  `AmountInput`, `BaseInput`), an inline autocomplete as
-  `chaining.inputRef`; a `modal` autocomplete is a button and takes none. A
+  input takes it as `ref` (`FormInput`, `FormTextArea`, `AmountInput`,
+  `BaseInput`), an inline autocomplete as `chaining.inputRef`; a `modal` autocomplete is a button and takes none. A
   section with no input gives it a `focus` that scrolls the page to itself
   through `useScrollToView`, which `Screen` and `Sheet` provide
   (`RecipeFormSection`; a sheet scrolls no further than it takes): a
@@ -810,19 +809,27 @@ The rules are in `ui.md` § Quantities and money; the mechanisms:
   fraction (`1/2`, `1/3`, `1/8`, `1 1/4`) only where it equals the value to
   three places, as the input does, and at most three decimals otherwise, since
   1/8 is 0.125: 177.4412 reads `177.441`, and a weighed 1.82 lb reads `1.82`.
-- **`QuantityTextInput`** is the field a quantity is typed in (`FractionInput`,
-  `AmountInput`, the list's quantity sheet). It opens iOS's
+- **`AmountInput`** is how an amount of food is asked for, on every screen: a
+  number with − and +, what it comes to (`says`), and `PartSlider` for the part
+  of one. The number is how much there is and the slider is the last one of it,
+  so "1 1/2 jars" is two jars, the second half full. Given the `unit`, it takes
+  its step from it and draws the slider wherever a part of one is an amount
+  someone would give: not for a unit counted in whole steps, such as grams, nor
+  for sized packages (`wholeOnly`), which the API records whole. A host whose
+  food has no "one", such as bacon by the ounce, passes a `slider` over all
+  there is. People, days and minutes give no `unit` and get no slider; a
+  threshold ("Alert when below") or a package's size is a plain number field.
+- **`QuantityTextInput`** is the field `AmountInput` types in. It opens iOS's
   numbers-and-punctuation pad, which has `/` and a space, and Android's decimal
   pad, since Android has no number pad with `/` (React Native maps
   `numbers-and-punctuation` on iOS only; Android would open the full
-  keyboard). While focused on Android it draws a `/` key beside itself, so its
-  host is a row, or above that row's end with `slashKey="above"`; `takesFractions={false}` leaves the key out. A keystroke no
-  quantity starts with is dropped.
+  keyboard). While focused on Android it draws a `/` key above its row's end;
+  `takesFractions={false}` leaves the key out. A keystroke no quantity starts
+  with is dropped.
 - **`formatQuantityForInput`** writes a cooking fraction only where the
   fraction equals the value to three places (`0.33333334` → `1/3`, but `0.33`
   stays `0.33`), so a badge and its edit sheet cannot disagree. A
-  field on a plain `decimal-pad` passes `notation: 'decimal'`
-  (`PurchaseAmountSheet`).
+  field on a plain `decimal-pad` passes `notation: 'decimal'`.
 - **`snapDeductionToCap`.** A waste field seeded with 2.4566 shows `2.457`,
   which parses above the stock; it matches the stock in the seed's decimal or
   fraction form, or in the displayed form, so "use all of it" is never refused.

@@ -167,12 +167,6 @@ export const commonStyles = StyleSheet.create(theme => ({
     color: theme.colors.textPrimary,
     marginBottom: theme.spacing.sm,
   },
-  bottomSheetInfoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: theme.spacing.xs,
-  },
   bottomSheetHelperText: {
     ...theme.type.caption,
     color: theme.colors.textSecondary,

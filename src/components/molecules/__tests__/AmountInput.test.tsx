@@ -86,6 +86,22 @@ describe('AmountInput', () => {
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('0');
   });
 
+  it('steps a blank field from none, and shows the least it takes', async () => {
+    const user = userEvent.setup();
+    render(<AmountInput {...defaultProps} value="" />);
+    expect(screen.getByPlaceholderText('0')).toBeOnTheScreen();
+    await user.press(screen.getByLabelText('Increase quantity'));
+    expect(defaultProps.onChangeText).toHaveBeenCalledWith('1');
+  });
+
+  it('leaves text that reads as no amount as it was typed', async () => {
+    const user = userEvent.setup();
+    render(<AmountInput {...defaultProps} value="1/0" />);
+    await user.press(screen.getByLabelText('Increase quantity'));
+    await user.press(screen.getByLabelText('Decrease quantity'));
+    expect(defaultProps.onChangeText).not.toHaveBeenCalled();
+  });
+
   it('does not call callbacks when disabled', async () => {
     const user = userEvent.setup();
     render(<AmountInput {...defaultProps} disabled />);
@@ -199,11 +215,18 @@ describe('AmountInput', () => {
   it.each([
     [
       'grams, which no one takes a part of',
-      { isDisplayedAsFraction: false, isContainer: false, step: 1 },
+      { unit: { isDisplayedAsFraction: false, isContainer: false, step: 1 } },
     ],
-    ['people, who are given no unit', undefined],
-  ])('gives no slider for %s', (_of, unit) => {
-    render(<AmountInput {...defaultProps} unit={unit} />);
+    ['people, who are given no unit', {}],
+    [
+      'sized packages, recorded whole',
+      {
+        unit: { isDisplayedAsFraction: false, isContainer: true, step: 0.01 },
+        wholeOnly: true,
+      },
+    ],
+  ])('gives no slider for %s', (_of, asked) => {
+    render(<AmountInput {...defaultProps} {...asked} />);
     expect(screen.queryByRole('adjustable')).toBeNull();
   });
 });

@@ -256,7 +256,6 @@
     "lowStockSettings": "Ajustes de stock bajo",
     "lowStockHint": "Recibe una notificación cuando este artículo se esté agotando.",
     "emptyHint": "Déjalo vacío para desactivar las alertas de stock bajo de este artículo.",
-    "quantityPlaceholder": "1",
     "itemNamePlaceholder": "p. ej., Leche, Huevos, Pan...",
     "brandPlaceholder": "p. ej., Whole Foods, Organic Valley",
     "restockFailed": "No se pudo añadir lo que compraste.",

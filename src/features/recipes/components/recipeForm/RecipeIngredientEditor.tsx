@@ -12,10 +12,12 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { ItemAutocompleteField } from '#features/catalog/ui/autocomplete/ItemAutocompleteField';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
-import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
+import {
+  useHeldUnitResolver,
+  useResolveUnit,
+} from '#features/catalog/hooks/useResolveUnit';
 import { FormInput } from '#components/atoms/FormInput';
 import { AmountInput } from '#components/molecules/AmountInput';
-import { FieldRow } from '#components/atoms/FieldRow';
 import { Chip } from '#components/molecules/Chip';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { generateId } from '#utils/generateId';
@@ -74,8 +76,12 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
     defaultValues: valuesOf(ingredient),
   });
   useSheetUnsavedInput(isDirty);
-  const itemId = useWatch({ control, name: 'itemId' });
+  const [itemId, unitId, unitText] = useWatch({
+    control,
+    name: ['itemId', 'unitId', 'unit'],
+  });
   const { unitToAdopt } = useResolveUnit();
+  const { unitNamedBy } = useHeldUnitResolver();
   const originalText = ingredient?.originalText ?? null;
 
   // Offered only while the line is unlinked as the capture left it.
@@ -188,41 +194,41 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
           )}
         />
 
-        <FieldRow>
-          <Controller
-            control={control}
-            name="quantity"
-            render={({ field, fieldState }) => (
-              <AmountInput
-                ref={field.ref}
-                label={t('labels.quantity')}
-                value={field.value}
-                onChangeText={field.onChange}
-                error={fieldState.error?.message}
-                placeholder={t('recipes.quantityNoAmountPlaceholder')}
-                min={0}
-                step={0.25}
-              />
-            )}
-          />
-          <Controller
-            control={control}
-            name="unit"
-            render={({ field, fieldState }) => (
-              <UnitAutocompleteField
-                variant="modal"
-                label={t('labels.unit')}
-                value={field.value}
-                error={fieldState.error?.message}
-                onChangeText={field.onChange}
-                onUnitSelected={unitId =>
-                  setValue('unitId', unitId, { shouldDirty: true })
-                }
-                placeholder={t('labels.pcsKgEtc')}
-              />
-            )}
-          />
-        </FieldRow>
+        <Controller
+          control={control}
+          name="quantity"
+          render={({ field: quantity, fieldState: quantityState }) => (
+            <AmountInput
+              ref={quantity.ref}
+              label={t('labels.quantity')}
+              value={quantity.value}
+              onChangeText={quantity.onChange}
+              error={quantityState.error?.message}
+              placeholder={t('recipes.quantityNoAmountPlaceholder')}
+              testID={recipesTestIDs.ingredientQuantity}
+              unit={unitNamedBy(unitId, unitText) ?? null}
+              unitField={
+                <Controller
+                  control={control}
+                  name="unit"
+                  render={({ field, fieldState }) => (
+                    <UnitAutocompleteField
+                      variant="modal"
+                      label={t('labels.unit')}
+                      value={field.value}
+                      error={fieldState.error?.message}
+                      onChangeText={field.onChange}
+                      onUnitSelected={picked =>
+                        setValue('unitId', picked, { shouldDirty: true })
+                      }
+                      placeholder={t('labels.pcsKgEtc')}
+                    />
+                  )}
+                />
+              }
+            />
+          )}
+        />
 
         <Controller
           control={control}
