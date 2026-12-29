@@ -1,4 +1,5 @@
 import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
+import type { PantryItem, StackUnit } from './pantryItem';
 import { leftAsRead, PART_USED_FRACTIONS, snapStock } from './stockDisplay';
 
 /**
@@ -32,9 +33,31 @@ const levelOf = (left: number, slack = SAME_QUANTITY_TOLERANCE): number =>
     ? EMPTY_LEVEL
     : PACKAGE_LEVELS.indexOf(leftAsRead(Math.min(left, 1), 'COUNT'));
 
+type JudgedStack = Pick<PantryItem, 'heldQuantity' | 'netWeight'> & {
+  readonly unit: Pick<StackUnit, 'type' | 'isContainer'>;
+  /** The dozen it is shown in; null where it reads in its own unit. */
+  readonly displayUnit: object | null;
+};
+
+/**
+ * Whether how full one of a stack is can be judged by eye: a container's, or a
+ * piece's where it is the last one, one is part used already, or it has a size
+ * as a package does (1 pc of whey). Twelve eggs are counted.
+ */
+export function isJudgedByEye({
+  unit,
+  heldQuantity: held,
+  netWeight,
+  displayUnit,
+}: JudgedStack): boolean {
+  if (unit.type !== 'COUNT') return false;
+  if (unit.isContainer) return true;
+  if (held <= 0) return false;
+  const isPartUsed = snapStock(held - Math.floor(held)) > 0;
+  return held <= 1 || isPartUsed || (netWeight !== null && !displayUnit);
+}
+
 interface PackagedStack {
-  /** Its unit is a container (a jar), not a piece, a portion or a measure. */
-  readonly isContainer: boolean;
   /** What a package holds is counted (10 cans), so it is counted, not judged. */
   readonly holdsPortions: boolean;
   /** The packages held, a part-used one as its part. */
@@ -47,11 +70,10 @@ interface PackagedStack {
 }
 
 /**
- * The package a stack's level is about: the open one, or one of the unopened
- * where none is. Null where no single package can be judged by eye.
+ * The package a level is about, of a stack judged by eye ({@link isJudgedByEye}):
+ * the open one, or one of the unopened where none is. Null where no one is.
  */
 export function openPackageOf({
-  isContainer,
   holdsPortions,
   held,
   fullPackages,
@@ -59,7 +81,7 @@ export function openPackageOf({
   size,
 }: PackagedStack): OpenPackage | null {
   const part = snapStock(held - fullPackages);
-  if (!isContainer || holdsPortions || held <= 0 || part < 0 || part >= 1) {
+  if (holdsPortions || held <= 0 || part < 0 || part >= 1) {
     return null;
   }
   // Two part-used ones add up to a part no package is at.

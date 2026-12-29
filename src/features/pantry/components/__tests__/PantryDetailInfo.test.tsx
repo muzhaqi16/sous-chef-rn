@@ -56,7 +56,7 @@ const showDetail = (
     <PantryDetailInfo
       item={{ ...LITRES, ...item }}
       brandName={null}
-      netWeightText={null}
+      packageSizeText={null}
       packageBreakdownText={null}
       shelfLifeDays={null}
       shelfLifeOpenedDays={null}
@@ -208,7 +208,7 @@ describe('PantryDetailInfo', () => {
     [
       'package size',
       {},
-      { netWeightText: '500g' },
+      { packageSizeText: '500g' },
       'Default package size',
       '500g',
     ],
@@ -264,7 +264,7 @@ describe('PantryDetailInfo', () => {
   });
 
   it('states a package size, never what is left by weight, portions or packages', () => {
-    showDetail({}, { netWeightText: '75 fl oz' });
+    showDetail({}, { packageSizeText: '75 fl oz' });
 
     expect(shown('75 fl oz')).toBe(true);
     expect(shown('Remaining weight')).toBe(false);

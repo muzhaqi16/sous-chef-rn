@@ -23,11 +23,14 @@ const holding = (heldQuantity: number, over: Partial<Stack> = {}): Stack => ({
   heldQuantity,
   fullPackages: Math.floor(heldQuantity),
   activeBatchCount: heldQuantity > 0 ? 1 : 0,
+  displayUnit: null,
   netWeight: null,
   netWeightUnit: null,
   remaining: null,
   portionUnitId: null,
   portionsPerTrackingUnit: null,
+  remainingPortions: null,
+  remainingNetWeight: null,
   expiresOn: null,
   expiryKind: null,
   unit: { type: 'COUNT', isContainer: true },
@@ -52,10 +55,42 @@ const BOTTLES_OF_2 = {
   netWeightUnit: { ...GRAMS, id: 'floz', type: 'VOLUME', step: 0.5 },
 } as const;
 const CARTON_OF_12 = { portionUnitId: 'pc', portionsPerTrackingUnit: 12 };
+/** One of 12 nobody opened, and half of one of 18. */
+const TWO_SIZES = { ...CARTON_OF_12, remainingPortions: 21 };
 const PIECES = { unit: { type: 'COUNT', isContainer: false } } as const;
 
-/** How a stack is counted, with none of its purchases on the device. */
-const countedBy = (stack: Stack): CountedBy => stockRecordOf(stack, []).counted;
+/** One of its purchases: an unopened one that says nothing of itself. */
+const bought = (over: Partial<PantryItemBatch>): PantryItemBatch => ({
+  id: 'batch',
+  pantryItemId: 'cans',
+  batchNumber: 1,
+  quantity: 1,
+  status: 'ACTIVE',
+  isOpened: false,
+  openedAt: null,
+  expiresOn: null,
+  expiryKind: 'LABEL',
+  wasPastDateWhenFrozen: false,
+  isExpiryManual: false,
+  netWeight: null,
+  netWeightUnit: null,
+  packageSize: null,
+  remaining: null,
+  remainingNetWeight: null,
+  portionsPerTrackingUnit: null,
+  store: null,
+  unitPrice: null,
+  totalCost: null,
+  purchasedOn: null,
+  createdAt: '2026-12-01T12:00:00.000Z',
+  depletedAt: null,
+  notes: null,
+  ...over,
+});
+
+/** How a stack is counted, with none of its purchases on the device unless said. */
+const countedBy = (stack: Stack, batches: PantryItemBatch[] = []): CountedBy =>
+  stockRecordOf(stack, batches).counted;
 
 /** Packages counted, the open one at the level `fraction` full; as recorded where none is said. */
 const jars = (counted: CountedBy, packages: number, fraction?: number) => {
@@ -179,7 +214,7 @@ it.each<
   expect(packagesBeyond(by, counted)).toBe(beyond);
 });
 
-it.each<[string, Stack, CountedBy]>([
+it.each<[string, Stack, CountedBy, PantryItemBatch[]?]>([
   [
     'loose rice, by its weight',
     holding(500, { unit: { type: 'WEIGHT', isContainer: false } }),
@@ -210,8 +245,41 @@ it.each<[string, Stack, CountedBy]>([
     holding(1, CARTON_OF_12),
     { by: 'portions', packages: 1, left: 12, each: 12 },
   ],
-])('asks for %s', (_stack, stack, expected) => {
-  expect(countedBy(stack)).toEqual(expected);
+  [
+    'an open carton of 18 beside one of 12, by the 18 it held',
+    holding(1.5, TWO_SIZES),
+    { by: 'portions', packages: 2, left: 9, each: 18 },
+    [
+      bought({ id: '12', portionsPerTrackingUnit: 12 }),
+      bought({
+        id: '18',
+        quantity: 0.5,
+        isOpened: true,
+        portionsPerTrackingUnit: 18,
+      }),
+    ],
+  ],
+  [
+    'cartons of two sizes, by the eggs in them where nothing says which is open',
+    holding(1.5, TWO_SIZES),
+    { by: 'amount', of: 'portions' },
+  ],
+  [
+    'a dozen eggs, by the piece',
+    holding(12, PIECES),
+    { by: 'pieces', pieces: 12 },
+  ],
+  [
+    'one avocado, by how much of it is left',
+    holding(1, PIECES),
+    {
+      by: 'level',
+      packages: 1,
+      open: { left: 1, level: FULL_LEVEL, others: 0, size: null },
+    },
+  ],
+])('asks for %s', (_stack, stack, expected, batches = []) => {
+  expect(countedBy(stack, batches)).toEqual(expected);
 });
 
 it('records nothing for a count left as it opened', () => {
@@ -249,32 +317,6 @@ it.each([
 );
 
 describe('the stock a find joins', () => {
-  const bought = (over: Partial<PantryItemBatch>): PantryItemBatch => ({
-    id: 'batch',
-    pantryItemId: 'cans',
-    batchNumber: 1,
-    quantity: 1,
-    status: 'ACTIVE',
-    isOpened: false,
-    openedAt: null,
-    expiresOn: null,
-    expiryKind: 'LABEL',
-    wasPastDateWhenFrozen: false,
-    isExpiryManual: false,
-    netWeight: null,
-    netWeightUnit: null,
-    packageSize: null,
-    remaining: null,
-    remainingNetWeight: null,
-    store: null,
-    unitPrice: null,
-    totalCost: null,
-    purchasedOn: null,
-    createdAt: '2026-12-01T12:00:00.000Z',
-    depletedAt: null,
-    notes: null,
-    ...over,
-  });
   const opened = bought({ id: 'open', isOpened: true, expiresOn: JAN_5 });
   const sealed = bought({ id: 'sealed', expiresOn: JAN_20 });
 

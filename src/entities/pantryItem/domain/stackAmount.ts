@@ -9,6 +9,7 @@ import {
   quantityIn,
   type MeasuringUnits,
 } from '#entities/unit/domain/conversion';
+import { holdsAlike } from './packages';
 import type { PantryItem } from './pantryItem';
 import { snapStock } from './stockDisplay';
 
@@ -167,33 +168,47 @@ export function insideOf(
 
 type PackagedStack = Pick<
   PantryItem,
-  'unitId' | 'unit' | 'portionsPerTrackingUnit' | 'portionUnitId'
+  | 'unitId'
+  | 'unit'
+  | 'portionsPerTrackingUnit'
+  | 'portionUnitId'
+  | 'heldQuantity'
+  | 'remainingPortions'
 >;
 
-/**
- * An amount in a stack's own unit as a person says it: whole packages, and a
- * part of one in its pieces where it holds any (7 eggs of a carton).
- */
-export function asPackagesOrPieces(
+/** Whole packages as they are, else as the `pieces` they come to, if any do. */
+function packagesElse(
   amount: number,
-  { unitId, unit, portionsPerTrackingUnit, portionUnitId }: PackagedStack,
+  pieces: number | null,
+  { unitId, unit, portionUnitId }: PackagedStack,
 ): Amount {
   const isWhole = isSameQuantity(amount, Math.round(amount));
-  const isPieces =
-    unit?.type === 'COUNT' &&
-    !isWhole &&
-    portionsPerTrackingUnit &&
-    portionUnitId;
-  return isPieces
-    ? {
-        quantity: snapStock(amount * portionsPerTrackingUnit),
-        unitId: portionUnitId,
-      }
+  return unit?.type === 'COUNT' && !isWhole && pieces && portionUnitId
+    ? { quantity: snapStock(pieces), unitId: portionUnitId }
     : { quantity: amount, unitId };
 }
 
-type MovedStack = PackagedStack &
-  Pick<PantryItem, 'heldQuantity' | 'amountLeft'>;
+/**
+ * An amount in a stack's own unit as a person says it: whole packages, and a
+ * part of one in its pieces (7 eggs of a carton) where each holds as many.
+ */
+export function asPackagesOrPieces(
+  amount: number,
+  stack: PackagedStack,
+): Amount {
+  const each = holdsAlike(stack) ? stack.portionsPerTrackingUnit : null;
+  return packagesElse(amount, each && amount * each, stack);
+}
+
+type MovedStack = PackagedStack & Pick<PantryItem, 'amountLeft'>;
+
+/** The pieces a stack holds, as it states them or as its packages come to. */
+const piecesIn = ({
+  remainingPortions,
+  heldQuantity,
+  portionsPerTrackingUnit: each,
+}: PackagedStack): number | null =>
+  remainingPortions ?? (each === null ? null : heldQuantity * each);
 
 /**
  * What a stack gained or lost, as a person says it: by its packages, and what
@@ -205,7 +220,10 @@ export function amountMoved(
   system: ReadingSystem,
 ): Amount | null {
   const held = Math.abs(after.heldQuantity - before.heldQuantity);
-  const own = held > 0 ? asPackagesOrPieces(held, before) : null;
+  const had = piecesIn(before);
+  const has = piecesIn(after);
+  const pieces = had === null || has === null ? null : Math.abs(has - had);
+  const own = held > 0 ? packagesElse(held, pieces, before) : null;
   if (before.unit?.type === 'COUNT') return own;
   const was = readingOf(before.amountLeft, system);
   const is = readingOf(after.amountLeft, system);

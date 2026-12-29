@@ -114,9 +114,9 @@ function recordedAmount(
       );
     }
     case 'portions': {
-      const { portionUnit, portionsPerTrackingUnit: each } = stack;
-      return portionUnit && each
-        ? { recorded: snapStock(stack.heldQuantity * each), unit: portionUnit }
+      const { portionUnit, remainingPortions } = stack;
+      return portionUnit && remainingPortions !== null
+        ? { recorded: remainingPortions, unit: portionUnit }
         : own;
     }
     case 'packages':
@@ -237,6 +237,27 @@ export function countEntered(
     beyond: beyond > 0 ? { quantity: beyond, unit: ownUnit } : null,
     takesSource: true,
   };
+}
+
+/** What a count comes to, in the unit the stack reads it in. */
+export function countedAmount(
+  { counted, unit, factor, insideUnit, ownUnit }: CountOpening,
+  { count }: Pick<CountEntered, 'count'>,
+): { readonly quantity: number; readonly unit: CountUnit } {
+  if (!count.packages) return { quantity: count.amount.quantity, unit };
+  const { full, part, open } = count.packages;
+  if (counted.by === 'pieces') {
+    return { quantity: snapStock((full + part) / factor), unit };
+  }
+  const each =
+    open.of === 'portions' && counted.by === 'portions'
+      ? counted.each
+      : open.of === 'contents' && counted.by === 'level'
+      ? counted.open.size?.value
+      : undefined;
+  return part > 0 && each !== undefined && insideUnit
+    ? { quantity: snapStock(full * each + open.value), unit: insideUnit }
+    : { quantity: snapStock(full + part), unit: ownUnit };
 }
 
 /** What is recorded of a count, in this order. */

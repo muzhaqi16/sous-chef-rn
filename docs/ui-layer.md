@@ -767,7 +767,8 @@ The rules are in `ui.md` § Forms; the mechanisms:
   `EditableCounter`, `BaseInput`), an inline autocomplete as
   `chaining.inputRef`; a `modal` autocomplete is a button and takes none. A
   section with no input gives it a `focus` that scrolls the page to itself
-  through `useScrollToView`, which `Screen` provides (`RecipeFormSection`): a
+  through `useScrollToView`, which `Screen` and `Sheet` provide
+  (`RecipeFormSection`; a sheet scrolls no further than it takes): a
   tap in the iOS title bar, Save included, scrolls the page to its top.
 - **A cap in the resolver's `context`** (what a stack holds, what a batch can
   give): `trigger` re-runs the field when the cap moves after a submit, so a

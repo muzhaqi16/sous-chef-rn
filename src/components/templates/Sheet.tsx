@@ -16,6 +16,7 @@ import {
   type UseStandardBottomSheetOptions,
 } from '#hooks/ui/useStandardBottomSheet';
 import { useFocusedFieldInView } from '#hooks/ui/useFocusedFieldInView';
+import { ScrollToViewProvider } from '#context/ScrollToViewContext';
 import {
   SheetHeaderOutlet,
   SheetHeaderStoreProvider,
@@ -188,7 +189,11 @@ export const Sheet: React.FC<SheetProps> = ({
     barStore.set(bar);
   });
 
-  const { ref: scrollRef, onLayout: keepFieldInView } = useFocusedFieldInView();
+  const {
+    ref: scrollRef,
+    onLayout: keepFieldInView,
+    scrollTo,
+  } = useFocusedFieldInView();
 
   // `keyboardShouldPersistTaps` is stated, not inherited: neither gorhom nor
   // the keyboard-aware view supplies one, and RN's default spends the first
@@ -223,7 +228,7 @@ export const Sheet: React.FC<SheetProps> = ({
         contentContainerStyle={containerStyle}
         testID={kitTestIDs.sheetScroll}
       >
-        {children}
+        <ScrollToViewProvider value={scrollTo}>{children}</ScrollToViewProvider>
       </BottomSheetScrollView>
     );
 

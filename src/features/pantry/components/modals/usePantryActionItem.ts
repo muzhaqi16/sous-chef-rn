@@ -7,6 +7,8 @@ import {
   narrowedTo,
   type PackagesHeld,
   packagesIn,
+  purchasesOf,
+  type StockPackage,
 } from '#entities/pantryItem/domain/packages';
 import {
   usePantryItem,
@@ -25,6 +27,8 @@ export function usePantryActionItem(
   stock: StackWithUnit | null;
   /** The packages in that stock. */
   packages: PackagesHeld | null;
+  /** Each purchase in it; null where they do not say what it holds. */
+  purchases: StockPackage[] | null;
   state: DataState;
   retry: () => void;
 } {
@@ -46,6 +50,7 @@ export function usePantryActionItem(
     stock,
     // One batch alone is counted by its own quantity.
     packages: stock && packagesIn(stock, batch ? [] : batches),
+    purchases: stock && !batch ? purchasesOf(stock, batches) : null,
     state,
     retry: () => {
       feedEngine.catchUp();

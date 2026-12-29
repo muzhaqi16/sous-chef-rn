@@ -137,6 +137,7 @@ const TOTAL_PAID = () => t('labels.totalPaid');
 const EACH_HOLDS = () => tCatalog('packageSize.eachHolds');
 const MONEY_HINT = () => localizeNumericHint('0.00');
 const SIZE_HINT = () => localizeNumericHint(t('labels.eG145'));
+const COUNT_HINT = () => t('labels.eG6');
 const INVALID_PAID = () => t('errors.invalidAmountPaid');
 const TITLE = () => t('jobs.boughtMore');
 
@@ -440,7 +441,8 @@ describe('an entry that cannot be restocked', () => {
 describe('a package of a different size', () => {
   const askSize = () =>
     fireEvent.press(screen.getByTestId(pantryTestIDs.restockDifferentSize));
-  const typeSize = (text: string) => typeInto(EACH_HOLDS(), SIZE_HINT(), text);
+  const typeSize = (text: string, hint = SIZE_HINT()) =>
+    typeInto(EACH_HOLDS(), hint, text);
   /** Types a unit for the size and picks it from the search. */
   const pickSizeUnit = async (
     server: EdgeServer,
@@ -528,7 +530,7 @@ describe('a package of a different size', () => {
       remainingPortions: 60,
     });
     askSize();
-    typeSize('12');
+    typeSize('12', COUNT_HINT());
     await pickSizeUnit(server, 'can', 'can');
 
     await confirm();

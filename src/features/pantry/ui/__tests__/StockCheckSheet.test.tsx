@@ -117,6 +117,8 @@ const openCheck = async (
   renderOnDevice(<StockCheckSheet visible onDismiss={jest.fn()} {...props} />, {
     seed: kitchen(...stacks),
     link: server.link,
+    // What an answer opens slides to the height it measures.
+    layout: { x: 0, y: 0, width: 350, height: 120 },
   });
   await server.answered(StockToConfirmDocument);
 };
@@ -359,6 +361,14 @@ const twoCartons = (size: number) => ({
     }),
   ),
 });
+/** The last one, counted in pieces. */
+const avocado = aPantryItem({
+  id: 'avocado',
+  name: 'Avocado',
+  version: 5,
+  quantity: 1,
+  batches: [aPantryItemBatch({ id: 'b1' })],
+});
 const HALF_LEVEL = PACKAGE_LEVELS.indexOf(1 / 2);
 
 it.each<[string, PantryItemSeed, number, string, object, string]>([
@@ -419,6 +429,20 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
     'level',
   ],
   [
+    'half of the last piece as half of one',
+    avocado,
+    HALF_LEVEL,
+    'About 1/2 left',
+    {
+      answer: 'SOME_LEFT',
+      packages: {
+        fullPackages: 0,
+        openPackage: { value: 0.5, unit: { id: 'unit-pc' } },
+      },
+    },
+    'level',
+  ],
+  [
     'an empty jar as used up',
     honey,
     EMPTY_LEVEL,
@@ -463,6 +487,28 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
   ]);
 });
 
+it('opens the row being answered, and folds the others into what they say', async () => {
+  await openCheck(naming(doubted(eggs), doubted(milk)), [eggs, milk]);
+  const headOf = (name: string, expanded: boolean) =>
+    screen.getByRole('button', { name: new RegExp(`^${name}`), expanded });
+
+  countAs('eggs', '5');
+  expect(headOf('Eggs', true)).toBeVisible();
+  pick('milk', 'USED_UP');
+  pick('milk', 'THREW_OUT');
+
+  expect(headOf('Milk', true)).toBeVisible();
+  expect(headOf('Eggs', false)).toBeVisible();
+  expect(rowOf('eggs').getByText('2 pc → 5 pc')).toBeVisible();
+
+  // Its own answer opens it again, the count kept.
+  pick('eggs', 'STILL_HAVE');
+  expect(rowOf('eggs').getByTestId(pantryTestIDs.countAmount)).toHaveProp(
+    'value',
+    '5',
+  );
+});
+
 // Found stock joins the rest unless it was bought, which is a restock of its
 // own beside the answer, the recorded stock confirmed.
 it('records more than the pantry says as found, or as just bought, and says what it found', async () => {
@@ -475,9 +521,9 @@ it('records more than the pantry says as found, or as just bought, and says what
 
   countAs('eggs', '5');
   countAs('milk', '3');
+  fireEvent.press(rowOf('milk').getByTestId(pantryTestIDs.countJustBought));
   pick('honey', 'STILL_HAVE');
   pick('yogurt', 'USED_UP');
-  fireEvent.press(rowOf('milk').getByTestId(pantryTestIDs.countJustBought));
   save();
   await server.answered(RecordPantryStockCheckDocument);
   await server.receives(RestockPantryItemDocument);

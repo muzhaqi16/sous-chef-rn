@@ -186,7 +186,7 @@
     "title": "Corregir la cantidad",
     "howMany": "Cantidad de {{unit}}",
     "howMuch": "Cuánto hay, en {{unit}}",
-    "openOne": "El envase abierto",
+    "openOne": "El que está empezado",
     "openOneHolds": "Queda en el envase abierto, en {{unit}}",
     "more": "{{amount}} más de lo que teníamos",
     "alreadyHere": "Ya estaba aquí",
@@ -220,6 +220,7 @@
   },
   "restockItem": {
     "currentLabel": "Actual:",
+    "eachHolds": "Cada uno contiene {{size}}.",
     "differentSize": "¿Otro tamaño?",
     "willHave": "Tendrás {{amount}}",
     "estimatedDate": "{{date}} (estimación)",
@@ -408,6 +409,7 @@
     "enterPackageSize": "Indicar tamaño del paquete"
   },
   "packageSize": {
+    "heldTitle": "Tamaño del paquete",
     "defaultTitle": "Tamaño de paquete predeterminado",
     "defaultHint": "Las nuevas existencias toman este tamaño si no se indica otro. Para corregir un paquete que ya tienes, usa Corregir el tamaño en la página del artículo."
   },

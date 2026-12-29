@@ -217,7 +217,10 @@ function movedContents(
   };
 }
 
-/** A stack's figures moved by `delta` tracking units. */
+/**
+ * A stack's figures moved by `delta` tracking units, in packages of its default
+ * size, or of `contents`: stock that arrives, or whose package is not known.
+ */
 export function bumpStockFields(
   row: StackRow,
   delta: number,

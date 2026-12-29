@@ -1,10 +1,15 @@
 import {
   activeInUseOrder,
+  areOneSize,
   byUseOrder,
   drawFrom,
+  insideAfter,
+  insideAtShare,
   narrowedTo,
+  openPackagePieces,
   packageHeld,
   packagesIn,
+  purchasesOf,
   recountEach,
   recountTo,
   stackOf,
@@ -92,12 +97,98 @@ describe('a stack narrowed to one of its purchases', () => {
       { quantity: 0.5, netWeight: null, remainingNetWeight: null },
       { heldQuantity: 0.5, fullPackages: 0, remainingPortions: 5 },
     ],
+    [
+      'a half-used case of 24 by the cans it held',
+      CASES,
+      {
+        quantity: 0.5,
+        netWeight: null,
+        remainingNetWeight: null,
+        portionsPerTrackingUnit: 24,
+      },
+      { heldQuantity: 0.5, remainingPortions: 12 },
+    ],
   ])('reads %s', (_purchase, stack, batch, holds) => {
-    expect(narrowedTo(stack, batch)).toMatchObject({
+    expect(
+      narrowedTo(stack, { portionsPerTrackingUnit: null, ...batch }),
+    ).toMatchObject({
       quantity: batch.quantity,
       remainingNetWeight: batch.remainingNetWeight,
       ...holds,
     });
+  });
+});
+
+describe('a stack bought in packages of two sizes', () => {
+  /** A carton of 12 eggs, used first, and one of 18. */
+  const CARTONS = {
+    quantity: 2,
+    heldQuantity: 2,
+    fullPackages: 2,
+    netWeight: null,
+    remainingNetWeight: null,
+    portionsPerTrackingUnit: 12,
+    remainingPortions: 30,
+    activeBatchCount: 2,
+  };
+  const carton = (
+    eggs: number,
+    fields: Partial<StockPackage> & { quantity?: number } = {},
+  ) => ({
+    ...pack(`of-${eggs}`, {
+      expiresOn: eggs === 12 ? JAN_5 : JAN_20,
+      ...fields,
+    }),
+    status: 'ACTIVE' as const,
+    quantity: fields.quantity ?? 1,
+    netWeight: null,
+    remainingNetWeight: null,
+    portionsPerTrackingUnit: eggs,
+  });
+  const bought = [carton(12), carton(18)];
+  const purchases = purchasesOf(CARTONS, bought);
+
+  it('is read as its purchases, only where they come to what it holds', () => {
+    expect(purchases).toMatchObject([
+      { id: 'of-12', held: 1, portions: 12 },
+      { id: 'of-18', held: 1, portions: 18 },
+    ]);
+    expect(purchasesOf(CARTONS, [carton(12)])).toBeNull();
+    expect(
+      purchasesOf({ ...CARTONS, remainingPortions: 24 }, bought),
+    ).toBeNull();
+    expect(areOneSize(CARTONS, purchases)).toBe(false);
+  });
+
+  it.each([
+    ['a carton, of the one used first', 1, purchases, null, 1, 18],
+    ['a carton and a third of the next', 4 / 3, purchases, null, 2 / 3, 12],
+    ['a carton, its share where nothing says of which', 1, null, null, 1, 15],
+    ['a carton of 6 more', -1, purchases, { pieces: 6, weight: null }, 3, 36],
+  ])(
+    'holds what is left after %s',
+    (_change, drawn, from, each, held, pieces) => {
+      const after = insideAfter(CARTONS, drawn, from, each);
+
+      expect(after.held).toBeCloseTo(held);
+      expect(after.pieces).toBeCloseTo(pieces);
+    },
+  );
+
+  it('draws a share of its eggs from each carton in turn', () => {
+    expect(insideAtShare(CARTONS, 27 / 30, purchases)).toMatchObject({
+      held: 1.75,
+      pieces: 27,
+    });
+  });
+
+  it('counts the open carton by its own eggs, else the one opened next', () => {
+    const opened = carton(18, { quantity: 0.5, isOpened: true });
+    const halfUsed = { ...CARTONS, heldQuantity: 1.5, remainingPortions: 21 };
+
+    expect(openPackagePieces(halfUsed, [carton(12), opened])).toBe(18);
+    expect(openPackagePieces(CARTONS, bought)).toBe(12);
+    expect(openPackagePieces(CARTONS, [])).toBeNull();
   });
 });
 
@@ -278,11 +369,20 @@ describe('recounting packages', () => {
       left: [{ id: 'part', held: 1 }],
       found: 1,
     });
-    const halves = [pack('a', { held: 0.5 }), pack('b', { held: 0.5 })];
+    const halves = [
+      pack('a', { held: 0.5, size: 500 }),
+      pack('b', { held: 0.5, size: 500 }),
+    ];
     expect(recountTo(halves, 2, { refills: true })).toEqual({
       left: [],
       found: 1,
     });
+    // By weight, 500 g more fills them, unless a package of 500 g is what came.
+    const per = ({ size }: StockPackage) => size ?? 0;
+    expect(recountTo(halves, 1000, { refills: true, per }).found).toBe(0);
+    expect(recountTo(halves, 1000, { refills: true, per, whole: 500 })).toEqual(
+      { left: [], found: 500 },
+    );
   });
 
   const JARS = [

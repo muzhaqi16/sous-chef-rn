@@ -80,11 +80,11 @@ export const onlyAsked = (
   return asksPrice ? values : { ...values, price: '' };
 };
 
-/** Whether there is any of it, so an open one among them. */
-export const countsAny = (
+/** How many the values say there are, an open one among them. */
+export const howManyIn = (
   { recorded }: CountOpening,
   { amount }: StockCountValues,
-): boolean => (amountOf(amount) ?? recorded) > 0;
+): number => amountOf(amount) ?? recorded;
 
 /** What saving the values records, and what was paid for stock just bought. */
 export function recordedBy(

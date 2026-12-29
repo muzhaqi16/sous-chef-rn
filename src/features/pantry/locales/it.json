@@ -186,7 +186,7 @@
     "title": "Correggi la quantità",
     "howMany": "Numero di {{unit}}",
     "howMuch": "Quanto ce n'è, in {{unit}}",
-    "openOne": "La confezione aperta",
+    "openOne": "Quello già iniziato",
     "openOneHolds": "Ne resta nella confezione aperta, in {{unit}}",
     "more": "{{amount}} in più di quanto avevamo",
     "alreadyHere": "C'era già",
@@ -220,6 +220,7 @@
   },
   "restockItem": {
     "currentLabel": "Attuale:",
+    "eachHolds": "Ognuno contiene {{size}}.",
     "differentSize": "Un formato diverso?",
     "willHave": "Avrai {{amount}}",
     "estimatedDate": "{{date}} (stima)",
@@ -408,6 +409,7 @@
     "enterPackageSize": "Inserisci dimensione confezione"
   },
   "packageSize": {
+    "heldTitle": "Dimensione della confezione",
     "defaultTitle": "Dimensione predefinita della confezione",
     "defaultHint": "Le nuove scorte prendono questa dimensione se non ne viene indicata un'altra. Per correggere una confezione che hai già, usa Correggi la dimensione nella pagina dell'articolo."
   },

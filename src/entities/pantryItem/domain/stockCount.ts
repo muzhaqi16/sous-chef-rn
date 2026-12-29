@@ -4,6 +4,7 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 import {
   contentsAtLevel,
   FULL_LEVEL,
+  isJudgedByEye,
   leftAtLevel,
   openPackageOf,
   type OpenPackage,
@@ -12,6 +13,7 @@ import {
   activeInUseOrder,
   type CountedPackages,
   currentStockOf,
+  openPackagePieces,
   packagesIn,
   startedIn,
 } from './packages';
@@ -63,11 +65,14 @@ type CountedStack = Pick<
   | 'heldQuantity'
   | 'fullPackages'
   | 'activeBatchCount'
+  | 'displayUnit'
   | 'netWeight'
   | 'netWeightUnit'
   | 'remaining'
   | 'portionUnitId'
   | 'portionsPerTrackingUnit'
+  | 'remainingPortions'
+  | 'remainingNetWeight'
   | 'expiresOn'
   | 'expiryKind'
 > & { readonly unit: Pick<StackUnit, 'type' | 'isContainer'> };
@@ -98,18 +103,22 @@ function countedBy(
   if (isMeasured(unit.type)) return { by: 'amount', of: 'measure' };
   const { started, size } = packagesIn(stack, batches);
   const part = snapStock(held - fullPackages);
-  const each = stack.portionsPerTrackingUnit;
-  const holdsPortions = stack.portionUnitId !== null && !!each;
-  // The API fills every package but one, so more part-used ones are one amount.
-  if (part < 0 || part >= 1 || started - fullPackages !== (part > 0 ? 1 : 0)) {
+  const holdsPortions =
+    stack.portionUnitId !== null && !!stack.portionsPerTrackingUnit;
+  const each = holdsPortions ? openPackagePieces(stack, batches) : null;
+  const opened = started - fullPackages;
+  // The API fills every package but one, so more part-used ones are one amount,
+  // as is an open one that nothing says the size of.
+  if (part < 0 || part >= 1 || opened !== (part > 0 ? 1 : 0)) {
     if (holdsPortions) return { by: 'amount', of: 'portions' };
     return { by: 'amount', of: stack.remaining ? 'contents' : 'packages' };
   }
   if (holdsPortions) {
+    if (!each) return { by: 'amount', of: 'portions' };
     const left = part > 0 ? snapStock(part * each) : each;
     return { by: 'portions', packages: started, left, each };
   }
-  if (!unit.isContainer) return { by: 'pieces', pieces: held };
+  if (!isJudgedByEye(stack)) return { by: 'pieces', pieces: held };
   const sized =
     size !== null && size > 0 && stack.netWeightUnit
       ? { value: size, step: stack.netWeightUnit.step }
@@ -118,7 +127,6 @@ function countedBy(
     by: 'level',
     packages: started,
     open: openPackageOf({
-      isContainer: true,
       holdsPortions: false,
       held,
       fullPackages,

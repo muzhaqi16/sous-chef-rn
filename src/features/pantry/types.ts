@@ -8,6 +8,7 @@ import type {
   WasteReason,
 } from '#entities/pantryItem/domain/usage';
 import type { OpenPackage } from '#entities/pantryItem/domain/openPackage';
+import type { PackageInside } from '#entities/pantryItem/domain/packages';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import type { Amount, MeasureShape, UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
@@ -56,11 +57,21 @@ export interface PantryActionSharedState {
    * dual-tracked stack, whose count moves by whole packages.
    */
   exactFactor: number | null;
+  /** As `exactFactor`, on a dual-tracked stack too. */
+  ownFactor: number | null;
+  /**
+   * Whether an amount of the selected unit converts the same whichever package
+   * it comes from: false where they hold different amounts of it.
+   */
+  isSizeKnown: boolean;
   /**
    * What is left once `drawn` tracking units go, as the row will read it ("2
-   * doz", "9 cans", "1 lb"); a restock draws a negative amount.
+   * doz", "9 cans", "1 lb"); a restock draws a negative amount, in packages of
+   * `each` where they are not the stack's own size.
    */
-  leftAfter: (drawn: number) => ShownQuantity;
+  leftAfter: (drawn: number, each?: PackageInside | null) => ShownQuantity;
+  /** What is left as the row will read it once only `share` of the stock is. */
+  leftAtShare: (share: number) => ShownQuantity;
   /** An amount in another unit, where the device can tell; else the server is asked. */
   convertHere: ConvertHere;
   /** The packages an amount in the net-weight unit makes; null with no size. */
@@ -210,4 +221,6 @@ export interface UsedBatch {
   /** What one of its packages holds, in the stack's net-weight unit. */
   netWeight: number | null;
   remainingNetWeight: number | null;
+  /** How many pieces one of its packages holds; null where its stack says. */
+  portionsPerTrackingUnit: number | null;
 }

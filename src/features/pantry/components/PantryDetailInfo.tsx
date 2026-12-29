@@ -53,7 +53,9 @@ interface PantryDetailInfoProps {
     | 'createdAt'
   >;
   brandName: string | null;
-  netWeightText: string | null;
+  packageSizeText: string | null;
+  /** The size of the one package held, where new ones come in another. */
+  heldPackageSizeText?: string | null;
   packageBreakdownText: string | null;
   shelfLifeDays: number | null | undefined;
   shelfLifeOpenedDays: number | null | undefined;
@@ -67,7 +69,8 @@ interface PantryDetailInfoProps {
 export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   item,
   brandName,
-  netWeightText,
+  packageSizeText,
+  heldPackageSizeText,
   packageBreakdownText,
   shelfLifeDays,
   shelfLifeOpenedDays,
@@ -131,11 +134,22 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
           containerStyle={styles.rowContainer}
         />
       )}
-      {/* Net Weight Row */}
-      {!!netWeightText && (
+      {!!heldPackageSizeText && (
+        <InfoRow
+          label={t('packageSize.heldTitle')}
+          value={heldPackageSizeText}
+          icon="scale-outline"
+          showColon={false}
+          labelTone="secondary"
+          valueTone="primary"
+          containerStyle={styles.rowContainer}
+        />
+      )}
+      {/* Package Size Row: its pieces, its weight or both */}
+      {!!packageSizeText && (
         <InfoRow
           label={t('packageSize.defaultTitle')}
-          value={netWeightText}
+          value={packageSizeText}
           icon="scale-outline"
           showColon={false}
           labelTone="secondary"

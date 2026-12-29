@@ -1,6 +1,7 @@
 import { compareExpiry, type ExpiryKind } from '#domain/expiry';
 import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
+import { isSameQuantity } from '#domain/quantityText';
 import type { PantryItem, PantryItemBatch } from './pantryItem';
 import { packagesStarted, snapStock } from './stockDisplay';
 
@@ -107,9 +108,14 @@ export function narrowedTo<Stack extends StackHolding>(
     quantity,
     netWeight,
     remainingNetWeight,
-  }: Pick<PantryItemBatch, 'quantity' | 'netWeight' | 'remainingNetWeight'>,
+    portionsPerTrackingUnit,
+  }: Pick<
+    PantryItemBatch,
+    'quantity' | 'netWeight' | 'remainingNetWeight' | 'portionsPerTrackingUnit'
+  >,
 ): Stack {
   const size = netWeight ?? stack.netWeight;
+  const portions = portionsPerTrackingUnit ?? stack.portionsPerTrackingUnit;
   const held = snapStock(
     packageHeld({ size, remaining: remainingNetWeight, otherwise: quantity }),
   );
@@ -121,11 +127,217 @@ export function narrowedTo<Stack extends StackHolding>(
     netWeight: size,
     remainingNetWeight,
     activeBatchCount: 1,
+    portionsPerTrackingUnit: portions,
     remainingPortions:
-      stack.remainingPortions !== null && stack.portionsPerTrackingUnit !== null
-        ? snapStock(held * stack.portionsPerTrackingUnit)
+      stack.remainingPortions !== null && portions !== null
+        ? snapStock(held * portions)
         : null,
   };
+}
+
+type HeldPurchase = Drawn &
+  Pick<
+    PantryItemBatch,
+    | 'status'
+    | 'expiryKind'
+    | 'quantity'
+    | 'netWeight'
+    | 'remainingNetWeight'
+    | 'portionsPerTrackingUnit'
+  >;
+
+const agree = (one: number | null, other: number | null): boolean =>
+  one === null || other === null || isSameQuantity(one, other);
+
+/**
+ * A stack as its purchases, each in packages of its own size. Null where they
+ * do not add up to what it holds, as after a change the server has yet to place.
+ */
+export function purchasesOf(
+  stack: StackHolding,
+  batches: readonly HeldPurchase[],
+): StockPackage[] | null {
+  const packages = batches.filter(isActive).flatMap(batch => {
+    const part = narrowedTo(stack, batch);
+    return part.heldQuantity > 0
+      ? {
+          id: batch.id,
+          isOpened: batch.isOpened,
+          expiresOn: batch.expiresOn,
+          expiryKind: batch.expiryKind,
+          createdAt: batch.createdAt,
+          held: part.heldQuantity,
+          size: part.netWeight,
+          portions: part.portionsPerTrackingUnit,
+          unitCost: null,
+        }
+      : [];
+  });
+  const { held, remaining, remainingPortions } = stackOf(packages);
+  return agree(held, stack.heldQuantity) &&
+    agree(remaining, stack.remainingNetWeight) &&
+    agree(remainingPortions, stack.remainingPortions)
+    ? packages
+    : null;
+}
+
+type Divided = Pick<
+  StackHolding,
+  'heldQuantity' | 'portionsPerTrackingUnit' | 'remainingPortions'
+>;
+
+/** Whether every package of a stack holds as many pieces as its default says. */
+export const holdsAlike = ({
+  heldQuantity,
+  portionsPerTrackingUnit: each,
+  remainingPortions,
+}: Divided): boolean =>
+  each === null || agree(heldQuantity * each, remainingPortions);
+
+/**
+ * How many pieces the open package holds when full, else the one a use opens
+ * next. Null where the packages differ and nothing says which that is.
+ */
+export function openPackagePieces(
+  stack: StackHolding,
+  batches: readonly HeldPurchase[],
+): number | null {
+  const own = stack.portionsPerTrackingUnit;
+  const purchases = purchasesOf(stack, batches);
+  if (!purchases) return holdsAlike(stack) ? own : null;
+  const inOrder = [...purchases].sort(byDrawOrder);
+  const open =
+    inOrder.find(({ held }) => !Number.isInteger(held)) ?? inOrder[0];
+  return open?.portions ?? own;
+}
+
+/** What a stack holds: how many packages, and what is inside them all. */
+export interface StockInside {
+  readonly held: number;
+  readonly pieces: number | null;
+  readonly weight: number | null;
+}
+
+/** What one package that arrives holds, where not what the stack's own do. */
+export interface PackageInside {
+  readonly pieces: number | null;
+  readonly weight: number | null;
+}
+
+/** `share` of all a stack holds, as if its packages were alike. */
+const evenShare = (
+  { heldQuantity, remainingPortions, remainingNetWeight }: StackHolding,
+  share: number,
+): StockInside => ({
+  held: snapStock(heldQuantity * share),
+  pieces:
+    remainingPortions === null ? null : snapStock(remainingPortions * share),
+  weight:
+    remainingNetWeight === null ? null : snapStock(remainingNetWeight * share),
+});
+
+/** What the purchases hold between them, once `left` says what a draw left. */
+function insideOnceDrawn(
+  purchases: readonly StockPackage[],
+  left: readonly PackageLeft[],
+  otherwise: StockInside,
+): StockInside {
+  const changed = new Map(left.map(pack => [pack.id, pack.held]));
+  const { held, remainingPortions, remaining } = stackOf(
+    purchases.map(pack => ({
+      ...pack,
+      held: changed.get(pack.id) ?? pack.held,
+    })),
+  );
+  return {
+    held,
+    pieces: remainingPortions ?? otherwise.pieces,
+    weight: remaining ?? otherwise.weight,
+  };
+}
+
+/** How much one of a purchase's packages holds, in what all of them state. */
+function insideEach(
+  purchases: readonly StockPackage[],
+): (pack: StockPackage) => number {
+  if (purchases.every(({ size }) => size !== null)) {
+    return ({ size }) => size ?? 0;
+  }
+  return purchases.every(({ portions }) => portions !== null)
+    ? ({ portions }) => portions ?? 0
+    : () => 1;
+}
+
+/**
+ * What a stack holds once only `share` of what is inside it is left, the rest
+ * drawn from each purchase in turn at its own size.
+ */
+export function insideAtShare(
+  stack: StackHolding,
+  share: number,
+  purchases: readonly StockPackage[] | null,
+): StockInside {
+  const evenly = evenShare(stack, share);
+  if (!purchases || share < 0) return evenly;
+  const each = insideEach(purchases);
+  const inside = purchases.reduce(
+    (sum, pack) => sum + pack.held * each(pack),
+    0,
+  );
+  return insideOnceDrawn(
+    purchases,
+    drawFrom(purchases, inside * (1 - share), each),
+    evenly,
+  );
+}
+
+/** Whether every purchase's packages hold what the stack's default says. */
+export function areOneSize(
+  stack: StackHolding,
+  purchases: readonly StockPackage[] | null,
+): boolean {
+  const { heldQuantity, netWeight, remainingNetWeight } = stack;
+  return purchases
+    ? purchases.every(
+        ({ size, portions }) =>
+          size === netWeight && portions === stack.portionsPerTrackingUnit,
+      )
+    : holdsAlike(stack) &&
+        (netWeight === null ||
+          agree(heldQuantity * netWeight, remainingNetWeight));
+}
+
+/**
+ * What a stack holds once `drawn` of its unit go, each purchase drawn in turn
+ * at its own size; a negative draw arrives in packages of `each`.
+ */
+export function insideAfter(
+  stack: StackHolding,
+  drawn: number,
+  purchases: readonly StockPackage[] | null,
+  each?: PackageInside | null,
+): StockInside {
+  const { heldQuantity, remainingPortions, remainingNetWeight } = stack;
+  const held = heldQuantity - drawn;
+  if (drawn <= 0) {
+    const withMore = (inside: number | null, one: number | null) =>
+      inside === null || !one ? null : inside - drawn * one;
+    return {
+      held,
+      pieces: withMore(
+        remainingPortions,
+        each?.pieces ?? stack.portionsPerTrackingUnit,
+      ),
+      weight: withMore(remainingNetWeight, each?.weight ?? stack.netWeight),
+    };
+  }
+  const evenly = {
+    ...evenShare(stack, heldQuantity > 0 ? held / heldQuantity : 0),
+    held,
+  };
+  return purchases && held >= 0
+    ? insideOnceDrawn(purchases, drawFrom(purchases, drawn), evenly)
+    : evenly;
 }
 
 /** What one package holds, and the unit that is in. */
@@ -167,7 +379,7 @@ export function packagesIn(
   batches: readonly (Pick<PantryItemBatch, 'quantity' | 'status'> & Weighed)[],
 ): PackagesHeld {
   const active = batches.filter(isActive);
-  const areOneSize =
+  const isEachDefault =
     stack.activeBatchCount <= 1 ||
     (active.length === stack.activeBatchCount &&
       active.every(
@@ -177,7 +389,7 @@ export function packagesIn(
       ));
   return {
     started: startedAmong(stack.quantity, active),
-    size: areOneSize ? stack.netWeight : null,
+    size: isEachDefault ? stack.netWeight : null,
   };
 }
 
@@ -225,13 +437,22 @@ export interface Recount {
 /**
  * The packages once the stack is counted to hold `counted`, as the API corrects
  * them: less is drawn as a use draws it. Of more, the whole packages are ones
- * nobody held, and the part fills the part-used ones up to whole where the
- * stack counts packages (`refills`). What `per` weighs fills them all.
+ * nobody held (`whole`: what one of them holds of what is counted), and the part
+ * fills the part-used ones up to whole where the stack counts packages
+ * (`refills`). What `per` weighs fills them all.
  */
 export function recountTo<T extends Drawn & PackageLeft>(
   packages: readonly T[],
   counted: number,
-  { refills, per }: { refills: boolean; per?: (pack: T) => number },
+  {
+    refills,
+    per,
+    whole = per ? null : 1,
+  }: {
+    refills: boolean;
+    per?: (pack: T) => number;
+    whole?: number | null;
+  },
 ): Recount {
   const each = per ?? (() => 1);
   const held = snapStock(
@@ -241,8 +462,8 @@ export function recountTo<T extends Drawn & PackageLeft>(
     return { left: drawFrom(packages, held - counted, each), found: 0 };
   }
   const more = snapStock(counted - held);
-  const whole = per ? 0 : Math.floor(more);
-  let part = snapStock(more - whole);
+  const arrived = whole ? Math.floor(snapStock(more / whole)) * whole : 0;
+  let part = snapStock(more - arrived);
   const left: PackageLeft[] = [];
   for (const pack of refills ? [...packages].sort(byDrawOrder) : []) {
     const full = packagesStarted(pack.held);
@@ -256,7 +477,7 @@ export function recountTo<T extends Drawn & PackageLeft>(
       held: put === room ? full : pack.held + put / each(pack),
     });
   }
-  return { left, found: snapStock(whole + part) };
+  return { left, found: snapStock(arrived + part) };
 }
 
 /** A stack counted package by package. */

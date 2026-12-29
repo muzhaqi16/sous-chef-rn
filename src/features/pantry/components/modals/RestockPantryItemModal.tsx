@@ -30,13 +30,17 @@ import {
   formatQuantityWithUnit,
   unitLabel,
 } from '#utils/formatQuantity';
+import { packageSizeText } from '#features/pantry/utils/packageSizeText';
 import { useConversionPreview } from '#features/pantry/hooks/useConversionPreview';
 import { actionConversionOptions } from '#features/pantry/hooks/useQuantityFeedback';
 import { inCountedUnit } from '#entities/pantryItem/domain/stockDisplay';
+import type { PackageInside } from '#entities/pantryItem/domain/packages';
+import { quantityIn } from '#entities/unit/domain/conversion';
 import { piecesHeld } from '#entities/unit/domain/piecesHeld';
 import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
 import {
   restockContentsOf,
+  type PackageContents,
   type PackageContentsValues,
 } from '#domain/stockAmount';
 import { statedContents } from '#utils/packageContents';
@@ -52,6 +56,7 @@ import {
   reportValidationErrors,
 } from '#utils/validation/common';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
+import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useToday } from '#hooks/app/useToday';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import { formatMonthDayYear } from '#utils/formatters/date';
@@ -111,6 +116,17 @@ function newPackage(
   };
 }
 
+/** What a new package holds, in the units the stack states its own in. */
+function insideOne(
+  { amount: quantity, unitId }: PackageContents,
+  { portionUnitId, netWeightUnitId }: PantryActionSharedState,
+  units: UnitIndex,
+): PackageInside {
+  const inUnit = (id: string | null | undefined) =>
+    id ? quantityIn({ quantity, unitId }, id, units) : null;
+  return { pieces: inUnit(portionUnitId), weight: inUnit(netWeightUnitId) };
+}
+
 export const RestockPantryItemModal: React.FC<RestockPantryItemModalProps> = ({
   visible,
   pantryItemId,
@@ -158,6 +174,16 @@ const RestockForm: React.FC<RestockFormProps> = ({
   const { t } = useTranslation('pantry');
   const asksCost = useBudgetAndPricesEnabled();
   const [askingSize, setAskingSize] = useState(false);
+  // A size differs by its figure: the unit is the one the stack is sized in.
+  const askSize = () => {
+    const unit = stack?.portionUnit ?? stack?.netWeightUnit;
+    if (unit) {
+      setValue('sizeUnitDisplay', unitLabel(unit));
+      setValue('sizeUnitId', unit.id);
+      setValue('sizeUnitType', unit.type);
+    }
+    setAskingSize(true);
+  };
   const countsPackages = countedInOwnUnit(shared);
   const units = useUnitIndex();
   const {
@@ -240,7 +266,7 @@ const RestockForm: React.FC<RestockFormProps> = ({
           reason={reason}
           last={asksCost ? last : undefined}
           askingSize={askingSize}
-          onAskSize={() => setAskingSize(true)}
+          onAskSize={askSize}
         />
       ) : null}
     </>
@@ -269,6 +295,7 @@ const RestockFields: React.FC<{
 }) => {
   const { t } = useTranslation('pantry');
   const currency = usePreferredCurrency();
+  const eachHolds = packageSizeText(stack, useReadingSystem());
   const [noting, setNoting] = useState(false);
   const {
     field: { ref: amountRef, ...amount },
@@ -282,10 +309,11 @@ const RestockFields: React.FC<{
     control,
     name: ['sizeInput', 'sizeUnitDisplay', 'sizeUnitId', 'sizeUnitType'],
   });
+  const units = useUnitIndex();
   const { contents, pack } = newPackage(
     shared,
     { sizeInput, sizeUnitDisplay, sizeUnitId, sizeUnitType },
-    useUnitIndex(),
+    units,
   );
   const addAmount =
     typedAmount === null ? null : typedAmount * (pack?.quantity ?? 1);
@@ -297,6 +325,7 @@ const RestockFields: React.FC<{
 
   // The new total reads as the row will, whatever unit it was typed in. With no
   // package size to count by, it stays in the unit the amount converted to.
+  const each = pack ? null : contents && insideOne(contents, shared, units);
   let newQuantity: ShownQuantity | null = null;
   if (addAmount !== null && !isNaN(addAmount)) {
     const converted = conversion.convertedValue;
@@ -309,9 +338,10 @@ const RestockFields: React.FC<{
       // The tracking unit or a dozen of it: no conversion.
       newQuantity = shared.leftAfter(
         -inCountedUnit(addAmount, shared.exactFactor),
+        each,
       );
     } else if (!shared.isConvertedUnit) {
-      newQuantity = shared.leftAfter(-addAmount);
+      newQuantity = shared.leftAfter(-addAmount, each);
     } else if (shared.isDualTracked) {
       const added =
         converted == null ? null : shared.packagesOfNetWeight(converted);
@@ -328,9 +358,20 @@ const RestockFields: React.FC<{
         );
       }
     } else if (shared.availableInSelectedUnit) {
-      // What is available was converted from the tracking quantity.
+      // New stock comes in the stack's own packages; what the device can't
+      // convert is judged by what is available, converted by the server.
+      const added =
+        shared.activeUnitId === undefined || shared.trackingUnitId === undefined
+          ? null
+          : shared.convertHere(
+              { quantity: addAmount, unitId: shared.activeUnitId },
+              shared.trackingUnitId,
+            );
       newQuantity = shared.leftAfter(
-        -(addAmount / shared.availableInSelectedUnit) * shared.trackingQuantity,
+        -(
+          added ??
+          (addAmount / shared.availableInSelectedUnit) * shared.trackingQuantity
+        ),
       );
     } else if (shared.availableInSelectedUnit === 0) {
       newQuantity = inUnit(addAmount, shared.activeUnit);
@@ -416,9 +457,16 @@ const RestockFields: React.FC<{
       {!countedInOwnUnit(shared) ? null : askingSize ? (
         <SizeFields control={control} getValues={getValues} />
       ) : (
-        <Link testID={pantryTestIDs.restockDifferentSize} onPress={onAskSize}>
-          {t('restockItem.differentSize')}
-        </Link>
+        <View style={styles.size}>
+          {eachHolds ? (
+            <Text role="body" tone="secondary">
+              {t('restockItem.eachHolds', { size: eachHolds })}
+            </Text>
+          ) : null}
+          <Link testID={pantryTestIDs.restockDifferentSize} onPress={onAskSize}>
+            {t('restockItem.differentSize')}
+          </Link>
+        </View>
       )}
 
       <Controller
@@ -509,6 +557,7 @@ const SizeFields: React.FC<{
   control: Control<RestockFormValues, RestockFormContext>;
   getValues: UseFormGetValues<RestockFormValues>;
 }> = ({ control, getValues }) => {
+  const { t } = useTranslation('pantry');
   const { pickedOrHeld } = useHeldUnitResolver();
   // The whole-packages and unit rules read the size; a change to the size or
   // its unit also answers a refusal of it.
@@ -542,6 +591,9 @@ const SizeFields: React.FC<{
       size={size.value}
       onSizeChange={size.onChange}
       sizeError={sizeState.error?.message}
+      sizePlaceholder={
+        sizeUnitType.value === 'COUNT' ? t('labels.eG6') : undefined
+      }
       unit={sizeUnitDisplay.value}
       onUnitChange={sizeUnitDisplay.onChange}
       onUnitSelected={(unitId, _name, unitType) => {
@@ -563,5 +615,11 @@ const styles = StyleSheet.create(theme => ({
   // The field and the feedback on what it holds read as one block.
   quantity: {
     gap: theme.spacing.sm,
+  },
+  size: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: theme.spacing.sm,
   },
 }));

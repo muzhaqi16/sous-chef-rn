@@ -156,6 +156,7 @@ const toPantryItemBatch = (
   packageSize: measureOrNull(row.packageSize, units),
   remaining: measureOrNull(row.remaining, units),
   remainingNetWeight: row.remaining?.value ?? null,
+  portionsPerTrackingUnit: row.portionsPerTrackingUnit,
   store: row.store && { id: row.store.id, name: row.store.name },
   unitPrice: row.unitPrice && {
     money: moneyOf(row.unitPrice.money),

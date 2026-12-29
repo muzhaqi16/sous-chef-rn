@@ -44,6 +44,27 @@ const convertedFeedback = async (
 };
 
 describe('useQuantityFeedback', () => {
+  it('says what an amount converts to only where every package agrees', () => {
+    const typedInPieces = (isSizeKnown: boolean) =>
+      renderHookOnDevice(() =>
+        useQuantityFeedback(
+          6,
+          pantryActionShared(2, {
+            activeUnit: { symbol: 'pc' },
+            activeUnitId: 'pc',
+            isConvertedUnit: true,
+            exactFactor: null,
+            ownFactor: null,
+            convertHere: ({ quantity }) => quantity / 12,
+            isSizeKnown,
+          }),
+        ),
+      ).result.current.conversion.previewText;
+
+    expect(typedInPieces(true)).toContain('cup');
+    expect(typedInPieces(false)).toBeNull();
+  });
+
   it('subtracts in the tracking unit', () => {
     expect(feedback(0.5, pantryActionShared(2))).toEqual({
       remaining: '1.5 cup',
@@ -96,6 +117,7 @@ describe('useQuantityFeedback', () => {
         activeUnitId: 'can',
         isConvertedUnit: true,
         exactFactor: null,
+        ownFactor: null,
         isDualTracked: true,
         remainingNetWeight: PACK_ML,
         netWeightUnit: { symbol: 'mL' },
@@ -138,14 +160,15 @@ describe('useQuantityFeedback', () => {
         activeUnit: { symbol: 'fl oz' },
         activeUnitId: 'floz',
         exactFactor: null,
+        ownFactor: null,
         isDualTracked: true,
         remainingNetWeight: 40,
         netWeightUnit: { symbol: 'fl oz' },
         netWeightUnitId: 'floz',
         availableInSelectedUnit: 40,
         packagesOfNetWeight: flOz => flOz / CARTON_FL_OZ,
-        leftAfter: drawn => ({
-          quantity: 40 - drawn * CARTON_FL_OZ,
+        leftAtShare: share => ({
+          quantity: 40 * share,
           unit: { symbol: 'fl oz' },
           isDisplayedAsFraction: null,
         }),

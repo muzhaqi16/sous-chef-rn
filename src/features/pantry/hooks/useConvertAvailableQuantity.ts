@@ -12,6 +12,8 @@ interface UseConvertAvailableQuantityOptions {
   trackingUnitId: string | undefined;
   /** The item's current quantity in tracking units */
   availableInTrackingUnit: number;
+  /** What the stock's own figures say it holds in the selected unit. */
+  heldHere: number | null;
   convertHere: ConvertHere;
   /** For dual-tracked items: remaining quantity in the net weight unit */
   remainingNetWeight?: number | null;
@@ -29,6 +31,7 @@ export function useConvertAvailableQuantity({
   selectedUnitId,
   trackingUnitId,
   availableInTrackingUnit,
+  heldHere,
   convertHere,
   remainingNetWeight,
   netWeightUnitId,
@@ -41,7 +44,8 @@ export function useConvertAvailableQuantity({
     selectedUnitId && fromUnitId
       ? selectedUnitId === fromUnitId
         ? fromQuantity
-        : convertHere(
+        : heldHere ??
+          convertHere(
             { quantity: fromQuantity, unitId: fromUnitId },
             selectedUnitId,
           )

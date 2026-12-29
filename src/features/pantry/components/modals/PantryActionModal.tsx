@@ -22,8 +22,17 @@ import type { UnitLabelSource } from '#utils/formatQuantity';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { StackWithUnit } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryActionItem } from '#features/pantry/components/modals/usePantryActionItem';
+import { quantityIn } from '#entities/unit/domain/conversion';
+import {
+  areOneSize,
+  insideAfter,
+  insideAtShare,
+  type PackageInside,
+  type StockInside,
+} from '#entities/pantryItem/domain/packages';
 import {
   stackAmountIn,
+  stackHeldIn,
   stackMeasure,
   withEstimate,
 } from '#entities/pantryItem/domain/stackAmount';
@@ -34,7 +43,10 @@ import {
   leftAsRead,
   shownStock,
 } from '#entities/pantryItem/domain/stockDisplay';
-import { openPackageOf } from '#entities/pantryItem/domain/openPackage';
+import {
+  isJudgedByEye,
+  openPackageOf,
+} from '#entities/pantryItem/domain/openPackage';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -126,6 +138,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     pantryItem,
     stock,
     packages,
+    purchases,
     state: itemState,
     retry: retryItem,
   } = usePantryActionItem(pantryItemId, batch);
@@ -184,53 +197,31 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
   );
   const countFactor = selectedRankedUnit?.countFactor ?? null;
   const estimate = selectedRankedUnit?.estimate ?? null;
-  const exactFactor = isDualTracked
-    ? null
-    : activeUnitId !== undefined && activeUnitId === trackingUnitId
-    ? 1
-    : countFactor;
+  const ownFactor =
+    activeUnitId !== undefined && activeUnitId === trackingUnitId
+      ? 1
+      : countFactor;
+  const exactFactor = isDualTracked ? null : ownFactor;
 
-  // What is left once `drawn` packages go, as the row will read it; a restock
-  // draws a negative amount. The stock's figures move by its own per-package
-  // ones, so nothing converts.
-  const leftAfter = (drawn: number): ShownQuantity => {
-    if (!stock) {
-      return {
-        quantity: trackingQuantity - drawn,
-        unit: trackingUnit,
-        isDisplayedAsFraction: null,
-      };
-    }
-    const {
-      unit,
-      heldQuantity,
-      portionUnit,
-      portionsPerTrackingUnit,
-      remainingPortions,
-      netWeight,
-      remainingNetWeight,
-      netWeightUnit,
-    } = stock;
-    const held = heldQuantity - drawn;
+  // What the stock holds after the action, as the row will read it.
+  const asShown = (
+    stack: StackWithUnit,
+    { held, pieces, weight }: StockInside,
+  ): ShownQuantity => {
+    const { unit, heldQuantity, portionUnit, netWeightUnit } = stack;
     const left = amountLeftOf({
       held,
-      fullPackages: fullPackagesAfter(stock.fullPackages, heldQuantity, held),
-      shown: shownStock(held, unit, stock.displayUnit),
+      fullPackages: fullPackagesAfter(stack.fullPackages, heldQuantity, held),
+      shown: shownStock(held, unit, stack.displayUnit),
       trackingType: unit.type,
       commonFractions: unit.commonFractions,
       portions:
-        portionUnit && remainingPortions != null && portionsPerTrackingUnit
-          ? {
-              left: remainingPortions - drawn * portionsPerTrackingUnit,
-              unit: portionUnit,
-            }
+        portionUnit && pieces !== null
+          ? { left: pieces, unit: portionUnit }
           : null,
       netWeight:
-        netWeightUnit && remainingNetWeight != null && netWeight
-          ? {
-              left: remainingNetWeight - drawn * netWeight,
-              unit: netWeightUnit,
-            }
+        netWeightUnit && weight !== null
+          ? { left: weight, unit: netWeightUnit }
           : null,
     });
     return {
@@ -241,6 +232,23 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
         left.unit === unit ? unit.isDisplayedAsFraction : null,
     };
   };
+
+  const inOwnUnit = (quantity: number): ShownQuantity => ({
+    quantity,
+    unit: trackingUnit,
+    isDisplayedAsFraction: null,
+  });
+  const leftAfter = (
+    drawn: number,
+    each?: PackageInside | null,
+  ): ShownQuantity =>
+    stock
+      ? asShown(stock, insideAfter(stock, drawn, purchases, each))
+      : inOwnUnit(-drawn);
+  const leftAtShare = (share: number): ShownQuantity =>
+    stock
+      ? asShown(stock, insideAtShare(stock, share, purchases))
+      : inOwnUnit(0);
 
   const packagesOfNetWeight = (amount: number) =>
     stock?.netWeight ? amount / stock.netWeight : null;
@@ -261,6 +269,18 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     recorded && estimate && activeUnitId
       ? withEstimate(recorded, { unitId: activeUnitId, takes: estimate }, units)
       : recorded;
+  // Only what a package holds relates the two: it says so where all hold as much.
+  const basisUnitId = isDualTracked
+    ? pantryItem.netWeightUnit.id
+    : trackingUnitId;
+  const one = activeUnitId ? { quantity: 1, unitId: activeUnitId } : null;
+  const isByPackage =
+    !!one &&
+    !!basisUnitId &&
+    !!recorded &&
+    quantityIn(one, basisUnitId, units) === null &&
+    stackAmountIn(one, basisUnitId, recorded, units) !== null;
+  const isSizeKnown = !stock || !isByPackage || areOneSize(stock, purchases);
   const convertHere: ConvertHere = (amount, unitId) =>
     measure ? stackAmountIn(amount, unitId, measure, units) : null;
 
@@ -270,15 +290,16 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       selectedUnitId: activeUnitId,
       trackingUnitId,
       availableInTrackingUnit: trackingQuantity,
+      heldHere:
+        stock && activeUnitId ? stackHeldIn(stock, activeUnitId, units) : null,
       convertHere,
       remainingNetWeight: effectiveNetWeight,
       netWeightUnitId: pantryItem?.netWeightUnit?.id,
     });
 
   const openPackage =
-    stock && packages
+    stock && packages && isJudgedByEye(stock)
       ? openPackageOf({
-          isContainer: stock.unit.isContainer,
           holdsPortions: stock.portionUnitId !== null,
           held: stock.heldQuantity,
           fullPackages: stock.fullPackages,
@@ -311,7 +332,10 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     activeUnitId,
     isConvertedUnit,
     exactFactor,
+    ownFactor,
+    isSizeKnown,
     leftAfter,
+    leftAtShare,
     convertHere,
     packagesOfNetWeight,
     pantryItemId: pantryItem?.id,

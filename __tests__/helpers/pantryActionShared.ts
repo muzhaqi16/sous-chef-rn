@@ -30,11 +30,14 @@ export function pantryActionShared(
     activeUnitId: 'u1',
     isConvertedUnit: false,
     exactFactor: 1,
+    ownFactor: 1,
+    isSizeKnown: true,
     leftAfter: drawn => ({
       quantity: state.trackingQuantity - drawn,
       unit: state.trackingUnit,
       isDisplayedAsFraction: state.displayAsFractionOf(state.trackingUnitId),
     }),
+    leftAtShare: share => state.leftAfter((1 - share) * state.trackingQuantity),
     convertHere: () => null,
     packagesOfNetWeight: () => null,
     pantryItemId: 'pi1',
@@ -73,6 +76,7 @@ export function eggsShared(
     activeUnitId: unit,
     isConvertedUnit: unit === 'doz',
     exactFactor: unit === 'doz' ? 12 : 1,
+    ownFactor: unit === 'doz' ? 12 : 1,
     leftAfter: drawn => {
       const shown = shownStock(pieces - drawn, PIECE, DOZEN);
       return {

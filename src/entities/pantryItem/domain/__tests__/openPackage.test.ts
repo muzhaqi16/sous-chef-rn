@@ -1,6 +1,8 @@
+import { DOZEN } from '#/test-utils/builders/measuringUnits';
 import {
   EMPTY_LEVEL,
   FULL_LEVEL,
+  isJudgedByEye,
   openPackageOf,
   packageReached,
   PACKAGE_LEVELS,
@@ -10,7 +12,6 @@ type Stack = Parameters<typeof openPackageOf>[0];
 
 /** One unopened jar that says no size, unless said; one open at most. */
 const aStack = ({ held = 1, ...over }: Partial<Stack> = {}): Stack => ({
-  isContainer: true,
   holdsPortions: false,
   held,
   fullPackages: 1,
@@ -27,8 +28,6 @@ const at = (fraction: number) => PACKAGE_LEVELS.indexOf(fraction);
 const BAGS = { held: 2.25, fullPackages: 2, size: { value: 5, step: 0.25 } };
 
 it.each<[string, Partial<Stack>]>([
-  ['a dozen eggs', { isContainer: false, held: 12, fullPackages: 12 }],
-  ['500 g of loose rice', { isContainer: false, held: 500, fullPackages: 500 }],
   ['a case of ten cans', { holdsPortions: true }],
   ['two part-used bags', { held: 1.3, fullPackages: 0 }],
   [
@@ -39,6 +38,35 @@ it.each<[string, Partial<Stack>]>([
   ['an empty jar', { held: 0, fullPackages: 0 }],
 ])('judges no level for %s', (_stack, over) => {
   expect(openPackageOf(aStack(over))).toBeNull();
+});
+
+it.each<[string, Partial<Parameters<typeof isJudgedByEye>[0]>, boolean]>([
+  [
+    'jars',
+    { unit: { type: 'COUNT', isContainer: true }, heldQuantity: 3 },
+    true,
+  ],
+  ['one avocado', { heldQuantity: 1 }, true],
+  ['an avocado and a half', { heldQuantity: 1.5 }, true],
+  ['two packs of whey, counted as pieces', { netWeight: 907 }, true],
+  ['a dozen eggs', { heldQuantity: 12 }, false],
+  ['eggs shown by the dozen', { netWeight: 57, displayUnit: DOZEN }, false],
+  ['an avocado used up', { heldQuantity: 0 }, false],
+  [
+    'a gram of rice',
+    { unit: { type: 'WEIGHT', isContainer: false }, heldQuantity: 1 },
+    false,
+  ],
+])('says whether %s can be judged by eye', (_stack, over, expected) => {
+  expect(
+    isJudgedByEye({
+      unit: { type: 'COUNT', isContainer: false },
+      heldQuantity: 2,
+      netWeight: null,
+      displayUnit: null,
+      ...over,
+    }),
+  ).toBe(expected);
 });
 
 it.each<[string, Partial<Stack>, { level: number; others: number }]>([

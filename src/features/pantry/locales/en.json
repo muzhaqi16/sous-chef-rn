@@ -220,6 +220,7 @@
   },
   "restockItem": {
     "currentLabel": "Current:",
+    "eachHolds": "Each holds {{size}}.",
     "differentSize": "A different size?",
     "willHave": "You'll have {{amount}}",
     "estimatedDate": "{{date}} (estimate)",
@@ -408,6 +409,7 @@
     "enterPackageSize": "Enter package size"
   },
   "packageSize": {
+    "heldTitle": "Package size",
     "defaultTitle": "Default package size",
     "defaultHint": "New stock takes this size when none is given. To fix a package you already have, use Correct the size on the item's page."
   },

@@ -21,13 +21,7 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import { DEFAULT_RECIPE_FOLDER } from '#features/recipes/utils/folders';
 import { isBadlyRated, liftsDismissal } from '#entities/recipe/domain/ratings';
 import { MEAL_PLAN_ITEM_TABLE } from '#entities/mealPlan/mealPlanRows.generated';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { drawPackages } from '#entities/pantryItem/packageRows';
-import {
-  bumpStockFields,
-  drawInsideFields,
-  stackUnitsIn,
-} from '#entities/pantryItem/stockRows';
+import { drawStock } from '#entities/pantryItem/packageRows';
 import { RecipeIngredient_ItemFragmentDoc } from '#entities/recipe/recipe.generated';
 import {
   RECIPE_DEFAULTS,
@@ -977,19 +971,13 @@ const cookRows: RowMutator<CookRecipeInputs> = {
       });
     }
     for (const { pantryItemId, delta, stated } of draws) {
-      const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
-      if (!stack) continue;
-      if (ownsRows) {
-        if (delta === null) continue;
-        drawPackages(edit, pantryItemId, { delta, stated, opens: false }, now);
-        continue;
-      }
-      const units = stackUnitsIn(edit, stack);
-      const drawn =
-        delta !== null
-          ? bumpStockFields(stack, delta, now, units)
-          : drawInsideFields(stack, stated.amount, stated.unitId, now, units);
-      if (drawn) edit.patch(PANTRY_ITEM_TABLE, pantryItemId, drawn);
+      if (ownsRows && delta === null) continue;
+      drawStock(
+        edit,
+        pantryItemId,
+        { delta, stated, opens: false },
+        { now, ownsRows },
+      );
     }
   },
 };

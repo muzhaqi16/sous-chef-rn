@@ -240,6 +240,8 @@ export interface PantryItemBatch {
   readonly packageSize: Measure | null;
   readonly remaining: Measure | null;
   readonly remainingNetWeight: number | null;
+  /** How many pieces one of its packages holds; null where its stack says. */
+  readonly portionsPerTrackingUnit: number | null;
   readonly store: { readonly id: string; readonly name: string } | null;
   /** What was paid for `per` of the unit it was bought in. */
   readonly unitPrice: { readonly money: Money; readonly per: Amount } | null;

@@ -11,6 +11,7 @@ const options = {
   selectedUnitId: 'oz',
   trackingUnitId: 'lb',
   availableInTrackingUnit: 2,
+  heldHere: null,
   convertHere: () => null,
 };
 
@@ -81,6 +82,17 @@ it('asks nothing where the device converts the units itself', async () => {
     conversionUnavailable: false,
   });
   expect(server.requestsFor(QuantityConversionDocument)).toEqual([]);
+});
+
+it('reads what the stock says it holds in the unit before converting by its size', () => {
+  const { result } = renderHookOnDevice(() =>
+    useConvertAvailableQuantity({
+      ...options,
+      heldHere: 30,
+      convertHere: ({ quantity }) => quantity * 12,
+    }),
+  );
+  expect(result.current.availableInSelectedUnit).toBe(30);
 });
 it('says the unit is no use without an account, when the device cannot convert it', () => {
   const server = new EdgeServer();

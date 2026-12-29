@@ -186,7 +186,7 @@
     "title": "Korrigjo sasinë",
     "howMany": "Sa {{unit}}",
     "howMuch": "Sa ka, në {{unit}}",
-    "openOne": "Paketimi i hapur",
+    "openOne": "Ai që është nisur",
     "openOneHolds": "Ka mbetur në paketimin e hapur, në {{unit}}",
     "more": "{{amount}} më shumë nga sa kishim",
     "alreadyHere": "Ishte këtu",
@@ -220,6 +220,7 @@
   },
   "restockItem": {
     "currentLabel": "Aktualisht:",
+    "eachHolds": "Secili përmban {{size}}.",
     "differentSize": "Madhësi tjetër?",
     "willHave": "Do të kesh {{amount}}",
     "estimatedDate": "{{date}} (vlerësim)",
@@ -408,6 +409,7 @@
     "enterPackageSize": "Vendos madhësinë e paketimit"
   },
   "packageSize": {
+    "heldTitle": "Madhësia e paketimit",
     "defaultTitle": "Madhësia e paracaktuar e paketimit",
     "defaultHint": "Stoku i ri merr këtë madhësi kur nuk jepet tjetër. Për të korrigjuar një paketim që e ke tashmë, përdor Korrigjo madhësinë në faqen e artikullit."
   },

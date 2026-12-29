@@ -28,8 +28,8 @@ import { pantryTestIDs } from '../testIDs';
 import { PackageLevelSlider } from '../ui/PackageLevelSlider';
 import { packageLevelWords } from '../utils/packageLevelWords';
 import {
-  countsAny,
   enteredBy,
+  howManyIn,
   type StockCountValues,
 } from './stockCountFormConfig';
 
@@ -67,7 +67,7 @@ export const StockCountFields: React.FC<StockCountFieldsProps> = ({
         error={errors?.amount?.message}
       />
       {counted.by === 'level' || counted.by === 'portions' ? (
-        <Reveal open={countsAny(opening, values)}>
+        <Reveal open={howManyIn(opening, values) > 0}>
           <View style={styles.revealed}>
             <OpenPackageField
               opening={opening}
@@ -140,8 +140,9 @@ const OpenPackageField: React.FC<
   Pick<StockCountFieldsProps, 'opening' | 'values' | 'onChange'> & {
     error: string | undefined;
   }
-> = ({ opening: { counted, insideUnit }, values, onChange, error }) => {
+> = ({ opening, values, onChange, error }) => {
   const { t } = useTranslation('pantry');
+  const { counted, insideUnit } = opening;
   if (counted.by === 'level') {
     const { open } = counted;
     const level = values.level ?? open.level;
@@ -149,7 +150,11 @@ const OpenPackageField: React.FC<
     return (
       <>
         <View style={styles.openOne}>
-          <Text role="label">{t('stockCount.openOne')}</Text>
+          <Text role="label">
+            {howManyIn(opening, values) <= 1
+              ? t('packageLevel.label')
+              : t('stockCount.openOne')}
+          </Text>
           <Text role="body" tone="secondary">
             {says}
           </Text>
@@ -315,7 +320,9 @@ const styles = StyleSheet.create(theme => ({
   sourceWords: {
     flex: 1,
   },
+  // Under its answer's words, past the radio mark.
   asked: {
     paddingTop: theme.spacing.sm,
+    paddingStart: theme.sizes.icon.sm + theme.spacing.sm,
   },
 }));

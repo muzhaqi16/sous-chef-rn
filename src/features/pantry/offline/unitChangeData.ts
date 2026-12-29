@@ -33,6 +33,7 @@ import {
   type PantryItemFields,
   pantryItemRows,
 } from '#entities/pantryItem/pantryRows.generated';
+import { batchHeld, packageMeasureOf } from '#entities/pantryItem/packageRows';
 import { stackMeasureOf } from '#entities/pantryItem/stackMeasure';
 import { BatchStatus, ErrorCode } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
@@ -199,6 +200,8 @@ function previewHere(
       batches: batches.map(batch => ({
         id: batch.id,
         quantity: batch.quantity.value,
+        held: batchHeld(batch),
+        measure: packageMeasureOf(row, batch),
       })),
       heldIn: new Map(others.map(other => [other.trackingUnit.id, other.id])),
     },

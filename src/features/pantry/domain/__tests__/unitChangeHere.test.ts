@@ -22,7 +22,14 @@ const flour = (over: Partial<MovedStack> = {}): MovedStack => ({
   minQuantity: 500,
   restockQuantity: null,
   measure: { unitId: 'g', packageSize: null, portions: null },
-  batches: [{ id: 'b-1', quantity: 1500 }],
+  batches: [
+    {
+      id: 'b-1',
+      quantity: 1500,
+      held: 1500,
+      measure: { unitId: 'g', packageSize: null, portions: null },
+    },
+  ],
   heldIn: new Map(),
   ...over,
 });
@@ -91,6 +98,33 @@ describe('unitChangeHere', () => {
       quantityAfter: 1200,
       minQuantityAfter: 400,
       willDropNetWeight: true,
+    });
+  });
+
+  it('moves each purchase by what its own packages hold', () => {
+    const of = (pieces: number) => ({
+      unitId: 'can',
+      packageSize: null,
+      portions: { quantity: pieces, unitId: 'pc' },
+    });
+    const cartons = flour({
+      quantity: 2,
+      heldQuantity: 2,
+      minQuantity: null,
+      measure: of(12),
+      batches: [
+        { id: 'of-12', quantity: 1, held: 1, measure: of(12) },
+        { id: 'of-18', quantity: 1, held: 1, measure: of(18) },
+      ],
+    });
+
+    expect(moved(cartons, { unitId: 'pc' })).toMatchObject({
+      quantityAfter: 30,
+      heldQuantityAfter: 30,
+      batches: [
+        { batchId: 'of-12', quantityAfter: 12 },
+        { batchId: 'of-18', quantityAfter: 18 },
+      ],
     });
   });
 
