@@ -4,14 +4,8 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
 import { useActiveMealPlan } from '../useActiveMealPlan';
 
-const renderActive = (
-  currentPlanId: string | null,
-  planIds: string[],
-  ...seed: Seed[]
-) =>
-  renderHookOnDevice(() => useActiveMealPlan({ currentPlanId, planIds }), {
-    seed,
-  });
+const renderActive = (currentPlanId: string | null, ...seed: Seed[]) =>
+  renderHookOnDevice(() => useActiveMealPlan(currentPlanId), { seed });
 
 beforeEach(() => {
   useStore.setState({ selectedMealPlanId: null });
@@ -27,7 +21,6 @@ describe('useActiveMealPlan', () => {
 
     const { result } = renderActive(
       'plan-current',
-      ['plan-current', 'plan-picked'],
       aMealPlan({ id: 'plan-current' }),
       aMealPlan({ id: 'plan-picked' }),
     );
@@ -39,7 +32,6 @@ describe('useActiveMealPlan', () => {
   it('shows the current plan with nothing picked', () => {
     const { result } = renderActive(
       'plan-current',
-      ['plan-current'],
       aMealPlan({ id: 'plan-current' }),
     );
 
@@ -53,7 +45,6 @@ describe('useActiveMealPlan', () => {
 
     const { result } = renderActive(
       'plan-current',
-      ['plan-current'],
       aMealPlan({ id: 'plan-current' }),
     );
 
@@ -65,7 +56,7 @@ describe('useActiveMealPlan', () => {
   it('shows nothing once no held plan is left', () => {
     useStore.setState({ selectedMealPlanId: 'plan-gone' });
 
-    const { result } = renderActive(null, [], noMealPlans);
+    const { result } = renderActive(null, noMealPlans);
 
     expect(result.current.activePlanId).toBeNull();
   });
@@ -74,7 +65,7 @@ describe('useActiveMealPlan', () => {
   it('keeps the pick while the feed has not brought every plan', () => {
     useStore.setState({ selectedMealPlanId: 'plan-picked' });
 
-    const { result } = renderActive('plan-current', ['plan-current']);
+    const { result } = renderActive('plan-current');
 
     expect(result.current.activePlanId).toBe('plan-picked');
     expect(useStore.getState().selectedMealPlanId).toBe('plan-picked');
@@ -86,7 +77,7 @@ describe('useActiveMealPlan', () => {
       selectedMealPlanId: 'plan-picked',
     });
 
-    const { result } = renderActive('plan-current', ['plan-current']);
+    const { result } = renderActive('plan-current');
 
     expect(result.current.activePlanId).toBe('plan-picked');
     expect(useStore.getState().selectedMealPlanId).toBe('plan-picked');
