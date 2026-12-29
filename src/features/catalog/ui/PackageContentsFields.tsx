@@ -11,6 +11,8 @@ interface PackageContentsFieldsProps {
   size: string;
   onSizeChange: (text: string) => void;
   sizeError?: string;
+  /** For a field known to take a count, not a measure. */
+  sizePlaceholder?: string;
   unit: string;
   onUnitChange: (text: string) => void;
   onUnitSelected: (
@@ -43,6 +45,7 @@ export const PackageContentsFields: React.FC<PackageContentsFieldsProps> = ({
   size,
   onSizeChange,
   sizeError,
+  sizePlaceholder,
   unit,
   onUnitChange,
   onUnitSelected,
@@ -64,7 +67,7 @@ export const PackageContentsFields: React.FC<PackageContentsFieldsProps> = ({
         value={size}
         onChangeText={onSizeChange}
         error={sizeError}
-        placeholder={localizeNumericHint(t('labels.eG145'))}
+        placeholder={sizePlaceholder ?? localizeNumericHint(t('labels.eG145'))}
         keyboardType="decimal-pad"
         testID={sizeTestID}
       />

@@ -173,8 +173,12 @@ export class QueueManager {
   private removalKeptHandler: RemovalKeptHandler | null = null;
   private drainedHandler: ((by: DrainedBy) => void) | null = null;
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Epoch ms before which no drain replays: the server's rate-limit window. */
+  /** Epoch ms `drainTimer` fires at. */
+  private drainDueAt = 0;
+  /** Epoch ms before which no drain replays: a wait the API asked of the client. */
   private drainNotBefore = 0;
+  /** The same for one operation, whose own budget is spent. */
+  private operationNotBefore = new Map<string, number>();
   /** Whether this drain has already re-fetched the unit vocabulary. */
   private hasRefreshedUnits = false;
   /** Writes became replayable while a pass that did not list them ran. */
@@ -260,7 +264,7 @@ export class QueueManager {
 
     // Every trigger lands here, so one check holds them all; the wake-up drain
     // is the only one that runs once the window has passed.
-    const holdMs = this.drainNotBefore - Date.now();
+    const holdMs = this.drainHoldMs();
     if (holdMs > 0) {
       Telemetry.increment('offline_queue_drain_skipped_total', 1, {
         reason: 'rate_limited',
@@ -339,6 +343,10 @@ export class QueueManager {
       'offline_queue_oldest_age_ms',
       Date.now() - Math.min(...mutations.map(m => m.createdAt)),
     );
+    if (mutations.every(held => this.drainHoldMs(held.operationName) > 0)) {
+      this.requestDrainWhenHoldsEnd(mutations);
+      return;
+    }
 
     // The one drain outcome worth a production log line.
     Telemetry.warn('Queue drain replaying pending mutations', {
@@ -357,7 +365,7 @@ export class QueueManager {
     const blockedIds = new Set<string>(
       [QueueStatus.AUTH_ERROR, QueueStatus.PROCESSING]
         .flatMap(status => queueStore.getMutationsForUser(userId, status))
-        .flatMap(held => this.getAllEntityIds(held)),
+        .flatMap(held => this.orderedRowsOf(held)),
     );
     let refusedRows = queueStore.getRefusedRows(userId);
     for (const queued of mutations) {
@@ -387,14 +395,17 @@ export class QueueManager {
       }
       if (!mutation) continue;
 
-      const entityIds = this.getAllEntityIds(mutation);
+      const rowIds = this.orderedRowsOf(mutation);
       const dependencyIds = dependencyIdsOf(mutation);
-      if ([...entityIds, ...dependencyIds].some(id => blockedIds.has(id))) {
-        // Depends on an entry that has not landed; blocked itself, so anything
-        // downstream of IT waits too.
-        for (const id of entityIds) blockedIds.add(id);
+      if (
+        this.drainHoldMs(mutation.operationName) > 0 ||
+        [...rowIds, ...dependencyIds].some(id => blockedIds.has(id))
+      ) {
+        // Its operation's budget is spent, or it depends on an entry that has
+        // not landed; blocked itself, so anything downstream of IT waits too.
+        for (const id of rowIds) blockedIds.add(id);
         logger.info(
-          `⏭️ Queue: ${mutation.id} waits behind an undelivered dependency`,
+          `⏭️ Queue: ${mutation.id} waits for its operation or a dependency`,
         );
         continue;
       }
@@ -415,7 +426,8 @@ export class QueueManager {
         // names, so the child is withdrawn rather than delayed.
         if (!result.success) {
           refusedRows = queueStore.getRefusedRows(userId);
-          for (const id of entityIds) {
+          // Read again: one refused for good raises no version any more.
+          for (const id of this.orderedRowsOf(mutation)) {
             if (!refusedRows.has(id)) blockedIds.add(id);
           }
           logger.info(
@@ -435,9 +447,9 @@ export class QueueManager {
       'offline_queue_drain_ms',
       performance.now() - drainStartedAt,
     );
-    if (queueStore.getPendingMutationsForUser(userId).length === 0) {
-      this.drainedHandler?.('replay');
-    }
+    const left = queueStore.getPendingMutationsForUser(userId);
+    if (left.length === 0) this.drainedHandler?.('replay');
+    else this.requestDrainWhenHoldsEnd(left);
   }
 
   private async processMutation(
@@ -566,16 +578,15 @@ export class QueueManager {
     variables: OperationVariables,
   ): Promise<Record<string, unknown> | undefined> {
     const client = requireApolloClient();
-    // One subject moves from the version it sent, or by one with none; the
-    // rows of a list each from the version their entry states.
-    const [entityId, ...otherSubjects] = queuedSubject(mutation).subjectIds;
-    const stated = statedVersions({ mutation: mutation.mutation, variables });
-    const rebases: readonly (readonly [string, number | undefined])[] =
-      otherSubjects.length > 0
-        ? [...stated]
-        : entityId === undefined
-        ? []
-        : [[entityId, stated.get(entityId)]];
+    const writeId = mutation.pendingWrite?.id;
+    // Each row moves from the version it sent, or by one with none.
+    const moved = new Map<string, number | undefined>([
+      ...[
+        ...queuedSubject(mutation).subjectIds,
+        ...this.raisedBy(mutation),
+      ].map((id): [string, undefined] => [id, undefined]),
+      ...statedVersions({ ...mutation, variables }),
+    ]);
 
     logger.info(`🔄 Queue: Replaying ${mutation.operationName}`);
 
@@ -588,7 +599,6 @@ export class QueueManager {
     // Masking applies only to what `mutate` returns; `update` sees the fields
     // inside fragment spreads, which the reconcilers read.
     let unmaskedData: Record<string, unknown> | null | undefined;
-    const writeId = mutation.pendingWrite?.id;
     const sentAt = replicaNow();
     const result = await client.mutate({
       mutation: typedMutation,
@@ -622,9 +632,7 @@ export class QueueManager {
     // SUCCESS and dequeued while its rows still show the change.
     const outcome = classifyReplayResult(payload);
     if (outcome.status !== 'rejected') {
-      for (const [rebaseKey, capturedVersion] of rebases) {
-        this.rebasePending(mutation, rebaseKey, capturedVersion, payload);
-      }
+      this.rebasePending(mutation, moved, payload);
     }
     const pendingWriteId = mutation.pendingWrite?.id;
     const pendingWrites = pendingWritesOf(client.cache);
@@ -819,7 +827,10 @@ export class QueueManager {
         ...(faults && { faults }),
       });
       if (queueError.retryAfterMs !== undefined) {
-        this.holdDrain(queueError.retryAfterMs);
+        this.holdDrain(
+          queueError.retryAfterMs,
+          queueError.entryScoped ? mutation.operationName : undefined,
+        );
       }
       logger.info(
         `🕓 Queue: ${mutation.id} deferred (transient ${queueError.type}) — stays PENDING for next drain`,
@@ -914,7 +925,7 @@ export class QueueManager {
 
     const input: unknown = mutation.variables.input;
     if (outcome === 'landed') {
-      this.rebasePending(mutation, entityId, versionOf(input), {
+      this.rebasePending(mutation, new Map([[entityId, versionOf(input)]]), {
         ...row,
         converged: true,
       });
@@ -1049,36 +1060,42 @@ export class QueueManager {
   }
 
   /**
-   * Moves writes still queued against `entityId` at this replay's base version
-   * onto the version the server returned, as they build on this one. Written
-   * to the queue, so a restart mid-drain keeps it.
+   * Moves the writes still queued on the rows this replay `moved`, each from
+   * the version it sent (undefined with none), onto the version the server
+   * returned, as they build on this one. Written to the queue, so a restart
+   * mid-drain keeps it.
    */
   private rebasePending(
     replayed: QueuedMutation,
-    entityId: string | undefined,
-    capturedVersion: number | undefined,
+    moved: ReadonlyMap<string, number | undefined>,
     payload: unknown,
   ): void {
-    if (entityId === undefined) return;
-    const returned = returnedVersionOf(payload, entityId);
-    if (returned === undefined) return;
-    // A write that sends no version (a usage, a restock) still moves the
-    // entry's by exactly one. A larger gap is another device's change, and
-    // the writes built before it must still meet it as a conflict.
-    const base = capturedVersion ?? returned - 1;
-    if (returned === base) return;
-    // A converged answer is the row as it stands, not as this write left it, so
-    // past one step the same goes for a write that sent its version.
     const converged = isRecord(payload) && payload.converged === true;
-    if (converged && returned !== base + 1) return;
-    this.rewritePending(
-      replayed,
-      pending => queuedSubject(pending).subjectIds.includes(entityId),
-      (input, { mutation }) =>
-        restatedVersions({ mutation, variables: { input } }, (rowId, version) =>
-          rowId === entityId && version === base ? returned : version,
-        ) ?? input,
-    );
+    const raised = this.raisedBy(replayed);
+    this.rewritePending(replayed, (input, { orderedBy, ...pending }) => {
+      // The server picks the packages a stack's change draws on, so one held
+      // behind the stack may have moved with it.
+      const follows = orderedBy !== undefined && raised.includes(orderedBy);
+      const next = restatedVersions(
+        { ...pending, orderedBy, variables: { input } },
+        (rowId, version) => {
+          const returned =
+            follows || moved.has(rowId)
+              ? returnedVersionOf(payload, rowId)
+              : undefined;
+          if (returned === undefined) return version;
+          // A write that sends no version (a usage, a restock) still moves the
+          // row's by exactly one. A larger gap is another device's change, and
+          // the writes built before it must still meet it as a conflict.
+          const base = moved.get(rowId) ?? returned - 1;
+          // A converged answer is the row as it stands, not as this write left
+          // it, so past one step the same goes for one that sent its version.
+          if (converged && returned !== base + 1) return version;
+          return version === base ? returned : version;
+        },
+      );
+      return next ?? input;
+    });
   }
 
   /**
@@ -1138,12 +1155,10 @@ export class QueueManager {
     for (const { id } of [...dropped, ...overwrites]) {
       this.settledByAdoption.add(id);
     }
-    this.rewritePending(
-      replayed,
-      pending =>
-        !this.settledByAdoption.has(pending.id) &&
-        mentionsId(pending.variables.input, mintedId),
-      input => inputOnSurvivingRow(input, adoption),
+    this.rewritePending(replayed, (input, { id }) =>
+      !this.settledByAdoption.has(id) && mentionsId(input, mintedId)
+        ? inputOnSurvivingRow(input, adoption)
+        : input,
     );
     pendingWritesOf(requireApolloClient().cache).followQueue(
       queueStore.getPendingWrites(),
@@ -1220,8 +1235,7 @@ export class QueueManager {
       // As a replay's answer would: the writes built on it move with it.
       this.rebasePending(
         entry,
-        row.entityId,
-        versionOf(entry.variables.input),
+        new Map([[row.entityId, versionOf(entry.variables.input)]]),
         { id: row.entityId, version: row.version },
       );
       pendingWrites.drop(write.id);
@@ -1239,10 +1253,9 @@ export class QueueManager {
     }
   }
 
-  /** Rewrites the input of each other pending write `affects` picks. */
+  /** Rewrites the input of each other pending write; the same input leaves it. */
   private rewritePending(
     replayed: WriteAt,
-    affects: (pending: QueuedMutation) => boolean,
     rewrite: (
       input: Record<string, unknown>,
       pending: QueuedMutation,
@@ -1257,7 +1270,6 @@ export class QueueManager {
       };
       const input: unknown = pending.variables.input;
       if (pending.id === replayed.id || !isRecord(input)) continue;
-      if (!affects(pending)) continue;
       const next = rewrite(input, pending);
       if (next !== input) {
         const variables = { ...pending.variables, input: next };
@@ -1317,6 +1329,18 @@ export class QueueManager {
   /** Every entity a queued write changes, one per row of a batch, and its order. */
   private getAllEntityIds(mutation: QueuedMutation): string[] {
     return holdsBack(mutation);
+  }
+
+  /** The rows whose versions its change raises, named by it or not. */
+  private raisedBy({ pendingWrite }: QueuedMutation): readonly string[] {
+    return pendingWrite
+      ? pendingWritesOf(requireApolloClient().cache).raisedBy(pendingWrite.id)
+      : [];
+  }
+
+  /** The rows it goes in order on: a write sharing one waits for the other. */
+  private orderedRowsOf(mutation: QueuedMutation): string[] {
+    return [...this.getAllEntityIds(mutation), ...this.raisedBy(mutation)];
   }
 
   /**
@@ -1475,10 +1499,14 @@ export class QueueManager {
   /**
    * Debounced drain for positive evidence the API is reachable while `isOnline`
    * never flipped — the case the offline→online trigger misses. `processQueue`
-   * no-ops when offline, empty or busy, so calling this liberally is safe.
+   * no-ops when offline, empty or busy, so calling this liberally is safe. The
+   * soonest request stands: a pass asks again for what it leaves held.
    */
   requestDrain(delayMs = 600): void {
-    if (this.drainTimer) return;
+    const dueAt = Date.now() + delayMs;
+    if (this.drainTimer && this.drainDueAt <= dueAt) return;
+    this.cancelPendingDrain();
+    this.drainDueAt = dueAt;
     this.drainTimer = setTimeout(() => {
       this.drainTimer = null;
       this.processQueue().catch(error => {
@@ -1495,22 +1523,50 @@ export class QueueManager {
     this.drainTimer = null;
   }
 
-  /** Replays nothing for about `ms`: the API asked for a wait before a resend. */
-  holdDrain(ms: number): void {
+  /**
+   * Replays nothing for about `ms`, or only holds `operationName` back when the
+   * API asked the wait of that operation alone.
+   */
+  holdDrain(ms: number, operationName?: string): void {
     // Each budget refuses on its own clock: a shorter wait never lifts a longer one.
-    const now = Date.now();
-    this.drainNotBefore = Math.max(this.drainNotBefore, now + withJitter(ms));
-    this.requestDrain(this.drainNotBefore - now);
+    const until = Date.now() + withJitter(ms);
+    if (operationName === undefined) {
+      this.drainNotBefore = Math.max(this.drainNotBefore, until);
+    } else {
+      this.operationNotBefore.set(
+        operationName,
+        Math.max(this.operationNotBefore.get(operationName) ?? 0, until),
+      );
+    }
+    this.requestDrain(this.drainHoldMs(operationName));
   }
 
-  /** A rate limit's wait is running, so the API would refuse a write sent now. */
-  isDrainHeld(): boolean {
-    return this.drainNotBefore > Date.now();
+  /**
+   * How long the API would still refuse `operationName`, or any write when none
+   * is named; 0 when it would not.
+   */
+  drainHoldMs(operationName?: string): number {
+    const until = Math.max(
+      this.drainNotBefore,
+      operationName === undefined
+        ? 0
+        : this.operationNotBefore.get(operationName) ?? 0,
+    );
+    return Math.max(0, until - Date.now());
   }
 
-  /** Lifts a rate-limit hold; the budget it tracked belonged to the old session. */
+  /** Lifts every hold; the budgets they tracked belonged to the old session. */
   releaseDrainHold(): void {
     this.drainNotBefore = 0;
+    this.operationNotBefore.clear();
+  }
+
+  /** Wakes a drain when the first hold among `waiting` ends, if one is held. */
+  private requestDrainWhenHoldsEnd(waiting: readonly QueuedMutation[]): void {
+    const holds = waiting
+      .map(({ operationName }) => this.drainHoldMs(operationName))
+      .filter(holdMs => holdMs > 0);
+    if (holds.length > 0) this.requestDrain(Math.min(...holds));
   }
 
   onOffline(): void {

@@ -34,7 +34,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - `Screen` never applies the top inset: the navigator does; a bare `<SafeAreaView>` (no `edges`) insets all four sides. (react-native-safe-area-context 5.9.1)
 - A screen scrolls as one page: never a `ScrollView` inside a `Screen`; use `scroll="scroll"` or `"form"` and hand `refresh` to the template.
 - The loading branch stays inside the header wrapper.
-- A screen presented as a modal takes `close`; a step inside a modal flow pushes as a card. A pushed screen shows back; one presented from the bottom shows close in the same slot.
+- A screen presented as a modal takes `close`; a step inside a modal flow pushes as a card, since a `Sheet` opened from a screen presented over another shows behind it on iOS. A pushed screen shows back; one presented from the bottom shows close in the same slot.
 - A state shown in place of a screen's content takes every back with `usePreventRemove`.
 - The bar keeps the platform's title; no custom title view.
 - Past three actions the rest go behind "more"; callers lead with the most used.
@@ -67,6 +67,8 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A row's status is its `StatusLine` alone, with no border, tint or badge repeating it.
 - The whole row opens its detail; no row shows a chevron.
 - A control in a row sits beside the row's press (`RowFrame`), never inside it; `rightElement` holds nothing that presses.
+- What a person does to a thing they keep (edit, delete, remove) is under its row's right pull (a swipe left), Edit before Delete, on every list alike, with no button on the card; the left pull holds what the thing is used for (use, pin, move to an aisle). A control shown on a row is its main act alone (a tick, a star, an add, a switch). A row of a form being filled in, and a prompt that comes and goes, keep a visible close.
+- A page of such rows is a `SwipeRowList` below its `ListWithControls`, and each row an `ItemCard`; a screen builds neither its own list nor its own card.
 - A row's secondary actions with no control of their own go to the surface as `accessibilityActions`.
 - A swipeable row takes `leftActions`/`rightActions` of `SwipeAction` descriptors (`key` is also the accessibility action name), built by `SwipeableItem/commonActions.ts`; a swipe row is handed its press (`SwipeRowPress`), and `GestureRowContext` makes `IconButton` press through RNGH.
 - A FlashList row a tap removes leaves through `useRowPresence` over `useRowReflow`: the write runs at the tap, never after the slide; the cell is a `PresenceRow` under `RowPresenceContext` and reads its row through the entity's preserved read (`usePreservedPantryItem`), and the list takes the hook's `rows` and `onScrollBeginDrag`.
@@ -77,6 +79,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Search runs on the keyboard's Search key; no submit button.
 - A chip is `Chip`, a row of them `ChipScrollRow`; a count sits in a badge; no per-item colour or drawing.
 - A selectable chip is the kit `Chip`, never a `Button` whose variant flips on its own press.
+- A food the household avoids is one mark beside its size: `HouseholdAlertBadge` on a row or tile, which is itself the press, and `HouseholdAlerts` in its sheet or on its page. What it concerns and whom is said only in the pop-up, `HouseholdAlertsSheet`. Nothing opens by itself or calls a food safe.
 - A count badge is the only sign a control is active; a filtered list hides what describes the whole pantry (the stock-check banner).
 - Store mode is its own screen; the main shopping list carries no aisle UI.
 
@@ -154,6 +157,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 ## Quantities and money (§ Quantities; § Money)
 
 - Stock changes through four jobs, named alike wherever one is offered: Bought more, Use, Throw out (`jobs.*`) and Fix the count (`stockCount.title`). An item's page holds them under its amount (`PantryItemJobs`), and the list's swipe is their shortcut. Copy never says batch, restock, adjust or inventory.
+- An amount of food is asked for with `AmountInput` alone: a number with − and +, its slider, and one line on what it comes to; never a second number field, quick-pick chips or a format hint. It draws the slider from the `unit` it is given, never from a condition in the host. Where a row counts whole packages it is `numberAlone`: the − and + around the number, with its label spoken; the row's sheet holds the whole input.
 - An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` for a `decimal-pad` field); `quantityInput` is re-formatted, never shown verbatim.
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`).
 - Render code formats money through `useMoney` or `useFormatCurrency`.

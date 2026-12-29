@@ -363,9 +363,9 @@ currency is left out of every figure here.
 """
 type AdditionCostAnalytics {
   """
-  The average cost of one unit restocked, one per currency and unit, rounded
-  to the currency's minor unit. Costs in different currencies, or of
-  different units, are never averaged together. A restock that named no unit
+  The average cost of one unit restocked, one per currency and unit, never
+  rounded to the currency's minor unit ($4.20 over 1,000 g is $0.0042 a gram).
+  Costs in different currencies, or of different units, are never averaged together. A restock that named no unit
   is in none, nor is one that nobody stated the amount of: its cost is in
   totalSpentByCurrency alone.
   """
@@ -380,7 +380,8 @@ type AdditionCostAnalytics {
 
 """
 Input for adjusting pantry item quantity to match physical count. Recorded
-for the audit trail: a loss as an ADJUSTMENT, a find as a RESTOCK correction.
+for the audit trail: a loss as an ADJUSTMENT, a find as a RESTOCK correction, or
+as a restock when found.newStock says it was bought.
 """
 input AdjustPantryItemQuantityInput {
   """
@@ -417,7 +418,8 @@ input AdjustPantryItemQuantityInput {
   them: the opened package first, then the earliest date. A count found is a
   RESTOCK correction: the fraction fills the part-used package up to full, and
   the rest is a batch of its own unless found says otherwise, at the stack's
-  average cost (uncosted when that is not known) and the current stock's date.
+  average cost (uncosted when that is not known) and dated as
+  FoundSeparateStockInput.expiresOn says for one omitted.
   """
   quantity: QuantityInput
   """Why the adjustment was made (required for audit trail)"""
@@ -3011,12 +3013,20 @@ input CreatePantryItemUsageInput {
   """The recipe this use cooked, linked on the ledger row"""
   recipeId: ID
   """
-  Take the stock from this batch alone instead of the stack's usual draw order; with usageAmount.isWholeStack, everything that batch holds. Refused when the stack does not hold that batch.
+  Client-minted CUID2 for the batch of the packages this use leaves sealed, so a client
+  can name it before the server answers. Read only when the use opens a package and leaves
+  whole ones beside it (PantryItemBatch.isOpened); an id a batch holds is then ALREADY_EXISTS.
+  Refused without targetBatchId, since the server then picks the batch.
+  """
+  sealedBatchId: ID
+  """
+  Take the stock from this batch alone instead of the stack's usual draw order; with usageAmount.isWholeStack, everything that batch holds, which for one opened is its opened package and never the sealed ones. Refused when the stack does not hold that batch.
   """
   targetBatchId: ID
   """
-  The viewer's calendar date. A batch this use opens gets this date plus the item's
-  opened shelf life when that is sooner; without it the expiry is left as it is.
+  The viewer's calendar date. The package this use opens gets this date plus the
+  item's opened shelf life when that is sooner; the ones still sealed keep theirs.
+  Without it an opening moves no expiry.
   """
   today: LocalDate
   """How much was used: an amount in a unit, or everything the stack holds."""
@@ -6056,7 +6066,9 @@ input FoundNewStockInput {
 """Found stock kept in a batch of its own."""
 input FoundSeparateStockInput {
   """
-  The date printed on it as YYYY-MM-DD. Omitted, it takes the current stock's date, as FoundStockInput.isCombined defines it; none when the stack holds nothing.
+  The date printed on it as YYYY-MM-DD. Omitted, it takes the date of the current
+  stock, as FoundStockInput.isCombined defines it; where that is an opened package,
+  the date its opening replaced. None when the stack holds nothing.
   """
   expiresOn: LocalDate
 }
@@ -6070,7 +6082,10 @@ input FoundStockInput @oneOf {
   """
   True: it is more of the current stock and joins that batch, taking its date and
   its cost. The current stock is the sealed batch dated soonest, else the open one.
-  Refused when the stack holds nothing. Accepts only true.
+  An opened package takes no other: beside one alone the find is a batch of its own,
+  as separate with no expiresOn. Food opened by hand in a unit that is no container
+  (8 pieces) is one open pack, and takes it. Refused when the stack holds nothing.
+  Accepts only true.
   """
   isCombined: Boolean
   """
@@ -6495,8 +6510,7 @@ type HouseholdUsualPrice {
   unitPrice(
     """
     The unit the price is per; one no symbol finds is refused.
-    Omitted, the unit Item.trackingUnit answers for this barcode with no
-    pantry, the unit a scan's add counts in
+    Omitted, the unit Item.trackingUnit answers with no pantry
     """
     unit: UnitRefInput
   ): UnitPrice
@@ -10254,11 +10268,12 @@ type Mutation {
   Adjust pantry item quantity to match a physical count, with a mandatory
   reason for the audit trail; the difference from what is held is computed
   automatically. A loss is an ADJUSTMENT drawn from the held batches at their
-  cost. A find is a RESTOCK correction: a count found is valued at the
-  stack's unitCost, its known value over every unit held; weight found joins
-  its batches at their cost basis. Stock whose unit cost is unknown is found
-  at no cost. Neither is consumption or a purchase. For
-  a plain quantity set with no audit record, use updatePantryItemQuantity —
+  cost. A find goes where `found` says: with newStock it is a purchase, and
+  counts as spending. Any other find is a RESTOCK correction, never spending:
+  isCombined takes the cost of the batch it joins, separate the stack's
+  unitCost, and weight found the cost basis of the batches it fills. Stock
+  whose unit cost is unknown is found at no cost. No correction is consumption.
+  For a plain quantity set with no audit record, use updatePantryItemQuantity —
   the two are intentional variants: audited adjust vs. quick set.
   """
   adjustPantryItemQuantity(
@@ -10356,10 +10371,11 @@ type Mutation {
   """
   Waste a stack's expired stock, as one WASTE record with wasteReason
   EXPIRED. A stack held in batches loses the batches whose expiry date is
-  before today, stated or estimated, and the rest stay; a stack with no batches
+  before today, stated or estimated, and the rest stay: an opened package past its
+  date goes, and the sealed ones beside it do not. A stack with no batches
   is wasted whole.
-  The stack reads SPOILED once nothing is left of it, and the pantry's waste
-  alert is sent either way. With batches and none expired, it is refused.
+  The stack reads SPOILED once nothing is left of it. With batches and none
+  expired, it is refused.
   """
   convertExpiredPantryItemToWaste(
     """The stack whose expired stock is written off"""
@@ -10472,7 +10488,9 @@ type Mutation {
   """
   Record a usage event for a pantry item. The purpose is what the stock was
   used for: RESTOCK and ADJUSTMENT are refused, since restockPantryItem and
-  adjustPantryItemQuantity record those.
+  adjustPantryItemQuantity record those. A use that leaves a package part-used
+  opens it: the batch keeps that package, and the whole ones left become a sealed
+  batch of their own.
   """
   createPantryItemUsage(
     """The stack, the amount taken and why"""
@@ -10921,17 +10939,16 @@ type Mutation {
     input: MarkStorageLocationAsDefaultInput!
   ): MarkStorageLocationAsDefaultResult!
   """
-  Move every purchased line not yet stocked to the home's default pantry; home
-  lists only. Each moved line is stamped purchaseInfo.movedToPantryAt, and stays
-  on the list unless shouldRemoveFromList is set, so a repeat naming no line in
-  its hints acts on nothing (total: 0). A line a hint names that this purchase
-  already stocked is answered again with its stack and line, so a resend answers
-  every line it moved. summary.succeeded counts the lines this call moved;
-  skipped is a line this purchase had already stocked. A line whose catalog item
-  was deleted is re-resolved from its name.
+  Move the purchased lines named to the home's default pantry; home lists only.
+  Each moved line is stamped purchaseInfo.movedToPantryAt, and stays on the list
+  unless shouldRemoveFromList is set. A line this purchase already stocked is
+  answered again with its stack and line, so a resend answers every line it moved.
+  summary.succeeded counts the lines this call moved; skipped is a line this
+  purchase had already stocked. A line whose catalog item was deleted is
+  re-resolved from its name.
   """
   movePurchasedItemsToPantry(
-    """The list, with optional id hints and the viewer's date"""
+    """The list, the lines to move and the viewer's date"""
     input: MovePurchasedItemsToPantryInput!
   ): MovePurchasedItemsToPantryResult!
   """
@@ -10954,9 +10971,10 @@ type Mutation {
     input: MoveShoppingItemToPantryInput!
   ): MoveShoppingItemToPantryResult!
   """
-  Mark a specific batch as opened.
-  Sets isOpened=true and openedAt to current time on the targeted batch. A batch
-  that already has an openedAt is refused.
+  Open a package of a specific batch, now. The batch keeps its id and its opened
+  package; the packages still sealed become a batch of their own, which keeps the
+  date, the price and the arrival the batch had. The stack holds and is worth what it
+  did, and no usage is recorded. A batch that already has an openedAt is refused.
   """
   openPantryItemBatch(
     """The batch to open"""
@@ -11967,7 +11985,8 @@ enum NotificationType {
   """Notifies that a shared shopping list has been updated"""
   LIST_UPDATED
   """
-  Warns that a pantry item quantity has fallen below the configured threshold
+  A pantry item with isLowStockAlertEnabled set is at or below its minimum after a use,
+  a cook, a waste or a correction took stock
   """
   LOW_STOCK
   """The day's planned meals, sent in the morning"""
@@ -12220,15 +12239,32 @@ type OfflineLimits {
   replayWindowDays: Int!
 }
 
-"""Input for opening a specific batch"""
+"""Input for opening a package of a specific batch"""
 input OpenPantryItemBatchInput {
   """
   The batch to open; it must be ACTIVE and have no openedAt. The caller must be allowed to edit items in its pantry.
   """
   batchId: ID!
   """
-  The viewer's calendar date. The opened batch gets this date plus the item's opened
-  shelf life when that is sooner; without it the expiry is left as it is.
+  How much was opened, in the stack's tracking unit; the rest is set apart, still sealed.
+  Omitted, it is one package where the unit is a container (a can, a bag), the part-used
+  one first, and everything the batch holds in any other. Send it for food counted in
+  pieces, where one may be a pack or a slice of one. Refused on quantity when it is
+  nothing, more than the batch holds, in another unit, leaves a part of a package
+  sealed in a unit that counts, or leaves some sealed in a batch whose count and weight
+  disagree. Omitted for such a batch, all of it is opened.
+  """
+  quantity: QuantityInput
+  """
+  Client-minted CUID2 for the batch of the packages left sealed, so a client can name it
+  before the server answers. Read only when some are left; an id a batch holds is then
+  ALREADY_EXISTS.
+  """
+  sealedBatchId: ID
+  """
+  The viewer's calendar date. The opened package gets this date plus the item's opened
+  shelf life when that is sooner; the ones still sealed keep theirs. Without it no
+  expiry moves.
   """
   today: LocalDate
   """The version read; a newer one refuses the write (VERSION_CONFLICT)"""
@@ -12658,8 +12694,9 @@ type PantryItem {
   brand: Brand
   """
   The stack's physical condition; GOOD unless set. A daily check marks it EXPIRED
-  once expiresOn has passed everywhere, which can lag the viewer's own date, so
-  decide expiry from expiresOn. Writing off expired stock sets SPOILED.
+  once every batch it holds is past its date everywhere, and it reads GOOD again
+  once one it holds is not. That can lag the viewer's own date, so decide expiry
+  from the dates. Writing off expired stock sets SPOILED once nothing is left.
   """
   condition: ItemCondition!
   """
@@ -12974,7 +13011,7 @@ type PantryItem {
   """
   wasPastDateWhenFrozen: Boolean!
   """
-  The reason given with the most recent waste recorded on this stack; null when none has been recorded
+  The reason given with the most recent waste recorded on this stack; null when it gave none, or none has been recorded
   """
   wasteReason: WasteReason
   """
@@ -12988,13 +13025,16 @@ type PantryItem {
 }
 
 """
-A batch within a pantry item, representing a specific restock event.
+A batch within a pantry item: what one restock brought in, or a part of it. Opening a
+package leaves it in its batch and sets the ones still sealed apart in a batch of the
+same purchase, price and arrival, so each has its own date.
 Each batch tracks its own expiration, cost, and remaining quantity.
-Consumed FIFO by expiration date.
+A use draws the batch with an open package first, then the one dated earliest,
+then the one added first.
 """
 type PantryItemBatch {
   """
-  The batch's place in its stack's arrivals: 1 for the first, then 2, 3 and on
+  The batch's number in its stack: 1 for the first, then 2, 3 and on. Sealed packages set apart by an opening take the next one, whenever they arrived.
   """
   batchNumber: Int!
   """When the batch was recorded"""
@@ -13044,16 +13084,26 @@ type PantryItemBatch {
   """
   isExpiryManual: Boolean!
   """
-  Whether a package of the batch is open: opened by openPantryItemBatch, drawn
-  on by a use, or part-used by any other change to the stock (a correction, a
-  cook, 1.5 jars added). An open package is used first.
+  Whether a package of the batch is open: opened by openPantryItemBatch or by a use, or
+  left part-used by a correction, a cook or 1.5 jars added. With an openedAt, the batch
+  is what was opened and no more: a use that leaves a package part-used, or
+  openPantryItemBatch, sets the packages still sealed apart in a batch of their own.
+  Without one, sealed packages may be in it beside the part-used one. A use of whole
+  packages opens none of those left, except in a unit that measures (grams), where any
+  use opens the whole batch. An open package is used first. False again once a count
+  finds a package a use opened full, or every package of a batch with no openedAt is
+  whole. Changing the stack's unit leaves it as it is.
   """
   isOpened: Boolean!
   """Free text given when the stock arrived; null when none"""
   notes: String
   """
-  When the batch was opened; null while it is unopened, and while it is open
-  but nobody said when. openPantryItemBatch or the next use then sets it.
+  When the open package was opened; null while none is, and while one is open
+  but nobody said when. openPantryItemBatch or the next use that leaves a
+  package open then sets it. It stays until the batch is used up, unless a count finds
+  a package a use opened full: it is then sealed again, and expiresOn is the date the
+  opening replaced, or the one it has where a person stated it or called it still good
+  for longer.
   """
   openedAt: DateTime
   """
@@ -13091,20 +13141,29 @@ type PantryItemBatch {
   """
   store: Store
   """
-  What was paid for the whole batch at intake. Like unitPrice, this describes
-  the ACQUISITION and does not shrink as the batch is consumed — for the value
-  of what is left, see unitCostBasis, or PantryItem.totalCost for the stack.
+  Value of what the batch still holds, at what it cost to acquire: a stack's active
+  batches add up to its totalCost, each rounded here to the currency's minor unit. Opening
+  a package moves none of it: of three $2 cans, half an opened one is worth $1 and the two
+  sealed $4. Null when no cost was recorded, and 0 once a costed batch is used up.
+  """
+  totalCost: CurrencyAmount
+  """
+  What was paid at intake for all the stock this batch came with. Like unitPrice, this
+  describes the ACQUISITION: it does not shrink as the batch is consumed, and the sealed
+  packages an opening sets apart state the same one, so it is not added up over batches.
+  For what is left, see totalCost.
   """
   totalPrice: CurrencyAmount
   """
   Cost per one unit of this batch's value basis: its remaining contents, in
   the stack's net-weight unit, when the batch tracks weight; otherwise its
-  quantity, in the tracking unit. Fixed at intake.
+  quantity, in the tracking unit. Fixed at intake: neither a use nor an opening moves
+  it, and a correction to the batch's size or unit restates it so its value stays the same.
   
   This is the term the parent item's derived value is summed from. Null when
   the cost was never known, which is why an unpriced batch leaves the stack's
   value incomplete rather than dragging it toward zero; and null when
-  unitPrice is null beside a totalPrice, whose value the stack still counts.
+  unitPrice is null beside a totalPrice, whose value totalCost still states.
   """
   unitCostBasis: UnitPrice
   """
@@ -13118,7 +13177,7 @@ type PantryItemBatch {
   """When the batch last changed"""
   updatedAt: DateTime!
   """
-  Rises with every stock change, so an older answer can be told from a newer one. Send it
+  Rises with every write to the batch, its dates included, so an older answer can be told from a newer one. Send it
   back as version on openPantryItemBatch and wastePantryItemBatch; a stale value is
   refused as a conflict. It stays put when a deleted store, user or currency clears
   store, addedBy or currency, and when the batch's stack is removed.
@@ -13225,7 +13284,7 @@ input PantryItemFilters {
   """
   isExpiringSoon: Boolean
   """
-  Only items that are low on stock: quantity at or below zero, or at or below
+  Only items that are low on stock: heldQuantity at or below zero, or at or below
   minQuantity when a minimum is set. Exactly the definition
   PantryItem.isLowStock reports, so a filtered page and the flag cannot disagree.
   
@@ -13662,7 +13721,9 @@ type PantrySuggestions {
   Items this pantry's home adds to its pantries most often, whoever added them
   """
   frequentlyAdded: [PantryItemSuggestion!]!
-  """Stacks below their minimum quantity, lowest held first"""
+  """
+  Stacks with isLowStockAlertEnabled set that are at or below their minimum quantity, lowest held first
+  """
   lowStock: [PantryItemSuggestion!]!
   """Items most often added to pantries across the catalog"""
   popular: [PantryItemSuggestion!]!
@@ -15052,8 +15113,8 @@ type Query {
   recipes with at least half their non-optional ingredients held, best
   covered first, with stock about to expire lifting the recipes that use it;
   then those using any held ingredient, fewest left to buy first; the most
-  cooked published recipes fill the rest of the page. Pantry basics (water,
-  salt, pepper, a cooking oil, sugar, flour) count toward none of it.
+  cooked published recipes fill the rest of the page. Pantry basics (water, ice,
+  salt, pepper, a cooking oil or spray, sugar, flour) count toward none of it.
   
   A recipe the caller dismissed (updateRecipeDismissal), or rates 1 or 2 on
   their saved recipe or in their review, is never suggested.
@@ -15936,7 +15997,7 @@ type Recipe {
   likes: Int
   """
   The recipe's non-optional ingredients that the pantries in scope lack,
-  pantry basics (water, salt, pepper, a cooking oil, sugar, flour) left out,
+  pantry basics (water, ice, salt, pepper, a cooking oil or spray, sugar, flour) left out,
   in display order: that home's pantries with homeId, else every pantry you
   may view. A "pepper" whose item is the vegetable is no basic.
   What "add what's missing to the list" adds. Empty when
@@ -16975,8 +17036,9 @@ one.
 type RecipePantryMatch {
   """
   The ingredients covered only by counting expired stock, which a cook still
-  draws. Stock expires, package by package, the day after a stated date and
-  two days after a PERISHABLE_ESTIMATE; a LONG_LIFE_ESTIMATE never expires it.
+  draws. Stock expires batch by batch, on its PantryItemBatch.expiresOn: the day
+  after a stated date and two days after a PERISHABLE_ESTIMATE; a
+  LONG_LIFE_ESTIMATE never expires it.
   """
   expiredIngredients: [RecipeIngredient!]!
   """
@@ -17000,7 +17062,7 @@ type RecipePantryMatch {
   """
   uncertainIngredients: [RecipeIngredient!]!
   """
-  The pantry basics (water, salt, pepper, a cooking oil, sugar, flour) the
+  The pantry basics (water, ice, salt, pepper, a cooking oil or spray, sugar, flour) the
   pantry has no stack of, so likely held and not entered. A basic with a
   stack, an empty one included, is judged as any other ingredient, and so is
   a "pepper" whose item is the vegetable ("1 pepper, sliced").
@@ -20652,7 +20714,9 @@ input TimeEstimatesInput {
 type TimeSeriesDataPoint {
   """Rows on this day"""
   count: Int!
-  """The day's start: midnight UTC of the UTC calendar day the rows fall on"""
+  """
+  The day's start: midnight in the household's time zone (UTC where its home names none)
+  """
   periodStartsAt: DateTime!
 }
 
@@ -20843,7 +20907,7 @@ enum TopLevelErrorCode {
   """
   UNIT_CHANGE_NEEDS_RESOLUTION
   """
-  The unit is not valid for the requested operation: curation, no conversion route, a fact the food does not record, or a measure the stack cannot express. The stock operations report it as the UnitEligibilityError member, carrying validUnits and denial; others as a ValidationError.
+  The unit is not valid for the requested operation: no conversion route, a fact the food does not record, or a measure the stack cannot express. The stock operations report it as the UnitEligibilityError member, carrying validUnits and denial; others as a ValidationError.
   """
   UNIT_INVALID
   """
@@ -22172,7 +22236,8 @@ input UpdatePantryItemInput {
   expiresOn: LocalDate
   """
   The batches expiresOn dates: those the person saw, so one added since keeps its
-  own date. Send it with every date set or cleared offline. A batch no longer
+  own date. Send it with every date set or cleared offline. A batch opened since is
+  its opened package alone: the ones still sealed keep their date. A batch no longer
   active is skipped, and the update is refused when none is left, or when it is
   sent without expiresOn. Every active batch if omitted or null.
   """

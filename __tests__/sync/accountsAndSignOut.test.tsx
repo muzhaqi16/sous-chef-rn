@@ -4,6 +4,8 @@ import {
   ListSyncHarness,
   USER,
 } from '#/test-utils/listSyncHarness';
+import { addPackage } from '#features/pantry/domain/scanList';
+import { changeScanList } from '#features/pantry/store/scanListStore';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useConfigurableSettings } from '#features/profile/screens/useConfigurableSettings';
 import { t } from '#i18n';
@@ -77,12 +79,17 @@ describe('Unsent changes stay with their account', () => {
 });
 
 describe('Signing out discards unsent changes after a warning', () => {
-  it('warns how many changes have not synced, and leaves none for the next sign-in', async () => {
+  it('warns how many changes have not synced and packages are not saved, and leaves none for the next sign-in', async () => {
     const [milk, eggs] = harness.server.holds('Milk', 'Eggs');
     await harness.boot();
     harness.offline();
     await harness.act(view => view.toggleItem(milk!.id));
     await harness.act(view => view.toggleItem(eggs!.id));
+    act(() => {
+      changeScanList('pantry-1', list =>
+        addPackage(list, { value: '051500255162', format: 'ean-13' }, 'row-1'),
+      );
+    });
     const alert = jest.spyOn(alertService, 'alert').mockImplementation();
     alert.mockClear();
     const logout = jest.spyOn(authService, 'logout');
@@ -92,7 +99,10 @@ describe('Signing out discards unsent changes after a warning', () => {
 
     expect(alert).toHaveBeenCalledWith(
       expect.any(String),
-      t('confirmations.logoutWithPending', { count: 2 }),
+      [
+        t('confirmations.logoutWithPending', { count: 2 }),
+        t('confirmations.logoutWithScans', { count: 1 }),
+      ].join('\n\n'),
       expect.anything(),
     );
     const buttons = alert.mock.calls[0]?.[2] as

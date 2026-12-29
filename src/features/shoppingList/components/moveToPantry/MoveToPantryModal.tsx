@@ -5,7 +5,7 @@ import { useTranslation } from '#i18n';
 import { DropdownStack } from '#components/atoms/DropdownStack';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
-import { FractionInput } from '#components/molecules/FractionInput';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { SheetHeader } from '#components/templates/SheetHeader';
@@ -14,12 +14,12 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
-import { formatQuantityForDisplay } from '#utils/formatQuantity';
+import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { Text } from '#components/atoms/Text';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { useMoveToPantryItem } from '#features/shoppingList/components/moveToPantry/useMoveToPantryItem';
 import { PantrySelector } from './PantrySelector';
-import { StorageStateControl } from './StorageStateControl';
+import { StorageStateControl } from '#features/catalog/ui/StorageStateControl';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
@@ -47,6 +47,8 @@ interface MoveToPantryModalProps {
   confirmDisabled?: boolean;
   /** False leaves out the amount paid, and the move records no price. */
   askPrice?: boolean;
+  /** The list's, which a price paid is in; null while the list is not held. */
+  currency: string | null;
   /** Who may correct where the line was bought, and whether that shows. */
   storeCorrection: Pick<
     StoreCorrecting,
@@ -69,6 +71,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
   onConfirm,
   confirmDisabled = false,
   askPrice = true,
+  currency,
   storeCorrection,
 }) => {
   const { t } = useTranslation('shoppingList');
@@ -79,10 +82,14 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
     moveItem,
     selectedPantryId,
     askPrice,
+    currency,
     onConfirm,
     onClose,
   });
-  const { control, errors, lineUnitLabel } = form;
+  const { control, errors } = form;
+  // A missing or zero requested quantity reads as one.
+  const lineQuantity =
+    purchasedQuantity ?? ((shoppingListItem.quantity ?? 0) || 1);
 
   return (
     <>
@@ -105,18 +112,15 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
           {shoppingListItem.itemName}
         </Text>
         <Text role="body" tone="secondary">
-          {purchasedQuantity != null
-            ? t('moveToPantry.purchasedAmount', {
-                amount: formatQuantityForDisplay(purchasedQuantity),
-                unit: lineUnitLabel,
-              })
-            : t('moveToPantry.requestedAmount', {
-                // A missing or zero requested quantity reads as one.
-                amount: formatQuantityForDisplay(
-                  (shoppingListItem.quantity ?? 0) || 1,
-                ),
-                unit: lineUnitLabel,
-              })}
+          {t(
+            purchasedQuantity != null
+              ? 'moveToPantry.purchasedAmount'
+              : 'moveToPantry.requestedAmount',
+            {
+              amount: formatQuantityForDisplay(lineQuantity),
+              unit: unitLabel(form.lineUnit, { quantity: lineQuantity }),
+            },
+          )}
         </Text>
       </View>
 
@@ -131,17 +135,16 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
 
       {/* Quantity and Unit Input */}
       <DropdownStack>
-        <View style={styles.quantityUnitRow}>
-          <View style={styles.quantityField}>
-            <FractionInput
-              label={t('labels.quantity')}
-              value={form.quantityInput}
-              onChangeText={form.changeQuantity}
-              required
-              error={errors.quantityInput?.message}
-            />
-          </View>
-          <View style={styles.unitField}>
+        <AmountInput
+          label={t('labels.quantity')}
+          value={form.quantityInput}
+          onChangeText={form.changeQuantity}
+          required
+          error={errors.quantityInput?.message}
+          testID={shoppingListTestIDs.moveToPantryQuantity}
+          unit={form.amountUnit}
+          wholeOnly={form.isSized}
+          unitField={
             <UnitAutocompleteField
               variant="inline"
               label={t('labels.unit')}
@@ -154,8 +157,8 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
                 form.selectUnit(picked, pickedType)
               }
             />
-          </View>
-        </View>
+          }
+        />
 
         {/* Remove from List Toggle */}
         <View style={styles.toggleSection}>
@@ -238,6 +241,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
           name="storageState"
           render={({ field }) => (
             <StorageStateControl
+              label={t('moveToPantry.storageType')}
               value={field.value}
               onChange={field.onChange}
             />
@@ -266,7 +270,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
             />
             {form.perUnitPrice != null ? (
               <PerUnitHint
-                price={money(form.perUnitPrice)}
+                price={money(form.perUnitPrice, currency)}
                 unit={form.unitValue.trim()}
                 style={styles.perUnitHint}
               />
@@ -344,16 +348,6 @@ const styles = StyleSheet.create(theme => ({
   },
   itemName: {
     marginBottom: theme.spacing.xs,
-  },
-  quantityUnitRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-  },
-  quantityField: {
-    flex: 0.4,
-  },
-  unitField: {
-    flex: 0.6,
   },
   toggleSection: {
     flexDirection: 'row',

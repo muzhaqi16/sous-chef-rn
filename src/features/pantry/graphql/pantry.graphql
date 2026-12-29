@@ -380,6 +380,7 @@ mutation CreatePantryItem($input: CreatePantryItemInput!) {
       pantryItem {
         id
         ...PantryItemReaders
+        ...restatedStack_batches
       }
       pantry {
         id
@@ -414,10 +415,7 @@ mutation CreatePantryItem($input: CreatePantryItemInput!) {
   }
 }
 
-mutation UpdatePantryItem(
-  $input: UpdatePantryItemInput!
-  $batchesFirst: Int = 100
-) {
+mutation UpdatePantryItem($input: UpdatePantryItemInput!) {
   updatePantryItem(input: $input) {
     __typename
     ... on UpdatePantryItemPayload {
@@ -526,6 +524,7 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
         pantryItem {
           id
           ...PantryItemReaders
+          ...restatedStack_batches
           quantity {
             value
           }
@@ -622,6 +621,7 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
         pantryItem {
           id
           ...PantryItemReaders
+          ...restatedStack_batches
         }
       }
     }
@@ -663,6 +663,7 @@ mutation UpdatePantryItemQuantity($input: UpdatePantryItemQuantityInput!) {
       pantryItem {
         id
         ...PantryItemReaders
+        ...restatedStack_batches
         ...useUpdatePantryItemQuantity_pantryItem
       }
       pantry {
@@ -708,6 +709,7 @@ mutation AdjustPantryItemQuantity($input: AdjustPantryItemQuantityInput!) {
       pantryItem {
         id
         ...PantryItemReaders
+        ...restatedStack_batches
         ...useAdjustPantryItemQuantity_pantryItem
       }
       pantry {
@@ -783,10 +785,7 @@ mutation CorrectPantryItemPackageSize(
   }
 }
 
-mutation ConvertExpiredPantryItemToWaste(
-  $input: ConvertExpiredPantryItemToWasteInput!
-  $batchesFirst: Int = 100
-) {
+mutation ConvertExpiredPantryItemToWaste($input: ConvertExpiredPantryItemToWasteInput!) {
   convertExpiredPantryItemToWaste(input: $input) {
     __typename
     ... on ConvertExpiredPantryItemToWastePayload {
@@ -841,6 +840,7 @@ mutation WastePantryItemBatch($input: WastePantryItemBatchInput!) {
       pantryItem {
         id
         ...PantryItemReaders
+        ...restatedStack_batches
         ...useWastePantryItemBatch_pantryItem
       }
       pantry {
@@ -904,9 +904,6 @@ query GetPantryItemUsageHistory(
           quantityUsed {
             value
             unitId
-            unit {
-              id
-            }
           }
           usedAt
           purpose

@@ -25,6 +25,7 @@ import { toImagePerspective } from '#utils/imageUtils';
 import {
   MAX_IMAGE_SIZE,
   MAX_PROFILE_SIZE,
+  MAX_READ_PHOTO_SIZE,
   type ImageValidationError,
 } from '#utils/imageValidation';
 import { offerAccount } from '#services/auth/accountOffer';
@@ -64,24 +65,19 @@ class UserFacingUploadError extends Error {
 export const imageErrorMessage = (
   t: Translate<'common'>,
   error: unknown,
-  isProfileImage: boolean,
 ): string => {
   // Already-localized copy wins — it carries detail (like a retry countdown)
   // that none of the code branches below can reconstruct.
   if (error instanceof UserFacingUploadError) return error.userMessage;
 
-  const code = (error as Partial<ImageValidationError> | null)?.code;
-  switch (code) {
+  const refusal = error as Partial<ImageValidationError> | null;
+  switch (refusal?.code) {
     case 'INVALID_TYPE':
       return t('imageUpload.invalidTypeBody');
     case 'FILE_TOO_LARGE':
-      return isProfileImage
-        ? t('imageUpload.profileTooLargeBody', {
-            size: MAX_PROFILE_SIZE / 1024 / 1024,
-          })
-        : t('imageUpload.itemTooLargeBody', {
-            size: MAX_IMAGE_SIZE / 1024 / 1024,
-          });
+      return t('imageUpload.tooLargeBody', {
+        size: (refusal.maxBytes ?? MAX_IMAGE_SIZE) / 1024 / 1024,
+      });
     case 'CONTENT_MISMATCH':
       return t('imageUpload.contentMismatchBody');
     case 'UNKNOWN_ERROR':
@@ -107,6 +103,17 @@ function confirmRefusalError(data: unknown): ImageValidationError {
     isByteMismatch ? 'CONTENT_MISMATCH' : 'UNKNOWN_ERROR',
   );
 }
+
+/** The largest upload the server's grant admits, by what the photo is for. */
+const MAX_UPLOAD_BYTES: Record<ImageUploadPurpose, number> = {
+  [ImageUploadPurpose.HouseholdItemPhoto]: MAX_IMAGE_SIZE,
+  [ImageUploadPurpose.ItemImage]: MAX_IMAGE_SIZE,
+  [ImageUploadPurpose.ProfileAvatar]: MAX_PROFILE_SIZE,
+  [ImageUploadPurpose.ProfileCover]: MAX_PROFILE_SIZE,
+  [ImageUploadPurpose.ReceiptPhoto]: MAX_READ_PHOTO_SIZE,
+  [ImageUploadPurpose.RecipeImage]: MAX_IMAGE_SIZE,
+  [ImageUploadPurpose.RecipePhoto]: MAX_READ_PHOTO_SIZE,
+};
 
 /** An unconfirmed upload's answer is its key. */
 const keyAsIs = (key: string) => Promise.resolve(key);
@@ -250,7 +257,6 @@ export const useImageUpload = () => {
   const uploadImage = async (
     file: ImageFile,
     purpose: ImageUploadPurpose,
-    isProfileImage: boolean,
     itemId: string | undefined,
     confirmUploadFn: (key: string) => Promise<string | null>,
     options: ImageUploadOptions = {},
@@ -287,15 +293,7 @@ export const useImageUpload = () => {
     // A local runner, so the try below holds one plain call: a `?.`/`??`/ternary
     // in a try body bails the React Compiler out of this hook.
     const runUpload = async () => {
-      // For profile images, handle missing file size gracefully
-      let fileToUpload = { ...file };
-      if (isProfileImage && !fileToUpload.fileSize) {
-        logger.warn('File size missing, attempting to determine it...');
-        logger.warn('Proceeding without file size - server will validate');
-      }
-
-      // Validate the image file
-      validateImageFile(fileToUpload, isProfileImage);
+      validateImageFile(file, MAX_UPLOAD_BYTES[purpose]);
       if (signal?.aborted) throw new Error('Upload was cancelled');
 
       onProgress?.(10);
@@ -303,7 +301,7 @@ export const useImageUpload = () => {
       // Presign for the type the BYTES say: confirm checks them against the
       // key's extension, so presigning from the picker's report fails only
       // after the whole file has transferred.
-      const sniffed = await sniffImageMimeType(fileToUpload.uri);
+      const sniffed = await sniffImageMimeType(file.uri);
       if (!sniffed) {
         // NOT a refusal: unsupported bytes and a blob the platform cannot slice
         // both arrive as `Network request failed`, and the server still checks
@@ -315,8 +313,7 @@ export const useImageUpload = () => {
       const mimeType =
         sniffed ??
         normalizeImageMimeType(
-          firstNonBlank(fileToUpload.type) ??
-            getMimeTypeFromUri(fileToUpload.uri),
+          firstNonBlank(file.type) ?? getMimeTypeFromUri(file.uri),
         );
       const { data: uploadData, error: uploadUrlError } = await createUploadUrl(
         {
@@ -355,7 +352,7 @@ export const useImageUpload = () => {
 
       // Step 2: Upload the bytes with the presigned POST
       await uploadToObjectStorage(
-        fileToUpload,
+        file,
         uploadResult,
         mimeType,
         uploadProgress => {
@@ -400,7 +397,6 @@ export const useImageUpload = () => {
       result = await uploadImage(
         file,
         purpose,
-        true,
         undefined,
         async (key: string) => {
           const { data } = await confirmProfileUpload({
@@ -414,7 +410,7 @@ export const useImageUpload = () => {
       );
     } catch (error) {
       logger.error('Profile image upload failed:', error);
-      const userErrorMessage = imageErrorMessage(t, error, true);
+      const userErrorMessage = imageErrorMessage(t, error);
       options.onError?.(new Error(userErrorMessage));
       alertService.alert(t('errors.uploadFailedTitle'), userErrorMessage);
     }
@@ -435,7 +431,6 @@ export const useImageUpload = () => {
       result = await uploadImage(
         file,
         ImageUploadPurpose.ItemImage,
-        false,
         itemId,
         async (key: string) => {
           const { data } = await confirmItemUpload({
@@ -456,7 +451,7 @@ export const useImageUpload = () => {
       );
     } catch (error) {
       logger.error('Item image upload failed:', error);
-      const errorMessage = imageErrorMessage(t, error, false);
+      const errorMessage = imageErrorMessage(t, error);
       // Forward the original when it is already user-facing: `uploadItemImages`
       // needs to tell a rate limit (retry later, stop now) apart from one bad
       // file (skip it, keep going).
@@ -541,7 +536,7 @@ export const useImageUpload = () => {
     purpose: ImageUploadPurpose,
     { signal }: Pick<ImageUploadOptions, 'signal'> = {},
   ): Promise<string | null> =>
-    uploadImage(file, purpose, false, undefined, keyAsIs, {
+    uploadImage(file, purpose, undefined, keyAsIs, {
       suppressAlert: true,
       signal,
     });
@@ -559,11 +554,11 @@ export const useImageUpload = () => {
   ): Promise<string | null> => {
     const { homeId, itemId } = options;
     try {
-      return await uploadImage(file, purpose, false, itemId, keyAsIs, {
+      return await uploadImage(file, purpose, itemId, keyAsIs, {
         homeId,
       });
     } catch (error) {
-      alertService.alert(failedTitle, imageErrorMessage(t, error, false));
+      alertService.alert(failedTitle, imageErrorMessage(t, error));
       return null;
     }
   };

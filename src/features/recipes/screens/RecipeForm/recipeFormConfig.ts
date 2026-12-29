@@ -2,7 +2,7 @@ import { array, mixed, object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
 import { number } from '#utils/validation/number';
 import type { TranslationKey } from '#i18n';
-import { commaTagsRule, utf8ByteLength } from '#utils/validation/common';
+import { commaTagsRule, textUpTo } from '#utils/validation/common';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { Seen } from '#domain/seen';
@@ -14,6 +14,14 @@ import type {
   RecipeCategory,
 } from '#entities/recipe/domain/recipeCategories';
 import type { RecipePhoto } from '#features/recipes/domain/recipeContent';
+import {
+  MAX_RECIPE_AUTHOR_LENGTH,
+  MAX_RECIPE_NAME_LENGTH,
+  MAX_RECIPE_STEPS,
+  MAX_RECIPE_TEXT_LENGTH,
+  MAX_STEP_LENGTH,
+  MAX_STEP_SECTION_LENGTH,
+} from '#features/recipes/domain/recipeLimits';
 import type {
   CapturedFrom,
   IngredientFormState,
@@ -47,13 +55,6 @@ const RECIPE_STATUSES: readonly RecipeStatus[] = [
   'PUBLISHED',
 ];
 
-/** The API's JSON-scalar bounds. */
-const JSON_MAX_ITEMS = 1000;
-const JSON_MAX_BYTES = 64 * 1024;
-
-/** The API's recipe bounds, on create and update alike. */
-const TIPS_MAX_LENGTH = 2000;
-
 const ingredientSchema: ObjectSchema<IngredientFormState> = object({
   id: string().defined(),
   name: string()
@@ -73,17 +74,18 @@ const ingredientSchema: ObjectSchema<IngredientFormState> = object({
 
 const stepSchema: ObjectSchema<StepFormState> = object({
   id: string().defined(),
-  instruction: string()
-    .trim()
-    .required(() => t('recipes.stepInstructionsRequired')),
+  instruction: textUpTo(MAX_STEP_LENGTH).required(() =>
+    t('recipes.stepInstructionsRequired'),
+  ),
+  section: textUpTo(MAX_STEP_SECTION_LENGTH),
   sortOrder: number().defined(),
 });
 
 export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
-  name: string()
-    .trim()
-    .required(() => t('recipes.nameRequired')),
-  description: string().defined(),
+  name: textUpTo(MAX_RECIPE_NAME_LENGTH).required(() =>
+    t('recipes.nameRequired'),
+  ),
+  description: textUpTo(MAX_RECIPE_TEXT_LENGTH),
   photo: mixed<RecipePhoto>().nullable().defined(),
   videoUrl: httpUrl('errors.field.videoUrl'),
   servings: string().defined(),
@@ -106,29 +108,16 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
       }),
     )
     .defined(),
-  // The API bounds a JSON-scalar input at 64 KiB serialized, 8 levels and 1,000
-  // items; `instructions` is the one sent. Depth is fixed by this shape, so
-  // size and count are checked here, not after a long save.
   steps: array()
     .of(stepSchema)
     .min(1, () => t('recipes.stepRequired'))
-    .max(JSON_MAX_ITEMS, () =>
-      t('recipes.stepsTooMany', { count: JSON_MAX_ITEMS }),
-    )
-    .test(
-      'json-size',
-      () => t('recipes.stepsTooLarge'),
-      steps =>
-        steps ? utf8ByteLength(JSON.stringify(steps)) <= JSON_MAX_BYTES : true,
+    .max(MAX_RECIPE_STEPS, () =>
+      t('recipes.stepsTooMany', { count: MAX_RECIPE_STEPS }),
     )
     .defined(),
   notes: string().defined(),
-  tips: string()
-    .defined()
-    .max(TIPS_MAX_LENGTH, () =>
-      t('recipes.tipsTooLong', { count: TIPS_MAX_LENGTH }),
-    ),
-  originalAuthor: string().defined(),
+  tips: textUpTo(MAX_RECIPE_TEXT_LENGTH),
+  originalAuthor: textUpTo(MAX_RECIPE_AUTHOR_LENGTH),
   capturedFrom: mixed<CapturedFrom>().nullable().defined(),
   tags: commaTagsRule(MAX_TAGS),
   seen: mixed<Seen>().nullable().defined(),

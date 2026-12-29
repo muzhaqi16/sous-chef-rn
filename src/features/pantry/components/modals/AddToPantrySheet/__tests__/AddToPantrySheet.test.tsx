@@ -449,7 +449,9 @@ describe('a suggestion', () => {
       }),
     ]);
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
-    expect(saidRecorded()).toEqual(['Milk: 4 piece | Bought 1 piece']);
+    expect(saidRecorded()).toEqual([
+      "Milk: 4 piece | Bought 1 piece · We'll estimate its date",
+    ]);
     expect(onItemAdded).toHaveBeenCalledTimes(1);
   });
 

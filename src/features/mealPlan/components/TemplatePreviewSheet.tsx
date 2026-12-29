@@ -14,7 +14,7 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormInput } from '#components/atoms/FormInput';
 import { DatePickerField } from '#components/molecules/DatePickerField';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { useMealTemplate } from '#features/mealPlan/hooks/useMealTemplate';
 import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { Text } from '#components/atoms/Text';
@@ -257,13 +257,14 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
         <Controller
           control={control}
           name="name"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormInput
               ref={field.ref}
               label={t('templatePreview.planNameLabel')}
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              error={fieldState.error?.message}
               placeholder={template.name}
             />
           )}
@@ -286,7 +287,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
           control={control}
           name="servings"
           render={({ field }) => (
-            <EditableCounter
+            <AmountInput
               ref={field.ref}
               label={t('labels.servings')}
               value={field.value}

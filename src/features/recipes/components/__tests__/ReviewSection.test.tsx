@@ -283,13 +283,19 @@ describe('a recipe the device holds', () => {
 
   describe('an edit of the own review', () => {
     /** Opens the edit on what the review says, picks `stars` and sends it. */
-    async function editTo(stars: number, server: EdgeServer) {
+    async function editTo(stars: number, server: EdgeServer, comment?: string) {
       openReviews(soupRatedBy(BOS, MINE), { server });
       await pressLabel(t('recipes.editReviewA11y'));
       expect(
         screen.getByPlaceholderText(t('recipes.reviewPlaceholder')),
       ).toHaveDisplayValue('Fine');
       await pressLabel(t('a11y.rateStars', { count: stars }));
+      if (comment !== undefined) {
+        fireEvent.changeText(
+          screen.getByPlaceholderText(t('recipes.reviewPlaceholder')),
+          comment,
+        );
+      }
       await pressLabel(t('recipes.updateReview'));
       await server.answered(UpdateRecipeReviewDocument);
     }
@@ -315,6 +321,19 @@ describe('a recipe the device holds', () => {
       expect(toastService.success).toHaveBeenCalledWith(
         t('recipes.reviewUpdated'),
       );
+    });
+
+    it('takes the comment away when it is emptied', async () => {
+      const server = new EdgeServer().answers(UpdateRecipeReviewDocument, {
+        updateRecipeReview: null,
+      });
+
+      await editTo(3, server, '  ');
+
+      expect(server.requestsFor(UpdateRecipeReviewDocument)).toEqual([
+        { input: { id: 'rev-2', version: 2, rating: 3, comment: null } },
+      ]);
+      expect(screen.queryByText('Fine')).toBeNull();
     });
 
     it('shows the review as it stood when the server holds a newer one', async () => {

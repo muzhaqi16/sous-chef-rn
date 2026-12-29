@@ -43,7 +43,12 @@ interface Made {
 /** `unheld`: the device holds nothing to copy. `failed`: the create was refused, and said so. */
 type NotMade = { readonly status: 'unheld' } | { readonly status: 'failed' };
 
-export type TemplateCopy = Made | NotMade;
+export type TemplateCopy =
+  | (Made & {
+      /** Meals left out because another holds their day and meal type. */
+      readonly crowdedOut: number;
+    })
+  | NotMade;
 
 export type PlanCopy =
   | (Made & {
@@ -114,15 +119,19 @@ export function useMealPlanCopies() {
   const sendTemplate = async ({
     template,
     skipped,
-  }: DerivedTemplate): Promise<TemplateCopy> =>
-    (await createTemplate(template))
-      ? {
-          status: 'made',
-          id: template.id,
-          copied: template.meals.length,
-          skipped: skipped.length,
-        }
-      : { status: 'failed' };
+  }: DerivedTemplate): Promise<TemplateCopy> => {
+    if (!(await createTemplate(template))) return { status: 'failed' };
+    const crowdedOut = skipped.filter(
+      ({ reason }) => reason === 'slot-taken',
+    ).length;
+    return {
+      status: 'made',
+      id: template.id,
+      copied: template.meals.length,
+      skipped: skipped.length - crowdedOut,
+      crowdedOut,
+    };
+  };
 
   /** A plan onto new dates of the same length, as the server copies one. */
   const copyPlan = async (

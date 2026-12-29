@@ -162,7 +162,7 @@
       "purchaseDiffersPaid": "The price isn't what the picked purchase recorded.",
       "purchaseDiffersDiscount": "The discount isn't what the picked purchase recorded.",
       "purchaseDiffersItem": "The picked purchase is of another item.",
-      "purchaseDiffersStore": "The picked purchase is from another store."
+      "purchaseNotUsable": "The picked purchase is from another store or home."
     },
     "photoSend": {
       "title": "Send the photo to be read?",

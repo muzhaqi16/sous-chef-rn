@@ -25,7 +25,8 @@ export interface TemplateCut {
 
 /**
  * Cut a reusable template from a plan. A plan's meals carry absolute dates and a
- * template's carry a day offset from its start, which is the whole conversion.
+ * template's a day offset from its start. A template holds one meal per day and
+ * meal type, where a plan can hold two snacks: the first is kept.
  */
 export function templateFromPlan(
   { plan, meals }: PlanToTemplate,
@@ -34,6 +35,7 @@ export function templateFromPlan(
   const mint = options.mintId ?? generateEntityId;
   const skipped: Array<DerivedTemplate['skipped'][number]> = [];
   const cut: Array<NewTemplateMeal & { id: string }> = [];
+  const taken = new Set<string>();
 
   for (const meal of meals) {
     const reference = mealReferenceOf(meal);
@@ -41,6 +43,12 @@ export function templateFromPlan(
       skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
       continue;
     }
+    const slot = `${meal.plannedOn}:${meal.mealType}`;
+    if (taken.has(slot)) {
+      skipped.push({ sourceId: meal.id, reason: 'slot-taken' });
+      continue;
+    }
+    taken.add(slot);
     cut.push({
       id: mint(),
       dayOffset: daysBetweenKeys(plan.startsOn, meal.plannedOn),

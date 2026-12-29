@@ -110,8 +110,11 @@ const styles = StyleSheet.create(theme => {
   return {
     container: {
       flexDirection: 'row',
+      // Large text takes a second line, so every page's name stays whole.
+      flexWrap: 'wrap',
       justifyContent: 'center',
-      gap: theme.spacing.xl,
+      columnGap: theme.spacing.xl,
+      rowGap: theme.spacing.md,
       paddingVertical: theme.spacing.md,
       borderBottomWidth: theme.borderWidth.hairline,
       borderBottomColor: theme.colors.border,

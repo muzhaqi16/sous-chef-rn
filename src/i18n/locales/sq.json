@@ -96,7 +96,17 @@
       "StorageLocation": "Vendndodhja e ruajtjes",
       "User": "Përdoruesi",
       "Item": "Artikulli",
-      "Notification": "Njoftimi"
+      "Notification": "Njoftimi",
+      "ShoppingListCollaborator": "Bashkëpunëtori",
+      "HomeInvite": "Ftesa",
+      "Membership": "Anëtari i shtëpisë",
+      "PantryItemBatch": "Paketimi",
+      "Purchase": "Blerja",
+      "Store": "Dyqani",
+      "BrandList": "Lista e markave",
+      "SavedRecipe": "Receta e ruajtur",
+      "MealTemplateItem": "Vakti i modelit",
+      "ItemImage": "Fotoja"
     },
     "queuedChangeRejected": "Një ndryshim nuk u ruajt dhe u zhbë.",
     "queuedChangeRejectedResource": "{{resource}}: ndryshimi juaj nuk u ruajt dhe u zhbë.",
@@ -121,10 +131,12 @@
     "quantityTooLarge": "Sasia nuk mund të kalojë {{max}}",
     "amountTooLarge": "Shuma nuk mund të kalojë {{max}}",
     "notesTooLong": "Shënimet mund të kenë deri në {{max}} karaktere",
+    "textTooLong": "Përdor maksimumi {{max}} karaktere",
     "tagsTooMany": "Maksimumi {{max}} etiketa",
     "tagTooLong": "Çdo etiketë mund të ketë maksimumi {{max}} karaktere",
     "quantityFormat": "Shkruaj një sasi si 2, 0,5 ose 1 1/4",
     "invalidAmountPaid": "Shkruaj shumën e paguar, p.sh. 3,49, ose lëre bosh.",
+    "invalidBudget": "Vendosni një buxhet, si 60, ose lëreni bosh.",
     "itemNotFound": "Artikulli nuk u gjet",
     "parentContextRequired": "Kërkohet konteksti prind",
     "createStorageLocationFailed": "Krijimi i vendndodhjes së ruajtjes dështoi",
@@ -171,6 +183,7 @@
       "remainingUnit": "Shkruaj peshën e mbetur në një njësi peshe, si g ose oz.",
       "itemName": "Vendos një emër për këtë artikull.",
       "batchId": "Ai nuk është më i disponueshëm. Rifresko dhe provo përsëri.",
+      "recipeId": "Ajo recetë nuk është më e disponueshme. Zgjidh një tjetër.",
       "pantryId": "Nuk ke leje të shtosh artikuj në këtë qilar.",
       "newPassword": "Ai fjalëkalim nuk i plotëson rregullat: 8–72 karaktere, me një shkronjë të madhe, një të vogël dhe një numër.",
       "currentPassword": "Fjalëkalimi aktual nuk është i saktë. Kontrollo dhe provo përsëri.",
@@ -183,8 +196,8 @@
       "packageSize": "Vendosni madhësinë e paketimit në një njësi të të njëjtit lloj si ajo e artikullit (peshë me peshë, vëllim me vëllim).",
       "resolution": "Zgjidhni nëse do të përdorni vlerësimin apo do të vendosni vetë sasinë.",
       "amount": "Vendos një shumë zero ose më shumë.",
-      "stockAmountMeasuredValue": "Shkruaj një sasi më të madhe se zero.",
-      "usageAmountMeasuredValue": "Shkruaj një sasi më të madhe se zero.",
+      "stockAmountMeasuredValue": "Ky artikull numërohet i plotë: 1, 2, 3…",
+      "usageAmountMeasuredValue": "Ky artikull numërohet i plotë: 1, 2, 3…",
       "stockAmountPackagesSize": "Nuk e dimë sa përmban një paketë e kësaj. Shkruaj madhësinë e paketës ose sasinë me njësinë e saj (p.sh. 1 kg).",
       "unitId": "Kjo njësi nuk mund të përdoret këtu. Zgjidhni një nga lista.",
       "storeId": "Ai dyqan nuk mund të përdoret. Kontrollo dyqanin dhe provo përsëri.",
@@ -214,6 +227,8 @@
     "discardChangesTitle": "T'i shpërfillësh ndryshimet?",
     "logoutWithPending_one": "Ke {{count}} ndryshim të pasinkronizuar. Dalja do ta heqë atë.",
     "logoutWithPending_other": "Ke {{count}} ndryshime të pasinkronizuara. Dalja do t'i heqë ato.",
+    "logoutWithScans_one": "Ke {{count}} paketim të skanuar që ende nuk është në qilar. Dalja do ta heqë atë.",
+    "logoutWithScans_other": "Ke {{count}} paketime të skanuara që ende nuk janë në qilar. Dalja do t'i heqë ato.",
     "deleteHomeTitle": "Fshi shtëpinë",
     "removeMemberTitle": "Hiq anëtarin",
     "removeMemberNamed": "Vërtet dëshiron ta heqësh {{name}} nga kjo shtëpi?",
@@ -233,7 +248,7 @@
     "adding": "Po shtohet...",
     "added": "U shtua",
     "admin": "Administrator",
-    "alertWhenBelow": "Sinjalizo kur është nën",
+    "alertDownTo": "Sinjalizo kur mbeten",
     "allergiesIntolerances": "Alergjitë & intolerancat",
     "anyAdditionalNotes": "Çdo shënim shtesë...",
     "appSettings": "Cilësimet e aplikacionit",
@@ -300,7 +315,6 @@
     "dismissNamed": "Hiq {{name}}",
     "done": "U bë",
     "duplicatePlan": "Dublo planin",
-    "eG1114Or15": "p.sh. 1, 1 1/4 ose 1.5",
     "eG12": "p.sh. 12",
     "eG145": "p.sh. 14.5",
     "eG2": "p.sh. 2",
@@ -464,7 +478,6 @@
     "trackNutritionGoals": "Ndiq objektivat ushqimore",
     "tryAgain": "Provo sërish",
     "typeToSearchUnits": "Shkruaj për të kërkuar njësitë...",
-    "units": "njësi",
     "unknown": "I panjohur",
     "unknownHome": "Shtëpi e panjohur",
     "unknownLoss": "Humbje e panjohur",
@@ -644,8 +657,7 @@
     "offlineError": "Je offline. Ngarkimi i imazhit kërkon lidhje interneti.",
     "failedBody": "Diçka shkoi keq gjatë ngarkimit të imazhit. Provo përsëri.",
     "invalidTypeBody": "Zgjidh një skedar imazhi JPEG, PNG ose WebP.",
-    "profileTooLargeBody": "Imazhi është shumë i madh. Imazhet e profilit duhet të jenë nën {{size}}MB.",
-    "itemTooLargeBody": "Imazhi është shumë i madh. Fotot e artikujve duhet të jenë nën {{size}} MB.",
+    "tooLargeBody": "Imazhi është shumë i madh. Fotot duhet të jenë nën {{size}} MB.",
     "unreadableBody": "Nuk arritëm ta lexojmë atë skedar imazhi. Provo një tjetër.",
     "batchThrottledBody": "{{reason}} {{count}} foto nuk u ngarkuan — provo sërish së shpejti.",
     "batchPartialBody": "{{count}} foto nuk u ngarkuan dot.",
@@ -661,7 +673,6 @@
     "passwordLowercase": "Kërkohet të paktën një shkronjë e vogël",
     "passwordUppercase": "Kërkohet të paktën një shkronjë e madhe",
     "passwordNumber": "Kërkohet të paktën një numër",
-    "nameMin": "Emri duhet të ketë të paktën 2 karaktere",
     "numberType": "Shkruaj një numër",
     "numberMin": "Shkruaj {{min}} ose më shumë",
     "numberMax": "Shkruaj {{max}} ose më pak",
@@ -732,7 +743,7 @@
     "morePeople": "Më shumë veta",
     "valueSuffix": "Vlera e {{label}}",
     "quantityValue": "Vlera e sasisë",
-    "swipeForActions": "Rrëshqit majtas ose djathtas për më shumë veprime",
+    "swipeForActions": "Rrëshqit për më shumë veprime",
     "currentQuantity": "Sasia aktuale është {{value}}",
     "fractionSlash": "Vija e thyesës",
     "previousWeek": "Java e mëparshme",
@@ -785,7 +796,6 @@
     "coalesced_other": "{{count}} njoftime të reja"
   },
   "dietaryAlerts": {
-    "title": "Për shtëpinë tënde",
     "reason": {
       "contains": "Përmban {{what}}",
       "mayContain": "Mund të përmbajë {{what}}",
@@ -793,6 +803,7 @@
       "mayNotDiet": "Mund të mos jetë {{what}}"
     },
     "andMore": "{{label}} +{{count}}",
+    "hint": "Tregon kë prek në shtëpinë tënde",
     "checkLabel": "Kontrollo gjithmonë etiketën: të dhënat e produktit mund të jenë të paplota.",
     "stale": "U kontrollua më parë; mund të mos jetë i përditësuar.",
     "needsConnection": "Lidhu me internetin për ta kontrolluar për shtëpinë tënde.",
@@ -1783,7 +1794,6 @@
     "createPasswordPlaceholder": "Krijo një fjalëkalim",
     "currentPasswordRequired": "Fjalëkalimi aktual është i detyrueshëm",
     "emailPlaceholder": "p.sh. besnik@shembull.com",
-    "fullNameMin": "Emri i plotë duhet të ketë të paktën 2 karaktere",
     "fullNameRequired": "Emri i plotë është i detyrueshëm",
     "newPassword": "Fjalëkalimi i ri",
     "newPasswordConfirmRequired": "Të lutemi konfirmo fjalëkalimin e ri",
@@ -1860,18 +1870,26 @@
     "searchPlaceholder": "Kërko...",
     "noMatches": "Asnjë opsion nuk përputhet me \"{{query}}\""
   },
-  "editableCounter": {
+  "amountInput": {
     "decrease": "Zvogëlo sasinë",
     "increase": "Rrit sasinë",
-    "hint": "Trokit për ta modifikuar manualisht ose përdor butonat për ta rregulluar"
+    "hint": "Trokit për ta modifikuar manualisht ose përdor butonat për ta rregulluar",
+    "remainingAfter": "Mbetet: {{amount}} {{unit}}"
+  },
+  "partSlider": {
+    "empty": "Bosh",
+    "full": "Plot",
+    "none": "Asgjë",
+    "all": "Gjithë",
+    "ofOne": "Sa nga një",
+    "ofLast": "Sa nga i fundit",
+    "left": "Sa ka mbetur",
+    "leftInOpen": "Sa ka mbetur nga ai i hapuri"
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% e mbetur)",
     "contentUnitCount_one": "{{count}} {{unit}}",
     "contentUnitCount_other": "{{count}} {{unit}}"
-  },
-  "fractionInput": {
-    "formatsHint": "Formatet: 1/4, 1 1/4, 0.75 ose 2"
   },
   "usagePurpose": {
     "ADJUSTMENT": "Numëruar",

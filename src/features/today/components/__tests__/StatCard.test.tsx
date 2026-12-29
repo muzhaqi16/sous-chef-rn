@@ -1,4 +1,5 @@
 import React from 'react';
+import { Dimensions } from 'react-native';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { StatCard } from '../StatCard';
 
@@ -25,6 +26,21 @@ describe('StatCard', () => {
     expect(screen.getByText('Expired')).toBeTruthy();
     await user.press(screen.getByLabelText('6 expired'));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a line of its own once text is enlarged', () => {
+    const cardAt = (fontScale: number) => {
+      jest
+        .spyOn(Dimensions, 'get')
+        .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+      renderCard(6);
+      return screen.getByTestId('stat');
+    };
+
+    expect(cardAt(1)).toHaveStyle({ width: '30%' });
+    screen.unmount();
+    expect(cardAt(2)).toHaveStyle({ width: '100%' });
+    jest.restoreAllMocks();
   });
 
   // A word wider than the card would otherwise break between any two letters.

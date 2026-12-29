@@ -42,7 +42,6 @@ import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow } from '#replica/useRow';
 import { useUserId } from '#store/useAppStore';
-import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
 import { generateEntityId } from '#utils/generateEntityId';
 import {
@@ -175,7 +174,7 @@ export function useRecipeReviewData(recipeId: string) {
 
   const writeReview = async (
     rating: number,
-    comment?: string,
+    comment: string | null,
   ): Promise<boolean> => {
     const settled = await createWrite.send(
       {
@@ -185,7 +184,7 @@ export function useRecipeReviewData(recipeId: string) {
           id: generateEntityId(),
           recipeId,
           rating,
-          comment: firstNonBlank(comment),
+          comment,
         },
       },
       { writerId: userId ?? undefined, now: new Date().toISOString() },

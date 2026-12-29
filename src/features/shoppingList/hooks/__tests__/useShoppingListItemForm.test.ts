@@ -121,16 +121,16 @@ describe('useShoppingListItemForm', () => {
       expect(result.current.values.quantityInput).toBe('2');
     });
 
-    it('re-formats the float the API echoes back as quantityInput', () => {
+    it('opens on the amount the API holds, whose text it may have rounded', () => {
       const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(
-          editedLine({ quantity: 1.25, quantityInput: '1.25' }),
+          editedLine({ quantity: 1.2, quantityInput: '1 1/4' }),
         );
       });
 
-      expect(result.current.values.quantityInput).toBe('1 1/4');
+      expect(result.current.values.quantityInput).toBe('1.2');
     });
 
     it('seeds a quantity no fraction fits rounded to three decimals', () => {

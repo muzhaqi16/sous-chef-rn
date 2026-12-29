@@ -9,7 +9,7 @@ import type {
 } from './createItemMapping';
 
 /**
- * The pre-edit original `buildSuggestibleItemChanges` diffs against. Source it
+ * The pre-edit original `buildItemChanges` diffs against. Source it
  * ONLY from the `useItemForEdit_item` fragment — `ScannedItem` and
  * `ItemSuggestion` are lossy, and a field they drop reads as "user cleared it".
  */
@@ -50,32 +50,35 @@ export interface EditableItemSnapshot {
 /** A brand as the item takes it: a picked one's id, or a typed name. */
 export type PickedOrTyped = { readonly id: string } | { readonly name: string };
 
-/** What a person proposes to change on an item: each field only where it changed. */
-export interface SuggestedItemChanges {
+/**
+ * What a person changes on an item: each field only where it changed, null
+ * where they emptied one of their own item's.
+ */
+export interface ItemChanges {
   readonly name?: string;
-  readonly description?: string;
+  readonly description?: string | null;
   readonly type?: ItemType;
   readonly storageState?: StorageState;
   /** Every tag the item carries after the change; empty removes them all. */
   readonly tags?: readonly string[];
-  readonly primaryUpc?: string;
-  readonly shelfLifeDays?: number;
-  readonly shelfLifeOpenedDays?: number;
+  readonly primaryUpc?: string | null;
+  readonly shelfLifeDays?: number | null;
+  readonly shelfLifeOpenedDays?: number | null;
   /** The figure travels with its unit: changing either states both. */
   readonly netWeight?: {
     readonly value: number;
     readonly unit: { readonly id: string };
     readonly kind: NetWeightKind;
-  };
-  readonly baseDimension?: BaseDimension;
+  } | null;
+  readonly baseDimension?: BaseDimension | null;
   /** The brand it takes, found or made by name; it never drops one by itself. */
   readonly brand?: PickedOrTyped;
-  /** The brand the new one replaces. */
+  /** The brand the new one replaces, or the one taken off. */
   readonly replacesBrandId?: string;
 }
 
 export interface ItemChangesDiff {
-  changes: SuggestedItemChanges;
+  changes: ItemChanges;
   hasChanges: boolean;
 }
 
@@ -101,24 +104,39 @@ const sameTagSet = (a: readonly string[], b: readonly string[]): boolean => {
   return left.every(tag => rightSet.has(tag));
 };
 
+/** Only a PACKAGE weight is a package size, the one the form opens on. */
+const isPackageSize = (snapshot: EditableItemSnapshot): boolean =>
+  snapshot.netWeight != null &&
+  !!snapshot.displayUnitName &&
+  // An absent kind is PACKAGE, the field's meaning before the API stated one.
+  (snapshot.netWeightKind ?? 'PACKAGE') === 'PACKAGE';
+
 /**
- * ONLY changed fields (an unchanged one reads to the admin as a request);
- * absent is "no change", so a removal goes in the note. Photos, categories and
+ * ONLY changed fields: an unchanged one reads to the admin as a request. An
+ * emptied one is null where `mayClear`, a write to the person's own item; a
+ * suggestion states no removal, which goes in its note. Photos, categories and
  * the item's own units are not proposed here.
  */
-export function buildSuggestibleItemChanges(
+export function buildItemChanges(
   original: EditableItemSnapshot,
   formData: AddItemFormData,
+  { mayClear }: { mayClear: boolean },
 ): ItemChangesDiff {
-  const changes: Draft<SuggestedItemChanges> = {};
+  const changes: Draft<ItemChanges> = {};
+  /** What a field becomes; undefined where the edit says nothing of it. */
+  const changed = <T>(now: T | null | undefined, was: T | undefined) => {
+    if (now == null) return mayClear && was !== undefined ? null : undefined;
+    return now === was ? undefined : now;
+  };
 
   const name = norm(formData.name);
   if (name && name !== norm(original.name)) changes.name = name;
 
-  const description = norm(formData.description);
-  if (description && description !== norm(original.description)) {
-    changes.description = description;
-  }
+  const description = changed(
+    norm(formData.description),
+    norm(original.description),
+  );
+  if (description !== undefined) changes.description = description;
 
   if (formData.type && formData.type !== original.type) {
     changes.type = formData.type;
@@ -135,21 +153,19 @@ export function buildSuggestibleItemChanges(
   const nextTags = dedupe(formData.tags ?? []);
   if (!sameTagSet(nextTags, original.tags)) changes.tags = nextTags;
 
-  const primaryUpc = norm(formData.primaryUpc);
-  if (primaryUpc && primaryUpc !== norm(original.primaryUpc)) {
-    changes.primaryUpc = primaryUpc;
-  }
-  if (
-    formData.shelfLifeDays != null &&
-    formData.shelfLifeDays !== original.shelfLifeDays
-  ) {
-    changes.shelfLifeDays = formData.shelfLifeDays;
-  }
-  if (
-    formData.shelfLifeOpenedDays != null &&
-    formData.shelfLifeOpenedDays !== original.shelfLifeOpenedDays
-  ) {
-    changes.shelfLifeOpenedDays = formData.shelfLifeOpenedDays;
+  const primaryUpc = changed(
+    norm(formData.primaryUpc),
+    norm(original.primaryUpc),
+  );
+  if (primaryUpc !== undefined) changes.primaryUpc = primaryUpc;
+  const shelfLife = changed(formData.shelfLifeDays, original.shelfLifeDays);
+  if (shelfLife !== undefined) changes.shelfLifeDays = shelfLife;
+  const shelfLifeOpened = changed(
+    formData.shelfLifeOpenedDays,
+    original.shelfLifeOpenedDays,
+  );
+  if (shelfLifeOpened !== undefined) {
+    changes.shelfLifeOpenedDays = shelfLifeOpened;
   }
 
   // An item holds one net weight but the form collects a list (dual-label
@@ -168,13 +184,11 @@ export function buildSuggestibleItemChanges(
       unit: { id: netWeight.unitId },
       kind: 'PACKAGE',
     };
+  } else if (!netWeight && mayClear && isPackageSize(original)) {
+    changes.netWeight = null;
   }
-  if (
-    formData.baseDimension &&
-    formData.baseDimension !== original.baseDimension
-  ) {
-    changes.baseDimension = formData.baseDimension;
-  }
+  const baseDimension = changed(formData.baseDimension, original.baseDimension);
+  if (baseDimension !== undefined) changes.baseDimension = baseDimension;
 
   // A brand is a picked id, else a typed name the server finds or makes. Taking
   // one never drops the item's brand, so a replacement names the one it drops.
@@ -186,7 +200,8 @@ export function buildSuggestibleItemChanges(
   } else if (brandName && brandName !== norm(original.brandName)) {
     changes.brand = { name: brandName };
   }
-  if (changes.brand && original.brandId) {
+  const takesBrandOff = mayClear && !formData.brandId && !brandName;
+  if ((changes.brand || takesBrandOff) && original.brandId) {
     changes.replacesBrandId = original.brandId;
   }
 
@@ -240,13 +255,12 @@ export function buildInitialDataFromSnapshot(
     shelfLifeOpenedDays: snapshot.shelfLifeOpenedDays,
     baseDimension: snapshot.baseDimension,
     tags: snapshot.tags,
-    // Only a PACKAGE weight is a package size: a SERVING or REFERENCE seeded
-    // here would be presented, and submitted, as one. An absent kind is PACKAGE,
-    // the field's meaning before the API stated a kind.
+    // A SERVING or REFERENCE seeded here would be presented, and submitted, as
+    // a package size.
     netWeights:
       snapshot.netWeight != null &&
       snapshot.displayUnitName &&
-      (snapshot.netWeightKind ?? 'PACKAGE') === 'PACKAGE'
+      isPackageSize(snapshot)
         ? [
             {
               value: snapshot.netWeight,

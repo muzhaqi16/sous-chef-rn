@@ -107,15 +107,24 @@ const CorrectPackageSizeForm: React.FC<
     readingSystem,
   );
 
+  // A package with no weight is as big as the pieces it holds.
+  const pieces =
+    pantryItem && batch && batch.netWeight === null
+      ? batch.portionsPerTrackingUnit ?? pantryItem.portionsPerTrackingUnit
+      : null;
+  const pieceUnit = pieces === null ? null : pantryItem?.portionUnit ?? null;
+
   // As stored, not as the reading above rounds it: a correction that leaves the
   // size as it opened leaves it as it was.
   const seed: CorrectWeightFormValues | undefined =
     pantryItem && batch
       ? {
-          weightInput: formatNumberForInput(batch.netWeight),
-          unitDisplay: unitLabel(sizeUnit),
-          selectedUnitId: sizeUnit?.id ?? null,
-          selectedUnitType: null,
+          weightInput: formatNumberForInput(
+            pieceUnit ? pieces : batch.netWeight,
+          ),
+          unitDisplay: unitLabel(pieceUnit ?? sizeUnit),
+          selectedUnitId: (pieceUnit ?? sizeUnit)?.id ?? null,
+          selectedUnitType: pieceUnit?.type ?? null,
           definesCount: false,
           reason: '',
         }
@@ -198,7 +207,10 @@ const CorrectPackageSizeForm: React.FC<
 
   const sizeText = sizeReading
     ? formatReading(sizeReading)
-    : formatNetWeightDisplay(batch?.netWeight, sizeUnit);
+    : formatNetWeightDisplay(
+        pieceUnit ? pieces : batch?.netWeight,
+        pieceUnit ?? sizeUnit,
+      );
   const remainingText = remainingReading
     ? formatReading(remainingReading)
     : formatNetWeightDisplay(batch?.remainingNetWeight, sizeUnit);

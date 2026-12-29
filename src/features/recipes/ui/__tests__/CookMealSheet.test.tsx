@@ -24,6 +24,8 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { Text } from '#components/atoms/Text';
+import { kitTestIDs } from '#components/testIDs';
+import { PART_LEVELS } from '#domain/partLevels';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import {
   MarkRecipeAsCookedDocument,
@@ -50,6 +52,7 @@ const MEAL = {
   recipeName: 'Curry',
   defaultServings: 4,
   startedFrom: 'today' as const,
+  pantry: { homeId: 'home-1', pantryId: 'pantry-1' },
 };
 
 /** The day's meal, whose sheet closes once it is cooked, over the pantry. */
@@ -117,6 +120,14 @@ async function openSheet(
 const cooked = () => screen.getByTestId(recipesTestIDs.cookConfirm);
 const press = (testID: string) =>
   userEvent.setup().press(screen.getByTestId(testID));
+/** Slides what is left of the package a line takes from to `part` of it. */
+const leave = (name: string, part: number) =>
+  press(
+    kitTestIDs.partSliderMark(
+      recipesTestIDs.cookLineLevel(name),
+      PART_LEVELS.indexOf(part),
+    ),
+  );
 const row = (name: string) =>
   within(screen.getByTestId(recipesTestIDs.cookLine(name)));
 const held = (name: string) => screen.getByTestId(`held-${name}`);
@@ -249,12 +260,12 @@ describe('the cook sheet', () => {
   });
 
   it.each([
-    ['a quarter', 1, 'quarter', '1/4 bag', '0.75'],
-    ['one of several', 3, 'one', '1 bag', '2'],
-    ['the rest', 0.906, 'all', '7/8 bag', '0'],
-  ] as const)(
+    ['half', 1, 1 / 2, '1/2 bag', '0.5'],
+    ['one of several', 3, 0, '1 bag', '2'],
+    ['the rest', 0.906, 0, '7/8 bag', '0'],
+  ])(
     'takes %s of a package whose size nobody knows, as its row reads',
-    async (_part, bags, share, words, left) => {
+    async (_part, bags, part, words, left) => {
       await openSheet([line('rice', 2, 'cup')], [stack('rice', bags, 'bag')]);
       expect(
         row('rice').getByText(
@@ -262,7 +273,7 @@ describe('the cook sheet', () => {
         ),
       ).toBeVisible();
 
-      await press(recipesTestIDs.cookShare('rice', share));
+      await leave('rice', part);
       expect(row('rice').getByText(takes(words, 'rice'))).toBeVisible();
       await press(recipesTestIDs.cookConfirm);
 
@@ -282,10 +293,10 @@ describe('the cook sheet', () => {
     await user.press(row('rice').getByRole('button'));
     expect(row('rice').getByText(left)).toBeVisible();
 
-    await press(recipesTestIDs.cookShare('rice', 'quarter'));
-    expect(row('rice').getByText(takes('1/4 bag', 'rice'))).toBeVisible();
+    await leave('rice', 1 / 2);
+    expect(row('rice').getByText(takes('1/2 bag', 'rice'))).toBeVisible();
 
-    await press(recipesTestIDs.cookShare('rice', 'quarter'));
+    await leave('rice', 1);
     expect(row('rice').getByText(left)).toBeVisible();
   });
 
@@ -351,33 +362,29 @@ describe('the cook sheet', () => {
       expect(held('rice')).toHaveTextContent('0.85');
     });
 
-    it('keeps a share picked before, saying what it comes to', async () => {
+    it('keeps a part taken before, in what the package holds', async () => {
       await openBag();
-      await press(recipesTestIDs.cookShare('rice', 'quarter'));
+      await leave('rice', 1 / 2);
 
       await enterSize('200', 'g');
 
       expect(
         await screen.findByText(
           t('cookSheet.takesInside', {
-            amount: '1/4 bag',
-            inside: '50 g',
+            amount: '1/2 bag',
+            inside: '100 g',
             name: 'rice',
           }),
         ),
       ).toBeVisible();
       expect(
-        screen.getByTestId(recipesTestIDs.cookShare('rice', 'quarter')),
-      ).toBeSelected();
-
-      // Pressed again, the share gives way to the recipe's amount.
-      await press(recipesTestIDs.cookShare('rice', 'quarter'));
-      expect(row('rice').getByText(takes('30 g', 'rice'))).toBeVisible();
+        screen.getByTestId(recipesTestIDs.cookLineAmount('rice')),
+      ).toHaveDisplayValue('100');
     });
 
-    it('takes an amount typed over a share, in the field as it is typed', async () => {
+    it('takes an amount typed over a part, in the field as it is typed', async () => {
       await openBag();
-      await press(recipesTestIDs.cookShare('rice', 'quarter'));
+      await leave('rice', 1 / 2);
       await enterSize('200', 'g');
       const field = await screen.findByTestId(
         recipesTestIDs.cookLineAmount('rice'),
@@ -827,7 +834,7 @@ describe('the cook sheet, with an account', () => {
       await pickItem('arborio');
       expect(nextTime()).toBeNull();
 
-      await press(recipesTestIDs.cookShare('rice', 'quarter'));
+      await leave('rice', 1 / 2);
       expect(nextTime()).toBeChecked();
     });
 

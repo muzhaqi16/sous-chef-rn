@@ -20,7 +20,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
 import { FormSelect } from '#components/molecules/FormSelect';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { Icon } from '#components/atoms/Icon';
 import { Button } from '#components/molecules/Button';
 import { Text } from '#components/atoms/Text';
@@ -37,6 +37,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { reportValidationErrors } from '#utils/validation/common';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import {
+  dayOffsetOf,
   mealRefOf,
   newMealTemplate,
   templateChanges,
@@ -50,15 +51,19 @@ import {
   type TemplateFormValues,
   type TemplateItemFormValues,
 } from './mealTemplateBuilderFormConfig';
+import { DEFAULT_PLAN_SERVINGS } from './createMealPlanFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+
+interface MealSlot {
+  dayOffset: number;
+  mealType: MealType;
+}
 
 // A meal held in the builder before it becomes a server item (create mode) or
 // mirrored from a loaded template item (edit mode; `serverId` is set).
-interface DraftItem {
+interface DraftItem extends MealSlot {
   key: string;
   serverId?: string;
-  dayOffset: number;
-  mealType: MealType;
   customMealName: string;
   recipeId: string | null;
   recipeName: string;
@@ -159,12 +164,30 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         customMealName: item.customMealName ?? '',
         recipeId: item.recipe?.id ?? null,
         recipeName: item.recipe ? recipeNameOf(item.recipe.id) : '',
-        servings: item.servings ?? 2,
+        servings: item.servings ?? loaded?.servings ?? DEFAULT_PLAN_SERVINGS,
       }))
     : draftItems;
 
-  const resetItemForm = () => {
-    itemForm.reset(templateItemDefaults('BREAKFAST', cooksFor));
+  /** The meal holding a day and meal type, the one being edited aside. */
+  const mealIn = ({ dayOffset, mealType }: MealSlot) =>
+    items.find(
+      item =>
+        item.key !== editingKey &&
+        item.dayOffset === dayOffset &&
+        item.mealType === mealType,
+    );
+
+  /** Clears the meal's form; after an add, for the same meal on its next free day. */
+  const resetItemForm = (added?: MealSlot) => {
+    const next = { dayOffset: 0, mealType: added?.mealType ?? 'BREAKFAST' };
+    if (added) {
+      next.dayOffset = added.dayOffset + 1;
+      while (mealIn(next)) next.dayOffset += 1;
+    }
+    itemForm.reset({
+      ...templateItemDefaults(next.mealType, cooksFor),
+      itemDay: String(next.dayOffset),
+    });
     setEditingKey(null);
     setEditingServerId(null);
   };
@@ -205,6 +228,17 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
   // Reaching here means the sub-form's schema passed, so the missing-name rule
   // has already reported itself on the name field.
   const onValidItem = async (values: TemplateItemFormValues) => {
+    const { dayOffset, mealType, servings } = templateMealOf(values);
+    const slot = { dayOffset, mealType };
+    // A template holds one meal per day and meal type.
+    if (mealIn(slot)) {
+      itemForm.setError('itemMealType', {
+        message: t('mealTemplateBuilder.slotTaken'),
+      });
+      return;
+    }
+    const added = editingKey === null ? slot : undefined;
+
     if (templateId) {
       const original = items.find(it => it.serverId === editingServerId);
       const ok = editingServerId
@@ -213,11 +247,9 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
             templateMealChanges(values, itemDirty, original),
           )
         : await addMeal(templateId, templateMealOf(values));
-      if (ok) resetItemForm();
+      if (ok) resetItemForm(added);
       return;
     }
-
-    const { dayOffset, mealType, servings } = templateMealOf(values);
 
     setDraftItems(prev => {
       const next: DraftItem = {
@@ -236,7 +268,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         ? prev.map(it => (it.key === editingKey ? next : it))
         : [...prev, next];
     });
-    resetItemForm();
+    resetItemForm(added);
   };
 
   const handleRemoveItem = (item: DraftItem) => {
@@ -348,7 +380,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         control={templateForm.control}
         name="defaultServings"
         render={({ field }) => (
-          <EditableCounter
+          <AmountInput
             ref={field.ref}
             label={t('labels.defaultServings')}
             value={field.value}
@@ -363,12 +395,13 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
       <Controller
         control={templateForm.control}
         name="description"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormTextArea
             ref={field.ref}
             label={t('labels.description')}
             value={field.value}
             onChangeText={field.onChange}
+            error={fieldState.error?.message}
             placeholder={t('mealTemplateBuilder.descriptionPlaceholder')}
           />
         )}
@@ -498,10 +531,11 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         <Controller
           control={itemForm.control}
           name="itemMealType"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormSelect
               label={t('labels.mealType')}
               value={field.value}
+              error={fieldState.error?.message}
               onValueChange={value => field.onChange(value)}
               options={MEAL_TYPE_ORDER.map(value => ({
                 label: t(MEAL_TYPE_LABEL_KEYS[value]),
@@ -514,14 +548,15 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
           control={itemForm.control}
           name="itemDay"
           render={({ field }) => (
-            <EditableCounter
+            <AmountInput
               ref={field.ref}
               label={t('mealTemplateBuilder.dayNumber')}
               // The field holds a zero-based offset; the control shows day 1.
               value={String((parseInt(field.value) || 0) + 1)}
-              onChangeText={text =>
-                field.onChange(String(Math.max(0, (parseInt(text) || 1) - 1)))
-              }
+              onChangeText={text => {
+                itemForm.clearErrors('itemMealType');
+                field.onChange(String(dayOffsetOf(text)));
+              }}
               min={1}
               step={1}
               notation="decimal"
@@ -532,7 +567,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
           control={itemForm.control}
           name="itemServings"
           render={({ field }) => (
-            <EditableCounter
+            <AmountInput
               ref={field.ref}
               label={t('labels.servings')}
               value={field.value}

@@ -16,8 +16,10 @@ import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 interface ItemCardProps {
   id: string;
   title: string;
-  subtitle: string | React.ReactNode;
-  onPress: () => void;
+  subtitle?: string | React.ReactNode;
+  /** A smaller, quieter line under the subtitle. */
+  note?: string;
+  onPress?: () => void;
   /** Revealed by swiping right. */
   leftActions?: SwipeAction[];
   /** Revealed by swiping left. */
@@ -26,7 +28,9 @@ interface ItemCardProps {
   badge?: BadgeContent;
   rightElement?: React.ReactNode;
   leftElement?: React.ReactNode; // Optional left element for image or icon
-  /** The row's spoken label, when `rightElement` shows text: title, subtitle and badge otherwise. */
+  /** Controls after the row's text, each its own element beside the press. */
+  trailingActions?: React.ReactNode;
+  /** The row's spoken label, when `rightElement` shows text: title, subtitle, note and badge otherwise. */
   accessibilityLabel?: string;
   measure?: RowCardProps['measure'];
   testID?: string;
@@ -41,6 +45,7 @@ const SwipeableItemCard: React.FC<ItemCardProps> = ({
   id,
   title,
   subtitle,
+  note,
   onPress,
   leftActions,
   rightActions,
@@ -48,6 +53,7 @@ const SwipeableItemCard: React.FC<ItemCardProps> = ({
   badge,
   rightElement,
   leftElement,
+  trailingActions,
   accessibilityLabel,
   measure,
   testID,
@@ -61,6 +67,7 @@ const SwipeableItemCard: React.FC<ItemCardProps> = ({
           accessibilityLabelOf(
             title,
             typeof subtitle === 'string' ? subtitle : undefined,
+            note,
             badge?.text,
           )
         }
@@ -75,9 +82,11 @@ const SwipeableItemCard: React.FC<ItemCardProps> = ({
             swipe={press}
             title={title}
             subtitle={subtitle}
+            note={note}
             badge={badge}
             rightElement={rightElement}
             leftElement={leftElement}
+            trailingActions={trailingActions}
           />
         )}
       </SwipeableItem>
@@ -89,12 +98,14 @@ const ItemCardComponent: React.FC<ItemCardProps> = props => {
   const {
     title,
     subtitle,
+    note,
     onPress,
     leftActions,
     rightActions,
     badge,
     rightElement,
     leftElement,
+    trailingActions,
     accessibilityLabel,
     measure,
     testID,
@@ -110,10 +121,12 @@ const ItemCardComponent: React.FC<ItemCardProps> = props => {
         <ListItem
           title={title}
           subtitle={subtitle}
+          note={note}
           onPress={onPress}
           badge={badge}
           rightElement={rightElement}
           leftElement={leftElement}
+          trailingActions={trailingActions}
           accessibilityLabel={accessibilityLabel}
         />
       </RowCard>

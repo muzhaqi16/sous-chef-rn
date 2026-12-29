@@ -3,6 +3,7 @@ import { translateIn } from '#i18n';
 import { number } from '#utils/validation/number';
 import {
   itemNameText,
+  netWeightRule,
   optionalMoneyRule,
   quantityCapMessage,
   withinQuantityCap,
@@ -116,14 +117,7 @@ export const shoppingItemSchema = object({
   // Net weight is ALL-OR-NOTHING in both directions: `netWeight` and
   // `netWeightUnitId` are either both set or both empty — either half alone is
   // dropped by both submit paths. Each direction reports on the field to fill.
-  netWeight: string().test(
-    'net-weight-needs-value',
-    () => t('errors.field.netWeight'),
-    (value, context: { parent: NetWeightSiblings }) => {
-      if ((value ?? '').trim()) return true;
-      return !context.parent.netWeightUnitId;
-    },
-  ),
+  netWeight: netWeightRule,
   // Satisfied by `netWeightUnitId` alone: the package size goes by unit id, as a
   // symbol or name the API does not hold creates a count unit, never a weight.
   netWeightUnit: string().test(

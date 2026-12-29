@@ -12,19 +12,16 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { Button } from '#components/molecules/Button';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { useTranslation, type TranslationKey } from '#i18n';
-import { FractionInput } from '#components/molecules/FractionInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { CollapsibleChipPicker } from '#features/pantry/components/CollapsibleChipPicker';
-import { QuantityInputFeedback } from '#features/pantry/components/QuantityInputFeedback';
-import { parseFractionalInput } from '#utils/fractionUtils';
+import { DeductionAmount } from '#features/pantry/components/DeductionAmount';
 import {
   allHeld,
   deductionCap,
   estimatedDrawOf,
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
-import { deductionLevelOf } from '#features/pantry/utils/deductionLevel';
-import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
+import { actionLevelOf } from '#features/pantry/utils/deductionLevel';
 import type { UsagePurpose } from '#entities/pantryItem/domain/usage';
 import { commonStyles } from '#styles/commonStyles';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
@@ -34,7 +31,7 @@ import {
 } from '#features/pantry/components/modals/PantryActionModal';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { Text } from '#components/atoms/Text';
-import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
+import { formatQuantityForInput } from '#utils/formatQuantity';
 import { reportValidationErrors } from '#utils/validation/common';
 import { Telemetry } from '#services/telemetry';
 import type {
@@ -157,9 +154,9 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
       );
       if (!judged.ok) return;
       setSentFrom(shared);
-      const level = deductionLevelOf(judged.amount, shared);
+      const level = actionLevelOf(judged.amount, shared);
       const quantity = level?.amount ?? judged.amount;
-      if (level) {
+      if (level?.of === 'package') {
         Telemetry.trackEvent('package_amount_stated', {
           where: 'use',
           by: givenBy,
@@ -226,29 +223,17 @@ const ConsumeFields: React.FC<{
   };
   const quantityInput = quantity.value ?? untypedQuantity(shared);
   const useAll = allHeld(shared);
-  const activeUnitText = unitLabel(shared.activeUnit);
-  const consumeAmount = parseFractionalInput(quantityInput);
-  const { conversion, remaining, available } = useQuantityFeedback(
-    consumeAmount,
-    shared,
-  );
 
   return (
     <>
       {/* Quantity Input */}
       <View style={styles.quantity}>
-        <FractionInput
-          label={
-            // A row made offline holds a unit with no symbol to name.
-            activeUnitText
-              ? `${t('pantryAction.howMuch')} (${activeUnitText})`
-              : t('pantryAction.howMuch')
-          }
-          error={quantityState.error?.message}
-          required
+        <DeductionAmount
           ref={quantityRef}
+          shared={shared}
           value={quantityInput}
-          onChangeText={text => give(text, 'typed')}
+          onGive={give}
+          error={quantityState.error?.message}
           testID={pantryTestIDs.consumeQuantity}
           accessory={
             compact ? (
@@ -266,23 +251,6 @@ const ConsumeFields: React.FC<{
               />
             ) : null
           }
-        />
-        <QuantityInputFeedback
-          // A message on the field says it; the line below would repeat it.
-          remaining={quantityState.error ? null : remaining}
-          available={available}
-          consumeUnit={shared.activeUnit}
-          isConvertedUnit={shared.isConvertedUnit}
-          previewText={conversion.previewText}
-          previewLoading={conversion.previewLoading}
-          conversionConfidence={conversion.confidence}
-          level={deductionLevelOf(consumeAmount, shared)}
-          commonFractions={shared.commonFractions}
-          onAmountSelect={(value, by) =>
-            give(formatQuantityForInput(value), by)
-          }
-          selectedFractionValue={consumeAmount ?? undefined}
-          onEnterSize={shared.onEnterSize}
         />
         {showFifoHint ? (
           <Text role="caption" style={commonStyles.bottomSheetHelperText}>
@@ -341,7 +309,7 @@ const ConsumeFields: React.FC<{
   );
 };
 
-// The field and the feedback on what it holds read as one block.
+// The amount and what is said of it read as one block.
 const styles = StyleSheet.create(theme => ({
   quantity: {
     gap: theme.spacing.sm,

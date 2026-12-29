@@ -129,8 +129,8 @@ const FORM_OWNERS: Record<string, string> = {
   changePasswordSchema: 'src/features/profile/screens/ChangePasswordScreen.tsx',
   templateItemSchema:
     'src/features/mealPlan/screens/MealTemplateBuilderScreen.tsx',
-  // Resolved by SearchResults; its fields are written and re-run here.
-  scanAmountSchema: 'src/features/barcode/components/ScanAmountSection.tsx',
+  // Resolved by ScannedProductSheet; its fields are written and re-run here.
+  scannedProductSchema: 'src/features/barcode/components/ScanAmountFields.tsx',
   receiptLineSchema: 'src/features/receipts/components/ReceiptLineSheet.tsx',
   restockSchema:
     'src/features/pantry/components/modals/RestockPantryItemModal.tsx',

@@ -37,7 +37,7 @@ interface ReviewSectionProps {
   isOwnRecipe: boolean;
   /** Whether a first review is taken: the API refuses one until it is published. */
   canReview: boolean;
-  createReview: (rating: number, comment?: string) => Promise<void>;
+  createReview: (rating: number, comment: string | null) => Promise<void>;
   updateReview: (reviewId: string, changes: ReviewChanges) => Promise<void>;
   deleteReview: (id: string) => Promise<void>;
   toggleHelpful: (reviewId: string, isHelpful: boolean) => Promise<void>;
@@ -80,7 +80,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
     ? reviews.filter(r => r.id !== userReview.id)
     : reviews;
 
-  const handleSubmit = async (rating: number, comment?: string) => {
+  const handleSubmit = async (rating: number, comment: string | null) => {
     if (hasReviewed && userReview) {
       await updateReview(userReview.id, { rating, comment });
     } else {

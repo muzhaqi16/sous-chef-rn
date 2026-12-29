@@ -166,7 +166,10 @@ const SwipeableItemComponent: React.FC<SwipeableItemProps> = ({
     onLongPress,
     testID: testIDPrefix,
     accessibilityLabel,
-    accessibilityHint: t('a11y.swipeForActions'),
+    accessibilityHint:
+      allActions.length > 0
+        ? t('a11y.swipeForActions')
+        : t('labels.tapToViewDetails'),
     accessibilityActions,
     onAccessibilityAction: handleAccessibilityAction,
   };

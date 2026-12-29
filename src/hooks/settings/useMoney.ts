@@ -9,9 +9,9 @@ import { formatCurrency } from '#utils/formatters/number';
 import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
 
 /**
- * Money at its currency's `decimalPlaces`, the precision the server stores it
- * in, so every client and the admin show the same digits. Until the device
- * holds the currency table, Intl's own digits for the code.
+ * Money at its currency's `decimalPlaces`, which the server rounds a total to;
+ * a price per unit keeps the figures it has under that. Until the device holds
+ * the currency table, Intl's own digits for the code.
  */
 export function useFormatCurrency(): FormatCurrency {
   const decimalsOf = useCurrencyDecimals();

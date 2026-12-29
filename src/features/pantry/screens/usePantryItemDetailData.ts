@@ -69,7 +69,7 @@ export function usePantryItemDetailData(itemId: string) {
   const usage = itemData?.pantryItem?.usageRecordsConnection;
   const history = {
     records: (usage?.edges ?? []).map(({ node }) =>
-      toUsageRecord(node, units, nameOf),
+      toUsageRecord(node, { stack: item, units, nameOf }),
     ),
     totalCount: usage?.totalCount ?? 0,
   };

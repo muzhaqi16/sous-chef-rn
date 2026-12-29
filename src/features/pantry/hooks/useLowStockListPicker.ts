@@ -2,27 +2,18 @@ import { useState } from 'react';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { toastService } from '#services/toastService';
 import { useTranslation } from '#i18n';
-import type { AddToListOutcome } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
-
-/** One low-stock row, in the shape `addToList` needs. */
-export interface LowStockAddition {
-  itemId: string;
-  display: { itemName: string; unitId?: string };
-}
-
-type AddToList = (
-  shoppingListId: string | null | undefined,
-  itemId: string,
-  display: { itemName: string; unitId?: string },
-) => Promise<AddToListOutcome>;
+import type {
+  AddToList,
+  StackToRestock,
+} from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 
 /** What the picker will add once a list is chosen. */
-type PickerTarget = { kind: 'all' } | { kind: 'row'; row: LowStockAddition };
+type PickerTarget = { kind: 'all' } | { kind: 'row'; row: StackToRestock };
 
 interface Options {
   addToList: AddToList;
   /** The rows on screen. The button adds what the person is looking at. */
-  rows: () => LowStockAddition[];
+  rows: () => readonly StackToRestock[];
   homeId: string | undefined;
 }
 
@@ -43,7 +34,7 @@ export function useLowStockListPicker({ addToList, rows, homeId }: Options) {
 
   const openForAll = () => setTarget({ kind: 'all' });
 
-  const openForRow = (row: LowStockAddition) => setTarget({ kind: 'row', row });
+  const openForRow = (row: StackToRestock) => setTarget({ kind: 'row', row });
 
   const addTo = async (listId: string, picked: PickerTarget) => {
     const targets = picked.kind === 'row' ? [picked.row] : rows();
@@ -52,7 +43,7 @@ export function useLowStockListPicker({ addToList, rows, homeId }: Options) {
     setBusy(true);
     let kept = 0;
     for (const row of targets) {
-      const outcome = await addToList(listId, row.itemId, row.display);
+      const { outcome } = await addToList(listId, row);
       if (outcome === 'kept') kept += 1;
     }
     setBusy(false);

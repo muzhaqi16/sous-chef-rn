@@ -1,5 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import type { HomeInviteSurface } from '#entities/home/domain/home';
+import { inviteStatusAt } from '#entities/home/domain/inviteStatus';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { HomeInviteSurfaceDocument } from './useHomeInviteSurface.generated';
 
@@ -29,7 +30,7 @@ export function useHomeInviteSurface(
       id: node.id,
       email: node.email,
       recipientName: node.recipientName ?? null,
-      status: node.status,
+      status: inviteStatusAt(node),
       inviterId: node.inviter?.id ?? null,
     })),
   };

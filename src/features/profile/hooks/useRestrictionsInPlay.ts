@@ -1,3 +1,4 @@
+import { canAlert } from '#domain/dietary';
 import { useHeldRestrictions } from './useHeldRestrictions';
 
 /**
@@ -9,6 +10,6 @@ export function useRestrictionsInPlay(
   homeId: string | null | undefined,
 ): boolean | null {
   const { restrictions, complete } = useHeldRestrictions(homeId);
-  if (restrictions.length > 0) return true;
+  if (restrictions.some(canAlert)) return true;
   return complete ? false : null;
 }

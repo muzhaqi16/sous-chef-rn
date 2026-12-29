@@ -20,7 +20,7 @@ import { counted } from '#/test-utils/countedEvents';
 import { saidRecorded, tapFix } from '#/test-utils/stockMessages';
 import { Text } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
-import { PACKAGE_LEVELS } from '#entities/pantryItem/domain/openPackage';
+import { PART_LEVELS } from '#domain/partLevels';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import {
   AdjustPantryItemQuantityDocument,
@@ -68,7 +68,7 @@ const field = () => screen.getByTestId(pantryTestIDs.countAmount);
 const type = (amount: string) => () => fireEvent.changeText(field(), amount);
 const press = (id: string) => () => fireEvent.press(screen.getByTestId(id));
 const setLevel = (level: number) =>
-  press(pantryTestIDs.packageLevelMark(PACKAGE_LEVELS.indexOf(level)));
+  press(pantryTestIDs.packageLevelMark(PART_LEVELS.indexOf(level)));
 const justBought = press(pantryTestIDs.countJustBought);
 const alreadyHere = press(pantryTestIDs.countAlreadyHere);
 const paid = (price: string) => () =>
@@ -104,6 +104,9 @@ const jars = (held: number) => ({
   unit: { symbol: 'jar' },
 });
 
+const namesNoDate = () =>
+  expect(screen.queryByText(t('stockCount.joinsRest'))).toBeNull();
+
 beforeEach(() => jest.clearAllMocks());
 
 it.each<{
@@ -119,11 +122,20 @@ it.each<{
   {
     what: 'one jar fewer, the open one as it was',
     of: jars(2.5),
-    opensOn: '3',
-    change: [type('2')],
+    opensOn: '2 1/2',
+    change: [type('1 1/2')],
     sends: packages(1, 0.5, 'jar'),
     reads: '1 1/2 jars',
     says: 'Counted 1 jar less',
+  },
+  {
+    what: 'the open one finished, the others as they were',
+    of: jars(2.5),
+    opensOn: '2 1/2',
+    change: [setLevel(0)],
+    sends: packages(2, 0, 'jar'),
+    reads: '2 jars',
+    says: 'Counted 1/2 jar less',
   },
   {
     what: 'the open one emptier than recorded',
@@ -137,7 +149,7 @@ it.each<{
   {
     what: 'the open one fuller than recorded, which is nothing more',
     of: jars(1.25),
-    opensOn: '2',
+    opensOn: '1 1/4',
     change: [setLevel(1 / 2)],
     sends: packages(1, 0.5, 'jar'),
     reads: '1 1/2 jars',
@@ -162,7 +174,8 @@ it.each<{
       ],
     },
     opensOn: '3/4',
-    change: [type('1/2')],
+    // More of what has no date first, which is said without one.
+    change: [type('1'), namesNoDate, type('1/2')],
     sends: { quantity: inUnit(0.5, 'jar') },
     reads: '1/2 jar',
     says: 'Counted 1/4 jar less',

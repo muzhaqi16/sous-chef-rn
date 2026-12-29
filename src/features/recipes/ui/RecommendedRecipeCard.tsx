@@ -4,8 +4,7 @@ import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { ItemCard } from '#components/organisms/ItemCard';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { recipeCardBasics } from '#features/recipes/utils/recipeCardText';
-import { matchStatus } from './matchStatus';
-import { recipeRowText } from './RecipeRowText';
+import { formatPercent } from '#utils/formatters/number';
 import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 
 interface RecommendedRecipeCardProps {
@@ -30,18 +29,22 @@ export const RecommendedRecipeCard: React.FC<RecommendedRecipeCardProps> = ({
   const { title, subtitle, imageUrl } = recipe
     ? recipeCardBasics(recipe, t)
     : { title: name, subtitle: '', imageUrl: undefined };
-  // It was sent with a share and no count, and the pantry has moved on since.
-  const match = matchStatus(
-    { usesHeld: matchPercentage > 0, missingIngredientCount: null },
-    t,
-    t('recipes.coverageWhenSuggested', { percent: matchPercentage }),
-  );
-
   return (
     <ItemCard
       id={recipeId}
       title={title}
-      {...recipeRowText({ title, subtitle, match })}
+      subtitle={subtitle}
+      // It was sent with a share and no count, and the pantry has moved on since.
+      badge={{
+        text: t('recipes.coverageWhenSuggested', { percent: matchPercentage }),
+        lines: [
+          {
+            icon: 'checkmark-circle',
+            text: formatPercent(matchPercentage / 100),
+            variant: 'success',
+          },
+        ],
+      }}
       leftElement={<RowThumbnail uri={imageUrl} />}
       onPress={() => toRecipeDetail({ recipeId })}
     />

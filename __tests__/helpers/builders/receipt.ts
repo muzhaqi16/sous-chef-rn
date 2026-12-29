@@ -88,7 +88,11 @@ export const checkInAnswer =
     failure = { code: ErrorCode.ValidationFailed, errorId: null },
   }: {
     refuses?: (line: SentCheckInLine) => boolean;
-    failure?: { code: ErrorCode; errorId: string | null };
+    failure?: {
+      code: ErrorCode;
+      errorId: string | null;
+      issues?: { path: string }[];
+    };
   } = {}) =>
   (
     variables: OperationVariables,

@@ -25,7 +25,6 @@ export const preparePantryItemCreate: ReplayPreparer = async (
 /**
  * A refused count the person retries, a stock check's or an item's own, applies
  * to each stack as it is now, keeping what was counted (`restatedCount`).
- * Replayed on its own, it keeps the version the household saw.
  */
 export const retryCountAsItStands: ReplayPreparer = ({
   variables,

@@ -49,6 +49,7 @@ export const receiptsTestIDs = {
   lineEarlierPurchase: (purchaseId: string) =>
     `receipt-line-earlier-purchase-${purchaseId}`,
   lineSave: 'receipt-line-save',
+  lineQuantity: 'receipt-line-quantity',
   /** What one package holds, when the line counts packages. */
   lineSize: 'receipt-line-size',
   lineSizeUnit: 'receipt-line-size-unit',

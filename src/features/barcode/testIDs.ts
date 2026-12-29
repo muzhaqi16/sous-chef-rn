@@ -5,22 +5,38 @@
 export const barcodeTestIDs = {
   /** `ProductResultCard`'s edit action: the press target, and its label. */
   productEditAction: 'product-result-edit-action',
-  /** What a pantry add records: its summary, which opens the fields below. */
-  scanAmountSummary: 'scan-amount-summary',
+  /** What has been scanned for the pantry, under the camera, and its way on. */
+  scanTray: 'scan-tray',
+  scanDone: 'scan-done',
+  /** Everything scanned, to check and save. */
+  scanReviewScreen: 'scan-review-screen',
+  scanReviewMenu: 'scan-review-menu',
+  scanListPlace: 'scan-list-place',
+  scanMore: 'scan-more',
+  scanSave: 'scan-save',
+  /** A scanned product's row, in either place, by its id. */
+  scannedRow: (id: string) => `scanned-row-${id}`,
+  scannedRowCount: (id: string) => `scanned-row-count-${id}`,
+  scannedRowTakeOut: (id: string) => `scanned-row-take-out-${id}`,
+  /** The sheet that row opens. */
+  scannedProductName: 'scanned-product-name',
+  scannedProductPlace: 'scanned-product-place',
+  scannedProductSave: 'scanned-product-save',
+  scannedProductAbout: 'scanned-product-about',
   scanAmountQuantity: 'scan-amount-quantity',
   scanAmountUnit: 'scan-amount-unit',
   scanAmountSize: 'scan-amount-size',
   scanAmountSizeUnit: 'scan-amount-size-unit',
-  /** The expiry date a pantry add states, open beside the amount. */
+  /** The expiry date a pantry add states. */
   scanExpiry: 'scan-expiry',
-  /** The scan's add to its destination (the pantry, a list, the cart). */
+  /** The scan's add to its destination (a list, the cart). */
   scanAdd: 'scan-add',
   /** The scanned product's nutrition card. */
   productNutrition: 'product-nutrition',
-  /** The household's dietary alerts on a scan, and its offline note. */
+  /** The mark of what the household avoids in a scan, and its offline note. */
   householdAlerts: 'household-alerts',
   householdUnchecked: 'household-unchecked',
-  /** The label caveat alone, on a checked product that matched nothing. */
+  /** The label caveat, on a product that was checked. */
   householdCaveat: 'household-caveat',
   /** A product of the same kind that raises no alert. */
   householdAlternative: (itemId: string) => `household-alternative-${itemId}`,

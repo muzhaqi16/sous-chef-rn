@@ -15,9 +15,13 @@ import { t } from '../../helpers/i18n';
 import { TIMEOUTS } from '../../helpers/waitFor';
 import { tapByID } from '../../helpers/actions';
 import { expectDisappearsAfter } from '../../helpers/assertions';
+import { kitTestIDs } from '../../../src/components/testIDs';
 import { shoppingListTestIDs } from '../../../src/features/shoppingList/testIDs';
 
 const editForm = shoppingListTestIDs.editItemForm;
+const quantityIncrease = kitTestIDs.amountIncrease(
+  shoppingListTestIDs.quantityEditInput,
+);
 
 describe('Shopping List CRUD', () => {
   const shoppingListScreen = new ShoppingListScreen();
@@ -123,12 +127,9 @@ describe('Shopping List CRUD', () => {
         .toBeVisible()
         .withTimeout(TIMEOUTS.DEFAULT);
 
-      // Swipe RIGHT. `SortableItem` splits the two actions across the sides —
-      // `leftActions` is edit, `rightActions` is delete — and RNGH reveals the
-      // LEFT tray on a right swipe. So a LEFT swipe (the delete test's gesture)
-      // can never surface edit, however long it waits. Tapping the row is not
-      // the answer either; that opens the item detail screen.
-      await element(by.text(originalName)).swipe('right', 'fast', 0.7);
+      // Edit sits beside delete under a left swipe; tapping the row opens the
+      // item's detail screen instead.
+      await element(by.text(originalName)).swipe('left', 'fast', 0.7);
 
       // The row prefix ends in the item id and the action appends `-edit`, so
       // the id sits in the MIDDLE and only a pattern finds an unknown row's edit.
@@ -173,33 +174,18 @@ describe('Shopping List CRUD', () => {
         .atIndex(0)
         .tap();
 
-      await waitFor(element(by.id(shoppingListTestIDs.quantityEditIncrement)))
+      await waitFor(element(by.id(quantityIncrease)))
         .toBeVisible()
         .withTimeout(TIMEOUTS.DEFAULT);
+      await element(by.id(quantityIncrease)).tap();
+      // Saving nothing changed closes the sheet too, so the tap is read first.
+      await waitFor(element(by.id(shoppingListTestIDs.quantityEditInput)))
+        .toHaveText('2')
+        .withTimeout(TIMEOUTS.DEFAULT);
 
-      // Save is `disabled: !hasChanges`, and tapping a disabled Pressable is a
-      // silent no-op, so a missed increment surfaces 15s later as "the sheet did
-      // not close" — pointing at the save, not at the tap that never landed.
-      // Hence increment-and-re-save rather than trusting the first tap. The wait
-      // is long because the sheet closes on the mutation's response: it covers
-      // the round trip plus the Apollo cache write, not just an animation.
-      for (let attempt = 0; attempt < 2; attempt++) {
-        await element(by.id(shoppingListTestIDs.quantityEditIncrement)).tap();
-        await element(by.id(shoppingListTestIDs.quantityEditSaveButton)).tap();
-
-        try {
-          await waitFor(
-            element(by.id(shoppingListTestIDs.quantityEditIncrement)),
-          )
-            .not.toBeVisible()
-            .withTimeout(15000);
-          break;
-        } catch (error) {
-          if (attempt === 1) {
-            throw error;
-          }
-        }
-      }
+      await expectDisappearsAfter(quantityIncrease, () =>
+        element(by.id(shoppingListTestIDs.quantityEditSaveButton)).tap(),
+      );
       await shoppingListScreen.waitForScreen();
     });
   });

@@ -8,6 +8,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { Icon } from '#components/atoms/Icon';
 import { StyleSheet } from 'react-native-unistyles';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
+import { MAX_PROFILE_SIZE } from '#utils/imageValidation';
 import type { ImageFile } from '#types/media';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
@@ -38,7 +39,9 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
     }
   });
 
-  const { takePhoto, pickPhoto } = usePhotoCapture({ forProfile: true });
+  const { takePhoto, pickPhoto } = usePhotoCapture({
+    maxBytes: MAX_PROFILE_SIZE,
+  });
 
   const selectImage = ([imageFile]: ImageFile[]) => {
     if (!imageFile) return;

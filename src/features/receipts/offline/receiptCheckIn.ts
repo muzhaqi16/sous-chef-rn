@@ -5,6 +5,7 @@ import type { Refusal } from '#apollo/pendingWrites/types';
 import {
   extractMutationPayload,
   firstIssuePath,
+  namedSegments,
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -108,6 +109,11 @@ const checkInSentOf = (variables: { input?: unknown }): CheckInSent | null => {
   };
 };
 
+/** The line's field a refusal is on: `lines[2].stockAmount.packages` is `stockAmount`. */
+const lineFieldOf = (issues: unknown): string | null =>
+  namedSegments(firstIssuePath(issues))[1] ?? null;
+
+/** Each line's outcome as a check-in's answer states it, sent now or replayed. */
 export const resultsOf = (data: unknown): CheckInLineResult[] => {
   const payload: unknown = extractMutationPayload(data);
   if (!isRecord(payload) || !Array.isArray(payload.results)) return [];
@@ -124,7 +130,11 @@ export const resultsOf = (data: unknown): CheckInLineResult[] => {
               typeof result.failure.code === 'string'
                 ? {
                     code: result.failure.code,
-                    field: firstIssuePath(result.failure.issues),
+                    field: lineFieldOf(result.failure.issues),
+                    errorId:
+                      typeof result.failure.errorId === 'string'
+                        ? result.failure.errorId
+                        : null,
                   }
                 : null,
             item: refOf(result.item),

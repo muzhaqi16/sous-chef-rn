@@ -259,6 +259,11 @@ describe('heldAfterDraw', () => {
     [2, 32, 24, 1.5],
     // Emptied.
     [1, 64, 0, 0],
+    // A third used three times, as typed: none left of one, one left of two.
+    [1, 1, 0.000001, 0],
+    [2, 2, 1.000001, 1],
+    // One of 18 eggs used: no whole pack.
+    [1, 18, 17, 0.944444444],
   ])(
     '%p packages holding %p, left with %p, hold %p',
     (held, before, after, expected) => {
@@ -274,6 +279,7 @@ describe('packagesStarted', () => {
     [1, 1],
     // Float noise past the ninth decimal is not another package.
     [1.0000000001, 1],
+    [1.000001, 1],
     [0, 0],
   ])('%p held counts as %p', (held, expected) => {
     expect(packagesStarted(held)).toBe(expected);

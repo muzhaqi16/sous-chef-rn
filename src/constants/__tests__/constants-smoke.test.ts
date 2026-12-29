@@ -48,7 +48,7 @@ describe('animations constants', () => {
 
 describe('dietary constants', () => {
   it('exports DIETARY_LIMITS with expected ranges', () => {
-    expect(DIETARY_LIMITS.cookTime).toEqual({ min: 0, max: 480 });
+    expect(DIETARY_LIMITS.cookTime).toEqual({ min: 1, max: 480 });
     expect(DIETARY_LIMITS.calories).toEqual({ min: 0, max: 10000 });
     expect(DIETARY_LIMITS.protein).toEqual({ min: 0, max: 500 });
   });

@@ -4,7 +4,7 @@
  * server does for an account (`domain/packages.ts` has the rules).
  */
 import { and, eq, inArray } from 'drizzle-orm';
-import { isDiscardedOn } from '#domain/expiry';
+import { dateOnceOpened, isDiscardedOn } from '#domain/expiry';
 import type { Money } from '#domain/money';
 import { sameFood } from '#domain/sameFood';
 import { moneyOf } from '#entities/currency/moneyData';
@@ -28,8 +28,16 @@ import {
   countOf,
   currentStockOf,
   drawFrom,
+  holdsOpenedAlone,
+  isCountedAsWeighed,
+  isFoundFull,
+  isPartUsed,
+  leftSealedBy,
+  type Opening,
   packageHeld,
   type PackageLeft,
+  type Packaging,
+  packagingOf,
   type Recount,
   recountEach,
   recountTo,
@@ -41,6 +49,8 @@ import {
   stackAmountIn,
   stackMeasure,
 } from './domain/stackAmount';
+import { isInFreezer } from './domain/pantryItem';
+import { dateWhileSealed } from './domain/stackExpiry';
 import { packagesStarted, snapStock } from './domain/stockDisplay';
 import {
   PANTRY_ITEM_BATCH_DEFAULTS,
@@ -55,10 +65,14 @@ import type { Size } from './restatedPackages';
 import { typedExpiryKind } from './restatedStack';
 import { stackMeasureOf } from './stackMeasure';
 import {
+  bumpStockFields,
+  drawInsideFields,
   heldStockFields,
+  type PackageContents,
   readingOf,
   remainingAt,
   stackUnitsIn,
+  storageOf,
 } from './stockRows';
 
 type StackRow = PantryItemFields;
@@ -131,48 +145,62 @@ export const batchHeld = ({
     otherwise: quantity.value,
   });
 
+/** What one of a package holds: what it says, else as its stack does. */
+const packageContents = (
+  stack: StackRow,
+  { packageSize, portionsPerTrackingUnit }: BatchRow,
+): { size: Size | null; portions: number | null } => ({
+  size:
+    packageSize ??
+    (stack.packageSize && {
+      value: stack.packageSize.value,
+      unitId: stack.packageSize.unit.id,
+    }),
+  portions: portionsPerTrackingUnit ?? stack.portionsPerTrackingUnit,
+});
+
 /** A stack's package as the rules read it, weighed in the stack's package unit. */
 function packageOf(
   stack: StackRow,
   batch: BatchRow,
   units: UnitIndex,
 ): HeldPackage {
-  const { packageSize } = batch;
+  const { size, portions } = packageContents(stack, batch);
   const weighedIn = stack.packageSize?.unit.id;
   return {
     batch,
     id: batch.id,
     isOpened: batch.isOpened,
+    openedAt: batch.openedAt,
     expiresOn: batch.expiresOn,
     expiryKind: batch.expiryKind,
     createdAt: batch.createdAt,
     held: batchHeld(batch),
     size:
-      packageSize && weighedIn
+      size && weighedIn
         ? quantityIn(
-            { quantity: packageSize.value, unitId: packageSize.unitId },
+            { quantity: size.value, unitId: size.unitId },
             weighedIn,
             units,
           )
         : null,
-    portions: batch.portionsPerTrackingUnit,
+    portions,
     unitCost: batch.unitPrice && moneyOf(batch.unitPrice.money),
   };
 }
 
-const datesOf = (batch: BatchRow | undefined): PackageDates | undefined =>
-  batch && {
-    expiresOn: batch.expiresOn,
-    expiryKind: batch.expiryKind,
-    isExpiryManual: batch.isExpiryManual,
-    ifFrozenExpiresOn: batch.ifFrozenExpiresOn,
-    ifFrozenExpiryKind: batch.ifFrozenExpiryKind,
-    ifThawedDaysLeft: batch.ifThawedDaysLeft,
-    ifThawedExpiryKind: batch.ifThawedExpiryKind,
-    wasPastDateWhenFrozen: batch.wasPastDateWhenFrozen,
-    willLoseDateIfFrozen: batch.willLoseDateIfFrozen,
-    willLoseDateIfThawed: batch.willLoseDateIfThawed,
-  };
+const datesOf = (batch: BatchRow): PackageDates => ({
+  expiresOn: batch.expiresOn,
+  expiryKind: batch.expiryKind,
+  isExpiryManual: batch.isExpiryManual,
+  ifFrozenExpiresOn: batch.ifFrozenExpiresOn,
+  ifFrozenExpiryKind: batch.ifFrozenExpiryKind,
+  ifThawedDaysLeft: batch.ifThawedDaysLeft,
+  ifThawedExpiryKind: batch.ifThawedExpiryKind,
+  wasPastDateWhenFrozen: batch.wasPastDateWhenFrozen,
+  willLoseDateIfFrozen: batch.willLoseDateIfFrozen,
+  willLoseDateIfThawed: batch.willLoseDateIfThawed,
+});
 
 /** What a package's row shows once it holds `held` of the stack's unit. */
 const heldIn = (
@@ -232,6 +260,14 @@ const totalOf = ({
   currencyCode,
 });
 
+/** The number the stack's next package takes. */
+const nextBatchNumber = (edit: RowEdit, stackId: string): number =>
+  1 +
+  Math.max(
+    0,
+    ...batchesOf(edit, stackId).map(({ batchNumber }) => batchNumber),
+  );
+
 /** A package's row, put beside the stack's others and numbered after them. */
 function putPackage(
   edit: RowEdit,
@@ -248,12 +284,7 @@ function putPackage(
     ...PANTRY_ITEM_BATCH_DEFAULTS.fields,
     id: pack.id,
     pantryItemId: stack.id,
-    batchNumber:
-      1 +
-      Math.max(
-        0,
-        ...batchesOf(edit, stack.id).map(({ batchNumber }) => batchNumber),
-      ),
+    batchNumber: nextBatchNumber(edit, stack.id),
     createdAt: now,
     updatedAt: now,
     packageSize: weighed && readingOf(weighed.value, weighed.unitId),
@@ -266,6 +297,7 @@ function putPackage(
     notes: pack.notes ?? null,
     ...(value && {
       unitPrice: priceOf(value, pack.held, stack.trackingUnit.id),
+      totalCost: totalOf(value),
     }),
     // Only a purchase has a total: the sign-up upload sends a price for it alone.
     ...(paid && {
@@ -326,8 +358,11 @@ function packaged(
   };
 }
 
+const packagingIn = (stack: StackRow, units: UnitIndex): Packaging =>
+  packagingOf(units.get(stack.trackingUnit.id));
+
 const countsPackages = (stack: StackRow, units: UnitIndex): boolean =>
-  units.get(stack.trackingUnit.id)?.type === UnitType.Count;
+  packagingIn(stack, units).isCounted;
 
 /** A stack's figures and date as its packages say them. */
 function readOff(
@@ -379,9 +414,9 @@ function restack(
   // A part-used package is an open one, whoever left it so, and is drawn first.
   // Only an opening or a use says the day, and with none a full one is sealed.
   for (const { batch, held } of countsPackages(stack, units) ? packages : []) {
-    const isPartUsed = !Number.isInteger(snapStock(held));
-    if (isPartUsed ? !batch.isOpened : batch.isOpened && !batch.openedAt) {
-      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, { isOpened: isPartUsed });
+    const isOpened = isPartUsed(held);
+    if (isOpened ? !batch.isOpened : batch.isOpened && !batch.openedAt) {
+      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, { isOpened });
     }
   }
   const { quantity, value } = stackOf(packages);
@@ -398,25 +433,192 @@ function restack(
   });
 }
 
-/** Packages left holding what a change says; one that holds nothing is used up. */
-function leave(
+/** When a package is opened, and the batch its sealed ones are set apart in. */
+export interface Opened {
+  /** The person's own day, which its opened life counts from. */
+  today: string | null;
+  /** The id of that batch; null where only the server names it. */
+  sealedId: string | null;
+}
+
+/** What a batch's row shows once it holds `held`, worth its share of what it was. */
+const leftIn = (
+  { batch, held: was }: HeldPackage,
+  held: number,
+): Pick<BatchRow, 'quantity' | 'remaining' | 'totalCost'> => {
+  const worth = batch.totalCost && moneyOf(batch.totalCost);
+  return {
+    ...heldIn(batch, held),
+    totalCost:
+      worth &&
+      totalOf({ ...worth, amount: was > 0 ? (worth.amount * held) / was : 0 }),
+  };
+};
+
+/** The date a batch takes once opened; in the freezer only the server knows it. */
+const datesOnceOpened = (
+  stack: StackRow,
+  batch: BatchRow,
+  today: string | null,
+) =>
+  today === null || isInFreezer(storageOf(stack))
+    ? null
+    : dateOnceOpened(batch, stack.item.shelfLifeOpenedDays, today);
+
+/** The date a batch had before it was opened, for stock of it still sealed. */
+const datesWhileSealed = (stack: StackRow, batch: BatchRow) =>
+  isInFreezer(storageOf(stack))
+    ? null
+    : dateWhileSealed(
+        { ...storageOf(stack), shelfLifeDays: stack.item.shelfLifeDays },
+        batch,
+      );
+
+/** The dates more of `pack` takes: its own, or while it was sealed where it is open. */
+const datesForMoreOf = (
+  { stack, units }: Pick<PackagedStack, 'stack' | 'units'>,
+  pack: HeldPackage,
+): PackageDates => ({
+  ...datesOf(pack.batch),
+  ...(holdsOpenedAlone(pack, packagingIn(stack, units)) &&
+    datesWhileSealed(stack, pack.batch)),
+});
+
+/**
+ * Opens a package of a batch that holds `held`: the batch keeps what is opened,
+ * and what stays sealed is a batch of the same purchase, price and arrival.
+ */
+function openIn(
   edit: RowEdit,
-  packages: readonly HeldPackage[],
-  left: readonly PackageLeft[],
+  { stack, units }: Pick<PackagedStack, 'stack' | 'units'>,
+  { pack, held }: { pack: HeldPackage; held: number },
+  { opening, today, sealedId }: Opened & { opening: Opening },
   now: string,
-  { opens }: { opens: boolean },
 ): void {
-  const byId = new Map(packages.map(pack => [pack.id, pack.batch]));
-  for (const { id, held } of left) {
-    const batch = byId.get(id);
-    if (!batch) continue;
-    edit.patch(PANTRY_ITEM_BATCH_TABLE, id, {
-      ...heldIn(batch, held),
-      ...(held === 0 && { status: BatchStatus.Depleted, depletedAt: now }),
-      ...(opens && { isOpened: true, openedAt: batch.openedAt ?? now }),
+  const { batch } = pack;
+  const sealed = leftSealedBy(opening, held, packagingIn(stack, units));
+  if (sealed === null) {
+    edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+      ...leftIn(pack, held),
+      isOpened: false,
+      updatedAt: now,
+    });
+    return;
+  }
+  const isSetApart =
+    sealed > 0 && !!sealedId && !edit.read(PANTRY_ITEM_BATCH_TABLE, sealedId);
+  if (isSetApart) {
+    edit.put(PANTRY_ITEM_BATCH_TABLE, {
+      ...batch,
+      ...leftIn(pack, sealed),
+      id: sealedId,
+      batchNumber: nextBatchNumber(edit, stack.id),
+      isOpened: false,
+      version: NEW_ROW_VERSION,
       updatedAt: now,
     });
   }
+  edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+    ...leftIn(pack, isSetApart ? snapStock(held - sealed) : held),
+    ...datesOnceOpened(stack, batch, today),
+    isOpened: true,
+    openedAt: now,
+    updatedAt: now,
+  });
+}
+
+/**
+ * Packages left holding what a change says; one that holds nothing is used up.
+ * A use opens a batch nobody had, and a count seals one it finds full again.
+ */
+function leave(
+  edit: RowEdit,
+  held: PackagedStack,
+  left: readonly PackageLeft[],
+  now: string,
+  opens: Opened | null,
+): void {
+  const { stack, units, packages } = held;
+  const byId = new Map(packages.map(pack => [pack.id, pack]));
+  const isCounted = countsPackages(stack, units);
+  for (const change of left) {
+    const pack = byId.get(change.id);
+    if (!pack) continue;
+    const { batch } = pack;
+    if (opens && change.held > 0 && batch.openedAt === null) {
+      openIn(
+        edit,
+        held,
+        { pack, held: change.held },
+        { ...opens, opening: { by: 'use' } },
+        now,
+      );
+      continue;
+    }
+    const isSealedAgain =
+      isCounted &&
+      batch.openedAt !== null &&
+      isFoundFull(pack.held, change.held);
+    edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+      ...leftIn(pack, change.held),
+      ...(change.held === 0 && {
+        status: BatchStatus.Depleted,
+        depletedAt: now,
+      }),
+      ...(isSealedAgain && {
+        ...datesWhileSealed(stack, batch),
+        isOpened: false,
+        openedAt: null,
+      }),
+      updatedAt: now,
+    });
+  }
+}
+
+/**
+ * Opens a package of a batch a person says they opened: `opened` of it, else as
+ * its unit says. The stack holds what it did, and reads a sooner date.
+ */
+export function openBatch(
+  edit: RowEdit,
+  batchId: string,
+  { opened, ...rest }: Opened & { opened: number | null },
+  now: string,
+): void {
+  const batch = edit.read(PANTRY_ITEM_BATCH_TABLE, batchId);
+  const stack = batch && edit.read(PANTRY_ITEM_TABLE, batch.pantryItemId);
+  if (!stack || batch.openedAt !== null) return;
+  const units = stackUnitsIn(edit, stack);
+  const pack = packageOf(stack, batch, units);
+  const inUse = activePackagesOf(edit, stack.id).length;
+  openIn(
+    edit,
+    { stack, units },
+    { pack, held: pack.held },
+    {
+      ...rest,
+      sealedId: isCountedAsWeighed({
+        quantity: batch.quantity.value,
+        held: pack.held,
+        remainingNetWeight: batch.remaining?.value ?? null,
+      })
+        ? rest.sealedId
+        : null,
+      opening: { by: 'hand', opened },
+    },
+    now,
+  );
+  const dates = datesOnceOpened(stack, batch, rest.today);
+  edit.patch(PANTRY_ITEM_TABLE, stack.id, {
+    lastUsedAt: now,
+    activeBatchCount:
+      stack.activeBatchCount + activePackagesOf(edit, stack.id).length - inUse,
+    ...(dates &&
+      (!stack.expiresOn || dates.expiresOn < stack.expiresOn) && {
+        ...dates,
+        earliestBatchExpiresOn: dates.expiresOn,
+      }),
+  });
 }
 
 const throwOut = (
@@ -427,6 +629,7 @@ const throwOut = (
 ) => {
   edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
     ...heldIn(batch, 0),
+    totalCost: batch.totalCost && { ...batch.totalCost, amount: '0' },
     status: BatchStatus.Wasted,
     wasteReason,
     depletedAt: now,
@@ -434,16 +637,24 @@ const throwOut = (
   });
 };
 
+/** What a package holds, as a move of its stack states it. */
+const contentsOf = (stack: StackRow, batch: BatchRow): PackageContents => {
+  const { size, portions } = packageContents(stack, batch);
+  return {
+    size: size && { netWeight: size.value, netWeightUnitId: size.unitId },
+    portions,
+  };
+};
+
 /** What one of a package holds, by its own size and portions. */
-const measureOf = (
-  { trackingUnit, portionUnit }: StackRow,
-  { packageSize, portionsPerTrackingUnit }: BatchRow,
+export const packageMeasureOf = (
+  stack: StackRow,
+  batch: BatchRow,
 ): StackMeasure =>
   stackMeasure({
-    unitId: trackingUnit.id,
-    size: packageSize,
-    portions: portionsPerTrackingUnit,
-    portionUnitId: portionUnit?.id,
+    unitId: stack.trackingUnit.id,
+    ...packageContents(stack, batch),
+    portionUnitId: stack.portionUnit?.id,
   });
 
 /** New stock is good, so it ends the state of a stack that held none. */
@@ -616,28 +827,19 @@ export interface PackageDraw {
   stated?: { amount: number; unitId: string } | null | undefined;
   /** Taken from this package alone. */
   batchId?: string | null | undefined;
-  /** A use opens what it draws on; a cook does not, as on the server. */
-  opens: boolean;
 }
 
 /**
- * Takes stock out in the order packages are used. An amount of what they hold
- * (250 g of a bag) comes from each at its own size; one in the stack's unit
- * comes as it is.
+ * What a draw leaves in the packages it changes, in the order they are used. An
+ * amount of what they hold (250 g of a bag) comes from each at its own size;
+ * one in the stack's unit comes as it is. Null where nothing here converts it.
  */
-export function drawPackages(
-  edit: RowEdit,
-  stackId: string,
-  { delta, stated, batchId, opens }: PackageDraw,
-  now: string,
-): void {
-  const held = packaged(edit, stackId, now);
-  if (!held) return;
-  const { stack, units } = held;
+function leftByDraw(
+  { stack, units, packages }: PackagedStack,
+  { delta, stated, batchId }: PackageDraw,
+): PackageLeft[] | null {
   const unitId = stack.trackingUnit.id;
-  const from = batchId
-    ? held.packages.filter(({ id }) => id === batchId)
-    : held.packages;
+  const from = batchId ? packages.filter(({ id }) => id === batchId) : packages;
   const inside =
     stated &&
     quantityIn({ quantity: 1, unitId: stated.unitId }, unitId, units) === null
@@ -648,17 +850,105 @@ export function drawPackages(
       ? stackAmountIn(
           { quantity: 1, unitId },
           inside.unitId,
-          measureOf(stack, batch),
+          packageMeasureOf(stack, batch),
           units,
         ) ?? 0
       : 0;
-  const left =
-    inside && from.some(pack => holds(pack) > 0)
-      ? drawFrom(from, inside.amount, holds)
-      : drawFrom(from, -(delta ?? 0));
-  leave(edit, from, left, now, { opens });
-  restack(edit, stackId, now, units);
-  edit.patch(PANTRY_ITEM_TABLE, stackId, { lastUsedAt: now });
+  if (inside && from.some(pack => holds(pack) > 0)) {
+    return drawFrom(from, inside.amount, holds);
+  }
+  return delta === null ? null : drawFrom(from, -delta);
+}
+
+/** The packages once `left` says what the changed ones hold; used-up ones go. */
+function afterChange<T extends StockPackage>(
+  packages: readonly T[],
+  left: readonly PackageLeft[],
+): T[] {
+  const changed = new Map(left.map(pack => [pack.id, pack.held]));
+  return packages
+    .map(pack => ({ ...pack, held: changed.get(pack.id) ?? pack.held }))
+    .filter(pack => pack.held > 0);
+}
+
+/**
+ * A stack's figures once drawn on, as the packages the device knows it holds
+ * say. Of ones it does not, only the total is known until the server answers.
+ */
+function drawnStockFields(
+  held: PackagedStack,
+  { delta, stated, batchId }: PackageDraw,
+  after: readonly StockPackage[] | null,
+  now: string,
+): Partial<StackRow> | null {
+  const { stack, units, packages } = held;
+  const batch = packages.find(({ id }) => id === batchId)?.batch;
+  const inUse =
+    stack.activeBatchCount + (after ? after.length - packages.length : 0);
+  if (isInStep(stack, packages) && (batch || !batchId)) {
+    return (
+      after && {
+        ...readOff(stack, after, units),
+        activeBatchCount: inUse,
+        updatedAt: now,
+        lastUsedAt: now,
+      }
+    );
+  }
+  const inside =
+    stated && drawInsideFields(stack, stated.amount, stated.unitId, now, units);
+  const drawn =
+    inside ??
+    (delta === null
+      ? null
+      : bumpStockFields(
+          stack,
+          delta,
+          now,
+          units,
+          batch && contentsOf(stack, batch),
+        ));
+  return (
+    drawn && {
+      ...drawn,
+      ...(batch && { activeBatchCount: Math.max(0, inUse) }),
+    }
+  );
+}
+
+/**
+ * Takes stock out of a stack. On a phone that owns its rows each package gives
+ * its part; else the stack shows what is left until the server answers, and of
+ * its packages only one the draw names.
+ */
+export function drawStock(
+  edit: RowEdit,
+  stackId: string,
+  { opens, ...draw }: PackageDraw & { opens: Opened | null },
+  { now, ownsRows }: { now: string; ownsRows: boolean | undefined },
+): void {
+  if (ownsRows) {
+    const held = packaged(edit, stackId, now);
+    if (!held) return;
+    leave(edit, held, leftByDraw(held, draw) ?? [], now, opens);
+    restack(edit, stackId, now, held.units);
+    edit.patch(PANTRY_ITEM_TABLE, stackId, { lastUsedAt: now });
+    return;
+  }
+  const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
+  if (!stack) return;
+  const { stated, batchId } = draw;
+  const units = stackUnitsIn(edit, stack, stated ? [stated.unitId] : []);
+  const packages = packagesOf(stack, activePackagesOf(edit, stackId), units);
+  const held = { stack, units, packages };
+  const left = leftByDraw(held, draw);
+  if (batchId && left) leave(edit, held, left, now, opens);
+  // Its rows say what a batch the draw names is left as, one set apart included.
+  const after = batchId
+    ? packagesOf(stack, activePackagesOf(edit, stackId), units)
+    : left && afterChange(packages, left);
+  const fields = drawnStockFields(held, draw, left && after, now);
+  if (fields) edit.patch(PANTRY_ITEM_TABLE, stackId, fields);
 }
 
 /** What a count states of a stack: an amount of it, or its packages. */
@@ -710,32 +1000,49 @@ function recountOf(
     : { ...recountTo(packages, held, { refills }), weighedBy: null };
 }
 
-/** A stack's stock as the one package it could be, for one held out of step. */
-const asOnePackage = (stack: StackRow): StockPackage => ({
+/** `held` packages of a stack, each as its default says. */
+const ownPackage = (stack: StackRow, held: number): StockPackage => ({
   id: stack.id,
   isOpened: false,
+  openedAt: null,
   expiresOn: stack.expiresOn,
   expiryKind: stack.expiryKind,
   createdAt: stack.createdAt,
-  held: stack.heldQuantity.value,
+  held,
   size: stack.packageSize?.value ?? null,
   portions: stack.portionsPerTrackingUnit,
   unitCost: null,
 });
 
+/** A stack's stock as the one package it could be, for one held out of step. */
+const asOnePackage = (stack: StackRow, held: number): StockPackage => ({
+  ...ownPackage(stack, held),
+  size:
+    stack.packageSize && stack.remaining
+      ? stack.remaining.value / held
+      : stack.packageSize?.value ?? null,
+  portions: stack.remainingPortions
+    ? stack.remainingPortions.value / held
+    : stack.portionsPerTrackingUnit,
+});
+
 /**
  * What a count leaves the server's packages holding, by the rule it moves them:
- * stock found joins the current package, unless the count gives it a date or
- * states one amount and no place for it, which is a package of its own.
+ * stock found joins the current package, unless that is an opened one alone,
+ * the count gives it a date, or it states one amount and no place for it.
  */
 function packagesCounted(
   held: PackagesRead,
   count: CountedStock,
 ): StockPackage[] {
-  const { stack, packages } = held;
+  const { stack, units, packages } = held;
   const { left, found, weighedBy } = recountOf(held, count);
   const extra = found / (weighedBy ?? 1);
-  const current = currentStockOf(packages);
+  const soonest = currentStockOf(packages);
+  const current =
+    soonest && !holdsOpenedAlone(soonest, packagingIn(stack, units))
+      ? soonest
+      : undefined;
   const joins = count.found
     ? count.found.expiresOn === null
     : count.packages !== undefined;
@@ -749,8 +1056,7 @@ function packagesCounted(
   const beside: StockPackage | null =
     extra > 0 && !(joins && current)
       ? {
-          ...asOnePackage(stack),
-          held: extra,
+          ...ownPackage(stack, extra),
           ...foundDates(count.found, current ?? null),
         }
       : null;
@@ -772,19 +1078,61 @@ const foundDates = (
         expiryKind: current?.expiryKind ?? null,
       };
 
+/** The packages of a stack that hold something. */
+const packagesOf = (
+  stack: StackRow,
+  active: readonly BatchRow[],
+  units: UnitIndex,
+): HeldPackage[] =>
+  active
+    .map(batch => packageOf(stack, batch, units))
+    .filter(pack => pack.held > 0);
+
+/** Whether a stack's packages add up to what it shows. */
+const isInStep = (
+  { heldQuantity }: StackRow,
+  packages: readonly StockPackage[],
+): boolean => stackOf(packages).held === snapStock(heldQuantity.value);
+
 /** The stock a stack shows, as the packages `active` where they add up to it. */
 function packagesShown(
   stack: StackRow,
   active: readonly BatchRow[],
   units: UnitIndex,
 ): PackagesRead {
-  const rows = active
-    .map(batch => packageOf(stack, batch, units))
-    .filter(pack => pack.held > 0);
+  const rows = packagesOf(stack, active, units);
   const total = stack.heldQuantity.value;
-  const isInStep = stackOf(rows).held === snapStock(total);
-  const packages = isInStep ? rows : total > 0 ? [asOnePackage(stack)] : [];
+  const packages = isInStep(stack, rows)
+    ? rows
+    : total > 0
+    ? [asOnePackage(stack, total)]
+    : [];
   return { stack, units, packages };
+}
+
+/**
+ * How many packages a stack holds once they divide into `pieces`. A count
+ * states packages alone, which the server places by each one's own size.
+ */
+export function packagesDividing(
+  stack: StackRow,
+  active: readonly BatchRow[],
+  pieces: number,
+  units: UnitIndex,
+): number {
+  const own = stack.portionsPerTrackingUnit ?? 1;
+  const { packages } = packagesShown(stack, active, units);
+  const { left, found } = recountTo(packages, pieces, {
+    refills: true,
+    per: pack => pack.portions ?? own,
+    whole: own,
+  });
+  return snapStock(
+    afterChange(packages, left).reduce(
+      (sum, { held }) => sum + held,
+      found / own,
+    ),
+  );
 }
 
 /** How many packages a stack holds once they weigh `remainingNetWeight`. */
@@ -840,10 +1188,11 @@ export function recountPackages(
   if (!held) return;
   const { stack, units, packages } = held;
   const { left, found, weighedBy } = recountOf(held, count);
-  leave(edit, packages, left, now, { opens: false });
+  leave(edit, held, left, now, null);
   const { value, held: holds } = stackOf(packages);
   const extra = found / (weighedBy ?? 1);
   const expiresOn = count.found?.expiresOn;
+  const current = currentStockOf(packages);
   putPackage(
     edit,
     stack,
@@ -857,7 +1206,7 @@ export function recountPackages(
           : null,
       ...(expiresOn
         ? { expiresOn }
-        : { datedAs: datesOf(currentStockOf(packages)?.batch) }),
+        : { datedAs: current && datesForMoreOf(held, current) }),
     },
     now,
     units,
@@ -885,8 +1234,8 @@ export function wastePackage(
 }
 
 /**
- * Throws out the packages dated before `today`; all of them where none is, but
- * the person marked the stack expired. The stack is spoiled once none is left.
+ * Throws out the packages dated before `today`, or the whole of a stack held
+ * outside packages. The stack is spoiled once none is left.
  */
 export function discardExpiredPackages(
   edit: RowEdit,
@@ -897,14 +1246,13 @@ export function discardExpiredPackages(
   const held = packaged(edit, stackId, now);
   if (!held) return;
   const { stack, packages, units } = held;
-  const passed = packages.filter(
-    ({ batch }) =>
-      batch.expiresOn !== null && isDiscardedOn(batch.expiresOn, today),
-  );
   const expired =
-    passed.length === 0 && stack.condition === ItemCondition.Expired
+    stack.activeBatchCount === 0
       ? packages
-      : passed;
+      : packages.filter(
+          ({ batch }) =>
+            batch.expiresOn !== null && isDiscardedOn(batch.expiresOn, today),
+        );
   if (expired.length === 0) return;
   for (const { batch } of expired) {
     throwOut(edit, batch, WasteReason.Expired, now);
@@ -965,20 +1313,26 @@ export function repackPackages(
 }
 
 /**
- * The packages once the stack is kept in another unit, `factor` of it to one of
- * the old: each holds as much, at what it cost, and a size or a portion count
- * was of the unit that went.
+ * The packages once the stack is kept in another unit: `held` says what each
+ * holds of it, and one it leaves out holds `factor` of it to one of the old. A
+ * size or a portion count was of the unit that went.
  */
 export function restatePackages(
   edit: RowEdit,
   stackId: string,
-  { factor, now }: { factor: number; now: string },
+  {
+    held: restated,
+    factor: evenly,
+    now,
+  }: { held: ReadonlyMap<string, number>; factor: number; now: string },
 ): void {
   const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
   if (!stack) return;
   const units = unitsReadIn(edit);
   for (const batch of activePackagesOf(edit, stackId)) {
-    const held = snapStock(packageOf(stack, batch, units).held * factor);
+    const was = packageOf(stack, batch, units).held;
+    const held = snapStock(restated.get(batch.id) ?? was * evenly);
+    const factor = was > 0 ? held / was : evenly;
     const cost = batch.unitPrice && moneyOf(batch.unitPrice.money);
     edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
       packageSize: null,

@@ -494,10 +494,12 @@ describe("on the app's links", () => {
               aPantryItem({
                 id: 'i1',
                 name: 'Rice',
-                batches: [
-                  aPantryItemBatch({ id: 'b1' }),
-                  aPantryItemBatch({ id: 'b2' }),
-                ],
+                batches: [aPantryItemBatch({ id: 'b1' })],
+              }),
+              aPantryItem({
+                id: 'i2',
+                name: 'Beans',
+                batches: [aPantryItemBatch({ id: 'b2' })],
               }),
             ],
           }),

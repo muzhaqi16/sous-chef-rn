@@ -162,7 +162,7 @@
       "purchaseDiffersPaid": "Çmimi nuk është ai që regjistroi blerja e zgjedhur.",
       "purchaseDiffersDiscount": "Zbritja nuk është ajo që regjistroi blerja e zgjedhur.",
       "purchaseDiffersItem": "Blerja e zgjedhur është për një artikull tjetër.",
-      "purchaseDiffersStore": "Blerja e zgjedhur është nga një dyqan tjetër."
+      "purchaseNotUsable": "Blerja e zgjedhur është nga një dyqan ose shtëpi tjetër."
     },
     "photoSend": {
       "title": "Ta dërgojmë foton për ta lexuar?",

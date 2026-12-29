@@ -25,6 +25,11 @@ query RecipeCapture($id: ID!) {
       servings
       prepTimeMinutes
       cookTimeMinutes
+      nutritionPerServing {
+        calories
+      }
+      statedCategory
+      diets
       imageUploadKey
       sourceName
       authorName
@@ -64,7 +69,7 @@ query RecipeCapture($id: ID!) {
   }
 }
 
-# Queued with a client-minted id: a resend returns the same capture.
+# A resend under the first send's operation id returns the capture it made.
 mutation CreateRecipeCapture($input: CreateRecipeCaptureInput!) {
   createRecipeCapture(input: $input) {
     __typename

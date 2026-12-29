@@ -32,12 +32,20 @@ import {
   queuedMutationFor,
 } from '#/test-utils/queuedMutation';
 import { useStore } from '#store';
-import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
+import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
+import {
+  AdjustPantryItemQuantityDocument,
+  CorrectPantryItemPackageSizeDocument,
+  UpdatePantryItemDocument,
+  WastePantryItemBatchDocument,
+} from '#features/pantry/graphql/pantry.generated';
 import {
   AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
   CorrectPurchasedItemsStoreDocument,
   CreateShoppingListDocument,
+  RemoveItemFromShoppingListDocument,
   UpdateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
@@ -95,6 +103,7 @@ const PACKAGE = {
   version: 1,
   pantryItemId: ITEM_ID,
   status: 'ACTIVE',
+  openedAt: null,
   expiresOn: '2027-01-10',
 } as const;
 /** The stack's packages in use as the server holds them, by their dates. */
@@ -163,6 +172,31 @@ function serverAnswers(...answers: RecordedMock[]): ApolloClient {
   return client;
 }
 
+/** Queues a change as the device makes it offline, `place` in turn. */
+function queueWrite(
+  client: ApolloClient,
+  { id, place = 0 }: { id: string; place?: number },
+  document: DocumentNode,
+  input: Record<string, unknown>,
+  inputs: LocalInputs,
+): void {
+  const writes = pendingWritesOf(client.cache);
+  const variables = { input };
+  const write = writes.begin(document, variables, inputs);
+  const orderedBy = writes.orderOf(write);
+  writes.markQueued(write.id);
+  queueStore.addMutation(
+    makeQueuedMutation({
+      id,
+      createdAt: Date.now() + place,
+      ...queuedMutationFor(document),
+      variables,
+      pendingWrite: { id: write.id, inputs: write.inputs },
+      ...(orderedBy && { orderedBy }),
+    }),
+  );
+}
+
 /** An edit of the notes unless stated, made offline at version 3 and queued. */
 function queueEdit(
   client: ApolloClient,
@@ -172,24 +206,113 @@ function queueEdit(
   },
   dated: { expiresOnBatchIds?: string[] } = {},
 ): void {
-  const writes = pendingWritesOf(client.cache);
-  const variables = {
-    input: { id: ITEM_ID, version: 3, ...fields, ...dated },
-  };
-  const write = writes.begin(UpdatePantryItemDocument, variables, {
-    entity: { __typename: 'PantryItem', id: ITEM_ID },
-    fields: { ...fields, updatedAt: '2026-11-01T10:00:00.000Z' },
-  });
-  writes.markQueued(write.id);
-  queueStore.addMutation(
-    makeQueuedMutation({
-      id,
-      ...queuedMutationFor(UpdatePantryItemDocument),
-      variables,
-      pendingWrite: { id: write.id, inputs: write.inputs },
-    }),
+  queueWrite(
+    client,
+    { id },
+    UpdatePantryItemDocument,
+    { id: ITEM_ID, version: 3, ...fields, ...dated },
+    {
+      entity: { __typename: 'PantryItem', id: ITEM_ID },
+      fields: { ...fields, updatedAt: '2026-11-01T10:00:00.000Z' },
+    },
   );
 }
+
+const NOW = '2026-12-01T12:00:00.000Z';
+
+/** A change of the item or its package, made offline with the device at 3 and 1. */
+interface OwnChange {
+  document: DocumentNode;
+  input: Record<string, unknown>;
+  inputs: LocalInputs;
+  /** The versions its rows are at once the server has it. */
+  answer: (at: { stack: number; batch: number }) => Record<string, unknown>;
+  /** The version it goes at behind another change of the item. */
+  landsAt?: number;
+}
+
+/** The item and its package as an answer states them. */
+const stackAt = ({ stack, batch }: { stack: number; batch: number }) => ({
+  __typename: 'PantryItem',
+  id: ITEM_ID,
+  version: stack,
+  batchesConnection: {
+    edges: [{ node: { id: PACKAGE.id, version: batch } }],
+  },
+});
+
+const COUNT: OwnChange = {
+  document: AdjustPantryItemQuantityDocument,
+  input: {
+    id: ITEM_ID,
+    version: 3,
+    reason: 'Counted',
+    quantity: { value: 1, unit: { id: 'unit-pc' } },
+  },
+  inputs: { held: 1, now: NOW },
+  answer: at => ({
+    adjustPantryItemQuantity: {
+      __typename: 'AdjustPantryItemQuantityPayload',
+      pantryItem: stackAt(at),
+    },
+  }),
+  landsAt: 4,
+};
+const COOK: OwnChange = {
+  document: MarkRecipeAsCookedDocument,
+  input: { id: 'log-1', recipeId: 'recipe-1' },
+  inputs: { draws: [{ pantryItemId: ITEM_ID, delta: -1 }], now: NOW },
+  answer: at => ({
+    markRecipeAsCooked: {
+      __typename: 'MarkRecipeAsCookedPayload',
+      pantryItems: [stackAt(at)],
+    },
+  }),
+};
+const WASTE: OwnChange = {
+  document: WastePantryItemBatchDocument,
+  input: { batchId: PACKAGE.id, version: 1 },
+  inputs: { pantryItemId: ITEM_ID, held: 1, reason: 'SPOILED', now: NOW },
+  answer: at => ({
+    wastePantryItemBatch: {
+      __typename: 'WastePantryItemBatchPayload',
+      pantryItem: stackAt(at),
+    },
+  }),
+};
+const OPEN: OwnChange = {
+  document: OpenPantryItemBatchDocument,
+  input: { batchId: PACKAGE.id, version: 1 },
+  inputs: {
+    pantryItemId: ITEM_ID,
+    entity: { __typename: 'PantryItemBatch', id: PACKAGE.id },
+    fields: { isOpened: true, openedAt: NOW },
+  },
+  answer: at => ({
+    openPantryItemBatch: {
+      __typename: 'OpenPantryItemBatchPayload',
+      pantryItem: stackAt(at),
+    },
+  }),
+  landsAt: 2,
+};
+const CORRECT: OwnChange = {
+  document: CorrectPantryItemPackageSizeDocument,
+  input: {
+    batchId: PACKAGE.id,
+    version: 3,
+    reason: 'Misread',
+    correction: { portionsPerTrackingUnit: 10 },
+  },
+  inputs: { pantryItemId: ITEM_ID, portions: 10 },
+  answer: at => ({
+    correctPantryItemPackageSize: {
+      __typename: 'CorrectPantryItemPackageSizePayload',
+      pantryItem: { id: ITEM_ID, version: at.stack },
+    },
+  }),
+  landsAt: 4,
+};
 
 /** The row as the device shows it, its pending writes included. */
 const shownRow = () => heldStack(ITEM_ID);
@@ -281,6 +404,112 @@ describe('a version conflict', () => {
       expect(shownRow()).toMatchObject({ itemName: 'Oat milk', ...edit });
     },
   );
+
+  // Each raises the version of the stack and of the batch it draws on by one.
+  it.each<{ change: string; then: string; first: OwnChange; next: OwnChange }>([
+    { change: 'a cook', then: 'a count', first: COOK, next: COUNT },
+    {
+      change: 'a package thrown out',
+      then: 'a count',
+      first: WASTE,
+      next: COUNT,
+    },
+    { change: 'a package opened', then: 'a count', first: OPEN, next: COUNT },
+    { change: 'a count', then: 'a package opened', first: COUNT, next: OPEN },
+    {
+      change: 'a count',
+      then: 'a size corrected',
+      first: COUNT,
+      next: CORRECT,
+    },
+  ])(
+    'is not met by $then behind $change the person made of the same item',
+    async ({ first, next }) => {
+      const answers = [first, next].map((change, at) =>
+        recordMock(change.document, {
+          data: change.answer({ stack: 4 + at, batch: 2 + at }),
+          maxUsageCount: 1,
+        }),
+      );
+      const client = serverAnswers(...answers);
+      [first, next].forEach(({ document, input, inputs }, place) =>
+        queueWrite(
+          client,
+          { id: `${EDIT}-${place}`, place },
+          document,
+          input,
+          inputs,
+        ),
+      );
+
+      await drain();
+
+      const sent = answers.map(({ fired }) => fired);
+      expect(sent[0]).toHaveLength(1);
+      expect(sent[1]).toEqual([
+        expect.objectContaining({
+          input: expect.objectContaining({ version: next.landsAt }),
+        }),
+      ]);
+    },
+  );
+
+  it('is still met by a list’s rename behind a line taken off it, as only the counts are its own', async () => {
+    const LIST = 'list-1';
+    landLists([{ ...homeShoppingList(LIST, 'Groceries'), version: 3 }]);
+    const removed = recordMock(RemoveItemFromShoppingListDocument, {
+      data: {
+        removeItemFromShoppingList: {
+          __typename: 'RemoveItemFromShoppingListPayload',
+          shoppingListItem: { __typename: 'ShoppingListItem', id: 'milk' },
+          // Another member renamed it since.
+          shoppingList: {
+            __typename: 'ShoppingList',
+            id: LIST,
+            version: 4,
+            name: 'Party',
+          },
+        },
+      },
+      maxUsageCount: 1,
+    });
+    const renamed = recordMock(UpdateShoppingListDocument, {
+      data: {
+        updateShoppingList: {
+          __typename: 'ConflictError',
+          code: ErrorCode.VersionConflict,
+          message: 'stale',
+        },
+      },
+      maxUsageCount: 1,
+    });
+    const client = serverAnswers(removed, renamed);
+    queueWrite(
+      client,
+      { id: `${EDIT}-line` },
+      RemoveItemFromShoppingListDocument,
+      { id: 'milk' },
+      { listId: LIST },
+    );
+    queueWrite(
+      client,
+      { id: EDIT, place: 1 },
+      UpdateShoppingListDocument,
+      { id: LIST, version: 3, name: 'Weekly shop' },
+      {
+        entity: { __typename: 'ShoppingList', id: LIST },
+        fields: { name: 'Weekly shop' },
+      },
+    );
+
+    await drain();
+
+    expect(removed.fired).toHaveLength(1);
+    expect(renamed.fired).toEqual([
+      { input: { id: LIST, version: 3, name: 'Weekly shop' } },
+    ]);
+    expect(queueStore.getRefused().map(({ id }) => id)).toEqual([EDIT]);
+  });
 
   it('settles a lost reply without sending or reporting anything more', async () => {
     const first = stale();
@@ -448,25 +677,18 @@ describe('a refused change others wait for', () => {
   /** Queues a change of a list as the device makes it, `place` in turn. */
   const queueListWrite = (
     client: ApolloClient,
-    { id, place }: { id: string; place: number },
+    entry: { id: string; place: number },
     document: DocumentNode,
     input: Record<string, unknown>,
     inputs: LocalInputs,
-  ) => {
-    const writes = pendingWritesOf(client.cache);
-    const variables = { input: { shoppingListId: 'list-1', ...input } };
-    const write = writes.begin(document, variables, inputs);
-    writes.markQueued(write.id);
-    queueStore.addMutation(
-      makeQueuedMutation({
-        id,
-        createdAt: Date.now() + place,
-        ...queuedMutationFor(document),
-        variables,
-        pendingWrite: { id: write.id, inputs: write.inputs },
-      }),
+  ) =>
+    queueWrite(
+      client,
+      entry,
+      document,
+      { shoppingListId: 'list-1', ...input },
+      inputs,
     );
-  };
 
   const landHomePantry = () => {
     landLists([homeShoppingList('list-1', 'Groceries')]);
@@ -552,7 +774,6 @@ describe('a refused change others wait for', () => {
 
   it('keeps back only the lines of a batch it holds, each settled with its own', async () => {
     const LINES = ['milk', 'eggs', 'rice'];
-    const NOW = '2026-12-01T12:00:00.000Z';
     const correction = (line: string, didSucceed: boolean) =>
       recordMock(CorrectPurchasedItemsStoreDocument, {
         data: {
@@ -924,6 +1145,54 @@ describe('a kept change', () => {
       expect.objectContaining({
         input: expect.objectContaining({ version: 5 }),
       }),
+    ]);
+    expect(queueStore.getRefused()).toEqual([]);
+  });
+
+  it('goes out on a retry at the version the device holds by then, where nothing compares the two', async () => {
+    const LIST = 'list-1';
+    const answer = (payload: Record<string, unknown>) =>
+      recordMock(UpdateShoppingListDocument, {
+        data: { updateShoppingList: payload },
+        maxUsageCount: 1,
+      });
+    const refusal = answer({
+      __typename: 'ConflictError',
+      code: ErrorCode.VersionConflict,
+      message: 'stale',
+    });
+    const last = answer({
+      __typename: 'UpdateShoppingListPayload',
+      shoppingList: {
+        __typename: 'ShoppingList',
+        id: LIST,
+        version: 6,
+        name: 'Weekly shop',
+      },
+    });
+    const client = serverAnswers(refusal, last);
+    const holdListAt = (version: number, name: string) =>
+      landLists([{ ...homeShoppingList(LIST, name), version }]);
+    holdListAt(3, 'Groceries');
+    queueWrite(
+      client,
+      { id: EDIT },
+      UpdateShoppingListDocument,
+      { id: LIST, version: 3, name: 'Weekly shop' },
+      {
+        entity: { __typename: 'ShoppingList', id: LIST },
+        fields: { name: 'Weekly shop' },
+      },
+    );
+    await drain();
+    expect(queueStore.getRefused().map(({ id }) => id)).toEqual([EDIT]);
+    // The feed brings the other member's rename.
+    holdListAt(5, 'Party');
+
+    await retryRefusedChange(EDIT);
+
+    expect(last.fired).toEqual([
+      { input: { id: LIST, version: 5, name: 'Weekly shop' } },
     ]);
     expect(queueStore.getRefused()).toEqual([]);
   });

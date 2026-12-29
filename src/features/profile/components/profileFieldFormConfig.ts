@@ -1,6 +1,10 @@
 import { object, string } from 'yup';
 import { translateIn } from '#i18n';
-import { nameRule, normalizeSmartPunctuation } from '#utils/validation/common';
+import {
+  nameRule,
+  normalizeSmartPunctuation,
+  textUpTo,
+} from '#utils/validation/common';
 import { PROFILE_VISIBILITIES } from '#entities/account/domain/account';
 import type { KeyUnder } from '#i18n';
 import { isOwnKey } from '#domain/isOwnKey';
@@ -15,15 +19,8 @@ const msg =
   () =>
     t(`profileValidation.${key}`, options);
 
-// display name rule
-const displayNameRule = string()
-  .transform(normalizeSmartPunctuation)
-  .min(3, msg('displayNameMin', { count: 3 }))
-  .max(30, msg('displayNameMax', { count: 30 }))
-  .matches(/^[a-zA-Z0-9_.-]+$/, msg('displayNameChars'));
-
-// bio rule
-const bioRule = string().max(500, msg('bioMax', { count: 500 }));
+/** The bio, as the API keeps it. */
+const MAX_BIO_LENGTH = 2000;
 
 // phone rule - flexible format allowing spaces, dashes, parentheses
 const phoneRule = string().test('valid-phone', msg('phoneInvalid'), value => {
@@ -102,8 +99,8 @@ const profileVisibilityRule = string().oneOf(
 const profileFieldRules = {
   firstName: nameRule,
   lastName: nameRule,
-  displayName: displayNameRule,
-  bio: bioRule,
+  displayName: nameRule,
+  bio: textUpTo(MAX_BIO_LENGTH),
   phone: phoneRule,
   website: urlRule,
   bornOn: bornOnRule,

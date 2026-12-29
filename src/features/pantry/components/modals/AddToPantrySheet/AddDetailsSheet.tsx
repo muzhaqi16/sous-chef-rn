@@ -28,7 +28,7 @@ import { StockSettingsPage } from './StockSettingsPage';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { PageIndicator } from '#components/molecules/PageIndicator/PageIndicator';
-import { takesContents } from '#domain/stockAmount';
+import { statesContents, takesContents } from '#domain/stockAmount';
 import type { UnitType } from '#domain/measure';
 import { reportValidationErrors } from '#utils/validation/common';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
@@ -103,6 +103,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   const {
     quantityInput,
     unit,
+    unitId,
     storageState,
     unitType,
     sizeInput,
@@ -165,7 +166,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   const handleStoreSelected = (id: string | null) => setStoreId(id);
   // A unit typed and not picked goes as the unit it names: a held one as it is
   // typed, else one the API names on confirm. Both go by id only.
-  const { pickedOrHeld } = useHeldUnitResolver();
+  const { pickedOrHeld, unitNamedBy } = useHeldUnitResolver();
   const { unitToAdopt } = useResolveUnit();
   // Each keystroke clears the pick, and a half-typed unit is not yet a mistake.
   const setPickedUnit = (field: 'unitId' | 'sizeUnitId', id: string | null) =>
@@ -314,10 +315,12 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
           setQuantityInput={setQuantityInput}
           quantityError={errors.quantityInput?.message}
           unit={unit}
+          unitInfo={unitNamedBy(unitId, unit) ?? null}
           setUnit={setUnit}
           unitError={errors.unitId?.message}
           handleUnitSelected={handleUnitSelected}
           holdsContents={takesContents(unitType)}
+          isSized={statesContents({ unitType, sizeInput })}
           sizeInput={sizeInput}
           setSizeInput={setSizeInput}
           sizeError={errors.sizeInput?.message}
@@ -347,8 +350,11 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
         <StockSettingsPage
           minQuantity={minQuantity}
           setMinQuantity={setMinQuantity}
+          minQuantityError={errors.minQuantity?.message}
           restockQuantity={restockQuantity}
           setRestockQuantity={setRestockQuantity}
+          restockQuantityError={errors.restockQuantity?.message}
+          levelUnit={unitNamedBy(unitId, unit) ?? null}
           storeName={storeName}
           setStoreName={setStoreName}
           handleStoreSelected={handleStoreSelected}

@@ -4,12 +4,12 @@ import { isPriced, lastPurchaseOf } from '#features/pantry/domain/lastPurchase';
 
 type Priced = Pick<
   PantryItemBatch,
-  'status' | 'unitPrice' | 'totalCost' | 'purchasedOn' | 'createdAt'
+  'status' | 'unitPrice' | 'totalPrice' | 'purchasedOn' | 'createdAt'
 >;
 
 /** What the batches say ABOUT the item's own money fields, never a substitute. */
 export interface BatchPricingSummary {
-  /** Several priced batches back the rate, so it is a blend, not a price paid. */
+  /** Several prices back the rate, so it is a blend, not a price paid. */
   isAveraged: boolean;
   /**
    * Some remaining stock has no recorded cost. `PantryItem.totalCost` covers
@@ -24,9 +24,20 @@ export interface BatchPricingSummary {
   lastPurchase: {
     /** Its day: a receipt's printed one, else when it was made. */
     date: string;
-    totalCost: Money | null;
+    totalPrice: Money | null;
   } | null;
 }
+
+/** What a batch was bought at, alike for two of one purchase. */
+const priceOf = ({ unitPrice, totalPrice }: Priced): string => {
+  const { money, per } = unitPrice ?? { money: totalPrice, per: null };
+  return [
+    money?.amount,
+    money?.currencyCode,
+    per?.quantity,
+    per?.unitId,
+  ].join();
+};
 
 /**
  * `PantryItem.unitCost`/`totalCost` are the server's, derived from these same
@@ -44,11 +55,11 @@ export function summarizeBatchPricing(
   const last = lastPurchaseOf(batches);
 
   return {
-    isAveraged: priced.length > 1,
+    isAveraged: new Set(priced.map(priceOf)).size > 1,
     isRateDiluted: priced.length > 0 && priced.length < active.length,
     lastPurchase: last && {
       date: last.purchasedOn,
-      totalCost: last.totalCost,
+      totalPrice: last.totalPrice,
     },
   };
 }

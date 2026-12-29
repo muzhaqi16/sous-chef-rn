@@ -5,7 +5,7 @@ import type {
 } from '#features/mealPlan/domain/dinnerWeek';
 import { useDietaryCheck } from '#features/mealPlan/offline/dietaryCheck';
 import { useHeldRestrictions } from '#features/profile/hooks/useHeldRestrictions';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { useIsApiUnavailable, useSelectedPantryId } from '#store/useAppStore';
 
 /** What was found in each recipe a week has considered, by recipe id. */
 export type Verdicts = ReadonlyMap<string, DietaryVerdict>;
@@ -16,17 +16,20 @@ const recipesProposedIn = (week: DinnerWeek): readonly string[] =>
   );
 
 /**
- * Chooses dinners a home's restrictions allow: the server reads the
- * ingredients of each one chosen, and those it flags are chosen again.
+ * Chooses dinners a home's restrictions allow: the server judges each one
+ * chosen, and those it flags are chosen again.
  */
 export function useScreenedWeek(homeId: string | null) {
   const { restrictions, complete } = useHeldRestrictions(homeId);
   const offline = useIsApiUnavailable();
+  const pantryId = useSelectedPantryId();
   const check = useDietaryCheck();
 
   const verdictOn = async (recipeId: string): Promise<DietaryVerdict> => {
     if (complete && restrictions.length === 0) return 'clear';
-    return offline || !homeId ? 'unchecked' : check(recipeId, homeId);
+    return offline || !homeId
+      ? 'unchecked'
+      : check(recipeId, { homeId, pantryId });
   };
 
   const chooseScreened = async (

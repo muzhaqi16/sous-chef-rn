@@ -101,6 +101,7 @@ const defaultProps = {
   selectedPantryId: 'p1',
   onClose: jest.fn(),
   onConfirm: jest.fn().mockResolvedValue(true),
+  currency: 'USD',
   // Nobody may correct a store, and prices are off.
   storeCorrection: {
     homeId: null,
@@ -137,9 +138,7 @@ const renderSheet = (
   });
 
 const quantityInput = () =>
-  within(labelledField(t('labels.quantity'))).getByPlaceholderText(
-    localizeNumericHint(t('labels.eG1114Or15')),
-  );
+  screen.getByTestId(shoppingListTestIDs.moveToPantryQuantity);
 const totalPaidInput = () =>
   within(labelledField(t('labels.totalPaid'))).getByPlaceholderText(
     localizeNumericHint('0.00'),
@@ -478,6 +477,8 @@ describe('MoveToPantryModal', () => {
       /** What the sheet's header reads once it is seeded. */
       header?: string;
       askPrice?: boolean;
+      /** The list's, which the price is in. */
+      currency?: string;
       /** The units the device holds. */
       held?: { id: string; name: string; symbol: string; type: UnitType }[];
     }
@@ -496,15 +497,16 @@ describe('MoveToPantryModal', () => {
       onClose = jest.fn(),
       header = 'Purchased: 5 gal',
       askPrice,
+      currency = 'USD',
       held = [],
     }: OpenWithPurchase = {}) {
-      const props = { ...defaultProps, onConfirm, onClose, askPrice };
+      const props = { ...defaultProps, onConfirm, onClose, askPrice, currency };
       const purchased = milk({
         ...line,
         purchase: {
           ...(bought !== null && { quantity: bought }),
           ...(price !== null && {
-            price: { amount: price, currencyCode: 'USD' },
+            price: { amount: price, currencyCode: currency },
           }),
         },
       });
@@ -513,7 +515,13 @@ describe('MoveToPantryModal', () => {
         {
           seed: [
             aShoppingList({ id: 'list-1', lines: [purchased] }),
-            theReference({ units: [...UNITS, ...held] }),
+            theReference({
+              units: [...UNITS, ...held],
+              currencies: [
+                { id: 'cur-usd', currencyCode: 'USD', decimalPlaces: 2 },
+                { id: 'cur-jpy', currencyCode: 'JPY', decimalPlaces: 0 },
+              ],
+            }),
           ],
           link: server.answers(
             MoveToPantryPurchaseInfoDocument,
@@ -544,7 +552,7 @@ describe('MoveToPantryModal', () => {
         quantity: 6,
         price: 0.5,
         unit: { symbol: 'can', type: UnitType.Count },
-        header: 'Purchased: 6 can',
+        header: 'Purchased: 6 cans',
       });
 
       await confirm();
@@ -556,13 +564,28 @@ describe('MoveToPantryModal', () => {
       );
     });
 
-    it('prefills the amounts that were bought, not the ones requested', async () => {
-      await openWithPurchase();
+    // The field shows the TOTAL, to the list currency's coins; the API stores
+    // the price per unit.
+    it.each([
+      ['USD', 0.59, '2.95', '$0.59'],
+      ['JPY', 333.33, '1667', '¥333'],
+    ])(
+      'prefills the amounts that were bought, not the ones requested, in %s',
+      async (currency, price, total, perUnit) => {
+        await openWithPurchase({ currency, price });
 
-      expect(quantityInput()).toHaveDisplayValue('5');
-      // The field shows the TOTAL; the API stores the $0.59 per unit.
-      expect(totalPaidInput()).toHaveDisplayValue('2.95');
-    });
+        expect(quantityInput()).toHaveDisplayValue('5');
+        expect(totalPaidInput()).toHaveDisplayValue(total);
+        expect(
+          screen.getByText(
+            t('purchaseAmountSheet.perUnitOfHint', {
+              price: perUnit,
+              unit: 'gal',
+            }),
+          ),
+        ).toBeTruthy();
+      },
+    );
 
     it('prefills a fractional purchased quantity as a cooking fraction', async () => {
       await openWithPurchase({
@@ -693,7 +716,7 @@ describe('MoveToPantryModal', () => {
       // A 22 oz jar moving onto a 32 oz stack keeps its size, counted in jars.
       const { onConfirm } = await openWithPurchase({
         line: JAR_LINE,
-        header: 'Purchased: 5 jar',
+        header: 'Purchased: 5 jars',
       });
 
       await typeSize('22', 'kg');
@@ -716,7 +739,7 @@ describe('MoveToPantryModal', () => {
       jest.useFakeTimers();
       const { onConfirm } = await openWithPurchase({
         line: JAR_LINE,
-        header: 'Purchased: 5 jar',
+        header: 'Purchased: 5 jars',
       });
 
       await typeSize('10', 'can');
@@ -737,7 +760,7 @@ describe('MoveToPantryModal', () => {
       jest.useFakeTimers();
       const { onConfirm } = await openWithPurchase({
         line: { unit: 'can', unitType: UnitType.Count, unitName: 'can' },
-        header: 'Purchased: 5 can',
+        header: 'Purchased: 5 cans',
       });
 
       await typeSize('6', 'can');
@@ -895,7 +918,7 @@ describe('MoveToPantryModal', () => {
     // has to re-run it.
     it('clears the size refusal once the count is fixed', async () => {
       jest.useFakeTimers();
-      await openWithPurchase({ line: JAR_LINE, header: 'Purchased: 5 jar' });
+      await openWithPurchase({ line: JAR_LINE, header: 'Purchased: 5 jars' });
 
       typeQuantity('2.5');
       await typeSize('22', 'kg');
@@ -913,7 +936,7 @@ describe('MoveToPantryModal', () => {
       await openWithPurchase({
         price: 1,
         line: JAR_LINE,
-        header: 'Purchased: 5 jar',
+        header: 'Purchased: 5 jars',
       });
       await typeSize('22', 'kg');
 
@@ -935,7 +958,7 @@ describe('MoveToPantryModal', () => {
           unit: { symbol: 'jar', type: UnitType.Count },
           line: NO_UNIT_LINE,
           warm: warmth === 'warm',
-          header: 'Purchased: 5 jar',
+          header: 'Purchased: 5 jars',
         });
 
         await typeSize('22', 'kg');

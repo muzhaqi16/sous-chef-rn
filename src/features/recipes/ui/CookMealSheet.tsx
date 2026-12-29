@@ -9,7 +9,7 @@ import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
 import { Button } from '#components/molecules/Button';
 import { CollapsibleSection } from '#components/molecules/CollapsibleSection';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { Loading } from '#components/molecules/Loading';
 import { Sheet } from '#components/templates/Sheet';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -24,9 +24,10 @@ import { drawsOf } from '#features/recipes/domain/cookReview';
 import type { CookStart } from '#features/recipes/hooks/countCook';
 import { useRecipeCookingActions } from '#features/recipes/hooks/useRecipeCookingActions';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import type { CookPantry } from '#features/recipes/types';
 import { useOpening } from '#hooks/ui/useOpening';
 import { requirePlatform } from '#platform/install';
-import { useSelectedPantryId, useUsesWithoutAccount } from '#store/useAppStore';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   cookMealSchema,
@@ -41,6 +42,7 @@ interface CookedMeal {
   recipeName: string;
   defaultServings: number;
   startedFrom: CookStart;
+  pantry: CookPantry;
 }
 
 interface CookMealSheetProps {
@@ -108,6 +110,7 @@ const CookMealForm: React.FC<
     recipeId: meal.recipeId,
     servings: servingsShown(typedServings, meal.defaultServings),
     startedFrom: meal.startedFrom,
+    pantry: meal.pantry,
     plannedMeal: { id: meal.id },
     onMealChanged,
   });
@@ -118,7 +121,7 @@ const CookMealForm: React.FC<
   const [openLine, setOpenLine] = useState<string | null>(null);
   const [sizing, setSizing] = useState<PantryItem | null>(null);
   const [choosingFor, setChoosingFor] = useState<string | null>(null);
-  const stacks = usePantryItemsIn(useSelectedPantryId()) ?? [];
+  const stacks = usePantryItemsIn(meal.pantry.pantryId) ?? [];
   const canChoose = stacks.some(({ heldQuantity }) => heldQuantity > 0);
 
   const unavailable =
@@ -170,7 +173,7 @@ const CookMealForm: React.FC<
         control={control}
         name="servings"
         render={({ field, fieldState }) => (
-          <EditableCounter
+          <AmountInput
             ref={field.ref}
             label={t('markCookedModal.servingsMade')}
             value={field.value}
@@ -268,13 +271,14 @@ const CookMealForm: React.FC<
       <Controller
         control={control}
         name="notes"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormInput
             ref={field.ref}
             label={t('labels.notesOptional')}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
+            error={fieldState.error?.message}
             placeholder={t('markCookedModal.notesPlaceholder')}
             multiline
             numberOfLines={2}

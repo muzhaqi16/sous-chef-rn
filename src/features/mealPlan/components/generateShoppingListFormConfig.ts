@@ -1,5 +1,7 @@
 import { boolean, mixed, object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
+import { MAX_LIST_NAME_LENGTH } from '#entities/shoppingList/domain/shoppingList';
+import { textUpTo } from '#utils/validation/common';
 
 const t = translateIn('mealPlan');
 
@@ -25,7 +27,7 @@ export const generateShoppingListSchema: ObjectSchema<GenerateShoppingListFormVa
   object({
     checkPantry: boolean().defined(),
     mode: mixed<Destination>().oneOf(['new', 'existing']).defined(),
-    name: string().trim().defined(),
+    name: textUpTo(MAX_LIST_NAME_LENGTH),
     shoppingListId: string()
       .nullable()
       .defined()

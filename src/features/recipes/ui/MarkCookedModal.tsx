@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
-import { FractionInput } from '#components/molecules/FractionInput';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { reportValidationErrors } from '#utils/validation/common';
@@ -97,14 +97,13 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
         control={control}
         name="servings"
         render={({ field, fieldState }) => (
-          <FractionInput
+          <AmountInput
             ref={field.ref}
             label={t('markCookedModal.servingsMade')}
             value={field.value}
             onChangeText={field.onChange}
-            placeholder={t('markCookedModal.servingsPlaceholderPrefix', {
-              count: defaultServings || 1,
-            })}
+            min={1}
+            placeholder={String(defaultServings || 1)}
             error={fieldState.error?.message}
             testID={recipesTestIDs.cookServings}
           />
@@ -139,13 +138,14 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
       <Controller
         control={control}
         name="notes"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormInput
             ref={field.ref}
             label={t('labels.notesOptional')}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
+            error={fieldState.error?.message}
             placeholder={t('markCookedModal.notesPlaceholder')}
             multiline
             numberOfLines={2}

@@ -112,10 +112,10 @@ because no check can tell them apart:
   (`OnboardingStepScaffold`).
 - **Presets.** `SubScreen` is a pushed screen whose back returns to the
   previous screen; `FormScreen` a full-screen form (close + save);
-  `DetailTemplate` a screen of card sections; `PaginatedHistoryScreen` a
-  `SubScreen` over one paginated list; `AuthWrapper` and
-  `OnboardingStepScaffold` the auth and onboarding shells; `SheetHeader` a form
-  sheet's bar (close, centred title, primary confirm).
+  `PaginatedHistoryScreen` a `SubScreen` over one paginated list; `AuthWrapper`
+  and `OnboardingStepScaffold` the auth and onboarding shells; `SheetHeader` a
+  form sheet's bar (close, centred title, primary confirm). A page of card
+  sections is a `SubScreen` holding `DetailSection`s.
 - **`Sheet`** (`src/components/templates/Sheet.tsx`) takes
   `view | form | list`. `view`, the default, scrolls its content in one
   `BottomSheetScrollView`: a content-sized sheet takes its height from it and
@@ -196,7 +196,7 @@ drawn. The tokens are `theme.layout`'s:
 | Between                            | Token             | Owner                                                                 |
 | ---------------------------------- | ----------------- | --------------------------------------------------------------------- |
 | a header and the first content     | `pageTop` (16)    | `Screen`'s `leadIn`, `CollapsingHeroDetail`'s card                    |
-| a page's sections                  | `sectionGap` (24) | `Screen` content, `DetailTemplate`, `CollapsingHeroDetail`            |
+| a page's sections                  | `sectionGap` (24) | `Screen` content, `CollapsingHeroDetail`                              |
 | blocks in a section, form or sheet | `stackGap` (16)   | `FormScreen` body, `Sheet` content, `DialogBody`, `DynamicFormFields` |
 | a heading and its content          | `spacing.sm` (8)  | `SectionHeaderRow`; a field's label and control                       |
 | list rows                          | `rowGap` (8)      | the row (`RowCard`): FlashList positions cells itself                 |
@@ -265,9 +265,9 @@ core and have no React Native in them. A host registers what shows them:
 
 ## The list row
 
-Four shells compose one row — `BaseItemCard` (pantry), `ListItem` (shopping list,
-meal plan), `ItemCard` and `RecipeCardView` — so the row lives in one place and
-they read it (`ui.md` § Rows).
+Three shells compose one row — `BaseItemCard` (pantry), `ListItem` (shopping list,
+meal plan) and `ItemCard` (the standard card, recipes included) — so the row lives
+in one place and they read it (`ui.md` § Rows).
 
 - **The card.** `RowCard` (`src/components/atoms/RowCard.tsx`) draws the fill,
   every corner rounded, the shadow (`theme.shadows.card`) and the `rowGap`
@@ -297,7 +297,9 @@ they read it (`ui.md` § Rows).
   RNGH, which a control inside a `Swipeable` needs.
 - **Text** is `rowType` (`src/theme/foundations/type.ts`): `title` for the row's
   name and its trailing value, `subtitle` for everything supporting them,
-  named through `rowType` so no screen picks its own row title size.
+  named through `rowType` so no screen picks its own row title size. What
+  matters least, such as the place a location is inside, is the row's `note`: a
+  smaller, quieter line under the subtitle, drawn by `ListItem`.
 - **A thumbnail's margin** would double-space the one slot that has it:
   `rowContent`'s `gap` spaces every slot.
 - **Skeleton rows** are `RowCard`s over the same primitives, so a run of them
@@ -719,6 +721,10 @@ The rules are in `ui.md` § Rows; the mechanisms:
 - **Universal and domain verbs.** Edit and delete are the only universal verbs,
   with builders in `SwipeableItem/commonActions.ts`. A domain-flavoured action
   belongs to its feature (`src/features/pantry/components/pantrySwipeActions.ts`).
+- **`SwipeRowList`** (`src/components/organisms/SwipeRowList.tsx`) is the page of
+  things a person keeps: own and saved recipes, storage locations, a brand list.
+  It holds RNGH's scroll view, one row open at a time, the slide-out of a removed
+  row and the page gutter, and hands each row what it needs of them (`ListedRow`).
 - **`removesRow: true`** hands the action to the list with its row
   (`resolveRowActions` → `onRemoveRow(id, commit)`), which runs it at the tap
   and slides the row out (`SortableList`). `SwipeableItem` ignores it, since the
@@ -763,11 +769,11 @@ The rules are in `ui.md` § Forms; the mechanisms:
   shared by the AddEditItem screen and the AddToShoppingList sheet.
 - **`field.ref`.** A failed submit focuses the first field in error, and the
   keyboard-aware scroller brings it into view, only through that ref. A kit
-  input takes it as `ref` (`FormInput`, `FractionInput`, `FormTextArea`,
-  `EditableCounter`, `BaseInput`), an inline autocomplete as
-  `chaining.inputRef`; a `modal` autocomplete is a button and takes none. A
+  input takes it as `ref` (`FormInput`, `FormTextArea`, `AmountInput`,
+  `BaseInput`), an inline autocomplete as `chaining.inputRef`; a `modal` autocomplete is a button and takes none. A
   section with no input gives it a `focus` that scrolls the page to itself
-  through `useScrollToView`, which `Screen` provides (`RecipeFormSection`): a
+  through `useScrollToView`, which `Screen` and `Sheet` provide
+  (`RecipeFormSection`; a sheet scrolls no further than it takes): a
   tap in the iOS title bar, Save included, scrolls the page to its top.
 - **A cap in the resolver's `context`** (what a stack holds, what a batch can
   give): `trigger` re-runs the field when the cap moves after a submit, so a
@@ -809,19 +815,27 @@ The rules are in `ui.md` § Quantities and money; the mechanisms:
   fraction (`1/2`, `1/3`, `1/8`, `1 1/4`) only where it equals the value to
   three places, as the input does, and at most three decimals otherwise, since
   1/8 is 0.125: 177.4412 reads `177.441`, and a weighed 1.82 lb reads `1.82`.
-- **`QuantityTextInput`** is the field a quantity is typed in (`FractionInput`,
-  `EditableCounter`, the list's quantity sheet). It opens iOS's
+- **`AmountInput`** is how an amount of food is asked for, on every screen: a
+  number with − and +, what it comes to (`says`), and `PartSlider` for the part
+  of one. The number is how much there is and the slider is the last one of it,
+  so "1 1/2 jars" is two jars, the second half full. Given the `unit`, it takes
+  its step from it and draws the slider wherever a part of one is an amount
+  someone would give: not for a unit counted in whole steps, such as grams, nor
+  for sized packages (`wholeOnly`), which the API records whole. A host whose
+  food has no "one", such as bacon by the ounce, passes a `slider` over all
+  there is. People, days and minutes give no `unit` and get no slider; a
+  threshold ("Alert when down to") or a package's size is a plain number field.
+- **`QuantityTextInput`** is the field `AmountInput` types in. It opens iOS's
   numbers-and-punctuation pad, which has `/` and a space, and Android's decimal
   pad, since Android has no number pad with `/` (React Native maps
   `numbers-and-punctuation` on iOS only; Android would open the full
-  keyboard). While focused on Android it draws a `/` key beside itself, so its
-  host is a row, or above that row's end with `slashKey="above"`; `takesFractions={false}` leaves the key out. A keystroke no
-  quantity starts with is dropped.
+  keyboard). While focused on Android it draws a `/` key above its row's end;
+  `takesFractions={false}` leaves the key out. A keystroke no quantity starts
+  with is dropped.
 - **`formatQuantityForInput`** writes a cooking fraction only where the
   fraction equals the value to three places (`0.33333334` → `1/3`, but `0.33`
   stays `0.33`), so a badge and its edit sheet cannot disagree. A
-  field on a plain `decimal-pad` passes `notation: 'decimal'`
-  (`PurchaseAmountSheet`).
+  field on a plain `decimal-pad` passes `notation: 'decimal'`.
 - **`snapDeductionToCap`.** A waste field seeded with 2.4566 shows `2.457`,
   which parses above the stock; it matches the stock in the seed's decimal or
   fraction form, or in the displayed form, so "use all of it" is never refused.

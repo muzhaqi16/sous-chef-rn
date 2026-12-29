@@ -11,7 +11,7 @@ import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAut
 import { CategoryAutocompleteField } from '#features/catalog/ui/autocomplete/CategoryAutocompleteField';
 import { BrandAutocompleteField } from '#features/catalog/ui/autocomplete/BrandAutocompleteField';
 import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreAutocompleteField';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -81,6 +81,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
       brand,
       netWeight,
     },
+    amountUnit,
     setFieldValue,
     setFromItem,
     buildUnitInput,
@@ -321,33 +322,33 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
       />
 
       {/* Quantity + Unit (inline) */}
-      <FieldRow>
-        <Controller
-          control={control}
-          name="quantityInput"
-          render={({ field: { value, onChange, ref } }) => (
-            <EditableCounter
-              ref={ref}
-              label={t('labels.quantity')}
-              required
-              error={errors.quantityInput?.message}
-              value={value}
-              onChangeText={onChange}
-              placeholder="1"
-              testID={formTestIDs.quantityInput}
-            />
-          )}
-        />
-        <UnitAutocompleteField
-          variant="modal"
-          label={t('labels.unit')}
-          value={unit}
-          onChangeText={text => setFieldValue('unit', text)}
-          onUnitSelected={handleUnitSelect}
-          placeholder={t('labels.pcsKgEtc')}
-          testID={formTestIDs.unitPicker}
-        />
-      </FieldRow>
+      <Controller
+        control={control}
+        name="quantityInput"
+        render={({ field: { value, onChange, ref } }) => (
+          <AmountInput
+            ref={ref}
+            label={t('labels.quantity')}
+            required
+            error={errors.quantityInput?.message}
+            value={value}
+            onChangeText={onChange}
+            testID={formTestIDs.quantityInput}
+            unit={amountUnit}
+            unitField={
+              <UnitAutocompleteField
+                variant="modal"
+                label={t('labels.unit')}
+                value={unit}
+                onChangeText={text => setFieldValue('unit', text)}
+                onUnitSelected={handleUnitSelect}
+                placeholder={t('labels.pcsKgEtc')}
+                testID={formTestIDs.unitPicker}
+              />
+            }
+          />
+        )}
+      />
 
       {/* Net weight + its unit (inline) */}
       <FieldRow>

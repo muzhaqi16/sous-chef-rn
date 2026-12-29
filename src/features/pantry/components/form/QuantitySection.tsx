@@ -7,13 +7,12 @@ import { StyleSheet } from 'react-native-unistyles';
 import { FormInput } from '#components/atoms/FormInput';
 import { Reveal } from '#components/atoms/Reveal';
 import { TextLink } from '#components/atoms/TextLink';
-import { FractionInput } from '#components/molecules/FractionInput';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
-import { FieldRow } from '#components/atoms/FieldRow';
 import type { Unit } from '#domain/reference';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { openFixCount } from '#store/accessors';
-import { unitLabel } from '#utils/formatQuantity';
+import { labelInUnit, unitLabel, type ShownUnit } from '#utils/formatQuantity';
 import type { PantryItemFormValues } from './pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
@@ -21,8 +20,10 @@ interface QuantitySectionProps {
   control: Control<PantryItemFormValues>;
   pantryItemId: string;
   /** The unit the stock is moving to, which asks how many there are in it. */
-  movesTo: Pick<Unit, 'name' | 'symbol'> | null;
+  movesTo: Unit | null;
   onUnitSelected: (unitId: string | null) => void;
+  /** The unit the low-stock levels are asked in. */
+  levelUnit: ShownUnit | null;
 }
 
 export const QuantitySection: React.FC<QuantitySectionProps> = ({
@@ -30,6 +31,7 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
   pantryItemId,
   movesTo,
   onUnitSelected,
+  levelUnit,
 }) => {
   const { t } = useTranslation('pantry');
   // Named through the close, so the label doesn't change as it slides shut.
@@ -67,13 +69,14 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
               control={control}
               name="quantityInput"
               render={({ field: { onChange, value, ref }, fieldState }) => (
-                <FractionInput
+                <AmountInput
                   ref={ref}
                   label={t('stockCount.howMany', {
                     unit: unitLabel(asked, { form: 'name', quantity: 2 }),
                   })}
                   value={value ?? ''}
                   onChangeText={onChange}
+                  unit={asked}
                   error={fieldState.error?.message}
                   testID={pantryTestIDs.editItemQuantityInput}
                 />
@@ -81,50 +84,50 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
             />
           </View>
         </Reveal>
-      </View>
-      <View style={styles.linkRow}>
-        <TextLink
-          label={t('stockCount.title')}
-          onPress={() => openFixCount(pantryItemId)}
-          testID={pantryTestIDs.itemCountButton}
-        />
+        {/* The amount in the new unit is the count: asked for once. */}
+        <Reveal open={movesTo === null}>
+          <View style={styles.linkRow}>
+            <TextLink
+              label={t('stockCount.title')}
+              onPress={() => openFixCount(pantryItemId)}
+              testID={pantryTestIDs.itemCountButton}
+            />
+          </View>
+        </Reveal>
       </View>
 
-      {/* Low Stock Settings */}
-      <FieldRow>
-        <Controller
-          control={control}
-          name="minQuantity"
-          render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
-            <FormInput
-              ref={ref}
-              label={t('labels.alertWhenBelow')}
-              value={value?.toString() ?? ''}
-              onChangeText={onChange}
-              onBlur={onBlur}
-              placeholder={t('labels.eG2')}
-              keyboardType="decimal-pad"
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="restockQuantity"
-          render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
-            <FormInput
-              ref={ref}
-              label={t('labels.restockTo')}
-              value={value?.toString() ?? ''}
-              onChangeText={onChange}
-              onBlur={onBlur}
-              placeholder={t('labels.eG6')}
-              keyboardType="decimal-pad"
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-      </FieldRow>
+      <Controller
+        control={control}
+        name="minQuantity"
+        render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
+          <FormInput
+            ref={ref}
+            label={labelInUnit(t('labels.alertDownTo'), levelUnit)}
+            value={value?.toString() ?? ''}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            placeholder={t('labels.eG2')}
+            keyboardType="decimal-pad"
+            error={fieldState.error?.message}
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="restockQuantity"
+        render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
+          <FormInput
+            ref={ref}
+            label={labelInUnit(t('labels.restockTo'), levelUnit)}
+            value={value?.toString() ?? ''}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            placeholder={t('labels.eG6')}
+            keyboardType="decimal-pad"
+            error={fieldState.error?.message}
+          />
+        )}
+      />
     </View>
   );
 };
@@ -139,6 +142,7 @@ const styles = StyleSheet.create(theme => ({
   // A row, so the link keeps its own width rather than the column's.
   linkRow: {
     flexDirection: 'row',
+    paddingTop: theme.layout.stackGap,
   },
   sectionTitle: {
     paddingBottom: theme.spacing.sm,

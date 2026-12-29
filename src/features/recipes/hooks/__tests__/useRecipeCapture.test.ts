@@ -134,7 +134,9 @@ describe('useRecipeCapture', () => {
     ]);
   });
 
-  it('resends a lost answer under the same id', async () => {
+  // The API answers a resend with the capture the first send made only under the
+  // first send's key; under another, its id reads as one already taken.
+  it('resends a lost answer under the same id and key', async () => {
     jest.useFakeTimers();
     const server = takesIn().fails(
       CreateRecipeCaptureDocument,
@@ -143,6 +145,7 @@ describe('useRecipeCapture', () => {
     );
     const { result } = renderHookOnDevice(() => useRecipeCapture(), {
       link: server.link,
+      realLinks: true,
     });
 
     let outcome: CaptureStart | undefined;
@@ -159,6 +162,9 @@ describe('useRecipeCapture', () => {
       once,
       once,
     ]);
+    const [key, ...resent] = server.keysFor(CreateRecipeCaptureDocument);
+    expect(key).toEqual(expect.any(String));
+    expect(resent).toEqual([key]);
   });
 
   it('hands a refusal on the link back to the sheet, and forgets the capture', async () => {

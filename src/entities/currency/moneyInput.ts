@@ -12,13 +12,19 @@ import type {
 export const AMOUNT_SCALE = 4;
 export const RATE_SCALE = 10;
 
+/** The significant digits a `Decimal` takes: those a double reads back exactly. */
+const MAX_EXACT_DIGITS = 15;
+
 /**
- * `value` as the API takes a `Decimal`: rounded to `scale` places and written
- * as the shortest decimal that reads back as it. The API refuses a JSON number
- * and an exponent, which `String` writes below 1e-6.
+ * `value` as the API takes a `Decimal`: rounded to `scale` places and
+ * `MAX_EXACT_DIGITS`, and written as the shortest decimal that reads back as
+ * it. The API refuses a JSON number and an exponent, which `String` writes
+ * below 1e-6.
  */
 export function decimalOf(value: number, scale: number): string {
-  const rounded = Number(value.toFixed(scale));
+  const rounded = Number(
+    Number(value.toFixed(scale)).toPrecision(MAX_EXACT_DIGITS),
+  );
   if (rounded === 0) return '0';
   const shortest = String(rounded);
   return shortest.includes('e')

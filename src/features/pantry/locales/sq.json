@@ -40,7 +40,6 @@
       "shelfLife": "Afati i ruajtjes",
       "acquired": "Marrë më",
       "costPerUnit": "Kosto/njësi",
-      "minStock": "Stoku minimal",
       "lastPurchase": "Blerja e fundit",
       "lastUsed": "Përdorur së fundi",
       "added": "Shtuar"
@@ -111,8 +110,7 @@
     "itemsPerDay": "artikuj/ditë",
     "totalWaste": "Gjithsej të hedhura",
     "itemsWasted": "artikuj të hedhur",
-    "wasteRate": "Pjesa e hedhur",
-    "ofTotal": "i totalit",
+    "ofWhatLeft": "e asaj që doli nga qilari yt",
     "estValueLost": "Vlera e humbur (vlerësim)",
     "composted": "Kompostuar",
     "recycled": "Riciluar",
@@ -186,7 +184,6 @@
     "title": "Korrigjo sasinë",
     "howMany": "Sa {{unit}}",
     "howMuch": "Sa ka, në {{unit}}",
-    "openOne": "Paketimi i hapur",
     "openOneHolds": "Ka mbetur në paketimin e hapur, në {{unit}}",
     "more": "{{amount}} më shumë nga sa kishim",
     "alreadyHere": "Ishte këtu",
@@ -220,6 +217,7 @@
   },
   "restockItem": {
     "currentLabel": "Aktualisht:",
+    "eachHolds": "Secili përmban {{size}}.",
     "differentSize": "Madhësi tjetër?",
     "willHave": "Do të kesh {{amount}}",
     "estimatedDate": "{{date}} (vlerësim)",
@@ -256,7 +254,6 @@
     "lowStockSettings": "Cilësimet e stokut të ulët",
     "lowStockHint": "Merr njoftim kur ky artikull po mbaron.",
     "emptyHint": "Lëre bosh për të çaktivizuar sinjalizimet e stokut të ulët për këtë artikull.",
-    "quantityPlaceholder": "1",
     "itemNamePlaceholder": "p.sh. Qumësht, vezë, bukë...",
     "brandPlaceholder": "p.sh. Whole Foods, Organic Valley",
     "restockFailed": "Nuk u shtua dot ajo që bleve.",
@@ -309,6 +306,9 @@
     "stockCheckEntry_one": "{{count}} artikull për të kontrolluar",
     "stockCheckEntry_other": "{{count}} artikuj për të kontrolluar",
     "stockCheckTitle": "I ke ende këto?",
+    "unsavedScans_one": "{{count}} paketim i paruajtur",
+    "unsavedScans_other": "{{count}} paketime të paruajtura",
+    "unsavedScansHint": "Skanuar, por ende jo në qilar",
     "stockCheckStillHave": "E kam ende",
     "stockCheckStillGood": "Ende në gjendje të mirë",
     "stockCheckGone": "Nuk e kam më",
@@ -335,19 +335,12 @@
     "stockLastConfirmed": "Konfirmimi i fundit: {{when}}"
   },
   "packageLevel": {
-    "label": "Sa ka mbetur",
-    "empty": "Bosh",
-    "full": "Plot",
-    "about": "Ka mbetur rreth {{fraction}}",
-    "withAmount": "{{level}}, {{amount}}",
-    "othersUnopened_one": "Edhe {{count}} e pahapur",
-    "othersUnopened_other": "Edhe {{count}} të pahapura"
+    "leftInOpen": "Kanë mbetur {{amount}} në atë të hapurin"
   },
   "deduction": {
     "invalidWaste": "Shkruaj sa ke hedhur",
     "exceedsAvailableConsume": "Nuk mund të përdorësh më shumë se sa ke ({{amount}} {{unit}})",
     "exceedsAvailableWaste": "Nuk mund të hedhësh më shumë se sa ke ({{amount}} {{unit}})",
-    "remainingAfter": "Mbetet: {{amount}} {{unit}}",
     "exceedsAvailable": "Tejkalon sasinë e disponueshme ({{amount}} {{unit}})",
     "stockMovedTitle": "Nuk ka mbetur aq",
     "stockMoved": "Një pjesë është përdorur që kur e hape këtë. Kontrollo sa ka mbetur dhe provo përsëri."
@@ -368,9 +361,6 @@
     "openExisting": "Hap",
     "failedTitle": "Kjo hyrje nuk u kalua",
     "failedBody": "Mbeti siç ishte. Kontrollo lidhjen dhe provo përsëri."
-  },
-  "conversionPreview": {
-    "approximate": "(afërsisht)"
   },
   "pantryItemCard": {
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
@@ -395,7 +385,7 @@
     "dropsNetWeight": "Madhësia e paketimit do të hiqet.",
     "dropsPortions": "Porcionet për paketim do të hiqen.",
     "dropsThresholds": "Nivelet e alarmit për stok të ulët do të fshihen.",
-    "alertBelowAfter": "Njofto nën: {{amount}}",
+    "alertBelowAfter": "Sinjalizo kur mbeten: {{amount}}",
     "conflicting": "E keni tashmë këtë artikull të regjistruar në {{unit}}. Ndryshoni atë, ose zgjidhni një njësi tjetër.",
     "needsConnection": "Ndryshimi i njësisë kërkon lidhje, që t'ju tregojmë fillimisht çfarë ndodh me stokun.",
     "previewFailed": "Nuk u kontrollua dot çfarë do të bënte ky ndryshim. Provoni përsëri.",
@@ -408,6 +398,7 @@
     "enterPackageSize": "Vendos madhësinë e paketimit"
   },
   "packageSize": {
+    "heldTitle": "Madhësia e paketimit",
     "defaultTitle": "Madhësia e paracaktuar e paketimit",
     "defaultHint": "Stoku i ri merr këtë madhësi kur nuk jepet tjetër. Për të korrigjuar një paketim që e ke tashmë, përdor Korrigjo madhësinë në faqen e artikullit."
   },

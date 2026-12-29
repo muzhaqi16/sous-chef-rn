@@ -1,21 +1,34 @@
 import type { Amount, UnitType } from '#domain/measure';
 import type { ExpiryKind } from '#domain/expiry';
 import { firstNonBlank } from '#domain/firstNonBlank';
+import { lastOneOf, PART_LEVELS } from '#domain/partLevels';
+import { isSameQuantity } from '#domain/quantityText';
 import {
   contentsAtLevel,
-  FULL_LEVEL,
   leftAtLevel,
-  openPackageOf,
+  openOneOf,
+  sealed,
+  sizeIn,
   type OpenPackage,
 } from './openPackage';
 import {
   activeInUseOrder,
   type CountedPackages,
   currentStockOf,
+  holdsOpenedAlone,
+  narrowedTo,
+  openPackagePieces,
   packagesIn,
+  packagingOf,
   startedIn,
 } from './packages';
-import type { PantryItem, PantryItemBatch, StackUnit } from './pantryItem';
+import type {
+  PantryItem,
+  PantryItemBatch,
+  StackStorage,
+  StackUnit,
+} from './pantryItem';
+import { dateWhileSealed } from './stackExpiry';
 import { snapStock } from './stockDisplay';
 
 // How a stack is counted, from what it is recorded to hold, and what a count
@@ -26,10 +39,10 @@ export type AmountOf = 'measure' | 'packages' | 'contents' | 'portions';
 
 /** What a stack is counted by, and its record in that. */
 export type CountedBy =
-  /** Packages, the open one judged by eye. */
+  /** Packages or pieces, a part-used one as its part. */
   | {
-      readonly by: 'level';
-      readonly packages: number;
+      readonly by: 'ones';
+      readonly held: number;
       readonly open: OpenPackage;
     }
   /** Packages of so many pieces `each`, the open one's counted. */
@@ -39,13 +52,11 @@ export type CountedBy =
       readonly left: number;
       readonly each: number;
     }
-  /** Pieces, in the stack's own unit. */
-  | { readonly by: 'pieces'; readonly pieces: number }
   /** One amount: a weight, or packages more than one of which is part used. */
   | { readonly by: 'amount'; readonly of: AmountOf };
 
 /** The date of the stock that more of the same joins; null where it has none. */
-export interface JoinedStock {
+interface JoinedStock {
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
 }
@@ -57,20 +68,29 @@ export interface StockRecord {
   readonly joins: JoinedStock | null;
 }
 
-type CountedStack = Pick<
+type CountedFigures = Pick<
   PantryItem,
   | 'quantity'
   | 'heldQuantity'
   | 'fullPackages'
   | 'activeBatchCount'
+  | 'displayUnit'
   | 'netWeight'
   | 'netWeightUnit'
   | 'remaining'
   | 'portionUnitId'
   | 'portionsPerTrackingUnit'
+  | 'remainingPortions'
+  | 'remainingNetWeight'
   | 'expiresOn'
   | 'expiryKind'
-> & { readonly unit: Pick<StackUnit, 'type' | 'isContainer'> };
+  | 'shelfLifeDays'
+> &
+  StackStorage;
+
+type CountedUnit = Pick<StackUnit, 'type' | 'isContainer'>;
+
+type CountedStack = CountedFigures & { readonly unit: CountedUnit };
 
 /** The reason the server is given for a count, which asks a person for none. */
 export const COUNT_REASON = 'Count';
@@ -87,9 +107,6 @@ export const writtenNote = (note: string | null | undefined): string | null => {
 export const isMeasured = (type: UnitType): boolean =>
   type === 'WEIGHT' || type === 'VOLUME';
 
-/** A package nobody opened, as the one a count of an empty stack is judged by. */
-const SEALED = { left: 1, level: FULL_LEVEL, others: 0 };
-
 function countedBy(
   stack: CountedStack,
   batches: readonly PantryItemBatch[],
@@ -98,46 +115,50 @@ function countedBy(
   if (isMeasured(unit.type)) return { by: 'amount', of: 'measure' };
   const { started, size } = packagesIn(stack, batches);
   const part = snapStock(held - fullPackages);
-  const each = stack.portionsPerTrackingUnit;
-  const holdsPortions = stack.portionUnitId !== null && !!each;
-  // The API fills every package but one, so more part-used ones are one amount.
-  if (part < 0 || part >= 1 || started - fullPackages !== (part > 0 ? 1 : 0)) {
+  const holdsPortions =
+    stack.portionUnitId !== null && !!stack.portionsPerTrackingUnit;
+  const each = holdsPortions ? openPackagePieces(stack, batches) : null;
+  const opened = started - fullPackages;
+  // The API fills every package but one, so more part-used ones are one amount,
+  // as is an open one that nothing says the size of.
+  if (part < 0 || part >= 1 || opened !== (part > 0 ? 1 : 0)) {
     if (holdsPortions) return { by: 'amount', of: 'portions' };
     return { by: 'amount', of: stack.remaining ? 'contents' : 'packages' };
   }
   if (holdsPortions) {
+    if (!each) return { by: 'amount', of: 'portions' };
     const left = part > 0 ? snapStock(part * each) : each;
     return { by: 'portions', packages: started, left, each };
   }
-  if (!unit.isContainer) return { by: 'pieces', pieces: held };
-  const sized =
-    size !== null && size > 0 && stack.netWeightUnit
-      ? { value: size, step: stack.netWeightUnit.step }
-      : null;
   return {
-    by: 'level',
-    packages: started,
-    open: openPackageOf({
-      isContainer: true,
-      holdsPortions: false,
-      held,
-      fullPackages,
-      started,
-      size: sized,
-    }) ?? { ...SEALED, size: sized },
+    by: 'ones',
+    held,
+    open: openOneOf(stack, { started, size }) ?? sealed(sizeIn(stack, size)),
   };
 }
 
 /** The stock that more of a stack joins; null where it holds none. */
 export function joinedStockOf(
-  stack: Pick<PantryItem, 'heldQuantity' | 'expiresOn' | 'expiryKind'>,
+  stack: CountedFigures & { readonly unit: CountedUnit | null },
   batches: readonly PantryItemBatch[],
 ): JoinedStock | null {
   if (stack.heldQuantity <= 0) return null;
+  const current = currentStockOf(activeInUseOrder(batches));
   // A stack whose purchases the device lacks is dated by its own row.
-  const { expiresOn, expiryKind } =
-    currentStockOf(activeInUseOrder(batches)) ?? stack;
-  return { expiresOn, expiryKind };
+  const { expiresOn, expiryKind } = current ?? stack;
+  const isOpenedAlone =
+    !!current &&
+    holdsOpenedAlone(
+      {
+        openedAt: current.openedAt,
+        held: narrowedTo(stack, current).heldQuantity,
+      },
+      packagingOf(stack.unit),
+    );
+  // More of an opened can is sealed, so it takes the date that can had.
+  return isOpenedAlone
+    ? dateWhileSealed(stack, current)
+    : { expiresOn, expiryKind };
 }
 
 /** How a stack is counted, and the stock more of it joins. */
@@ -185,7 +206,7 @@ function openAt(
 }
 
 /** `started` packages, the open one at `level`. */
-export function countAtLevel(
+function countAtLevel(
   open: OpenPackage,
   started: number,
   level: number,
@@ -216,15 +237,31 @@ export function countOfPieces(pieces: number): CountOfPackages {
   return { full, part, open: { value: part, of: 'package' } };
 }
 
+/**
+ * So many, the last of them a part. One left where it is recorded is as
+ * recorded, though what it holds only reads as that part.
+ */
+export function countOfOnes(
+  open: OpenPackage,
+  amount: number,
+): CountOfPackages {
+  const { others, level } = lastOneOf(amount);
+  const part = amount - others;
+  const isAtLevel =
+    isSameQuantity(part, PART_LEVELS[level] ?? 0) ||
+    isSameQuantity(part, open.left);
+  return isAtLevel
+    ? countAtLevel(open, others + 1, level)
+    : countOfPieces(amount);
+}
+
 /** The packages a stack is recorded to hold; null where it is one amount. */
 function recordedPackages(counted: CountedBy): CountOfPackages | null {
   switch (counted.by) {
-    case 'level':
-      return countAtLevel(counted.open, counted.packages, counted.open.level);
+    case 'ones':
+      return countOfOnes(counted.open, counted.held);
     case 'portions':
       return countOfPortions(counted.packages, counted.left, counted.each);
-    case 'pieces':
-      return countOfPieces(counted.pieces);
     case 'amount':
       return null;
   }

@@ -1,9 +1,9 @@
-# What a write that restates a stack's batches returns: its batches, at the
-# page size the write asks for.
+# What every write that moves a stack's stock returns beside it: the batches it
+# added, drew from or restated. The device pulls nothing for its own write.
 fragment restatedStack_batches on PantryItem {
   version
   id
-  batchesConnection(first: $batchesFirst) {
+  batchesConnection(first: 100) {
     totalCount
     pageInfo {
       hasNextPage

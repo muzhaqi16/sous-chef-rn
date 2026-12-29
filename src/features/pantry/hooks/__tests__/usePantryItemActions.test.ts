@@ -14,8 +14,14 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { saidRecorded } from '#/test-utils/stockMessages';
-import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
-import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import type {
+  PantryItem,
+  PantryItemBatch,
+} from '#entities/pantryItem/domain/pantryItem';
+import {
+  usePantryItem,
+  usePantryItemBatches,
+} from '#entities/pantryItem/pantryItemData';
 import {
   CreatePantryItemUsageDocument,
   RestockPantryItemDocument,
@@ -39,6 +45,8 @@ interface Shown {
   actions: ReturnType<typeof usePantryItemActions>;
   /** The stack as the device shows it, its pending writes included. */
   stack: PantryItem | null;
+  /** What it was bought in, as the device shows it. */
+  purchases: readonly PantryItemBatch[];
 }
 type Hook = { current: Shown };
 
@@ -68,6 +76,7 @@ function renderActions(
     (): Shown => ({
       actions: usePantryItemActions(options),
       stack: usePantryItem(shown),
+      purchases: usePantryItemBatches(shown),
     }),
     {
       seed: [aPantry({ id: 'p-1', items }), ...beside],
@@ -574,7 +583,7 @@ describe('using what a package holds', () => {
     });
   });
 
-  it('USE-04 moves only the total across two packs until the server says which it drew', async () => {
+  it('USE-04 moves every figure across two packs alike before the answer, which agrees', async () => {
     const server = new EdgeServer()
       .answers(CreatePantryItemUsageDocument, {
         createPantryItemUsage: {
@@ -605,13 +614,13 @@ describe('using what a package holds', () => {
       });
     });
 
-    // 32 - 12 = 20 oz is certain; which pack it came from is not, yet.
+    // 32 - 12 = 20 oz, whichever pack it came from: 1.25 packs, one unopened.
     expect(result.current.stack).toMatchObject({
       remainingNetWeight: 20,
       amountLeft: { value: 20, unitId: 'unit-oz' },
-      heldQuantity: 2,
+      heldQuantity: 1.25,
       quantity: 2,
-      fullPackages: 2,
+      fullPackages: 1,
     });
 
     await server.release(CreatePantryItemUsageDocument);
@@ -819,9 +828,28 @@ describe('an amount in another unit, without an account', () => {
   );
 });
 
-// The answer's row lands as the server's, under the writes still pending.
-describe('what the answer leaves on the row', () => {
-  it('takes the amount and the last unit from a use', async () => {
+// The answer's rows land as the server's, under the writes still pending.
+describe('what the answer leaves on the rows', () => {
+  const holding = {
+    items: [
+      {
+        ...fiveOf('item-1'),
+        batches: [aPantryItemBatch({ id: 'b-1', quantity: 1 })],
+      },
+    ],
+  };
+  const answeredBatches = (batches: { id: string; quantity: number }[]) => ({
+    edges: batches.map(({ id, quantity }) => ({
+      node: {
+        id,
+        pantryItemId: 'item-1',
+        quantity: { value: quantity },
+        version: 2,
+      },
+    })),
+  });
+
+  it('takes the amount, the last unit and what each purchase holds from a use', async () => {
     const { result } = renderActions(
       new EdgeServer().answers(CreatePantryItemUsageDocument, {
         createPantryItemUsage: {
@@ -833,10 +861,14 @@ describe('what the answer leaves on the row', () => {
               remainingPortions: { value: 18, unitId: 'unit-can' },
               amountLeft: { value: 18 },
               consumeUnit: { id: 'unit-can' },
+              batchesConnection: answeredBatches([
+                { id: 'b-1', quantity: 0.5 },
+              ]),
             },
           },
         },
       }),
+      holding,
     );
 
     await consume(result, { purpose: 'GENERAL', unitId: 'unit-can' });
@@ -846,9 +878,12 @@ describe('what the answer leaves on the row', () => {
       amountLeft: { value: 18 },
       consumeUnitId: 'unit-can',
     });
+    expect(result.current.purchases).toMatchObject([
+      { id: 'b-1', quantity: 0.5 },
+    ]);
   });
 
-  it('takes the amount from a restock', async () => {
+  it('takes the amount and the purchase it added from a restock', async () => {
     const { result } = renderActions(
       new EdgeServer().answers(RestockPantryItemDocument, {
         restockPantryItem: {
@@ -859,10 +894,15 @@ describe('what the answer leaves on the row', () => {
               id: 'item-1',
               remainingPortions: { value: 18, unitId: 'unit-can' },
               amountLeft: { value: 18 },
+              batchesConnection: answeredBatches([
+                { id: 'b-2', quantity: 1 },
+                { id: 'b-1', quantity: 1 },
+              ]),
             },
           },
         },
       }),
+      holding,
     );
 
     await restock(result);
@@ -871,6 +911,10 @@ describe('what the answer leaves on the row', () => {
       remainingPortions: 18,
       amountLeft: { value: 18 },
     });
+    expect(result.current.purchases.map(({ id }) => id)).toEqual([
+      'b-1',
+      'b-2',
+    ]);
   });
 });
 
@@ -979,13 +1023,14 @@ describe('a refused write', () => {
         createPantryItemUsage: {
           __typename: 'ValidationError',
           code: 'VALIDATION_FAILED',
-          message: 'Quantity must be greater than 0',
+          message:
+            'This item is counted in whole eggs: 0.5 pc is not a whole number',
           issues: [{ path: 'usageAmount.measured.value' }],
         },
       }),
     );
 
-    await consume(result, { quantity: 100 });
+    await consume(result, { quantity: 0.5 });
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',

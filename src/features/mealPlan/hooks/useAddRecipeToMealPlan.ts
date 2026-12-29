@@ -1,4 +1,9 @@
+import { useRolesOf } from '#entities/home/homeData';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
+import { getMealPlanPermissions } from '#features/mealPlan/domain/mealPlanPermissions';
+import { planToOpen } from '#features/mealPlan/utils/mealPlanFilters';
+import { useToday } from '#hooks/app/useToday';
+import { useUserId } from '#store/useAppStore';
 import { useMealPlans } from './useMealPlans';
 import { useMealPlanItemActions } from './useMealPlanItemActions';
 import { toastService } from '#services/toastService';
@@ -11,13 +16,26 @@ interface UseAddRecipeToMealPlanOptions {
   planId?: string | null;
 }
 
+/** Puts a recipe on a plan: the picked one, or the one to open, of those the person may edit. */
 export function useAddRecipeToMealPlan(
   options?: UseAddRecipeToMealPlanOptions,
 ) {
-  const { currentPlan, mealPlans } = useMealPlans();
+  const today = useToday();
+  const userId = useUserId() ?? null;
+  const roles = useRolesOf(userId);
+  const mealPlans = useMealPlans().mealPlans.filter(
+    plan =>
+      getMealPlanPermissions(
+        plan,
+        userId ?? undefined,
+        plan.homeId ? roles.get(plan.homeId) : null,
+      ).canEdit,
+  );
   const pickedPlan =
     mealPlans.find(plan => plan.id === options?.planId) ?? null;
-  const activePlan = options?.planId ? pickedPlan : currentPlan;
+  const activePlan = options?.planId
+    ? pickedPlan
+    : planToOpen(mealPlans, today);
 
   const activePlanId = activePlan?.id ?? null;
   const { createItem, creating } = useMealPlanItemActions();

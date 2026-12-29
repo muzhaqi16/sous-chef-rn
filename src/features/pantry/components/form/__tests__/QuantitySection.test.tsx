@@ -1,13 +1,11 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import { useForm } from 'react-hook-form';
-import { aUnit } from '#/test-utils/builders/pantry';
+import { heldUnit, OUNCE } from '#/test-utils/builders/measuringUnits';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Text as SaveButton } from '#components/atoms/Text';
 import { QuantitySection } from '../QuantitySection';
 import type { PantryItemFormValues } from '../pantryItemFormConfig';
-
-const OUNCE = aUnit({ symbol: 'oz', type: 'WEIGHT' });
 
 // A save reports a refusal with `setError` while the submit runs: the resolver
 // has just replaced `errors`, and `setError` then updates that object in
@@ -36,7 +34,8 @@ function Reporting() {
       <QuantitySection
         control={control}
         pantryItemId="item-1"
-        movesTo={OUNCE}
+        movesTo={heldUnit(OUNCE)}
+        levelUnit={heldUnit(OUNCE)}
         onUnitSelected={jest.fn()}
       />
       <SaveButton

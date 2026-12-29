@@ -1,12 +1,8 @@
+import type { StackToRestock } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import { createActionsContext } from '#hooks/utils/createActionsContext';
 
 export interface FilteredItemsActions {
-  // `itemId` is the CATALOG item's, which the mutation resolves; `display`
-  // carries what the optimistic shopping-list row renders before it lands.
-  handleAddToList?: (
-    itemId: string,
-    display: { itemName: string; unitId?: string },
-  ) => void;
+  handleAddToList?: (stack: StackToRestock) => void;
 }
 
 const context = createActionsContext<FilteredItemsActions>(

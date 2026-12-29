@@ -2,7 +2,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { TrendLineChart } from '../TrendLineChart';
-import type { TrendPoint } from '#features/pantry/domain/analytics';
 
 type CartesianRenderArgs = {
   points: { y: { x: number; y: number }[] };
@@ -39,20 +38,7 @@ jest.mock('@shopify/react-native-skia', () => ({
 }));
 
 describe('TrendLineChart', () => {
-  const sampleData: TrendPoint[] = [
-    {
-      date: '2024-01-01',
-      count: 10,
-    },
-    {
-      date: '2024-01-02',
-      count: 20,
-    },
-    {
-      date: '2024-01-03',
-      count: 15,
-    },
-  ];
+  const sampleData = [10, 20, 15];
 
   it('renders empty state when no data', () => {
     render(<TrendLineChart data={[]} />);

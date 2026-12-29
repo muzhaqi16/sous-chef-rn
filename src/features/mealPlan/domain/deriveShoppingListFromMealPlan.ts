@@ -5,8 +5,8 @@ import type {
   NewListLine,
   PlannedSource,
 } from '#entities/shoppingList/domain/listLine';
+import { buyableAmount } from '#entities/unit/domain/buyableAmount';
 import { sumOf, type MeasuringUnits } from '#entities/unit/domain/conversion';
-import { buyableAmount } from './buyableAmount';
 import type { HeldFood } from './heldFood';
 import {
   isGoodOn,

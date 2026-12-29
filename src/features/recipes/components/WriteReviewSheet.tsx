@@ -4,13 +4,12 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useController, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { FormTextArea } from '#components/atoms/FormTextArea';
 import { StarRatingInput } from './StarRatingInput';
 import { Text } from '#components/atoms/Text';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
-import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -23,7 +22,8 @@ type ExistingReview = Pick<RecipeReview, 'rating' | 'comment'>;
 interface WriteReviewSheetProps {
   visible: boolean;
   existingReview: ExistingReview | null;
-  onSubmit: (rating: number, comment?: string) => Promise<void>;
+  /** `comment` is null when left blank, which an edit clears. */
+  onSubmit: (rating: number, comment: string | null) => Promise<void>;
   onClose: () => void;
   submitting: boolean;
 }
@@ -59,12 +59,8 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
     name: 'rating',
   });
 
-  const { labelProps, inputProps } = useLabelledField({
-    label: t('recipes.commentOptional'),
-  });
-
   const submit = handleSubmit(async ({ rating: stars, comment }) => {
-    await onSubmit(stars, comment || undefined);
+    await onSubmit(stars, comment || null);
     onClose();
   }, reportValidationErrors);
 
@@ -107,29 +103,22 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
       </View>
 
       {/* Comment */}
-      <View style={styles.commentSection}>
-        <Text role="label" tone="secondary" {...labelProps}>
-          {t('recipes.commentOptional')}
-        </Text>
-        <Controller
-          control={control}
-          name="comment"
-          render={({ field }) => (
-            <ThemedTextInput
-              {...inputProps}
-              ref={field.ref}
-              defaultValue={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              placeholder={t('recipes.reviewPlaceholder')}
-              multiline
-              numberOfLines={4}
-              style={styles.textInput}
-              editable={!submitting}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="comment"
+        render={({ field, fieldState }) => (
+          <FormTextArea
+            ref={field.ref}
+            label={t('recipes.commentOptional')}
+            defaultValue={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            placeholder={t('recipes.reviewPlaceholder')}
+            error={fieldState.error?.message}
+            editable={!submitting}
+          />
+        )}
+      />
     </>
   );
 };
@@ -167,19 +156,5 @@ const styles = StyleSheet.create(theme => ({
   ratingSection: {
     alignItems: 'center',
     gap: theme.spacing.sm,
-  },
-  commentSection: {
-    gap: theme.spacing.sm,
-  },
-  textInput: {
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    padding: theme.spacing.md,
-    ...theme.type.body,
-    color: theme.colors.textPrimary,
-    minHeight: 100,
-    textAlignVertical: 'top',
   },
 }));

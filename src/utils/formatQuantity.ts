@@ -54,9 +54,9 @@ export function formatQuantityAsFraction(
 
 export interface QuantityDisplayOptions {
   /**
-   * The user's own text, e.g. "1 1/4". Re-formatted rather than trusted: the
-   * API echoes this field back as a stringified float, so an item added from a
-   * recipe comes back carrying "0.33333334".
+   * The user's own text. Shown only where it is a note ("a pinch"): the API
+   * rounds a merged line's text to a kitchen fraction, so an amount it holds as
+   * a number is written from that number.
    */
   quantityInput?: string | null;
   notation?: QuantityNotation;
@@ -72,9 +72,11 @@ export function formatQuantityForDisplay(
   { quantityInput, notation = 'mixed' }: QuantityDisplayOptions = {},
 ): string {
   const typed = quantityInput?.trim();
-  const value = typed ? parseStoredQuantityText(typed) : quantity;
+  const typedValue = typed ? parseStoredQuantityText(typed) : null;
+  if (typed && typedValue === null) return typed;
 
-  if (value == null) return typed ?? '';
+  const value = quantity ?? typedValue;
+  if (value === null) return '';
   if (!Number.isFinite(value)) return '';
 
   return formatQuantityAsFraction(value, notation);
@@ -198,6 +200,15 @@ export function formatQuantityWithUnit(
   return `${formatQuantityForDisplay(quantity, options)} ${label}`.trim();
 }
 
+/** A field's label with the unit its amount is in: "Quantity (kg)". */
+export function labelInUnit(
+  label: string,
+  unit: UnitLabelSource | null | undefined,
+): string {
+  const named = unitLabel(unit);
+  return named ? `${label} (${named})` : label;
+}
+
 /** A reading's unit's own notation; a count as every count reads. */
 export function readingNotation(
   reading: Pick<MeasureReadingShape, 'isDisplayedAsFraction' | 'type'>,
@@ -289,15 +300,11 @@ export function formatAmountWithUnit(amount: HeldAmount): string {
 }
 
 /**
- * The fraction a held amount shows, as the server states it, for a write
- * before it answers: null where its unit shows the amount as a number.
+ * The fraction an amount shown in dozens reads as, for a write before the
+ * server states it; null for a whole number of them.
  */
-export function statedFraction(
-  quantity: number,
-  isDisplayedAsFraction: boolean | null | undefined,
-): string | null {
-  const notation = resolveQuantityNotation(isDisplayedAsFraction);
-  const figure = formatQuantityAsFraction(Math.abs(quantity), notation);
+export function statedFraction(quantity: number): string | null {
+  const figure = formatQuantityAsFraction(Math.abs(quantity));
   return (figure.includes('/') ? figure.split(' ').pop() : null) ?? null;
 }
 

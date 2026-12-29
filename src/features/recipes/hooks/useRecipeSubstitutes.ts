@@ -1,15 +1,11 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useTranslation } from '#i18n';
-import { toHouseholdAlert, type HouseholdAlert } from '#domain/dietary';
-import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
+import type { HouseholdAlert } from '#domain/dietary';
+import { useHouseholdCheck } from '#features/profile/hooks/useHouseholdCheck';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
-import {
-  useSelectedHomeId,
-  useSelectedPantryId,
-  useUser,
-} from '#store/useAppStore';
+import { useSelectedHomeId, useSelectedPantryId } from '#store/useAppStore';
 import { RecipeSubstitutesDocument } from './useRecipeSubstitutes.generated';
 import { useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
@@ -42,8 +38,7 @@ export function useRecipeSubstitutes(
   const { t } = useTranslation('recipes');
   const homeId = useSelectedHomeId();
   const pantryId = useSelectedPantryId();
-  const currentUserId = useUser()?.id;
-  const members = useHomeMembers(homeId);
+  const { wordAlerts } = useHouseholdCheck(homeId);
   const { data, error } = useQuery(
     RecipeSubstitutesDocument,
     recipeId && homeId && wanted
@@ -90,9 +85,7 @@ export function useRecipeSubstitutes(
                 heldEntry(units, substitute.forQuantity.unit),
               ),
           note: substitute.note,
-          alerts: alerts.map(alert =>
-            toHouseholdAlert(alert, members, t, currentUserId),
-          ),
+          alerts: wordAlerts(alerts),
         };
       }),
     );

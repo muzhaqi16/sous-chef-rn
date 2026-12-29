@@ -71,14 +71,18 @@ describe('CookingPreferencesSheet', () => {
     expect(onSave).toHaveBeenCalledWith({});
   });
 
-  it('says on the field that a time is out of range, not in an alert', async () => {
-    render(sheet());
-    fireEvent.changeText(cookTime(), String(DIETARY_LIMITS.cookTime.max + 1));
-    await save();
-    expect(screen.getByText(OUT_OF_RANGE())).toBeOnTheScreen();
-    expect(alertService.alert).not.toHaveBeenCalled();
-    expect(onSave).not.toHaveBeenCalled();
-  });
+  // No limit is a blank field, and a limit of 0 would fit no recipe.
+  it.each([0, DIETARY_LIMITS.cookTime.max + 1])(
+    'says on the field that %d minutes is out of range, not in an alert',
+    async minutes => {
+      render(sheet());
+      fireEvent.changeText(cookTime(), String(minutes));
+      await save();
+      expect(screen.getByText(OUT_OF_RANGE())).toBeOnTheScreen();
+      expect(alertService.alert).not.toHaveBeenCalled();
+      expect(onSave).not.toHaveBeenCalled();
+    },
+  );
 
   it('says a refused save failed, and stays open on what was typed', async () => {
     onSave.mockResolvedValueOnce(false);

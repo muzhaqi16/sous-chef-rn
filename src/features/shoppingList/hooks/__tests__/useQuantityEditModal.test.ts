@@ -38,7 +38,6 @@ const milk = (line: Omit<ShoppingListLineSeed, 'id'> = {}) =>
         quantity: 2,
         unit: 'gal',
         unitName: 'gallon',
-        category: 'Dairy',
         version: 3,
         ...line,
       }),
@@ -118,7 +117,7 @@ beforeEach(() => {
 });
 
 describe('the quantity sheet', () => {
-  it('opens on the line as the device holds it, its unit the one offered', () => {
+  it('opens on the line as the device holds it', () => {
     const sheet = openSheet();
 
     expect(sheet.current.visible).toBe(true);
@@ -129,15 +128,6 @@ describe('the quantity sheet', () => {
       quantity: 2,
       unitName: 'gal',
       unitId: 'unit-gal',
-      categoryName: 'Dairy',
-      itemUnits: [
-        {
-          id: 'unit-gal',
-          unit: expect.objectContaining({ symbol: 'gal' }),
-          isDefault: true,
-          isPreferred: true,
-        },
-      ],
     });
   });
 
@@ -152,9 +142,9 @@ describe('the quantity sheet', () => {
     ['no quantity, as none', { quantity: null }, { quantity: 0 }],
     ['no name, as an item', { name: '' }, { itemName: t('labels.item') }],
     [
-      'no amount, by the unit name typed, offering none',
+      'no amount, by the unit name typed',
       { quantity: null, unitName: 'kilogram' },
-      { unitName: 'kilogram', unitId: null, itemUnits: [] },
+      { unitName: 'kilogram', unitId: null },
     ],
   ])('opens a line with %s', (_, line, opened) => {
     const sheet = openSheet({ seed: [milk(line)] });
@@ -328,12 +318,6 @@ describe('a line the reader sees in another unit', () => {
       quantity: 0.91,
       unitName: 'kg',
       unitId: 'unit-kg',
-      itemUnits: [
-        expect.objectContaining({
-          id: 'unit-kg',
-          unit: expect.objectContaining({ symbol: 'kg' }),
-        }),
-      ],
     });
   });
 

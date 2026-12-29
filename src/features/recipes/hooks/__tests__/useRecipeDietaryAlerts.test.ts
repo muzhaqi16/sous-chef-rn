@@ -2,6 +2,7 @@ import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome, type HomeMemberSeed } from '#/test-utils/builders/home';
+import { aPantry } from '#/test-utils/builders/pantry';
 import { aRecipeAnswer } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
@@ -65,6 +66,7 @@ const row = (
 const ALERTS = {
   recipe: {
     id: 'recipe-1',
+    pantryMatch: { hasDietaryConflict: true },
     ingredientsConnection: {
       edges: [
         row('bacon-row', [
@@ -99,6 +101,7 @@ const ALERTS = {
 const CLEAN = {
   recipe: {
     id: 'recipe-1',
+    pantryMatch: { hasDietaryConflict: false },
     ingredientsConnection: {
       edges: [row('rice-row', [])],
       pageInfo: {},
@@ -124,6 +127,7 @@ async function renderAlerts({
       seed: [
         anAccount({ id: 'user-1', held: accountHeld }),
         aHome({ id: 'home-1', members }),
+        aPantry({ id: 'pantry-1', selected: true }),
       ],
       link: server.link,
     },
@@ -145,6 +149,21 @@ describe('useRecipeDietaryAlerts', () => {
       }),
     ]);
     expect(result.current.alertsFor('rice-row')).toEqual([]);
+    expect(result.current.breaksDiet).toBe(false);
+  });
+
+  it('says the recipe breaks a restriction where no row is flagged', async () => {
+    const { result, server } = await renderAlerts({
+      server: new EdgeServer().answers(RecipeDietaryAlertsDocument, {
+        recipe: { ...CLEAN.recipe, pantryMatch: { hasDietaryConflict: true } },
+      }),
+    });
+
+    expect(server.requestsFor(RecipeDietaryAlertsDocument)).toEqual([
+      expect.objectContaining({ homeId: 'home-1', pantryId: 'pantry-1' }),
+    ]);
+    expect(result.current.flagged).toBe(false);
+    expect(result.current.breaksDiet).toBe(true);
   });
 
   // Under `errorPolicy: 'all'` an answer that comes with errors keeps its data

@@ -2,8 +2,8 @@ import { useApolloClient } from '@apollo/client/react';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
-import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { todayKey } from '#utils/dateUtils';
+import { getDeviceLocale } from '#utils/deviceLocale';
 import { chunked } from '#utils/chunked';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
@@ -28,6 +28,7 @@ import {
 } from '../offline/localWrites';
 import {
   letGoOfRefusedStore,
+  resultsOf,
   settleReceiptCheckIn,
   type CheckInLineResult,
 } from '../offline/receiptCheckIn';
@@ -181,6 +182,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
       ...receipt,
       orderDiscount: orderDiscountInput(receipt.orderDiscount),
       id: checkIn.id,
+      language: getDeviceLocale() ?? undefined,
       today,
       lines: lines.map(line => line.input),
     };
@@ -298,9 +300,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
         return { status: 'refused', reason };
       }
       // Results index the send; the draft and the message name receipt lines.
-      const sentResults: readonly CheckInLineResult[] =
-        appliedPayload(settled.data)?.results ?? [];
-      const results = sentResults.flatMap(result => {
+      const results = resultsOf(settled.data).flatMap(result => {
         const sentLine = chunk[result.index];
         return sentLine ? [{ ...result, index: sentLine.index }] : [];
       });

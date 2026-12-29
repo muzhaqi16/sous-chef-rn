@@ -35,13 +35,14 @@ import { packageSizeInputOf, unitNamedBy } from './stackInputs';
 const sourceOf = (item: NewStackItem): PantryItemSourceInput => {
   if (item.variation !== undefined) return { variationId: item.variation };
   if (item.inline === undefined) return { id: item.id };
-  const { id, name, brand, category } = item.inline;
+  const { id, name, brand, category, barcode } = item.inline;
   return {
     inline: {
       id: firstNonBlank(id) ?? generateEntityId(),
       name,
       brandName: brand,
       category,
+      ...(barcode && { upc: barcode }),
     },
   };
 };

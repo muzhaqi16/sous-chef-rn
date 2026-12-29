@@ -75,6 +75,13 @@ export const homeNameRule = string()
     lazyMessage('errors.nameTooLong', { max: MAX_HOME_NAME_LENGTH }),
   );
 
+/** Free text as the API takes it, trimmed: at most `max` characters. */
+export const textUpTo = (max: number) =>
+  string()
+    .defined()
+    .trim()
+    .max(max, lazyMessage('errors.textTooLong', { max }));
+
 /** The message `rule` gives `value`, or null when it passes: a field checked on its own. */
 export function fieldError(rule: Schema, value: unknown): string | null {
   try {
@@ -138,7 +145,7 @@ export const passwordRule = string()
  * the accented and non-Latin text the server refuses. Counted from code
  * points, so no `TextEncoder` is needed.
  */
-export function utf8ByteLength(value: string): number {
+function utf8ByteLength(value: string): number {
   let bytes = 0;
   for (const char of value) {
     const point = char.codePointAt(0) ?? 0;
@@ -255,3 +262,14 @@ export const positiveDecimalRule = (
       const parsed = parseDecimalInput(value);
       return !Number.isNaN(parsed) && parsed > 0;
     });
+
+/** A package size: above zero, and stated whenever its unit is. */
+export const netWeightRule = positiveDecimalRule(
+  lazyMessage('errors.invalidQuantity'),
+  { optional: true },
+).test(
+  'net-weight-needs-value',
+  lazyMessage('errors.field.netWeight'),
+  (value, context: { parent: { netWeightUnitId?: string | null } }) =>
+    Boolean(value.trim()) || !context.parent.netWeightUnitId,
+);

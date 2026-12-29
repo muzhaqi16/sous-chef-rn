@@ -68,6 +68,59 @@ describe('usePantryAnalytics', () => {
     ]);
   });
 
+  it.each([
+    {
+      period: 'a month that starts part way through a day',
+      periodStartsAt: '2026-12-01T15:00:00.000Z',
+      periodEndsAt: '2026-12-05T15:00:00.000Z',
+      days: [
+        { periodStartsAt: '2026-12-02T05:00:00.000Z', count: 3 },
+        { periodStartsAt: '2026-12-04T05:00:00.000Z', count: 1 },
+      ],
+      counts: [0, 3, 0, 1, 0],
+    },
+    {
+      period: 'whole days, one of them 25 hours long',
+      periodStartsAt: '2026-10-31T04:00:00.000Z',
+      periodEndsAt: '2026-11-04T04:59:59.999Z',
+      days: [
+        { periodStartsAt: '2026-10-31T04:00:00.000Z', count: 2 },
+        { periodStartsAt: '2026-11-02T05:00:00.000Z', count: 1 },
+      ],
+      counts: [2, 0, 1, 0],
+    },
+    {
+      period: 'days with none at all',
+      periodStartsAt: '2026-12-01T15:00:00.000Z',
+      periodEndsAt: '2026-12-05T15:00:00.000Z',
+      days: [],
+      counts: [],
+    },
+  ])(
+    'counts every day of $period, a day the API leaves out as none',
+    async ({ periodStartsAt, periodEndsAt, days, counts }) => {
+      const period = { periodStartsAt, periodEndsAt };
+      const server = answering()
+        .answers(GetPantryUsageAnalyticsDocument, {
+          pantry: {
+            id: 'p1',
+            usageAnalytics: { ...period, usageTrend: days },
+          },
+        })
+        .answers(GetPantryWasteAnalyticsDocument, {
+          pantry: {
+            id: 'p1',
+            wasteAnalytics: { ...period, wasteTrend: days },
+          },
+        });
+      const { result } = analyticsOver(server);
+      await settled(server);
+
+      expect(result.current.usageData?.usageTrend).toEqual(counts);
+      expect(result.current.wasteData?.wasteTrend).toEqual(counts);
+    },
+  );
+
   // A spinner would blank the charts already drawn on every visit to the tab.
   it('shows a period read before at once on the next visit, with no spinner', async () => {
     const server = answering();

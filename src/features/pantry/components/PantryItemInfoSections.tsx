@@ -1,9 +1,11 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
 import { DetailSection } from '#components/molecules/DetailSection';
-import { currentReading } from '#domain/measure';
 import { hasNutritionData } from '#domain/nutrition';
-import { activeInUseOrder } from '#entities/pantryItem/domain/packages';
+import {
+  activeInUseOrder,
+  solePackage,
+} from '#entities/pantryItem/domain/packages';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { NutritionSummary } from '#features/catalog/ui/NutritionSummary';
 import { BatchSection } from '#features/pantry/components/BatchSection';
@@ -13,9 +15,12 @@ import { useBatchUse } from '#features/pantry/hooks/useBatchUse';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { formatPackageBreakdownFull } from '#features/pantry/hooks/usePantryItemTransformation';
 import type { PantryItemDetailData } from '#features/pantry/screens/usePantryItemDetailData';
+import {
+  ownPackageSizeText,
+  packageSizeText,
+} from '#features/pantry/utils/packageSizeText';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { formatNetWeightDisplay, formatReading } from '#utils/formatQuantity';
 
 interface PantryItemInfoSectionsProps {
   itemId: string;
@@ -47,18 +52,6 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   // A concept's typical values, titled as such and making no health claim.
   const typicalOf = nutrition?.typicalOf ?? null;
 
-  // Each weight reads in the user's unit system while its Measure still
-  // describes the stored figure; after a local edit, as stored until the
-  // server answers with new readings.
-  const packageSizeReading = currentReading(
-    item.packageSize,
-    { value: item.netWeight, unitId: item.netWeightUnit?.id },
-    readingSystem,
-  );
-  const netWeightText = packageSizeReading
-    ? formatReading(packageSizeReading)
-    : formatNetWeightDisplay(item.netWeight, item.netWeightUnit);
-
   return (
     <>
       {hasNutritionData(nutritionFacts) && (
@@ -88,7 +81,17 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
         <PantryDetailInfo
           item={item}
           brandName={item.brandName}
-          netWeightText={netWeightText}
+          // The catalog's package has a row of its own, with its count.
+          packageSizeText={packageSizeText(
+            item,
+            readingSystem,
+            item.packageBreakdown?.contentQuantity,
+          )}
+          heldPackageSizeText={ownPackageSizeText(
+            item,
+            solePackage(batches),
+            readingSystem,
+          )}
           packageBreakdownText={formatPackageBreakdownFull(
             item.packageBreakdown,
             t,

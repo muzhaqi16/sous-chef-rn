@@ -1,4 +1,4 @@
-import { canAlert } from '#domain/dietary';
+import { canScreen } from '#domain/dietary';
 import type { Diet, Intolerance } from '#domain/diet';
 import { useDietaryRestrictions } from '#entities/account/accountData';
 import type { ReligiousDiet } from '#entities/account/domain/account';
@@ -45,7 +45,7 @@ export function useHeldRestrictions(homeId: string | null | undefined): {
       })),
     ),
   ]
-    .filter(canAlert)
+    .filter(canScreen)
     .map(({ diet, religiousDiet, intolerance, item }) => ({
       diet: diet ?? null,
       religiousDiet: religiousDiet ?? null,

@@ -8,13 +8,13 @@ import { Text } from '#components/atoms/Text';
 import { ActionMenu, type MenuItem } from '#components/molecules/ActionMenu';
 import { purchaseDay } from '#domain/dateKey';
 import { expiryAlert, packageExpiryLabel, readExpiry } from '#domain/expiry';
-import { currentReading } from '#domain/measure';
 import { narrowedTo, takesASize } from '#entities/pantryItem/domain/packages';
 import {
   isKeptFrozen,
   type PantryItem,
   type PantryItemBatch,
 } from '#entities/pantryItem/domain/pantryItem';
+import { asPackagesOrPieces } from '#entities/pantryItem/domain/stackAmount';
 import {
   leftAsRead,
   shownStock,
@@ -32,10 +32,10 @@ import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import {
   formatQuantityForDisplay,
   formatQuantityWithUnit,
-  formatReading,
 } from '#utils/formatQuantity';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { pantryTestIDs } from '../testIDs';
+import { packageSizeText } from '../utils/packageSizeText';
 import { openedLabel } from './openedLabel';
 
 interface BatchListItemProps {
@@ -48,13 +48,19 @@ interface BatchListItemProps {
   onCorrectSize?: (batchId: string) => void;
 }
 
-/** What is left of the part, its part-used package counted as its part. */
+/** What is left of the part: whole packages, else its pieces or its part of one. */
 function amountOf(batch: PantryItemBatch, stack: PantryItem | null): string {
   if (!stack?.unit) return formatQuantityForDisplay(batch.quantity);
-  const left = leftAsRead(
-    narrowedTo(stack, batch).heldQuantity,
-    stack.unit.type,
-  );
+  const holding = narrowedTo(stack, batch);
+  const inside = asPackagesOrPieces(holding.heldQuantity, holding);
+  if (stack.portionUnit && inside.unitId === stack.portionUnitId) {
+    const { type } = stack.portionUnit;
+    return formatQuantityWithUnit(
+      leftAsRead(inside.quantity, type),
+      stack.portionUnit,
+    );
+  }
+  const left = leftAsRead(holding.heldQuantity, stack.unit.type);
   // As its stack reads: "1 doz" when that is whole or a common fraction of the
   // dozen the stack is shown in, else its own unit.
   const shown = shownStock(left, stack.unit, stack.displayUnit);
@@ -94,7 +100,6 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
   // cell alone; the prop stands in until the device holds it whole.
   const batch = usePantryItemBatch(batchSource.id) ?? batchSource;
   const stack = usePantryItem(batch.pantryItemId);
-  const netWeightUnit = stack?.netWeightUnit ?? null;
 
   const isActive = batch.status === 'ACTIVE';
   const heading = isActive ? amountOf(batch, stack) : endOf(batch, t);
@@ -111,19 +116,19 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
   );
   const opened = openedLabel(batch, t);
 
-  // In the user's unit system while the reading still describes the stored
-  // size; after a local correction, as stored until the server answers.
-  const sizeReading = currentReading(
-    batch.packageSize,
-    { value: batch.netWeight, unitId: netWeightUnit?.id },
-    readingSystem,
-  );
-  const size = sizeReading
-    ? formatReading(sizeReading)
-    : batch.netWeight != null && netWeightUnit
-    ? formatQuantityWithUnit(batch.netWeight, netWeightUnit)
-    : null;
+  const size =
+    stack &&
+    packageSizeText(
+      {
+        ...narrowedTo(stack, batch),
+        netWeight: batch.netWeight,
+        packageSize: batch.packageSize,
+      },
+      readingSystem,
+    );
 
+  // What is left of one in use; one that is gone keeps what was paid for it.
+  const cost = isActive ? batch.totalCost : batch.totalPrice;
   const cameFrom = [
     batch.purchasedOn
       ? t('pantryItemDetail.batch.boughtOn', {
@@ -133,10 +138,7 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
           date: formatDate(batch.createdAt),
         }),
     // Found stock has its stack's worth, which nobody paid.
-    showsCost &&
-      !!batch.purchasedOn &&
-      batch.totalCost &&
-      money(batch.totalCost),
+    showsCost && !!batch.purchasedOn && cost && money(cost),
     batch.store?.name,
   ].filter(Boolean);
 

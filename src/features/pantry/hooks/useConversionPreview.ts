@@ -3,15 +3,18 @@ import {
   QuantityConversionDocument,
   ConversionAvailabilityDocument,
 } from '#operations/item/conversions.generated';
+import { inTwoFigures } from '#entities/pantryItem/domain/estimatedUse';
 import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import type { ConvertHere } from '#features/pantry/types';
+import { useTranslation } from '#i18n';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import {
   formatQuantityWithUnit,
   resolveQuantityNotation,
   type UnitLabelSource,
 } from '#utils/formatQuantity';
+import { useEstimateWords } from './useEstimateWords';
 
 export interface UseConversionPreviewOptions {
   pantryItemId: string | undefined;
@@ -22,40 +25,25 @@ export interface UseConversionPreviewOptions {
   selectedUnit: UnitLabelSource;
   /** Null when the unit's notation is unknown; a fraction then wins. */
   selectedDisplayAsFraction?: boolean | null;
-  /** The item's tracking unit */
+  /** The unit it converts to: the item's tracking unit, or its net weight's. */
   trackingUnitId: string | undefined;
-  trackingUnit: UnitLabelSource;
-  trackingDisplayAsFraction?: boolean | null;
   convertHere: ConvertHere;
 }
 
 interface ConversionPreviewResult {
-  /** e.g. "2 tbsp ≈ 29.57 mL" */
+  /**
+   * "2 tbsp, about 30 g", where the server assumed a property it does not know,
+   * such as water's density. An exact conversion needs no line of its own.
+   */
   previewText: string | null;
   /** Whether the input preview conversion is loading */
   previewLoading: boolean;
   /** Raw input quantity converted to tracking/net-weight units (worked out here, else by the API) */
   convertedValue: number | null;
-  /**
-   * How sure the server is of this conversion. Below 1 means it assumed a
-   * property it does not know — water density, at 0.5 — so the preview says
-   * approximate before the amount is recorded. Null when nothing was asked.
-   */
-  confidence: number | null;
 }
 
 /** How long the amount holds still before the server is asked. */
 export const DEBOUNCE_MS = 500;
-
-/** One side of "1 1/4 cup ≈ 295.74 mL", in its own unit's notation. */
-const formatSide = (
-  quantity: number,
-  unit: UnitLabelSource,
-  isDisplayedAsFraction: boolean | null | undefined,
-): string =>
-  formatQuantityWithUnit(quantity, unit, {
-    notation: resolveQuantityNotation(isDisplayedAsFraction),
-  });
 
 export function useConversionPreview({
   pantryItemId,
@@ -64,10 +52,10 @@ export function useConversionPreview({
   selectedUnit,
   selectedDisplayAsFraction,
   trackingUnitId,
-  trackingUnit,
-  trackingDisplayAsFraction,
   convertHere,
 }: UseConversionPreviewOptions): ConversionPreviewResult {
+  const { t } = useTranslation('pantry');
+  const aboutWords = useEstimateWords();
   const withoutAccount = useUsesWithoutAccount();
   const unitPair =
     selectedUnitId &&
@@ -143,8 +131,8 @@ export function useConversionPreview({
   useApolloErrorLogger(QuantityConversionDocument, convertError);
 
   const availability = certaintyData?.conversionAvailability;
-  const confidence =
-    asked && availability?.isAvailable ? availability.confidence : null;
+  const isEstimate =
+    !!asked && !!availability?.isAvailable && availability.confidence < 1;
 
   let convertedValue = convertedLocally;
   let previewLoading = false;
@@ -155,23 +143,26 @@ export function useConversionPreview({
       : convertData?.quantityConversion?.value ?? null;
   }
 
+  const about =
+    isEstimate && convertedValue !== null
+      ? aboutWords({
+          quantity: inTwoFigures(convertedValue),
+          unitId: asked.toUnitId,
+        })
+      : null;
   const previewText =
-    unitPair && convertedValue != null
-      ? `${formatSide(
-          unitPair.quantity,
-          selectedUnit,
-          selectedDisplayAsFraction,
-        )} \u2248 ${formatSide(
-          convertedValue,
-          trackingUnit,
-          trackingDisplayAsFraction,
-        )}`
+    asked && about
+      ? t('estimate.takes', {
+          amount: formatQuantityWithUnit(asked.quantity, selectedUnit, {
+            notation: resolveQuantityNotation(selectedDisplayAsFraction),
+          }),
+          about,
+        })
       : null;
 
   return {
     previewText,
     previewLoading,
     convertedValue,
-    confidence,
   };
 }

@@ -28,6 +28,8 @@ export type CatalogFetchStatus =
 export interface RecipeStep {
   readonly number: number;
   readonly text: string;
+  /** The heading it falls under ("Sauce"); null for none. */
+  readonly section: string | null;
 }
 
 /** A unit an ingredient's amount is in, with what its label reads. */
@@ -227,5 +229,6 @@ export interface RecipeReview {
 /** What an edit changes of the person's own review. */
 export interface ReviewChanges {
   readonly rating?: number;
-  readonly comment?: string;
+  /** Null removes the comment. */
+  readonly comment?: string | null;
 }

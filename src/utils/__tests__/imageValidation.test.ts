@@ -99,19 +99,12 @@ describe('validateImageFile', () => {
       ).toThrow('File too large');
     });
 
-    it('uses profile size limit when isProfile is true', () => {
-      expect(() =>
-        validateImageFile(
-          { type: 'image/jpeg', size: MAX_PROFILE_SIZE + 1 },
-          true,
-        ),
-      ).toThrow('File too large');
-    });
+    it('holds a file to the limit it is given', () => {
+      const sized = (size: number) => () =>
+        validateImageFile({ type: 'image/jpeg', size }, MAX_PROFILE_SIZE);
 
-    it('accepts profile within profile limit', () => {
-      expect(() =>
-        validateImageFile({ type: 'image/jpeg', size: MAX_PROFILE_SIZE }, true),
-      ).not.toThrow();
+      expect(sized(MAX_PROFILE_SIZE)).not.toThrow();
+      expect(sized(MAX_PROFILE_SIZE + 1)).toThrow('File too large');
     });
 
     it('has FILE_TOO_LARGE error code', () => {

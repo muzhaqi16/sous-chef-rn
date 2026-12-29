@@ -1,6 +1,7 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
+  type AnswerOf,
   EdgeServer,
   renderScreenOnDevice,
   standInText,
@@ -88,21 +89,59 @@ describe('JoinByShareCodeScreen', () => {
     });
   });
 
-  it('says the code may be invalid when no list has it', async () => {
+  it.each<{
+    what: string;
+    refusal: AnswerOf<
+      typeof JoinShoppingListByShareCodeDocument
+    >['joinShoppingListByShareCode'];
+    said: Parameters<typeof t>[0];
+  }>([
+    {
+      what: 'the code may be invalid when no list has it',
+      refusal: {
+        __typename: 'NotFoundError',
+        code: ErrorCode.NotFound,
+        message: 'ShoppingList not found',
+        resource: 'ShoppingList',
+      },
+      said: 'shoppingListScreens.joinFailed',
+    },
+    {
+      what: 'an invitation to the list is waiting',
+      refusal: {
+        __typename: 'ConflictError',
+        code: ErrorCode.Conflict,
+        message: 'You already have a pending invitation to this shopping list',
+      },
+      said: 'shoppingListScreens.joinInvitePending',
+    },
+    {
+      what: 'the person was taken off the list',
+      refusal: {
+        __typename: 'ForbiddenError',
+        code: ErrorCode.Forbidden,
+        message: 'You were removed from this shopping list',
+      },
+      said: 'shoppingListScreens.joinRemoved',
+    },
+    {
+      what: 'the list is joined through its home',
+      refusal: {
+        __typename: 'ValidationError',
+        code: ErrorCode.ValidationFailed,
+        message: 'This list belongs to a home. Join the home to use it',
+        issues: [{ path: 'shareCode' }],
+      },
+      said: 'shoppingListScreens.joinHomeList',
+    },
+  ])('says $what', async ({ refusal, said }) => {
     await join(
       new EdgeServer().answers(JoinShoppingListByShareCodeDocument, {
-        joinShoppingListByShareCode: {
-          __typename: 'NotFoundError',
-          code: ErrorCode.NotFound,
-          message: 'ShoppingList not found',
-          resource: 'ShoppingList',
-        },
+        joinShoppingListByShareCode: refusal,
       }),
     );
 
-    expect(toastService.error).toHaveBeenCalledWith(
-      'Failed to join list. The code may be invalid or expired.',
-    );
+    expect(toastService.error).toHaveBeenCalledWith(t(said));
     expect(screen.getByText('Join list')).toBeVisible();
   });
 

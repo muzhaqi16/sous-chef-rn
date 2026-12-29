@@ -797,26 +797,44 @@ describe('DeletePantryItem', () => {
 });
 
 describe('CreatePantryItemUsage', () => {
-  const use = () =>
+  const use = (delta = -1) =>
     writeOf(
       CreatePantryItemUsageDocument,
       { input: { pantryItemId: 's-1' } },
-      { delta: -1, batchId: 'b-1', usedUnitId: 'unit-pc', now: NOW },
+      { delta, batchId: 'b-1', usedUnitId: 'unit-pc', now: NOW },
     );
 
-  it('draws the stack and its batch at once, and after a reopen', () => {
-    showsAndHolds(use(), () => {
-      expect(stack('s-1')).toMatchObject({
-        quantity: { value: 3 },
-        heldQuantity: amount(3),
-        lastUsedAt: NOW,
-        consumeUnit: { id: 'unit-pc' },
+  it.each([
+    ['whole ones', -1, 3, { isOpened: false, openedAt: null }],
+    ['part of one', -0.5, 3.5, { isOpened: true, openedAt: NOW }],
+  ])(
+    'draws %s from the stack and its batch at once, and after a reopen',
+    (_, delta, left, opening) => {
+      showsAndHolds(use(delta), () => {
+        expect(stack('s-1')).toMatchObject({
+          heldQuantity: amount(left),
+          // Only an amount in dozens reads as a fraction.
+          displayAmount: { value: left, fraction: null },
+          lastUsedAt: NOW,
+          consumeUnit: { id: 'unit-pc' },
+        });
+        expect(batch('b-1')).toMatchObject({
+          quantity: { value: left },
+          ...opening,
+        });
       });
-      expect(batch('b-1')).toMatchObject({
-        quantity: { value: 3 },
-        isOpened: true,
-      });
+    },
+  );
+
+  it('leaves whole packages, none part-used, once a third is used three times', () => {
+    [1, 2, 3].forEach(() => rows.begin(use(-0.333333)));
+
+    expect(stack('s-1')).toMatchObject({
+      quantity: { value: 3 },
+      heldQuantity: amount(3),
+      stockBreakdown: { fullPackages: 3 },
     });
+    expect(batch('b-1')).toMatchObject({ quantity: { value: 3 } });
   });
 
   it("settles on the server's stack", () => {
@@ -845,13 +863,14 @@ describe('RestockPantryItem', () => {
       { delta: 2, now: NOW },
     );
 
-  it('adds the stock as a batch of its own at once, and after a reopen', () => {
+  it('adds the stock as a batch of its own at once, no use of it, and after a reopen', () => {
     showsAndHolds(restock(), () => {
       expect(stack('s-1')).toMatchObject({
         quantity: { value: 6 },
         heldQuantity: amount(6),
         activeBatchCount: 2,
       });
+      expect(stack('s-1')?.lastUsedAt).not.toBe(NOW);
     });
   });
 
@@ -925,12 +944,12 @@ describe('what packages hold, as a write moves the stack', () => {
     trackingUnit: unit('jar'),
     packageSize: { ...weight(16, 'oz'), unit: unit('oz') },
   };
-  const restock = (contents?: AddStockInputs['contents']) =>
+  const restock = (contents?: AddStockInputs['contents'], delta = 1) =>
     rows.begin(
       writeOf(
         RestockPantryItemDocument,
         { input: { id: 's-pk' } },
-        { delta: 1, now: NOW, contents },
+        { delta, now: NOW, contents },
       ),
     );
 
@@ -953,6 +972,17 @@ describe('what packages hold, as a write moves the stack', () => {
     expect(stack('s-pk')).toMatchObject({
       stockBreakdown: { fullPackages: 2 },
       amountLeft: { value: 2, unitId: 'bag' },
+    });
+  });
+
+  it('counts part of a weighed bag that came in as one', () => {
+    packed(1, { ...BAG, remaining: weight(5, 'lb') });
+
+    restock(undefined, 0.5);
+
+    expect(stack('s-pk')).toMatchObject({
+      quantity: { value: 2 },
+      heldQuantity: amount(1.5),
     });
   });
 
@@ -995,6 +1025,62 @@ describe('what packages hold, as a write moves the stack', () => {
       amountLeft: { value: 8, unitId: 'lb' },
     });
   });
+
+  it.each<
+    [
+      string,
+      Record<string, unknown> & { count: number },
+      { amount: number; unitId: string },
+      Record<string, unknown>,
+    ]
+  >([
+    [
+      'cans, of cases alike',
+      { count: 2.5, ...CASE, remainingPortions: weight(25, 'can') },
+      { amount: 4, unitId: 'can' },
+      {
+        heldQuantity: amount(2.1),
+        stockBreakdown: { fullPackages: 2 },
+        amountLeft: { value: 21, unitId: 'can' },
+      },
+    ],
+    [
+      'weight, of bags alike',
+      { count: 2, ...BAG, remaining: weight(10, 'lb') },
+      { amount: 2, unitId: 'lb' },
+      {
+        quantity: { value: 2 },
+        heldQuantity: amount(1.6),
+        stockBreakdown: { fullPackages: 1 },
+        amountLeft: { value: 8, unitId: 'lb' },
+      },
+    ],
+    [
+      'weight, of jars that differ, whose count only the server knows',
+      { count: 2, ...JAR, remaining: weight(40, 'oz') },
+      { amount: 16, unitId: 'oz' },
+      {
+        heldQuantity: amount(2),
+        remaining: { value: 24, unitId: 'oz' },
+        amountLeft: { value: 24, unitId: 'oz' },
+      },
+    ],
+  ])(
+    'takes a use from what several purchases hold: in %s',
+    (_case, { count, ...held }, stated, holds) => {
+      packed(count, { ...held, activeBatchCount: 2 });
+
+      rows.begin(
+        writeOf(
+          CreatePantryItemUsageDocument,
+          { input: { pantryItemId: 's-pk' } },
+          { stated, delta: null, now: NOW },
+        ),
+      );
+
+      expect(stack('s-pk')).toMatchObject(holds);
+    },
+  );
 
   it('leaves the contents unknown for a size in a unit the stack does not hold', () => {
     packed(1, { ...JAR, remaining: weight(16, 'oz') });
@@ -1379,7 +1465,11 @@ describe.each([
     writeOf(
       document,
       { input: { [idKey]: 'b-1' } },
-      { entity: { __typename: 'PantryItemBatch', id: 'b-1' }, fields },
+      {
+        entity: { __typename: 'PantryItemBatch', id: 'b-1' },
+        pantryItemId: 's-1',
+        fields,
+      },
     );
 
   it('changes the batch at once, and after a reopen', () => {

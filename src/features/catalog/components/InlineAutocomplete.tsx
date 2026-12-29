@@ -216,6 +216,9 @@ export function InlineAutocomplete<T>({
               onEndEditing={onEndEditing}
               onFocus={handleFocus}
               autoCapitalize={autoCapitalize}
+              // iOS commits a correction as the field is left, which rewrites a
+              // unit or a brand it does not know.
+              autoCorrect={false}
               testID={testID}
               {...field.inputProps}
               ref={node => assignRef(chaining?.inputRef, node)}

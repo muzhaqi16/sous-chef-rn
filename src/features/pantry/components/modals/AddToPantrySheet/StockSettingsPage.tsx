@@ -15,6 +15,7 @@ import {
   acquisitionMethodLabelKey,
   type OfferedAcquisitionMethod,
 } from '#features/pantry/utils/itemEnumLabels';
+import { labelInUnit, type ShownUnit } from '#utils/formatQuantity';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
@@ -23,8 +24,12 @@ import { useUsesWithoutAccount } from '#store/useAppStore';
 export interface StockSettingsPageProps {
   minQuantity: string;
   setMinQuantity: (value: string) => void;
+  minQuantityError?: string;
   restockQuantity: string;
   setRestockQuantity: (value: string) => void;
+  restockQuantityError?: string;
+  /** The unit both levels are in: the one the amount is counted in. */
+  levelUnit: ShownUnit | null;
   storeName: string;
   setStoreName: (value: string) => void;
   handleStoreSelected: (
@@ -41,8 +46,11 @@ export interface StockSettingsPageProps {
 export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
   minQuantity,
   setMinQuantity,
+  minQuantityError,
   restockQuantity,
   setRestockQuantity,
+  restockQuantityError,
+  levelUnit,
   storeName,
   setStoreName,
   handleStoreSelected,
@@ -80,7 +88,8 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
         </View>
 
         <FormInput
-          label={t('labels.alertWhenBelow')}
+          label={labelInUnit(t('labels.alertDownTo'), levelUnit)}
+          error={minQuantityError}
           value={minQuantity}
           onChangeText={setMinQuantity}
           placeholder={t('labels.eG2')}
@@ -88,7 +97,8 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
         />
 
         <FormInput
-          label={t('labels.restockTo')}
+          label={labelInUnit(t('labels.restockTo'), levelUnit)}
+          error={restockQuantityError}
           value={restockQuantity}
           onChangeText={setRestockQuantity}
           placeholder={t('labels.eG6')}

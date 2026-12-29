@@ -15,7 +15,7 @@ import {
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
-import { number } from '#utils/validation/number';
+import type { AmountGivenBy } from '../types';
 
 const t = translateIn('pantry');
 
@@ -38,8 +38,8 @@ const figureRule = () =>
 
 export const stockCountSchema = object({
   amount: figureRule(),
-  /** How full the open package is; null as recorded. */
-  level: number().nullable().defined(),
+  /** How the amount was given, as `package_amount_stated` counts it. */
+  by: mixed<AmountGivenBy>().oneOf(['preset', 'typed', 'level']).required(),
   /** The pieces left in the open package. */
   left: figureRule(),
   from: mixed<FoundStock['from']>().oneOf(['here', 'bought']).required(),
@@ -52,7 +52,7 @@ export type StockCountValues = InferType<typeof stockCountSchema>;
 
 export const stockCountDefaults: StockCountValues = {
   amount: null,
-  level: null,
+  by: 'preset',
   left: null,
   from: 'here',
   expiresOn: null,
@@ -62,11 +62,10 @@ export const stockCountDefaults: StockCountValues = {
 /** What the values say of the stack; a figure that reads as none is as recorded. */
 export const enteredBy = (
   opening: CountOpening,
-  { amount, level, left }: StockCountValues,
+  { amount, left }: StockCountValues,
 ): CountEntered =>
   countEntered(opening, {
     amount: amountOf(amount),
-    level,
     left: amountOf(left),
   });
 
@@ -80,11 +79,11 @@ export const onlyAsked = (
   return asksPrice ? values : { ...values, price: '' };
 };
 
-/** Whether there is any of it, so an open one among them. */
-export const countsAny = (
+/** How many the values say there are, an open one among them. */
+export const howManyIn = (
   { recorded }: CountOpening,
   { amount }: StockCountValues,
-): boolean => (amountOf(amount) ?? recorded) > 0;
+): number => amountOf(amount) ?? recorded;
 
 /** What saving the values records, and what was paid for stock just bought. */
 export function recordedBy(

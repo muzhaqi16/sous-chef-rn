@@ -1,6 +1,7 @@
 import type { ValidationError } from 'yup';
 import type { TemplateMealChanges } from '#entities/mealPlan/domain/mealTemplate';
 import {
+  dayOffsetOf,
   newMealTemplate,
   templateChanges,
   templateDefaults,
@@ -43,8 +44,11 @@ describe('the meal-template builder schemas', () => {
     expect((error as ValidationError).path).toBe('itemName');
   });
 
-  it('starts an item on day zero, which the control shows as day one', () => {
+  it('holds a day from zero, which the control shows from one, to a year', () => {
     expect(templateItemDefaults('LUNCH').itemDay).toBe('0');
+    expect(['1', '3', '', '0', '400'].map(dayOffsetOf)).toEqual([
+      0, 2, 0, 0, 365,
+    ]);
   });
 
   it('needs no meal name when the item names a saved recipe', async () => {

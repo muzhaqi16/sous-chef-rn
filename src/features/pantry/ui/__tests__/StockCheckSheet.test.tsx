@@ -24,11 +24,7 @@ import {
 import { seedDevice } from '#/test-utils/builders/seed';
 import { counted } from '#/test-utils/countedEvents';
 import { Text as AppText } from '#components/atoms/Text';
-import {
-  EMPTY_LEVEL,
-  FULL_LEVEL,
-  PACKAGE_LEVELS,
-} from '#entities/pantryItem/domain/openPackage';
+import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
 import type {
   StockCheckAnswer,
   StockDoubtReason,
@@ -117,6 +113,8 @@ const openCheck = async (
   renderOnDevice(<StockCheckSheet visible onDismiss={jest.fn()} {...props} />, {
     seed: kitchen(...stacks),
     link: server.link,
+    // What an answer opens slides to the height it measures.
+    layout: { x: 0, y: 0, width: 350, height: 120 },
   });
   await server.answered(StockToConfirmDocument);
 };
@@ -359,14 +357,22 @@ const twoCartons = (size: number) => ({
     }),
   ),
 });
-const HALF_LEVEL = PACKAGE_LEVELS.indexOf(1 / 2);
+/** The last one, counted in pieces. */
+const avocado = aPantryItem({
+  id: 'avocado',
+  name: 'Avocado',
+  version: 5,
+  quantity: 1,
+  batches: [aPantryItemBatch({ id: 'b1' })],
+});
+const HALF_LEVEL = PART_LEVELS.indexOf(1 / 2);
 
-it.each<[string, PantryItemSeed, number, string, object, string]>([
+it.each<[string, PantryItemSeed, number, string, object, string | null]>([
   [
     'half a jar as half of one',
     honey,
     HALF_LEVEL,
-    'About 1/2 left',
+    '1/2',
     {
       answer: 'SOME_LEFT',
       packages: {
@@ -380,7 +386,7 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
     'half a carton as what is in it',
     carton,
     HALF_LEVEL,
-    'About 1/2 left, 32 fl oz',
+    '32 fl oz left',
     {
       answer: 'SOME_LEFT',
       packages: {
@@ -394,7 +400,7 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
     'half a carton of two bought on two days as a full one and what is in it',
     twoCartons(64),
     HALF_LEVEL,
-    'About 1/2 left, 32 fl oz',
+    '32 fl oz left in the open one',
     {
       answer: 'SOME_LEFT',
       packages: {
@@ -408,7 +414,7 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
     'half a carton of two sizes as a part of one, which has no one size',
     twoCartons(32),
     HALF_LEVEL,
-    'About 1/2 left',
+    '1/2',
     {
       answer: 'SOME_LEFT',
       packages: {
@@ -417,6 +423,21 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
       },
     },
     'level',
+  ],
+  [
+    'half of the last piece as half of one',
+    avocado,
+    HALF_LEVEL,
+    '1/2',
+    {
+      answer: 'SOME_LEFT',
+      packages: {
+        fullPackages: 0,
+        openPackage: { value: 0.5, unit: { id: 'unit-pc' } },
+      },
+    },
+    // An avocado is no package.
+    null,
   ],
   [
     'an empty jar as used up',
@@ -458,9 +479,34 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
       }),
     }),
   ]);
-  expect(counted('package_amount_stated')).toEqual([
-    { where: 'stock_check', by: givenBy },
-  ]);
+  expect(counted('package_amount_stated')).toEqual(
+    givenBy === null ? [] : [{ where: 'stock_check', by: givenBy }],
+  );
+});
+
+it('opens the row being answered, and folds the others into what they say', async () => {
+  await openCheck(naming(doubted(eggs), doubted(milk)), [eggs, milk]);
+  const headOf = (name: string, expanded: boolean) =>
+    screen.getByRole('button', { name: new RegExp(`^${name}`), expanded });
+
+  // Marked, it has nothing to open before its answer.
+  fireEvent.press(headOf('Eggs', false));
+  expect(headOf('Eggs', false)).toBeVisible();
+  countAs('eggs', '5');
+  expect(headOf('Eggs', true)).toBeVisible();
+  pick('milk', 'USED_UP');
+  pick('milk', 'THREW_OUT');
+
+  expect(headOf('Milk', true)).toBeVisible();
+  expect(headOf('Eggs', false)).toBeVisible();
+  expect(rowOf('eggs').getByText('2 pc → 5 pc')).toBeVisible();
+
+  // Its own answer opens it again, the count kept.
+  pick('eggs', 'STILL_HAVE');
+  expect(rowOf('eggs').getByTestId(pantryTestIDs.countAmount)).toHaveProp(
+    'value',
+    '5',
+  );
 });
 
 // Found stock joins the rest unless it was bought, which is a restock of its
@@ -475,9 +521,9 @@ it('records more than the pantry says as found, or as just bought, and says what
 
   countAs('eggs', '5');
   countAs('milk', '3');
+  fireEvent.press(rowOf('milk').getByTestId(pantryTestIDs.countJustBought));
   pick('honey', 'STILL_HAVE');
   pick('yogurt', 'USED_UP');
-  fireEvent.press(rowOf('milk').getByTestId(pantryTestIDs.countJustBought));
   save();
   await server.answered(RecordPantryStockCheckDocument);
   await server.receives(RestockPantryItemDocument);
@@ -537,7 +583,7 @@ it("asks a refused level again from where the stack stands by then, so saving it
   );
 
   expect(screen.getByText(t('pantryScreen.stockCheckStale'))).toBeVisible();
-  expect(slider()).toHaveAccessibilityValue({ text: 'About 1/2 left' });
+  expect(slider()).toHaveAccessibilityValue({ text: '1/2' });
 
   // Moved, the row is answered again, and says so no more.
   mark(EMPTY_LEVEL);
@@ -553,7 +599,7 @@ it("asks a refused level again from where the stack stands by then, so saving it
   });
 });
 
-// No one level is of two open jars.
+// No one level is of two open jars, so the slider is over what they hold together.
 it('asks for the one amount of a stack with two part-used jars', async () => {
   const stack = {
     ...honey,
@@ -568,8 +614,15 @@ it('asks for the one amount of a stack with two part-used jars', async () => {
 
   recount(stack.id);
 
-  expect(screen.getByTestId(pantryTestIDs.countAmount)).toBeVisible();
-  expect(screen.queryByTestId(pantryTestIDs.packageLevel)).toBeNull();
+  const amount = screen.getByTestId(pantryTestIDs.countAmount);
+  expect(amount).toHaveDisplayValue('3/4');
+  expect(
+    screen.getByTestId(pantryTestIDs.packageLevel),
+  ).toHaveAccessibilityValue({ text: 'All' });
+  fireEvent.press(
+    screen.getByTestId(pantryTestIDs.packageLevelMark(HALF_LEVEL)),
+  );
+  expect(amount).toHaveDisplayValue('0.38');
 });
 
 it('refuses a count it cannot read on the field, and sends nothing', async () => {

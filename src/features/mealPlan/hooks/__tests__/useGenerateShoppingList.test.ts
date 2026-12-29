@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { aHome } from '#/test-utils/builders/home';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
   aPantry,
@@ -26,6 +27,7 @@ import {
   reachReads,
 } from '#/test-utils/builders/feed';
 import {
+  RecipeIngredientStockState,
   SyncScopeKind,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
@@ -205,6 +207,7 @@ beforeEach(() => {
     },
     isOnline: true,
     apiReachable: true,
+    selectedHomeId: 'home-1',
     selectedPantryId: null,
     isHomeSelectionReady: true,
   });
@@ -479,23 +482,24 @@ describe('generating a shopping list from a meal plan', () => {
 
   describe('looking in the pantry', () => {
     const named = (id: string) => ({ ingredient: { id } });
-    const unmatched = { stock: { stacks: [] } };
     /** The server matching `ri-1` to the pantry's stack of two, and `ri-2` to none. */
     const matching = ({
-      missing,
+      isBasic = false,
       confidence = { level: 'HIGH', reasons: [] },
       ...options
     }: {
-      missing: readonly string[];
+      /** `ri-2` is a pantry basic. */
+      isBasic?: boolean;
       confidence?: { level: 'HIGH' | 'LOW'; reasons: StockDoubtReason[] };
-    } & AnswerOptions) =>
-      serving().answersFrom(
+    } & AnswerOptions = {}) =>
+      serving().answers(
         PlanPantryMatchesDocument,
-        ({ recipeId }) => ({
+        {
           recipeIngredientMatches: [
             {
               ...named('ri-1'),
               stock: {
+                state: RecipeIngredientStockState.Short,
                 stacks: [
                   {
                     heldQuantity: { value: 2, unitId: 'unit-pc' },
@@ -504,21 +508,23 @@ describe('generating a shopping list from a meal plan', () => {
                 ],
               },
             },
-            { ...named('ri-2'), ...unmatched },
-          ],
-          recipe: {
-            id: String(recipeId),
-            missingIngredientsConnection: {
-              edges: missing.map(id => ({ node: { id } })),
+            {
+              ...named('ri-2'),
+              stock: {
+                state: isBasic
+                  ? RecipeIngredientStockState.UntrackedBasic
+                  : RecipeIngredientStockState.Short,
+                stacks: [],
+              },
             },
-          },
-        }),
+          ],
+        },
         options,
       );
     const summary = () => jest.mocked(toastService.success).mock.calls;
 
     it('asks the server once for each recipe and number of servings', async () => {
-      const server = matching({ missing: ['ri-2'] });
+      const server = matching();
       const { generate } = renderGenerate(
         [
           thePlan(4, [
@@ -555,8 +561,31 @@ describe('generating a shopping list from a meal plan', () => {
       ]);
     });
 
+    it('looks in the pantry of the plan’s home while another home is selected', async () => {
+      const server = matching();
+      const { generate } = renderGenerate(
+        [
+          thePlan(),
+          stew(twoLines()),
+          aPantry({ id: 'cellar', homeId: 'home-1', name: 'Cellar' }),
+          aPantry({ id: 'kitchen', homeId: 'home-1', isDefault: true }),
+          aPantry({ id: 'pantry-2', homeId: 'home-2', selected: true }),
+          aHome({ id: 'home-2' }),
+        ],
+        { server },
+      );
+
+      await generate({});
+
+      expect(
+        server
+          .requestsFor(PlanPantryMatchesDocument)
+          .map(({ pantryId }) => pantryId),
+      ).toEqual(['kitchen']);
+    });
+
     it('takes off what the server matches, and names a basic to check', async () => {
-      const server = matching({ missing: [] });
+      const server = matching({ isBasic: true });
       const { generate } = renderGenerate(
         [thePlan(), stew(twoLines()), thePantry()],
         { server },
@@ -578,7 +607,7 @@ describe('generating a shopping list from a meal plan', () => {
     });
 
     it('says how many ingredients are at home', async () => {
-      const server = matching({ missing: ['ri-2'] });
+      const server = matching();
       const seed = [
         thePlan(2),
         stew([
@@ -653,41 +682,33 @@ describe('generating a shopping list from a meal plan', () => {
     ])(
       'says on the line why it buys $food',
       async ({ needs: [value, unit], atHome, toBuy, note }) => {
-        const server = serving().answersFrom(
-          PlanPantryMatchesDocument,
-          ({ recipeId }) => ({
-            recipeIngredientMatches: [
-              {
-                ...named('ri-1'),
-                stock: {
-                  stacks: [
-                    {
-                      heldQuantity: {
-                        value: atHome.held,
-                        unitId: unitIdOf(unit),
-                      },
-                      pantryItem: {
-                        id: 'stack-1',
-                        stockConfidence: atHome.isDoubted
-                          ? {
-                              level: 'LOW',
-                              reasons: ['NOT_CONFIRMED_RECENTLY'],
-                            }
-                          : { level: 'HIGH', reasons: [] },
-                      },
+        const server = serving().answers(PlanPantryMatchesDocument, {
+          recipeIngredientMatches: [
+            {
+              ...named('ri-1'),
+              stock: {
+                state: RecipeIngredientStockState.Short,
+                stacks: [
+                  {
+                    heldQuantity: {
+                      value: atHome.held,
+                      unitId: unitIdOf(unit),
                     },
-                  ],
-                },
-              },
-            ],
-            recipe: {
-              id: String(recipeId),
-              missingIngredientsConnection: {
-                edges: [{ node: { id: 'ri-1' } }],
+                    pantryItem: {
+                      id: 'stack-1',
+                      stockConfidence: atHome.isDoubted
+                        ? {
+                            level: 'LOW',
+                            reasons: ['NOT_CONFIRMED_RECENTLY'],
+                          }
+                        : { level: 'HIGH', reasons: [] },
+                    },
+                  },
+                ],
               },
             },
-          }),
-        );
+          ],
+        });
         const { generate } = renderGenerate(
           [
             theReference({ units: [GRAM, POUND] }),
@@ -730,7 +751,7 @@ describe('generating a shopping list from a meal plan', () => {
     );
 
     it('makes no list when the pantry covers the plan', async () => {
-      const server = matching({ missing: [] });
+      const server = matching();
       const { generate } = renderGenerate(
         [thePlan(2), stew([ingredient('ri-1', 'item-1', 2)]), thePantry()],
         { server },
@@ -755,17 +776,14 @@ describe('generating a shopping list from a meal plan', () => {
       [
         'when one recipe cannot be matched',
         () =>
-          matching({ missing: [] }).fails(
-            PlanPantryMatchesDocument,
-            new Error('timeout'),
-            { when: ({ recipeId }) => recipeId === 'recipe-2' },
-          ),
+          matching().fails(PlanPantryMatchesDocument, new Error('timeout'), {
+            when: ({ recipeId }) => recipeId === 'recipe-2',
+          }),
       ],
       [
         'when one recipe is matched beside a failure',
         () =>
           matching({
-            missing: [],
             errors: ({ recipeId }) =>
               recipeId === 'recipe-2'
                 ? [aRefusal(TopLevelErrorCode.InternalServerError)]

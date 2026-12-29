@@ -11,13 +11,16 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { Text } from '#components/atoms/Text';
 import { FormInput } from '#components/atoms/FormInput';
 import { DropdownStack } from '#components/atoms/DropdownStack';
-import { FractionInput } from '#components/molecules/FractionInput';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { Button } from '#components/molecules/Button';
 import { SettingSwitch } from '#components/molecules/SettingSwitch';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { ItemAutocompleteField } from '#features/catalog/ui/autocomplete/ItemAutocompleteField';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
-import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
+import {
+  useHeldUnitResolver,
+  useResolveUnit,
+} from '#features/catalog/hooks/useResolveUnit';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import { statesContents, takesContents } from '#domain/stockAmount';
 import { localizeNumericHint } from '#utils/formatters/number';
@@ -89,7 +92,8 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
 }) => {
   const { t } = useTranslation('receipts');
   const money = useReceiptMoney();
-  const { resolveUnitId, heldUnitFor } = useResolveUnit();
+  const { resolveUnitId } = useResolveUnit();
+  const { heldUnitFor, unitNamedBy } = useHeldUnitResolver();
   const unitTypeOf = (unitText: string) => heldUnitFor(unitText)?.type ?? null;
   const {
     control,
@@ -121,6 +125,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
   const unitId = useWatch({ control, name: 'unitId' });
   const unitText = useWatch({ control, name: 'unitValue' });
   const unitType = useWatch({ control, name: 'unitType' });
+  const sizeInput = useWatch({ control, name: 'sizeInput' });
   // A bare count, or one in a counted unit, can say what each package holds.
   const countsPackages = takesContents(unitType);
   // The whole-packages and size-unit rules read the size and the unit's kind.
@@ -404,57 +409,56 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
           />
         )}
 
-        <View style={styles.amountRow}>
-          <View style={styles.quantityField}>
-            <Controller
-              control={control}
-              name="quantityInput"
-              render={({ field, fieldState }) => (
-                <FractionInput
-                  ref={field.ref}
-                  label={t('labels.quantity')}
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  required
-                  error={fieldState.error?.message}
+        <Controller
+          control={control}
+          name="quantityInput"
+          render={({ field: quantity, fieldState: quantityState }) => (
+            <AmountInput
+              ref={quantity.ref}
+              label={t('labels.quantity')}
+              value={quantity.value}
+              onChangeText={quantity.onChange}
+              required
+              error={quantityState.error?.message}
+              testID={receiptsTestIDs.lineQuantity}
+              unit={unitNamedBy(unitId, unitText) ?? null}
+              wholeOnly={statesContents({ unitType, sizeInput })}
+              unitField={
+                <Controller
+                  control={control}
+                  name="unitValue"
+                  render={({ field, fieldState }) => (
+                    <UnitAutocompleteField
+                      chaining={{ inputRef: field.ref }}
+                      variant="inline"
+                      // The sheet sizes to its content, and the few fields below
+                      // are shorter than the absolute suggestion list.
+                      reserveDropdownSpace
+                      label={t('labels.unit')}
+                      value={field.value}
+                      onChangeText={text => {
+                        field.onChange(text);
+                        setValue('unitId', null);
+                        setValue('unitType', unitTypeOf(text));
+                        recheckPackages();
+                      }}
+                      onUnitSelected={(id, _name, pickedType) => {
+                        setValue('unitId', id);
+                        setValue(
+                          'unitType',
+                          pickedType ?? unitTypeOf(getValues('unitValue')),
+                        );
+                        recheckPackages();
+                      }}
+                      placeholder={t('labels.pcsKgEtc')}
+                      error={fieldState.error?.message}
+                    />
+                  )}
                 />
-              )}
+              }
             />
-          </View>
-          <View style={styles.unitField}>
-            <Controller
-              control={control}
-              name="unitValue"
-              render={({ field, fieldState }) => (
-                <UnitAutocompleteField
-                  chaining={{ inputRef: field.ref }}
-                  variant="inline"
-                  // The sheet sizes to its content, and the few fields below
-                  // are shorter than the absolute suggestion list.
-                  reserveDropdownSpace
-                  label={t('labels.unit')}
-                  value={field.value}
-                  onChangeText={text => {
-                    field.onChange(text);
-                    setValue('unitId', null);
-                    setValue('unitType', unitTypeOf(text));
-                    recheckPackages();
-                  }}
-                  onUnitSelected={(id, _name, pickedType) => {
-                    setValue('unitId', id);
-                    setValue(
-                      'unitType',
-                      pickedType ?? unitTypeOf(getValues('unitValue')),
-                    );
-                    recheckPackages();
-                  }}
-                  placeholder={t('labels.pcsKgEtc')}
-                  error={fieldState.error?.message}
-                />
-              )}
-            />
-          </View>
-        </View>
+          )}
+        />
 
         {!!countsPackages && (
           <Controller
@@ -574,20 +578,10 @@ const styles = StyleSheet.create(theme => ({
   suggestions: {
     gap: theme.spacing.xs,
   },
-  amountRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-  },
-  quantityField: {
-    flex: 0.4,
-  },
   listToggle: {
     paddingHorizontal: 0,
     borderBottomWidth: theme.borderWidth.none,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-  },
-  unitField: {
-    flex: 0.6,
   },
 }));

@@ -175,7 +175,6 @@ describe('a latest write', () => {
           version: 4,
           itemName: 'Clover honey',
         },
-        batchesFirst: 100,
       },
     },
   ])(
@@ -517,7 +516,6 @@ describe('a package size correction', () => {
             portionsPerTrackingUnit: 10,
           },
         },
-        batchesFirst: 100,
       },
     ]);
     expect(server.requestsFor(CorrectPantryItemPackageSizeDocument)).toEqual(
@@ -678,6 +676,11 @@ describe('an edit of a stack', () => {
       shows: { minQuantity: 2.5 },
     },
     {
+      what: 'a threshold typed in another unit, in the stack’s own',
+      changes: { minQuantity: 96, levelUnitId: 'unit-oz' },
+      shows: { minQuantity: 3 },
+    },
+    {
       what: 'a restock amount',
       changes: { restockQuantity: 6 },
       shows: { restockQuantity: 6 },
@@ -762,6 +765,45 @@ describe('an edit of a stack', () => {
     ]);
   });
 
+  // The API tells of a stack at its minimum only with the alert on.
+  it.each<{ what: string; changes: PantryItemChanges; sent: object }>([
+    {
+      what: 'a minimum in the unit it was typed in, with its alert on',
+      changes: { minQuantity: 1, levelUnitId: 'unit-doz' },
+      sent: {
+        thresholds: { minQuantity: { value: 1, unit: { id: 'unit-doz' } } },
+        isLowStockAlertEnabled: true,
+      },
+    },
+    {
+      what: 'no minimum, with its alert off',
+      changes: { minQuantity: null },
+      sent: {
+        thresholds: { minQuantity: null },
+        isLowStockAlertEnabled: false,
+      },
+    },
+    {
+      what: 'a restock amount, its alert as it was',
+      changes: { restockQuantity: 6 },
+      sent: {
+        thresholds: { restockQuantity: { value: 6, unit: { id: 'unit-jar' } } },
+      },
+    },
+  ])('sends $what', async ({ changes, sent }) => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [labelled]);
+
+    act(() => {
+      void edit(writes.current, changes);
+    });
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({ input: { id: 'jars', version: 3, ...sent } }),
+    ]);
+  });
+
   it('sends nothing for a change that changes nothing, which stands', async () => {
     const server = new EdgeServer();
     const writes = onDevice(server, [labelled]);
@@ -840,7 +882,6 @@ describe('an edit of a stack', () => {
           // Those the person saw: one added since keeps its own date.
           expiresOnBatchIds: ['b1'],
         },
-        batchesFirst: 100,
       },
     ]);
     expect(writes.current.stack).toMatchObject({
@@ -1012,6 +1053,23 @@ describe('a move onto another item', () => {
       { id: 'produce-honey', name: 'Raw honey' },
       () => undefined,
     );
+
+  it('keeps a name the household typed', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [
+      held({ name: 'Grandma’s honey', catalogName: 'Honey' }),
+    ]);
+
+    act(() => {
+      void toRawHoney(writes.current);
+    });
+    await server.receives(ChangePantryItemItemDocument);
+
+    expect(writes.current.stack).toMatchObject({
+      itemId: 'produce-honey',
+      name: 'Grandma’s honey',
+    });
+  });
 
   it('shows offline at once, and is sent once the server is reachable', async () => {
     const server = new EdgeServer().answers(ChangePantryItemItemDocument, {

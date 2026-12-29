@@ -113,7 +113,7 @@ export interface PackageContentsValues {
 export const statesContents = ({
   unitType,
   sizeInput,
-}: PackageContentsValues): boolean =>
+}: Pick<PackageContentsValues, 'unitType' | 'sizeInput'>): boolean =>
   takesContents(unitType) && !!sizeInput.trim();
 
 /**

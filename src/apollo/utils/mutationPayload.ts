@@ -134,6 +134,15 @@ export function firstIssuePath(issues: unknown): string | null {
     : null;
 }
 
+/** A refused path's names, a list index being none: `lines[1].size` is `lines`, `size`. */
+export const namedSegments = (path: string | null | undefined): string[] =>
+  path?.split(/[.[\]]+/).filter(segment => /\D/.test(segment)) ?? [];
+
+/** The input a refused path names: `input.media.imageUrl` is `imageUrl`. */
+export const lastNamedSegment = (
+  path: string | null | undefined,
+): string | null => namedSegments(path).pop() ?? null;
+
 /**
  * Which input a refusal was about, as a BARE field name (an issue's path can be
  * dotted). `message` is deliberately NOT returned — it is server-authored English
@@ -143,8 +152,7 @@ export function firstIssuePath(issues: unknown): string | null {
 export function validationFieldName(data: unknown): string | null {
   const payload = extractMutationPayload(data);
   if (!payload || payload.__typename !== 'ValidationError') return null;
-  const field = firstIssuePath('issues' in payload ? payload.issues : null);
-  if (!field) return null;
-  const segments = field.split('.');
-  return firstNonBlank(segments[segments.length - 1]) ?? null;
+  return lastNamedSegment(
+    firstIssuePath('issues' in payload ? payload.issues : null),
+  );
 }

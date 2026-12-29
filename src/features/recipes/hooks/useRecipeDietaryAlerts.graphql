@@ -1,6 +1,8 @@
 # What a recipe's ingredients mean for the household, row by row, as one
-# server batch. Its own query, so the recipe's own read takes no home, and an
-# ingredient checked before still shows its alerts offline.
+# server batch, and whether the recipe breaks a restriction as a whole, which
+# its name or tags can say where no ingredient does. Its own query, so the
+# recipe's own read takes no home, and an ingredient checked before still shows
+# its alerts offline.
 #
 # It shares the cached `ingredientsConnection` with GetRecipe, whose first page
 # a write replaces: the connection's own fields (`pageInfo`, `totalCount`) are
@@ -9,11 +11,17 @@
 query RecipeDietaryAlerts(
   $recipeId: ID!
   $homeId: ID!
+  $pantryId: ID = ""
+  $withPantry: Boolean = false
   $ingredientsFirst: Int!
 ) {
   recipe(id: $recipeId) {
     version
     id
+    # Judged for a pantry's home; `$pantryId` is never sent on without one.
+    pantryMatch(pantryId: $pantryId) @include(if: $withPantry) {
+      hasDietaryConflict
+    }
     ingredientsConnection(first: $ingredientsFirst) {
       edges {
         node {

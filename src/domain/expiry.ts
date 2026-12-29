@@ -87,6 +87,25 @@ export const estimateKindOf = (days: number): ExpiryKind =>
   days <= PERISHABLE_WITHIN_DAYS ? 'PERISHABLE_ESTIMATE' : 'LONG_LIFE_ESTIMATE';
 
 /**
+ * The date a package takes when it is opened `today`: its opened life from then,
+ * where that ends sooner and no person set the date it has. Null keeps its date.
+ */
+export const dateOnceOpened = (
+  {
+    expiresOn,
+    isExpiryManual,
+  }: { expiresOn: string | null; isExpiryManual: boolean },
+  openedDays: number | null,
+  today: string,
+): { expiresOn: string; expiryKind: ExpiryKind } | null => {
+  if (isExpiryManual || openedDays === null || openedDays <= 0) return null;
+  const opened = addDaysToKey(today, openedDays);
+  return expiresOn !== null && expiresOn <= opened
+    ? null
+    : { expiresOn: opened, expiryKind: estimateKindOf(openedDays) };
+};
+
+/**
  * Whether the API discards a package of this date with its stack's expired
  * stock: a guess goes on its day of grace too, as the person has asked.
  */

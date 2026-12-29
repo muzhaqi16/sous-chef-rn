@@ -4,10 +4,7 @@ import type { Amount } from '#domain/measure';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { amountMoved } from '#entities/pantryItem/domain/stackAmount';
 import { estimatedExpiryOf } from '#entities/pantryItem/domain/stackExpiry';
-import {
-  joinedStockOf,
-  type JoinedStock,
-} from '#entities/pantryItem/domain/stockCount';
+import { joinedStockOf } from '#entities/pantryItem/domain/stockCount';
 import {
   leftAsRead,
   leftReadingOf,
@@ -53,6 +50,20 @@ interface Sent {
   readonly status: SettleStatus;
 }
 
+/** The longest name said whole: the amount after it always has room. */
+const NAME_LENGTH = 40;
+
+/** A long product name, cut after its last whole word that fits. */
+const saidName = (name: string): string => {
+  const letters = Array.from(name);
+  return letters.length > NAME_LENGTH
+    ? `${letters
+        .slice(0, NAME_LENGTH)
+        .join('')
+        .replace(/[\s,]+\S*$/, '')}…`
+    : name;
+};
+
 const stackNow = (id: string): PantryItem | null =>
   pantryItemsNow([id])[0] ?? null;
 
@@ -89,7 +100,8 @@ export function useStockMessage() {
     details: readonly (string | null)[],
     isKnown = true,
   ) => {
-    const { id, name } = stack;
+    const { id } = stack;
+    const name = saidName(stack.name);
     const amount = formatReading(leftReadingOf(stack, system));
     const now = amount
       ? t('stockChange.now', { name, amount: unbroken(amount) })
@@ -107,18 +119,15 @@ export function useStockMessage() {
 
   /**
    * The date the server gives stock nobody dated; a phone alone gives none.
-   * One the phone can't work out is promised only while it can still come:
-   * not once the server has answered, nor beside stock (`joins`) it found no
-   * date for.
+   * One the phone can't work out is promised until the server has answered.
    */
   const estimateText = (
     day: string | null,
-    { status, joins }: { status?: SettleStatus; joins?: JoinedStock | null },
+    status?: SettleStatus,
   ): string | null => {
     if (withoutAccount) return null;
     if (day) return t('stockChange.estimated', { date: dayOf(day) });
-    const isOver = status === 'applied' || (joins && !joins.expiresOn);
-    return isOver ? null : t('stockChange.willEstimate');
+    return status === 'applied' ? null : t('stockChange.willEstimate');
   };
 
   const changeText = (
@@ -149,13 +158,14 @@ export function useStockMessage() {
       changeText(change, amount, after.heldQuantity > before.heldQuantity),
     ];
     if (!expiresOn) {
-      const joins = joinedStockOf(before, batchesOfStackNow(before.id));
-      const isFound = did === 'counted' && after.quantity > before.quantity;
       if (did === 'bought') {
         const day = estimatedExpiryOf(before, todayKey());
-        details.push(estimateText(day, { status, joins }));
+        details.push(estimateText(day, status));
       }
-      if (isFound && joins?.expiresOn) {
+      const isFound = did === 'counted' && after.quantity > before.quantity;
+      const joins =
+        isFound && joinedStockOf(before, batchesOfStackNow(before.id));
+      if (joins && joins.expiresOn) {
         const date = dayOf(joins.expiresOn);
         details.push(t('stockChange.withRest', { date }));
       }
@@ -198,7 +208,7 @@ export function useStockMessage() {
       joined
         ? t('stockChange.joined', { amount: joined })
         : t('stockChange.added'),
-      expiresOn ? null : estimateText(day, { status }),
+      expiresOn ? null : estimateText(day, status),
     ]);
   };
 

@@ -64,6 +64,7 @@ interface StorageLocationFormProps {
   onSubmit: (data: StorageLocationFormValues) => Promise<boolean | void>;
   onClose: () => void;
   isSubmitting: boolean;
+  /** The locations it can go in. */
   availableLocations?: Array<{ id: string; name: string; type: StorageType }>;
 }
 
@@ -116,11 +117,6 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
   const capacity = useWatch({ control, name: 'capacity' });
   const capacityUnitText = useWatch({ control, name: 'capacityUnitText' });
   const isDefault = useWatch({ control, name: 'isDefault' });
-
-  // A location can't be its own parent.
-  const parentOptions = availableLocations.filter(
-    loc => loc.id !== initialData?.id,
-  );
 
   const save = handleSubmit(async fields => {
     const capacityValue = parseDecimalInput(fields.capacity);
@@ -224,7 +220,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
         </View>
       </View>
       {/* Parent Location Selector */}
-      {parentOptions.length > 0 && (
+      {availableLocations.length > 0 && (
         <View style={styles.carouselInputGroup}>
           <Text role="label" tone="secondary" style={styles.fieldLabel}>
             {t('storageLocationForm.parentLabel')}
@@ -258,7 +254,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
                   {t('storageLocationForm.parentNone')}
                 </Text>
               </AppPressable>
-              {parentOptions.map(location => (
+              {availableLocations.map(location => (
                 <AppPressable
                   key={location.id}
                   style={
@@ -297,13 +293,14 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
       <Controller
         control={control}
         name="description"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormTextArea
             ref={field.ref}
             label={t('storageLocationForm.descriptionLabel')}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
+            error={fieldState.error?.message}
             placeholder={t('storageLocationForm.descriptionPlaceholder')}
             numberOfLines={2}
           />

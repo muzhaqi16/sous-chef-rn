@@ -4,7 +4,7 @@ import type { ListSettingsValues } from '#features/shoppingList/hooks/listSettin
 
 const t = translateIn('shoppingList');
 
-// The name's length is capped on the input (LIST_NAME_MAX_LENGTH).
+// The name's length is capped on the input (MAX_LIST_NAME_LENGTH).
 export const listSettingsSchema: ObjectSchema<ListSettingsValues> = object({
   name: string()
     .trim()

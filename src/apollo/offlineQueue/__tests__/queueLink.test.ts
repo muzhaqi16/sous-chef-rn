@@ -64,6 +64,7 @@ jest.mock('../queueStore', () => ({
     answered: jest.fn(),
     handBack: jest.fn(),
     getUndeliveredIds: jest.fn(() => new Set<string>()),
+    getPendingWrites: jest.fn(() => []),
     getQueuedWriteIds: jest.fn(() => new Set<string>()),
     narrowEarlier: jest.fn(() => []),
   },
@@ -91,7 +92,7 @@ jest.mock('../queueManager', () => ({
     drainAfterPass: jest.fn(),
     withdrawUnqueueableWrite: jest.fn(),
     holdDrain: jest.fn(),
-    isDrainHeld: jest.fn(() => false),
+    drainHoldMs: jest.fn(() => 0),
   },
 }));
 
@@ -337,17 +338,26 @@ describe('createQueueLink', () => {
 
       expect(queuedReason).toBe('asked-to-wait');
       expect(queueStore.handBack).toHaveBeenCalledTimes(1);
-      expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000);
+      expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000, 'DeleteItem');
     });
 
     // The API answers its refusals in `application/graphql-response+json`,
     // which the HTTP link passes on as an answer rather than an error.
     it.each([
-      ['a rate limit', TopLevelErrorCode.OperationRateLimited],
-      ['a shed', TopLevelErrorCode.ServiceUnavailable],
+      [
+        "its operation's rate limit",
+        { code: TopLevelErrorCode.OperationRateLimited },
+        'DeleteItem',
+      ],
+      [
+        "the client's rate limit",
+        { code: TopLevelErrorCode.RateLimitExceeded, limiter: 'ip' },
+        undefined,
+      ],
+      ['a shed', { code: TopLevelErrorCode.ServiceUnavailable }, undefined],
     ])(
       'queues a write whose answer is %s naming a wait',
-      async (_why, code) => {
+      async (_why, extensions, heldOperation) => {
         mockedGetState.mockReturnValue({
           isOnline: true,
           user: { id: 'user-1' },
@@ -366,7 +376,7 @@ describe('createQueueLink', () => {
                 errors: [
                   {
                     message: 'Refused',
-                    extensions: { code, retryAfter: 17 },
+                    extensions: { ...extensions, retryAfter: 17 },
                   },
                 ],
               });
@@ -388,7 +398,10 @@ describe('createQueueLink', () => {
         expect(queuedReason).toBe('asked-to-wait');
         expect(queueStore.handBack).toHaveBeenCalledTimes(1);
         expect(queueStore.answered).not.toHaveBeenCalled();
-        expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000);
+        expect(queueManager.holdDrain).toHaveBeenCalledWith(
+          17_000,
+          heldOperation,
+        );
       },
     );
 
@@ -397,7 +410,7 @@ describe('createQueueLink', () => {
         isOnline: true,
         user: { id: 'user-1' },
       });
-      (queueManager.isDrainHeld as jest.Mock).mockReturnValueOnce(true);
+      (queueManager.drainHoldMs as jest.Mock).mockReturnValueOnce(9_000);
       const operation = makeOperation({
         query: MOCK_MUTATION,
         operationName: 'DeleteItem',
@@ -420,6 +433,8 @@ describe('createQueueLink', () => {
       expect(queuedReason).toBe('asked-to-wait');
       expect(forward).not.toHaveBeenCalled();
       expect(queueStore.addMutation).toHaveBeenCalledTimes(1);
+      expect(queueManager.drainHoldMs).toHaveBeenCalledWith('DeleteItem');
+      expect(queueManager.requestDrain).toHaveBeenCalledWith(9_000);
     });
 
     it('queues a localFirst mutation when online and the request fails with a network error', done => {
@@ -679,14 +694,24 @@ describe('createQueueLink', () => {
         context: { localFirst: true },
       });
 
-    it('queues behind a write the server has not taken for its row', () => {
+    it.each([
+      { how: 'names', named: 'item-1', raised: [] },
+      { how: 'raises without naming', named: 'recipe-1', raised: ['item-1'] },
+    ])('queues behind an undelivered write that $how its row', row => {
       online();
-      undelivered.mockReturnValueOnce(new Set(['item-1']));
+      undelivered.mockReturnValueOnce(new Set([row.named]));
+      (queueStore.getPendingWrites as jest.Mock).mockReturnValueOnce([
+        { id: 'earlier' },
+      ]);
+      const operation = send({ id: 'item-1', name: 'Oat milk' });
+      jest
+        .spyOn(pendingWritesOf(operation.client.cache), 'raisedBy')
+        .mockImplementation(id => (id === 'earlier' ? row.raised : []));
       const forward = makeForward();
       const results: ApolloLink.Result[] = [];
 
       link
-        .request(send({ id: 'item-1', name: 'Oat milk' }), forward)
+        .request(operation, forward)
         .subscribe(result => results.push(result));
 
       expect(results.map(result => result.extensions)).toEqual([

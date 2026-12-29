@@ -370,7 +370,13 @@ fragment pantryReplica_batch on PantryItemBatch {
       unitId
     }
   }
+  # Paid for all its purchase brought, which the batches an opening splits share.
   totalPrice {
+    amount
+    currencyCode
+  }
+  # What is left of it is worth.
+  totalCost {
     amount
     currencyCode
   }

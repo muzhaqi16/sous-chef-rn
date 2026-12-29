@@ -23,7 +23,10 @@ import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { parseStoredQuantityText } from '#domain/quantityText';
 import { refByIdOrName } from '#utils/refInput';
 import { lineUnitFields } from '#features/shoppingList/utils/lineUnit';
-import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
+import {
+  useHeldUnitResolver,
+  useResolveUnit,
+} from '#features/catalog/hooks/useResolveUnit';
 import {
   shoppingItemSchema,
   SHOPPING_ITEM_DEFAULTS,
@@ -70,8 +73,8 @@ export function useShoppingListItemForm(
    * and saving without touching it sends nothing.
    */
   const setFromItem = (item: EditedLine) => {
-    // The API echoes `quantityInput` as a float string, so it is re-formatted;
-    // text no parser reads ("a pinch") stays as the person wrote it.
+    // Text no parser reads ("a pinch") stays as the person wrote it; an amount
+    // is written from its number, which the API's own text may round.
     const typed = item.quantityInput?.trim();
     const typedValue = typed ? parseStoredQuantityText(typed) : null;
     setQuantitySeed(typed && typedValue == null ? typed : null);
@@ -81,7 +84,7 @@ export function useShoppingListItemForm(
       quantityInput:
         (typed && typedValue == null
           ? typed
-          : formatQuantityForInput(typedValue ?? item.quantity)) || '1',
+          : formatQuantityForInput(item.quantity ?? typedValue)) || '1',
       unit: item.unitLabel ?? '',
       notes: item.notes ?? '',
       category: item.categoryName ?? '',
@@ -132,6 +135,7 @@ export function useShoppingListItemForm(
   // A typed unit is sent by id once the device or the API names it, since the
   // API refuses a word no unit has.
   const { resolveUnitId } = useResolveUnit();
+  const { unitNamedBy } = useHeldUnitResolver();
   const unitFieldsOf = async (selectedUnitId: string | null, text: string) =>
     lineUnitFields(await resolveUnitId(selectedUnitId, text), text);
 
@@ -217,6 +221,8 @@ export function useShoppingListItemForm(
     errors,
     /** Current values, subscribed — for logic and display, not for field wiring. */
     values,
+    /** The unit the amount is in, where the device holds it. */
+    amountUnit: unitNamedBy(values.selectedUnitId, values.unit) ?? null,
     /** True when any SUBMITTED field changed — see `setFieldValue`. */
     hasDirtyFields: isDirty,
     setFieldValue,

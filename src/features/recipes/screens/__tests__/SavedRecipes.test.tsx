@@ -1,4 +1,10 @@
-import { act, screen, userEvent, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
@@ -20,7 +26,7 @@ import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
 import { Diet } from '#graphql/generated/schemaTypes';
 import { RemoveRecipeFromFavoritesDocument } from '#features/recipes/graphql/recipe.generated';
-import { SavedRecipeMatchesDocument } from '#features/recipes/offline/savedRecipeMatches.generated';
+import { SavedRecipeMatchesDocument } from '#features/recipes/offline/recipeMatches.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { translateIn, type TranslationKey } from '#i18n';
 import { useStore } from '#store';
@@ -83,6 +89,14 @@ const shown = () =>
   screen
     .queryAllByLabelText(/^(Apple pie|Banana bread|Carrot cake|Leek soup)$/)
     .map(card => String(card.props.accessibilityLabel));
+
+/** Pulls a card and takes it off the saved list. */
+const remove = (name: string) =>
+  fireEvent(
+    screen.getByLabelText(new RegExp(`^${name}`)),
+    'accessibilityAction',
+    { nativeEvent: { actionName: 'delete' } },
+  );
 
 const goOffline = () =>
   useStore.setState({ isOnline: false, apiReachable: null });
@@ -152,9 +166,7 @@ describe('the saved list', () => {
 
     expect(screen.getByText(t('errors.resourceGone'))).toBeOnTheScreen();
     expect(screen.queryByText(/servings/)).toBeNull();
-    await userEvent
-      .setup()
-      .press(screen.getByLabelText(t('recipes.removeFromSaved')));
+    remove(t('errors.resourceGone'));
     await server.receives(RemoveRecipeFromFavoritesDocument);
 
     expect(server.requestsFor(RemoveRecipeFromFavoritesDocument)).toEqual([
@@ -167,9 +179,7 @@ describe('the saved list', () => {
   it('takes one off at once, and sends its removal', async () => {
     const server = openSaved([theSaves(APPLE)]);
 
-    await userEvent
-      .setup()
-      .press(screen.getByLabelText(t('recipes.removeFromSaved')));
+    remove('Apple pie');
     await server.receives(RemoveRecipeFromFavoritesDocument);
 
     expect(shown()).toEqual([]);
@@ -412,6 +422,7 @@ describe('the pantry filter', () => {
     saves: readonly SaveSeed[],
     server: EdgeServer,
     buildFlags = { savedRecipeMatching: true },
+    held: readonly Seed[] = [],
   ) => {
     useStore.setState({ selectedHomeId: 'home-1' });
     renderScreenOnDevice(
@@ -419,7 +430,12 @@ describe('the pantry filter', () => {
       { name: 'SavedRecipes' },
       {
         screens: { RecipeDetail: standIn },
-        seed: [anAccount({ id: 'user-1' }), ...HOME, theSaves(...saves)],
+        seed: [
+          anAccount({ id: 'user-1' }),
+          ...HOME,
+          ...held,
+          theSaves(...saves),
+        ],
         link: server.link,
         buildFlags,
       },
@@ -442,7 +458,7 @@ describe('the pantry filter', () => {
     useStore.setState({ selectedHomeId: null, selectedPantryId: null });
   });
 
-  it('asks nothing until a mode is picked, and is not offered with the build flag off', async () => {
+  it('is not offered, and asks nothing, with the build flag off', async () => {
     const server = judges(new EdgeServer(), () => ({}));
     openWithPantry([APPLE], server, { savedRecipeMatching: false });
 
@@ -451,12 +467,13 @@ describe('the pantry filter', () => {
     expect(server.requestsFor(SavedRecipeMatchesDocument)).toEqual([]);
   });
 
-  it('shows what can be made, then what is missing one or two, and All with each one’s standing', async () => {
+  it('says on each card what the pantry holds, and narrows to what can be made, then to what is missing one or two', async () => {
     const server = judges(new EdgeServer(), () => ({
       'recipe-apple': { basics: ['Salt'] },
       // An ingredient on two lines is one to buy, or to check.
       'recipe-banana': {
         short: ['Eggs', 'Milk', { name: 'eggs, beaten', item: 'Eggs' }],
+        basics: ['Salt'],
       },
       'recipe-carrot': {
         expired: [
@@ -467,22 +484,36 @@ describe('the pantry filter', () => {
         ],
       },
     }));
-    const user = openWithPantry([APPLE, BANANA, CARROT], server);
-    expect(server.requestsFor(SavedRecipeMatchesDocument)).toEqual([]);
-
-    await user.press(tab('canMake'));
+    const required = ['Eggs', 'Milk', 'eggs, beaten', 'Flour', 'Salt'].map(
+      name => ({ id: `held-${name}`, name }),
+    );
+    const user = openWithPantry([APPLE, BANANA, CARROT], server, undefined, [
+      aRecipe({
+        id: 'recipe-banana',
+        name: 'Banana bread',
+        lines: [
+          ...required,
+          { id: 'held-nuts', name: 'Nuts', isOptional: true },
+        ],
+      }),
+    ]);
     await answered(server);
 
+    expect(listed()).toEqual(['Apple pie', 'Banana bread', 'Carrot cake']);
+    expect(card('Banana bread')).toHaveAccessibleName(
+      /1 of 3 ingredients in your pantry, 2 to buy$/,
+    );
+    const matchedAgainst = t('recipes.matchedAtOwnServings', {
+      pantry: 'Kitchen',
+    });
+    expect(screen.queryByText(matchedAgainst)).toBeNull();
+
+    await user.press(tab('canMake'));
     expect(listed()).toEqual(['Apple pie']);
     expect(tab('canMake')).toBeSelected();
-    expect(
-      screen.getByText(
-        t('recipes.matchedAtOwnServings', { pantry: 'Kitchen' }),
-      ),
-    ).toBeVisible();
-    expect(
-      screen.getByText(t('recipes.checkYouHave', { names: 'Salt' })),
-    ).toBeVisible();
+    expect(screen.getByText(matchedAgainst)).toBeVisible();
+    // A basic nobody entered is assumed, and never named.
+    expect(card('Apple pie')).not.toHaveAccessibleName(/Salt/);
     expect(
       screen.getByText(
         t('recipes.moreToCheck', { count: 1, all: t('labels.all') }),
@@ -491,19 +522,15 @@ describe('the pantry filter', () => {
 
     await user.press(tab('missingFew'));
     expect(listed()).toEqual(['Banana bread']);
-    expect(card('Banana bread')).toHaveAccessibleName(/Eggs, Milk/);
+    expect(card('Banana bread')).toHaveAccessibleName(
+      /To buy: Eggs, Milk, .*1 of 3 ingredients in your pantry, 2 to buy$/,
+    );
 
     await user.press(tab('all'));
     expect(listed()).toEqual(['Apple pie', 'Banana bread', 'Carrot cake']);
     expect(
       screen.getByText(
         t('recipes.pastItsDate', { names: 'Cream, Crème fraîche' }),
-      ),
-    ).toBeVisible();
-    // What the cards say is still of this pantry, at these servings.
-    expect(
-      screen.getByText(
-        t('recipes.matchedAtOwnServings', { pantry: 'Kitchen' }),
       ),
     ).toBeVisible();
     // Every mode reads the one answer.
@@ -760,8 +787,7 @@ describe('the pantry filter', () => {
     });
 
   const judgedOnce = async (server: EdgeServer) => {
-    const user = openWithPantry([APPLE], server);
-    await act(async () => seedDevice(jarOf()));
+    const user = openWithPantry([APPLE], server, undefined, [jarOf()]);
     await user.press(tab('canMake'));
     await answered(server);
   };
@@ -919,8 +945,7 @@ describe('the pantry filter', () => {
     await user.press(tab('canMake'));
     await server.receives(SavedRecipeMatchesDocument);
     await user.press(tab('all'));
-    const [apple] = screen.getAllByLabelText(t('recipes.removeFromSaved'));
-    await user.press(apple!);
+    remove('Apple pie');
     await user.press(tab('canMake'));
 
     await server.release(SavedRecipeMatchesDocument);

@@ -245,9 +245,10 @@ describe('NotificationDetailScreen', () => {
       expect(screen.getByText('Turkey Chili')).toBeTruthy();
       expect(screen.getByText(/45 min • 4 servings/)).toBeTruthy();
       expect(
-        screen.getByText('80% of tracked ingredients when suggested'),
+        screen.getByRole('button', {
+          name: /80% of its ingredients in your pantry when suggested$/,
+        }),
       ).toBeTruthy();
-      expect(screen.getByText('Check your pantry before cooking')).toBeTruthy();
       expect(screen.queryByText('Tacos')).toBeNull();
       expect(screen.queryByText(server.message)).toBeNull();
 
@@ -270,7 +271,9 @@ describe('NotificationDetailScreen', () => {
       expect(screen.getByText('Fish Tacos')).toBeTruthy();
       expect(screen.getByText('Chili')).toBeTruthy();
       expect(
-        screen.getByText('80% of tracked ingredients when suggested'),
+        screen.getByRole('button', {
+          name: /80% of its ingredients in your pantry when suggested$/,
+        }),
       ).toBeTruthy();
     });
 
@@ -285,7 +288,9 @@ describe('NotificationDetailScreen', () => {
       expect(screen.getByText('Fish Tacos')).toBeTruthy();
       expect(screen.getByText('Chili')).toBeTruthy();
       expect(
-        screen.getByText('80% of tracked ingredients when suggested'),
+        screen.getByRole('button', {
+          name: /80% of its ingredients in your pantry when suggested$/,
+        }),
       ).toBeTruthy();
     });
 

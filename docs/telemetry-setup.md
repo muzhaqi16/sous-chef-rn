@@ -409,6 +409,10 @@ What the events from list to pantry to meal mean, where the name does not say:
 - **barcode_scan_opened** `{source}` is a visit to the scanner;
   **barcode_scanned** `{source, result}` is each lookup: `matched`,
   `unmatched`, or `failed` when it gave no answer, offline included.
+- **scan_list_saved** `{packages}` is a pantry's scans saved together, and
+  **scan_list_discarded** `{packages}` one let go unsaved. The record of a saved
+  one alone also counts its products corrected by hand and those left without a
+  name (`corrected`, `unnamed`).
 - **store_mode_item_ticked** `{via}` counts lines moved into the cart in store
   mode, never one taken back out. **shop_finished** `{from, bought, left}` is
   store mode's Done with something in the cart, or a list marked complete.
@@ -487,6 +491,8 @@ table's first column here names a metric.
   use or a waste counts as it is sent, a stock check once its answer is
   recorded. Nothing is sent where the scale is not offered: a piece, a weight,
   a spoon.
+  `by` is a reserved word in LogQL, so a query reads it under another name:
+  `| json stated_by="by" | stated_by="level"`.
 - **stock_counted** `{where: item|stock_check, went: up|down|nowhere, extra: none|here|dated|bought}`:
   a count saved in Fix the count, or as "A different amount?" in a stock check.
   `went` is which way it moved the stock. `extra` is what was said of stock

@@ -123,9 +123,10 @@ describe('InlineAutocomplete', () => {
   });
 
   // A form saved straight after typing must hold what was typed.
-  it('forwards typed text to the parent at once', () => {
+  it('forwards typed text to the parent at once, and as it was typed', () => {
     const onRows = jest.fn();
     render(<EntryListHarness onRows={onRows} />);
+    expect(screen.getByTestId('unit-input')).toHaveProp('autoCorrect', false);
 
     fireEvent.changeText(screen.getByTestId('unit-input'), 'kg');
 

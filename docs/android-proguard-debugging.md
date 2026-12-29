@@ -17,15 +17,17 @@ Crashlytics is the only record of one outside a device's logcat.
   (`com.google.firebase.crashlytics`) applies under the same condition as
   google-services — `android/app/google-services.json` present — and uploads the
   R8 mapping for minified builds.
-- **Native frames need symbols.** `release` enables `nativeSymbolUploadEnabled`,
-  but the upload is its own task: for the Play Store build only,
-  `build-android.yml` runs `uploadCrashlyticsSymbolFileRelease` in its own step
-  after the build, in the same tree. Staging and `prod-v*` APK builds upload
-  nothing, so their native frames stay unsymbolicated. It tries three times; if
-  every try fails, the build still passes with a warning annotation and a line in
-  the run summary naming the server's response. A build without it shows every native
-  frame as "Missing BuildId". Symbols are matched by build ID, so only the build
-  that produced a library can supply them.
+- **Native frames need symbols.** `nativeSymbolUploadEnabled` puts each library's
+  build ID in the app, and Crashlytics matches symbols by it, so only the build
+  that produced a library can supply them. For the Play Store build only,
+  `build-android.yml` keeps the unstripped libraries, and its `upload-symbols` job
+  makes the symbols from them and sends them with the Firebase CLI
+  (`crashlytics:symbols:upload`). Nothing waits for that job. It tries three
+  times; if every try fails, the run still passes with a warning annotation and a
+  line in the run summary naming the server's response, and that build's native
+  frames show as "Missing BuildId" until the job is re-run, within the 7 days the
+  libraries are kept. Staging and `prod-v*` APK builds upload nothing, so their
+  native frames stay unsymbolicated.
 - **Symbolicating a crash with no uploaded symbols.** Every AAB carries symbol
   tables for Play Console under
   `BUNDLE-METADATA/com.android.tools.build.debugsymbols/<abi>/<lib>.so.sym`. Play

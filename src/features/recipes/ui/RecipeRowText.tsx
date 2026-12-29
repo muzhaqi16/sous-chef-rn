@@ -1,27 +1,28 @@
 import React from 'react';
 import type { BadgeContent } from '#components/atoms/Badge';
-import { StatusLine } from '#components/atoms/StatusLine';
+import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
 import { useTextEnlarged } from '#hooks/ui/useTextEnlarged';
 import { rowType } from '#theme/foundations/type';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import type { MatchStatus } from './matchStatus';
+
+/** The one thing a recipe's row says besides its facts and counts. */
+export interface RowStatus {
+  readonly text: string;
+  readonly tone: StatusTone;
+}
 
 interface RecipeRowLinesProps {
-  match: MatchStatus;
+  status: RowStatus;
   facts: string;
 }
 
-const RecipeRowLines: React.FC<RecipeRowLinesProps> = ({ match, facts }) => {
+const RecipeRowLines: React.FC<RecipeRowLinesProps> = ({ status, facts }) => {
   // Enlarged text takes a second line rather than cutting the facts.
   const enlarged = useTextEnlarged();
   return (
     <>
-      {match.lines.map((line, at) => (
-        <StatusLine key={line} tone={at === 0 ? match.tone : 'neutral'}>
-          {line}
-        </StatusLine>
-      ))}
+      <StatusLine tone={status.tone}>{status.text}</StatusLine>
       {facts ? (
         <Text
           role={rowType.subtitle}
@@ -39,31 +40,34 @@ interface RecipeRowContent {
   title: string;
   /** Its time, servings and the like, on one line. */
   subtitle: string;
-  match?: MatchStatus;
+  status?: RowStatus;
   badge?: BadgeContent;
 }
 
 /**
- * A recipe's text as `ItemCard` takes it. Where it stands for the pantry sits
- * under its title on lines of its own, and is read aloud in that order.
+ * A recipe's text as `ItemCard` takes it: its facts, under its status where it
+ * has one, read aloud in that order.
  */
 export const recipeRowText = ({
   title,
   subtitle,
-  match,
+  status,
   badge,
 }: RecipeRowContent): {
   subtitle: React.ReactNode;
   accessibilityLabel?: string;
-} =>
-  match
-    ? {
-        subtitle: <RecipeRowLines match={match} facts={subtitle} />,
-        accessibilityLabel: accessibilityLabelOf(
-          title,
-          ...match.lines,
-          subtitle,
-          badge?.text,
-        ),
-      }
-    : { subtitle };
+} => ({
+  subtitle: status ? (
+    <RecipeRowLines status={status} facts={subtitle} />
+  ) : (
+    subtitle
+  ),
+  ...((status ?? badge) && {
+    accessibilityLabel: accessibilityLabelOf(
+      title,
+      status?.text,
+      subtitle,
+      badge?.text,
+    ),
+  }),
+});

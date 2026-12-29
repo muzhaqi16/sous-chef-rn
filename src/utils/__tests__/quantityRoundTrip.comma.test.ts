@@ -72,7 +72,7 @@ describe('stored entry text is service text', () => {
     ['1.333', '1 1/3'],
     ['0.125', '1/8'],
   ])('renders %s as %s', (quantityInput, rendered) => {
-    expect(formatQuantityForDisplay(1.125, { quantityInput })).toBe(rendered);
+    expect(formatQuantityForDisplay(null, { quantityInput })).toBe(rendered);
   });
 
   it('still keeps text no parser can read', () => {

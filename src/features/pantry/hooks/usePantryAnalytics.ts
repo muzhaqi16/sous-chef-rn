@@ -2,16 +2,16 @@ import { useState } from 'react';
 import { endOfDay } from 'date-fns';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { fromDateKey } from '#domain/dateKey';
-import type {
-  AnalyticsRange,
-  LedgerAnalytics,
-  PeriodGranularity,
-  RankedFood,
-  TrendPoint,
-  UnitCost,
-  UnitTotal,
-  UsageAnalytics,
-  WasteAnalytics,
+import {
+  dailyCounts,
+  type AnalyticsRange,
+  type LedgerAnalytics,
+  type PeriodGranularity,
+  type RankedFood,
+  type UnitCost,
+  type UnitTotal,
+  type UsageAnalytics,
+  type WasteAnalytics,
 } from '#features/pantry/domain/analytics';
 import {
   GetPantryUsageAnalyticsDocument,
@@ -42,11 +42,6 @@ type UnitTotalAnswer = LedgerAnswer['summary']['additionsByUnit'][number];
 type UnitCostAnswer = NonNullable<
   LedgerAnswer['costAnalytics']
 >['averageUnitCosts'][number];
-
-const trendOf = (
-  points: readonly { periodStartsAt: string; count: number }[],
-): TrendPoint[] =>
-  points.map(({ periodStartsAt, count }) => ({ date: periodStartsAt, count }));
 
 // Each figure's unit is the one the reference data holds; none until it lands.
 const rankedFoodOf =
@@ -106,7 +101,7 @@ const usageOf = (answer: UsageAnswer, units: UnitIndex): UsageAnalytics => ({
     percentage: percent,
   })),
   topUsedItems: answer.topUsedItems.map(rankedFoodOf(units)),
-  usageTrend: trendOf(answer.usageTrend),
+  usageTrend: dailyCounts(answer.usageTrend, answer),
 });
 
 const wasteOf = (answer: WasteAnswer, units: UnitIndex): WasteAnalytics => ({
@@ -128,7 +123,7 @@ const wasteOf = (answer: WasteAnswer, units: UnitIndex): WasteAnalytics => ({
     ...rankedFoodOf(units)(entry),
     valueByCurrency: entry.valueByCurrency.map(moneyOf),
   })),
-  wasteTrend: trendOf(answer.wasteTrend),
+  wasteTrend: dailyCounts(answer.wasteTrend, answer),
 });
 
 const ledgerOf = (answer: LedgerAnswer, units: UnitIndex): LedgerAnalytics => {
@@ -152,7 +147,7 @@ const ledgerOf = (answer: LedgerAnswer, units: UnitIndex): LedgerAnalytics => {
       additionCount: summary.additionCount,
       consumptionCount: summary.consumptionCount,
       wasteCount: summary.wasteCount,
-      unitName: (totalsUnitId && units.get(totalsUnitId)?.name) ?? null,
+      unit: (totalsUnitId ? units.get(totalsUnitId) : null) ?? null,
       additionsByUnit: summary.additionsByUnit.map(unitTotalOf(units)),
       consumptionByUnit: summary.consumptionByUnit.map(unitTotalOf(units)),
     },

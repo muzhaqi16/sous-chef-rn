@@ -53,7 +53,7 @@ export interface QueueError {
   field?: string;
   timestamp: number;
   retryable: boolean;
-  /** Set on a rate-limit refusal: no drain runs until this much time passes. */
+  /** The wait a refusal asks for: its operation's when `entryScoped`, else every drain's. */
   retryAfterMs?: number;
   /** A fault on the server's side that may be this write's own: it is counted. */
   fault?: boolean;
@@ -110,7 +110,7 @@ export interface QueuedMutation {
   refusedResource?: string;
   /** The refused entry this needs the row or the result of, which it follows. */
   heldBy?: string;
-  /** The person chose to send it again, so a conflict sends it at the row's version. */
+  /** The person chose to send it again, so it goes at the version its row is at. */
   overwrites?: boolean;
   /** How often a conflict sent it again at the row's current version. */
   conflictResends?: number;

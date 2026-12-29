@@ -220,6 +220,7 @@ describe('restocking', () => {
         quantity: 12,
         expiresOn: LATER,
         unitPrice: { money: dollars(0.25), per: { quantity: 1 } },
+        totalPrice: dollars(3),
         totalCost: dollars(3),
         store: { id: 'store-1', name: 'Corner Shop' },
         notes: 'On offer',
@@ -236,14 +237,77 @@ describe('using a stack', () => {
 
     expect(stackOn(phone)).toMatchObject({ quantity: 10, expiresOn: LATER });
     expect(phone.current.packages).toMatchObject([
-      { id: 'twelve', quantity: 10, isOpened: true },
-      { id: 'six', quantity: 0, status: 'DEPLETED' },
+      { id: 'twelve', quantity: 10, isOpened: false },
+      { id: 'six', quantity: 0, status: 'DEPLETED', isOpened: false },
     ]);
+  });
+
+  const OPENED = { isOpened: true, openedAt: expect.any(String) };
+  const SEALED = { isOpened: false, openedAt: null };
+
+  /** Two and a half cans nobody set apart, opened on New Year's Day. */
+  const STARTED = {
+    quantity: 2.5,
+    isOpened: true,
+    openedAt: '2026-01-01T12:00:00.000Z',
+  };
+
+  it.each<[string, string, Partial<PantryItemBatchSeed>, number, object[]]>([
+    [
+      'leaves whole cans sealed',
+      'pc',
+      { quantity: 3 },
+      1,
+      [{ quantity: 2, ...SEALED }],
+    ],
+    [
+      'opens the can it leaves part-used, the others sealed beside it',
+      'pc',
+      { quantity: 3, expiresOn: SOON, totalPrice: dollars(6) },
+      1.5,
+      [
+        { id: 'only', quantity: 0.5, totalCost: dollars(1), ...OPENED },
+        {
+          batchNumber: 2,
+          quantity: 1,
+          expiresOn: SOON,
+          totalPrice: dollars(6),
+          totalCost: dollars(2),
+          ...SEALED,
+        },
+      ],
+    ],
+    [
+      'opens a food held by weight, whatever it takes',
+      'g',
+      { quantity: 500 },
+      100,
+      [{ quantity: 400, ...OPENED }],
+    ],
+    [
+      'keeps what was opened open, and the day it was',
+      'pc',
+      STARTED,
+      0.5,
+      [{ quantity: 2, isOpened: true, openedAt: STARTED.openedAt }],
+    ],
+  ])('%s', async (_, unit, only, used, left) => {
+    const phone = onThePhone(
+      eggs([{ id: 'only', ...only }], { unit: { symbol: unit } }),
+    );
+
+    await use(phone, used, { unitId: `unit-${unit}` });
+
+    expect(phone.current.packages).toMatchObject(left);
+    expect(stackOn(phone)).toMatchObject({ activeBatchCount: left.length });
   });
 
   it('takes from an opened package, though another is due sooner', async () => {
     const phone = onThePhone(
-      eggs([SIX_SOON, { ...TWELVE_LATER, isOpened: true }]),
+      eggs([
+        SIX_SOON,
+        { ...TWELVE_LATER, isOpened: true, openedAt: `${YESTERDAY}T09:00:00Z` },
+      ]),
     );
 
     await use(phone, 2);
@@ -260,8 +324,8 @@ describe('using a stack', () => {
     await use(phone, 2, { batchId: 'twelve' });
 
     expect(phone.current.packages).toMatchObject([
-      { id: 'twelve', quantity: 10 },
       { id: 'six', quantity: 6 },
+      { id: 'twelve', quantity: 10 },
     ]);
   });
 
@@ -369,10 +433,58 @@ describe('recounting a stack', () => {
       // with nothing paid for it.
       expect(phone.current.packages[1]).toMatchObject({
         unitPrice: { money: dollars(0.5) },
-        totalCost: null,
+        totalPrice: null,
+        totalCost: dollars(1),
       });
     },
   );
+
+  it.each<[string, number, number, object[]]>([
+    [
+      'reads one a use left part-used as sealed again once it is full',
+      0.5,
+      1,
+      [{ id: 'only', quantity: 1, expiresOn: LATER, isOpened: false }],
+    ],
+    [
+      'keeps more of an open one apart, under the date it had sealed',
+      0,
+      2,
+      [
+        { id: 'only', quantity: 1, expiresOn: SOON, isOpened: true },
+        { quantity: 1, expiresOn: LATER, isOpened: false },
+      ],
+    ],
+  ])('%s', async (_, used, counted, left) => {
+    const phone = onThePhone(
+      eggs(
+        [
+          {
+            id: 'only',
+            quantity: 1,
+            expiresOn: LATER,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        {
+          unit: { symbol: 'bag' },
+          shelfLifeDays: 20,
+          shelfLifeOpenedDays: 5,
+        },
+      ),
+    );
+    await act(async () => {
+      if (used === 0) await phone.current.openBatch('only');
+    });
+    if (used > 0) await use(phone, used, { unitId: 'unit-bag' });
+    expect(inUse(phone)).toEqual([[1 - used, SOON]]);
+
+    await act(async () => {
+      await adjust(phone, counted);
+    });
+
+    expect(phone.current.packages).toMatchObject(left);
+  });
 
   it('gives what it finds in an empty stack no date', async () => {
     const phone = onThePhone(eggs([]));
@@ -530,13 +642,23 @@ describe('discarding what has expired', () => {
     ]);
   });
 
-  it('takes the whole of a stack marked expired with no date passed', async () => {
-    const phone = onThePhone(eggs([SIX_SOON], { condition: 'EXPIRED' }));
+  it.each<[string, PantryItemSeed, object]>([
+    [
+      'leaves what is in date of a stack marked expired',
+      eggs([SIX_SOON], { condition: 'EXPIRED' }),
+      { quantity: 6, condition: 'EXPIRED' },
+    ],
+    [
+      'takes the whole of a stack marked expired and held in no package',
+      eggs([], { quantity: 6, condition: 'EXPIRED' }),
+      { quantity: 0, condition: 'SPOILED' },
+    ],
+  ])('%s', async (_, stack, left) => {
+    const phone = onThePhone(stack);
 
     await discard(phone);
 
-    expect(stackOn(phone)).toMatchObject({ quantity: 0, condition: 'SPOILED' });
-    expect(inUse(phone)).toEqual([]);
+    expect(stackOn(phone)).toMatchObject(left);
   });
 
   it('is good again once restocked', async () => {

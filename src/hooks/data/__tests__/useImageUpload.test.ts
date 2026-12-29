@@ -22,9 +22,7 @@ type ProfileUploadResult = Awaited<
 type ItemImagesResult = Awaited<ReturnType<ImageUploadApi['uploadItemImages']>>;
 
 // Spread the real module and stub only the two functions under control. Listing
-// exports by hand drifts: this factory predated MAX_IMAGE_SIZE and
-// createImageValidationError, so both arrived as `undefined` in the hook, and
-// its hand-written MAX_PROFILE_SIZE (5MB) disagreed with the real one (2MB).
+// exports by hand drifts from the module's own.
 jest.mock('#utils/imageValidation', () => ({
   ...jest.requireActual('#utils/imageValidation'),
   validateImageFile: jest.fn(),
@@ -426,7 +424,7 @@ describe('useImageUpload', () => {
   // the classifier fell through and alerted the raw English message instead.
   const throwValidationError = (
     message: string,
-    code: 'INVALID_TYPE' | 'FILE_TOO_LARGE' | 'UNKNOWN_ERROR',
+    code: 'INVALID_TYPE' | 'UNKNOWN_ERROR',
   ) => {
     // createImageValidationError comes through requireActual in the module
     // factory above, so the thrown shape matches production exactly.
@@ -491,23 +489,37 @@ describe('useImageUpload', () => {
     restoreValidation();
   });
 
-  it('quotes the profile size limit on FILE_TOO_LARGE', async () => {
-    throwValidationError('File too large. Maximum size: 2MB', 'FILE_TOO_LARGE');
-
-    const { result } = renderHookWithApollo(() => useImageUpload());
-
-    await act(async () => {
-      await result.current.uploadProfileImage({
-        uri: 'file://img.jpg',
-        fileSize: 1000,
-        type: 'image/jpeg',
-      });
+  it.each([
+    [ImageUploadPurpose.ProfileAvatar, 2],
+    [ImageUploadPurpose.ReceiptPhoto, 4],
+    [ImageUploadPurpose.HouseholdItemPhoto, 5],
+  ])('holds a %s to %d MB, and says so', async (purpose, megabytes) => {
+    const { validateImageFile } = jest.requireMock('#utils/imageValidation');
+    validateImageFile.mockImplementation(
+      jest.requireActual('#utils/imageValidation').validateImageFile,
+    );
+    const presign = recordPresign();
+    const { result } = renderHookWithApollo(() => useImageUpload(), {
+      operationMocks: [presign.mock],
     });
+    const send = (fileSize: number) =>
+      act(async () => {
+        await result.current.uploadOne(
+          { uri: 'file://img.jpg', type: 'image/jpeg', fileSize },
+          purpose,
+          'Upload failed',
+        );
+      });
 
+    await send(megabytes * 1024 * 1024 + 1);
+    expect(presign.fired).toEqual([]);
     expect(alertService.alert).toHaveBeenCalledWith(
       'Upload failed',
-      expect.stringContaining('Profile images must be under 2MB'),
+      expect.stringContaining(`${megabytes} MB`),
     );
+
+    await send(megabytes * 1024 * 1024);
+    expect(presign.fired).toHaveLength(1);
 
     restoreValidation();
   });

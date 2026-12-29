@@ -378,22 +378,24 @@ const matched = (
   lines: Record<
     string,
     {
+      isBasic?: boolean;
       stacks?: (Omit<MatchedStack, 'confidence'> & Partial<MatchedStack>)[];
     }
   >,
-  missing: readonly string[] = [],
 ): RecipeMatches => ({
   recipeId,
   servings: 1,
   lines: new Map(
     Object.entries(lines).map(
-      ([name, { stacks = [] }]): [string, LineMatch] => [
+      ([name, { isBasic = false, stacks = [] }]): [string, LineMatch] => [
         `line-${name}`,
-        { stacks: stacks.map(each => ({ confidence: null, ...each })) },
+        {
+          isUntrackedBasic: isBasic,
+          stacks: stacks.map(each => ({ confidence: null, ...each })),
+        },
       ],
     ),
   ),
-  missing: new Set(missing.map(name => `line-${name}`)),
 });
 
 const grams = (quantity: number) => ({ quantity, unitId: GRAM.id });
@@ -420,13 +422,9 @@ describe.each<
     (recipeIds, stacks) =>
       serverCover(
         recipeIds.map(id =>
-          matched(
-            id,
-            {
-              mince: { stacks: stacks.map(inGrams) },
-            },
-            ['mince'],
-          ),
+          matched(id, {
+            mince: { stacks: stacks.map(inGrams) },
+          }),
         ),
         holding(stacks),
       ),
@@ -654,8 +652,8 @@ describe('what only the server matches', () => {
           'chicken breast': {
             stacks: [{ id: otherProduct.id, held: grams(500) }],
           },
-          salt: {},
-          'olive oil': {},
+          salt: { isBasic: true },
+          'olive oil': { isBasic: true },
         }),
       ],
       holding([otherProduct]),
@@ -665,7 +663,6 @@ describe('what only the server matches', () => {
       lines: [],
       toBuy: [],
       atHome: ['chicken breast'],
-      // Basics it lists neither as held nor as missing.
       toCheck: ['salt', 'olive oil'],
     });
   });
@@ -743,18 +740,14 @@ describe('stock the server judges', () => {
     [recipe('r', [needed])],
     serverCover(
       [
-        matched(
-          'r',
-          {
-            [needed.name]: {
-              stacks: held.map(each => ({
-                ...inGrams(each),
-                confidence: each.confidence,
-              })),
-            },
+        matched('r', {
+          [needed.name]: {
+            stacks: held.map(each => ({
+              ...inGrams(each),
+              confidence: each.confidence,
+            })),
           },
-          [needed.name],
-        ),
+        }),
       ],
       holding(held),
     ),
@@ -875,7 +868,6 @@ describe('why a food the pantry holds some of is listed', () => {
                 },
               ]),
             ),
-            needs.map(({ name }) => name),
           ),
         ],
         holding(held),
@@ -1013,13 +1005,9 @@ describe('food in doubt, once it is checked', () => {
         [recipe('r', [line('rice', 300, { unit: GRAM })])],
         serverCover(
           [
-            matched(
-              'r',
-              {
-                rice: { stacks: [{ ...inGrams(stock), confidence: doubted }] },
-              },
-              ['rice'],
-            ),
+            matched('r', {
+              rice: { stacks: [{ ...inGrams(stock), confidence: doubted }] },
+            }),
           ],
           holding([stock]),
         ),
@@ -1156,18 +1144,14 @@ describe('food in doubt, once it is checked', () => {
         ),
         serverCover(
           planned.map(({ id, food }) =>
-            matched(
-              id,
-              {
-                [food]: {
-                  stacks: held.map(each => ({
-                    ...inGrams(each),
-                    confidence: each === sure ? null : doubted,
-                  })),
-                },
+            matched(id, {
+              [food]: {
+                stacks: held.map(each => ({
+                  ...inGrams(each),
+                  confidence: each === sure ? null : doubted,
+                })),
               },
-              [food],
-            ),
+            }),
           ),
           holding(held),
         ),

@@ -225,11 +225,13 @@ function ToastCard({
           </View>
         ) : null}
         <View style={variantStyles.textColumn}>
+          {/* Five lines hold a long name and what follows it at the largest
+              text size; at the usual one a message takes one or two. */}
           <Text
             role="bodyStrong"
             style={variantStyles.toastText}
             testID={kitTestIDs.toastMessage}
-            numberOfLines={2}
+            numberOfLines={5}
           >
             {message}
           </Text>

@@ -1,4 +1,7 @@
+import type { Diet } from '#domain/diet';
 import type { IngredientUnit } from '#entities/recipe/domain/recipe';
+import type { RecipeCategory } from '#entities/recipe/domain/recipeCategories';
+import type { RecipeStepContent } from './recipeContent';
 
 /** An ingredient line the API read from text: a paste, or a capture's draft. */
 export interface ReadIngredientLine {
@@ -32,12 +35,16 @@ export interface CaptureDraft {
   readonly servings: number | null;
   readonly prepTimeMinutes: number | null;
   readonly cookTimeMinutes: number | null;
+  /** One serving's calories, the course and the diets, each as the page states it. */
+  readonly caloriesPerServing: number | null;
+  readonly category: RecipeCategory | null;
+  readonly diets: readonly Diet[];
   /** Who the page credits. */
   readonly authorName: string | null;
   /** The publisher or site the page names. */
   readonly sourceName: string | null;
   readonly lines: readonly CaptureLine[];
-  readonly steps: readonly { readonly text: string }[];
+  readonly steps: readonly RecipeStepContent[];
 }
 
 /** Where a capture stands, by the API's names. */

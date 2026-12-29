@@ -173,11 +173,16 @@ describe('TemplatePreviewSheet', () => {
     const user = userEvent.setup();
     const onConfirm = jest.fn();
     renderPreview({ onConfirm });
+    const name = screen.getByPlaceholderText('Weekly Healthy');
 
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Weekly Healthy'),
-      '  Spring Plan  ',
-    );
+    fireEvent.changeText(name, 'n'.repeat(256));
+    await user.press(screen.getByLabelText('Create meal plan'));
+    expect(
+      screen.getByText(t('errors.textTooLong', { max: 255 })),
+    ).toBeOnTheScreen();
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    fireEvent.changeText(name, '  Spring Plan  ');
     fireEvent.changeText(servings(), '6');
     await user.press(screen.getByLabelText('Create meal plan'));
 

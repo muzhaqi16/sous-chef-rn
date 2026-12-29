@@ -54,10 +54,7 @@ import type {
   PrintedStoreChoice,
   ReceiptCandidate,
 } from '../domain/receiptMatch';
-import type {
-  CreateReceiptCheckInInput,
-  ReceiptCheckInLineInput,
-} from '#graphql/generated/schemaTypes';
+import type { ReceiptCheckInLineInput } from '#graphql/generated/schemaTypes';
 import { UseReceiptReview_StoreFragmentDoc } from './useReceiptReview.generated';
 import { useHeldStores } from './useHeldStores';
 import { unlocatedStoreNamed } from '../utils/unlocatedStoreNamed';
@@ -91,22 +88,24 @@ import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 // The chain and its store number print above the items (`ALDI` / `Store #027`).
 const HEADER_LINES = 6;
+/** The most of them the API takes (`merchantHeader`). */
+const MAX_HEADER_LENGTH = 500;
 
-/** A fact the purchase a line was picked to fill recorded otherwise. */
-/** A fact an earlier purchase holds otherwise, as the API names the input field. */
-type DiffersOn =
-  | Extract<
-      keyof ReceiptCheckInLineInput,
-      'stockAmount' | 'totalPrice' | 'discount' | 'item'
-    >
-  | Extract<keyof CreateReceiptCheckInInput, 'storeId'>;
+/**
+ * What a picked purchase can be refused on, as the API names the input field:
+ * a fact it holds otherwise, or the purchase itself.
+ */
+type DiffersOn = Extract<
+  keyof ReceiptCheckInLineInput,
+  'stockAmount' | 'totalPrice' | 'discount' | 'item' | 'existingPurchase'
+>;
 
 const PURCHASE_DIFFERS: Record<DiffersOn, TranslationKey<'receipts'>> = {
   stockAmount: 'receipts.review.purchaseDiffersAmount',
   totalPrice: 'receipts.review.purchaseDiffersPaid',
   discount: 'receipts.review.purchaseDiffersDiscount',
   item: 'receipts.review.purchaseDiffersItem',
-  storeId: 'receipts.review.purchaseDiffersStore',
+  existingPurchase: 'receipts.review.purchaseNotUsable',
 };
 
 /** The line fact each refusable input field is, as the API names the field. */
@@ -313,9 +312,10 @@ export function useReceiptReview() {
   const lines = draft?.parsed ? receiptReviewLines(draft.parsed) : [];
   const [firstPage = ''] = draft?.pages ?? [];
   // A receipt sent as photos keeps no pages: the merchant the server read stands in.
-  const merchantHeader =
+  const merchantHeader = (
     firstPage.split('\n').slice(0, HEADER_LINES).join('\n') ||
-    draft?.parsed?.merchant;
+    draft?.parsed?.merchant
+  )?.slice(0, MAX_HEADER_LENGTH);
   const {
     matchFor,
     matchState,

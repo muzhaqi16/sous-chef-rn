@@ -3,6 +3,7 @@ import {
   type UseConversionPreviewOptions,
 } from './useConversionPreview';
 import { useEstimateWords } from './useEstimateWords';
+import type { Amount } from '#domain/measure';
 import {
   estimatedDrawOf,
   inSelectedUnit,
@@ -17,11 +18,10 @@ import type {
 } from '#features/pantry/types';
 
 interface QuantityFeedbackResult {
-  /** Conversion preview (text, loading state, server certainty) */
+  /** What an estimated amount comes to, and whether it is still being asked */
   conversion: {
     previewText: string | null;
     previewLoading: boolean;
-    confidence: number | null;
   };
   /** What is left after the input, as it will read (null if no valid input) */
   remaining: ShownQuantity | null;
@@ -45,13 +45,23 @@ export function actionConversionOptions(
     selectedUnit: shared.activeUnit,
     selectedDisplayAsFraction: shared.displayAsFractionOf(shared.activeUnitId),
     trackingUnitId,
-    trackingUnit:
-      toNetWeight && shared.netWeightUnit !== undefined
-        ? shared.netWeightUnit
-        : shared.trackingUnit,
-    trackingDisplayAsFraction: shared.displayAsFractionOf(trackingUnitId),
     convertHere: shared.convertHere,
   };
+}
+
+/** What is left once an estimated draw goes; null where nothing here converts it. */
+function leftOnceEstimated(
+  drawn: Amount,
+  shared: PantryActionSharedState,
+): ShownQuantity | null {
+  const { remainingNetWeight, trackingUnitId } = shared;
+  if (drawn.unitId === shared.netWeightUnitId && remainingNetWeight) {
+    return shared.leftAtShare(1 - drawn.quantity / remainingNetWeight);
+  }
+  const packages = trackingUnitId
+    ? shared.convertHere(drawn, trackingUnitId)
+    : null;
+  return packages === null ? null : shared.leftAfter(packages);
 }
 
 /**
@@ -80,10 +90,6 @@ export function useQuantityFeedback(
     const about = drawn && aboutWords(drawn);
     const stated = shownParts({ ...inActiveUnit(taken), isEstimated: false });
     const amount = `${stated.amount} ${stated.unit}`;
-    const packages =
-      drawn && shared.trackingUnitId
-        ? shared.convertHere(drawn, shared.trackingUnitId)
-        : null;
     return {
       conversion: {
         previewText:
@@ -92,13 +98,10 @@ export function useQuantityFeedback(
             ? t('estimate.takes', { amount, about })
             : t('estimate.takesLittle', { amount })),
         previewLoading: false,
-        confidence: null,
       },
       remaining: over
         ? inActiveUnit(cap - taken)
-        : packages === null
-        ? null
-        : shared.leftAfter(packages),
+        : drawn && leftOnceEstimated(drawn, shared),
       available: cap === null ? null : inActiveUnit(cap),
     };
   }
@@ -135,6 +138,7 @@ export function useQuantityFeedback(
       : null;
   } else if (
     shared.isDualTracked &&
+    shared.ownFactor === null &&
     (inNetWeightUnit || netWeightDrawn !== null) &&
     shared.remainingNetWeight != null &&
     shared.netWeightUnit !== undefined
@@ -150,15 +154,16 @@ export function useQuantityFeedback(
     });
     available = inNetWeight(shared.remainingNetWeight);
     if (netWeightDrawn !== null) {
-      const drawn = shared.packagesOfNetWeight(netWeightDrawn);
+      const left = shared.remainingNetWeight - netWeightDrawn;
       remaining =
-        drawn === null
-          ? inNetWeight(shared.remainingNetWeight - netWeightDrawn)
-          : shared.leftAfter(drawn);
+        shared.packagesOfNetWeight(netWeightDrawn) === null ||
+        shared.remainingNetWeight <= 0
+          ? inNetWeight(left)
+          : shared.leftAtShare(left / shared.remainingNetWeight);
     }
-  } else if (!shared.isConvertedUnit) {
-    // Tracking unit selected — prefer the converter's cap when available
-    // (handles dual-tracked items where tracking unit matches net-weight unit).
+  } else if (!shared.isConvertedUnit || shared.ownFactor !== null) {
+    // Tracking unit selected, or a dozen of it — prefer the converter's cap when
+    // available (dual-tracked items whose tracking unit is the net-weight unit).
     const availableInUnit =
       shared.availableInSelectedUnit ??
       (shared.activeUnitId === shared.trackingUnitId
@@ -167,19 +172,24 @@ export function useQuantityFeedback(
     if (availableInUnit !== null) {
       available = inActiveUnit(availableInUnit);
       remaining = hasInput
-        ? shared.leftAfter(snapDeductionToCap(inputQuantity, availableInUnit))
+        ? shared.leftAfter(
+            inCountedUnit(
+              snapDeductionToCap(inputQuantity, availableInUnit),
+              shared.ownFactor ?? 1,
+            ),
+          )
         : null;
     }
   } else if (shared.availableInSelectedUnit != null) {
-    // A converted unit on a stack with no net weight: what is available was
-    // converted from the tracking quantity, so the same share of it goes.
+    // A converted unit on a stack with no net weight: the share it takes of
+    // what is available in that unit is the share of the stock that goes.
     const inSelected = shared.availableInSelectedUnit;
     available = inActiveUnit(inSelected);
     if (hasInput) {
       const taken = snapDeductionToCap(inputQuantity, inSelected);
       remaining =
         inSelected > 0
-          ? shared.leftAfter((taken / inSelected) * shared.trackingQuantity)
+          ? shared.leftAtShare(1 - taken / inSelected)
           : inActiveUnit(inSelected - taken);
     }
   }

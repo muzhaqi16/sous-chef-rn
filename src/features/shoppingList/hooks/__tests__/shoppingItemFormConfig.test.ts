@@ -197,6 +197,15 @@ describe('shoppingItemSchema', () => {
       ).toBe('Enter both a package size and its unit, or leave both empty.');
     });
 
+    it('refuses a weight of none', async () => {
+      expect(
+        await messageFor(
+          { ...withWeight, netWeight: '0', netWeightUnitId: 'unit-g' },
+          'netWeight',
+        ),
+      ).toBe('Please enter a valid quantity');
+    });
+
     it('refuses a unit with a whitespace-only weight', async () => {
       expect(
         await messageFor(

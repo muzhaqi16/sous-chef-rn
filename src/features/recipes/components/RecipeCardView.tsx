@@ -1,26 +1,19 @@
 import React from 'react';
-import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
-import { RowCard } from '#components/atoms/RowCard';
-import { View } from 'react-native';
-import { useTranslation, type TranslationKey } from '#i18n';
-import { StyleSheet } from 'react-native-unistyles';
+import { useTranslation } from '#i18n';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
-import { ListItem } from '#components/molecules/ListItem';
-import type { Icon } from '#components/atoms/Icon';
-import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
-import type { MatchStatus } from '#features/recipes/ui/matchStatus';
-
-/** A trailing icon button on a recipe row. */
-export interface RecipeCardAction {
-  key: string;
-  icon: React.ComponentProps<typeof Icon>['name'];
-  tone: React.ComponentProps<typeof Icon>['tone'];
-  /** i18n key for the accessibility label, resolved here. */
-  labelKey: TranslationKey<'recipes'>;
-  onPress: () => void;
-}
+import { ItemCard } from '#components/organisms/ItemCard';
+import type {
+  SwipeAction,
+  SwipeableRef,
+} from '#components/organisms/SwipeableItem/types';
+import type { BadgeContent } from '#components/atoms/Badge';
+import {
+  recipeRowText,
+  type RowStatus,
+} from '#features/recipes/ui/RecipeRowText';
 
 interface RecipeCardViewProps {
+  recipeId: string;
   name: string;
   imageUrl?: string | null;
   /** Servings, or null to omit them. */
@@ -28,9 +21,12 @@ interface RecipeCardViewProps {
   /** Total minutes, or null to omit the time entirely. */
   totalMinutes: number | null;
   /** Where it stands for the pantry, when that was asked. */
-  match?: MatchStatus;
+  status?: RowStatus;
+  badge?: BadgeContent;
   onPress: () => void;
-  actions?: RecipeCardAction[];
+  /** Revealed by pulling the row left, as on a pantry or shopping list row. */
+  actions: SwipeAction[];
+  onSwipeableWillOpen?: (ref: SwipeableRef) => void;
 }
 
 /**
@@ -38,18 +34,21 @@ interface RecipeCardViewProps {
  * and `SavedRecipeCard` are thin readers over it.
  */
 export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
+  recipeId,
   name,
   imageUrl,
   servings,
   totalMinutes,
-  match,
+  status,
+  badge,
   onPress,
   actions,
+  onSwipeableWillOpen,
 }) => {
   const { t } = useTranslation('recipes');
   const meta = [
-    servings != null ? t('labels.servingsCount', { count: servings }) : null,
     totalMinutes != null ? t('labels.min', { count: totalMinutes }) : null,
+    servings != null ? t('labels.servingsCount', { count: servings }) : null,
   ]
     .filter(part => part !== null)
     .join(' • ');
@@ -57,45 +56,21 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
   const { subtitle, accessibilityLabel = name } = recipeRowText({
     title: name,
     subtitle: meta,
-    match,
+    status,
+    badge,
   });
 
   return (
-    <RowCard>
-      <ListItem
-        leftElement={<RowThumbnail uri={imageUrl} />}
-        title={name}
-        titleNumberOfLines={1}
-        subtitle={subtitle === '' ? undefined : subtitle}
-        onPress={onPress}
-        accessibilityLabel={accessibilityLabel}
-        trailingActions={
-          actions?.length ? (
-            <View style={styles.actions}>
-              {actions.map(action => (
-                <IconButton
-                  key={action.key}
-                  name={action.icon}
-                  size="sm"
-                  tone={action.tone}
-                  onPress={action.onPress}
-                  accessibilityLabel={t(action.labelKey)}
-                />
-              ))}
-            </View>
-          ) : undefined
-        }
-      />
-    </RowCard>
+    <ItemCard
+      id={recipeId}
+      title={name}
+      subtitle={subtitle === '' ? undefined : subtitle}
+      badge={badge}
+      leftElement={<RowThumbnail uri={imageUrl} />}
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      rightActions={actions}
+      onSwipeableWillOpen={onSwipeableWillOpen}
+    />
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  // Whole targets side by side, the run pulled by their slack at its ends.
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    margin: -iconTargetSlack(theme, 'sm'),
-  },
-}));

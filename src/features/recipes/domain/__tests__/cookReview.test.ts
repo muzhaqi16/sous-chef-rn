@@ -5,7 +5,6 @@ import {
   firstDrawn,
   matchesOnPhone,
   placeOf,
-  sharesOf,
   stacksToPick,
   type LinePlace,
   type PhonePantry,
@@ -222,32 +221,6 @@ describe('where the cook sheet shows a line', () => {
         firstDrawn(held.map(amount => ({ held: amount, estimated }))),
       ),
     ).toBe(place);
-  });
-
-  it.each([
-    ['a sealed jar', 1, 1, { little: 0.1, quarter: 0.25, half: 0.5, all: 1 }],
-    ['a jar with 0.3 left', 0.3, 0, { little: 0.1, quarter: 0.25, all: 0.3 }],
-    [
-      'an opened jar beside a sealed one',
-      1.5,
-      1,
-      { little: 0.1, quarter: 0.25, opened: 0.5 },
-    ],
-    [
-      'three sealed jars',
-      3,
-      3,
-      { little: 0.1, quarter: 0.25, half: 0.5, one: 1 },
-    ],
-  ])('offers shares of %s', (_jar, heldQuantity, fullPackages, shares) => {
-    expect(
-      Object.fromEntries(
-        sharesOf({ heldQuantity, fullPackages }).map(({ share, quantity }) => [
-          share,
-          quantity,
-        ]),
-      ),
-    ).toEqual(shares);
   });
 });
 

@@ -5,6 +5,7 @@
  * to fan out.
  */
 
+import { listNameOf } from '#entities/shoppingList/domain/shoppingList';
 import { useTranslation } from '#i18n';
 import { listFromTemplate } from '#features/shoppingList/utils/listFromTemplate';
 import { useCopyShoppingList } from './useCopyShoppingList';
@@ -40,7 +41,7 @@ export function useShoppingListTemplate() {
     const derived = listFromTemplate(source, {
       name:
         firstNonBlank(name)?.trim() ??
-        t('labels.copyOfName', { name: source.name }),
+        listNameOf(t('labels.copyOfName', { name: source.name })),
       currency,
     });
 

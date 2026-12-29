@@ -564,6 +564,41 @@ describe('a line', () => {
     const [sent] = server.requestsFor(RemoveItemFromShoppingListDocument);
     expect(sent).toMatchObject({ input: { id: 'line-1' } });
   });
+
+  it.each<{ who: string; visit: Visit; offered: string[] }>([
+    {
+      who: 'the owner of its home',
+      visit: {},
+      offered: [t('labels.edit'), t('labels.delete')],
+    },
+    {
+      who: 'someone who may edit the list’s lines alone',
+      visit: {
+        lists: [
+          {
+            id: 'list-2',
+            name: 'Weekend',
+            collaborators: [{ personId: USER_ID, canEditItems: true }],
+          },
+        ],
+      },
+      offered: [t('labels.edit')],
+    },
+    {
+      who: 'a guest',
+      visit: { role: MembershipRole.Guest },
+      offered: [],
+    },
+  ])('has under its pull what $who may do', async ({ visit, offered }) => {
+    await openListTab({ lines: [MILK], ...visit });
+
+    expect(
+      screen.getByTestId(shoppingListTestIDs.itemRow('line-1')),
+    ).toHaveProp(
+      'accessibilityActions',
+      offered.map(label => expect.objectContaining({ label })),
+    );
+  });
 });
 
 describe('the bought lines', () => {

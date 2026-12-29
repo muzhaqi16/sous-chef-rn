@@ -15,6 +15,7 @@
     "startDateRequiredMessage": "Please select a start date.",
     "failedToCreate": "Failed to create meal plan.",
     "needsThePlan": "This plan isn't on this device yet. Connect to the internet to load it.",
+    "overlaps": "You already have a personal plan on some of those dates. Pick other dates, or share the plan with a home.",
     "addNeedsPlan": "Create a meal plan first, then add meals to it.",
     "noAddPermission": "You can view this plan but not add meals to it.",
     "needsTheTemplate": "This template isn't on this device yet. Connect to the internet to load it.",
@@ -207,7 +208,8 @@
     "failedToRemoveItem": "Failed to remove meal",
     "savedRecipe": "Saved recipe",
     "chooseRecipe": "Choose a saved recipe",
-    "changeRecipe": "Change recipe"
+    "changeRecipe": "Change recipe",
+    "slotTaken": "That day already has a meal of this type. Pick another day or meal type."
   },
   "mealPlanSelector": {
     "title": "Select meal plan",
@@ -222,6 +224,8 @@
     "savedAsTemplate": "Meal plan saved as template!",
     "templateDeleted": "Template deleted",
     "templateDuplicated": "Template duplicated!",
+    "crowdedOut_one": "{{count}} meal was left out: a template keeps one meal per day and meal type.",
+    "crowdedOut_other": "{{count}} meals were left out: a template keeps one meal per day and meal type.",
     "deleteFailed": "Failed to delete template"
   },
   "weekPlanner": {

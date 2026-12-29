@@ -40,7 +40,6 @@
       "shelfLife": "Vida útil",
       "acquired": "Adquirido",
       "costPerUnit": "Coste/unidad",
-      "minStock": "Stock mínimo",
       "lastPurchase": "Última compra",
       "lastUsed": "Último uso",
       "added": "Añadido"
@@ -111,8 +110,7 @@
     "itemsPerDay": "artículos/día",
     "totalWaste": "Total tirado",
     "itemsWasted": "artículos tirados",
-    "wasteRate": "Parte tirada",
-    "ofTotal": "del total",
+    "ofWhatLeft": "de lo que salió de tu despensa",
     "estValueLost": "Valor estimado perdido",
     "composted": "Compostado",
     "recycled": "Reciclado",
@@ -186,7 +184,6 @@
     "title": "Corregir la cantidad",
     "howMany": "Cantidad de {{unit}}",
     "howMuch": "Cuánto hay, en {{unit}}",
-    "openOne": "El envase abierto",
     "openOneHolds": "Queda en el envase abierto, en {{unit}}",
     "more": "{{amount}} más de lo que teníamos",
     "alreadyHere": "Ya estaba aquí",
@@ -220,6 +217,7 @@
   },
   "restockItem": {
     "currentLabel": "Actual:",
+    "eachHolds": "Cada uno contiene {{size}}.",
     "differentSize": "¿Otro tamaño?",
     "willHave": "Tendrás {{amount}}",
     "estimatedDate": "{{date}} (estimación)",
@@ -256,7 +254,6 @@
     "lowStockSettings": "Ajustes de stock bajo",
     "lowStockHint": "Recibe una notificación cuando este artículo se esté agotando.",
     "emptyHint": "Déjalo vacío para desactivar las alertas de stock bajo de este artículo.",
-    "quantityPlaceholder": "1",
     "itemNamePlaceholder": "p. ej., Leche, Huevos, Pan...",
     "brandPlaceholder": "p. ej., Whole Foods, Organic Valley",
     "restockFailed": "No se pudo añadir lo que compraste.",
@@ -309,6 +306,9 @@
     "stockCheckEntry_one": "{{count}} producto por revisar",
     "stockCheckEntry_other": "{{count}} productos por revisar",
     "stockCheckTitle": "¿Todavía tienes esto?",
+    "unsavedScans_one": "{{count}} paquete sin guardar",
+    "unsavedScans_other": "{{count}} paquetes sin guardar",
+    "unsavedScansHint": "Escaneado, y aún no está en tu despensa",
     "stockCheckStillHave": "Todavía lo tengo",
     "stockCheckStillGood": "Sigue en buen estado",
     "stockCheckGone": "Ya no lo tengo",
@@ -335,19 +335,12 @@
     "stockLastConfirmed": "Última confirmación: {{when}}"
   },
   "packageLevel": {
-    "label": "Cuánto queda",
-    "empty": "Vacío",
-    "full": "Lleno",
-    "about": "Queda alrededor de {{fraction}}",
-    "withAmount": "{{level}}, {{amount}}",
-    "othersUnopened_one": "{{count}} más, sin abrir",
-    "othersUnopened_other": "{{count}} más, sin abrir"
+    "leftInOpen": "Quedan {{amount}} en el que está abierto"
   },
   "deduction": {
     "invalidWaste": "Indica cuánto has tirado",
     "exceedsAvailableConsume": "No puedes usar más de lo que tienes ({{amount}} {{unit}})",
     "exceedsAvailableWaste": "No puedes tirar más de lo que tienes ({{amount}} {{unit}})",
-    "remainingAfter": "Restante: {{amount}} {{unit}}",
     "exceedsAvailable": "Supera lo disponible ({{amount}} {{unit}})",
     "stockMovedTitle": "No queda tanto",
     "stockMoved": "Parte se ha usado desde que abriste esto. Revisa lo que queda e inténtalo de nuevo."
@@ -368,9 +361,6 @@
     "openExisting": "Abrir",
     "failedTitle": "No se pudo mover esta entrada",
     "failedBody": "Sigue como estaba. Comprueba tu conexión e inténtalo de nuevo."
-  },
-  "conversionPreview": {
-    "approximate": "(aprox.)"
   },
   "pantryItemCard": {
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
@@ -395,7 +385,7 @@
     "dropsNetWeight": "Se eliminará el tamaño del paquete.",
     "dropsPortions": "Se eliminarán las porciones por paquete.",
     "dropsThresholds": "Se borrarán los niveles de alerta de existencias bajas.",
-    "alertBelowAfter": "Avisar por debajo de: {{amount}}",
+    "alertBelowAfter": "Avisar al llegar a: {{amount}}",
     "conflicting": "Ya tienes este artículo registrado en {{unit}}. Cambia ese, o elige otra unidad.",
     "needsConnection": "Para cambiar la unidad hace falta conexión, así podemos mostrarte primero qué pasa con tus existencias.",
     "previewFailed": "No se pudo comprobar qué haría este cambio. Inténtalo de nuevo.",
@@ -408,6 +398,7 @@
     "enterPackageSize": "Indicar tamaño del paquete"
   },
   "packageSize": {
+    "heldTitle": "Tamaño del paquete",
     "defaultTitle": "Tamaño de paquete predeterminado",
     "defaultHint": "Las nuevas existencias toman este tamaño si no se indica otro. Para corregir un paquete que ya tienes, usa Corregir el tamaño en la página del artículo."
   },

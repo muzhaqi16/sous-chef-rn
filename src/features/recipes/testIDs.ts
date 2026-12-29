@@ -41,6 +41,7 @@ export const recipesTestIDs = {
   pasteIngredientsButton: 'recipe-form-paste-ingredients',
   pasteIngredientsInput: 'recipe-form-paste-ingredients-input',
   pasteIngredientsAdd: 'recipe-form-paste-ingredients-add',
+  ingredientQuantity: 'recipe-form-ingredient-quantity',
   /** The ingredient and step sheets' saves, beside the form's own. */
   ingredientEditorSave: 'recipe-form-ingredient-save',
   stepEditorSave: 'recipe-form-step-save',
@@ -58,8 +59,7 @@ export const recipesTestIDs = {
   cookReviewUnavailable: 'recipe-cook-review-unavailable',
   cookLine: (ingredientId: string) => `cook-line-${ingredientId}`,
   cookLineAmount: (ingredientId: string) => `cook-line-amount-${ingredientId}`,
-  cookShare: (ingredientId: string, share: string) =>
-    `cook-share-${share}-${ingredientId}`,
+  cookLineLevel: (ingredientId: string) => `cook-line-level-${ingredientId}`,
   cookEnterSize: (ingredientId: string) => `cook-enter-size-${ingredientId}`,
   cookChooseItem: (ingredientId: string) => `cook-choose-item-${ingredientId}`,
   cookUseNextTime: (ingredientId: string) =>
@@ -79,6 +79,8 @@ export const recipesTestIDs = {
   householdUnchecked: 'recipe-household-unchecked',
   /** Its note on an earlier answer. */
   householdStale: 'recipe-household-stale',
+  /** Its note that the recipe breaks a restriction no ingredient shows. */
+  householdConflict: 'recipe-household-conflict',
   /** An ingredient's tile on the recipe page, keyed by its place in the list. */
   ingredientTile: (index: number) => `recipe-ingredient-${index}`,
   /** An ingredient tile's photo, by the tile's id. */

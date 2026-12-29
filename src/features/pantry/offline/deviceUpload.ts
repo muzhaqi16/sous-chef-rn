@@ -476,6 +476,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       purchase:
         'Its unit price and store state it, and no create dates a purchase',
       quantity: 'What is left of it is sent',
+      totalCost: 'The server works it out',
       totalPrice: 'The unit price states it, sent only where there is a total',
     },
     after: ['pantry_item', 'store'],

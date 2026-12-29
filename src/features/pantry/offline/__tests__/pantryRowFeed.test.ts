@@ -13,6 +13,7 @@ import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
 import {
+  PANTRY_ITEM_BATCH_DEFAULTS,
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_DEFAULTS,
 } from '#entities/pantryItem/pantryRows.generated';
@@ -60,6 +61,13 @@ const batch = (id: string, pantryItemId: string) => ({
   version: 1,
   pantryItemId,
   quantity: { __typename: 'Quantity', value: 1 },
+});
+
+/** `batch` with every column a write on it reads. */
+const aWholeBatch = (id: string, pantryItemId: string, quantity: number) => ({
+  ...PANTRY_ITEM_BATCH_DEFAULTS.fields,
+  ...batch(id, pantryItemId),
+  quantity: { __typename: 'Quantity', value: quantity },
 });
 
 const ids = (table: string) =>
@@ -162,11 +170,7 @@ describe('the pantry feed over the replica', () => {
   ])(
     'takes a use still waiting for its answer off once, when $name holds it',
     async ({ read, cursorIn }) => {
-      const drawn = {
-        ...batch('b-1', 's-1'),
-        version: 2,
-        quantity: { __typename: 'Quantity', value: 10 },
-      };
+      const drawn = { ...aWholeBatch('b-1', 's-1', 10), version: 2 };
       const applied = [
         {
           __typename: 'SyncApplied',
@@ -205,10 +209,7 @@ describe('the pantry feed over the replica', () => {
           { table: 'pantry_item', row: aWholeStack('s-1') },
           {
             table: 'pantry_item_batch',
-            row: {
-              ...batch('b-1', 's-1'),
-              quantity: { __typename: 'Quantity', value: 12 },
-            },
+            row: aWholeBatch('b-1', 's-1', 12),
           },
         ],
       });
@@ -226,11 +227,8 @@ describe('the pantry feed over the replica', () => {
           ownsRows: false,
         },
       });
-      // A batch held in part, so its column is read and not its row.
       const held = () =>
-        heldReplica()?.read(
-          "SELECT json_extract(quantity, '$.value') AS held FROM pantry_item_batch",
-        )[0]?.held;
+        heldRow(PANTRY_ITEM_BATCH_TABLE, 'b-1')?.quantity.value;
       expect(held()).toBe(10);
 
       if (read === 'page') {

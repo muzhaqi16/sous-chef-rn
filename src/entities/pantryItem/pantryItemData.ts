@@ -71,6 +71,7 @@ import { inTrackingUnit } from './stock';
 import { stackMeasureOf } from './stackMeasure';
 import { storageOf } from './stockRows';
 import { todayKey } from '#utils/dateUtils';
+import { generateEntityId } from '#utils/generateEntityId';
 
 const measureOrNull = (
   quantity: PantryItemRow['amountLeft'] | null,
@@ -156,6 +157,7 @@ const toPantryItemBatch = (
   packageSize: measureOrNull(row.packageSize, units),
   remaining: measureOrNull(row.remaining, units),
   remainingNetWeight: row.remaining?.value ?? null,
+  portionsPerTrackingUnit: row.portionsPerTrackingUnit,
   store: row.store && { id: row.store.id, name: row.store.name },
   unitPrice: row.unitPrice && {
     money: moneyOf(row.unitPrice.money),
@@ -164,7 +166,8 @@ const toPantryItemBatch = (
       unitId: row.unitPrice.per.unitId,
     },
   },
-  totalCost: row.totalPrice && moneyOf(row.totalPrice),
+  totalPrice: row.totalPrice && moneyOf(row.totalPrice),
+  totalCost: row.totalCost && moneyOf(row.totalCost),
   purchasedOn: row.purchase?.purchasedAt ?? null,
   createdAt: row.createdAt,
   depletedAt: row.depletedAt,
@@ -287,7 +290,6 @@ const rankedIn = (
             unit,
             rank: rank.rank,
             defaultIncrement: rank.defaultIncrement?.value ?? null,
-            commonFractions: rank.commonFractions,
             isWholeContainer: rank.isWholeContainer,
           },
         ]
@@ -309,7 +311,6 @@ const rankedByDevice = (unit: CountedUnit, rank: number): RankedUnit => ({
   unit,
   rank,
   defaultIncrement: null,
-  commonFractions: unit.commonFractions,
   isWholeContainer: false,
 });
 
@@ -632,15 +633,19 @@ export function usePantryItemBatches(
 }
 
 /**
- * Marks a batch opened today. It shows at once and is sent until the server
- * answers; a refusal puts it back and says so. Resolves whether it stands.
+ * Opens a package of a batch today: `opened` of it where the person was asked.
+ * It shows at once and is sent until the server answers; a refusal puts it back
+ * and says so. Resolves whether it stands.
  */
 export function useOpenPantryItemBatch() {
   const { t } = useTranslation('common');
   const settle: WriteSettle = { fallback: t('errors.openBatchFailed') };
   const markOpened = useLocalWrite(openPantryItemBatchWrite, settle);
 
-  const openBatch = async (batchId: string): Promise<boolean> => {
+  const openBatch = async (
+    batchId: string,
+    opened?: Amount,
+  ): Promise<boolean> => {
     // The batch's own version is the lock, not its stack's.
     const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, batchId);
     if (!batch) {
@@ -654,11 +659,16 @@ export function useOpenPantryItemBatch() {
       {
         input: {
           batchId,
+          sealedBatchId: generateEntityId(),
+          ...(opened && {
+            quantity: { value: opened.quantity, unit: { id: opened.unitId } },
+          }),
           today: todayKey(),
           version: batch.version,
         },
       },
       {
+        pantryItemId: batch.pantryItemId,
         entity: { __typename: 'PantryItemBatch', id: batchId },
         fields: { isOpened: true, openedAt: new Date().toISOString() },
       },

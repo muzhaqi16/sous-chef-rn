@@ -90,12 +90,14 @@ describe('AddStorageLocationSheet', () => {
     });
   });
 
-  it('offers Create for a name too short, and says why on the field', async () => {
+  it('offers Create for a name too long, and says why on the field', async () => {
     render(sheet());
-    fireEvent.changeText(nameInput(), 'K');
+    fireEvent.changeText(nameInput(), 'K'.repeat(256));
     expect(screen.getByLabelText(t('labels.create'))).toBeEnabled();
     await create();
-    expect(screen.getByText(t('commonValidation.nameMin'))).toBeOnTheScreen();
+    expect(
+      screen.getByText(t('errors.textTooLong', { max: 255 })),
+    ).toBeOnTheScreen();
     expect(onCreateLocation).not.toHaveBeenCalled();
   });
 

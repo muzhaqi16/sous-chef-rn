@@ -1,6 +1,6 @@
 import { object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
-import { isBudgetInput } from '#features/shoppingList/screens/useListBudget';
+import { optionalMoneyRule } from '#utils/validation/common';
 
 const t = translateIn('shoppingList');
 
@@ -11,12 +11,6 @@ export interface ListPriceSettingsValues {
 
 export const listPriceSettingsSchema: ObjectSchema<ListPriceSettingsValues> =
   object({
-    budget: string()
-      .defined()
-      .test(
-        'budget',
-        () => t('shoppingListScreens.budget.invalid'),
-        isBudgetInput,
-      ),
+    budget: optionalMoneyRule(() => t('errors.invalidBudget')),
     store: string().defined(),
   });

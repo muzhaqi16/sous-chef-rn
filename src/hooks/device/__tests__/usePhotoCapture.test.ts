@@ -146,7 +146,10 @@ describe('usePhotoCapture', () => {
         picked(asset('big', MAX_PROFILE_SIZE + 1)),
       );
 
-      const images = await capture({ forProfile: true, onInvalid }).pickPhoto();
+      const images = await capture({
+        maxBytes: MAX_PROFILE_SIZE,
+        onInvalid,
+      }).pickPhoto();
 
       expect(images).toEqual([]);
       expect(onInvalid).toHaveBeenCalledTimes(1);

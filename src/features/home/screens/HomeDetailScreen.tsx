@@ -9,7 +9,8 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useHomeDetailManagement } from '#features/home/screens/useHomeDetailManagement';
 
-import { DetailTemplate } from '#components/templates/DetailTemplate';
+import { SubScreen } from '#components/templates/SubScreen';
+import { DetailSection } from '#components/molecules/DetailSection';
 import { EditableField } from '#features/home/components/EditableField';
 import { SettingPressRow } from '#components/molecules/SettingPressRow';
 import { SettingsSection } from '#components/organisms/SettingsSection';
@@ -22,7 +23,6 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { executeWriteWithFinally } from '#utils/finallyHelpers';
 import { logger } from '#utils/environment';
-import { DataStateView } from '#components/organisms/DataStateView';
 import { Text } from '#components/atoms/Text';
 import { getInviteDisplayName } from '#features/home/utils/inviteFormatters';
 import { getMemberDisplayName } from '#entities/home/domain/memberName';
@@ -165,34 +165,28 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
   // gating on it shows a spinner over the cached home.
   if (!home) {
     return (
-      <DetailTemplate
+      <SubScreen
         title={t('homeDetail.title')}
-        onBack={goBack}
-        headerActions={[]}
-        sections={[
-          {
-            content: (
-              <DataStateView
-                state={homeState}
-                onRetry={() => {
-                  void refetch();
-                }}
-                empty={{
-                  icon: 'home-outline',
-                  title: t('errors.homeNotFound'),
-                }}
-              />
-            ),
+        state={{
+          value: homeState,
+          onRetry: () => {
+            void refetch();
           },
-        ]}
-      />
+          empty: { icon: 'home-outline', title: t('errors.homeNotFound') },
+        }}
+      >
+        {null}
+      </SubScreen>
     );
   }
 
-  const sections = [
-    {
-      title: t('homeDetail.sectionHomeInformation'),
-      content: (
+  return (
+    <SubScreen
+      title={t('homeDetail.title')}
+      refresh={{ refreshing, onRefresh: handleRefresh }}
+      scrollTestID={homeTestIDs.detailScroll}
+    >
+      <DetailSection title={t('homeDetail.sectionHomeInformation')}>
         <>
           <EditableField
             label={t('labels.homeName')}
@@ -255,11 +249,8 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
             </View>
           ) : null}
         </>
-      ),
-    },
-    {
-      title: t('homeDetail.sectionMembersInvites'),
-      content: (
+      </DetailSection>
+      <DetailSection title={t('homeDetail.sectionMembersInvites')}>
         <HomeMembersSection
           members={home.members}
           invites={home.invites}
@@ -291,31 +282,23 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
           onUpdatePermission={updateMemberPermission}
           onRevokeInvite={revokeInvite}
         />
-      ),
-    },
-    // Only a home with someone besides the user has dietary needs to share.
-    ...(home.members.length > 1
-      ? [
-          {
-            title: t('homeDietaryNeeds.title'),
-            content: (
-              <SettingsSection>
-                <SettingPressRow
-                  icon="nutrition-outline"
-                  title={t('homeDetail.dietaryNeedsRowTitle')}
-                  description={t('homeDetail.dietaryNeedsRowSubtitle')}
-                  onPress={() => toHomeDietaryNeeds({ homeId })}
-                  testID={homeTestIDs.dietaryNeedsRow}
-                  trailingIcon="chevron-forward"
-                />
-              </SettingsSection>
-            ),
-          },
-        ]
-      : []),
-    {
-      title: t('labels.storage'),
-      content: (
+      </DetailSection>
+      {/* Only a home with someone besides the user has dietary needs to share. */}
+      {home.members.length > 1 ? (
+        <DetailSection title={t('homeDietaryNeeds.title')}>
+          <SettingsSection>
+            <SettingPressRow
+              icon="nutrition-outline"
+              title={t('homeDetail.dietaryNeedsRowTitle')}
+              description={t('homeDetail.dietaryNeedsRowSubtitle')}
+              onPress={() => toHomeDietaryNeeds({ homeId })}
+              testID={homeTestIDs.dietaryNeedsRow}
+              trailingIcon="chevron-forward"
+            />
+          </SettingsSection>
+        </DetailSection>
+      ) : null}
+      <DetailSection title={t('labels.storage')}>
         <SettingsSection>
           <SettingPressRow
             icon="folder-open"
@@ -325,11 +308,8 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
             trailingIcon="chevron-forward"
           />
         </SettingsSection>
-      ),
-    },
-    {
-      title: t('homeDetail.storesSectionTitle'),
-      content: (
+      </DetailSection>
+      <DetailSection title={t('homeDetail.storesSectionTitle')}>
         <SettingsSection>
           <SettingPressRow
             icon="storefront-outline"
@@ -340,40 +320,27 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
             trailingIcon="chevron-forward"
           />
         </SettingsSection>
-      ),
-    },
-    // The server lets only the OWNER delete a home — the role, not the
-    // canManageHome flag ADMINs hold — and an owner cannot leave one.
-    {
-      title: t('labels.dangerZone'),
-      content: isOwner ? (
-        <DangerZone
-          description={t('homeDetail.deleteHomeDescription')}
-          actionLabel={t('confirmations.deleteHomeTitle')}
-          onPress={handleDeleteHome}
-          loading={deleting}
-        />
-      ) : (
-        <DangerZone
-          description={t('homeDetail.leaveHomeDescription')}
-          actionLabel={t('labels.leaveHome')}
-          onPress={handleLeaveHome}
-          loading={leaving}
-        />
-      ),
-    },
-  ];
-
-  return (
-    <DetailTemplate
-      title={t('homeDetail.title')}
-      onBack={goBack}
-      headerActions={[]}
-      sections={sections}
-      refreshing={refreshing}
-      onRefresh={handleRefresh}
-      scrollTestID={homeTestIDs.detailScroll}
-    />
+      </DetailSection>
+      {/* The server lets only the OWNER delete a home — the role, not the
+        canManageHome flag ADMINs hold — and an owner cannot leave one. */}
+      <DetailSection title={t('labels.dangerZone')}>
+        {isOwner ? (
+          <DangerZone
+            description={t('homeDetail.deleteHomeDescription')}
+            actionLabel={t('confirmations.deleteHomeTitle')}
+            onPress={handleDeleteHome}
+            loading={deleting}
+          />
+        ) : (
+          <DangerZone
+            description={t('homeDetail.leaveHomeDescription')}
+            actionLabel={t('labels.leaveHome')}
+            onPress={handleLeaveHome}
+            loading={leaving}
+          />
+        )}
+      </DetailSection>
+    </SubScreen>
   );
 };
 

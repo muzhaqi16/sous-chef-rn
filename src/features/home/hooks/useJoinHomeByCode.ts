@@ -4,7 +4,9 @@ import {
   ShareLinkPreviewDocument,
 } from '#operations/home/home.generated';
 import { holdsHome } from '#entities/home/homeData';
+import { readInShoppingList } from '#entities/shoppingList/shoppingListData';
 import { homeLink } from '#features/home/domain/shareLink';
+import { joinHomeRefusals } from './joinHomeRefusals';
 import { useDataState } from '#hooks/app/useDataState';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
@@ -16,21 +18,22 @@ interface UseJoinHomeByCodeArgs {
 }
 
 /**
- * A join's verdict. `homeKnown` says the joined home's row is held, so
- * selecting it cannot read as a home the user has left; `landingListId` is the
- * list the link named, when the server answered it. `body` is localized copy,
- * never the server's own.
+ * A home the person is in. `homeKnown` says its row is held, so selecting it
+ * cannot read as a home the user has left; `landingListId` is the list the link
+ * named, when they can read it.
  */
+export interface HomeToOpen {
+  homeId: string;
+  homeKnown: boolean;
+  landingListId: string | null;
+}
+
+/** A join's verdict; `body` is localized copy, never the server's own. */
 export type JoinHomeOutcome =
-  | {
-      joined: true;
-      homeId: string;
-      homeKnown: boolean;
-      landingListId: string | null;
-    }
+  | ({ joined: true } & HomeToOpen)
   | { joined: false; body: string };
 
-/** Preview the home a join code points at, then join it. */
+/** Preview the home a join code points at, then join it, or open it for its member. */
 export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
   const { t } = useTranslation('home');
   const asked = !!code && !skip;
@@ -68,6 +71,7 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
       {
         document: JoinHomeByCodeDocument,
         fallback: t('joinHome.joinFailed'),
+        copy: joinHomeRefusals(t),
         present: 'none',
       },
     );
@@ -87,6 +91,16 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
     };
   };
 
+  /** Home `homeId`, and list `listId` a link names, as their member opens them. */
+  const homeToOpen = async (
+    homeId: string,
+    listId?: string,
+  ): Promise<HomeToOpen> => {
+    const homeKnown = await holdsHome(homeId);
+    const list = listId ? await readInShoppingList(listId) : null;
+    return { homeId, homeKnown, landingListId: list?.id ?? null };
+  };
+
   return {
     home,
     previewLoading: loading,
@@ -95,5 +109,6 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
       void refetch();
     },
     joinHome,
+    homeToOpen,
   };
 }

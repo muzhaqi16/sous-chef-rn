@@ -16,6 +16,7 @@ import {
   formatQuantityDisplay,
   formatQuantityForDisplay,
   unitLabel,
+  type ShownUnit,
   type UnitLabelSource,
 } from '#utils/formatQuantity';
 import {
@@ -29,8 +30,8 @@ import {
 import type { AnalyticsResult, SharedTabProps } from './shared';
 
 /**
- * `periodLabel` is the server's UTC bucket key (`2026-09-14`, `2026-09`), so it
- * is parsed as a local calendar date and formatted in the interface language.
+ * `periodLabel` is the period's first day or month on the household's calendar
+ * (`2026-09-14`, `2026-09`), read as a date and written in the app's language.
  */
 const formatPeriod = (
   label: string,
@@ -43,9 +44,14 @@ const formatPeriod = (
     : formatMonthDay(date);
 };
 
+/** The periods the tab lists, the latest last. */
+const LISTED_PERIODS = 7;
+
 /** A total as shown: none until the server answers, nor over mixed units. */
-const quantityOf = (total: number | null | undefined): string | null =>
-  total == null ? null : formatQuantityForDisplay(total);
+const totalIn = (
+  total: number | null | undefined,
+  unit: ShownUnit | null | undefined,
+): string | null => (total == null ? null : formatQuantityDisplay(total, unit));
 
 /** What a cost is per ("lata"): its unit, else the symbol it was tallied by. */
 const costUnitOf = (cost: {
@@ -79,10 +85,12 @@ export const LedgerTab: React.FC<
   const costAnalytics = showsCost ? ledgerData?.costAnalytics : null;
   // One average per currency AND unit: a kilogram and a piece do not average.
   const unitCosts = costAnalytics?.averageCostPerUnit ?? [];
+  const summary = ledgerData?.summary;
+  const net = summary?.netQuantity ?? null;
   const [onlyUnitCost] = unitCosts.length === 1 ? unitCosts : [];
 
   const ledgerPeriodData =
-    ledgerData?.periodData.map(period => ({
+    ledgerData?.periodData.slice(-LISTED_PERIODS).map(period => ({
       date: formatPeriod(period.periodLabel, ledgerGranularity),
       // Counts of each movement: amounts in different units do not add.
       additions: period.additionCount,
@@ -141,57 +149,58 @@ export const LedgerTab: React.FC<
         </View>
       </View>
 
-      {/* Summary Cards */}
-      <View style={styles.summaryRow}>
-        <AnalyticsSummaryCard
-          title={t('pantryAnalytics.added')}
-          value={quantityOf(ledgerData?.summary.totalAdded)}
-          icon="add-circle-outline"
-          uniProps={theme => ({ color: theme.colors.success })}
-          subtitle={t('pantryAnalytics.totalQuantity')}
-        />
-        <AnalyticsSummaryCard
-          title={t('pantryAnalytics.consumed')}
-          value={quantityOf(ledgerData?.summary.totalConsumed)}
-          icon="restaurant"
-          uniProps={theme => ({ color: theme.colors.primaryText })}
-          subtitle={t('pantryAnalytics.totalQuantity')}
-        />
-      </View>
+      {/* Amounts in different units don't add, so there is a total only in one. */}
+      {summary && net !== null ? (
+        <>
+          <View style={styles.summaryRow}>
+            <AnalyticsSummaryCard
+              title={t('pantryAnalytics.added')}
+              value={totalIn(summary.totalAdded, summary.unit)}
+              icon="add-circle-outline"
+              uniProps={theme => ({ color: theme.colors.success })}
+              subtitle={t('pantryAnalytics.totalQuantity')}
+            />
+            <AnalyticsSummaryCard
+              title={t('pantryAnalytics.consumed')}
+              value={totalIn(summary.totalConsumed, summary.unit)}
+              icon="restaurant"
+              uniProps={theme => ({ color: theme.colors.primaryText })}
+              subtitle={t('pantryAnalytics.totalQuantity')}
+            />
+          </View>
 
-      <View style={styles.summaryRow}>
-        <AnalyticsSummaryCard
-          title={t('pantryAnalytics.wasted')}
-          value={quantityOf(ledgerData?.summary.totalWasted)}
-          icon="trash-outline"
-          uniProps={theme => ({ color: theme.colors.error })}
-          subtitle={t('pantryAnalytics.totalQuantity')}
-        />
-        <AnalyticsSummaryCard
-          title={t('pantryAnalytics.netChange')}
-          value={quantityOf(ledgerData?.summary.netQuantity)}
-          icon="trending-up"
-          uniProps={theme => ({
-            color:
-              (ledgerData?.summary.netQuantity ?? 0) >= 0
-                ? theme.colors.success
-                : theme.colors.error,
-          })}
-          subtitle={t('pantryAnalytics.netChangeFormula')}
-        />
-      </View>
+          <View style={styles.summaryRow}>
+            <AnalyticsSummaryCard
+              title={t('pantryAnalytics.wasted')}
+              value={totalIn(summary.totalWasted, summary.unit)}
+              icon="trash-outline"
+              uniProps={theme => ({ color: theme.colors.error })}
+              subtitle={t('pantryAnalytics.totalQuantity')}
+            />
+            <AnalyticsSummaryCard
+              title={t('pantryAnalytics.netChange')}
+              value={totalIn(net, summary.unit)}
+              icon="trending-up"
+              uniProps={theme => ({
+                color: net >= 0 ? theme.colors.success : theme.colors.error,
+              })}
+              subtitle={t('pantryAnalytics.netChangeFormula')}
+            />
+          </View>
+        </>
+      ) : null}
 
       {/* Transaction Counts */}
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.additions')}
-          value={ledgerData?.summary.additionCount}
+          value={summary?.additionCount}
           icon="add-circle-outline"
           subtitle={t('pantryAnalytics.transactions')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.consumptions')}
-          value={ledgerData?.summary.consumptionCount}
+          value={summary?.consumptionCount}
           icon="remove-circle-outline"
           subtitle={t('pantryAnalytics.transactions')}
         />
@@ -291,7 +300,7 @@ export const LedgerTab: React.FC<
             </View>
             {ledgerPeriodData.length > 0 && (
               <View style={styles.periodDataList}>
-                {ledgerPeriodData.slice(0, 7).map((period, index) => (
+                {ledgerPeriodData.map((period, index) => (
                   <View key={index} style={styles.periodRow}>
                     <Text role="caption" style={styles.periodLabel}>
                       {period.date}

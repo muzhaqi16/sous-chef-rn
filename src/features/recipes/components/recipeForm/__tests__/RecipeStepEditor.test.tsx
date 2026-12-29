@@ -17,6 +17,7 @@ const editor = (visible: boolean, step?: StepFormState) => (
   <RecipeStepEditor
     visible={visible}
     step={step}
+    lastSection="Sauce"
     onDismiss={jest.fn()}
     onSave={onSave}
   />
@@ -25,6 +26,8 @@ const renderEditor = (step?: StepFormState) => render(editor(true, step));
 
 const instruction = () =>
   screen.getByPlaceholderText(t('recipes.stepInstructionPlaceholder'));
+const section = () =>
+  screen.getByPlaceholderText(t('recipes.sectionPlaceholder'));
 const save = () =>
   userEvent.setup().press(screen.getByLabelText(t('labels.save')));
 
@@ -33,7 +36,7 @@ beforeEach(() => {
 });
 
 describe('RecipeStepEditor', () => {
-  it('adds a step as typed, trimmed', async () => {
+  it('adds a step as typed, trimmed, under the heading the last one has', async () => {
     renderEditor();
     expect(screen.getByText(t('recipes.addStep'))).toBeTruthy();
     fireEvent.changeText(instruction(), '  Whisk the eggs  ');
@@ -42,6 +45,7 @@ describe('RecipeStepEditor', () => {
       // A step the form adds holds a temporary id until the recipe saves.
       id: expect.stringMatching(/^temp-step-./),
       instruction: 'Whisk the eggs',
+      section: 'Sauce',
       sortOrder: 0,
     });
   });
@@ -55,16 +59,24 @@ describe('RecipeStepEditor', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('edits a step under its own id', async () => {
-    renderEditor({ id: 'step-3', instruction: 'Boil water', sortOrder: 2 });
+  it('edits a step and its heading under its own id', async () => {
+    renderEditor({
+      id: 'step-3',
+      instruction: 'Boil water',
+      section: '',
+      sortOrder: 2,
+    });
     expect(screen.getByText(t('recipes.editStep'))).toBeTruthy();
     expect(instruction()).toHaveDisplayValue('Boil water');
+    expect(section()).toHaveDisplayValue('');
     fireEvent.changeText(instruction(), 'Boil salted water');
+    fireEvent.changeText(section(), 'Pasta');
     await save();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'step-3',
         instruction: 'Boil salted water',
+        section: 'Pasta',
       }),
     );
   });

@@ -1,4 +1,4 @@
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { Category } from '#entities/category/domain/category';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldIndex, kindRead, NOTHING_HELD } from '#replica/heldIndex';
@@ -34,6 +34,7 @@ const categoriesIn = (store: RowStore): readonly Category[] | null =>
     ? rowDb(store)
         .select()
         .from(categoryRows)
+        .where(eq(categoryRows.isActive, true))
         .orderBy(asc(categoryRows.sortOrder), asc(categoryRows.name))
         .all()
         .map(categoryOf)
@@ -49,7 +50,7 @@ export const useCategoryIndex = (): CategoryIndex =>
     NOTHING_HELD,
   );
 
-/** Every live public category; null until the reference data is held. */
+/** Every category in use, to pick from; null until the reference data is held. */
 export const useCategories = (): readonly Category[] | null =>
   useTableRead(
     heldReplica(),

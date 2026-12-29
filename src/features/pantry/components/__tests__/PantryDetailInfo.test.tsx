@@ -1,6 +1,7 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aUnit } from '#/test-utils/builders/pantry';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { addDaysToKey } from '#domain/dateKey';
 import type { Money } from '#domain/money';
@@ -30,6 +31,7 @@ const LITRES: Item = {
     commonFractions: null,
     isContainer: false,
   },
+  displayUnit: null,
   storageLocationName: null,
   storeName: null,
   condition: 'GOOD',
@@ -47,6 +49,23 @@ const LITRES: Item = {
   createdAt: '2024-01-01T12:00:00',
 };
 
+const piece = { ...aUnit({ symbol: 'pc' }), commonFractions: null };
+/** Two dozen eggs, counted in pieces and shown in dozens. */
+const EGGS: Partial<Item> = {
+  quantity: 24,
+  heldQuantity: 24,
+  unit: piece,
+  displayUnit: {
+    ...piece,
+    id: 'unit-doz',
+    name: 'dozen',
+    symbol: 'doz',
+    baseUnitId: piece.id,
+    conversionFactor: 12,
+    hasStandardCountFactor: true,
+  },
+};
+
 /** The detail's rows over `item`, for a person who keeps prices unless said. */
 const showDetail = (
   item: Partial<Item> = {},
@@ -56,7 +75,7 @@ const showDetail = (
     <PantryDetailInfo
       item={{ ...LITRES, ...item }}
       brandName={null}
-      netWeightText={null}
+      packageSizeText={null}
       packageBreakdownText={null}
       shelfLifeDays={null}
       shelfLifeOpenedDays={null}
@@ -153,7 +172,7 @@ describe('PantryDetailInfo', () => {
           pricing: {
             isAveraged: true,
             isRateDiluted: false,
-            lastPurchase: { date: '2026-08-31T00:00:00Z', totalCost: usd(3) },
+            lastPurchase: { date: '2026-08-31T00:00:00Z', totalPrice: usd(3) },
           },
         },
       );
@@ -208,7 +227,7 @@ describe('PantryDetailInfo', () => {
     [
       'package size',
       {},
-      { netWeightText: '500g' },
+      { packageSizeText: '500g' },
       'Default package size',
       '500g',
     ],
@@ -242,7 +261,7 @@ describe('PantryDetailInfo', () => {
       'Default package size',
       'Cost/unit',
       'Stock value',
-      'Min stock',
+      'Alert when down to',
       'Stock up to',
       'Last used',
       'Shelf life',
@@ -255,12 +274,16 @@ describe('PantryDetailInfo', () => {
   it('shows the packages when one is partly used', () => {
     // 1 1/4 jars held in 2 jars: one full, one a quarter left.
     showDetail({ quantity: 2, heldQuantity: 1.25 });
-
     expect(shown('Packages')).toBe(true);
+    screen.unmount();
+
+    // One amount, rounded twice: nothing more to say than the amount above.
+    showDetail({ quantity: 1.666666667, heldQuantity: 1.6666666666666667 });
+    expect(shown('Packages')).toBe(false);
   });
 
   it('states a package size, never what is left by weight, portions or packages', () => {
-    showDetail({}, { netWeightText: '75 fl oz' });
+    showDetail({}, { packageSizeText: '75 fl oz' });
 
     expect(shown('75 fl oz')).toBe(true);
     expect(shown('Remaining weight')).toBe(false);
@@ -276,7 +299,7 @@ describe('PantryDetailInfo', () => {
           pricing: {
             isAveraged: true,
             isRateDiluted: false,
-            lastPurchase: { date: '2026-08-31T00:00:00Z', totalCost: usd(3) },
+            lastPurchase: { date: '2026-08-31T00:00:00Z', totalPrice: usd(3) },
           },
         },
       );
@@ -297,7 +320,7 @@ describe('PantryDetailInfo', () => {
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: { amount: 12, currencyCode: 'EUR' },
+              totalPrice: { amount: 12, currencyCode: 'EUR' },
             },
           },
         },
@@ -315,7 +338,7 @@ describe('PantryDetailInfo', () => {
           pricing: {
             isAveraged: true,
             isRateDiluted: false,
-            lastPurchase: { date: '2026-08-31T00:00:00Z', totalCost: null },
+            lastPurchase: { date: '2026-08-31T00:00:00Z', totalPrice: null },
           },
         },
       );
@@ -364,10 +387,25 @@ describe('PantryDetailInfo', () => {
   it('reads its thresholds in cooking fractions of its unit', () => {
     showDetail({ minQuantity: 0.5, restockQuantity: 1.3333334 });
 
-    expect(shown('Min stock')).toBe(true);
+    expect(shown('Alert when down to')).toBe(true);
     expect(shown('1/2 L')).toBe(true);
     expect(shown('Stock up to')).toBe(true);
     expect(shown('1 1/3 L')).toBe(true);
+  });
+
+  it('reads both thresholds in dozens where each comes out in them', () => {
+    const { unmount } = showDetail({
+      ...EGGS,
+      minQuantity: 6,
+      restockQuantity: 24,
+    });
+    expect(shown('1/2 doz')).toBe(true);
+    expect(shown('2 doz')).toBe(true);
+    unmount();
+
+    showDetail({ ...EGGS, minQuantity: 5, restockQuantity: 24 });
+    expect(shown('5 pc')).toBe(true);
+    expect(shown('24 pc')).toBe(true);
   });
 
   it('says when it was last used', () => {

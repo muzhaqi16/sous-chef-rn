@@ -5,6 +5,7 @@ import {
   type ReadingSystem,
   type UnitType,
 } from '#domain/measure';
+import { PART_FRACTIONS, SEEN_WINDOW } from '#domain/partLevels';
 
 type UnitShape = { id: string; symbol: string };
 
@@ -23,20 +24,11 @@ export type DisplayUnitShape = UnitShape &
 /** The fractions a dozen that states none is shown in (the API's glyph set). */
 const DEFAULT_COMMON_FRACTIONS = [1 / 8, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4];
 
-/** The fractions a part-used package whose unit states none reads in (the API's list). */
-export const PART_USED_FRACTIONS: readonly number[] = [
-  ...DEFAULT_COMMON_FRACTIONS,
-  7 / 8,
-];
-
 /** How far a stated common fraction may sit from the one it names (0.333 is ⅓). */
 const FRACTION_WINDOW = 0.002;
 
-/** How far a held count may sit from a whole one and still be it. */
-const WHOLE_WINDOW = 1e-6;
-
-/** How far a count left may sit from a whole one and read as it: no one sees a hundredth of a can. */
-const SEEN_WINDOW = 0.01;
+/** The API's `WHOLE_PACKAGE_SLACK`: a third typed three times leaves 1.000001, which is one. */
+const WHOLE_WINDOW = 1e-5;
 
 const STOCK_NOISE_SCALE = 1e9;
 
@@ -162,6 +154,16 @@ export const snapStock = (value: number): number =>
   Math.round(value * STOCK_NOISE_SCALE) / STOCK_NOISE_SCALE + 0;
 
 /**
+ * The API's `settledStock`: what a move leaves, `perPackage` of it to a package,
+ * is whole packages, or none, when that close to them. Any other amount stays
+ * unrounded, so a third of a package still weighs a third.
+ */
+export function settledStock(held: number, perPackage = 1): number {
+  const whole = wholeWithin(held / perPackage, WHOLE_WINDOW);
+  return whole === null ? held : whole * perPackage + 0;
+}
+
+/**
  * What one batch holds after a draw on what is inside it: one batch is one
  * package size, so its packages scale with its contents (56 of 64 fl oz is
  * 0.875 carton). Across batches only the server knows which package was drawn.
@@ -170,13 +172,11 @@ export const heldAfterDraw = (
   held: number,
   insideBefore: number,
   insideAfter: number,
-): number => snapStock((held * insideAfter) / insideBefore);
+): number => snapStock(settledStock((held * insideAfter) / insideBefore));
 
 /** The API's `countOf`: packages held, a part-used one counted whole; 0 when none is. */
-export function packagesStarted(held: number): number {
-  const packages = snapStock(held);
-  return packages <= 0 ? 0 : Math.ceil(packages);
-}
+export const packagesStarted = (held: number): number =>
+  Math.max(0, Math.ceil(settledStock(held)));
 
 /**
  * The API's `nearestCommonFraction`: a part never rounds to 0 or up to a whole,
@@ -190,7 +190,7 @@ function nearestCommonFraction(
   const whole = Math.floor(snapped);
   const part = snapStock(snapped - whole);
   if (part === 0) return whole;
-  const fractions = listed && listed.length > 0 ? listed : PART_USED_FRACTIONS;
+  const fractions = listed && listed.length > 0 ? listed : PART_FRACTIONS;
   return (
     whole +
     fractions.reduce((best, fraction) =>

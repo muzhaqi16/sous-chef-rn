@@ -3,23 +3,10 @@ import { useTranslation } from '#i18n';
 import { useUser } from '#store/useAppStore';
 import { useDataState } from '#hooks/app/useDataState';
 import { toastService } from '#services/toastService';
-import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { parseMoneyInput } from '#utils/validation/common';
 import { useEditList } from '#features/shoppingList/offline/listWrites';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { useListCostToGo } from '#features/shoppingList/hooks/useListCostToGo';
-
-/** What finishing the budget field did: `invalid` is reported on the field. */
-export type BudgetSaveOutcome = 'saved' | 'unchanged' | 'invalid';
-
-/** A typed limit as the API takes it: empty clears it, a non-number is NaN. */
-const budgetOf = (input: string): number | null =>
-  input.trim() === '' ? null : parseDecimalInput(input);
-
-/** A limit the list can take: empty, or a number from zero up. */
-export const isBudgetInput = (input: string): boolean => {
-  const amount = budgetOf(input);
-  return amount === null || (!Number.isNaN(amount) && amount >= 0);
-};
 
 /**
  * A list's money for Budget & prices, as the device holds it so it shows offline,
@@ -45,16 +32,14 @@ export function useListBudget(listId: string) {
     if (!stands) toastService.error(message);
   };
 
-  const saveBudget = (input: string): BudgetSaveOutcome => {
-    if (!isBudgetInput(input)) return 'invalid';
-    const amount = budgetOf(input);
-    if (!list || amount === (list.budget?.amount ?? null)) {
-      return 'unchanged';
-    }
+  /** Saves a changed limit, which empty text clears; unreadable text is none. */
+  const saveBudget = (input: string) => {
+    const amount = parseMoneyInput(input);
+    if (!list || amount === undefined) return;
+    if (amount === (list.budget?.amount ?? null)) return;
     void edit
       .setBudget(listId, amount)
       .then(unsaved(t('errors.saveSettingsFailed')));
-    return 'saved';
   };
 
   const pickStore = (store: { id: string; name: string } | null) => {

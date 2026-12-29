@@ -5,6 +5,7 @@ import {
   unitRef,
   unitsReadIn,
 } from '#entities/unit/unitData';
+import { isSameQuantity } from '#domain/quantityText';
 import { quantityIn } from '#entities/unit/domain/conversion';
 import type { RowRead } from '#replica/rowWrites';
 import { statedFraction } from '#utils/formatQuantity';
@@ -19,6 +20,7 @@ import {
   heldAfterDraw,
   isLowOnStock,
   packagesStarted,
+  settledStock,
   shownStock,
   snapStock,
 } from './domain/stockDisplay';
@@ -102,12 +104,12 @@ function shownAmount(
   };
   const display = row.displayUnit && units.get(row.displayUnit.id);
   const amount = shownStock(heldQuantity, tracking, display);
-  const shownIn = units.get(amount.unit.id);
   return {
     __typename: 'DisplayAmount',
     value: amount.quantity,
-    // As the server states it, by the same rule, until it answers.
-    fraction: statedFraction(amount.quantity, shownIn?.isDisplayedAsFraction),
+    // The server states one for a dozen alone: its own unit shows a number.
+    fraction:
+      amount.unit.id === tracking.id ? null : statedFraction(amount.quantity),
     unit: unitRef(amount.unit.id),
   };
 }
@@ -192,7 +194,7 @@ function movedContents(
   const counted = isCounted(row, units);
   const moved = (left: number | null, perPackage: number | null | undefined) =>
     counted && left != null && perPackage != null
-      ? Math.max(0, left + delta * perPackage)
+      ? settledStock(Math.max(0, left + delta * perPackage), perPackage)
       : left;
   return {
     remainingPortions: portionsAt(
@@ -216,7 +218,10 @@ function movedContents(
   };
 }
 
-/** A stack's figures moved by `delta` tracking units. */
+/**
+ * A stack's figures moved by `delta` tracking units, in packages of its default
+ * size, or of `contents`: stock that arrives, or whose package is not known.
+ */
 export function bumpStockFields(
   row: StackRow,
   delta: number,
@@ -225,24 +230,34 @@ export function bumpStockFields(
   contents?: PackageContents,
 ): Partial<StackRow> {
   const inside = movedContents(row, delta, units, contents);
-  const held = Math.max(0, row.heldQuantity.value + delta);
+  const held = settledStock(Math.max(0, row.heldQuantity.value + delta));
+  const isDraw = delta < 0;
+  const counted = (amount: number) =>
+    isCounted(row, units)
+      ? countOf({
+          held: amount,
+          size: contents?.size?.netWeight ?? row.packageSize?.value ?? null,
+          portions: contents?.portions ?? row.portionsPerTrackingUnit,
+        })
+      : amount;
   return {
     quantity: {
       __typename: 'Quantity',
-      // A draw from one purchase is counted by what is left of it, a part-used
-      // weighed package whole; of several, only the server knows which it drew.
+      // What came in, or is left of one purchase, counts a part-used weighed
+      // package whole; of several, only the server knows which was drawn.
       value:
-        delta < 0 && row.activeBatchCount <= 1 && isCounted(row, units)
-          ? countOf({
-              held,
-              size: row.packageSize?.value ?? null,
-              portions: row.portionsPerTrackingUnit,
-            })
-          : Math.max(0, row.quantity.value + delta),
+        isDraw && row.activeBatchCount <= 1
+          ? counted(held)
+          : settledStock(
+              Math.max(
+                0,
+                row.quantity.value + (isDraw ? delta : counted(delta)),
+              ),
+            ),
     },
     ...inside,
     updatedAt: now,
-    lastUsedAt: now,
+    ...(isDraw && { lastUsedAt: now }),
     ...heldStockFields({ ...row, ...inside }, held, units),
   };
 }
@@ -276,7 +291,12 @@ export function drawInsideFields(
   }
   const drawn = stackAmountIn(stated, insideUnitId, stackMeasureOf(row), units);
   if (drawn === null) return null;
-  const left = snapStock(Math.max(0, held - drawn));
+  const each = portionUnit
+    ? row.portionsPerTrackingUnit
+    : row.packageSize?.value;
+  const left = snapStock(
+    settledStock(Math.max(0, held - drawn), each ?? undefined),
+  );
   // A package cut into portions weighs less by the same share.
   const weighed = portionUnit && held > 0 ? row.remaining?.value : undefined;
   const inside = portionUnit
@@ -288,16 +308,25 @@ export function drawInsideFields(
       }
     : { remaining: remainingAt(row, left) };
   const moved = { ...inside, updatedAt: now, lastUsedAt: now };
-  // One batch (or stock held on the row) moves every figure exactly; with more,
-  // only the total is known until the server says which package it drew.
-  if (row.activeBatchCount <= 1 && held > 0) {
-    const after = heldAfterDraw(row.heldQuantity.value, held, left);
+  // Packages that hold the same move every figure exactly, whichever is drawn;
+  // of ones that differ, only the total is known until the server says which.
+  const { quantity, heldQuantity, stockBreakdown } = row;
+  const holdTheSame =
+    row.activeBatchCount <= 1 ||
+    (!!each && isSameQuantity(heldQuantity.value * each, held));
+  if (holdTheSame && held > 0) {
+    const after = heldAfterDraw(heldQuantity.value, held, left);
+    // Portions keep exact fractions of a pack. A part-used weighed package
+    // counts whole, and none is used up while the unopened ones stand.
+    const started =
+      after > stockBreakdown.fullPackages
+        ? quantity.value
+        : packagesStarted(after);
     return {
       ...moved,
-      // Portions keep exact fractions of a pack; a weighed package counts whole.
       quantity: {
         __typename: 'Quantity',
-        value: portionUnit ? after : packagesStarted(after),
+        value: portionUnit ? after : started,
       },
       ...heldStockFields({ ...row, ...inside }, after, units),
     };

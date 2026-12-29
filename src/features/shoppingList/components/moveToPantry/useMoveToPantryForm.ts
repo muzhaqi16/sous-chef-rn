@@ -16,7 +16,9 @@ import {
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
+import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { isOwnKey } from '#domain/isOwnKey';
+import { statesContents } from '#domain/stockAmount';
 import { pieceUnitIn } from '#entities/unit/domain/pieceUnit';
 import { useUnitIndex } from '#entities/unit/unitData';
 import {
@@ -43,6 +45,8 @@ interface UseMoveToPantryFormOptions {
   moveItem: LoadedMoveItem;
   selectedPantryId: string | null;
   askPrice: boolean;
+  /** The list's, which the price is recorded in; null while it is not held. */
+  currency: string | null;
   /** Resolves true once the move is applied or queued. */
   onConfirm: (input: MoveToPantryInput) => Promise<boolean>;
   onClose: () => void;
@@ -56,6 +60,7 @@ export function useMoveToPantryForm({
   moveItem,
   selectedPantryId,
   askPrice,
+  currency,
   onConfirm,
   onClose,
 }: UseMoveToPantryFormOptions) {
@@ -69,6 +74,16 @@ export function useMoveToPantryForm({
   } = moveItem;
 
   const units = useUnitIndex();
+  const decimalsOf = useCurrencyDecimals();
+  /** What `quantity` at `unitPrice` came to, as its field reads it. */
+  const totalText = (unitPrice: number | null, quantity: number) =>
+    formatNumberForInput(
+      totalFromUnitPrice(
+        unitPrice,
+        quantity,
+        currency ? decimalsOf(currency) : undefined,
+      ),
+    );
 
   // What the amounts are seeded from: what was BOUGHT, falling back to what was
   // requested. Prefilling the request is how a line asked for as 1 piece and
@@ -80,23 +95,16 @@ export function useMoveToPantryForm({
   // With none of them it is pieces, as moving every bought line lands it; while
   // the purchase's unit is unknown it stays blank, which the confirm asks for.
   const piece = pieceUnitIn(units.values());
-  const resolvedUnit = shoppingListItem.unit
-    ? {
-        label: unitLabel(shoppingListItem.unit),
-        id: shoppingListItem.unit.id,
-        type: shoppingListItem.unit.type,
-      }
-    : shoppingListItem.unitLabel
-    ? { label: shoppingListItem.unitLabel, id: null, type: null }
-    : purchasedUnit
-    ? {
-        label: purchasedUnit.symbol,
-        id: purchasedUnit.id,
-        type: purchasedUnit.type,
-      }
-    : piece && purchaseUnitSettled
-    ? { label: unitLabel(piece), id: piece.id, type: piece.type }
-    : { label: '', id: null, type: null };
+  const lineUnit =
+    shoppingListItem.unit ??
+    (shoppingListItem.unitLabel
+      ? { symbol: shoppingListItem.unitLabel, id: null, type: null }
+      : purchasedUnit ?? (purchaseUnitSettled ? piece : null));
+  const resolvedUnit = {
+    label: unitLabel(lineUnit),
+    id: lineUnit?.id ?? null,
+    type: lineUnit?.type ?? null,
+  };
 
   const {
     control,
@@ -116,9 +124,7 @@ export function useMoveToPantryForm({
       unitId: resolvedUnit.id,
       unitType: resolvedUnit.type,
       pantryId: selectedPantryId,
-      actualPriceInput: formatNumberForInput(
-        totalFromUnitPrice(purchasedUnitPrice, seedQuantity ?? 1),
-      ),
+      actualPriceInput: totalText(purchasedUnitPrice, seedQuantity ?? 1),
     },
     mode: 'onTouched',
   });
@@ -133,6 +139,10 @@ export function useMoveToPantryForm({
   const quantityInput = useWatch({ control, name: 'quantityInput' });
   const actualPriceInput = useWatch({ control, name: 'actualPriceInput' });
   const unitValue = useWatch({ control, name: 'unitValue' });
+  const [unitId, unitType, packageSizeInput] = useWatch({
+    control,
+    name: ['unitId', 'unitType', 'packageSizeInput'],
+  });
   const pantryId = useWatch({ control, name: 'pantryId' });
   const expirationDate = useWatch({ control, name: 'expirationDate' });
 
@@ -183,9 +193,7 @@ export function useMoveToPantryForm({
       seedThisPass = {
         ...seedThisPass,
         quantityInput: formatQuantityForInput(purchasedQuantity) || '1',
-        actualPriceInput: formatNumberForInput(
-          totalFromUnitPrice(purchasedUnitPrice, purchasedQuantity),
-        ),
+        actualPriceInput: totalText(purchasedUnitPrice, purchasedQuantity),
       };
       setSeededUnitPrice(purchasedUnitPrice);
     }
@@ -214,9 +222,7 @@ export function useMoveToPantryForm({
     if (!paidInSeededUnit(id, unitText)) {
       setValue(
         'actualPriceInput',
-        formatNumberForInput(
-          totalFromUnitPrice(seededUnitPrice, seedQuantity ?? 1),
-        ),
+        totalText(seededUnitPrice, seedQuantity ?? 1),
       );
       return;
     }
@@ -224,16 +230,14 @@ export function useMoveToPantryForm({
     const usable = parsed !== null && !isNaN(parsed) && parsed > 0;
     setValue(
       'actualPriceInput',
-      usable
-        ? formatNumberForInput(totalFromUnitPrice(seededUnitPrice, parsed))
-        : '',
+      usable ? totalText(seededUnitPrice, parsed) : '',
     );
   };
 
   // A unit typed and not picked goes as the unit it names, from the units the
   // device holds as it is typed (`cartoon` names carton), else from the API on
   // confirm. Its text then reads as that unit.
-  const { pickedOrHeld } = useHeldUnitResolver();
+  const { pickedOrHeld, unitNamedBy } = useHeldUnitResolver();
   const { unitToAdopt } = useResolveUnit();
   const resolveTypedUnits = async () => {
     const values = getValues();
@@ -285,11 +289,15 @@ export function useMoveToPantryForm({
     errors,
     quantityInput,
     unitValue,
+    /** The unit the amount is in, where the device holds it. */
+    amountUnit: unitNamedBy(unitId, unitValue) ?? null,
+    /** What each package holds is stated. */
+    isSized: statesContents({ unitType, sizeInput: packageSizeInput }),
     pantryId,
     expirationDate,
     actualPriceInput,
-    /** The same resolution the fields use, so it never renders empty. */
-    lineUnitLabel: resolvedUnit.label,
+    /** The unit the fields were seeded with, so it never renders empty. */
+    lineUnit,
     perUnitPrice: shownUnitPrice(
       parseMoneyInput(actualPriceInput),
       parseFractionalInput(quantityInput),

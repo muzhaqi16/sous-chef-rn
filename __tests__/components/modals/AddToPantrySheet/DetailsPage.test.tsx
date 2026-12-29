@@ -9,6 +9,8 @@ describe('DetailsPage', () => {
     quantityInput: '1',
     setQuantityInput: jest.fn(),
     unit: '',
+    unitInfo: null,
+    isSized: false,
     setUnit: jest.fn(),
     handleUnitSelected: jest.fn(),
     holdsContents: true,

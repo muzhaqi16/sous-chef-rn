@@ -17,6 +17,8 @@ export interface WriteSubject {
   mints?: true;
   /** The write deletes it, as a `Delete*Input` does. */
   deletes?: true;
+  /** Whose version the input states, where not its own: the row `orderedBy` names. */
+  versionOf?: 'orderedBy';
 }
 
 /**

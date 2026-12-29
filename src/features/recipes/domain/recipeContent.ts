@@ -3,6 +3,7 @@ import type { Seen } from '#domain/seen';
 import type {
   IngredientUnit,
   RecipeStatus,
+  RecipeStep,
 } from '#entities/recipe/domain/recipe';
 import type {
   Cuisine,
@@ -26,6 +27,9 @@ export interface RecipeLineContent {
   readonly notes: string | null;
   readonly isOptional: boolean;
 }
+
+/** One step as its author wrote it: its place in the list numbers it. */
+export type RecipeStepContent = Omit<RecipeStep, 'number'>;
 
 /** A recipe's photo as its form holds it. */
 export interface RecipePhoto {
@@ -61,8 +65,8 @@ export interface RecipeContent {
   readonly healthGoals: readonly HealthGoal[];
   readonly intolerances: readonly Intolerance[];
   readonly lines: readonly RecipeLineContent[];
-  /** The method, a step's text each, in order. */
-  readonly steps: readonly string[];
+  /** The method, in order. */
+  readonly steps: readonly RecipeStepContent[];
   readonly notes: string | null;
   readonly tips: string | null;
   readonly tags: readonly string[];

@@ -420,6 +420,7 @@ describe('useReceiptReview', () => {
         // No time was read: noon that day, on the phone's clock.
         purchasedAt: new Date(2026, 8, 28, 12).toISOString(),
         today: expect.any(String),
+        language: expect.any(String),
         // No store is on file for it: the API places the receipt by its header.
         merchantHeader: 'KROGER',
         lines: [
@@ -637,7 +638,7 @@ describe('useReceiptReview', () => {
   });
 
   // A line filling an earlier purchase is told what that purchase holds otherwise.
-  // `shownOn`: the line fact the sheet shows it under; none for the receipt's store.
+  // `shownOn`: the line fact the sheet shows it under; none for the purchase itself.
   it.each([
     [
       ErrorCode.VersionConflict,
@@ -653,8 +654,8 @@ describe('useReceiptReview', () => {
     ],
     [
       ErrorCode.ValidationFailed,
-      'storeId',
-      'receipts.review.purchaseDiffersStore',
+      'existingPurchase',
+      'receipts.review.purchaseNotUsable',
       undefined,
     ],
     [
@@ -770,17 +771,17 @@ describe('useReceiptReview', () => {
     ) => anApi().answers(ReceiptResolutionDocument, answer);
 
     it.each([
-      ['the phone', undefined, ReceiptParser.Device],
-      ['the server', 'server', ReceiptParser.Server],
+      ['the phone', undefined, ReceiptParser.Device, 'KROGER'],
+      ['the server', 'server', ReceiptParser.Server, 'KROGER '.repeat(90)],
     ] as const)(
-      'asks once for the item lines %s read, with the header, the pantry and each plain name',
-      async (_reader, parsedBy, parser) => {
+      'asks once for the item lines %s read, with as much header as the API takes, the pantry and each plain name',
+      async (_reader, parsedBy, parser, page) => {
         const api = resolving();
         const { review } = await setup({
           api,
           matched: true,
           receipt: kroger(
-            { parsedBy },
+            { parsedBy, pages: [page] },
             KROGER_LINES.map(line =>
               line.product === 'BANANAS' ? { ...line, name: 'bananas' } : line,
             ),
@@ -791,8 +792,9 @@ describe('useReceiptReview', () => {
         expect(api.requestsFor(ReceiptResolutionDocument)).toEqual([
           {
             input: {
-              merchantHeader: 'KROGER',
+              merchantHeader: page.slice(0, 500),
               pantryId: PANTRY,
+              language: expect.any(String),
               parsedBy: parser,
               lines: [
                 { clientId: '1', text: 'KRO WHL MILK' },

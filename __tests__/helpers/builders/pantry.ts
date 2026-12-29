@@ -96,6 +96,8 @@ export interface PantryItemBatchSeed {
   remainingNetWeight?: number | null;
   storeName?: string | null;
   costPerUnit?: Money | null;
+  /** What was paid for its purchase, and what is left of it is worth: alike unless both are said. */
+  totalPrice?: Money | null;
   totalCost?: Money | null;
   purchasedOn?: string | null;
   createdAt?: string;
@@ -112,6 +114,8 @@ export interface PantryItemSeed {
   /** The catalog item it is a stack of; `item-<its id>` unless said. */
   item?: { id: string };
   name?: string;
+  /** The catalog's name for it, where the household typed its own. */
+  catalogName?: string;
   quantity?: number;
   unit?: UnitSeed;
   displayUnit?: CountedUnitSeed;
@@ -167,8 +171,9 @@ export interface PantryItemSeed {
   stillGoodStepDays?: number | null;
   /** The most days a Still good may give; unstated, the API's own ceiling. */
   stillGoodMaxDays?: number;
-  /** How long the catalog says it keeps unopened. */
+  /** How long the catalog says it keeps unopened, and once opened. */
   shelfLifeDays?: number | null;
+  shelfLifeOpenedDays?: number | null;
   stillGoodKind?: ExpiryKind | null;
   image?: Partial<ImageSet>;
   /** The catalog photo its own image is, by id; none (its own upload) unless said. */
@@ -472,6 +477,7 @@ const itemFields = (stack: PantryItemSeed) => {
       __typename: 'Item',
       id: itemId,
       version: 1,
+      name: stack.catalogName ?? stack.name ?? `Item ${id}`,
       imageUrl: originalUrl,
       images: renditions.map((rendition, index) => ({
         __typename: 'ItemImage',
@@ -479,6 +485,7 @@ const itemFields = (stack: PantryItemSeed) => {
         ...rendition,
       })),
       shelfLifeDays: stack.shelfLifeDays ?? null,
+      shelfLifeOpenedDays: stack.shelfLifeOpenedDays ?? null,
       storageState: stack.itemStorageState ?? 'AMBIENT',
       ...catalogFields(itemId, stack),
     },
@@ -621,6 +628,7 @@ const batchRow = (
     remainingNetWeight,
     costPerUnit,
     totalCost,
+    totalPrice,
     ...batch
   }: PantryItemBatchSeed,
   netWeightUnit: UnitSeed | undefined,
@@ -649,7 +657,8 @@ const batchRow = (
   }),
   isExpiryManual: isExpiryManual,
   unitPrice: unitPriceRow(costPerUnit, trackingUnit.symbol),
-  totalPrice: statedMoney(totalCost),
+  totalPrice: statedMoney(totalPrice ?? totalCost),
+  totalCost: statedMoney(totalCost ?? totalPrice),
   packageSize: packageSizeRow(packageSize, netWeight, netWeightUnit),
   remaining: remainingRow(
     remaining,

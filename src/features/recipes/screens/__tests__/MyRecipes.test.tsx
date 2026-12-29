@@ -1,18 +1,19 @@
-import {
-  act,
-  fireEvent,
-  screen,
-  userEvent,
-} from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry } from '#/test-utils/builders/pantry';
 import {
   aRecipe,
   noOtherRecipes,
   unreadRecipes,
 } from '#/test-utils/builders/recipe';
-import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
-import type { Seed } from '#/test-utils/builders/seed';
+import {
+  EdgeServer,
+  renderScreenOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
+import { OwnRecipeMatchesDocument } from '#features/recipes/offline/recipeMatches.generated';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
@@ -20,11 +21,14 @@ import { recipeDetailScreens } from '../registration';
 
 const t = translateIn('recipes');
 
-const openMine = (seed: Seed[]) =>
+const openMine = (seed: Seed[], server = new EdgeServer()) =>
   renderScreenOnDevice(
     recipeDetailScreens.MyRecipes,
     { name: 'MyRecipes' },
-    { seed: [anAccount({ id: 'author-1' }), ...seed] },
+    {
+      seed: [anAccount({ id: 'author-1' }), ...seed],
+      link: server.link,
+    },
   );
 
 const goOffline = () =>
@@ -36,11 +40,16 @@ const searchFor = (term: string) =>
     term,
   );
 
-/** Presses the bin of the first recipe listed. */
-const deleteFirst = async () => {
-  const [bin] = screen.getAllByLabelText(t('recipes.deleteRecipeA11y'));
-  if (!bin) throw new Error('no recipe to delete');
-  await userEvent.setup().press(bin);
+/** What pulling a recipe's card offers. */
+const pulled = (name: string) => {
+  const card = screen.getByLabelText(new RegExp(`^${name}`));
+  return {
+    actions: card.props.accessibilityActions.map(
+      (action: { name: string }) => action.name,
+    ),
+    press: (actionName: string) =>
+      fireEvent(card, 'accessibilityAction', { nativeEvent: { actionName } }),
+  };
 };
 
 const BOS_SOUP = aRecipe({
@@ -50,7 +59,12 @@ const BOS_SOUP = aRecipe({
 });
 
 afterEach(() => {
-  useStore.setState({ isOnline: true, apiReachable: null });
+  useStore.setState({
+    isOnline: true,
+    apiReachable: null,
+    selectedHomeId: null,
+    selectedPantryId: null,
+  });
 });
 
 describe('MyRecipes', () => {
@@ -66,7 +80,8 @@ describe('MyRecipes', () => {
     expect(screen.getByText('Salad')).toBeOnTheScreen();
     expect(screen.queryByText('Soup')).toBeNull();
 
-    await deleteFirst();
+    expect(pulled('Pasta').actions).toEqual(['edit', 'delete']);
+    pulled('Pasta').press('delete');
     // Asked first, naming it: nothing goes until the answer.
     const [, asked, buttons] =
       jest.mocked(alertService.alert).mock.lastCall ?? [];
@@ -138,5 +153,77 @@ describe('MyRecipes', () => {
       screen.getByText(t('empty.noResultsFor', { query: 'Banana' })),
     ).toBeOnTheScreen();
     expect(screen.queryByText(t('recipes.myRecipesEmptyTitle'))).toBeNull();
+  });
+
+  it('says on each card what the pantry holds of it, and again once the recipe changed', async () => {
+    const toBuy = (...names: string[]) =>
+      names.map(name => ({ id: `line-${name}`, name, item: null }));
+    let short = toBuy('Milk', 'Yeast');
+    const server = new EdgeServer().answersFrom(
+      OwnRecipeMatchesDocument,
+      () => ({
+        me: {
+          id: 'author-1',
+          recipesConnection: {
+            edges: [
+              {
+                node: {
+                  id: 'r-1',
+                  pantryMatch: {
+                    servingsToCook: 4,
+                    shortIngredients: short,
+                    // Held in an amount nobody can tell, and matched to no food: to buy.
+                    uncertainIngredients: [
+                      {
+                        id: 'line-Honey',
+                        name: 'Honey',
+                        item: { id: 'item-honey', version: 1 },
+                      },
+                      { id: 'line-Skewers', name: 'Skewers', item: null },
+                    ],
+                    expiredIngredients: [],
+                    untrackedBasics: [],
+                    hasDietaryConflict: false,
+                  },
+                },
+              },
+            ],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      }),
+    );
+    const bread = (version: number) =>
+      aRecipe({
+        id: 'r-1',
+        name: 'Bread',
+        version,
+        lines: ['Flour', 'Milk', 'Yeast', 'Honey', 'Skewers'].map(name => ({
+          id: `line-${name}`,
+          name,
+        })),
+      });
+    useStore.setState({ isOnline: true, apiReachable: true });
+    useStore.setState({ selectedHomeId: 'home-1' });
+    openMine(
+      [
+        aHome({ id: 'home-1', pantries: ['pantry-1'] }),
+        aPantry({ id: 'pantry-1', homeId: 'home-1', selected: true }),
+        bread(1),
+      ],
+      server,
+    );
+    const counts = (used: number, count: number, missing: number) =>
+      new RegExp(
+        `^Bread.*${t('recipes.pantryCounts', { used, count, missing })}$`,
+      );
+
+    await server.answered(OwnRecipeMatchesDocument);
+    expect(screen.getByLabelText(counts(2, 5, 3))).toBeOnTheScreen();
+
+    short = toBuy('Milk');
+    await act(async () => seedDevice(bread(2)));
+    await server.answered(OwnRecipeMatchesDocument, 2);
+    expect(screen.getByLabelText(counts(3, 5, 2))).toBeOnTheScreen();
   });
 });

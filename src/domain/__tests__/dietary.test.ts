@@ -8,11 +8,16 @@ import {
   INTOLERANCE_OPTIONS,
   INTOLERANCE_OPTIONS_MAJOR_FIRST,
   canAlert,
+  canScreen,
+  groupHouseholdAlerts,
+  householdAlertSummary,
   householdCheckOf,
   oneDietPerGroup,
   restrictionLabelKey,
   withDietPicked,
+  type HouseholdAlert,
 } from '../dietary';
+import { translateIn } from '#i18n';
 
 describe('INTOLERANCE_OPTIONS_MAJOR_FIRST', () => {
   it('leads with the nine major US allergens, in order', () => {
@@ -92,6 +97,14 @@ describe('canAlert', () => {
     expect(canAlert({ religiousDiet: ReligiousDiet.Halal })).toBe(true);
   });
 
+  it('lets no diet that only a recipe’s tag states alert, though it screens', () => {
+    for (const diet of [Diet.Paleo, Diet.Keto, Diet.LowFodmap]) {
+      expect(canAlert({ diet })).toBe(false);
+      expect(canScreen({ diet })).toBe(true);
+    }
+    expect(canAlert({ diet: Diet.GlutenFree })).toBe(true);
+  });
+
   it('never lets a health goal alert', () => {
     const lowCarb = {
       diet: null,
@@ -125,6 +138,56 @@ describe('restrictionLabelKey', () => {
       'labels.unknown',
     );
     expect(restrictionLabelKey({})).toBe('labels.unknown');
+  });
+});
+
+describe('a household’s alerts on one food', () => {
+  const alert = (
+    memberName: string,
+    what: string,
+    more: Partial<HouseholdAlert> = {},
+  ): HouseholdAlert => ({
+    id: `${memberName}-${what}`,
+    memberName,
+    what,
+    state: 'CONTAINS',
+    severity: 'ALLERGY',
+    isDiet: false,
+    ...more,
+  });
+  const HOUSEHOLD = [
+    alert('Lea', 'Vegan', { severity: 'PREFERENCE', isDiet: true }),
+    alert('Sam', 'Peanut', { severity: 'INTOLERANCE' }),
+    alert('Ana', 'Dairy', { state: 'MAY_CONTAIN' }),
+    alert('Ana', 'Peanut'),
+    alert('Lea', 'Peanut'),
+  ];
+
+  it('are one entry for each reason, the most serious and surest first', () => {
+    expect(
+      groupHouseholdAlerts(HOUSEHOLD).map(({ alerts }) => [
+        alerts[0].what,
+        ...alerts.map(({ memberName }) => memberName),
+      ]),
+    ).toEqual([
+      ['Peanut', 'Ana', 'Lea', 'Sam'],
+      ['Dairy', 'Ana'],
+      ['Vegan', 'Lea'],
+    ]);
+  });
+
+  it('are summed up by the most serious, a diet by what it rules out', () => {
+    const t = translateIn('common');
+    expect(householdAlertSummary(HOUSEHOLD, t)).toBe(
+      t('dietaryAlerts.andMore', {
+        label: t('dietaryProfile.avoidSeverity.allergy'),
+        count: 4,
+      }),
+    );
+    expect(householdAlertSummary(HOUSEHOLD.slice(0, 1), t)).toBe(
+      t('dietaryAlerts.reason.notDiet', { what: 'Vegan' }),
+    );
+    expect(householdAlertSummary([], t)).toBeNull();
   });
 });
 

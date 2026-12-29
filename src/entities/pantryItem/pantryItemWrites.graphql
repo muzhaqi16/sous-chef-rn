@@ -11,6 +11,7 @@ mutation OpenPantryItemBatch($input: OpenPantryItemBatchInput!) {
       pantryItem {
         id
         ...PantryItemReaders
+        ...restatedStack_batches
         ...useOpenPantryItemBatch_pantryItem
       }
       pantry {

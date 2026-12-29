@@ -1,5 +1,4 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { StyleSheet } from 'react-native-unistyles';
@@ -10,8 +9,6 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { Text } from '#components/atoms/Text';
-import { TextLink } from '#components/atoms/TextLink';
-import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { formatRelativeToNow } from '#utils/formatters/date';
 import type { Translate } from '#i18n/types';
 import type {
@@ -23,11 +20,6 @@ import { useToday } from '#hooks/app/useToday';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
-  DEFAULT_WASTE_REASON,
-  WASTE_REASON_OPTIONS,
-} from '#features/pantry/utils/wasteReasons';
-import { CollapsibleChipPicker } from '../components/CollapsibleChipPicker';
-import {
   useStockCheck,
   useStockCheckOf,
   type StockCheckRow,
@@ -35,7 +27,7 @@ import {
 import { useFreezeStack } from '../hooks/useFreezeStack';
 import { usePantryPermissions } from '../hooks/usePantryPermissions';
 import { pantryTestIDs } from '../testIDs';
-import { StockCountFields } from '../components/StockCountFields';
+import { StockCheckItem } from '../components/StockCheckItem';
 import {
   countEvent,
   onlyAsked,
@@ -53,101 +45,6 @@ import { checkFound } from '../domain/stockCheck';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
-
-/** A row whose date has come is vouched for, Still good, rather than only held. */
-const stillOf = (row: StockCheckRow): StockCheckAnswer =>
-  row.stillGood ? 'STILL_GOOD' : 'STILL_HAVE';
-
-/**
- * The row's held answer: as picked once picked, since a Still good's save moves
- * the date on at once and the row then reads as not yet due.
- */
-const heldAnswerOf = (
-  row: StockCheckRow,
-  picked: StockCheckAnswer | null,
-): StockCheckAnswer =>
-  picked === 'STILL_GOOD' || picked === 'STILL_HAVE' ? picked : stillOf(row);
-
-/** The two first answers; Gone is Used up, a correction to zero. */
-const choicesOf = (
-  row: StockCheckRow,
-  picked: StockCheckAnswer | null,
-): { key: StockCheckAnswer; label: TranslationKey<'pantry'> }[] => {
-  const held = heldAnswerOf(row, picked);
-  return [
-    {
-      key: held,
-      label:
-        held === 'STILL_GOOD'
-          ? 'pantryScreen.stockCheckStillGood'
-          : 'pantryScreen.stockCheckStillHave',
-    },
-    { key: 'USED_UP', label: 'pantryScreen.stockCheckGone' },
-  ];
-};
-
-/** The first answer a picked answer shows as chosen. */
-const shownChoice = (
-  row: StockCheckRow,
-  picked: StockCheckAnswer | null,
-): StockCheckAnswer | null => {
-  switch (picked) {
-    case null:
-      return null;
-    case 'USED_UP':
-    case 'THREW_OUT':
-      return 'USED_UP';
-    case 'STILL_HAVE':
-    case 'STILL_GOOD':
-    case 'SOME_LEFT':
-    default:
-      return heldAnswerOf(row, picked);
-  }
-};
-
-/**
- * The detail a first answer opens, one tap further, and the way back: Still
- * have opens another amount, Gone opens Threw out with its reason.
- */
-const refinementOf = (
-  row: StockCheckRow,
-  picked: StockCheckAnswer | null,
-): {
-  to: StockCheckAnswer;
-  label: TranslationKey<'pantry'>;
-  opens: boolean;
-} | null => {
-  switch (picked) {
-    case 'STILL_HAVE':
-    case 'STILL_GOOD':
-      return {
-        to: 'SOME_LEFT',
-        label: 'pantryScreen.stockCheckDifferentAmount',
-        opens: true,
-      };
-    case 'SOME_LEFT':
-      return {
-        to: stillOf(row),
-        label: 'pantryScreen.stockCheckAmountRight',
-        opens: false,
-      };
-    case 'USED_UP':
-      return {
-        to: 'THREW_OUT',
-        label: 'pantryScreen.stockCheckThrewItOut',
-        opens: true,
-      };
-    case 'THREW_OUT':
-      return {
-        to: 'USED_UP',
-        label: 'pantryScreen.stockCheckUsedUp',
-        opens: false,
-      };
-    case null:
-    default:
-      return null;
-  }
-};
 
 /**
  * The server's evidence on a row, in the app's words. The date it was last
@@ -244,6 +141,8 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   const today = useToday();
   const freezeStack = useFreezeStack();
   const { canEditItems } = usePantryPermissions();
+  // One row is answered at a time: opening another folds it.
+  const [openId, setOpenId] = useState<string | null>(null);
 
   // Why an answer was refused is said until the row is answered again.
   const setCount = (id: string, count: StockCountValues | undefined) => {
@@ -261,6 +160,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   };
 
   const choose = (row: StockCheckRow, next: StockCheckAnswer) => {
+    setOpenId(row.id);
     setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
     setValue(`rows.${row.id}.seen`, row.seen);
     setCount(row.id, next === 'SOME_LEFT' ? stockCountDefaults : undefined);
@@ -344,9 +244,14 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
     for (const { pantryItemId, why } of refused) {
       setError(`rows.${pantryItemId}.answer`, { message: why });
     }
+    setOpenId(refused[0]?.pantryItemId ?? null);
   };
 
-  const submit = handleSubmit(onValid, reportValidationErrors);
+  const submit = handleSubmit(onValid, invalid => {
+    const wrong = rows.find(({ id }) => invalid.rows?.[id]);
+    if (wrong) setOpenId(wrong.id);
+    reportValidationErrors(invalid);
+  });
   const save = () => {
     for (const { id, opening } of rows) {
       const count = getValues(`rows.${id}.count`);
@@ -385,98 +290,37 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
         </Text>
       ) : null}
       {checked.map(({ row, evidence }) => {
-        const picked = answers[row.id]?.answer ?? null;
-        const rowError = errors.rows?.[row.id]?.answer?.message;
-        const own = evidence.filter(part => !shared.includes(part));
-        const refinement = refinementOf(row, picked);
-        const count = answers[row.id]?.count;
+        const toFreezer = canEditItems ? row.freeze : null;
         return (
-          <View
+          <StockCheckItem
             key={row.id}
-            style={styles.row}
-            testID={pantryTestIDs.stockCheckRow(row.id)}
-          >
-            <View style={styles.rowHead}>
-              <Text role="bodyStrong" style={styles.name}>
-                {row.name}
-              </Text>
-              <Text role="body" tone="secondary">
-                {row.amount}
-              </Text>
-            </View>
-            {own.length > 0 ? (
-              <Text role="caption" tone="secondary">
-                {own.join(' · ')}
-              </Text>
-            ) : null}
-            <ChipScrollRow
-              options={choicesOf(row, picked).map(({ key, label }) => ({
-                key,
-                label: t(label),
-                testID: pantryTestIDs.stockCheckAnswer(row.id, key),
-              }))}
-              // No answer yet is an empty selection, never a placeholder key.
-              selected={shownChoice(row, picked) ?? []}
-              onSelect={key => choose(row, key)}
-              edgeFadeColor="surface"
-            />
-            {refinement ? (
-              <View style={styles.linkRow}>
-                <TextLink
-                  label={t(refinement.label)}
-                  onPress={() => choose(row, refinement.to)}
-                  // The way back has no ID: its answer's chip carries that one.
-                  testID={
-                    refinement.opens
-                      ? pantryTestIDs.stockCheckAnswer(row.id, refinement.to)
-                      : undefined
+            row={row}
+            evidence={evidence.filter(part => !shared.includes(part))}
+            values={answers[row.id]}
+            isOpen={row.id === openId}
+            onToggle={() =>
+              setOpenId(open => (open === row.id ? null : row.id))
+            }
+            onAnswer={next => choose(row, next)}
+            onCount={changed => changeCount(row.id, changed)}
+            onReason={reason =>
+              setValue(`rows.${row.id}.reason`, reason, { shouldDirty: true })
+            }
+            freeze={
+              toFreezer === null
+                ? null
+                : {
+                    label: t('freeze.suggestion', {
+                      duration: frozenDuration(toFreezer, today, t),
+                    }),
+                    onPress: () => {
+                      void freezeStack(row.id);
+                    },
                   }
-                />
-              </View>
-            ) : null}
-            {/* Where the food goes, not how much is left: saved at once, no answer. */}
-            {row.freeze && canEditItems && picked === null ? (
-              <View style={styles.linkRow}>
-                <TextLink
-                  label={t('freeze.suggestion', {
-                    duration: frozenDuration(row.freeze, today, t),
-                  })}
-                  onPress={() => {
-                    void freezeStack(row.id);
-                  }}
-                  testID={pantryTestIDs.stockCheckFreeze(row.id)}
-                />
-              </View>
-            ) : null}
-            {picked === 'SOME_LEFT' && count ? (
-              <StockCountFields
-                opening={row.opening}
-                values={count}
-                onChange={changed => changeCount(row.id, changed)}
-                errors={errors.rows?.[row.id]?.count}
-              />
-            ) : null}
-            {picked === 'THREW_OUT' ? (
-              <CollapsibleChipPicker
-                label={t('recordWaste.wasteReason')}
-                options={WASTE_REASON_OPTIONS.map(({ labelKey, value }) => ({
-                  label: t(labelKey),
-                  value,
-                }))}
-                selectedValue={answers[row.id]?.reason ?? DEFAULT_WASTE_REASON}
-                onSelect={reason =>
-                  setValue(`rows.${row.id}.reason`, reason, {
-                    shouldDirty: true,
-                  })
-                }
-              />
-            ) : null}
-            {rowError ? (
-              <Text role="error" tone="error">
-                {rowError}
-              </Text>
-            ) : null}
-          </View>
+            }
+            error={errors.rows?.[row.id]?.answer?.message}
+            countErrors={errors.rows?.[row.id]?.count}
+          />
         );
       })}
       {errors.root?.noneAnswered ? (
@@ -489,18 +333,29 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
 };
 
 /**
- * A refused row's answer, asked again over the stack as it is now: the open
- * one goes back to where that stands, so saving it unmoved undoes no one's use.
+ * A refused row's answer, asked again over the stack as it is now: a level goes
+ * back to where that stands, so saving it unmoved undoes no one's use.
  */
 const refusedValues = (
   values: StockCheckRowValues | undefined,
-): StockCheckRowValues => ({
-  ...values,
-  seen: undefined,
-  ...(values?.count && {
-    count: { ...values.count, level: null, left: null },
-  }),
-});
+): StockCheckRowValues => {
+  const count = values?.count;
+  const asRecorded: Pick<StockCountValues, 'amount' | 'by'> = {
+    amount: null,
+    by: 'preset',
+  };
+  return {
+    ...values,
+    seen: undefined,
+    ...(count && {
+      count: {
+        ...count,
+        ...(count.by === 'level' && asRecorded),
+        left: null,
+      },
+    }),
+  };
+};
 
 /**
  * Up to five doubtful stacks, each answered Still have or Gone, with another
@@ -556,21 +411,6 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   content: {
-    gap: theme.spacing.lg,
-  },
-  row: {
-    gap: theme.spacing.sm,
-  },
-  rowHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: theme.spacing.sm,
-  },
-  name: {
-    flex: 1,
-  },
-  // A row, so the link keeps its own width rather than the column's.
-  linkRow: {
-    flexDirection: 'row',
+    gap: theme.spacing.md,
   },
 }));

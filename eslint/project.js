@@ -102,12 +102,11 @@ const GUTTER_AUTHORS = [
   // The scroll container that IS the page: it gutters everything it renders,
   // its own header blocks and its rows alike (StoreList its fixed header too).
   'src/components/organisms/ItemList.tsx',
+  'src/components/organisms/SwipeRowList.tsx',
   'src/components/templates/PaginatedHistoryScreen.tsx',
   'src/features/pantry/components/PantryContent.tsx',
   'src/features/pantry/screens/FilteredPantryItems.tsx',
   'src/features/mealPlan/components/DayMealList.tsx',
-  'src/features/recipes/screens/MyRecipes.tsx',
-  'src/features/recipes/screens/SavedRecipes.tsx',
   'src/features/shoppingList/components/SortableShoppingList/SortableList.tsx',
   'src/features/catalog/ui/StoreList.tsx',
   'src/features/notifications/screens/NotificationListScreen.tsx',
@@ -176,6 +175,7 @@ const HOSTS_INHERITING_A_GUTTER = [
   // A ListWithControls, which insets its controls.
   'src/features/notifications/components/NotificationFilters.tsx',
   'src/features/pantry/components/analytics/DateRangeFilter.tsx',
+  'src/features/recipes/screens/SavedRecipes.tsx',
   'src/features/shoppingList/components/storeMode/StoreModeHeader.tsx',
 ];
 

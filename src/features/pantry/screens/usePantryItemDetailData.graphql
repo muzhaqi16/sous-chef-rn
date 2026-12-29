@@ -23,9 +23,6 @@ query GetPantryItem($id: ID!) {
           quantityUsed {
             value
             unitId
-            unit {
-              id
-            }
           }
           usedAt
           purpose

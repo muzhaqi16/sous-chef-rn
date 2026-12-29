@@ -241,6 +241,16 @@ describe('what is sent', () => {
       },
     ],
     [
+      'a level typed in packs as the pieces they hold',
+      { unit: '', unitId: null, ...FOUR_PIECES, minQuantity: '1' },
+      {
+        thresholds: {
+          minQuantity: { value: 4, unit: { id: 'unit-pc' } },
+          restockQuantity: undefined,
+        },
+      },
+    ],
+    [
       'nothing inside an amount in a measure',
       {
         unitType: 'WEIGHT',

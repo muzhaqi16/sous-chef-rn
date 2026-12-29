@@ -17,8 +17,6 @@ type QuantityTextInputProps = Omit<
 > & {
   /** Off for a field whose parser rejects `/`: no slash key is drawn. */
   takesFractions?: boolean;
-  /** `above` the row, at its end, where the row has no room for the slash key. */
-  slashKey?: 'beside' | 'above';
 };
 
 /**
@@ -27,11 +25,10 @@ type QuantityTextInputProps = Omit<
  * dropped: TextInput puts its `value` back.
  *
  * Android has no number pad with `/`, so while focused the field draws that key
- * beside itself: the host lays it out in a row.
+ * over the end of its host's row: inside it there is no room beside "1 1/4".
  */
 export const QuantityTextInput = ({
   takesFractions = true,
-  slashKey = 'beside',
   value = '',
   onChangeText,
   onFocus,
@@ -52,8 +49,6 @@ export const QuantityTextInput = ({
     onChangeText?.(withSlash);
     setCaret(withSlash.length);
   };
-
-  const variantStyles = styles.useVariants({ slashKey });
 
   return (
     <>
@@ -80,13 +75,13 @@ export const QuantityTextInput = ({
       />
       {isAndroid && takesFractions && isFocused ? (
         <AppPressable
-          style={variantStyles.slashTarget}
+          style={styles.slashTarget}
           onPress={addSlash}
           disabled={!slashFits}
           accessibilityState={{ disabled: !slashFits }}
           accessibilityLabel={t('a11y.fractionSlash')}
         >
-          <View style={variantStyles.slashKey}>
+          <View style={styles.slashKey}>
             <Text role="bodyStrong" tone={slashFits ? 'primary' : 'secondary'}>
               /
             </Text>
@@ -99,17 +94,15 @@ export const QuantityTextInput = ({
 
 const styles = StyleSheet.create(theme => ({
   slashTarget: {
+    position: 'absolute',
+    bottom: '100%',
+    right: 0,
     width: theme.sizes.touchTarget.min,
     height: theme.sizes.touchTarget.min,
     justifyContent: 'center',
-    variants: {
-      slashKey: {
-        beside: {},
-        above: { position: 'absolute', bottom: '100%', right: 0 },
-      },
-    },
   },
   slashKey: {
+    height: theme.sizes.iconFill.sm,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: theme.radii.md,
@@ -117,11 +110,5 @@ const styles = StyleSheet.create(theme => ({
     borderWidth: theme.borderWidth.hairline,
     borderColor: theme.colors.controlBorder,
     backgroundColor: theme.colors.surface,
-    variants: {
-      slashKey: {
-        beside: { height: '100%' },
-        above: { height: theme.sizes.iconFill.sm },
-      },
-    },
   },
 }));

@@ -102,7 +102,7 @@ function editableOf(
     lines: (proposed ? proposed.ingredients : lines).map(line =>
       lineOf(line, units),
     ),
-    steps: content.instructions.map(step => step.text),
+    steps: content.instructions.map(({ text, section }) => ({ text, section })),
     notes: content.notes,
     tips: content.tips,
     tags: content.tags,
@@ -182,7 +182,7 @@ function createInputOf(recipe: NewRecipe): Omit<CreateRecipeInput, 'id'> {
           }
         : undefined,
     ingredients: recipe.lines.map(lineInputOf),
-    instructions: recipe.steps.map(text => ({ text })),
+    instructions: [...recipe.steps],
     media: {
       videoUrl: recipe.videoUrl ?? undefined,
       imageUploadKey: recipe.photo?.uploadKey ?? undefined,
@@ -214,13 +214,22 @@ const imageEditOf = (photo: RecipePhoto | null) =>
 const pickedUriOf = (photo: RecipePhoto | null) =>
   photo?.uploadKey ? photo.uri ?? undefined : undefined;
 
+type Times = Pick<RecipeContent, 'prepTimeMinutes' | 'cookTimeMinutes'>;
+
+/** Blank and 0 are one time: the form shows a 0 blank. */
+const sameTimes = (a: Times, b: Times): boolean =>
+  (a.prepTimeMinutes ?? 0) === (b.prepTimeMinutes ?? 0) &&
+  (a.cookTimeMinutes ?? 0) === (b.cookTimeMinutes ?? 0);
+
 /**
  * An omitted field is left unchanged, so a blank one is sent as null or [] to
  * clear it; the API refuses null for `name` and `servings` (NOT NULL), so
- * those stay omitted when blank.
+ * those stay omitted when blank. Times `current` already has are omitted too:
+ * the API works the total out again from any it is sent, dropping resting time.
  */
 function updateInputOf(
   content: RecipeContent,
+  current: Times | null,
 ): Omit<UpdateRecipeInput, 'id' | 'version'> {
   return {
     ingredients: content.lines.map(lineInputOf),
@@ -231,7 +240,7 @@ function updateInputOf(
     tips: content.tips,
     tags: [...content.tags],
     attribution: { originalAuthor: content.originalAuthor },
-    instructions: content.steps.map(text => ({ text })),
+    instructions: [...content.steps],
     media: {
       videoUrl: content.videoUrl,
       imageUploadKey: imageEditOf(content.photo),
@@ -242,10 +251,13 @@ function updateInputOf(
       recipeCategory: content.recipeCategory ?? undefined,
       cuisines: [...content.cuisines],
     },
-    timing: {
-      prepTimeMinutes: content.prepTimeMinutes,
-      cookTimeMinutes: content.cookTimeMinutes,
-    },
+    timing:
+      current && sameTimes(content, current)
+        ? undefined
+        : {
+            prepTimeMinutes: content.prepTimeMinutes,
+            cookTimeMinutes: content.cookTimeMinutes,
+          },
     nutrition: { caloriesPerServing: content.caloriesPerServing },
     dietary: {
       diets: [...content.diets],
@@ -292,12 +304,14 @@ export function useRecipeContentWrites() {
   /**
    * The fields and the ingredient list in one write, at the version the edit
    * opened on: both land or neither does. One that never read the recipe is
-   * not sent, as the API refuses an edit that states no version.
+   * not sent, as the API refuses an edit that states no version. `current` is
+   * the recipe as the device has it now.
    */
   const updateRecipe = async (
     id: string,
     content: RecipeContent,
     seen: Seen | null,
+    current: EditableRecipe | null,
   ): Promise<SettledFailure | undefined> => {
     const lock = seen && openSeen(seen, id);
     if (!lock) {
@@ -307,7 +321,11 @@ export function useRecipeContentWrites() {
       );
       return unread.failure;
     }
-    const input = { ...updateInputOf(content), id, version: lock.version };
+    const input = {
+      ...updateInputOf(content, current),
+      id,
+      version: lock.version,
+    };
     const photoUri = pickedUriOf(content.photo);
     const settled = await update.send(
       { input, ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },

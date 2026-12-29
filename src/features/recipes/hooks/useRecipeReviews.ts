@@ -56,7 +56,7 @@ export function useRecipeReviews({
     ? reviews.find(review => review.author?.id === userId) ?? null
     : null;
 
-  const createReview = async (rating: number, comment?: string) => {
+  const createReview = async (rating: number, comment: string | null) => {
     if (await data.writeReview(rating, comment)) {
       toastService.success(t('recipes.reviewSubmitted'));
     }

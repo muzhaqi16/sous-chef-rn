@@ -1,21 +1,21 @@
 import React from 'react';
 import type { KeyboardTypeOptions } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
-import { FractionInput } from '#components/molecules/FractionInput';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { requirePlatform } from '#platform/install';
 import { formatQuantityForInput } from '#utils/formatQuantity';
 
 /**
- * A quantity field is seeded with text, and its quick-select chips write more.
- * Whatever the seed holds, the keypad the field opens must type it back after
- * one edit: a seed of "1 1/2" on a keypad with no "/" is a value the person
- * cannot restore. The field takes no keypad from its caller.
+ * A quantity field is seeded with text, and its slider writes more. Whatever
+ * the seed holds, the keypad the field opens must type it back after one edit:
+ * a seed of "1 1/2" on a keypad with no "/" is a value the person cannot
+ * restore. The field takes no keypad from its caller.
  */
 
-type FractionInputProps = React.ComponentProps<typeof FractionInput>;
+type AmountInputProps = React.ComponentProps<typeof AmountInput>;
 
 // Fails typecheck if a `keyboardType` prop is ever added back.
-const takesNoKeypad: 'keyboardType' extends keyof FractionInputProps
+const takesNoKeypad: 'keyboardType' extends keyof AmountInputProps
   ? false
   : true = true;
 
@@ -28,13 +28,13 @@ const KEYPAD_TYPES: Partial<Record<KeyboardTypeOptions, RegExp>> = {
 
 const seededKeypad = () => {
   render(
-    React.createElement(FractionInput, {
+    React.createElement(AmountInput, {
       value: formatQuantityForInput(1.5),
       onChangeText: jest.fn(),
-      testID: 'fraction',
+      testID: 'amount',
     }),
   );
-  const { props } = screen.getByTestId('fraction');
+  const { props } = screen.getByTestId('amount');
   const keypad: KeyboardTypeOptions = props.keyboardType;
   const seed: string = props.value;
   return { keypad, seed };

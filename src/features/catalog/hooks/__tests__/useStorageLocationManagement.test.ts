@@ -128,14 +128,14 @@ describe('useStorageLocationManagement', () => {
     jest.clearAllMocks();
   });
 
-  it("lists the home's locations in their order, each a root of the tree", () => {
+  it("lists the home's locations in their order, none inside another", () => {
     const { result } = renderManagement(new EdgeServer());
 
     expect(result.current.locations.map(({ name }) => name)).toEqual([
       'Fridge',
       'Pantry',
     ]);
-    expect(result.current.tree.map(({ id }) => id)).toEqual(['loc-1', 'loc-2']);
+    expect(result.current.nested.map(({ depth }) => depth)).toEqual([0, 0]);
     expect(result.current.state).toBe('ready');
   });
 
@@ -433,7 +433,7 @@ describe('useStorageLocationManagement', () => {
     const moving = () =>
       keepsEdit(new EdgeServer(), { ...PANTRY, parentId: 'loc-1' });
 
-    it('moves it under its new parent in the tree', async () => {
+    it('lists it under its new parent', async () => {
       const server = moving();
       const { result, change, location } = renderManagement(server);
 
@@ -442,9 +442,12 @@ describe('useStorageLocationManagement', () => {
       );
 
       expect(location('loc-2')?.parentLocation?.id).toBe('loc-1');
-      const [root, ...others] = result.current.tree;
-      expect(others).toEqual([]);
-      expect(root?.childLocations.map(({ id }) => id)).toEqual(['loc-2']);
+      expect(
+        result.current.nested.map(({ location: { id }, depth }) => [id, depth]),
+      ).toEqual([
+        ['loc-1', 0],
+        ['loc-2', 1],
+      ]);
     });
 
     it("names its parent by the parent's own name, renamed later too", async () => {

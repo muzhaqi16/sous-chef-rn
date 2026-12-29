@@ -3,7 +3,10 @@ import { useHeldMealPlans } from '#entities/mealPlan/mealPlanData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useToday } from '#hooks/app/useToday';
 import { useHasViewer } from '#hooks/auth/useHasViewer';
-import { resolveCurrentMealPlan } from '#features/mealPlan/utils/mealPlanFilters';
+import {
+  planToOpen,
+  resolveCurrentMealPlan,
+} from '#features/mealPlan/utils/mealPlanFilters';
 
 const NO_PLANS: readonly MealPlan[] = [];
 
@@ -21,12 +24,11 @@ export function useMealPlans() {
     offline,
   });
   const mealPlans = plans ?? NO_PLANS;
-  const todaysPlan = resolveCurrentMealPlan(mealPlans, today);
   return {
     mealPlans,
     /** The plan covering today, else the nearest upcoming; none past that. */
-    todaysPlan,
-    currentPlan: todaysPlan ?? mealPlans[0] ?? null,
+    todaysPlan: resolveCurrentMealPlan(mealPlans, today),
+    currentPlan: planToOpen(mealPlans, today),
     /** Not every plan the person reaches is held yet, and the server can be asked. */
     loading,
     /** Every plan the person reaches is held: none is an answer. */

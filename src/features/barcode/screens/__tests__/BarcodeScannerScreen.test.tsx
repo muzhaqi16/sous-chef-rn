@@ -1,12 +1,40 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { act, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import { aPantry } from '#/test-utils/builders/pantry';
 import {
   renderScreenOnDevice,
+  type EdgeServer,
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { counted } from '#/test-utils/countedEvents';
+import { kitTestIDs } from '#components/testIDs';
+import { PACKAGE_GONE_MS } from '#features/barcode/domain/scannedBarcode';
+import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.generated';
+import { barcodeTestIDs } from '#features/barcode/testIDs';
+import { useScanListStore } from '#features/pantry/store/scanListStore';
 import { translateIn } from '#i18n';
+import { toastService } from '#services/toastService';
+import { useStore } from '#store';
+import { motion } from '#theme/motion';
+import {
+  aKitchen,
+  anApiKnowing,
+  codesLookedUp,
+  JAM_CODE,
+  PANTRY_ID,
+  SIX_PACK,
+  TOMATO_CODE,
+  TOMATOES,
+} from '../../__tests__/helpers/scannedShelf';
 import { navigationRef } from '#services/NavigationService';
 import { PermissionService } from '#services/permissions/PermissionService';
 import { HapticService } from '#services/haptic/HapticService';
@@ -47,24 +75,39 @@ jest.mock('react-native-vision-camera', () => ({
 
 type PermissionStatus = Awaited<ReturnType<typeof PermissionService.check>>;
 
-const SOURCE: BarcodeSource = 'pantry';
+interface Opened {
+  source: BarcodeSource;
+  pantryId?: string;
+  shoppingListId?: string;
+}
+
+/** Opened from a shopping list, where the first barcode read opens its card. */
+const FROM_LIST: Opened = { source: 'shoppingList', shoppingListId: 'list-1' };
 
 /**
- * The scanner, opened over the tabs from the pantry: its registration loads
- * it lazily, which Jest can't. What it reads opens in the barcode flow.
+ * The scanner, opened over the tabs: its registration loads it lazily, which
+ * Jest can't. What it reads opens in the barcode flow.
  */
-const showScanner = (params: { source: BarcodeSource; pantryId?: string }) =>
+const showScanner = (
+  params: Opened,
+  { server, seed }: { server?: EdgeServer; seed?: readonly Seed[] } = {},
+) =>
   renderScreenOnDevice(
     BarcodeScannerScreen,
     { name: 'BarcodeScanner', params },
-    { from: { name: 'Home' }, screens: { Barcode: standIn } },
+    {
+      from: { name: 'Home' },
+      screens: { Barcode: standIn },
+      seed,
+      link: server?.link,
+    },
   );
 
 /** What the barcode flow opens for a read of `barcode`. */
 const resultFor = (barcode: string) =>
   standInText('Barcode', {
     screen: 'SearchResults',
-    params: { barcode, format: 'ean-13', source: SOURCE, pantryId: 'p-1' },
+    params: { barcode, format: 'ean-13', ...FROM_LIST },
   });
 
 /**
@@ -82,7 +125,7 @@ async function openScanner({
       return askAnswers;
     });
   });
-  showScanner({ source: SOURCE, pantryId: 'p-1' });
+  showScanner(FROM_LIST);
   await act(async () => undefined);
   if (held !== 'granted' && held !== 'blocked') {
     // Outside `act`: the settle timer's render, which sends the ask, would wait
@@ -92,10 +135,12 @@ async function openScanner({
   }
 }
 
-/** The camera reads an EAN-13 code. */
-const scan = (value: string) => {
+/** One picture the camera takes, with these EAN-13 codes in it. */
+const scan = (...values: string[]) => {
   act(() => {
-    mockScanner.onObjectsScanned?.([{ type: 'ean-13', value }]);
+    mockScanner.onObjectsScanned?.(
+      values.map(value => ({ type: 'ean-13', value })),
+    );
   });
 };
 
@@ -112,7 +157,7 @@ describe('the camera permission', () => {
     jest
       .spyOn(PermissionService, 'request')
       .mockImplementation(() => new Promise(() => undefined));
-    showScanner({ source: SOURCE });
+    showScanner(FROM_LIST);
     await act(async () => undefined);
 
     expect(
@@ -199,7 +244,9 @@ describe('the scanner', () => {
     scan('000000000017');
 
     expect(screen.getByText(resultFor('000000000017'))).toBeVisible();
-    expect(counted('barcode_scan_opened')).toEqual([{ source: SOURCE }]);
+    expect(counted('barcode_scan_opened')).toEqual([
+      { source: FROM_LIST.source },
+    ]);
   });
 
   it('closes its whole flow, back to the screen it was opened over', async () => {
@@ -211,7 +258,7 @@ describe('the scanner', () => {
       }),
       {
         name: 'Barcode',
-        params: { screen: 'BarcodeScanner', params: { source: SOURCE } },
+        params: { screen: 'BarcodeScanner', params: FROM_LIST },
       },
       { from: { name: 'Home' } },
     );
@@ -269,5 +316,343 @@ describe('the torch', () => {
     });
 
     expect(mockCamera.props.torchMode).toBeUndefined();
+  });
+});
+
+describe('packages scanned for a pantry', () => {
+  /** Opens the camera for a pantry over `server`, its permission granted. */
+  const scanForPantry = async ({
+    server = anApiKnowing({ [TOMATO_CODE]: TOMATOES }),
+    pantryId = PANTRY_ID,
+    seed = aKitchen(),
+  }: {
+    server?: EdgeServer;
+    pantryId?: string | null;
+    seed?: readonly Seed[];
+  } = {}) => {
+    jest.spyOn(PermissionService, 'check').mockResolvedValue('granted');
+    const view = showScanner(
+      { source: 'pantry', ...(pantryId && { pantryId }) },
+      { server, seed },
+    );
+    await act(async () => undefined);
+    return { ...view, server };
+  };
+
+  /**
+   * The camera takes these pictures in turn, each with the codes in it, then
+   * reads nothing for long enough that what it saw has gone.
+   */
+  const passes = async (...pictures: string[][]) => {
+    jest.useFakeTimers();
+    pictures.forEach(codes => scan(...codes));
+    act(() => jest.advanceTimersByTime(PACKAGE_GONE_MS));
+    jest.useRealTimers();
+    await act(async () => undefined);
+  };
+  /** A package held in front of the camera. */
+  const held = (code: string) => passes([code], [code], [code]);
+
+  const totals = (products: number, packages: number) =>
+    t('scanList.totals', {
+      products: t('scanList.products', { count: products }),
+      packages: t('scanList.packages', { count: packages }),
+    });
+  const countOf = (name: string): unknown =>
+    screen.getByLabelText(
+      translateIn('common')('a11y.valueSuffix', {
+        label: t('scanList.packagesOf', { name }),
+      }),
+    ).props.value;
+
+  beforeEach(() => {
+    useStore.setState({ isOnline: true, apiReachable: true });
+  });
+
+  it.each<[string, string[][], [number, number]]>([
+    ['one held still, once', [['1'], ['1'], ['1'], ['1']], [1, 1]],
+    ['none for a code only one picture shows', [['9'], ['1'], ['1']], [1, 1]],
+    [
+      'two side by side once each, as the reading jumps between them',
+      [['1'], ['1'], ['2'], ['2'], ['1'], ['1', '2'], ['2']],
+      [2, 2],
+    ],
+  ])('counts %s', async (_what, pictures, [products, packages]) => {
+    await scanForPantry({
+      server: anApiKnowing({}).holds(ItemByLookupDocument),
+    });
+
+    await passes(...pictures);
+
+    expect(screen.getByText(totals(products, packages))).toBeVisible();
+  });
+
+  it('counts the same one again after a moment with nothing, looking it up once', async () => {
+    const { server } = await scanForPantry();
+
+    await held(TOMATO_CODE);
+    await held(TOMATO_CODE);
+    await held(TOMATO_CODE);
+    await server.answered(ItemByLookupDocument);
+
+    expect(screen.getByText('Tomatoes')).toBeVisible();
+    expect(countOf('Tomatoes')).toBe('3');
+    expect(screen.getByText(totals(1, 3))).toBeVisible();
+    expect(codesLookedUp(server)).toEqual([TOMATO_CODE]);
+    expect(counted('barcode_scanned')).toEqual([
+      { source: 'pantry', result: 'matched' },
+    ]);
+  });
+
+  it('counts two barcodes of one product as one product', async () => {
+    const { server } = await scanForPantry({
+      server: anApiKnowing({ [TOMATO_CODE]: TOMATOES, '2': TOMATOES }),
+    });
+
+    await held(TOMATO_CODE);
+    await held('2');
+    await server.answered(ItemByLookupDocument, 2);
+
+    expect(countOf('Tomatoes')).toBe('2');
+    expect(screen.getByText(totals(1, 2))).toBeVisible();
+  });
+
+  it('keeps two sizes of one product apart', async () => {
+    const { server } = await scanForPantry({
+      server: anApiKnowing({
+        [TOMATO_CODE]: TOMATOES,
+        '2': {
+          ...TOMATOES,
+          record: { id: 'record-tomatoes-800' },
+          packageSize: { value: 800, unit: 'g' },
+        },
+      }),
+    });
+
+    await held(TOMATO_CODE);
+    await held('2');
+    await server.answered(ItemByLookupDocument, 2);
+
+    expect(screen.getByText('800 g')).toBeVisible();
+    expect(screen.getByText(totals(2, 2))).toBeVisible();
+  });
+
+  it('says what packs of several hold', async () => {
+    const { server } = await scanForPantry({
+      server: anApiKnowing({ [TOMATO_CODE]: SIX_PACK }),
+    });
+
+    await held(TOMATO_CODE);
+    await held(TOMATO_CODE);
+    await server.answered(ItemByLookupDocument);
+
+    expect(
+      screen.getByText(
+        t('barcode.amount.ofSize', { amount: '12 cans', size: '250 ml' }),
+      ),
+    ).toBeVisible();
+    expect(countOf('Sparkling water')).toBe('2');
+  });
+
+  it('takes a mistake out at the camera, and puts it back', async () => {
+    const { server } = await scanForPantry();
+    await held(TOMATO_CODE);
+    await server.answered(ItemByLookupDocument);
+
+    await userEvent
+      .setup()
+      .press(
+        screen.getByLabelText(t('scanList.takeOut', { name: 'Tomatoes' })),
+      );
+    expect(screen.queryByText('Tomatoes')).toBeNull();
+    expect(screen.getByText(t('status.scanning'))).toBeVisible();
+
+    const [message, options] =
+      jest.mocked(toastService.success).mock.lastCall ?? [];
+    expect(message).toBe(t('scanList.takenOut', { name: 'Tomatoes' }));
+    act(() => options?.action?.onPress());
+    expect(screen.getByText('Tomatoes')).toBeVisible();
+  });
+
+  it('says a barcode nobody knows needs a name, and is felt as different', async () => {
+    const known = jest.spyOn(HapticService, 'success');
+    const warned = jest.spyOn(HapticService, 'warning');
+    const { server } = await scanForPantry({ server: anApiKnowing({}) });
+
+    await held(JAM_CODE);
+    await server.answered(ItemByLookupDocument, 2);
+
+    expect(screen.getByText(JAM_CODE)).toBeVisible();
+    expect(screen.getByText(t('scanList.needsName'))).toBeVisible();
+    expect(warned).toHaveBeenCalledTimes(1);
+
+    await held(JAM_CODE);
+    expect(countOf(JAM_CODE)).toBe('2');
+    expect(known).toHaveBeenCalledTimes(1);
+    expect(warned).toHaveBeenCalledTimes(2);
+  });
+
+  // Vibration may be off: the row says it too.
+  it('lights the row at each package, and lets it go dark', async () => {
+    const { server } = await scanForPantry();
+    const tint = () => screen.getByTestId(kitTestIDs.rowCardTint);
+
+    jest.useFakeTimers();
+    scan(TOMATO_CODE);
+    scan(TOMATO_CODE);
+    expect(tint()).toHaveStyle({ opacity: 1 });
+    act(() => jest.advanceTimersByTime(motion.timing.SLOW));
+    expect(tint()).toHaveStyle({ opacity: 0 });
+    jest.useRealTimers();
+    await server.answered(ItemByLookupDocument);
+  });
+
+  it('tells a screen reader the product and its count, never a bare code', async () => {
+    const told = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockReturnValue(undefined);
+    const { server } = await scanForPantry();
+
+    await held(TOMATO_CODE);
+    await server.answered(ItemByLookupDocument);
+    await held(TOMATO_CODE);
+
+    expect(told.mock.calls).toEqual([
+      [t('scanList.nameAndCount', { name: 'Tomatoes', number: 1 })],
+      [t('scanList.nameAndCount', { name: 'Tomatoes', number: 2 })],
+    ]);
+  });
+
+  it('reopens on the list with its changed count, each pantry on its own', async () => {
+    const { server, unmount } = await scanForPantry();
+    await held(TOMATO_CODE);
+    await server.answered(ItemByLookupDocument);
+    fireEvent.changeText(screen.getByDisplayValue('1'), '5');
+    unmount();
+    await useScanListStore.persist.rehydrate();
+
+    // With no pantry named, the one selected.
+    const again = await scanForPantry({ pantryId: null });
+    await again.server.answered(ItemByLookupDocument);
+    expect(countOf('Tomatoes')).toBe('5');
+    expect(screen.getByText(totals(1, 5))).toBeVisible();
+    again.unmount();
+
+    await scanForPantry({
+      pantryId: 'p-2',
+      seed: [...aKitchen(), aPantry({ id: 'p-2', homeId: 'home-1' })],
+    });
+    expect(screen.queryByTestId(barcodeTestIDs.scanTray)).toBeNull();
+    expect(screen.getByText(t('status.scanning'))).toBeVisible();
+  });
+
+  it('opens the confirmation once done', async () => {
+    const { server } = await scanForPantry();
+    await held(TOMATO_CODE);
+    await server.answered(ItemByLookupDocument);
+
+    await userEvent.setup().press(screen.getByTestId(barcodeTestIDs.scanDone));
+
+    expect(
+      screen.getByText(
+        standInText('Barcode', {
+          screen: 'ScanReview',
+          params: { pantryId: PANTRY_ID },
+          pop: true,
+        }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('marks an allergy at the camera, and counts nothing behind the pop-up that names it', async () => {
+    const { server } = await scanForPantry({
+      server: anApiKnowing({
+        [TOMATO_CODE]: {
+          ...TOMATOES,
+          allergyOf: [
+            { memberId: 'member-home-1-u-sam', intolerance: 'PEANUT' },
+          ],
+        },
+      }),
+      seed: aKitchen({
+        members: [
+          {
+            userId: 'u-sam',
+            name: 'Sam',
+            restrictions: [
+              { id: 'r-peanut', intolerance: 'PEANUT', severity: 'ALLERGY' },
+            ],
+          },
+        ],
+      }),
+    });
+
+    await held(TOMATO_CODE);
+    await server.answered(ItemByLookupDocument);
+
+    const tray = within(screen.getByTestId(barcodeTestIDs.scanTray));
+    await userEvent.setup().press(
+      tray.getByRole('button', {
+        name: new RegExp(t('dietaryProfile.avoidSeverity.allergy')),
+      }),
+    );
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(barcodeTestIDs.householdAlerts));
+    expect(screen.getByText('Sam')).toBeVisible();
+    expect(screen.getByText(t('dietaryAlerts.checkLabel'))).toBeVisible();
+
+    await held(TOMATO_CODE);
+    expect(tray.getByDisplayValue('1')).toBeVisible();
+  });
+
+  it('counts on without a connection, and names what it counted once there is one', async () => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+    const { server } = await scanForPantry();
+
+    await held(TOMATO_CODE);
+    await held(TOMATO_CODE);
+
+    expect(screen.getByText(t('scanList.waiting'))).toBeVisible();
+    expect(countOf(TOMATO_CODE)).toBe('2');
+    expect(codesLookedUp(server)).toEqual([]);
+
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+    });
+    await server.answered(ItemByLookupDocument);
+    expect(countOf('Tomatoes')).toBe('2');
+  });
+
+  it('says what it keeps as the camera closes, with a way to it', async () => {
+    const { server } = await scanForPantry();
+    await held(TOMATO_CODE);
+    await held(TOMATO_CODE);
+    await server.answered(ItemByLookupDocument);
+
+    act(() => navigationRef.goBack());
+
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
+    const [message, options] =
+      jest.mocked(toastService.info).mock.lastCall ?? [];
+    expect(message).toBe(t('scanList.kept', { count: 2 }));
+    act(() => options?.action?.onPress());
+    expect(
+      screen.getByText(
+        standInText('Barcode', {
+          screen: 'ScanReview',
+          params: { pantryId: PANTRY_ID },
+          pop: true,
+        }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('says nothing as it closes with nothing scanned', async () => {
+    await scanForPantry();
+
+    act(() => navigationRef.goBack());
+
+    expect(toastService.info).not.toHaveBeenCalled();
   });
 });

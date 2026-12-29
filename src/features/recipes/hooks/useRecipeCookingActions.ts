@@ -19,7 +19,6 @@ import { awaitsServer } from '#apollo/utils/settleMutation';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
 import { usesWithoutAccount } from '#store/accessors';
-import { useSelectedPantryId } from '#store/useAppStore';
 import {
   skippedCopy,
   type SkippedDeductions,
@@ -53,6 +52,7 @@ export function useRecipeCookingActions({
   recipeId,
   servings,
   startedFrom,
+  pantry,
   plannedMeal,
   onMealChanged,
 }: UseRecipeCookingActionsOptions) {
@@ -60,10 +60,11 @@ export function useRecipeCookingActions({
   const { cookLines, reportsLines, holdLines, releaseLines, ...matching } =
     useRecipeIngredientMatching(recipeId, servings, {
       startedFrom,
+      pantry,
       plannedMeal,
       onMealChanged,
     });
-  const pantryId = useSelectedPantryId();
+  const { pantryId } = pantry;
 
   const markCooked = useLocalWrite(markRecipeAsCookedWrite, {
     fallback: t('recipes.markCookedFailed'),

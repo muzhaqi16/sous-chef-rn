@@ -109,6 +109,9 @@ const ref =
 // search waits for the typing to pause rather than following every keystroke.
 const SEMANTIC_QUIET_MS = 600;
 
+/** The longest text the API looks a food up by; longer text is cut to it. */
+const MAX_LOOKUP_LENGTH = 100;
+
 /**
  * Finds by any name held of a food, and offers each once, as its first row has
  * it: a food typed two ways is found by either.
@@ -142,7 +145,8 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   const units = useUnitIndex();
   const categories = useCategoryIndex();
 
-  const search = (term: string) => {
+  const search = (text: string) => {
+    const term = text.slice(0, MAX_LOOKUP_LENGTH);
     setActiveTerm(term);
     onFailedRead(
       fetchItems({ variables: { input: { query: term, first: 10 } } }),

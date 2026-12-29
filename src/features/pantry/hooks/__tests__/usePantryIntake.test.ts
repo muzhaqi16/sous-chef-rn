@@ -11,7 +11,10 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { holds, saidRecorded } from '#/test-utils/stockMessages';
-import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import {
+  usePantryItemBatches,
+  usePantryItemsIn,
+} from '#entities/pantryItem/pantryItemData';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { translateIn } from '#i18n';
@@ -66,6 +69,19 @@ const answering = ({
             itemName: 'Milk',
             ...holds(3, 'unit-can'),
             item: { id: 'item-milk', shelfLifeDays: null },
+            batchesConnection: {
+              edges: [
+                {
+                  node: {
+                    id: 'bought-now',
+                    pantryItemId: joined,
+                    quantity: { value: 2 },
+                    status: 'ACTIVE',
+                    version: 1,
+                  },
+                },
+              ],
+            },
           }),
           ...(matchedItem
             ? { itemId: matchedItem, item: { id: matchedItem, version: 1 } }
@@ -105,6 +121,8 @@ function renderIntake(
         intake: usePantryIntake(pantryId ?? undefined),
         shown,
         added,
+        /** The purchases of the stack held before the add. */
+        purchases: usePantryItemBatches('pi-1'),
         unconfirmed: useIsCreateUnconfirmed(added?.id),
       };
     },
@@ -290,7 +308,7 @@ describe('a typed item', () => {
 });
 
 describe('the server’s answer', () => {
-  it('drops the stack when it joins the add to a stack the pantry holds', async () => {
+  it('drops the stack when it joins the add to a stack the pantry holds, which lists the purchase', async () => {
     const { add, result } = renderIntake(answering({ joined: 'pi-1' }), {
       items: [aPantryItem({ id: 'pi-1', item: { id: 'item-milk' } })],
     });
@@ -301,6 +319,9 @@ describe('the server’s answer', () => {
     ).toEqual({ status: 'added' });
 
     expect(result.current.shown.map(({ id }) => id)).toEqual(['pi-1']);
+    expect(result.current.purchases).toMatchObject([
+      { id: 'bought-now', quantity: 2 },
+    ]);
     expect(saidRecorded()).toEqual([
       'Milk: 3 cans | Added 2 bags to what you had',
     ]);

@@ -1,6 +1,8 @@
-import { object, string, type ObjectSchema } from 'yup';
+import { object, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
+import { MAX_COOK_NOTE_LENGTH } from '#features/recipes/domain/recipeLimits';
 import { parseFractionalInput } from '#utils/fractionUtils';
+import { textUpTo } from '#utils/validation/common';
 import { servingsRule } from './markCookedFormConfig';
 
 const t = translateIn('recipes');
@@ -15,7 +17,7 @@ export const cookMealSchema: ObjectSchema<CookMealFormValues> = object({
     () => t('errors.field.servings'),
     servings => servings > 0,
   ),
-  notes: string().defined(),
+  notes: textUpTo(MAX_COOK_NOTE_LENGTH),
 });
 
 /** The servings the lines are shown for: the planned ones until some are typed. */

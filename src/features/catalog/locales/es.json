@@ -209,8 +209,6 @@
     "shelfLifeOpenedMax": "La vida útil una vez abierto no puede superar los {{count}} años",
     "unitQtyMin": "La cantidad por unidad debe ser mayor que 0",
     "vendorMax": "El nombre del proveedor no puede superar los {{count}} caracteres",
-    "tagMax": "Cada etiqueta no puede superar los {{count}} caracteres",
-    "tagsMax": "No puedes tener más de {{count}} etiquetas",
     "editReasonMax": "El motivo del cambio no puede superar los {{count}} caracteres",
     "editReasonRequired": "Dinos qué hay que corregir",
     "editReasonMin": "Añade un poco más de detalle (al menos {{count}} caracteres)",
@@ -399,5 +397,8 @@
     "withRest": "Caduca el {{date}}, como el resto",
     "willEstimate": "Estimaremos su fecha",
     "fix": "Corregir"
+  },
+  "storageStateControl": {
+    "usual": "Habitual"
   }
 }

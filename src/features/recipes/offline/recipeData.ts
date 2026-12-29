@@ -241,7 +241,11 @@ const toRecipe = (row: RecipeFields): Recipe => ({
   caloriesPerServing: row.caloriesPerServing,
   nutritionPerServing:
     row.nutritionPerServing && recipeNutrientsOf(row.nutritionPerServing),
-  instructions: row.instructions.map(({ number, text }) => ({ number, text })),
+  instructions: row.instructions.map(({ number, text, section }) => ({
+    number,
+    text,
+    section,
+  })),
   tips: row.tips,
   tags: row.tags,
   videoUrl: row.videoUrl,

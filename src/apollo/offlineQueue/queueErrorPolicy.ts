@@ -13,7 +13,7 @@ import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { isVersionConflictCode } from '#apollo/utils/versionConflict';
-import { serverWaitMs } from '#apollo/utils/rateLimit';
+import { serverWait } from '#apollo/utils/rateLimit';
 import { asDisposition, refusalEnvelopeOf } from '#apollo/utils/graphqlErrors';
 import {
   ALREADY_APPLIED,
@@ -393,17 +393,18 @@ export function classifyError(error: unknown): QueueError {
 
   if (disposition === ErrorDisposition.Retry) {
     // A rate limit or a shed: `retryable: false` skips the in-run loop, as a
-    // re-send inside the window is refused again; QueueManager holds every
-    // drain until `retryAfterMs`.
-    const retryAfterMs = serverWaitMs(error);
-    if (retryAfterMs !== null) {
+    // re-send inside the window is refused again; QueueManager holds what the
+    // refusal covers until `retryAfterMs`.
+    const wait = serverWait(error);
+    if (wait) {
       return {
         type: 'server',
         message,
         code,
         timestamp: Date.now(),
         retryable: false,
-        retryAfterMs,
+        retryAfterMs: wait.ms,
+        ...(wait.oneOperation && { entryScoped: true }),
       };
     }
     // The same write's earlier send is still running: resent under its key

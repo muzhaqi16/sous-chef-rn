@@ -5,6 +5,7 @@ fragment RecipeCaptureReaders on RecipeCapture {
     authorName
     cookTimeMinutes
     description
+    diets
     imageUploadKey
     lines {
       candidates {
@@ -34,9 +35,13 @@ fragment RecipeCaptureReaders on RecipeCapture {
       section
     }
     name
+    nutritionPerServing {
+      calories
+    }
     prepTimeMinutes
     servings
     sourceName
+    statedCategory
     steps {
       number
       section

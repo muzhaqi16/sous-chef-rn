@@ -16,6 +16,9 @@
     "joinEmptyCodeError": "Introduce un código",
     "joinButton": "Unirse a la lista",
     "joinFailed": "No se pudo unir a la lista. El código puede no ser válido o haber caducado.",
+    "joinInvitePending": "Ya tienes una invitación a esta lista. Acéptala para unirte.",
+    "joinRemoved": "Te quitaron de esta lista. Solo su propietario puede invitarte de nuevo.",
+    "joinHomeList": "Esta lista pertenece a un hogar. Pide el código de acceso del hogar para usarla.",
     "shareLinkMessage": "Únete a mi lista de la compra",
     "createNewList": "Crear nueva lista",
     "listSettings": "Ajustes de la lista",
@@ -227,7 +230,6 @@
     },
     "budget": {
       "over": "{{amount}} por encima del presupuesto",
-      "invalid": "Introduce un presupuesto, como 60, o déjalo vacío.",
       "noStore": "Ninguna tienda elegida"
     }
   },
@@ -266,8 +268,7 @@
     "averagePrice": "Prom. / compra:"
   },
   "quantityEditSheet": {
-    "title": "Editar cantidad",
-    "orTypeToSearch": "O escribe para buscar..."
+    "title": "Editar cantidad"
   },
   "purchaseAmountSheet": {
     "title": "Marcar como comprado",
@@ -340,7 +341,7 @@
     },
     "swipeActions": {
       "title": "Desliza para gestionar los artículos",
-      "subtitle": "Desliza un artículo a la derecha para editarlo o a la izquierda para eliminarlo. Con un lector de pantalla, ambas están en las acciones del artículo."
+      "subtitle": "Desliza un artículo a la izquierda para editarlo o eliminarlo. Con un lector de pantalla, ambas están en las acciones del artículo."
     },
     "checkbox": {
       "subtitle": "Toca la casilla para marcar este artículo como comprado."

@@ -8,6 +8,15 @@ import {
   type NewMealPlan,
 } from '#entities/mealPlan/domain/mealPlan';
 import { toDateKey } from '#domain/dateKey';
+import {
+  MAX_PLAN_NAME_LENGTH,
+  MAX_PLAN_TEXT_LENGTH,
+} from '#features/mealPlan/domain/planLimits';
+import {
+  optionalMoneyRule,
+  parseMoneyInput,
+  textUpTo,
+} from '#utils/validation/common';
 
 const t = translateIn('mealPlan');
 
@@ -29,16 +38,16 @@ export interface CreateMealPlanFormValues {
 
 export const createMealPlanSchema: ObjectSchema<CreateMealPlanFormValues> =
   object({
-    name: string()
-      .trim()
-      .required(() => t('mealPlan.nameRequiredMessage')),
-    description: string().defined(),
+    name: textUpTo(MAX_PLAN_NAME_LENGTH).required(() =>
+      t('mealPlan.nameRequiredMessage'),
+    ),
+    description: textUpTo(MAX_PLAN_TEXT_LENGTH),
     planType: mixed<MealPlanType>().oneOf(MEAL_PLAN_TYPES).required(),
     startsOn: date()
       .nullable()
       .required(() => t('mealPlan.startDateRequiredMessage')),
     servings: string().defined(),
-    budget: string().defined(),
+    budget: optionalMoneyRule(() => t('errors.invalidBudget')),
     trackNutrition: boolean().defined(),
     homeSelection: string().defined(),
   });
@@ -88,8 +97,7 @@ export function newMealPlan(
 ): NewMealPlan | null {
   const { startsOn: startsOn, planType, homeSelection, budget } = values;
   if (!startsOn) return null;
-  // Empty clears the budget; a non-numeric entry is dropped rather than sent as NaN.
-  const amount = budget.trim() === '' ? Number.NaN : Number(budget);
+  const amount = parseMoneyInput(budget) ?? null;
   return {
     name: values.name.trim(),
     description: values.description.trim() || undefined,
@@ -97,7 +105,7 @@ export function newMealPlan(
     startsOn: toDateKey(startsOn),
     endsOn: toDateKey(planEndDate(startsOn, planType)),
     servings: parseInt(values.servings) || DEFAULT_PLAN_SERVINGS,
-    budget: Number.isNaN(amount) ? undefined : { amount, currencyCode },
+    budget: amount === null ? undefined : { amount, currencyCode },
     dietaryProfileId:
       values.trackNutrition && dietaryProfileId ? dietaryProfileId : undefined,
     homeId: homeSelection !== PERSONAL_VALUE ? homeSelection : undefined,

@@ -109,13 +109,16 @@ const writing = (
   });
 
 /** The person's own private item as its edit form reads it from `server`, at version 1. */
-async function ownItemRead(server: EdgeServer): Promise<EditableItemSnapshot> {
+async function ownItemRead(
+  server: EdgeServer,
+  description: string | null = null,
+): Promise<EditableItemSnapshot> {
   server.answers(GetItemForEditDocument, {
     item: {
       id: 'item-1',
       version: 1,
       name: 'Whole Milk',
-      description: null,
+      description,
       type: 'FOOD' as const,
       storageState: 'AMBIENT' as const,
       tags: [],
@@ -444,12 +447,23 @@ describe('useSuggestItemEdit', () => {
     it('writes the user’s own private item straight through', async () => {
       const server = writing({ canEdit: true, canSuggest: false });
 
-      const outcome = await submit(server, await ownItemRead(server));
+      const outcome = await submit(
+        server,
+        await ownItemRead(server, 'One gallon'),
+      );
 
       expect(outcome).toEqual({ status: 'updated' });
-      // With the version the form opened on, so an edit made since is refused.
+      // With the version the form opened on, so an edit made since is refused,
+      // and the field the form emptied as null, which clears it.
       expect(server.requestsFor(UpdateItemDocument)).toEqual([
-        { input: { id: 'item-1', version: 1, name: 'Skim Milk' } },
+        {
+          input: {
+            id: 'item-1',
+            version: 1,
+            name: 'Skim Milk',
+            description: null,
+          },
+        },
       ]);
     });
 

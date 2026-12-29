@@ -63,7 +63,10 @@ import { RecordPantryAccuracyDocument } from '../hooks/useRecordPantryAccuracy.g
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { ChangePantryItemUnitDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
-import { openPantryItemBatchWrite } from '#entities/pantryItem/pantryItemWrites';
+import {
+  openedAsStated,
+  openPantryItemBatchWrite,
+} from '#entities/pantryItem/pantryItemWrites';
 import {
   createPantryWrite,
   otherDefaults,
@@ -84,7 +87,6 @@ import { settleGone } from '#apollo/pendingWrites/rowRemovals';
 import { rowsOfPantry, rowsOfStack } from './pantryRowFeed';
 import {
   bumpStockFields,
-  drawInsideFields,
   heldStockFields,
   readingOf,
   stackUnitsIn,
@@ -106,7 +108,7 @@ import {
   type CountedStock,
   countedStockFields,
   discardExpiredPackages,
-  drawPackages,
+  drawStock,
   ensurePackaged,
   landStack,
   recountPackages,
@@ -364,9 +366,9 @@ type PantryRowInputs = EntityFieldsInputs<PantryItemRow> &
   };
 
 // What the same writes change in the replica's rows.
-// An answer's rows (the stack, its pantry, a restated batch page) land as the
-// server's on their own; the feed's pull after it brings what it leaves out
-// (a batch a use drew, a stack the server merged away).
+// An answer's rows (the stack, its batches, its pantry) land as the server's on
+// their own. The feed pulls nothing for this device's own write, so what an
+// answer leaves out stays as it was: each states every batch its stack holds.
 
 /** A stack's batches, removed with it. */
 const removeBatchesOf = (edit: RowEdit, pantryItemId: string) => {
@@ -433,7 +435,8 @@ const relinkRows: RowMutator<RelinkInputs> = {
     edit.patch(PANTRY_ITEM_TABLE, id, {
       item: sibling?.item ?? item,
       itemId: item.id,
-      itemName: item.name,
+      // A name the household typed stays; one still the old item's follows.
+      ...(stack.itemName === stack.item.name && { itemName: item.name }),
       image: sibling?.image ?? null,
     });
   },
@@ -502,6 +505,9 @@ const unitChangeRows: RowMutator<UnitChangeInputs> = {
       const was = before.heldQuantity.value;
       if (unit.id !== before.trackingUnit.id && was > 0) {
         restatePackages(edit, id, {
+          held: new Map(
+            inputs.batches.map(batch => [batch.batchId, batch.quantity]),
+          ),
           factor: held / was,
           now: before.updatedAt,
         });
@@ -714,6 +720,8 @@ const setStockRows: RowMutator<SetStockInputs> = {
 
 /** A batch's package as it was misread: what it truly holds, or divides into. */
 export type CorrectPackageInputs = {
+  /** The batch's stack, whose version the correction states. */
+  pantryItemId: string;
   size?: { value: number; unitId: string };
   portions?: number;
 };
@@ -805,40 +813,14 @@ const drawStockRows: RowMutator<DrawStockInputs> = {
     edit,
     {
       variables,
-      inputs: { delta, stated, usedUnitId, batchId, now, ownsRows },
+      inputs: { delta, stated, usedUnitId, batchId, now, ownsRows, packageId },
     },
   ) => {
     const id = stackIdOf(variables);
-    const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
-    if (!id || !stack) return;
-    const units = stackUnitsIn(edit, stack, stated ? [stated.unitId] : []);
-    const inside =
-      stated &&
-      drawInsideFields(stack, stated.amount, stated.unitId, now, units);
-    if (ownsRows) {
-      drawPackages(edit, id, { delta, stated, batchId, opens: true }, now);
-    } else if (inside) {
-      edit.patch(PANTRY_ITEM_TABLE, id, inside);
-    } else if (delta !== null) {
-      edit.patch(
-        PANTRY_ITEM_TABLE,
-        id,
-        bumpStockFields(stack, delta, now, units),
-      );
-      const batch = batchId
-        ? edit.read(PANTRY_ITEM_BATCH_TABLE, batchId)
-        : null;
-      if (batch) {
-        // As the server draws it: opened, and emptied it is depleted.
-        const left = Math.max(0, batch.quantity.value + delta);
-        edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-          quantity: { __typename: 'Quantity', value: left },
-          ...(left === 0 && { status: BatchStatus.Depleted, depletedAt: now }),
-          isOpened: true,
-          openedAt: batch.openedAt ?? now,
-        });
-      }
-    }
+    if (!id || !edit.read(PANTRY_ITEM_TABLE, id)) return;
+    const { today, sealedId } = openedAsStated(variables);
+    const opens = { today, sealedId: sealedId ?? packageId ?? null };
+    drawStock(edit, id, { delta, stated, batchId, opens }, { now, ownsRows });
     // The unit a use remembers.
     if (usedUnitId) {
       edit.patch(PANTRY_ITEM_TABLE, id, {
@@ -861,16 +843,16 @@ const wasteBatchRows: RowMutator<WasteBatchInputs> = {
       wastePackage(edit, pantryItemId, batchId, reason, now);
       return;
     }
+    drawStock(
+      edit,
+      pantryItemId,
+      { delta: -held, batchId, opens: null },
+      { now, ownsRows },
+    );
     edit.patch(PANTRY_ITEM_BATCH_TABLE, batchId, {
       status: BatchStatus.Wasted,
       quantity: { __typename: 'Quantity', value: 0 },
       depletedAt: now,
-    });
-    const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
-    if (!stack) return;
-    edit.patch(PANTRY_ITEM_TABLE, pantryItemId, {
-      ...bumpStockFields(stack, -held, now, stackUnitsIn(edit, stack)),
-      activeBatchCount: Math.max(0, stack.activeBatchCount - 1),
     });
   },
 };
@@ -1099,7 +1081,11 @@ export const changePantryItemUnitWrite = defineRowWrite(
 );
 export const correctPantryItemPackageSizeWrite = defineRowWrite(
   CorrectPantryItemPackageSizeDocument,
-  { rows: correctPackageRows },
+  {
+    subject: { key: 'batchId', versionOf: 'orderedBy' },
+    orderedBy: ({ inputs: { pantryItemId } }) => pantryItemId,
+    rows: correctPackageRows,
+  },
 );
 /**
  * An answer the server only counts: it changes no row, and one about a home

@@ -54,7 +54,7 @@ export function isStoreResetCancellation(error: unknown): boolean {
 
 /**
  * graphql-armor refuses an over-deep or over-costly document with a plain
- * `GraphQLError` ("Syntax Error: Query depth limit of 5 exceeded, found 8.") and
+ * `GraphQLError` ("Syntax Error: Query depth limit of 4 exceeded, found 8.") and
  * no code of its own, so the server formats it under whatever code applies.
  */
 const ARMOR_REJECTION =

@@ -1,11 +1,15 @@
-import { mixed, object, string, type ObjectSchema } from 'yup';
+import { mixed, object, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
+import { textUpTo } from '#utils/validation/common';
 import {
   REPORT_REASONS,
   type ReportReason,
 } from '#features/profile/domain/report';
 
 const t = translateIn('profile');
+
+/** What happened, as the API keeps it. */
+const MAX_REPORT_LENGTH = 2000;
 
 export interface ReportContentFormValues {
   /** Null until a reason is picked. */
@@ -24,11 +28,8 @@ export const reportContentSchema: ObjectSchema<ReportContentFormValues> =
       .oneOf(REPORT_REASONS)
       .required(() => t('reports.reasonRequired')),
     // The server requires a description only for OTHER.
-    description: string()
-      .trim()
-      .defined()
-      .when('type', {
-        is: 'OTHER',
-        then: schema => schema.required(() => t('reports.descriptionRequired')),
-      }),
+    description: textUpTo(MAX_REPORT_LENGTH).when('type', {
+      is: 'OTHER',
+      then: schema => schema.required(() => t('reports.descriptionRequired')),
+    }),
   });

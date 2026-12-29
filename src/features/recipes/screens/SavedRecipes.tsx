@@ -1,7 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { StyleSheet } from 'react-native-unistyles';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { kitTestIDs } from '#components/testIDs';
 import {
@@ -14,6 +12,10 @@ import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { MatchServingsSheet } from '#features/recipes/components/MatchServingsSheet';
 import { SavedMatchNote } from '#features/recipes/components/SavedMatchNote';
+import {
+  SwipeRowList,
+  type ListedRow,
+} from '#components/organisms/SwipeRowList';
 import { SavedRecipeCard } from '#features/recipes/components/SavedRecipeCard';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
@@ -21,37 +23,26 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useSavedMatching } from '#features/recipes/screens/useSavedMatching';
 import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
 import type { SavedRecipeListing } from '#entities/recipe/domain/recipe';
-import type { SavedMatchMode } from '#features/recipes/domain/savedMatch';
+import type { SavedMatchMode } from '#features/recipes/domain/pantryMatch';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useRecipeFolders } from '#features/recipes/hooks/useRecipeFolders';
 import { useRecipeTags } from '#features/recipes/screens/useRecipeTags';
 import { useFolderActions } from '#features/recipes/hooks/useFolderActions';
 import { PROTECTED_RECIPE_FOLDERS } from '#features/recipes/utils/folders';
 import { useUnfavoriteRecipe } from '#features/recipes/hooks/useUnfavoriteRecipe';
-import {
-  FLASHLIST_DEFAULTS,
-  MVCP_DISABLED,
-} from '#constants/flashListDefaults';
-import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
-import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 import { SubScreen } from '#components/templates/SubScreen';
-import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { ListWithControls } from '#components/templates/ListWithControls';
-import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 
 const keyExtractor = (item: SavedRecipeListing) => item.id;
-// Every row is the same component, so one recycling pool is correct.
-const getItemType = () => 'item';
 
 const SavedRecipesContent: React.FC = () => {
   useScreenTransition('SavedRecipes');
   const { t } = useTranslation('recipes');
   const withoutAccount = useUsesWithoutAccount();
   const { toRecipeDetail } = useAppNavigation();
-  const listInset = useScreenListInset({ belowControls: true });
   const { unfavoriteRecipe } = useUnfavoriteRecipe();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -135,18 +126,9 @@ const SavedRecipesContent: React.FC = () => {
   const matchingStopped = matchingOffline || narrowedState === 'error';
   // With none listed, the state in the list's place offers the retry.
   const partlyChecked = matching.failed && filteredRecipes.length > 0;
-
-  const flashListRef = useRef<FlashListRef<SavedRecipeListing>>(null);
-  const perfCallbacks = useFlashListPerformance(flashListRef, {
-    componentName: 'SavedRecipes',
-    hasRealContent: filteredRecipes.length > 0,
-    rowCount: filteredRecipes.length,
-  });
-  useDataReferenceTracker(
-    filteredRecipes,
-    'SavedRecipes.items',
-    perfCallbacks.onDataReferenceChange,
-  );
+  // Under All the cards speak for themselves, until something needs saying.
+  const noted =
+    matching.mode !== null || matching.servings !== null || partlyChecked;
 
   // Clear all filters
   const handleClearFilters = () => {
@@ -160,10 +142,6 @@ const SavedRecipesContent: React.FC = () => {
     matching.readAgain();
     return refetch();
   });
-
-  const handleRemoveRecipe = async (recipeId: string) => {
-    await unfavoriteRecipe(recipeId);
-  };
 
   const handleItemPress = (recipeId: string) => {
     toRecipeDetail({ recipeId });
@@ -242,12 +220,17 @@ const SavedRecipesContent: React.FC = () => {
       />
     ) : null;
 
-  const renderItem = ({ item }: { item: SavedRecipeListing }) => (
+  const renderCard = (saved: SavedRecipeListing, card: ListedRow) => (
     <SavedRecipeCard
-      saved={item}
-      match={matching.verdictOn(item)}
+      saved={saved}
+      match={matching.verdictOn(saved.recipeId)}
       onPress={handleItemPress}
-      onRemove={handleRemoveRecipe}
+      onRemove={() =>
+        card.onRemove(() => {
+          void unfavoriteRecipe(saved.recipeId);
+        })
+      }
+      onSwipeableWillOpen={card.onSwipeableWillOpen}
     />
   );
 
@@ -266,7 +249,7 @@ const SavedRecipesContent: React.FC = () => {
               placeholder={t('recipes.savedRecipesSearchPlaceholder')}
             />
             {FilterHeader}
-            {matching.judged || matchingOffline ? (
+            {matching.offered && noted ? (
               <SavedMatchNote
                 pantryName={matching.pantryName}
                 servings={matching.servings}
@@ -291,25 +274,13 @@ const SavedRecipesContent: React.FC = () => {
             empty={emptyProps()}
           />
         ) : (
-          <FlashList
-            ref={flashListRef}
-            CellRendererComponent={perfCallbacks.CellRendererComponent}
-            onLoad={perfCallbacks.onLoad}
-            onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
-            onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
-            data={filteredRecipes}
-            keyExtractor={keyExtractor}
-            getItemType={getItemType}
-            renderItem={renderItem}
-            refreshControl={
-              <PlainScrollRefreshControl
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-              />
-            }
-            contentContainerStyle={[styles.listContent, listInset]}
-            maintainVisibleContentPosition={MVCP_DISABLED}
-            {...FLASHLIST_DEFAULTS.fullScreen}
+          <SwipeRowList
+            name="SavedRecipes"
+            rows={filteredRecipes}
+            keyOf={keyExtractor}
+            renderRow={renderCard}
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
           />
         )}
       </ListWithControls>
@@ -366,9 +337,3 @@ export const SavedRecipes: React.FC = () => {
     </HeldDataGate>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  listContent: {
-    paddingHorizontal: theme.layout.pageGutter,
-  },
-}));

@@ -1,6 +1,7 @@
 import { CombinedGraphQLErrors, ServerError } from '@apollo/client/errors';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
+import { getRateLimitDetails } from '#apollo/utils/rateLimit';
 
 /*
  * How a refused ask for server work queued under a client-minted id (a receipt
@@ -31,6 +32,7 @@ export function isVerdict(error: unknown): boolean {
     );
   }
   if (!CombinedGraphQLErrors.is(error)) return false;
+  if (getRateLimitDetails(error)?.budget === 'client') return false;
   return error.errors.every(({ extensions }) => {
     const code = extensions?.code;
     return (
@@ -41,19 +43,11 @@ export function isVerdict(error: unknown): boolean {
   });
 }
 
-/**
- * Seconds until the daily allowance is back, when that is what refused the
- * ask. The API states it from execution, in the response's errors; a 429 is
- * the gate's traffic limit, which carries the same code and a wait of its own.
- */
+/** Seconds until the daily allowance is back, when that is what refused the ask. */
 export const dailyAllowanceWait = (error: unknown): number | null => {
-  if (!CombinedGraphQLErrors.is(error)) return null;
-  const refusal = error.errors.find(
-    ({ extensions }) =>
-      extensions?.code === TopLevelErrorCode.RateLimitExceeded,
-  );
-  const retryAfter = refusal?.extensions?.retryAfter;
-  return typeof retryAfter === 'number' && retryAfter > 0 ? retryAfter : null;
+  const limit = getRateLimitDetails(error);
+  if (limit?.budget !== 'allowance') return null;
+  return limit.retryAfter && limit.retryAfter > 0 ? limit.retryAfter : null;
 };
 
 /** The API wants this build updated before it answers. */

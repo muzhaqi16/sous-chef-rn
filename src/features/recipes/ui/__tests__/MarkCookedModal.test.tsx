@@ -90,4 +90,24 @@ describe('MarkCookedModal', () => {
       expect(onConfirm).not.toHaveBeenCalled();
     },
   );
+
+  it('takes a note up to 1000 characters, and says so past that', async () => {
+    const { onConfirm } = openModal();
+    const noteOf = (length: number) =>
+      fireEvent.changeText(
+        screen.getByPlaceholderText(t('markCookedModal.notesPlaceholder')),
+        'x'.repeat(length),
+      );
+
+    noteOf(1001);
+    await confirm();
+    expect(screen.getByText(/1000/)).toBeVisible();
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    noteOf(1000);
+    await confirm();
+    expect(onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ notes: 'x'.repeat(1000) }),
+    );
+  });
 });

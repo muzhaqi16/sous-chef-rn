@@ -7,7 +7,8 @@ import { usePantryBatchHistory } from '#features/pantry/hooks/usePantryBatchHist
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
 import { Text } from '#components/atoms/Text';
 import { BatchListItem } from '#features/pantry/components/BatchListItem';
-import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
+import { OpenedCountSheet } from '#features/pantry/components/modals/OpenedCountSheet';
+import { useBatchOpening } from '#features/pantry/hooks/useBatchOpening';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
@@ -30,7 +31,8 @@ const PantryBatchHistoryScreenContent: React.FC<
 > = ({ route }) => {
   const { t } = useTranslation('pantry');
   const { pantryItemId, itemName } = route.params;
-  const { openBatch } = useOpenPantryItemBatch();
+  const { openToday, openingBatchId, setOpeningBatchId, openBatch } =
+    useBatchOpening(pantryItemId);
   const { wastingBatchId, setWastingBatchId, confirmBatchWaste } =
     useBatchWaste();
   const permissions = usePantryPermissions();
@@ -39,7 +41,7 @@ const PantryBatchHistoryScreenContent: React.FC<
   const renderItem = ({ item }: ListRenderItemInfo<PantryItemBatch>) => (
     <BatchListItem
       batch={item}
-      onOpen={permissions.canEditItems ? openBatch : undefined}
+      onOpen={permissions.canEditItems ? openToday : undefined}
       onWaste={permissions.canEditItems ? setWastingBatchId : undefined}
     />
   );
@@ -77,6 +79,12 @@ const PantryBatchHistoryScreenContent: React.FC<
         wastingBatchId={wastingBatchId}
         onClose={() => setWastingBatchId(null)}
         onConfirm={confirmBatchWaste}
+      />
+      <OpenedCountSheet
+        pantryItemId={pantryItemId}
+        batchId={openingBatchId}
+        onClose={() => setOpeningBatchId(null)}
+        onConfirm={openBatch}
       />
     </>
   );

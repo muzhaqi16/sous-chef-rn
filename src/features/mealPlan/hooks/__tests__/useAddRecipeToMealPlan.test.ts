@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import { aMealPlan, noMealPlans } from '#/test-utils/builders/mealPlan';
 import { aRecipe } from '#/test-utils/builders/recipe';
 import {
@@ -88,6 +89,26 @@ describe('useAddRecipeToMealPlan', () => {
     expect(result.current.hasPlan).toBe(true);
     expect(result.current.activePlanId).toBe('plan-1');
     expect(result.current.adding).toBe(false);
+  });
+
+  it('offers only the plans the person may edit', () => {
+    const inHome = (id: string, homeId: string) =>
+      aMealPlan({
+        id,
+        homeId,
+        ownerId: 'u-ana',
+        startsOn: toDateKey(dayFrom(0)),
+        endsOn: toDateKey(dayFrom(6)),
+      });
+    const result = onPlans(new EdgeServer(), [
+      aHome({ id: 'watched', role: 'GUEST' }),
+      aHome({ id: 'shared', role: 'MEMBER' }),
+      inHome('a-watched', 'watched'),
+      inHome('b-shared', 'shared'),
+    ]);
+
+    expect(result.current.mealPlans.map(({ id }) => id)).toEqual(['b-shared']);
+    expect(result.current.activePlanId).toBe('b-shared');
   });
 
   it('adds to the picked plan', () => {

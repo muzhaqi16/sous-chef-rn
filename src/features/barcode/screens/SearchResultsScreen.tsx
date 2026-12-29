@@ -65,9 +65,12 @@ export const SearchResultsScreen: React.FC<
     source?: BarcodeSource;
     pantryId?: string;
     shoppingListId?: string;
+    /** Opened from a scan list, which holds the product and is gone back to. */
+    isListed?: boolean;
   }>
 > = ({ route }) => {
-  const { barcode, format, source, pantryId, shoppingListId } = route.params;
+  const { barcode, format, source, pantryId, shoppingListId, isListed } =
+    route.params;
 
   const { t } = useTranslation('barcode');
   const {
@@ -98,6 +101,7 @@ export const SearchResultsScreen: React.FC<
           }
         : undefined,
       source,
+      isListed,
     );
 
   // Pop SearchResults and return to the scanner beneath it.
@@ -163,7 +167,6 @@ export const SearchResultsScreen: React.FC<
           onCreateVariant={() => openSheet('variant')}
           editActionLabel={editActionLabel}
           source={source}
-          pantryId={pantryId}
           shoppingListId={shoppingListId}
           // An empty format lets the lookup detect the barcode's kind.
           onOpenBarcode={alternative =>
@@ -173,6 +176,7 @@ export const SearchResultsScreen: React.FC<
               source,
               pantryId,
               shoppingListId,
+              isListed,
             })
           }
           onOpenBrandLists={toBrandLists}
@@ -210,14 +214,18 @@ export const SearchResultsScreen: React.FC<
     <Screen
       header={{
         title: t('searchResults.title'),
-        close: handleBackPress,
-        actions: [
-          {
-            icon: 'qr-code-outline',
-            accessibilityLabel: t('labels.scanAnother'),
-            onPress: handleScanAnother,
-          },
-        ],
+        ...(isListed
+          ? { back: goBack }
+          : {
+              close: handleBackPress,
+              actions: [
+                {
+                  icon: 'qr-code-outline',
+                  accessibilityLabel: t('labels.scanAnother'),
+                  onPress: handleScanAnother,
+                },
+              ],
+            }),
       }}
     >
       {renderContent()}

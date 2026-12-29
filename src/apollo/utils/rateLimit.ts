@@ -2,22 +2,33 @@ import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { refusalEnvelopeOf } from '#apollo/utils/graphqlErrors';
 
-// The only two budgets the API refuses with; exact codes, never a `RATE_` prefix.
+// The only two codes the API refuses a budget with; never a `RATE_` prefix.
 const RATE_LIMIT_CODES: string[] = [
-  // The global budget, refused before execution: its code and `retryAfter`
-  // arrive in the body of a 429, read through `refusalEnvelopeOf`.
   TopLevelErrorCode.RateLimitExceeded,
-  // A single operation's own budget (createItemEditSuggestion: 10/hour), which
-  // fires while well under the global one.
   TopLevelErrorCode.OperationRateLimited,
 ];
 
+/**
+ * Whose budget is spent: every request this client sends (`client`), one
+ * operation's traffic (`operation`), or the allowance of the work one operation
+ * asks for (`allowance`), which has the client's code and names no `limiter`.
+ */
+export type RateLimitBudget = 'client' | 'operation' | 'allowance';
+
 export interface RateLimitDetails {
   retryAfter: number | null;
+  budget: RateLimitBudget;
+}
+
+interface RefusalWait {
+  code: string;
+  retryAfter: number | null;
+  /** It names a limiter, or never reached execution. */
+  atTheGate: boolean;
 }
 
 interface GraphQLErrorLike {
-  extensions?: { code?: string; retryAfter?: number };
+  extensions?: { code?: string; retryAfter?: number; limiter?: string };
   message?: string;
 }
 
@@ -25,7 +36,7 @@ interface ApolloErrorLike {
   graphQLErrors?: GraphQLErrorLike[];
   // Apollo Client 4 surfaces top-level GraphQL errors as `CombinedGraphQLErrors.errors`.
   errors?: GraphQLErrorLike[];
-  extensions?: { code?: string; retryAfter?: number };
+  extensions?: GraphQLErrorLike['extensions'];
   message?: string;
 }
 
@@ -43,56 +54,50 @@ export function isRateLimitError(error: unknown): boolean {
 }
 
 export function getRateLimitDetails(error: unknown): RateLimitDetails | null {
-  return refusalNamed(error, RATE_LIMIT_CODES);
+  const refusal = refusalNamed(error, RATE_LIMIT_CODES);
+  return (
+    refusal && { retryAfter: refusal.retryAfter, budget: budgetOf(refusal) }
+  );
+}
+
+function budgetOf({ code, atTheGate }: RefusalWait): RateLimitBudget {
+  if (code === TopLevelErrorCode.OperationRateLimited) return 'operation';
+  return atTheGate ? 'client' : 'allowance';
 }
 
 /** A refusal coded one of `codes`, with the wait it names, if any. */
 function refusalNamed(
   error: unknown,
   codes: readonly string[],
-): RateLimitDetails | null {
+): RefusalWait | null {
   const envelope = refusalEnvelopeOf(error);
   if (envelope) {
     return codes.includes(envelope.code)
-      ? { retryAfter: envelope.retryAfter }
+      ? {
+          code: envelope.code,
+          retryAfter: envelope.retryAfter,
+          atTheGate: true,
+        }
       : null;
   }
   const err = toErrorObject(error);
   if (!err) return null;
 
-  let rateLimitError: GraphQLErrorLike | undefined;
-
-  const graphQLErrors = graphQLErrorsOf(err);
-  if (graphQLErrors) {
-    rateLimitError = graphQLErrors.find(gqlErr =>
-      codes.includes(gqlErr.extensions?.code ?? ''),
-    );
-  } else if (codes.includes(err.extensions?.code ?? '')) {
-    rateLimitError = err;
-  }
-
-  if (!rateLimitError) return null;
+  const refusal = (graphQLErrorsOf(err) ?? [err]).find(({ extensions }) =>
+    codes.includes(extensions?.code ?? ''),
+  )?.extensions;
+  if (refusal?.code === undefined) return null;
 
   return {
+    code: refusal.code,
     retryAfter:
-      typeof rateLimitError.extensions?.retryAfter === 'number'
-        ? rateLimitError.extensions.retryAfter
-        : null,
+      typeof refusal.retryAfter === 'number' ? refusal.retryAfter : null,
+    atTheGate: refusal.limiter !== undefined,
   };
 }
 
 /** The wait when a rate-limit refusal states none. */
 const RATE_LIMIT_FALLBACK_MS = 60_000;
-
-/** How long a rate-limit refusal asks the caller to wait; null for any other error. */
-function rateLimitWaitMs(error: unknown): number | null {
-  const details = getRateLimitDetails(error);
-  if (!details) return null;
-  const { retryAfter } = details;
-  return retryAfter && retryAfter > 0
-    ? retryAfter * 1000
-    : RATE_LIMIT_FALLBACK_MS;
-}
 
 /**
  * The wait a load shed names: the API answering `SERVICE_UNAVAILABLE` with a
@@ -106,10 +111,32 @@ function shedWaitMs(error: unknown): number | null {
   return retryAfter && retryAfter > 0 ? retryAfter * 1000 : null;
 }
 
-/** How long the server asks before anything is sent again; null for any other error. */
-export function serverWaitMs(error: unknown): number | null {
-  return rateLimitWaitMs(error) ?? shedWaitMs(error);
+export interface ServerWait {
+  ms: number;
+  /** Only the refused operation waits; every other one still runs. */
+  oneOperation: boolean;
 }
+
+/** The wait a rate limit or a shed asks for; null for any other error. */
+export function serverWait(error: unknown): ServerWait | null {
+  const limit = getRateLimitDetails(error);
+  if (limit) {
+    const { retryAfter, budget } = limit;
+    return {
+      ms:
+        retryAfter && retryAfter > 0
+          ? retryAfter * 1000
+          : RATE_LIMIT_FALLBACK_MS,
+      oneOperation: budget !== 'client',
+    };
+  }
+  const shedMs = shedWaitMs(error);
+  return shedMs === null ? null : { ms: shedMs, oneOperation: false };
+}
+
+/** How long the server asks before a resend; null for any other error. */
+export const serverWaitMs = (error: unknown): number | null =>
+  serverWait(error)?.ms ?? null;
 
 /** A 503 the API answered itself, naming a wait: it is there, only busy. */
 export const isShed = (error: unknown): boolean => shedWaitMs(error) !== null;

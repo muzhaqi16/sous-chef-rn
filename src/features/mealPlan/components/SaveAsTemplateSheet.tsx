@@ -122,13 +122,14 @@ const SaveAsTemplateForm: React.FC<SaveAsTemplateFormProps> = ({
       <Controller
         control={control}
         name="description"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormTextArea
             ref={field.ref}
             label={t('labels.description')}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
+            error={fieldState.error?.message}
             placeholder={t('saveAsTemplate.descriptionPlaceholder')}
           />
         )}

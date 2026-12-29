@@ -7,6 +7,7 @@ import type {
   StockConfidence,
   StockDoubtReason,
 } from '#entities/pantryItem/domain/stockCheck';
+import { imageUrl } from '#domain/image';
 import type { RefusalKind } from '#domain/refusal';
 import type { Seen } from '#domain/seen';
 import { errorService } from '#services/errorService';
@@ -57,6 +58,7 @@ export interface StockCheckRow {
   /** What the household sees of it: a count found against it fails if it moved. */
   seen: Seen;
   name: string;
+  photoUrl: string | null;
   /** What the pantry says is left, "2 lb"; null until the device holds its unit. */
   amount: string | null;
   /** What a count of it opens on. */
@@ -107,6 +109,7 @@ const toStockCheckRow = (
   freeze: suggestedFreeze(stack, today),
   seen: stack.seen,
   name: stack.name,
+  photoUrl: imageUrl(stack.stack.image),
   amount: formatAmountLeft(stack.stack, system),
   opening: countOpeningOf(stack.stack, stack.batches, system),
   ...(confirmed

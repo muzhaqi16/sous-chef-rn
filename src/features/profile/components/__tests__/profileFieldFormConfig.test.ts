@@ -16,31 +16,12 @@ describe('profile validation', () => {
   describe('displayName', () => {
     const schema = getValidationSchemaForField('displayName');
 
-    it('accepts valid display names', async () => {
-      expect(await validate(schema, { displayName: 'john_doe' })).toBeNull();
-      expect(await validate(schema, { displayName: 'User.123' })).toBeNull();
-      expect(await validate(schema, { displayName: 'test-user' })).toBeNull();
-    });
-
-    it('rejects display name under 3 chars', async () => {
-      const msg = await validate(schema, { displayName: 'ab' });
-      expect(msg).toContain('at least 3');
-    });
-
-    it('rejects display name over 30 chars', async () => {
-      const msg = await validate(schema, { displayName: 'a'.repeat(31) });
-      expect(msg).toContain('less than 30');
-    });
-
-    it('rejects display names with spaces', async () => {
-      const msg = await validate(schema, { displayName: 'john doe' });
-      expect(msg).toBeTruthy();
-    });
-
-    it('rejects display names with special chars', async () => {
-      const msg = await validate(schema, { displayName: 'user@name' });
-      expect(msg).toBeTruthy();
-    });
+    it.each(['john_doe', 'Zoë Müller', '李', '', 'User @ Home'])(
+      'takes "%s" as the API does',
+      async displayName => {
+        expect(await validate(schema, { displayName })).toBeNull();
+      },
+    );
   });
 
   describe('bio', () => {
@@ -50,9 +31,10 @@ describe('profile validation', () => {
       expect(await validate(schema, { bio: 'I love cooking!' })).toBeNull();
     });
 
-    it('rejects bio over 500 chars', async () => {
-      const msg = await validate(schema, { bio: 'x'.repeat(501) });
-      expect(msg).toContain('500');
+    it('rejects bio over 2000 chars', async () => {
+      expect(await validate(schema, { bio: 'x'.repeat(2000) })).toBeNull();
+      const msg = await validate(schema, { bio: 'x'.repeat(2001) });
+      expect(msg).toContain('2000');
     });
   });
 

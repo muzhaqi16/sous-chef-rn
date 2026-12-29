@@ -17,7 +17,7 @@ import { FormSelect } from '#components/molecules/FormSelect';
 import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { DatePickerField } from '#components/molecules/DatePickerField';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -51,6 +51,7 @@ const PLAN_TYPES: readonly MealPlanType[] = ['WEEKLY', 'MONTHLY'];
 /** The fields that render their own validation message. */
 const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof CreateMealPlanFormValues> = [
   'name',
+  'description',
   'startsOn',
 ];
 
@@ -210,12 +211,13 @@ export const CreateMealPlanScreen: React.FC<
       <Controller
         control={control}
         name="description"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormTextArea
             ref={field.ref}
             label={t('labels.description')}
             value={field.value}
             onChangeText={field.onChange}
+            error={fieldState.error?.message}
             placeholder={t('mealPlan.descriptionPlaceholder')}
             testID={mealPlanTestIDs.createDescriptionInput}
           />
@@ -256,7 +258,7 @@ export const CreateMealPlanScreen: React.FC<
         control={control}
         name="servings"
         render={({ field }) => (
-          <EditableCounter
+          <AmountInput
             ref={field.ref}
             label={t('labels.defaultServings')}
             value={field.value}
@@ -271,12 +273,13 @@ export const CreateMealPlanScreen: React.FC<
       <Controller
         control={control}
         name="budget"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormInput
             ref={field.ref}
             label={t('mealPlan.budgetAmount')}
             value={field.value}
             onChangeText={field.onChange}
+            error={fieldState.error?.message}
             placeholder={t('mealPlan.budgetPlaceholder')}
             keyboardType="numeric"
             testID={mealPlanTestIDs.createBudgetInput}

@@ -5,6 +5,8 @@ import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
+import { SectionHeader } from '#components/atoms/SectionHeader';
+import { headingAt } from '#features/recipes/domain/recipeSteps';
 import type { StepFormState } from '#features/recipes/types';
 import { Text } from '#components/atoms/Text';
 import {
@@ -34,35 +36,45 @@ export const RecipeStepList: React.FC<RecipeStepListProps> = ({
       title={t('recipes.instructionsCount', { count: steps.length })}
       error={error}
     >
-      {steps.map((step, index) => (
-        // Remove sits beside the edit press, never in it: a press is one
-        // accessible element, which would swallow the button.
-        <View key={step.id} style={styles.stepRow}>
-          <AppPressable
-            onPress={() => onEditStep(step)}
-            style={styles.stepPress}
-          >
-            <View style={styles.stepNumber}>
-              <Text role="label" style={styles.stepNumberText}>
-                {index + 1}
-              </Text>
+      {steps.map((step, index) => {
+        const heading = headingAt(steps, index);
+        return (
+          <React.Fragment key={step.id}>
+            {heading ? (
+              <SectionHeader variant="overline" style={styles.heading}>
+                {heading}
+              </SectionHeader>
+            ) : null}
+            {/* Remove sits beside the edit press, never in it: a press is one
+                accessible element, which would swallow the button. */}
+            <View style={styles.stepRow}>
+              <AppPressable
+                onPress={() => onEditStep(step)}
+                style={styles.stepPress}
+              >
+                <View style={styles.stepNumber}>
+                  <Text role="label" style={styles.stepNumberText}>
+                    {index + 1}
+                  </Text>
+                </View>
+                <Text role="body" style={styles.stepText} numberOfLines={2}>
+                  {step.instruction || t('recipes.tapToAddInstruction')}
+                </Text>
+              </AppPressable>
+              <IconButton
+                name="close-circle"
+                size="sm"
+                tone="error"
+                onPress={() => onRemoveStep(step.id)}
+                accessibilityLabel={t('a11y.removeNamed', {
+                  name: step.instruction,
+                })}
+                pulled
+              />
             </View>
-            <Text role="body" style={styles.stepText} numberOfLines={2}>
-              {step.instruction || t('recipes.tapToAddInstruction')}
-            </Text>
-          </AppPressable>
-          <IconButton
-            name="close-circle"
-            size="sm"
-            tone="error"
-            onPress={() => onRemoveStep(step.id)}
-            accessibilityLabel={t('a11y.removeNamed', {
-              name: step.instruction,
-            })}
-            pulled
-          />
-        </View>
-      ))}
+          </React.Fragment>
+        );
+      })}
       <AppPressable onPress={onAddStep} style={styles.addButton}>
         <Icon name="add-circle-outline" size="sm" tone="primary" />
         <Text role="bodyStrong" tone="accent" style={styles.addText}>
@@ -74,6 +86,10 @@ export const RecipeStepList: React.FC<RecipeStepListProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  heading: {
+    marginTop: theme.spacing.sm,
+    marginBottom: theme.spacing.xs,
+  },
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',

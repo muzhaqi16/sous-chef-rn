@@ -3,9 +3,10 @@ import { emitTutorialEvent } from '#domain/tutorialEvents';
 import type { MealPlan, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { plannedServings } from '#features/mealPlan/domain/plannedServings';
 import { countCook, type CookStart } from '#features/recipes/hooks/countCook';
-import { selectedPantryId } from '#store/accessors';
+import type { CookPantry } from '#features/recipes/types';
 import { useMealPlanItemActions } from './useMealPlanItemActions';
 import { useMealPlanPermissions } from './useMealPlanPermissions';
+import { usePlanPantry } from './usePlanPantry';
 import { usePlannedRecipes } from './usePlannedRecipe';
 
 /** The planned meal a cook completes. */
@@ -15,6 +16,7 @@ export interface PlannedCook {
   recipeName: string;
   defaultServings: number;
   startedFrom: CookStart;
+  pantry: CookPantry;
 }
 
 interface UsePlannedMealCookOptions {
@@ -40,6 +42,7 @@ export function usePlannedMealCook({
 }: UsePlannedMealCookOptions) {
   const { toggleCompleted } = useMealPlanItemActions();
   const { canEdit } = useMealPlanPermissions(mealPlan);
+  const pantry = usePlanPantry(mealPlan?.homeId ?? null);
   // The meal being cooked, kept while its sheet animates out.
   const [meal, setMeal] = useState<PlannedCook | null>(null);
   const [visible, setVisible] = useState(false);
@@ -61,6 +64,7 @@ export function usePlannedMealCook({
         recipeName: card?.name ?? item.customMealName ?? '',
         defaultServings: plannedServings(item, mealPlan),
         startedFrom,
+        pantry,
       });
       setVisible(true);
       return;
@@ -83,7 +87,7 @@ export function usePlannedMealCook({
       emitTutorialEvent('recipe.cooked');
       // The meal's answer states nothing of what its cook took.
       countCook(meal.recipeId, {
-        pantry_id: selectedPantryId(),
+        pantry_id: meal.pantry.pantryId,
         started_from: meal.startedFrom,
         state: completion.queued ? 'queued' : 'recorded',
       });

@@ -6,7 +6,7 @@ import { logger } from '#utils/environment';
 import { Telemetry } from '#services/telemetry';
 import { isNetworkError } from '#utils/isNetworkError';
 import { isGatewayFault, isServerFault } from '#apollo/utils/isServerFault';
-import { serverWaitMs } from '#apollo/utils/rateLimit';
+import { serverWait } from '#apollo/utils/rateLimit';
 import { signedInUserId, usesWithoutAccount } from '#store/accessors';
 import {
   apiReachability,
@@ -27,7 +27,7 @@ import {
   queuedSubject,
   subjectTypeOf,
 } from './queuedSubject';
-import { nameOfChange, nameOfRows } from './changeName';
+import { nameOfChange, nameOfHeldRow, nameOfRows } from './changeName';
 import { OfflineRejectedError } from './OfflineRejectedError';
 import { QUEUE_FULL_CODE, QueueCapacityError } from './types';
 import type { QueuedMutation } from './types';
@@ -148,9 +148,13 @@ export const createQueueLink = () => {
 
     // Inside a wait the API asked for, it refuses the write, so it waits in
     // the queue for the drain that the wait holds.
-    if (replayable && queueManager.isDrainHeld()) {
+    const heldMs = replayable
+      ? queueManager.drainHoldMs(operation.operationName)
+      : 0;
+    if (heldMs > 0) {
       return new Observable(observer => {
         enqueueAndComplete(operation, observer, 'asked-to-wait');
+        queueManager.requestDrain(heldMs);
       });
     }
 
@@ -171,7 +175,9 @@ export const createQueueLink = () => {
       };
       const queueInstead = (reason: QueuedReason, refusal: unknown) => {
         settled = true;
-        if (reason === 'asked-to-wait') holdForServerWait(refusal);
+        if (reason === 'asked-to-wait') {
+          holdForServerWait(refusal, operation.operationName);
+        }
         logger.info(
           `Queue Link: ${reason} while online — queuing local-first mutation ${operation.operationName}`,
         );
@@ -183,7 +189,7 @@ export const createQueueLink = () => {
           // The API sends its refusals, a rate limit's and a shed's among
           // them, as `application/graphql-response+json`, which the HTTP link
           // hands on as an answer whatever the status.
-          if (result.data == null && serverWaitMs(result) !== null) {
+          if (result.data == null && serverWait(result)) {
             queueInstead('asked-to-wait', result);
             return;
           }
@@ -251,13 +257,17 @@ function entryFor(
     const orderedBy = orderOf(operation);
     if (orderedBy) queuedMutation.orderedBy = orderedBy;
   }
+  const { cache } = operation.client;
+  const { orderedBy } = queuedMutation;
   const name =
     nameOfChange(queuedMutation) ??
     nameOfRows(
-      operation.client.cache,
+      cache,
       queuedSubject(queuedMutation).subjectIds,
       subjectTypeOf(queuedMutation),
-    );
+    ) ??
+    // A batch has no name of its own: its stack's says what it is.
+    (orderedBy ? nameOfHeldRow(orderedBy) : undefined);
   if (name) queuedMutation.name = name;
   return queuedMutation;
 }
@@ -295,14 +305,22 @@ function journalWrite(operation: ApolloLink.Operation): QueuedMutation | null {
 function queuedReasonFor(error: unknown): QueuedReason | null {
   if (isNetworkError(error)) return 'network-error';
   if (isGatewayFault(error)) return 'gateway-fault';
-  if (serverWaitMs(error) !== null) return 'asked-to-wait';
+  if (serverWait(error)) return 'asked-to-wait';
   return isServerFault(error) ? 'server-fault' : null;
 }
 
-/** A refusal naming a wait holds every replay, as a refused replay does. */
-function holdForServerWait(refusal: unknown): void {
-  const wait = serverWaitMs(refusal);
-  if (wait !== null) queueManager.holdDrain(wait);
+/** A refusal naming a wait holds what it covers, as a refused replay does. */
+function holdForServerWait(
+  refusal: unknown,
+  operationName: string | undefined,
+): void {
+  const wait = serverWait(refusal);
+  if (wait) {
+    queueManager.holdDrain(
+      wait.ms,
+      wait.oneOperation ? operationName : undefined,
+    );
+  }
 }
 
 /**
@@ -464,9 +482,20 @@ function waitsBehindQueuedWrite(operation: ApolloLink.Operation): boolean {
     variables: operation.variables,
     orderedBy: orderOf(operation),
   };
-  return [...holdsBack(write), ...dependencyIdsOf(write)].some(id =>
-    undelivered.has(id),
-  );
+  const pendingWrites = pendingWritesOf(operation.client.cache);
+  const own = pendingWriteOf(operation.getContext(), pendingWrites);
+  const rowIds = [
+    ...holdsBack(write),
+    ...(own ? pendingWrites.raisedBy(own.id) : []),
+  ];
+  if ([...rowIds, ...dependencyIdsOf(write)].some(id => undelivered.has(id))) {
+    return true;
+  }
+  // A row an undelivered write raises without naming it, as a cook does a stack.
+  return queueStore
+    .getPendingWrites()
+    .flatMap(({ id }) => pendingWrites.raisedBy(id))
+    .some(id => rowIds.includes(id));
 }
 
 function isMutation(operation: { query: DocumentNode }): boolean {

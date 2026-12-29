@@ -5,21 +5,25 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { SubScreen } from '#components/templates/SubScreen';
-import { RowCard } from '#components/atoms/RowCard';
-import { IconButton } from '#components/atoms/IconButton';
 import { Text } from '#components/atoms/Text';
-import { ListItem } from '#components/molecules/ListItem';
 import { SettingSwitch } from '#components/molecules/SettingSwitch';
+import { ItemCard } from '#components/organisms/ItemCard';
+import { SettingsSection } from '#components/organisms/SettingsSection';
+import { deleteAction } from '#components/organisms/SwipeableItem/commonActions';
+import { SwipeRowList } from '#components/organisms/SwipeRowList';
 import { TextEditBottomSheet } from '#components/organisms/TextEditBottomSheet/TextEditBottomSheet';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
-import { DataStateView } from '#components/organisms/DataStateView';
 import { useBrandLists } from '#features/profile/hooks/useBrandLists';
+import type { BrandListBrand } from '#entities/account/domain/brandList';
 import { AddBrandSheet } from '#features/profile/components/AddBrandSheet';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { brandListNameSchema } from './brandListName';
-import { RowGroup } from '#components/atoms/RowGroup';
+
+const keyOf = (brand: BrandListBrand) => brand.entryId;
 
 type BrandListScreenProps = StaticScreenProps<{ listId: string }>;
 
@@ -40,6 +44,7 @@ const BrandListContent: React.FC<BrandListScreenProps> = ({ route }) => {
   } = useBrandLists();
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
   const list = lists.find(candidate => candidate.id === listId);
 
   const confirmDelete = () => {
@@ -70,71 +75,78 @@ const BrandListContent: React.FC<BrandListScreenProps> = ({ route }) => {
             ]
           : []
       }
+      scroll="list"
+      gutter="none"
+      // Its last list deleted, the screen is on its way out.
+      state={{ value: state === 'empty' ? 'ready' : state, onRetry: onRefresh }}
     >
-      {state === 'offline' || state === 'error' ? (
-        <DataStateView
-          state={state}
-          onRetry={() => {
-            void refetch();
-          }}
-        />
-      ) : null}
       {!!list && (
-        <View style={styles.content}>
-          <SettingSwitch
-            title={t('brandLists.applies')}
-            value={list.isEnabled}
-            onValueChange={enabled => {
-              void setEnabled(list.id, enabled);
-            }}
-            testID={profileTestIDs.brandListSwitch(list.id)}
-          />
-          {list.brands.length === 0 ? (
-            <Text role="body" tone="secondary">
-              {t('brandLists.noBrands')}
-            </Text>
-          ) : (
-            <RowGroup>
-              {list.brands.map(brand => (
-                <RowCard
-                  key={brand.entryId}
+        <>
+          <ListWithControls
+            controls={
+              <SettingsSection>
+                <SettingSwitch
+                  title={t('brandLists.applies')}
+                  value={list.isEnabled}
+                  onValueChange={enabled => {
+                    void setEnabled(list.id, enabled);
+                  }}
+                  testID={profileTestIDs.brandListSwitch(list.id)}
+                />
+              </SettingsSection>
+            }
+          >
+            <SwipeRowList
+              name="BrandList"
+              rows={list.brands}
+              keyOf={keyOf}
+              renderRow={(brand, { onRemove, onSwipeableWillOpen }) => (
+                <ItemCard
+                  id={brand.entryId}
+                  title={brand.name}
+                  subtitle={brand.reason ?? undefined}
+                  rightActions={[
+                    deleteAction(t('labels.remove'), () => {
+                      onRemove(() => {
+                        void removeBrand(list.id, brand.entryId);
+                      });
+                    }),
+                  ]}
+                  onSwipeableWillOpen={onSwipeableWillOpen}
                   testID={profileTestIDs.brandEntryRow(brand.entryId)}
-                >
-                  <ListItem
-                    title={brand.name}
-                    subtitle={brand.reason ?? undefined}
-                    trailingActions={
-                      <IconButton
-                        name="close-circle-outline"
-                        tone="iconSecondary"
-                        pulled
-                        onPress={() => {
-                          void removeBrand(list.id, brand.entryId);
-                        }}
-                        accessibilityLabel={t('a11y.removeNamed', {
-                          name: brand.name,
-                        })}
-                      />
-                    }
+                />
+              )}
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              footer={
+                <View style={styles.footer}>
+                  {list.brands.length === 0 ? (
+                    <Text role="body" tone="secondary">
+                      {t('brandLists.noBrands')}
+                    </Text>
+                  ) : null}
+                  <SettingsSection
+                    items={[
+                      {
+                        key: 'rename',
+                        type: 'action',
+                        label: t('brandLists.rename'),
+                        onPress: () => setRenaming(true),
+                        testID: profileTestIDs.brandListRename,
+                      },
+                      {
+                        key: 'delete',
+                        type: 'action',
+                        label: t('brandLists.deleteList'),
+                        onPress: confirmDelete,
+                        testID: profileTestIDs.brandListDelete,
+                      },
+                    ]}
                   />
-                </RowCard>
-              ))}
-            </RowGroup>
-          )}
-          <View>
-            <RowCard testID={profileTestIDs.brandListRename}>
-              <ListItem
-                title={t('brandLists.rename')}
-                onPress={() => setRenaming(true)}
-              />
-            </RowCard>
-            <RowCard testID={profileTestIDs.brandListDelete}>
-              <ListItem
-                title={t('brandLists.deleteList')}
-                onPress={confirmDelete}
-              />
-            </RowCard>
-          </View>
+                </View>
+              }
+            />
+          </ListWithControls>
           <AddBrandSheet
             visible={adding}
             listName={list.name}
@@ -156,7 +168,7 @@ const BrandListContent: React.FC<BrandListScreenProps> = ({ route }) => {
               void renameList(list.id, name.trim());
             }}
           />
-        </View>
+        </>
       )}
     </SubScreen>
   );
@@ -176,7 +188,9 @@ export const BrandListScreen: React.FC<BrandListScreenProps> = props => {
 };
 
 const styles = StyleSheet.create(theme => ({
-  content: {
+  // The last brand's card carries its own gap, so the footer adds the rest.
+  footer: {
+    marginTop: theme.layout.stackGap - theme.layout.rowGap,
     gap: theme.layout.stackGap,
   },
 }));

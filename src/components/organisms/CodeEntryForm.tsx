@@ -17,7 +17,7 @@ interface CodeEntryFormProps {
   submitLabel: string;
   /** Shown on the field when it is submitted blank. */
   requiredMessage: () => string;
-  /** Receives the trimmed code; a blank one never reaches it. */
+  /** Receives the code as issued, in capitals; a blank one never reaches it. */
   onSubmit: (code: string) => void;
   submitting?: boolean;
 }
@@ -53,7 +53,7 @@ export const CodeEntryForm: React.FC<CodeEntryFormProps> = ({
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             placeholder={placeholder}
-            autoCapitalize="none"
+            autoCapitalize="characters"
             autoCorrect={false}
             editable={!submitting}
             errorMessage={fieldState.error?.message}

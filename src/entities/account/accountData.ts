@@ -96,7 +96,11 @@ const toAccount = (row: AccountRow): Account => ({
     fatTarget: row.dietaryProfile.fatTargetGrams,
     cooksFor: row.dietaryProfile.cooksFor,
     religiousDiet: row.dietaryProfile.religiousDiet,
-    maxCookTimeMinutes: row.dietaryProfile.maxCookTimeMinutes,
+    // A limit of 0 fits no recipe, so it reads as none.
+    maxCookTimeMinutes:
+      row.dietaryProfile.maxCookTimeMinutes === 0
+        ? null
+        : row.dietaryProfile.maxCookTimeMinutes,
   },
   defaultHomeId: row.defaultHomeId,
 });

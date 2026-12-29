@@ -444,14 +444,6 @@ describe('the meal plan tab', () => {
                 }
               : { stacks: [] },
           })),
-          recipe: {
-            id: 'recipe-1',
-            missingIngredientsConnection: {
-              edges: ingredients.map(({ name }) => ({
-                node: { id: `ri-${name}` },
-              })),
-            },
-          },
         })
         .answersFrom(StockCheckOfStacksDocument, ({ ids }) => ({
           pantryItemsByIds: [ids].flat().map(id => ({
@@ -1345,7 +1337,18 @@ describe('a plan', () => {
 
     await user.clear(name);
     await user.type(name, 'Our week');
-    await user.press(screen.getByRole('button', { name: t('labels.save') }));
+    const description = screen.getByPlaceholderText(
+      t('saveAsTemplate.descriptionPlaceholder'),
+    );
+    const saveTemplate = () =>
+      user.press(screen.getByRole('button', { name: t('labels.save') }));
+    fireEvent.changeText(description, 'd'.repeat(2001));
+    await saveTemplate();
+    expect(
+      screen.getByText(t('errors.textTooLong', { max: 2000 })),
+    ).toBeVisible();
+    fireEvent.changeText(description, '');
+    await saveTemplate();
     await server.answered(CreateMealTemplateDocument);
 
     expect(inputsSent(server, CreateMealTemplateDocument)).toEqual([

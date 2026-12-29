@@ -138,7 +138,6 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
           multiSelect
           onError={onError}
           disabled={disabled}
-          isProfile={false}
         >
           <View style={styles.placeholderContainer}>
             <Icon name="camera-outline" size="lg" tone="textSecondary" />
@@ -220,7 +219,6 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
             multiSelect
             onError={onError}
             disabled={disabled}
-            isProfile={false}
           >
             <View style={styles.addMoreButton}>
               <Icon name="camera-outline" size="md" tone="primary" />

@@ -87,8 +87,8 @@ All three must pass — the same checks run in CI on every pull request.
 
 ### Git hooks (installed automatically via husky)
 
-- **pre-commit** — lint-staged (ESLint, Prettier and related Jest tests on
-  staged files), then the sub-second whole-tree checks: i18n keys, version
+- **pre-commit** — lint-staged (ESLint, Prettier and each staged file's own
+  Jest tests), then the sub-second whole-tree checks: i18n keys, version
   sync, startup origin, launch-arg auth.
 - **commit-msg** — commit messages must follow
   [Conventional Commits](https://www.conventionalcommits.org/) (e.g.

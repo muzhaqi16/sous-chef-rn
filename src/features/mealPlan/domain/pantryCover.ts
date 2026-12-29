@@ -100,6 +100,8 @@ interface JudgedStock {
 
 /** How the server matched one line of a recipe to the pantry. */
 export interface LineMatch {
+  /** Salt, oil and the like, which the pantry has no stack of. */
+  readonly isUntrackedBasic: boolean;
   /**
    * Every stack that serves the line, in the order a cook draws them, holding
    * `held` in the line's unit: null when that unit cannot express it.
@@ -117,8 +119,6 @@ export interface RecipeMatches {
   readonly servings: number;
   /** By recipe line. */
   readonly lines: ReadonlyMap<string, LineMatch>;
-  /** The lines the home lacks, pantry basics left out. */
-  readonly missing: ReadonlySet<string>;
 }
 
 const NOTHING: IngredientCover = { stacks: [], isUnheldBasic: false };
@@ -202,20 +202,14 @@ export function serverCover(
     );
     // A line written here that the server has not taken yet has no match.
     const match = answer?.lines.get(ingredientId);
-    if (!answer || !match) return NOTHING;
-    const holding = match.stacks.filter(
-      ({ held: amount }) => amount?.quantity !== 0,
-    );
-    const serving = holding.flatMap(({ id, held: amount, confidence }) => {
+    if (!match) return NOTHING;
+    const serving = match.stacks.flatMap(({ id, held: amount, confidence }) => {
       const stack = held.get(id);
-      if (!stack || stack.heldQuantity <= 0) return [];
+      if (!stack || stack.heldQuantity <= 0 || amount?.quantity === 0)
+        return [];
       const available = amount && inNeededUnit(amount, needed, units);
       return [servingStack(stack, available, system, confidence)];
     });
-    return {
-      stacks: serving,
-      // Neither held, as the server sees the pantry, nor missing: a basic.
-      isUnheldBasic: holding.length === 0 && !answer.missing.has(ingredientId),
-    };
+    return { stacks: serving, isUnheldBasic: match.isUntrackedBasic };
   };
 }

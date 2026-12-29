@@ -15,6 +15,7 @@
     "startDateRequiredMessage": "Selecciona una fecha de inicio.",
     "failedToCreate": "No se pudo crear el plan de comidas.",
     "needsThePlan": "Este plan aún no está en este dispositivo. Conéctate a internet para cargarlo.",
+    "overlaps": "Ya tienes un plan personal en algunas de esas fechas. Elige otras fechas o comparte el plan con un hogar.",
     "addNeedsPlan": "Crea primero un plan de comidas y luego añade comidas.",
     "noAddPermission": "Puedes ver este plan, pero no añadirle comidas.",
     "needsTheTemplate": "Esta plantilla aún no está en este dispositivo. Conéctate a internet para cargarla.",
@@ -207,7 +208,8 @@
     "failedToRemoveItem": "No se pudo eliminar la comida",
     "savedRecipe": "Receta guardada",
     "chooseRecipe": "Elegir una receta guardada",
-    "changeRecipe": "Cambiar receta"
+    "changeRecipe": "Cambiar receta",
+    "slotTaken": "Ese día ya tiene una comida de este tipo. Elige otro día u otro tipo de comida."
   },
   "mealPlanSelector": {
     "title": "Seleccionar plan de comidas",
@@ -222,6 +224,8 @@
     "savedAsTemplate": "¡Plan de comidas guardado como plantilla!",
     "templateDeleted": "Plantilla eliminada",
     "templateDuplicated": "¡Plantilla duplicada!",
+    "crowdedOut_one": "Se omitió {{count}} comida: una plantilla guarda una sola por día y tipo de comida.",
+    "crowdedOut_other": "Se omitieron {{count}} comidas: una plantilla guarda una sola por día y tipo de comida.",
     "deleteFailed": "No se pudo eliminar la plantilla"
   },
   "weekPlanner": {

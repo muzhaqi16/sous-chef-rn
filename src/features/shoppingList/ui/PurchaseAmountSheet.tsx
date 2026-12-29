@@ -15,8 +15,12 @@ import {
   type ThemedTextInputRef,
 } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
-import { formatQuantityForInput } from '#utils/formatQuantity';
-import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { Label } from '#components/atoms/Label';
+import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
+import { AmountInput } from '#components/molecules/AmountInput';
+import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
+import { formatQuantityForInput, labelInUnit } from '#utils/formatQuantity';
+import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   currencySymbol,
   formatNumberForInput,
@@ -30,7 +34,6 @@ import {
 import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
-import { SectionHeader } from '#components/atoms/SectionHeader';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
   parseMoneyInput,
@@ -38,7 +41,10 @@ import {
   withinQuantityCap,
 } from '#utils/validation/common';
 import { purchaseAmountSchema } from './purchaseAmountFormConfig';
-import { useFormatCurrency } from '#hooks/settings/useMoney';
+import {
+  useCurrencyDecimals,
+  useFormatCurrency,
+} from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 interface PurchaseAmountSheetItem {
@@ -79,8 +85,10 @@ interface PurchaseAmountSheetProps {
 
 /** A quantity the form accepts, or null while it holds none. */
 const usableQuantity = (input: string): number | null => {
-  const quantity = parseDecimalInput(input);
-  return quantity > 0 && withinQuantityCap(input) ? quantity : null;
+  const quantity = parseFractionalInput(input);
+  return quantity !== null && quantity > 0 && withinQuantityCap(input)
+    ? quantity
+    : null;
 };
 
 /**
@@ -95,7 +103,7 @@ type PurchaseAmountFormProps = Omit<
   'visible' | 'item'
 > & { item: PurchaseAmountSheetItem };
 
-interface AmountFieldProps {
+interface PriceFieldProps {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
@@ -103,16 +111,13 @@ interface AmountFieldProps {
   error?: string;
   /** The input, which a refused confirm focuses. */
   ref: React.Ref<ThemedTextInputRef>;
-  prefix?: string | null;
-  suffix?: string | null;
-  maxLength: number;
-  placeholder?: string;
-  testID: string;
-  errorTestID: string;
+  /** The symbol of the currency it is in, where that is known. */
+  prefix: string | null;
+  placeholder: string;
 }
 
-/** One amount in a box with its currency or unit, its error below. */
-const AmountField: React.FC<AmountFieldProps> = ({
+/** What was paid, in a box with its currency, its error below. */
+const PriceField: React.FC<PriceFieldProps> = ({
   label,
   value,
   onChangeText,
@@ -120,24 +125,14 @@ const AmountField: React.FC<AmountFieldProps> = ({
   error,
   ref,
   prefix,
-  suffix,
-  maxLength,
   placeholder,
-  testID,
-  errorTestID,
 }) => {
   const field = useLabelledField({ label, error });
   const variantStyles = styles.useVariants({ error: !!error });
 
   return (
-    <View>
-      <SectionHeader
-        variant="overline"
-        style={variantStyles.sectionLabel}
-        {...field.labelProps}
-      >
-        {label}
-      </SectionHeader>
+    <View style={variantStyles.labelled}>
+      <Label {...field.labelProps}>{label}</Label>
       <View style={variantStyles.inputRow}>
         {prefix ? (
           <Text role="body" tone="secondary" style={variantStyles.prefix}>
@@ -152,23 +147,17 @@ const AmountField: React.FC<AmountFieldProps> = ({
           onBlur={onBlur}
           keyboardType="decimal-pad"
           selectTextOnFocus
-          maxLength={maxLength}
+          maxLength={16}
           placeholder={placeholder}
-          testID={testID}
+          testID={shoppingListTestIDs.purchasePriceInput}
           {...field.inputProps}
         />
-        {suffix ? (
-          <Text role="body" tone="secondary" style={variantStyles.affix}>
-            {suffix}
-          </Text>
-        ) : null}
       </View>
       {error ? (
         <Text
           role="error"
           tone="error"
-          style={variantStyles.fieldError}
-          testID={errorTestID}
+          testID={shoppingListTestIDs.purchasePriceError}
         >
           {error}
         </Text>
@@ -191,15 +180,14 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
 }) => {
   const { t } = useTranslation('shoppingList');
   const money = useFormatCurrency();
+  const { unitNamedBy } = useHeldUnitResolver();
 
   // The seed is read back by the parsers, so it must carry the device's
   // separator; a period reads as grouping on a comma device.
   const { control, handleSubmit, formState } = useForm({
     resolver: yupResolver(purchaseAmountSchema),
     defaultValues: {
-      quantity: formatQuantityForInput(item.requestedQuantity, {
-        notation: 'decimal',
-      }),
+      quantity: formatQuantityForInput(item.requestedQuantity),
       totalPaid: '',
     },
     mode: 'onTouched',
@@ -212,8 +200,13 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
   // would record a guess as the price paid, which the API never counts. With
   // prices off the sheet suggests no price at all.
   const showPrices = useBudgetAndPricesEnabled();
+  const decimalsOf = useCurrencyDecimals();
   const estimatedTotal = showPrices
-    ? totalFromUnitPrice(item.estimatedPrice, item.requestedQuantity)
+    ? totalFromUnitPrice(
+        item.estimatedPrice,
+        item.requestedQuantity,
+        currency ? decimalsOf(currency) : undefined,
+      )
     : null;
 
   const [quantityInput, priceInput] = useWatch({
@@ -229,11 +222,9 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
       : null;
 
   const confirm = handleSubmit(values => {
-    onConfirm(
-      parseDecimalInput(values.quantity),
-      parseMoneyInput(values.totalPaid) ?? null,
-      picked,
-    );
+    const quantity = parseFractionalInput(values.quantity);
+    if (quantity === null) return;
+    onConfirm(quantity, parseMoneyInput(values.totalPaid) ?? null, picked);
   }, reportValidationErrors);
 
   return (
@@ -259,17 +250,17 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
           control={control}
           name="quantity"
           render={({ field, fieldState }) => (
-            <AmountField
+            <AmountInput
               ref={field.ref}
               value={field.value}
               onChangeText={field.onChange}
-              onBlur={field.onBlur}
               error={fieldState.error?.message}
-              label={t('labels.quantity')}
-              suffix={item.unitName}
-              maxLength={10}
+              label={labelInUnit(t('labels.quantity'), {
+                name: item.unitName,
+              })}
+              required
+              unit={unitNamedBy(null, item.unitName ?? '') ?? null}
               testID={shoppingListTestIDs.purchaseQuantityInput}
-              errorTestID={shoppingListTestIDs.purchaseQuantityError}
             />
           )}
         />
@@ -280,7 +271,7 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
               control={control}
               name="totalPaid"
               render={({ field, fieldState }) => (
-                <AmountField
+                <PriceField
                   ref={field.ref}
                   value={field.value}
                   onChangeText={field.onChange}
@@ -288,7 +279,6 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
                   error={fieldState.error?.message}
                   label={t('labels.totalPaid')}
                   prefix={currency ? currencySymbol(currency) : null}
-                  maxLength={16}
                   placeholder={
                     estimatedTotal == null
                       ? localizeNumericHint(
@@ -296,8 +286,6 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
                         )
                       : formatPrice(estimatedTotal)
                   }
-                  testID={shoppingListTestIDs.purchasePriceInput}
-                  errorTestID={shoppingListTestIDs.purchasePriceError}
                 />
               )}
             />
@@ -383,11 +371,8 @@ const styles = StyleSheet.create(theme => ({
   itemName: {
     textAlign: 'center',
   },
-  sectionLabel: {
-    marginBottom: theme.spacing.sm,
-  },
-  fieldError: {
-    marginTop: theme.spacing.xs,
+  labelled: {
+    gap: theme.spacing.sm,
   },
   inputRow: {
     flexDirection: 'row',
@@ -405,13 +390,10 @@ const styles = StyleSheet.create(theme => ({
     },
   },
   input: {
+    ...singleLineInputStyle(theme),
     flex: 1,
-    ...theme.type.subheading,
-    paddingVertical: theme.spacing.md,
+    paddingHorizontal: 0,
     color: theme.colors.textPrimary,
-  },
-  affix: {
-    marginLeft: theme.spacing.sm,
   },
   perUnitHint: {
     marginTop: theme.spacing.xs,

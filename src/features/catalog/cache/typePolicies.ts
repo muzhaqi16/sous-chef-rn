@@ -1,6 +1,18 @@
 import type { StrictTypedTypePolicies } from '#graphql/generated/typePolicies.generated';
+import type { KeyArgsFunction } from '@apollo/client/cache';
 import type { StoreValue } from '@apollo/client/utilities';
 import { readByIdFromCache } from '#apollo/cacheFieldPolicies';
+
+/**
+ * A lookup answers with the scanned barcode's own pack, on the item every pack
+ * of it shares, so those facts are kept by lookup: a 28 oz can read after a
+ * 14 oz one leaves the first one's size. Read without a lookup, they are the
+ * item's own.
+ */
+const packFact = {
+  keyArgs: ((_args, { variables }) =>
+    variables?.lookup ? ['$lookup'] : false) satisfies KeyArgsFunction,
+};
 
 /**
  * A catalog item's media and nutrition survive a response that OMITS them, while an explicit null still clears — that is how an image is removed.
@@ -35,6 +47,19 @@ export const catalogTypePolicies: StrictTypedTypePolicies = {
       storePrices: { merge: false },
       similarStorePrices: { merge: false },
       priceComparison: { merge: false },
+      netWeight: packFact,
+      netWeightKind: packFact,
+      packageSize: packFact,
+      packs: packFact,
+      matchedVariation: packFact,
+      variationBrand: packFact,
+      // Counted in packages only where the pack's size is known.
+      trackingUnit: {
+        keyArgs: (args, { variables }) => {
+          if (!args?.pantryId) return false;
+          return variables?.lookup ? ['pantryId', '$lookup'] : ['pantryId'];
+        },
+      },
     },
   },
   // No id: a query asking for the usual in a second unit joins the summary

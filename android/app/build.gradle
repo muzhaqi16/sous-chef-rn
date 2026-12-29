@@ -64,7 +64,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // A Play build passes the code Play assigns (-PversionCode); a local build keeps 211.
         versionCode((project.findProperty('versionCode') ?: 211) as Integer)
-        versionName "5.0.10"
+        versionName "5.0.11"
         testBuildType System.getProperty('testBuildType', 'debug')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -204,9 +204,8 @@ if (file("google-services.json").exists()) {
     apply plugin: "com.google.gms.google-services"
     // Needs the same Firebase config, so it applies under the same condition.
     apply plugin: "com.google.firebase.crashlytics"
-    // Registers uploadCrashlyticsSymbolFileRelease, which the Play Store CI build
-    // runs; the upload never happens on its own. Without symbols a native crash
-    // shows no frames.
+    // Puts each native library's build ID in the app, which is how Crashlytics
+    // finds its symbols. build-android.yml's `upload-symbols` job sends those.
     android.buildTypes.getByName("release").firebaseCrashlytics {
         nativeSymbolUploadEnabled true
     }

@@ -55,6 +55,7 @@ export interface MealPlanSeed {
   ownerId?: string;
   /** Who made it; its owner unless stated. */
   creatorId?: string | null;
+  createdAt?: string;
   budget?: Money | null;
   dietaryProfileId?: string | null;
   /** Its meals the device holds, each landed as the server's newer copy. */
@@ -89,6 +90,7 @@ export const aMealPlan = ({
   servings = 4,
   ownerId = 'user-1',
   creatorId = ownerId,
+  createdAt,
   budget = null,
   dietaryProfileId = null,
   meals = [],
@@ -109,6 +111,7 @@ export const aMealPlan = ({
           planServings: servings,
           user: { __typename: 'User', id: ownerId },
           createdBy: creatorId ? { __typename: 'User', id: creatorId } : null,
+          ...(createdAt !== undefined && { createdAt }),
           budgetAmount: statedMoney(budget),
           dietaryProfile: dietaryProfileId
             ? { __typename: 'DietaryProfile', id: dietaryProfileId }

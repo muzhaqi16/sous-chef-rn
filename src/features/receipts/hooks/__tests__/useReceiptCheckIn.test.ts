@@ -173,12 +173,16 @@ describe('useReceiptCheckIn', () => {
     ]);
   });
 
-  it("states the one cause every refused line shares, in the reader's language, and records its log id", async () => {
+  it("states the one cause every refused line shares, in the reader's language, and keeps what each was refused on", async () => {
     const server = new EdgeServer().answersFrom(
       CreateReceiptCheckInDocument,
       checkInAnswer({
         refuses: () => true,
-        failure: { code: ErrorCode.ValidationFailed, errorId: 'err-1' },
+        failure: {
+          code: ErrorCode.ValidationFailed,
+          errorId: 'err-1',
+          issues: [{ path: 'lines[0].totalPrice' }],
+        },
       }),
     );
     const { result } = setUp(server);
@@ -195,6 +199,10 @@ describe('useReceiptCheckIn', () => {
     expect(toastService.error).toHaveBeenCalledWith(
       `Couldn't add 2 lines (Cubanelle pepper): ${cause}`,
     );
+    expect(result.current.draft?.failedOn).toEqual({
+      0: 'totalPrice',
+      1: 'totalPrice',
+    });
     expect(Telemetry.trackEvent).toHaveBeenCalledWith(
       'receipt_check_in_lines_failed',
       expect.objectContaining({

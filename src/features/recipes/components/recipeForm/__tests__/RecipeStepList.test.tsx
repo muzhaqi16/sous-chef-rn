@@ -7,7 +7,12 @@ const t = translateIn('recipes');
 
 const onEditStep = jest.fn();
 const onRemoveStep = jest.fn();
-const step = { id: 'tmp-1', instruction: 'Whisk the eggs', sortOrder: 0 };
+const step = {
+  id: 'tmp-1',
+  instruction: 'Whisk the eggs',
+  section: 'Batter',
+  sortOrder: 0,
+};
 
 const renderList = () =>
   render(
@@ -30,6 +35,11 @@ beforeEach(() => jest.clearAllMocks());
 // Remove inside the edit press would be swallowed by it, for a screen reader
 // and a tap alike.
 describe('RecipeStepList', () => {
+  it('shows the heading a step falls under', () => {
+    renderList();
+    expect(screen.getByRole('header', { name: 'Batter' })).toBeOnTheScreen();
+  });
+
   it('reaches the remove button apart from the step’s edit press', () => {
     renderList();
     expect(edit()).not.toContainElement(remove());

@@ -13,9 +13,12 @@ import {
   reachRead,
   refuseReach,
 } from '#/test-utils/builders/feed';
+import { aPantry } from '#/test-utils/builders/pantry';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { aHome } from '#/test-utils/builders/home';
 import {
   aRecipe,
+  aRecipeAnswer,
   noOtherRecipes,
   theSaves,
   type SaveSeed,
@@ -29,11 +32,16 @@ import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { Diet, ExternalSource } from '#graphql/generated/schemaTypes';
-import { OpenCatalogRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import {
+  GetRecipeDocument,
+  OpenCatalogRecipeDocument,
+} from '#features/recipes/graphql/recipe.generated';
 import {
   SearchRecipesConnectionDocument,
   type SearchRecipesConnectionQuery,
 } from '#features/recipes/hooks/useRecipeSearch.generated';
+import { RecipeDietaryAlertsDocument } from '#features/recipes/hooks/useRecipeDietaryAlerts.generated';
+import { recipesTestIDs } from '#features/recipes/testIDs';
 import { MealTimesDocument } from '#features/mealPlan/hooks/useMealIsOver.generated';
 import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
 import { AddMealSheet } from '../AddMealSheet';
@@ -463,6 +471,57 @@ describe('AddMealSheet', () => {
 
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith('r1', 'LUNCH');
       expect(defaultProps.onClose).toHaveBeenCalled();
+    });
+
+    it('says in its preview whom a flagged ingredient concerns, and plans nothing', async () => {
+      const server = searching()
+        .answers(
+          GetRecipeDocument,
+          aRecipeAnswer({
+            id: 'r1',
+            name: 'Pasta Carbonara',
+            lines: [{ id: 'line-1', name: 'peanuts' }],
+          }),
+        )
+        .answers(RecipeDietaryAlertsDocument, {
+          recipe: {
+            id: 'r1',
+            ingredientsConnection: {
+              edges: [
+                {
+                  node: {
+                    id: 'line-1',
+                    dietaryAlerts: [
+                      {
+                        state: 'CONTAINS',
+                        membership: { id: 'member-h1-user-2' },
+                        restriction: {
+                          id: 'allergy',
+                          intolerance: 'PEANUT',
+                          severity: 'ALLERGY',
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        });
+      renderOnDevice(<AddMealSheet {...defaultProps} />, {
+        seed: [
+          aHome({ id: 'h1', members: [{ userId: 'user-2', name: 'Ana' }] }),
+          aPantry({ id: 'p1', homeId: 'h1', selected: true }),
+          theSaves(PASTA),
+        ],
+        link: server.link,
+      });
+      await user.press(screen.getByText('Pasta Carbonara'));
+      await server.answered(RecipeDietaryAlertsDocument);
+      await user.press(screen.getByTestId(recipesTestIDs.ingredientTile(0)));
+
+      expect(screen.getByText('Ana')).toBeOnTheScreen();
+      expect(defaultProps.onAddRecipe).not.toHaveBeenCalled();
     });
 
     it('leaves the search as it was when the preview goes back', async () => {

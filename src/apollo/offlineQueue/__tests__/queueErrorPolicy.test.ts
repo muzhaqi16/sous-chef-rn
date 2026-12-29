@@ -354,15 +354,23 @@ describe('classifyError — load shedding and rate limits', () => {
   });
 
   // A re-send inside the window is refused again and spends the budget.
-  it.each(['RATE_LIMIT_EXCEEDED', 'OPERATION_RATE_LIMITED'])(
-    'defers %s without an in-run retry, holding for its retryAfter',
-    code => {
+  it.each([
+    [{ code: 'RATE_LIMIT_EXCEEDED', limiter: 'ip' }, undefined],
+    [{ code: 'RATE_LIMIT_EXCEEDED' }, true],
+    [{ code: 'OPERATION_RATE_LIMITED' }, true],
+  ])(
+    'defers %j without an in-run retry, holding for its retryAfter',
+    (extensions, entryScoped) => {
       const queueError = classifyError(
         new CombinedGraphQLErrors({
           errors: [
             {
               message: 'Refused',
-              extensions: { code, disposition: 'RETRY', retryAfter: 42 },
+              extensions: {
+                ...extensions,
+                disposition: 'RETRY',
+                retryAfter: 42,
+              },
             },
           ],
         }),
@@ -370,8 +378,9 @@ describe('classifyError — load shedding and rate limits', () => {
 
       expect(queueError.type).toBe('server');
       expect(queueError.retryable).toBe(false);
-      expect(queueError.code).toBe(code);
+      expect(queueError.code).toBe(extensions.code);
       expect(queueError.retryAfterMs).toBe(42_000);
+      expect(queueError.entryScoped).toBe(entryScoped);
     },
   );
 

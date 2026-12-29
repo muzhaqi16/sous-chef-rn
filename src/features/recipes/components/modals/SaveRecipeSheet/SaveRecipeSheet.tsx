@@ -15,7 +15,7 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
-import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#features/recipes/domain/savedNoteLimit';
+import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#features/recipes/domain/recipeLimits';
 import { reportValidationErrors } from '#utils/validation/common';
 import { defaultFolderFirst } from '#features/recipes/utils/folders';
 import { tagToAdd } from '#features/recipes/utils/tags';

@@ -18,10 +18,7 @@ import { theKitchenUnits } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { counted } from '#/test-utils/countedEvents';
 import { Button } from '#components/molecules/Button';
-import {
-  EMPTY_LEVEL,
-  PACKAGE_LEVELS,
-} from '#entities/pantryItem/domain/openPackage';
+import { EMPTY_LEVEL, PART_LEVELS } from '#domain/partLevels';
 import { usePantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import {
   PantryModalsProvider,
@@ -39,6 +36,7 @@ import { todayKey } from '#utils/dateUtils';
 import { ConsumePantryItemModal } from '../ConsumePantryItemModal';
 
 const t = translateIn('pantry');
+const common = translateIn('common');
 
 /** Five pounds of flour, used by the pound. */
 const FLOUR: PantryItemSeed = {
@@ -118,6 +116,19 @@ const discard = () => {
 
 const MORE_THAN_HELD = (amount = '5') =>
   t('deduction.exceedsAvailableConsume', { amount, unit: 'lbs' });
+const level = () => screen.getByTestId(pantryTestIDs.packageLevel);
+const setLevel = (part: number) =>
+  fireEvent.press(
+    screen.getByTestId(
+      pantryTestIDs.packageLevelMark(PART_LEVELS.indexOf(part)),
+    ),
+  );
+const stepLevel = (actionName: 'increment' | 'decrement') =>
+  fireEvent(level(), 'accessibilityAction', { nativeEvent: { actionName } });
+/** What a level says it leaves. */
+const leaves = (amount: string, unit = 'jar') => ({
+  text: t('amountInput.remainingAfter', { amount, unit }),
+});
 const LEFT_WOULD_BE = (amount: string) =>
   t('deduction.exceedsAvailable', { amount, unit: 'lbs' });
 
@@ -244,34 +255,33 @@ it('holds the amount to the stock no more once the use is sent', async () => {
 
 it('sets the amount by the level it leaves the open jar at, and the level by the amount', async () => {
   const server = openUse(HONEY);
-  const level = () => screen.getByTestId(pantryTestIDs.packageLevel);
-  const leaves = (amount: string, unit = 'jar') => ({
-    text: t('deduction.remainingAfter', { amount, unit }),
-  });
   expect(level()).toHaveAccessibilityValue(leaves('0', 'jars'));
 
-  const half = PACKAGE_LEVELS.indexOf(1 / 2);
-  fireEvent.press(screen.getByTestId(pantryTestIDs.packageLevelMark(half)));
+  setLevel(1 / 2);
   expect(amountField()).toHaveDisplayValue('1/2');
   expect(level()).toHaveAccessibilityValue(leaves('1/2'));
 
   // An amount near the mark reads as it, and the mark sets it exactly.
   typeAmount('0.48');
-  fireEvent.press(screen.getByTestId(pantryTestIDs.packageLevelMark(half)));
+  setLevel(1 / 2);
   expect(amountField()).toHaveDisplayValue('1/2');
+
+  // A spoonful comes out of the same jar, and moves by a quarter.
+  fireEvent.press(screen.getByText('tbsp'));
+  setLevel(1 / 2);
+  expect(amountField()).toHaveDisplayValue('8');
+  expect(level()).toHaveAccessibilityValue(leaves('1/2'));
+  fireEvent.press(
+    screen.getByRole('button', { name: common('amountInput.decrease') }),
+  );
+  expect(amountField()).toHaveDisplayValue('7 3/4');
+  fireEvent.press(screen.getByText('jar'));
 
   // A quarter used leaves ¾, and a step down from there ⅔.
   typeAmount('0.25');
   expect(level()).toHaveAccessibilityValue(leaves('3/4'));
-  fireEvent(level(), 'accessibilityAction', {
-    nativeEvent: { actionName: 'decrement' },
-  });
+  stepLevel('decrement');
   expect(amountField()).toHaveDisplayValue('1/3');
-
-  // A spoonful is measured, so no level is judged for it.
-  fireEvent.press(screen.getByText('tbsp'));
-  expect(screen.queryByTestId(pantryTestIDs.packageLevel)).toBeNull();
-  fireEvent.press(screen.getByText('jar'));
 
   await confirm();
   await server.receives(CreatePantryItemUsageDocument);
@@ -286,18 +296,9 @@ it('sets the amount by the level it leaves the open jar at, and the level by the
   ]);
 });
 
-it('counts an amount taken off a chip as one the sheet offered, whatever unit it ends in', async () => {
-  const server = openUse({
-    ...HONEY,
-    useUnits: [
-      { symbol: 'jar' },
-      { symbol: 'cup', type: 'VOLUME', fractions: [1 / 4] },
-    ],
-  });
+it('counts an amount left as it opened as one the sheet offered', async () => {
+  const server = openUse(HONEY);
 
-  fireEvent.press(screen.getByText('cup'));
-  fireEvent.press(screen.getByText('1/4 cup'));
-  fireEvent.press(screen.getByText('jar'));
   await confirm();
   await server.receives(CreatePantryItemUsageDocument);
 
@@ -326,19 +327,69 @@ it('empties the open jar of several by all it holds, more than the field can say
   ]);
 });
 
-it('judges no level where two jars are open, and offers the unit’s fractions', () => {
-  openUse({
-    ...HONEY,
-    quantity: 0.75,
-    fullPackages: 0,
-    batches: [
-      aPantryItemBatch({ id: 'b1', quantity: 0.25 }),
-      aPantryItemBatch({ id: 'b2', quantity: 0.5 }),
-    ],
-  });
+it.each<[string, PantryItemSeed, string, string]>([
+  [
+    'loose food',
+    {
+      id: 'bacon',
+      quantity: 12,
+      unit: { symbol: 'oz', type: 'WEIGHT' },
+      useUnits: [{ symbol: 'oz', type: 'WEIGHT' }],
+    },
+    '6',
+    '8',
+  ],
+  [
+    'two jars both open',
+    {
+      ...HONEY,
+      quantity: 0.75,
+      fullPackages: 0,
+      batches: [
+        aPantryItemBatch({ id: 'b1', quantity: 0.25 }),
+        aPantryItemBatch({ id: 'b2', quantity: 0.5 }),
+      ],
+    },
+    '0.38',
+    '1/2',
+  ],
+  [
+    'jars of two sizes, by the gram',
+    {
+      id: 'olives',
+      quantity: 3,
+      unit: { symbol: 'jar' },
+      useUnits: [{ symbol: 'g', type: 'WEIGHT' }, { symbol: 'jar' }],
+      netWeight: 400,
+      netWeightUnit: { symbol: 'g', type: 'WEIGHT' },
+      remainingNetWeight: 1000,
+      batches: [
+        aPantryItemBatch({
+          id: 'b1',
+          quantity: 2,
+          netWeight: 400,
+          remainingNetWeight: 800,
+        }),
+        aPantryItemBatch({
+          id: 'b2',
+          quantity: 1,
+          netWeight: 200,
+          remainingNetWeight: 200,
+        }),
+      ],
+    },
+    '500',
+    '667',
+  ],
+])('sets a level of all there is of %s', (_of, stack, half, twoThirds) => {
+  openUse(stack);
 
-  expect(screen.queryByTestId(pantryTestIDs.packageLevel)).toBeNull();
-  expect(screen.getByText('1/4 jar')).toBeOnTheScreen();
+  setLevel(1 / 2);
+  expect(amountField()).toHaveDisplayValue(half);
+
+  // One step down leaves a third.
+  stepLevel('decrement');
+  expect(amountField()).toHaveDisplayValue(twoThirds);
 });
 
 describe('a spoonful of a jar that says no size', () => {
@@ -364,7 +415,7 @@ describe('a spoonful of a jar that says no size', () => {
     expect(screen.getByText('4 tbsp, about 1/4 jar')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        t('deduction.remainingAfter', { amount: '3/4', unit: 'jar' }),
+        t('amountInput.remainingAfter', { amount: '3/4', unit: 'jar' }),
       ),
     ).toBeOnTheScreen();
     await confirm();
@@ -549,7 +600,7 @@ describe('an amount it cannot use', () => {
       ).toBeEnabled();
       expect(
         screen.getByTestId(
-          pantryTestIDs.packageLevelMark(PACKAGE_LEVELS.indexOf(1 / 2)),
+          pantryTestIDs.packageLevelMark(PART_LEVELS.indexOf(1 / 2)),
         ),
       ).toBeDisabled();
 
@@ -559,8 +610,8 @@ describe('an amount it cannot use', () => {
       expect(
         screen.getByText(
           t('deduction.exceedsAvailableConsume', {
-            amount: '0.25',
-            unit: 'bags',
+            amount: '1/4',
+            unit: 'bag',
           }),
         ),
       ).toBeOnTheScreen();
@@ -581,6 +632,7 @@ describe('an amount it cannot use', () => {
         used({
           usageAmount: { isWholeStack: true },
           targetBatchId: 'b1',
+          sealedBatchId: expect.any(String),
         }),
       ]);
       expect(screen.queryByText(t('jobs.use'))).toBeNull();

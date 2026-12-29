@@ -69,7 +69,8 @@ server lists and pokes only a kind it is asked for.
 
 - **Triggers.** A resync, once the queue is idle (`refetchEvents.ts`), a drained queue, and
   `mySyncPokes` (`useChangeFeed`), which holds no row, so a lost poke only delays a pull. A poke for the
-  position held, or naming only this device's own write, pulls nothing.
+  position held, or naming only this device's own write, pulls nothing: a row write's answer
+  states every row it moved.
 - **A pass.** `syncScopesConnection` read to its last page, then each kind's pulls of what moved (at most 25
   scopes a request until `offlineLimits` reaches production) and its full reads. Kinds run four at a
   time in `FEED_ADAPTERS` order: home, pantry, lists, plans, account, templates, reference data,
@@ -195,7 +196,7 @@ because a write restored from the queue carries a deserialized document.
 | Part                          | Member                                                                                          | Does                                                                                  |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Queue settings (`LocalWrite`) | `subject`                                                                                       | Names the row, where it is not the input's `id`, and whether it is minted or deleted  |
-|                               | `orderedBy`                                                                                     | Names what the write stays in order behind, when its input names no row               |
+|                               | `orderedBy`                                                                                     | Names what the write stays in order behind, beyond the rows it names                  |
 |                               | `restsOn`                                                                                       | Names the writes whose refusal, on a row its input names, keeps that row back unsent  |
 |                               | `recoverable`, `conflict`, `settlesFromFeed`                                                    | How a refusal, a stale write, a feed pull and a resend settle it                      |
 | Row mutator (`RowMutator`)    | `capture`                                                                                       | Once, as the write is made: reads from the rows what its caller did not pass          |
@@ -300,8 +301,19 @@ then writes the stack from what they hold, so the two cannot disagree. The rules
 are pure (`domain/packages.ts`). A use takes an opened package first, then the
 soonest to expire, then the oldest, and a recount moves whole packages, both as
 the API's do: lower, it takes the difference as a use does; higher, whole
-packages join as an undated one and the part fills those already started. A stack with no package row holds its stock on its own row, which becomes its
-first package at the next change.
+packages take the date of the stock they join and the part fills those already
+started. A stack with no package row holds its stock on its own row, which
+becomes its first package at the next change.
+
+**Opening splits a row.** The row a package is opened in keeps its id and only
+what was opened, dated by its opened life; what stays sealed becomes a row of the
+same purchase under `sealedBatchId`, which the write mints so the server uses the
+same id. `leftSealedBy` says how much that is: a use opens the package it leaves
+part-used, a person opens one container, and food counted in pieces asks how many
+(`OpenedCountSheet`), as one piece may be a pack or a slice of one. Each row is
+worth what is left of it (`totalCost`); both keep the price of the whole purchase
+(`totalPrice`), so it is never added up. More found beside an opened package
+takes the date that package had while sealed (`dateWhileSealed`).
 
 **A list holds a food once.** An add, or a line a new list carries, lands on the
 list's line of the same food (`landLines`, `sameFood`), by the API's rule
@@ -463,12 +475,12 @@ answer replaces the pending write's row, so a mutation that moves stock returns 
 - `stockBreakdown.fullPackages` is the unopened count.
 - `remaining` (the net weight) and `remainingPortions` are what is inside.
 
-A use stated in what is inside moves all four before the answer on a stack of one batch: one batch is
-one package size, so its packages scale with its contents (`heldAfterDraw`). A 64 fl oz carton less
-8 fl oz is 56 fl oz, 0.875 carton held, one carton, none unopened (USE-02). Across batches only the
-total and `amountLeft` move at once: which package a use drew is the API's quantity engine, which the
-client does not copy. Two 16 oz packs less 12 oz read 20 oz at once; 1.25 held, one unopened and two
-packs come with the answer (USE-04). An acquisition keeps the size it was bought in, so a 24 oz jar
+A use stated in what is inside moves all four before the answer where every package holds the same, as
+one batch's always do: its packages scale with its contents, whichever is drawn (`heldAfterDraw`). A
+64 fl oz carton less 8 fl oz is 56 fl oz, 0.875 carton held, one carton, none unopened (USE-02); two
+16 oz packs less 12 oz are 20 oz, 1.25 held, two packs, one unopened (USE-04). Where batches hold
+different sizes only the total and `amountLeft` move at once, and the rest comes with the answer, which
+says which package was drawn. An acquisition keeps the size it was bought in, so a 24 oz jar
 restocked beside a 16 oz one adds 24 oz and restates neither (IN-05). A use in a unit the device cannot
 convert changes nothing until the server answers, and the row shows the amount entered, "4 oz waiting to
 sync" (`usePendingUses`); a use the device can prove is never held behind it (USE-05). The figures are the example catalog's
@@ -478,11 +490,12 @@ and the pantry `localWrites.test.ts`. The API contracts behind this work are tra
 
 **From one batch.** The use and waste sheets take the batch they were opened on: what it holds is their
 cap and their "all", and a use from it shows no hint of the order packages are drawn in. A use (`targetBatchId`) moves that
-batch with its stack, as the server draws it: opened, and depleted once empty; all it holds is sent as
-`amount: { all: true }`. A whole batch thrown out is `WastePantryItemBatch` (`wasteBatch`), which marks it
-wasted and takes what it held off its stack; part of one is a waste use from it. Neither answer states a
-batch, so each commit drops the batch page and the detail reads it again, as after a restock: which
-batches moved, their dates once opened and their versions are the server's.
+batch with its stack, as the server draws it: depleted once empty, split where it opens a package (the
+food held by weight or volume opens whole), and still sealed where only whole packages went; all it holds is sent as `usageAmount: { isWholeStack: true }`. A whole batch thrown out is `WastePantryItemBatch` (`wasteBatch`), which marks it
+wasted and takes what it held off its stack; part of one is a waste use from it. Which batches moved,
+their dates once opened and their versions are the server's, so every write that moves a stack's stock
+answers with all its batches (`restatedStack_batches`), a restock, an add, a count, a move and a cook
+included.
 
 **Stock checks.** `useStockCheck` reads `Pantry.stockToConfirm(limit: 5, today)`: at most five stacks
 in the server's order, each with its `stockConfidence(today)` level and reasons. Both are views no
@@ -579,20 +592,21 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
     API reachable);
   - (b) the reachability breaker is open (`apiReachable === false`);
   - (c) it names a row an undelivered queued write changes (`getUndeliveredIds`: pending, replaying or
-    parked for re-auth), as its subject or a parent (`dependencyIdsOf`). Sent at once it would overtake
-    that write: an edit before the create it names, or a second write at the same base version. It
-    queues behind it (`queuedReason: 'behind-queued'`) and `drainAfterPass` sends it next. A write
-    still in flight online is not in the queue, so an edit made while its row's create is on the wire
-    is sent at once, and can meet `NotFoundError` or a `VERSION_CONFLICT` against the local row's
-    version. That window is an open gap;
+    parked for re-auth), as its subject or a parent (`dependencyIdsOf`), or one of the two raises
+    the version of a row the other goes in order on (`raisedBy`: a cook, and a count of a stack it
+    draws on). Sent at once it would overtake that write: an edit before the create it names, or a
+    second write at the same base version. It queues behind it (`queuedReason: 'behind-queued'`) and
+    `drainAfterPass` sends it next. A write still on its way online holds later ones by the same
+    rows (`PendingWrites.send`), and the drain holds those behind a deferred entry by them too;
   - (d) a `localFirst` write sent online gets no result: a network error or a 5xx. A 502, 503 or 504
     also counts towards the breaker, as the API is not there; a 500 says one request broke;
   - (e) a `localFirst` write sent online is refused with a wait: a rate limit, or a shed (the API's
-    `SERVICE_UNAVAILABLE` naming a `retryAfter`) (`queuedReason: 'asked-to-wait'`). It holds every
-    drain for that wait plus up to a fifth more, so devices told the same second spread out
-    (`queueManager.holdDrain`), and until it ends a replayable write is queued without being sent
-    (`isDrainHeld`). A shed is the API answering, so it never counts towards the breaker. No dialog
-    shows; the write's rows stay.
+    `SERVICE_UNAVAILABLE` naming a `retryAfter`) (`queuedReason: 'asked-to-wait'`). It holds what it
+    covers for that wait plus up to a fifth more, so devices told the same second spread out
+    (`queueManager.holdDrain`): one operation's own budget holds that operation's writes, and the
+    client's budget (it names a `limiter`) or a shed holds every drain. Until it ends, a replayable
+    write it covers is queued without being sent (`drainHoldMs`). A shed is the API answering, so it
+    never counts towards the breaker. No dialog shows; the write's rows stay.
 
   Offline, a mutation NOT on the allowlist fails fast with `OfflineRejectedError`, an honest immediate
   failure instead of a ghost replay on reconnect; with only the breaker open it is forwarded and
@@ -660,7 +674,11 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   whose row the server may hold, and one a later queued write needs: a list deleted with lines queued
   for it is created, filled and deleted in turn. Writes to
   one entity queued from the same base `version` are replayed in turn: once one lands, the next is moved onto the
-  version the server returned instead of conflicting with its sibling. A converged answer is the row
+  version the server returned instead of conflicting with its sibling. That holds for each row the
+  landed write names and each whose version it raises (`raises` in `replicaScopes.mjs`): a cook, a
+  package opened or one thrown out raises its stack's. A row its answer states and it did not raise,
+  as the list of a ticked line, moves nothing on, so another member's change of it is still met as a
+  conflict. A converged answer is the row
   as it stands, so past one step it carries another device's change: the writes behind it keep their
   version and meet that as a conflict. A create the server merged into
   a row it already held (`outcome: MERGED`) moves every write still queued against the minted id to
@@ -762,9 +780,10 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   (`recoverable: false`) is never held: it goes whole, and what is refused goes back to that retry.
   The list says how many changes wait for each. `retryRefusedChange` returns the entries to
   `PENDING`, newest, with `overwrites` set, and shows them on their rows again (one refused with
-  `OPERATION_ID_REUSED` under a new key, as the server refuses its old one each time); on a conflict such a write
-  goes out at the row's version with no comparison, as the person chose it (a count, a stock check's
-  entries included, goes at the version of the stack the device holds, `retryCountAsItStands`). The toast and the list
+  `OPERATION_ID_REUSED` under a new key, as the server refuses its old one each time). Such a write goes out
+  at the version of each row it states as the server last stated it to the device (`atHeldVersions`),
+  and on a conflict one that declares `conflict` goes at the version read, with no comparison, as the
+  person chose it. A count also places anew what is beyond the record (`retryCountAsItStands`). The toast and the list
   name the change the same way (`nameOfChange`). A retry that finds the row
   gone stays listed with discard as the only choice (`namesNoRow`).
 - **Queue-health telemetry** at each drain: `offline_queue_depth` + `offline_queue_oldest_age_ms`

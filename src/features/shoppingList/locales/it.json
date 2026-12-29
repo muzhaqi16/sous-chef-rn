@@ -16,6 +16,9 @@
     "joinEmptyCodeError": "Inserisci un codice",
     "joinButton": "Unisciti alla lista",
     "joinFailed": "Impossibile unirsi alla lista. Il codice potrebbe non essere valido o scaduto.",
+    "joinInvitePending": "Hai già un invito a questa lista. Accettalo per unirti.",
+    "joinRemoved": "Hai perso l'accesso a questa lista. Solo il proprietario può invitarti di nuovo.",
+    "joinHomeList": "Questa lista appartiene a una casa. Chiedi il codice di accesso della casa per usarla.",
     "shareLinkMessage": "Unisciti alla mia lista della spesa",
     "createNewList": "Crea nuova lista",
     "listSettings": "Impostazioni lista",
@@ -227,7 +230,6 @@
     },
     "budget": {
       "over": "{{amount}} oltre il budget",
-      "invalid": "Inserisci un budget, ad esempio 60, o lascialo vuoto.",
       "noStore": "Nessun negozio scelto"
     }
   },
@@ -266,8 +268,7 @@
     "averagePrice": "Media / acquisto:"
   },
   "quantityEditSheet": {
-    "title": "Modifica quantità",
-    "orTypeToSearch": "Oppure digita per cercare..."
+    "title": "Modifica quantità"
   },
   "purchaseAmountSheet": {
     "title": "Segna come acquistato",
@@ -340,7 +341,7 @@
     },
     "swipeActions": {
       "title": "Scorri per gestire gli articoli",
-      "subtitle": "Scorri un articolo a destra per modificarlo, a sinistra per eliminarlo. Con uno screen reader, le trovi tra le azioni dell’articolo."
+      "subtitle": "Scorri un articolo a sinistra per modificarlo o eliminarlo. Con uno screen reader, le trovi tra le azioni dell’articolo."
     },
     "checkbox": {
       "subtitle": "Tocca la casella per segnare questo articolo come acquistato."

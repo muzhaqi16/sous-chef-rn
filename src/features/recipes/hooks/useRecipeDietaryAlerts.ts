@@ -1,18 +1,8 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { useTranslation } from '#i18n';
-import {
-  householdCheckOf,
-  toHouseholdAlert,
-  type HouseholdAlert,
-} from '#domain/dietary';
+import type { HouseholdAlert } from '#domain/dietary';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
-import { useRestrictionsInPlay } from '#features/profile/hooks/useRestrictionsInPlay';
-import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
-import {
-  useSelectedHomeId,
-  useUser,
-  useIsApiUnavailable,
-} from '#store/useAppStore';
+import { useHouseholdCheck } from '#features/profile/hooks/useHouseholdCheck';
+import { useSelectedHomeId, useSelectedPantryId } from '#store/useAppStore';
 import { RecipeDietaryAlertsDocument } from './useRecipeDietaryAlerts.generated';
 
 const NO_ALERTS: HouseholdAlert[] = [];
@@ -22,12 +12,9 @@ const NO_ALERTS: HouseholdAlert[] = [];
  * persisted cache, so a recipe checked before still shows them offline.
  */
 export function useRecipeDietaryAlerts(recipeId: string | undefined) {
-  const { t } = useTranslation('recipes');
   const homeId = useSelectedHomeId();
-  const currentUserId = useUser()?.id;
-  const offline = useIsApiUnavailable();
-  const restrictionsInPlay = useRestrictionsInPlay(homeId);
-  const members = useHomeMembers(homeId);
+  const pantryId = useSelectedPantryId();
+  const { checkOf, wordAlerts, restrictionsApply } = useHouseholdCheck(homeId);
   const { data, loading, error, refetch } = useQuery(
     RecipeDietaryAlertsDocument,
     recipeId && homeId
@@ -35,6 +22,7 @@ export function useRecipeDietaryAlerts(recipeId: string | undefined) {
           variables: {
             recipeId,
             homeId,
+            ...(pantryId && { pantryId, withPantry: true }),
             ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
           },
         }
@@ -46,28 +34,21 @@ export function useRecipeDietaryAlerts(recipeId: string | undefined) {
   const byIngredient = new Map<string, HouseholdAlert[]>();
   for (const { node } of recipe?.ingredientsConnection.edges ?? []) {
     if (node.dietaryAlerts.length === 0) continue;
-    byIngredient.set(
-      node.id,
-      node.dietaryAlerts.map(alert =>
-        toHouseholdAlert(alert, members, t, currentUserId),
-      ),
-    );
+    byIngredient.set(node.id, wordAlerts(node.dietaryAlerts));
   }
 
-  const check = householdCheckOf({
-    hasHome: !!homeId && !!recipeId,
-    answered: !!recipe,
-    offline,
-    failed: !!error,
-    loading,
-  });
-
   return {
-    check,
+    // No recipe named yet: nothing is asked, so nothing is owed.
+    check: recipeId
+      ? checkOf({ answered: !!recipe, failed: !!error, loading })
+      : 'none',
     /** Some ingredient row is flagged. */
     flagged: byIngredient.size > 0,
+    /** The recipe breaks a restriction no ingredient row shows. */
+    breaksDiet:
+      byIngredient.size === 0 && !!recipe?.pantryMatch?.hasDietaryConflict,
     /** Unsure counts as yes: only a known absence of restrictions is no. */
-    restrictionsApply: restrictionsInPlay !== false,
+    restrictionsApply,
     /** One ingredient row's alerts; none for a row nothing flags. */
     alertsFor: (ingredientId: string) =>
       byIngredient.get(ingredientId) ?? NO_ALERTS,

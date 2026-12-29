@@ -98,8 +98,7 @@ export interface LineChoice {
 export type LineChange =
   | { readonly stackId: string | null }
   | { readonly isRemembered: boolean }
-  /** Undefined takes the choice back: the line follows the pantry again. */
-  | { readonly amount: Amount | null | undefined }
+  | { readonly amount: Amount | null }
   | { readonly isIncluded: boolean }
   | { readonly substituteId: string | null };
 
@@ -407,11 +406,11 @@ function chosenLine(
     isNone,
     amount: measures(stated) ? stated : null,
     isEstimated,
-    // An amount set takes the line in, and taken back leaves it as proposed.
+    // An amount set takes the line in, and cleared leaves it as proposed.
     isIncluded:
       substitute !== null ||
       (choice.isIncluded ??
-        (choice.amount !== undefined ||
+        (!!choice.amount ||
           (needed !== null && !ingredient.isOptional && option !== null))),
     substitutes,
     substitute,
@@ -646,82 +645,43 @@ export function insideUsed(
     : null;
 }
 
-/** How a person states what a line takes from its stack. */
-export type AmountEntry =
-  | { readonly by: 'amount'; readonly unitId: string }
-  | {
-      /** Shares of a package, or an amount in `unitId` where one can be told. */
-      readonly by: 'share';
-      /** What is inside a package once its size is known, else its count. */
-      readonly unitId: string | null;
-      readonly isSizeKnown: boolean;
-    };
-
-export function amountEntryOf({
-  needed,
-  option,
-  amount,
-}: Pick<CookLine, 'needed' | 'option' | 'amount'>): AmountEntry | null {
-  if (!option) return null;
-  const { stack, held } = option;
-  const measuredIn = needed && held ? needed.unitId : null;
-  // A share picked before the size was known stays picked once it is.
-  const standsInRecipeUnit = !amount || amount.unitId === needed?.unitId;
-  if (measuredIn && standsInRecipeUnit) {
-    return { by: 'amount', unitId: measuredIn };
-  }
-  if (stack.unit?.type !== 'COUNT') {
-    return { by: 'amount', unitId: stack.unitId };
-  }
-  const insideUnitId = measuredIn ?? stack.remaining?.unitId;
-  if (insideUnitId) {
-    return { by: 'share', unitId: insideUnitId, isSizeKnown: true };
-  }
-  // The shares stop at one package, so more of several is stated as a count.
-  const isSeveral = stack.heldQuantity > 1;
-  return {
-    by: 'share',
-    unitId: isSeveral ? stack.unitId : null,
-    isSizeKnown: false,
-  };
+/** What a line takes of its stack, as a person states it. */
+export interface AmountEntry {
+  readonly unitId: string;
+  /** All the stack holds, in the unit. */
+  readonly all: number;
+  /** What the line takes, in the unit; null while nobody can say. */
+  readonly quantity: number | null;
+  /** Nothing says what one package holds, so an amount is of packages. */
+  readonly asksSize: boolean;
 }
 
 /**
- * A part of a package a person can judge by eye. `all` is all the stack holds;
- * with more than that, `opened` is what the opened one has left and `one` a
- * whole one.
+ * The one unit a line's amount is stated in: the recipe's where it measures the
+ * stack, else what is inside a package, else the stack's own.
  */
-export type PackageShare =
-  | 'little'
-  | 'quarter'
-  | 'half'
-  | 'one'
-  | 'opened'
-  | 'all';
-
-const PARTS: readonly (readonly [PackageShare, number])[] = [
-  ['little', 0.1],
-  ['quarter', 0.25],
-  ['half', 0.5],
-];
-
-/** The shares a cook can take of a stack counted in packages, in its own unit. */
-export function sharesOf({
-  heldQuantity,
-  fullPackages,
-}: Pick<PantryItem, 'heldQuantity' | 'fullPackages'>): {
-  share: PackageShare;
-  quantity: number;
-}[] {
-  const opened = snapStock(heldQuantity - fullPackages);
-  const most: { share: PackageShare; quantity: number } =
-    opened > 0
-      ? { share: fullPackages > 0 ? 'opened' : 'all', quantity: opened }
-      : heldQuantity > 1
-      ? { share: 'one', quantity: 1 }
-      : { share: 'all', quantity: heldQuantity };
-  const parts = PARTS.filter(
-    ([, quantity]) => quantity <= heldQuantity && quantity !== most.quantity,
-  );
-  return [...parts.map(([share, quantity]) => ({ share, quantity })), most];
+export function amountEntryOf(
+  { needed, amount }: Pick<CookLine, 'needed' | 'amount'>,
+  { stack, held }: Pick<StackOption, 'stack' | 'held'>,
+): AmountEntry {
+  const own = { quantity: stack.heldQuantity, unitId: stack.unitId };
+  const isCounted = stack.unit?.type === 'COUNT';
+  const inside = isCounted ? stack.remaining : null;
+  const measured =
+    (needed && held) ??
+    (inside && { quantity: inside.value, unitId: inside.unitId });
+  const { quantity: all, unitId } = measured ?? own;
+  const quantityOf = (): number | null => {
+    if (amount?.unitId === unitId) return amount.quantity;
+    // Stated in packages before their size was known.
+    return amount?.unitId === own.unitId
+      ? snapStock((amount.quantity / own.quantity) * all)
+      : null;
+  };
+  return {
+    unitId,
+    all,
+    quantity: quantityOf(),
+    asksSize: isCounted && !measured,
+  };
 }

@@ -2,6 +2,7 @@ import { object, string } from 'yup';
 import {
   emailRule,
   lazyMessage,
+  nameRule,
   newPasswordRule,
   passwordRule,
 } from './common';
@@ -25,7 +26,7 @@ export const loginSchema = object({
 // 2) sign-up (name + email + password): the show toggle and a saved
 // password replace typing it twice
 export const signUpSchema = object({
-  name: string().required(msg('fullNameRequired')).min(2, msg('fullNameMin')),
+  name: nameRule.required(msg('fullNameRequired')),
   email: emailRule,
   password: newPasswordRule,
 });

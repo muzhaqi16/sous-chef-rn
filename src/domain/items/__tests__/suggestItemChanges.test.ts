@@ -1,8 +1,9 @@
 import {
   buildInitialDataFromSnapshot,
-  buildSuggestibleItemChanges,
+  buildItemChanges,
   withScannedPack,
   type EditableItemSnapshot,
+  type ItemChanges,
 } from '../suggestItemChanges';
 import type { AddItemFormData } from '../createItemMapping';
 
@@ -50,25 +51,26 @@ const unchangedForm = (
   ...overrides,
 });
 
-describe('buildSuggestibleItemChanges', () => {
+/** The edit as a suggestion, which states no removal. */
+const suggested = (original: EditableItemSnapshot, form: AddItemFormData) =>
+  buildItemChanges(original, form, { mayClear: false });
+
+describe('buildItemChanges', () => {
   it('reports no changes when the form matches the item', () => {
-    const diff = buildSuggestibleItemChanges(snapshot(), unchangedForm());
+    const diff = suggested(snapshot(), unchangedForm());
 
     expect(diff.hasChanges).toBe(false);
     expect(diff.changes).toEqual({});
   });
 
   it('emits only the changed scalar, leaving siblings out', () => {
-    const diff = buildSuggestibleItemChanges(
-      snapshot(),
-      unchangedForm({ name: 'Skim Milk' }),
-    );
+    const diff = suggested(snapshot(), unchangedForm({ name: 'Skim Milk' }));
 
     expect(diff.changes).toEqual({ name: 'Skim Milk' });
   });
 
   it('treats whitespace-only edits as unchanged', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({ name: '  Whole Milk  ' }),
     );
@@ -77,25 +79,19 @@ describe('buildSuggestibleItemChanges', () => {
   });
 
   it('never emits an empty string over a real name', () => {
-    const diff = buildSuggestibleItemChanges(
-      snapshot(),
-      unchangedForm({ name: '   ' }),
-    );
+    const diff = suggested(snapshot(), unchangedForm({ name: '   ' }));
 
     expect(diff.changes.name).toBeUndefined();
   });
 
   it('states only the changed shelf life', () => {
-    const diff = buildSuggestibleItemChanges(
-      snapshot(),
-      unchangedForm({ shelfLifeDays: 21 }),
-    );
+    const diff = suggested(snapshot(), unchangedForm({ shelfLifeDays: 21 }));
 
     expect(diff.changes).toEqual({ shelfLifeDays: 21 });
   });
 
   it('replaces the tag set when tags change', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({ tags: ['organic', 'grass-fed'] }),
     );
@@ -104,7 +100,7 @@ describe('buildSuggestibleItemChanges', () => {
   });
 
   it('ignores tag reordering and duplicates', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({ tags: ['dairy', 'organic', 'dairy'] }),
     );
@@ -113,10 +109,7 @@ describe('buildSuggestibleItemChanges', () => {
   });
 
   it('sends an empty tag set when the user clears every tag', () => {
-    const diff = buildSuggestibleItemChanges(
-      snapshot(),
-      unchangedForm({ tags: undefined }),
-    );
+    const diff = suggested(snapshot(), unchangedForm({ tags: undefined }));
 
     expect(diff.changes).toEqual({ tags: [] });
   });
@@ -124,7 +117,7 @@ describe('buildSuggestibleItemChanges', () => {
   // Taking a brand never displaces the item's, so a swap names the old one —
   // otherwise the item approves with BOTH brands attached.
   it('pairs a brand swap with the brand it replaces', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({ brandId: 'brand-2', brandName: 'Globex' }),
     );
@@ -136,7 +129,7 @@ describe('buildSuggestibleItemChanges', () => {
   });
 
   it('omits the removal when the item had no brand to displace', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot({ brandId: undefined, brandName: undefined }),
       unchangedForm({ brandId: 'brand-2', brandName: 'Globex' }),
     );
@@ -147,7 +140,7 @@ describe('buildSuggestibleItemChanges', () => {
   // brandName is find-or-create server-side — the only way to name a brand the
   // catalog doesn't have yet, so a typed brand must not be dropped.
   it('sends a free-typed brand by name when it matched nothing', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({ brandId: undefined, brandName: 'Typed Brand' }),
     );
@@ -159,7 +152,7 @@ describe('buildSuggestibleItemChanges', () => {
   });
 
   it('treats a re-typed identical brand name as unchanged', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({ brandId: undefined, brandName: 'Acme' }),
     );
@@ -168,7 +161,7 @@ describe('buildSuggestibleItemChanges', () => {
   });
 
   it('diffs net weight and unit from the first entry', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({
         netWeights: [{ value: 750, unitName: 'gram', unitId: 'unit-g' }],
@@ -181,7 +174,7 @@ describe('buildSuggestibleItemChanges', () => {
   });
 
   it('refers to the unit by id, with the figure it travels with', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({
         netWeights: [{ value: 500, unitName: 'ounce', unitId: 'unit-oz' }],
@@ -194,7 +187,7 @@ describe('buildSuggestibleItemChanges', () => {
   });
 
   it('does not treat a re-typed unit naming the same one as a change', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({
         netWeights: [{ value: 500, unitName: 'grams', unitId: 'unit-g' }],
@@ -207,7 +200,7 @@ describe('buildSuggestibleItemChanges', () => {
   // Photos go live additively via confirmItemImageUpload without waiting for
   // review, so the diff has no reason to carry them.
   it('proposes no photo, even when an image is present', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({ name: 'Skim Milk', imageUrl: 'https://x/new.png' }),
     );
@@ -217,7 +210,7 @@ describe('buildSuggestibleItemChanges', () => {
 
   // The form has no category editor to diff against.
   it('proposes no categories', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({ name: 'Skim Milk', categoryIds: ['cat-1'] }),
     );
@@ -225,8 +218,58 @@ describe('buildSuggestibleItemChanges', () => {
     expect(diff.changes).toEqual({ name: 'Skim Milk' });
   });
 
+  it.each<[string, Partial<EditableItemSnapshot>, ItemChanges]>([
+    [
+      'every field emptied',
+      {},
+      {
+        description: null,
+        primaryUpc: null,
+        shelfLifeDays: null,
+        shelfLifeOpenedDays: null,
+        netWeight: null,
+        baseDimension: null,
+        replacesBrandId: 'brand-1',
+      },
+    ],
+    // The form shows no serving, so an empty size field does not clear it.
+    [
+      'a serving size the form never showed',
+      {
+        description: undefined,
+        primaryUpc: undefined,
+        shelfLifeDays: undefined,
+        shelfLifeOpenedDays: undefined,
+        baseDimension: undefined,
+        brandId: undefined,
+        brandName: undefined,
+        netWeightKind: 'SERVING',
+      },
+      {},
+    ],
+  ])(
+    'clears on the person’s own item, and never by a suggestion: %s',
+    (_, held, cleared) => {
+      const emptied = unchangedForm({
+        description: undefined,
+        primaryUpc: undefined,
+        shelfLifeDays: undefined,
+        shelfLifeOpenedDays: undefined,
+        netWeights: undefined,
+        baseDimension: undefined,
+        brandId: undefined,
+        brandName: undefined,
+      });
+
+      expect(
+        buildItemChanges(snapshot(held), emptied, { mayClear: true }).changes,
+      ).toEqual(cleared);
+      expect(suggested(snapshot(held), emptied).changes).toEqual({});
+    },
+  );
+
   it('collects several changes in one diff', () => {
-    const diff = buildSuggestibleItemChanges(
+    const diff = suggested(
       snapshot(),
       unchangedForm({
         name: 'Skim Milk',

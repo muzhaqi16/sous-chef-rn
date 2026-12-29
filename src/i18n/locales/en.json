@@ -96,7 +96,17 @@
       "StorageLocation": "storage location",
       "User": "user",
       "Item": "item",
-      "Notification": "notification"
+      "Notification": "notification",
+      "ShoppingListCollaborator": "collaborator",
+      "HomeInvite": "invite",
+      "Membership": "home member",
+      "PantryItemBatch": "package",
+      "Purchase": "purchase",
+      "Store": "store",
+      "BrandList": "brand list",
+      "SavedRecipe": "saved recipe",
+      "MealTemplateItem": "template meal",
+      "ItemImage": "photo"
     },
     "queuedChangeRejected": "A change couldn't be saved and has been undone.",
     "queuedChangeRejectedResource": "Your change to the {{resource}} couldn't be saved and has been undone.",
@@ -121,10 +131,12 @@
     "quantityTooLarge": "Quantity cannot exceed {{max}}",
     "amountTooLarge": "Amount cannot exceed {{max}}",
     "notesTooLong": "Keep notes to {{max}} characters",
+    "textTooLong": "Keep this to {{max}} characters",
     "tagsTooMany": "At most {{max}} tags",
     "tagTooLong": "Each tag can be at most {{max}} characters",
     "quantityFormat": "Enter an amount like 2, 0.5 or 1 1/4",
     "invalidAmountPaid": "Enter the amount paid, like 3.49, or leave it empty.",
+    "invalidBudget": "Enter a budget, like 60, or leave it empty.",
     "itemNotFound": "Item not found",
     "parentContextRequired": "Parent context is required",
     "createStorageLocationFailed": "Failed to create storage location",
@@ -171,6 +183,7 @@
       "remainingUnit": "Enter the weight left in a weight unit, like g or oz.",
       "itemName": "Enter a name for this item.",
       "batchId": "That one is no longer available. Refresh and try again.",
+      "recipeId": "That recipe is no longer available. Pick another.",
       "pantryId": "You don't have permission to add items to this pantry.",
       "newPassword": "That password doesn’t meet the rules: 8–72 characters, with an uppercase letter, a lowercase letter and a number.",
       "currentPassword": "That current password isn’t right. Check it and try again.",
@@ -183,8 +196,8 @@
       "packageSize": "Enter the package size in a unit of the same kind as this item's (weight with weight, volume with volume).",
       "resolution": "Choose whether to use the estimate or enter the amount yourself.",
       "amount": "Enter an amount of zero or more.",
-      "stockAmountMeasuredValue": "Enter an amount greater than zero.",
-      "usageAmountMeasuredValue": "Enter an amount greater than zero.",
+      "stockAmountMeasuredValue": "This item is counted whole: 1, 2, 3…",
+      "usageAmountMeasuredValue": "This item is counted whole: 1, 2, 3…",
       "stockAmountPackagesSize": "We don't know how much one package of this holds. Enter the package size, or the amount with its unit (like 1 kg).",
       "unitId": "That unit can't be used here. Pick one from the list.",
       "storeId": "That store can't be used. Check the store and try again.",
@@ -214,6 +227,8 @@
     "discardChangesTitle": "Discard changes?",
     "logoutWithPending_one": "You have {{count}} change that hasn't synced yet. Signing out will discard it.",
     "logoutWithPending_other": "You have {{count}} changes that haven't synced yet. Signing out will discard them.",
+    "logoutWithScans_one": "You have {{count}} scanned package that isn't in your pantry yet. Signing out will discard it.",
+    "logoutWithScans_other": "You have {{count}} scanned packages that aren't in your pantry yet. Signing out will discard them.",
     "deleteHomeTitle": "Delete home",
     "removeMemberTitle": "Remove member",
     "removeMemberNamed": "Are you sure you want to remove {{name}} from this home?",
@@ -233,7 +248,7 @@
     "adding": "Adding...",
     "added": "Added",
     "admin": "Admin",
-    "alertWhenBelow": "Alert when below",
+    "alertDownTo": "Alert when down to",
     "allergiesIntolerances": "Allergies & intolerances",
     "anyAdditionalNotes": "Any additional notes...",
     "appSettings": "App settings",
@@ -300,7 +315,6 @@
     "dismissNamed": "Dismiss {{name}}",
     "done": "Done",
     "duplicatePlan": "Duplicate plan",
-    "eG1114Or15": "e.g., 1, 1 1/4, or 1.5",
     "eG12": "e.g., 12",
     "eG145": "e.g., 14.5",
     "eG2": "e.g., 2",
@@ -464,7 +478,6 @@
     "trackNutritionGoals": "Track nutrition goals",
     "tryAgain": "Try again",
     "typeToSearchUnits": "Type to search units...",
-    "units": "units",
     "unknown": "Unknown",
     "unknownHome": "Unknown home",
     "unknownLoss": "Unknown loss",
@@ -644,8 +657,7 @@
     "offlineError": "You're offline. Image upload requires an internet connection.",
     "failedBody": "Something went wrong uploading your image. Please try again.",
     "invalidTypeBody": "Please select a JPEG, PNG, or WebP image file.",
-    "profileTooLargeBody": "The image is too large. Profile images must be under {{size}}MB.",
-    "itemTooLargeBody": "The image is too large. Item photos must be under {{size}}MB.",
+    "tooLargeBody": "The image is too large. Photos must be under {{size}} MB.",
     "unreadableBody": "We couldn't read that image file. Please try a different one.",
     "batchThrottledBody": "{{reason}} {{count}} photo(s) were not uploaded — try again shortly.",
     "batchPartialBody": "{{count}} photo(s) could not be uploaded.",
@@ -661,7 +673,6 @@
     "passwordLowercase": "At least one lowercase letter required",
     "passwordUppercase": "At least one uppercase letter required",
     "passwordNumber": "At least one number required",
-    "nameMin": "Name must be at least 2 characters",
     "numberType": "Enter a number",
     "numberMin": "Enter {{min}} or more",
     "numberMax": "Enter {{max}} or less",
@@ -732,7 +743,7 @@
     "morePeople": "More people",
     "valueSuffix": "{{label}} value",
     "quantityValue": "Quantity value",
-    "swipeForActions": "Swipe left or right for more actions",
+    "swipeForActions": "Swipe for more actions",
     "currentQuantity": "Current quantity is {{value}}",
     "fractionSlash": "Fraction slash",
     "previousWeek": "Previous week",
@@ -785,7 +796,6 @@
     "coalesced_other": "{{count}} new notifications"
   },
   "dietaryAlerts": {
-    "title": "For your household",
     "reason": {
       "contains": "Contains {{what}}",
       "mayContain": "May contain {{what}}",
@@ -793,6 +803,7 @@
       "mayNotDiet": "May not be {{what}}"
     },
     "andMore": "{{label}} +{{count}}",
+    "hint": "Shows who in your household this affects",
     "checkLabel": "Always check the label: product data can be incomplete.",
     "stale": "Checked earlier; this may be out of date.",
     "needsConnection": "Connect to the internet to check this for your household.",
@@ -1783,7 +1794,6 @@
     "createPasswordPlaceholder": "Create a password",
     "currentPasswordRequired": "Current password is required",
     "emailPlaceholder": "e.g. john@example.com",
-    "fullNameMin": "Full name must be at least 2 characters",
     "fullNameRequired": "Full name is required",
     "newPassword": "New password",
     "newPasswordConfirmRequired": "Please confirm your new password",
@@ -1860,18 +1870,26 @@
     "searchPlaceholder": "Search...",
     "noMatches": "No items match \"{{query}}\""
   },
-  "editableCounter": {
+  "amountInput": {
     "decrease": "Decrease quantity",
     "increase": "Increase quantity",
-    "hint": "Tap to edit manually or use buttons to adjust"
+    "hint": "Tap to edit manually or use buttons to adjust",
+    "remainingAfter": "Remaining: {{amount}} {{unit}}"
+  },
+  "partSlider": {
+    "empty": "Empty",
+    "full": "Full",
+    "none": "None",
+    "all": "All",
+    "ofOne": "How much of one",
+    "ofLast": "How much of the last one",
+    "left": "How much is left",
+    "leftInOpen": "How much is left of the open one"
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% remaining)",
     "contentUnitCount_one": "{{count}} {{unit}}",
     "contentUnitCount_other": "{{count}} {{unit}}"
-  },
-  "fractionInput": {
-    "formatsHint": "Formats: 1/4, 1 1/4, 0.75, or 2"
   },
   "usagePurpose": {
     "ADJUSTMENT": "Counted",

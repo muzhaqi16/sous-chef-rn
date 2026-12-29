@@ -9,6 +9,8 @@ import { enterAppStage } from '#store/navigationAccessors';
 import { liveSessionUserId, startSession } from '#store/sessionAccessors';
 import { replayTips } from '#entities/account/tutorialProgressData';
 import { getApolloClient } from '#apollo/clientRegistry';
+import { addPackage, EMPTY_SCAN_LIST } from '#features/pantry/domain/scanList';
+import { changeScanList } from '#features/pantry/store/scanListStore';
 import { suppressFeatureHintsForE2E } from '#hooks/settings/useFeatureHint';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { HapticService } from '#services/haptic/HapticService';
@@ -23,6 +25,7 @@ import type { AuthUserInput } from '#store/slices/authSlice';
 import type { StartupHost } from '#bootstrap/startupHost';
 import { setChangesNotSavedOpener } from '#apollo/offlineQueue/queueFailureHandler';
 import NavigationService from '#services/NavigationService';
+import { generateEntityId } from '#utils/generateEntityId';
 
 /** What an end-to-end run's launch arguments asked of this start. */
 interface EndToEndFlags {
@@ -37,6 +40,23 @@ function isInjectedUser(value: unknown): value is AuthUserInput {
     value !== null &&
     'id' in value &&
     typeof value.id === 'string'
+  );
+}
+
+/** A package an end-to-end run scans for a pantry: a simulator has no camera. */
+interface InjectedScan {
+  pantryId: string;
+  barcode: string;
+}
+
+function isInjectedScan(value: unknown): value is InjectedScan {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'pantryId' in value &&
+    typeof value.pantryId === 'string' &&
+    'barcode' in value &&
+    typeof value.barcode === 'string'
   );
 }
 
@@ -59,6 +79,8 @@ function injectDetoxLaunchArgs(flags: EndToEndFlags): void {
       detoxEnableTelemetry?: string;
       /** A guide to run, with this account's tips fresh and tips left on. */
       detoxGuide?: string;
+      /** An `InjectedScan`, all its pantry's scan list holds. */
+      detoxScan?: unknown;
       /** An e2e run's test proxy in front of the API; a debug build only. */
       detoxApiUrl?: string;
     }>();
@@ -92,6 +114,18 @@ function injectDetoxLaunchArgs(flags: EndToEndFlags): void {
       void replayTips(client);
       tutorialSession.startGuide(args.detoxGuide);
       logger.debug('[Detox] Guide started via launchArgs');
+    }
+    const { detoxScan } = args;
+    if (isInjectedScan(detoxScan)) {
+      // Stated, not added: strict mode and a reload start the app again.
+      changeScanList(detoxScan.pantryId, () =>
+        addPackage(
+          EMPTY_SCAN_LIST,
+          { value: detoxScan.barcode, format: '' },
+          generateEntityId(),
+        ),
+      );
+      logger.debug('[Detox] Package scanned via launchArgs');
     }
     if (args.detoxDisableBackgroundServices) {
       flags.backgroundServicesDisabled = true;

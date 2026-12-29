@@ -29,7 +29,7 @@ export interface DerivedTemplate {
   };
   readonly skipped: ReadonlyArray<{
     readonly sourceId: string;
-    readonly reason: 'meal-has-no-reference';
+    readonly reason: 'meal-has-no-reference' | 'slot-taken';
   }>;
 }
 

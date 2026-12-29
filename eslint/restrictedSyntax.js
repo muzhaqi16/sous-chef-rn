@@ -128,7 +128,7 @@ const outcomeCall = owner =>
 const outcomeStatement = call =>
   `ExpressionStatement:matches(:has(> ${call}), :has(> AwaitExpression:has(> ${call})), :has(> UnaryExpression[operator='void']:has(> ${call})), :has(> AwaitExpression:has(> UnaryExpression[operator='void']:has(> ${call}))))`;
 
-const SCAFFOLD = `JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(Screen|SubScreen|FormScreen|DetailTemplate|PaginatedHistoryScreen|CollapsingHeroDetail|AuthWrapper|OnboardingStepScaffold)$/]`;
+const SCAFFOLD = `JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(Screen|SubScreen|FormScreen|PaginatedHistoryScreen|CollapsingHeroDetail|AuthWrapper|OnboardingStepScaffold)$/]`;
 const SHEET = `JSXOpeningElement[name.type='JSXIdentifier'][name.name='Sheet']`;
 // A list or scroll view, by tag, unless it scrolls sideways.
 const SCROLLABLE_TAG = '/(FlashList|FlatList|SectionList|ScrollView)$/';
@@ -654,7 +654,7 @@ const PRODUCTION_SYNTAX = [
     id: 'handRolledSafeArea',
     selector: `:matches(Identifier, JSXIdentifier)[name=/SafeAreaView$/], Literal[value=/SafeAreaView\\b/], TemplateElement[value.raw=/SafeAreaView\\b/]`,
     message:
-      'No `SafeAreaView`: the navigator applies the top inset and the scaffold the rest, and a bare one insets all four sides. Build the screen on `Screen` or a preset over it (`SubScreen`, `FormScreen`, `DetailTemplate`, …). docs/ui-layer.md.',
+      'No `SafeAreaView`: the navigator applies the top inset and the scaffold the rest, and a bare one insets all four sides. Build the screen on `Screen` or a preset over it (`SubScreen`, `FormScreen`, …). docs/ui-layer.md.',
   },
   {
     id: 'plainBackOnScreen',
@@ -866,7 +866,7 @@ const FEATURE_SCREEN_SYNTAX = [
     id: 'screenRendersNoScaffold',
     selector: `Program:not(:has(${SCAFFOLD}))`,
     message:
-      'A screen renders `Screen` or a preset over it (`SubScreen` for a pushed screen, `FormScreen`, `DetailTemplate`, `PaginatedHistoryScreen`, `CollapsingHeroDetail`, `AuthWrapper`, `OnboardingStepScaffold`), so its chrome, back control, gutter and insets never move between screens. A screen with no chrome by design is exempted in eslint/project.js with its reason.',
+      'A screen renders `Screen` or a preset over it (`SubScreen` for a pushed screen, `FormScreen`, `PaginatedHistoryScreen`, `CollapsingHeroDetail`, `AuthWrapper`, `OnboardingStepScaffold`), so its chrome, back control, gutter and insets never move between screens. A screen with no chrome by design is exempted in eslint/project.js with its reason.',
   },
 ];
 

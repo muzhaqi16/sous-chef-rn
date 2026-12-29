@@ -11,7 +11,10 @@ import {
   captureUnitSymbols,
   type ReplayContext,
 } from './replayPreparation';
+import { restatedVersions } from './queuedSubject';
 import type { QueuedMutation, ReplayInputs } from './types';
+import { versionOf } from '#apollo/utils/returnedVersion';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import { todayKey } from '#utils/dateUtils';
 
 /**
@@ -54,6 +57,21 @@ export const heldAsSent = ({
 }: QueuedMutation): OperationVariables | undefined =>
   sent && sent.key === pendingWrite?.id ? sent.variables : undefined;
 
+/**
+ * A change the person sent again, on each row as the server last stated it to
+ * this device: at the version it was refused with, it is refused again.
+ */
+function atHeldVersions(mutation: QueuedMutation): QueuedMutation {
+  if (!mutation.overwrites) return mutation;
+  const rows = heldReplicaWrites();
+  const input = restatedVersions(mutation, (rowId, version) =>
+    Math.max(version, versionOf(rows?.heldRow(rowId, null)) ?? version),
+  );
+  return input
+    ? { ...mutation, variables: { ...mutation.variables, input } }
+    : mutation;
+}
+
 /** The variables a queued write replays with, against its own document. */
 export async function prepareReplay(
   mutation: QueuedMutation,
@@ -62,7 +80,7 @@ export async function prepareReplay(
   const prepare = REPLAY_PREPARATIONS[mutation.operationName] ?? asQueued;
   return withReplayDay(
     mutation,
-    heldAsSent(mutation) ?? (await prepare(mutation, context)),
+    heldAsSent(mutation) ?? (await prepare(atHeldVersions(mutation), context)),
   );
 }
 

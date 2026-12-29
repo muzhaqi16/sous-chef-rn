@@ -68,7 +68,7 @@ export const oneDietPerGroup = (diets: readonly Diet[]): Diet[] =>
   );
 
 export const DIETARY_LIMITS = {
-  cookTime: { min: 0, max: 480 },
+  cookTime: { min: 1, max: 480 },
   calories: { min: 0, max: 10000 },
   protein: { min: 0, max: 500 },
   carbs: { min: 0, max: 1000 },
@@ -279,17 +279,33 @@ export function toHouseholdAlert(
   };
 }
 
-/** Whether a restriction can flag a product or recipe: a health goal never does. */
-export const canAlert = (restriction: {
+interface Restricting {
   diet?: Diet | null;
   intolerance?: Intolerance | null;
   item?: { id: string } | null;
   religiousDiet?: ReligiousDiet | null;
-}): boolean =>
+}
+
+/** Whether a restriction screens what is suggested: a health goal never does. */
+export const canScreen = (restriction: Restricting): boolean =>
   !!restriction.diet ||
   !!restriction.intolerance ||
   !!restriction.item ||
   !!restriction.religiousDiet;
+
+/** Diets no ingredient rules out: only a recipe's tag says it suits them. */
+const DIETS_BY_TAG: ReadonlySet<Diet> = new Set([
+  ...EATING_STYLE_DIETS,
+  'LOW_FODMAP',
+]);
+
+/** Whether a restriction can flag a product or recipe. */
+export const canAlert = (restriction: Restricting): boolean =>
+  canScreen(
+    restriction.diet && DIETS_BY_TAG.has(restriction.diet)
+      ? { ...restriction, diet: null }
+      : restriction,
+  );
 
 /** An allergy or intolerance reads as a warning; a preference or goal, a note. */
 export const isStrictSeverity = (severity: RestrictionSeverity): boolean =>
@@ -342,6 +358,46 @@ const rankOf = (alert: HouseholdAlert): number =>
 export const strictestFirst = (
   alerts: readonly HouseholdAlert[],
 ): HouseholdAlert[] => [...alerts].sort((a, b) => rankOf(a) - rankOf(b));
+
+/** One reason, "contains peanut", with every member it concerns. */
+export interface HouseholdAlertGroup {
+  key: string;
+  /** Most serious first; the first speaks for the group. */
+  alerts: [HouseholdAlert, ...HouseholdAlert[]];
+}
+
+/** Alerts by what they are about, so four people and one nut are one entry. */
+export function groupHouseholdAlerts(
+  alerts: readonly HouseholdAlert[],
+): HouseholdAlertGroup[] {
+  const groups = new Map<string, HouseholdAlertGroup>();
+  for (const alert of strictestFirst(alerts)) {
+    const key = [alert.state, alert.isDiet, alert.what].join(':');
+    const group = groups.get(key);
+    if (group) group.alerts.push(alert);
+    else groups.set(key, { key, alerts: [alert] });
+  }
+  return [...groups.values()];
+}
+
+/**
+ * The few words a row or tile has room for: "Allergy", or "Allergy +2" with two
+ * more behind it. The most serious leads, by the word its profile picked.
+ */
+export function householdAlertSummary(
+  alerts: readonly HouseholdAlert[],
+  t: Translate<'common'>,
+): string | null {
+  const [lead, ...others] = strictestFirst(alerts);
+  if (!lead) return null;
+  const severityKey = alertSeverityLabelKey(lead);
+  const label = severityKey
+    ? t(severityKey)
+    : t(householdAlertReasonKey(lead), { what: lead.what });
+  return others.length > 0
+    ? t('dietaryAlerts.andMore', { label, count: others.length })
+    : label;
+}
 
 /**
  * - `checked`: showing the server's answer, its refresh not failed.

@@ -329,6 +329,21 @@ describe('a line', () => {
     ).not.toBeOnTheScreen();
     expect(lineSent(server)).toEqual([]);
   });
+
+  it('is left on its aisle by someone who may tick the lines but not edit them', async () => {
+    await openTrip({
+      list: {
+        owner: undefined,
+        collaborators: [{ personId: ME.id, canMarkPurchased: true }],
+      },
+    });
+
+    expect(rowOf('line-1')).toHaveProp('accessibilityActions', []);
+    expect(rowOf('line-1')).toHaveProp(
+      'accessibilityHint',
+      t('labels.tapToViewDetails'),
+    );
+  });
 });
 
 describe('the scan', () => {

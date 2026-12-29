@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useObjectOutput } from 'react-native-vision-camera';
 import type {
   CameraObjectOutput,
@@ -5,19 +6,12 @@ import type {
   ScannedObject,
   ScannedObjectType,
 } from 'react-native-vision-camera';
-
-export type NormalizedBarcodeFormat = 'ean-13' | 'ean-8' | 'upc-a' | 'upc-e';
-
-export interface ScannedBarcode {
-  value: string;
-  format: NormalizedBarcodeFormat;
-}
-
-export interface UseBarcodeOutputOptions {
-  formats: NormalizedBarcodeFormat[];
-  onBarcodeScanned: (barcode: ScannedBarcode) => void;
-  onError?: (error: unknown) => void;
-}
+import {
+  PACKAGE_GONE_MS,
+  type NormalizedBarcodeFormat,
+  type ScannedBarcode,
+  type UseBarcodeOutputOptions,
+} from '#features/barcode/domain/scannedBarcode';
 
 /**
  * Module-level try-catch wrapper for the onObjectsScanned callback.
@@ -27,18 +21,18 @@ export interface UseBarcodeOutputOptions {
 function processScannedObjects(
   objects: ScannedObject[],
   requested: Set<NormalizedBarcodeFormat>,
-  onBarcodeScanned: (barcode: ScannedBarcode) => void,
+  onBarcodesRead: (barcodes: readonly ScannedBarcode[]) => void,
   onError?: (error: unknown) => void,
 ): void {
   try {
+    const barcodes: ScannedBarcode[] = [];
     for (const obj of objects) {
       const code = obj as ScannedCode;
       if (!code.value) continue;
       const format = emitFormat(code.type, code.value, requested);
-      if (!format) continue;
-      onBarcodeScanned({ value: code.value, format });
-      return;
+      if (format) barcodes.push({ value: code.value, format });
     }
+    if (barcodes.length > 0) onBarcodesRead(barcodes);
   } catch (error) {
     onError?.(error);
   }
@@ -96,13 +90,24 @@ export function useBarcodeOutput(
   options: UseBarcodeOutputOptions,
 ): CameraObjectOutput {
   const requested = new Set(options.formats);
+  // An iPhone reports only pictures with a barcode in them, so a timer has to
+  // tell that a package has left.
+  const goneTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(goneTimer.current), []);
   return useObjectOutput({
     types: toNativeTypes(options.formats),
     onObjectsScanned: objects => {
       processScannedObjects(
         objects,
         requested,
-        options.onBarcodeScanned,
+        barcodes => {
+          clearTimeout(goneTimer.current);
+          goneTimer.current = setTimeout(
+            () => options.onNothingRead?.(),
+            PACKAGE_GONE_MS,
+          );
+          options.onBarcodesRead(barcodes);
+        },
         options.onError,
       );
     },

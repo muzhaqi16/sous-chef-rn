@@ -18,7 +18,7 @@ import {
 } from '#utils/formatters/nutrition';
 import { Text, type TextTone } from '#components/atoms/Text';
 import { Card } from '#components/atoms/Card';
-import { useFiguresTwoByTwo, useTextScale } from '#hooks/ui/useTextEnlarged';
+import { useFiguresWrap, useTextScale } from '#hooks/ui/useTextEnlarged';
 
 interface NutritionSummaryProps {
   nutritionFacts: NutritionSummaryFacts | null;
@@ -57,7 +57,7 @@ const MacroCircle: React.FC<MacroCircleProps> = ({
   tone,
 }) => {
   const textScale = useTextScale();
-  const twoByTwo = useFiguresTwoByTwo();
+  const twoByTwo = useFiguresWrap();
   const circleStylesWithVariants = circleStyles.useVariants({
     tone,
     twoByTwo,

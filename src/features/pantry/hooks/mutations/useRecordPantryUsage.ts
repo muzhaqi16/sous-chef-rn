@@ -21,6 +21,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { refusedAsUnconvertible, unnamedUnit } from '#apollo/utils/unnamedUnit';
 import { todayKey } from '#utils/dateUtils';
+import { generateEntityId } from '#utils/generateEntityId';
 import type { DrawStockInputs } from '#features/pantry/offline/localWrites';
 import { createPantryItemUsageWrite } from '#features/pantry/offline/localWrites';
 
@@ -125,7 +126,10 @@ export function useRecordPantryUsage() {
           }
         : {}),
       ...usage,
-      ...(batchId ? { targetBatchId: batchId } : {}),
+      // Only a batch named here has its sealed ones set apart under our id.
+      ...(batchId
+        ? { targetBatchId: batchId, sealedBatchId: generateEntityId() }
+        : {}),
       today: todayKey(),
     };
     const told: StockChange = {

@@ -17,6 +17,7 @@ describe('money on the wire', () => {
     [1e-7, RATE_SCALE, '0.0000001'],
     [0.0000004, RATE_SCALE, '0.0000004'],
     [0, RATE_SCALE, '0'],
+    [123456.78901234567, RATE_SCALE, '123456.789012346'],
   ])('writes %p at %p places as %p', (value, scale, written) => {
     expect(decimalOf(value, scale)).toBe(written);
   });

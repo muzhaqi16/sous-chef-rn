@@ -150,9 +150,12 @@ describe('useItemAutocomplete', () => {
     const server = api();
     const picker = renderPicker(server);
 
-    await search(picker, server, 'mil');
+    await search(picker, server, 'mil'.padEnd(140, 'k'));
+    await search(picker, server, 'mil', 2);
 
+    // The API takes at most 100 characters of what is typed.
     expect(server.requestsFor(ItemSuggestionsDocument)).toEqual([
+      { input: { query: 'mil'.padEnd(100, 'k'), first: 10 } },
       { input: { query: 'mil', first: 10 } },
     ]);
     expect(picker.result.current.displayItems).toEqual([

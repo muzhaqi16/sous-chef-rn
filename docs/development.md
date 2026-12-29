@@ -749,16 +749,19 @@ installed. An upgrade PR runs the lifting test.
 
 ### Git hooks (installed by husky on `npm install`)
 
-| Hook           | Runs                                                                                                                                                                                                                                                                                                                                                      |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **pre-commit** | `lint-staged --no-revert` — ESLint + Prettier + related Jest tests on staged files, each finished test file shown as it ends (`__tests__/setup/commitProgress.js`); a failed task never resets the shared tree — then the whole-tree checks that cost ~0.2s together: `check-i18n`, `check-version-sync`, `check-startup-origin`, `check-launch-arg-auth` |
-| **commit-msg** | commitlint — [Conventional Commits](https://www.conventionalcommits.org/) required                                                                                                                                                                                                                                                                        |
-| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**                                                                                                                                                                                                                                    |
+| Hook           | Runs                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **pre-commit** | `lint-staged --no-revert` — ESLint + Prettier on staged files, then each one's own tests (`__tests__/<name>*.test.ts(x)` beside it), each finished test file shown as it ends (`__tests__/setup/commitProgress.js`); a failed task never resets the shared tree — then the whole-tree checks that cost ~0.2s together: `check-i18n`, `check-version-sync`, `check-startup-origin`, `check-launch-arg-auth` |
+| **commit-msg** | commitlint — [Conventional Commits](https://www.conventionalcommits.org/) required                                                                                                                                                                                                                                                                                                                         |
+| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**                                                                                                                                                                                                                                                                                     |
 
-The split is by cost. The four sub-second checks run per commit so a broken
-locale key or a version drift surfaces at the commit that caused it. The four
-expensive ones are independent, so pre-push runs them at the same time, each
-into its own log so the output does not interleave.
+The split is by cost. A commit runs the tests named for its files; a test that
+only imports one runs in CI, which runs the whole suite on every push to a
+branch with a pull request into `main`, draft or not. The four sub-second
+checks run per commit so a broken locale key or a version drift surfaces at the
+commit that caused it. The four expensive ones are independent, so pre-push
+runs them at the same time, each into its own log so the output does not
+interleave.
 
 **A tag-only push skips the code gates entirely.** Git names every ref being
 pushed on the hook's stdin; when they are all `refs/tags/*` there are no new
@@ -811,9 +814,9 @@ Play builds need no tag: every merge to `main` reaches the internal track, and
 `npm run codegen` writes the tables this version ships to
 `src/replica/releasedTables/<version>.json`, which later builds must carry a
 phone's rows from ([`data-tiers.md`](data-tiers.md) § Rows only the phone
-holds): run it in the version-bump commit too. Once a version is in a store its
-file stays as shipped, so a later change to those tables starts with the next
-version.
+holds): run it in the version-bump commit too. Every merge to `main` builds the
+store apps, so a version `main` holds keeps its file as it is there (CI compares
+them), and a later change to those tables starts with the next version.
 
 Pipelines, environments, and secrets: [`CI_CD.md`](CI_CD.md) and
 [`github-actions-environments.md`](github-actions-environments.md).

@@ -103,10 +103,10 @@ describe('useOperationUnits', () => {
   });
 
   describe('default unit', () => {
-    it('opens on the first ranked, with its increment and fractions', () => {
+    it('opens on the first ranked, with its increment', () => {
       const units = unitsOf(PantryOperation.Consume, [
         stackUsedIn([
-          { ...GRAMS, increment: 50, fractions: [0.25, 0.5, 0.75] },
+          { ...GRAMS, increment: 50 },
           { symbol: 'ml', type: 'VOLUME' },
         ]),
       ]);
@@ -118,7 +118,6 @@ describe('useOperationUnits', () => {
         isTrackingUnit: true,
       });
       expect(units.defaultIncrement).toBe(50);
-      expect(units.defaultCommonFractions).toEqual([0.25, 0.5, 0.75]);
     });
 
     it('is what the stack is kept in, before the server ranks its units', () => {
@@ -126,7 +125,6 @@ describe('useOperationUnits', () => {
 
       expect(units.defaultUnit?.unitId).toBe('unit-g');
       expect(units.defaultIncrement).toBeNull();
-      expect(units.defaultCommonFractions).toBeNull();
     });
 
     // Honey held in grams, used by the tablespoon. The server leads with the

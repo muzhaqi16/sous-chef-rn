@@ -96,7 +96,17 @@
       "StorageLocation": "la ubicación de almacenamiento",
       "User": "el usuario",
       "Item": "el artículo",
-      "Notification": "la notificación"
+      "Notification": "la notificación",
+      "ShoppingListCollaborator": "el colaborador",
+      "HomeInvite": "la invitación",
+      "Membership": "el miembro del hogar",
+      "PantryItemBatch": "el paquete",
+      "Purchase": "la compra",
+      "Store": "la tienda",
+      "BrandList": "la lista de marcas",
+      "SavedRecipe": "la receta guardada",
+      "MealTemplateItem": "la comida de la plantilla",
+      "ItemImage": "la foto"
     },
     "queuedChangeRejected": "No se pudo guardar un cambio y se ha deshecho.",
     "queuedChangeRejectedResource": "Tu cambio en {{resource}} no se pudo guardar y se ha deshecho.",
@@ -121,10 +131,12 @@
     "quantityTooLarge": "La cantidad no puede superar {{max}}",
     "amountTooLarge": "El importe no puede superar {{max}}",
     "notesTooLong": "Las notas pueden tener hasta {{max}} caracteres",
+    "textTooLong": "Usa como máximo {{max}} caracteres",
     "tagsTooMany": "Como máximo {{max}} etiquetas",
     "tagTooLong": "Cada etiqueta puede tener como máximo {{max}} caracteres",
     "quantityFormat": "Escribe una cantidad como 2, 0,5 o 1 1/4",
     "invalidAmountPaid": "Introduce el importe pagado, como 3,49, o déjalo vacío.",
+    "invalidBudget": "Introduce un presupuesto, como 60, o déjalo vacío.",
     "itemNotFound": "Artículo no encontrado",
     "parentContextRequired": "Se requiere el contexto principal",
     "createStorageLocationFailed": "No se pudo crear la ubicación de almacenamiento",
@@ -171,6 +183,7 @@
       "remainingUnit": "Indica el peso restante en una unidad de peso, como g u oz.",
       "itemName": "Introduce un nombre para este artículo.",
       "batchId": "Ese ya no está disponible. Actualiza e inténtalo de nuevo.",
+      "recipeId": "Esa receta ya no está disponible. Elige otra.",
       "pantryId": "No tienes permiso para añadir artículos a esta despensa.",
       "newPassword": "Esa contraseña no cumple las reglas: de 8 a 72 caracteres, con una mayúscula, una minúscula y un número.",
       "currentPassword": "Esa contraseña actual no es correcta. Compruébala e inténtalo de nuevo.",
@@ -183,8 +196,8 @@
       "packageSize": "Indica el tamaño del paquete en una unidad del mismo tipo que la de este artículo (peso con peso, volumen con volumen).",
       "resolution": "Elige si usar la estimación o introducir la cantidad tú mismo.",
       "amount": "Introduce un importe de cero o más.",
-      "stockAmountMeasuredValue": "Indica una cantidad mayor que cero.",
-      "usageAmountMeasuredValue": "Indica una cantidad mayor que cero.",
+      "stockAmountMeasuredValue": "Este artículo se cuenta entero: 1, 2, 3…",
+      "usageAmountMeasuredValue": "Este artículo se cuenta entero: 1, 2, 3…",
       "stockAmountPackagesSize": "No sabemos cuánto contiene un paquete de esto. Indica el tamaño del paquete o la cantidad con su unidad (por ejemplo, 1 kg).",
       "unitId": "Esa unidad no se puede usar aquí. Elige una de la lista.",
       "storeId": "Esa tienda no se puede usar. Revisa la tienda e inténtalo de nuevo.",
@@ -214,6 +227,8 @@
     "discardChangesTitle": "¿Descartar los cambios?",
     "logoutWithPending_one": "Tienes {{count}} cambio sin sincronizar. Al cerrar sesión se descartará.",
     "logoutWithPending_other": "Tienes {{count}} cambios sin sincronizar. Al cerrar sesión se descartarán.",
+    "logoutWithScans_one": "Tienes {{count}} paquete escaneado que aún no está en tu despensa. Al cerrar sesión se descartará.",
+    "logoutWithScans_other": "Tienes {{count}} paquetes escaneados que aún no están en tu despensa. Al cerrar sesión se descartarán.",
     "deleteHomeTitle": "Eliminar hogar",
     "removeMemberTitle": "Eliminar miembro",
     "removeMemberNamed": "¿Seguro que quieres eliminar a {{name}} de este hogar?",
@@ -233,7 +248,7 @@
     "adding": "Añadiendo...",
     "added": "Añadido",
     "admin": "Administrador",
-    "alertWhenBelow": "Avisar cuando esté por debajo de",
+    "alertDownTo": "Avisar al llegar a",
     "allergiesIntolerances": "Alergias e intolerancias",
     "anyAdditionalNotes": "Cualquier nota adicional...",
     "appSettings": "Ajustes de la app",
@@ -300,7 +315,6 @@
     "dismissNamed": "Descartar {{name}}",
     "done": "Listo",
     "duplicatePlan": "Duplicar plan",
-    "eG1114Or15": "p. ej., 1, 1 1/4 o 1.5",
     "eG12": "p. ej., 12",
     "eG145": "p. ej., 14.5",
     "eG2": "p. ej., 2",
@@ -464,7 +478,6 @@
     "trackNutritionGoals": "Seguir objetivos nutricionales",
     "tryAgain": "Intentar de nuevo",
     "typeToSearchUnits": "Escribe para buscar unidades...",
-    "units": "unidades",
     "unknown": "Desconocido",
     "unknownHome": "Hogar desconocido",
     "unknownLoss": "Pérdida desconocida",
@@ -644,8 +657,7 @@
     "offlineError": "Estás sin conexión. Para subir imágenes se necesita conexión a internet.",
     "failedBody": "Algo salió mal al subir tu imagen. Inténtalo de nuevo.",
     "invalidTypeBody": "Selecciona un archivo de imagen JPEG, PNG o WebP.",
-    "profileTooLargeBody": "La imagen es demasiado grande. Las imágenes de perfil deben pesar menos de {{size}} MB.",
-    "itemTooLargeBody": "La imagen es demasiado grande. Las fotos de artículos deben pesar menos de {{size}} MB.",
+    "tooLargeBody": "La imagen es demasiado grande. Las fotos deben pesar menos de {{size}} MB.",
     "unreadableBody": "No pudimos leer ese archivo de imagen. Prueba con otro.",
     "batchThrottledBody": "{{reason}} No se subieron {{count}} foto(s); inténtalo de nuevo en breve.",
     "batchPartialBody": "No se pudieron subir {{count}} foto(s).",
@@ -661,7 +673,6 @@
     "passwordLowercase": "Se requiere al menos una letra minúscula",
     "passwordUppercase": "Se requiere al menos una letra mayúscula",
     "passwordNumber": "Se requiere al menos un número",
-    "nameMin": "El nombre debe tener al menos 2 caracteres",
     "numberType": "Introduce un número",
     "numberMin": "Introduce {{min}} o más",
     "numberMax": "Introduce {{max}} o menos",
@@ -732,7 +743,7 @@
     "morePeople": "Más personas",
     "valueSuffix": "Valor de {{label}}",
     "quantityValue": "Valor de cantidad",
-    "swipeForActions": "Desliza a la izquierda o derecha para más acciones",
+    "swipeForActions": "Desliza para más acciones",
     "currentQuantity": "La cantidad actual es {{value}}",
     "fractionSlash": "Barra de fracción",
     "previousWeek": "Semana anterior",
@@ -785,7 +796,6 @@
     "coalesced_other": "{{count}} notificaciones nuevas"
   },
   "dietaryAlerts": {
-    "title": "Para tu hogar",
     "reason": {
       "contains": "Contiene {{what}}",
       "mayContain": "Puede contener {{what}}",
@@ -793,6 +803,7 @@
       "mayNotDiet": "Puede no ser {{what}}"
     },
     "andMore": "{{label}} +{{count}}",
+    "hint": "Muestra a quién de tu hogar afecta",
     "checkLabel": "Revisa siempre la etiqueta: los datos del producto pueden estar incompletos.",
     "stale": "Comprobado antes; puede no estar al día.",
     "needsConnection": "Conéctate a internet para comprobarlo para tu hogar.",
@@ -1783,7 +1794,6 @@
     "createPasswordPlaceholder": "Crea una contraseña",
     "currentPasswordRequired": "La contraseña actual es obligatoria",
     "emailPlaceholder": "p. ej., juan@ejemplo.com",
-    "fullNameMin": "El nombre completo debe tener al menos 2 caracteres",
     "fullNameRequired": "El nombre completo es obligatorio",
     "newPassword": "Nueva contraseña",
     "newPasswordConfirmRequired": "Por favor confirma tu nueva contraseña",
@@ -1860,18 +1870,26 @@
     "searchPlaceholder": "Buscar...",
     "noMatches": "Ninguna opción coincide con \"{{query}}\""
   },
-  "editableCounter": {
+  "amountInput": {
     "decrease": "Reducir cantidad",
     "increase": "Aumentar cantidad",
-    "hint": "Toca para editar manualmente o usa los botones para ajustar"
+    "hint": "Toca para editar manualmente o usa los botones para ajustar",
+    "remainingAfter": "Restante: {{amount}} {{unit}}"
+  },
+  "partSlider": {
+    "empty": "Vacío",
+    "full": "Lleno",
+    "none": "Nada",
+    "all": "Todo",
+    "ofOne": "Cuánto de uno",
+    "ofLast": "Cuánto del último",
+    "left": "Cuánto queda",
+    "leftInOpen": "Cuánto queda del que está abierto"
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% restante)",
     "contentUnitCount_one": "{{count}} {{unit}}",
     "contentUnitCount_other": "{{count}} {{unit}}"
-  },
-  "fractionInput": {
-    "formatsHint": "Formatos: 1/4, 1 1/4, 0.75 o 2"
   },
   "usagePurpose": {
     "ADJUSTMENT": "Contado",

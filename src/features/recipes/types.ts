@@ -30,6 +30,8 @@ export interface IngredientFormState {
 export interface StepFormState {
   id: string; // local temp id
   instruction: string;
+  /** The heading it falls under; blank for none. */
+  section: string;
   sortOrder: number;
 }
 
@@ -75,6 +77,12 @@ export interface RecipeFormState {
   // page of its ingredients, which a save would replace the whole list with;
   // false for a new recipe.
   ingredientsUnread: boolean;
+}
+
+/** The pantry a cook draws on, and its home; null where there is none. */
+export interface CookPantry {
+  readonly homeId: string | null;
+  readonly pantryId: string | null;
 }
 
 /** What became of a confirmed cook: the sheet closes, or stays as entered. */

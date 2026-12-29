@@ -6,6 +6,7 @@ import { RelinkItemSheet } from '#features/pantry/components/RelinkItemSheet';
 import { ConsumePantryItemModal } from '#features/pantry/components/modals/ConsumePantryItemModal';
 import type { UsedBatch } from '#features/pantry/types';
 import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
+import { OpenedCountSheet } from '#features/pantry/components/modals/OpenedCountSheet';
 import type { WastedBatch } from '#features/pantry/hooks/mutations/useWastePantryItemBatch';
 import { CorrectPackageSizeModal } from '#features/pantry/components/modals/CorrectPackageSizeModal';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
@@ -78,6 +79,12 @@ export const PantryItemDetailSheets: React.FC<PantryItemDetailSheetsProps> = ({
         wastingBatchId={actions.wastingBatchId}
         onClose={() => actions.setWastingBatchId(null)}
         onConfirm={actions.handleConfirmBatchWaste}
+      />
+      <OpenedCountSheet
+        pantryItemId={itemId}
+        batchId={actions.openingBatchId}
+        onClose={() => actions.setOpeningBatchId(null)}
+        onConfirm={actions.handleConfirmOpened}
       />
       <CorrectPackageSizeModal
         visible={!!actions.correctingBatchId}

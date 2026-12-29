@@ -115,16 +115,15 @@ export function queuedSubject({
   return { subjectIds, sourceIds, mintedIds: mints ? subjectIds : [] };
 }
 
-/** Each row a write states a version for, with that version: its own, or each listed entry's. */
-export function statedVersions({
-  mutation,
-  variables,
-}: {
-  mutation: DocumentNode;
+/** A write as its input states versions, and the row it stays in order behind. */
+type VersionedWrite = Pick<QueuedMutation, 'mutation' | 'orderedBy'> & {
   variables?: QueuedMutation['variables'];
-}): Map<string, number> {
+};
+
+/** Each row a write states a version for, with that version. */
+export function statedVersions(write: VersionedWrite): Map<string, number> {
   const stated = new Map<string, number>();
-  restatedVersions({ mutation, variables }, (rowId, version) => {
+  restatedVersions(write, (rowId, version) => {
     stated.set(rowId, version);
     return version;
   });
@@ -133,14 +132,12 @@ export function statedVersions({
 
 /**
  * A write's input with each version it states put as `restate` says: the
- * input's own `version` for its one subject, each listed entry's for a list.
- * The same input when none changes; undefined with no input.
+ * input's own `version` for its one subject, or the row that names
+ * (`versionOf`), each listed entry's for a list. The same input when none
+ * changes; undefined with no input.
  */
 export function restatedVersions(
-  {
-    mutation,
-    variables,
-  }: { mutation: DocumentNode; variables?: QueuedMutation['variables'] },
+  { mutation, variables, orderedBy }: VersionedWrite,
   restate: (rowId: string, version: number) => number,
 ): Record<string, unknown> | undefined {
   const fields: unknown = variables?.input;
@@ -151,8 +148,9 @@ export function restatedVersions(
   const value = fields[key];
   if (!Array.isArray(value)) {
     const version = versionOf(fields);
-    if (!isId(value) || version === undefined) return fields;
-    const next = restate(value, version);
+    const locked = subject.versionOf === 'orderedBy' ? orderedBy : value;
+    if (!isId(locked) || version === undefined) return fields;
+    const next = restate(locked, version);
     return next === version ? fields : { ...fields, version: next };
   }
   const entries = value.map((entry: unknown) => {
@@ -347,6 +345,12 @@ export type SubjectIdKey =
   | 'reviewId'
   | 'clientId'
   | 'newRecipeId';
+
+/**
+ * `*Id` inputs that name a second row the write makes: the batch an opening
+ * sets apart. A write naming it later is held behind this one by their stack.
+ */
+export type SetApartIdKey = 'sealedBatchId';
 
 /** `*Id` inputs naming rows no queued write creates, so nothing waits on them. */
 export type NeverQueuedReference =

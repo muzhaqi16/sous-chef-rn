@@ -31,6 +31,7 @@ import {
   useUnitIndex,
 } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { getDeviceLocale } from '#utils/deviceLocale';
 
 export interface ReceiptMatchLine {
   index: number;
@@ -141,6 +142,8 @@ export function useReceiptMatches(
               ...(merchant ? { merchant } : {}),
               ...(pickedStoreId ? { storeId: pickedStoreId } : {}),
               pantryId: pantry?.id,
+              // Corrections are remembered per language, so both calls state it.
+              language: getDeviceLocale() ?? undefined,
               parsedBy:
                 parsedBy === 'server'
                   ? ReceiptParser.Server

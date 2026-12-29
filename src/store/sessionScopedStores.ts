@@ -37,6 +37,8 @@ const SESSION_SCOPED_PERSISTED = {
     'features/onboarding/store/onboardingProgressStore.ts: answers and the step reached',
   'sous-chef-stock-check-entry':
     'features/pantry/store/stockCheckEntryStore.ts: the stacks Not now put away',
+  'sous-chef-scan-lists':
+    'features/pantry/store/scanListStore.ts: the packages scanned and not saved yet',
   'sous-chef-list-share-offers':
     'features/shoppingList/store/shareOfferStore.ts: the lists offered to share',
   'sous-chef-shopping-trips':

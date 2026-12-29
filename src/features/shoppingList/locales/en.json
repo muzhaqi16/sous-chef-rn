@@ -16,6 +16,9 @@
     "joinEmptyCodeError": "Please enter a share code",
     "joinButton": "Join list",
     "joinFailed": "Failed to join list. The code may be invalid or expired.",
+    "joinInvitePending": "You already have an invitation to this list. Accept it to join.",
+    "joinRemoved": "You were removed from this list. Only its owner can invite you back.",
+    "joinHomeList": "This list belongs to a home. Ask for the home's join code to use it.",
     "shareLinkMessage": "Join my shopping list",
     "createNewList": "Create new list",
     "listSettings": "List settings",
@@ -227,7 +230,6 @@
     },
     "budget": {
       "over": "{{amount}} over budget",
-      "invalid": "Enter a budget, like 60, or leave it empty.",
       "noStore": "No store chosen"
     }
   },
@@ -266,8 +268,7 @@
     "averagePrice": "Avg / purchase:"
   },
   "quantityEditSheet": {
-    "title": "Edit quantity",
-    "orTypeToSearch": "Or type to search..."
+    "title": "Edit quantity"
   },
   "purchaseAmountSheet": {
     "title": "Mark purchased",
@@ -340,7 +341,7 @@
     },
     "swipeActions": {
       "title": "Swipe to manage items",
-      "subtitle": "Swipe an item right to edit it, or left to delete it. With a screen reader, both are in the item’s actions."
+      "subtitle": "Swipe an item left to edit or delete it. With a screen reader, both are in the item’s actions."
     },
     "checkbox": {
       "subtitle": "Tap the checkbox to mark this item as purchased."

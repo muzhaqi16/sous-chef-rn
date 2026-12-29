@@ -49,7 +49,6 @@ export interface RankedUnit {
   readonly rank: number;
   /** The step an amount in it moves by. */
   readonly defaultIncrement: number | null;
-  readonly commonFractions: readonly number[] | null;
   readonly isWholeContainer: boolean;
 }
 
@@ -180,6 +179,8 @@ export interface PantryItemChanges {
   readonly tags?: readonly string[];
   readonly minQuantity?: number | null;
   readonly restockQuantity?: number | null;
+  /** The unit both levels are in; the stack's own where none is given. */
+  readonly levelUnitId?: string;
   /** What one package holds, in `netWeightUnitId` when that is given. */
   readonly netWeight?: number | null;
   readonly netWeightUnitId?: string | null;
@@ -225,7 +226,7 @@ export interface PantryItemBatch {
   readonly batchNumber: number;
   readonly quantity: number;
   readonly status: BatchStatus;
-  /** A package of it is open: opened, drawn on, or left part-used. */
+  /** A package of it is open: opened by hand, or left part-used. */
   readonly isOpened: boolean;
   /** The day it was opened; null while closed, or while nobody said when. */
   readonly openedAt: string | null;
@@ -240,10 +241,14 @@ export interface PantryItemBatch {
   readonly packageSize: Measure | null;
   readonly remaining: Measure | null;
   readonly remainingNetWeight: number | null;
+  /** How many pieces one of its packages holds; null where its stack says. */
+  readonly portionsPerTrackingUnit: number | null;
   readonly store: { readonly id: string; readonly name: string } | null;
   /** What was paid for `per` of the unit it was bought in. */
   readonly unitPrice: { readonly money: Money; readonly per: Amount } | null;
-  /** What it cost; what its stack's is worth where a count found it. */
+  /** What was paid for all its purchase brought; batches an opening split share it. */
+  readonly totalPrice: Money | null;
+  /** What is left of it is worth. */
   readonly totalCost: Money | null;
   /** The day of its purchase (a receipt's printed one); null when none is recorded. */
   readonly purchasedOn: string | null;

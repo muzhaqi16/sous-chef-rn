@@ -208,10 +208,6 @@
     "genericMethod": "biometrinë"
   },
   "profileValidation": {
-    "displayNameMin": "Emri duhet të ketë të paktën {{count}} karaktere",
-    "displayNameMax": "Emri duhet të ketë më pak se {{count}} karaktere",
-    "displayNameChars": "Emri mund të përmbajë vetëm shkronja, numra, nënvija, pika dhe viza",
-    "bioMax": "Biografia duhet të ketë më pak se {{count}} karaktere",
     "phoneInvalid": "Shkruaj një numër telefoni të vlefshëm",
     "urlInvalid": "Shkruaj një URL të vlefshme",
     "urlScheme": "URL-ja duhet të fillojë me http:// ose https://",

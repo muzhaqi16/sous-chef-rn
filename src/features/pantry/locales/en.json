@@ -40,7 +40,6 @@
       "shelfLife": "Shelf life",
       "acquired": "Acquired",
       "costPerUnit": "Cost/unit",
-      "minStock": "Min stock",
       "lastPurchase": "Last purchase",
       "lastUsed": "Last used",
       "added": "Added"
@@ -111,8 +110,7 @@
     "itemsPerDay": "items/day",
     "totalWaste": "Total thrown out",
     "itemsWasted": "items thrown out",
-    "wasteRate": "Share thrown out",
-    "ofTotal": "of total",
+    "ofWhatLeft": "of what left your pantry",
     "estValueLost": "Est. value lost",
     "composted": "Composted",
     "recycled": "Recycled",
@@ -186,7 +184,6 @@
     "title": "Fix the count",
     "howMany": "How many {{unit}}",
     "howMuch": "How much, in {{unit}}",
-    "openOne": "The open one",
     "openOneHolds": "Left in the open one, in {{unit}}",
     "more": "{{amount}} more than we had",
     "alreadyHere": "Already here",
@@ -220,6 +217,7 @@
   },
   "restockItem": {
     "currentLabel": "Current:",
+    "eachHolds": "Each holds {{size}}.",
     "differentSize": "A different size?",
     "willHave": "You'll have {{amount}}",
     "estimatedDate": "{{date}} (estimate)",
@@ -256,7 +254,6 @@
     "lowStockSettings": "Low stock settings",
     "lowStockHint": "Get notified when this item is running low.",
     "emptyHint": "Leave empty to disable low stock alerts for this item.",
-    "quantityPlaceholder": "1",
     "itemNamePlaceholder": "e.g., Milk, Eggs, Bread...",
     "brandPlaceholder": "e.g., Whole Foods, Organic Valley",
     "restockFailed": "Couldn't add what you bought.",
@@ -309,6 +306,9 @@
     "stockCheckEntry_one": "{{count}} item to check",
     "stockCheckEntry_other": "{{count}} items to check",
     "stockCheckTitle": "Still have these?",
+    "unsavedScans_one": "{{count}} package isn't saved",
+    "unsavedScans_other": "{{count}} packages aren't saved",
+    "unsavedScansHint": "Scanned, and not in your pantry yet",
     "stockCheckStillHave": "Still have",
     "stockCheckStillGood": "Still good",
     "stockCheckGone": "Gone",
@@ -335,19 +335,12 @@
     "stockLastConfirmed": "Last confirmed {{when}}"
   },
   "packageLevel": {
-    "label": "How much is left",
-    "empty": "Empty",
-    "full": "Full",
-    "about": "About {{fraction}} left",
-    "withAmount": "{{level}}, {{amount}}",
-    "othersUnopened_one": "{{count}} more, unopened",
-    "othersUnopened_other": "{{count}} more, unopened"
+    "leftInOpen": "{{amount}} left in the open one"
   },
   "deduction": {
     "invalidWaste": "Enter how much you threw out",
     "exceedsAvailableConsume": "You can't use more than you have ({{amount}} {{unit}})",
     "exceedsAvailableWaste": "You can't throw out more than you have ({{amount}} {{unit}})",
-    "remainingAfter": "Remaining: {{amount}} {{unit}}",
     "exceedsAvailable": "Exceeds available ({{amount}} {{unit}})",
     "stockMovedTitle": "Not that much left",
     "stockMoved": "Some of it went since you opened this. Check what is left and try again."
@@ -368,9 +361,6 @@
     "openExisting": "Open it",
     "failedTitle": "Couldn't move this entry",
     "failedBody": "It's as it was. Check your connection and try again."
-  },
-  "conversionPreview": {
-    "approximate": "(approx.)"
   },
   "pantryItemCard": {
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
@@ -395,7 +385,7 @@
     "dropsNetWeight": "The package size will be removed.",
     "dropsPortions": "The portions per package will be removed.",
     "dropsThresholds": "The low-stock alert levels will be cleared.",
-    "alertBelowAfter": "Alert when below: {{amount}}",
+    "alertBelowAfter": "Alert when down to: {{amount}}",
     "conflicting": "You already have this item tracked in {{unit}}. Change that one instead, or pick a different unit.",
     "needsConnection": "Changing the unit needs a connection, so we can show what happens to your stock first.",
     "previewFailed": "Couldn't check what this change would do. Try again.",
@@ -408,6 +398,7 @@
     "enterPackageSize": "Enter package size"
   },
   "packageSize": {
+    "heldTitle": "Package size",
     "defaultTitle": "Default package size",
     "defaultHint": "New stock takes this size when none is given. To fix a package you already have, use Correct the size on the item's page."
   },

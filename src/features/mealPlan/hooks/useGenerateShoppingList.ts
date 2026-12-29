@@ -24,8 +24,12 @@ import { madeListAfter } from '#features/mealPlan/domain/madeList';
 import { updateMadeList } from '#features/mealPlan/store/madeLists';
 import { whyListedText } from '#features/mealPlan/utils/heldFoodText';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
-import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
+import {
+  listNameOf,
+  type NewShoppingList,
+} from '#entities/shoppingList/domain/shoppingList';
 import { heldLinesToBuy } from '#entities/shoppingList/shoppingListData';
+import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
 import { useUnitIndex } from '#entities/unit/unitData';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
@@ -34,8 +38,6 @@ import { useToday } from '#hooks/app/useToday';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import {
   useIsApiUnavailable,
-  useSelectedHomeId,
-  useSelectedPantryId,
   useSetSelectedShoppingListId,
   useUsesWithoutAccount,
 } from '#store/useAppStore';
@@ -45,6 +47,7 @@ import { useTranslation, type TranslateFn } from '#i18n';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { generateEntityId } from '#utils/generateEntityId';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
+import { usePlanPantry } from './usePlanPantry';
 
 /** A planned recipe as the derive reads it. */
 interface HeldRecipe extends PlannedRecipe {
@@ -104,8 +107,8 @@ export interface GenerateShoppingListOptions {
  */
 export function useGenerateShoppingList(ownPlanId: string | null) {
   const { t } = useTranslation('mealPlan');
-  const pantryId = useSelectedPantryId();
-  const homeId = useSelectedHomeId();
+  const { plan: ownPlan } = useHeldMealPlan(ownPlanId);
+  const { pantryId } = usePlanPantry(ownPlan?.homeId ?? null);
   const today = useToday();
   const units = useUnitIndex();
   const system = useReadingSystem();
@@ -146,7 +149,7 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
     }
     const answers = apiUnavailable
       ? null
-      : await readPantryMatches({ pantryId, homeId, today }, meals);
+      : await readPantryMatches({ pantryId, today }, meals);
     const held = { stacks: pantryItems, units, system };
     return answers
       ? { check: 'matched', coverOf: serverCover(answers, held) }
@@ -247,7 +250,9 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
       {
         name:
           firstNonBlank(options.name)?.trim() ??
-          t('generateShoppingList.defaultName', { name: plan.name }),
+          listNameOf(
+            t('generateShoppingList.defaultName', { name: plan.name }),
+          ),
         homeId: plan.homeId,
         mealPlanId: plan.id,
       },

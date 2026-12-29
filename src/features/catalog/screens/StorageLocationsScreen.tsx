@@ -1,12 +1,20 @@
 import React, { useState } from 'react';
-import { DataStateView } from '#components/organisms/DataStateView';
+import {
+  SwipeRowList,
+  type ListedRow,
+} from '#components/organisms/SwipeRowList';
 import { View } from 'react-native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { alertService } from '#services/alertService';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useTranslation } from '#i18n';
-import { DetailTemplate } from '#components/templates/DetailTemplate';
+import { ListWithControls } from '#components/templates/ListWithControls';
+import { SubScreen } from '#components/templates/SubScreen';
 import { useStorageLocationManagement } from '#features/catalog/hooks/useStorageLocationManagement';
+import {
+  possibleParents,
+  type NestedLocation,
+} from '#features/catalog/domain/nestedLocations';
 import { StorageLocationCard } from '#features/catalog/ui/StorageLocationCard';
 import {
   StorageLocationSheet,
@@ -28,18 +36,7 @@ type RouteParams = {
   homeId: string;
 };
 
-/** Flat storage-location node, as the replica holds it — the richest shape. */
-type FlatStorageLocationNode = StorageLocation;
-
-/**
- * What the render/edit/delete handlers take: flat rows and the derived tree
- * share one location shape, so `childLocations` is optional, and
- * inherited field types keep enums intact into `StorageLocationInitialData`.
- */
-type StorageNode = Partial<FlatStorageLocationNode> &
-  Pick<FlatStorageLocationNode, 'id' | 'name' | 'type'> & {
-    childLocations?: StorageNode[] | null;
-  };
+const keyOf = ({ location }: NestedLocation) => location.id;
 
 const StorageLocationsScreenContent: React.FC<
   StaticScreenProps<RouteParams>
@@ -47,7 +44,6 @@ const StorageLocationsScreenContent: React.FC<
   const { t } = useTranslation('catalog');
   useScreenTransition('StorageLocationsScreen');
   const { homeId } = route.params;
-  const { goBack } = useAppNavigation();
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editingLocation, setEditingLocation] =
     useState<StorageLocationInitialData | null>(null);
@@ -55,7 +51,7 @@ const StorageLocationsScreenContent: React.FC<
 
   const {
     locations,
-    tree,
+    nested,
     creating,
     updating,
     updateLocation,
@@ -67,7 +63,7 @@ const StorageLocationsScreenContent: React.FC<
   } = useStorageLocationManagement(homeId);
 
   // Open sheet for editing — map nested parentLocation to flat parentLocationId.
-  const handleOpenEdit = (location: StorageNode) => {
+  const handleOpenEdit = (location: StorageLocation) => {
     setEditingLocation({
       ...location,
       parentLocationId: location.parentLocation?.id ?? null,
@@ -75,29 +71,15 @@ const StorageLocationsScreenContent: React.FC<
     setSheetVisible(true);
   };
 
+  const handleOpenAdd = () => {
+    setEditingLocation(null);
+    setSheetVisible(true);
+  };
+
   // Close sheet
   const handleCloseSheet = () => {
     setSheetVisible(false);
     setEditingLocation(null);
-  };
-
-  // Recursive component to render tree structure
-  const renderTreeNode = (
-    node: StorageNode,
-    depth: number = 0,
-  ): React.ReactElement => {
-    return (
-      <View key={node.id} style={styles.treeNode(depth)}>
-        <StorageLocationCard
-          location={node}
-          isDefault={node.isDefault ?? false}
-          onEdit={() => handleOpenEdit(node)}
-          onDelete={() => handleDelete(node)}
-          onSetDefault={() => handleSetDefault(node.id)}
-        />
-        {node.childLocations?.map(child => renderTreeNode(child, depth + 1))}
-      </View>
-    );
   };
 
   const handleCreate = async (formData: StorageLocationFormValues) => {
@@ -120,7 +102,10 @@ const StorageLocationsScreenContent: React.FC<
     return handleCreate(formData);
   };
 
-  const handleDelete = (location: StorageNode) => {
+  const handleDelete = (
+    location: StorageLocation,
+    onRemove: ListedRow['onRemove'],
+  ) => {
     // Default location cannot be deleted
     if (location.isDefault) {
       alertService.alert(
@@ -135,7 +120,7 @@ const StorageLocationsScreenContent: React.FC<
     const childCount = locations.filter(
       loc => loc.parentLocation?.id === location.id,
     ).length;
-    const itemCount = location.itemCount ?? 0;
+    const { itemCount } = location;
 
     if (itemCount > 0 || childCount > 0) {
       const parts: string[] = [];
@@ -174,26 +159,59 @@ const StorageLocationsScreenContent: React.FC<
         name: location.name,
       }),
       destructiveConfirm(t('labels.delete'), () => {
-        void deleteLocation(location.id);
+        onRemove(() => {
+          void deleteLocation(location.id);
+        });
       }),
     );
   };
 
-  const handleSetDefault = async (id: string) => {
-    await setDefaultLocation(id);
-  };
-
   const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
 
-  const isEmpty = locationsState !== 'ready';
-  const sections = [
-    {
-      transparent: true,
-      fill: isEmpty,
-      content: (
-        <View style={styles.stack}>
-          {/* View Mode Toggle */}
-          {locationsState === 'ready' && (
+  const renderRow = (
+    { location, depth }: NestedLocation,
+    { onRemove, onSwipeableWillOpen }: ListedRow,
+  ) => (
+    <View style={styles.nested(depth)}>
+      <StorageLocationCard
+        location={location}
+        nested={depth > 0}
+        onEdit={() => handleOpenEdit(location)}
+        onDelete={() => handleDelete(location, onRemove)}
+        onSetDefault={() => {
+          void setDefaultLocation(location.id);
+        }}
+        onSwipeableWillOpen={onSwipeableWillOpen}
+      />
+    </View>
+  );
+
+  return (
+    <>
+      <SubScreen
+        title={t('labels.storageLocations')}
+        actions={[
+          {
+            icon: 'add',
+            accessibilityLabel: t('labels.addLocation'),
+            onPress: handleOpenAdd,
+          },
+        ]}
+        scroll="list"
+        gutter="none"
+        state={{
+          value: locationsState,
+          onRetry: handleRefresh,
+          empty: {
+            icon: 'server-outline',
+            title: t('storageLocations.noLocations'),
+            description: t('storageLocations.noLocationsDesc'),
+            action: { label: t('labels.addLocation'), onPress: handleOpenAdd },
+          },
+        }}
+      >
+        <ListWithControls
+          controls={
             <ModeTabs
               options={VIEW_MODES}
               value={viewMode}
@@ -204,89 +222,42 @@ const StorageLocationsScreenContent: React.FC<
                   : t('storageLocations.treeView')
               }
             />
-          )}
-
-          {locationsState !== 'ready' ? (
-            <DataStateView
-              state={locationsState}
-              onRetry={handleRefresh}
-              empty={{
-                icon: 'server-outline',
-                title: t('storageLocations.noLocations'),
-                description: t('storageLocations.noLocationsDesc'),
-                action: {
-                  label: t('labels.addLocation'),
-                  onPress: () => {
-                    setEditingLocation(null);
-                    setSheetVisible(true);
-                  },
-                },
-              }}
-            />
-          ) : viewMode === 'tree' ? (
-            // Tree view: render hierarchical structure
-            tree.map(node => renderTreeNode(node, 0))
-          ) : (
-            // Flat view: render all locations as flat list
-            locations.map(location => (
-              <StorageLocationCard
-                key={location.id}
-                location={location}
-                isDefault={location.isDefault}
-                onEdit={() => handleOpenEdit(location)}
-                onDelete={() => handleDelete(location)}
-                onSetDefault={() => handleSetDefault(location.id)}
-              />
-            ))
-          )}
-        </View>
-      ),
-    },
-  ];
-
-  return (
-    <>
-      <DetailTemplate
-        title={t('labels.storageLocations')}
-        onBack={goBack}
-        headerActions={[
-          {
-            icon: 'add',
-            accessibilityLabel: t('labels.addLocation'),
-            onPress: () => {
-              setEditingLocation(null);
-              setSheetVisible(true);
-            },
-          },
-        ]}
-        sections={sections}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        scrollTestID={catalogTestIDs.storageLocationsScroll}
-      />
+          }
+        >
+          <SwipeRowList
+            name="StorageLocations"
+            rows={
+              viewMode === 'tree'
+                ? nested
+                : locations.map(location => ({ location, depth: 0 }))
+            }
+            keyOf={keyOf}
+            renderRow={renderRow}
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            testID={catalogTestIDs.storageLocationsScroll}
+          />
+        </ListWithControls>
+      </SubScreen>
       <StorageLocationSheet
         visible={sheetVisible}
         onClose={handleCloseSheet}
         onSubmit={handleSubmit}
         initialData={editingLocation}
-        availableLocations={locations}
+        availableLocations={
+          editingLocation
+            ? possibleParents(locations, editingLocation.id)
+            : locations
+        }
         isSubmitting={creating || updating}
       />
     </>
   );
 };
 
-// A dynamic style so the nesting indent tracks the density setting; a raw 16 at
-// the call site would not.
 const styles = StyleSheet.create(theme => ({
-  // Grows so the empty state still fills the section.
-  stack: {
-    flexGrow: 1,
-    gap: theme.layout.stackGap,
-  },
-  treeNode: (depth: number) => ({
+  nested: (depth: number) => ({
     marginLeft: theme.spacing.md * depth,
-    gap: theme.layout.stackGap,
   }),
 }));
 

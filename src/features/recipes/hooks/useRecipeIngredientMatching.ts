@@ -14,7 +14,7 @@ import {
   type ChoiceReach,
   type CookUsage,
 } from '#features/recipes/domain/cookReview';
-import type { CookConfirmOutcome } from '#features/recipes/types';
+import type { CookConfirmOutcome, CookPantry } from '#features/recipes/types';
 import {
   cookOutcome,
   type CookDraw,
@@ -43,7 +43,7 @@ import { useTranslation, type TranslateFn } from '#i18n';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
 import { usesWithoutAccount } from '#store/accessors';
-import { useSelectedPantryId, useUsesWithoutAccount } from '#store/useAppStore';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { cappedNames } from '#utils/cappedNames';
 import { logger } from '#utils/environment';
 import { formatQuantityWithUnit, formatReading } from '#utils/formatQuantity';
@@ -65,6 +65,8 @@ interface PlannedMeal {
 
 export interface CookContext {
   startedFrom: CookStart;
+  /** What the cook draws on. */
+  pantry: CookPantry;
   plannedMeal?: PlannedMeal | null;
   /** Shows the meal as it now stands: changed, or cooked by someone else. */
   onMealChanged?: () => void;
@@ -76,7 +78,7 @@ export interface CookContext {
  */
 export const plannedMealSettle = (
   t: TranslateFn<'recipes'>,
-  { plannedMeal, onMealChanged }: Omit<CookContext, 'startedFrom'>,
+  { plannedMeal, onMealChanged }: Omit<CookContext, 'startedFrom' | 'pantry'>,
 ) =>
   plannedMeal
     ? {
@@ -181,15 +183,15 @@ const MAX_USE_PAGES = 5;
 export function useRecipeIngredientMatching(
   recipeId: string | undefined,
   servings: number,
-  { startedFrom, plannedMeal, onMealChanged }: CookContext,
+  { startedFrom, pantry, plannedMeal, onMealChanged }: CookContext,
 ) {
   const { t } = useTranslation('recipes');
   const units = useUnitIndex();
   const readingSystem = useReadingSystem();
-  const pantryId = useSelectedPantryId();
+  const { pantryId } = pantry;
   const withoutAccount = useUsesWithoutAccount();
   const client = useApolloClient();
-  const cookSheet = useCookLines(recipeId, servings);
+  const cookSheet = useCookLines(recipeId, servings, pantry);
   const { lines } = cookSheet;
   const dropped = droppedChoices(lines);
   const toStackUnit = useInTrackingUnit();

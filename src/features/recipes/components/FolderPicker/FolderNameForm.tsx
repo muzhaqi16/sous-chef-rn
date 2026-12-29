@@ -12,6 +12,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
+import { MAX_RECIPE_FOLDER_LENGTH } from '#features/recipes/domain/recipeLimits';
 import {
   folderNameSchema,
   type FolderNameFormContext,
@@ -91,6 +92,7 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
               }}
               onBlur={field.onBlur}
               autoFocus={autoFocus}
+              maxLength={MAX_RECIPE_FOLDER_LENGTH}
               autoCapitalize="words"
               editable={!inert}
               onSubmitEditing={() => {

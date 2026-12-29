@@ -1,17 +1,10 @@
-import {
-  EMPTY_LEVEL,
-  FULL_LEVEL,
-  openPackageOf,
-  packageReached,
-  PACKAGE_LEVELS,
-} from '../openPackage';
+import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
+import { openPackageOf, packageReached } from '../openPackage';
 
 type Stack = Parameters<typeof openPackageOf>[0];
 
 /** One unopened jar that says no size, unless said; one open at most. */
 const aStack = ({ held = 1, ...over }: Partial<Stack> = {}): Stack => ({
-  isContainer: true,
-  holdsPortions: false,
   held,
   fullPackages: 1,
   started: Math.ceil(held),
@@ -21,15 +14,12 @@ const aStack = ({ held = 1, ...over }: Partial<Stack> = {}): Stack => ({
 const openIn = (over: Partial<Stack> = {}) => openPackageOf(aStack(over))!;
 
 /** The level a package `fraction` full is at. */
-const at = (fraction: number) => PACKAGE_LEVELS.indexOf(fraction);
+const at = (fraction: number) => PART_LEVELS.indexOf(fraction);
 
 /** Three 5 lb bags, a quarter left in the open one. */
 const BAGS = { held: 2.25, fullPackages: 2, size: { value: 5, step: 0.25 } };
 
 it.each<[string, Partial<Stack>]>([
-  ['a dozen eggs', { isContainer: false, held: 12, fullPackages: 12 }],
-  ['500 g of loose rice', { isContainer: false, held: 500, fullPackages: 500 }],
-  ['a case of ten cans', { holdsPortions: true }],
   ['two part-used bags', { held: 1.3, fullPackages: 0 }],
   [
     'two part-used bags that make less than one',

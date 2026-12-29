@@ -1705,7 +1705,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"package_amount_stated\" | by=\"level\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | json stated_by=\"by\" | event_name=\"package_amount_stated\" | stated_by=\"level\" [$__range])) or vector(0)",
           "refId": "A",
           "queryType": "instant",
           "legendFormat": "Scale"
@@ -1715,7 +1715,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"package_amount_stated\" | by=\"typed\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | json stated_by=\"by\" | event_name=\"package_amount_stated\" | stated_by=\"typed\" [$__range])) or vector(0)",
           "refId": "B",
           "queryType": "instant",
           "legendFormat": "Typed"
@@ -1725,7 +1725,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name=\"package_amount_stated\" | by=\"preset\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | json stated_by=\"by\" | event_name=\"package_amount_stated\" | stated_by=\"preset\" [$__range])) or vector(0)",
           "refId": "C",
           "queryType": "instant",
           "legendFormat": "As filled in"

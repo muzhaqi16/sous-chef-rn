@@ -40,6 +40,11 @@ export interface RowTable<TRow, TFields = TRow> {
    * only where it states it whole or a write made it.
    */
   partial?: true;
+  /**
+   * Set where any change of a row raises its version by one: the columns that
+   * name the rows whose versions rise with it (`raises` in `replicaScopes.mjs`).
+   */
+  raises?: readonly string[];
   /** What a create completes a row from (`RowDefaults`); none where only the server makes one. */
   defaults?: { fields: TFields; records: object };
   /**

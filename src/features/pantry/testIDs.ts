@@ -10,6 +10,8 @@ export const pantryTestIDs = {
   pantryCheckNotNow: 'pantry-check-not-now',
   pantryCheckAnswer: (accuracy: string) => `pantry-check-${accuracy}`,
   stockCheckEntry: 'pantry-stock-check-entry',
+  /** The way back to packages scanned and not saved. */
+  unsavedScansEntry: 'pantry-unsaved-scans-entry',
   stockCheckNotNow: 'pantry-stock-check-not-now',
   /** A batch row's use, taken from that batch alone. */
   batchMenu: (batchId: string) => `pantry-batch-menu-${batchId}`,
@@ -34,6 +36,9 @@ export const pantryTestIDs = {
   /** Confirm on the consume, waste and restock sheets. */
   actionConfirm: 'pantry-action-confirm',
   consumeQuantity: 'pantry-consume-quantity',
+  wasteAmount: 'pantry-waste-amount',
+  openedCount: 'pantry-opened-count',
+  openedCountSave: 'pantry-opened-count-save',
   consumeUseAll: 'pantry-consume-use-all',
   consumeDetails: 'pantry-consume-details',
   /** Asks what one package holds, where a use rests on an estimate of it. */

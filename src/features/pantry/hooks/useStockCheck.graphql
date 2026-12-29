@@ -106,6 +106,7 @@ mutation RecordPantryStockCheck(
         pantryItem {
           id
           ...PantryItemReaders
+          ...restatedStack_batches
           # A row used up leaves its location holding one stack fewer.
           storageLocation {
             version

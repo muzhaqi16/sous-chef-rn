@@ -51,7 +51,7 @@ export interface ShoppingTrip {
   readonly lastActiveAt: number;
 }
 
-/** The gap after which the API counts a purchase as another trip's: 3 hours. */
+/** A tick or pick this long after the last belongs to another trip. */
 const TRIP_GAP_MS = 3 * 60 * 60 * 1000;
 
 /** When a trip ends, unless another tick or pick comes first. */

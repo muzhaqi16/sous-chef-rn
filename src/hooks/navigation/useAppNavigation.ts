@@ -14,7 +14,7 @@ import {
   type NotificationDestination,
 } from '#services/push/notificationDestination';
 
-/** Root routes whose params are an object or absent: what `replace` can carry. */
+/** Root routes whose params are an object or absent: what an action can carry. */
 type ReplaceableRoute = {
   [Name in keyof RootStackParamList]: RootStackParamList[Name] extends
     | object
@@ -35,6 +35,12 @@ const resetRootAction = <Name extends ReplaceableRoute>(
   name: Name,
   params: RootStackParamList[Name],
 ) => CommonActions.reset({ index: 0, routes: [{ name, params }] });
+
+/** `CommonActions.navigate` from the root, checked the way `navigate` is. */
+const navigateRootAction = <Name extends ReplaceableRoute>(
+  name: Name,
+  params: RootStackParamList[Name],
+) => CommonActions.navigate(name, params);
 
 interface Navigable {
   getState():
@@ -254,6 +260,19 @@ export function useAppNavigation() {
     // ─── Barcode modal flow (nested) ──────────────────────────────────────
     toBarcode: (params?: BarcodeStackParams['BarcodeScanner']) =>
       navigation.navigate('Barcode', { screen: 'BarcodeScanner', params }),
+    /**
+     * What was scanned for a pantry, to check and save. `pop` goes back to one
+     * the scanner was opened from. Sent from the root: a message outlives the
+     * screen that offers it, and a gone screen's navigate is dropped.
+     */
+    toScanReview: (params: BarcodeStackParams['ScanReview']) =>
+      root?.dispatch(
+        navigateRootAction('Barcode', {
+          screen: 'ScanReview',
+          params,
+          pop: true,
+        }),
+      ),
     toSearchResults: (params: BarcodeStackParams['SearchResults']) =>
       navigation.navigate('Barcode', { screen: 'SearchResults', params }),
   };

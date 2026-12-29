@@ -16,6 +16,7 @@ export const shoppingListTestIDs = {
   /** The offer to share a list nobody else sees. */
   shareOffer: 'shopping-list-share-offer',
   batchMoveToPantryButton: 'shopping-list-batch-move-pantry',
+  moveToPantryQuantity: 'move-to-pantry-quantity',
   moveToPantryPackageSizeUnit: 'move-to-pantry-package-size-unit',
   moveToPantryConfirm: 'move-to-pantry-confirm',
   moveToPantryStore: 'move-to-pantry-store',
@@ -107,15 +108,10 @@ export const shoppingListTestIDs = {
   anyItemCheckbox: () => /^shopping-item-checkbox-.+$/,
 
   quantityEditSaveButton: 'quantity-edit-save',
-  quantityEditDecrement: 'quantity-edit-decrement',
-  quantityEditIncrement: 'quantity-edit-increment',
-  quantityEditValue: 'quantity-edit-value',
   quantityEditInput: 'quantity-edit-input',
-  quantityEditFormatHint: 'quantity-edit-format-hint',
-  quantityEditError: 'quantity-edit-error',
+  quantityEditUnit: 'quantity-edit-unit',
 
   purchaseQuantityInput: 'purchase-quantity-input',
-  purchaseQuantityError: 'purchase-quantity-error',
   purchasePriceInput: 'purchase-price-input',
   purchasePriceError: 'purchase-price-error',
   /** What a typed price means, such as how it compares with the usual. */

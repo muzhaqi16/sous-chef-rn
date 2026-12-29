@@ -22,7 +22,7 @@ const GROUP_LABEL_KEYS: Record<NeedGroup, TranslationKey<'home'>> = {
 
 const SEVERITY_BADGE: Record<RestrictionSeverity, BadgeVariant> = {
   ALLERGY: 'danger',
-  INTOLERANCE: 'warning',
+  INTOLERANCE: 'danger',
   PREFERENCE: 'neutral',
   GOAL: 'primary',
 };

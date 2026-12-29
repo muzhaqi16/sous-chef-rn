@@ -1,6 +1,7 @@
 import { t } from '#i18n';
 import { UnitSystem } from '#graphql/generated/schemaTypes';
 import {
+  amountAsShown,
   currencySymbol,
   formatApproximateCurrency,
   formatCurrency,
@@ -211,6 +212,25 @@ describe('formatCurrency', () => {
     expect(formatCurrency(1234, null, 0)).toBe('1,234');
     expect(formatCurrency(4.5, 'NOTACURRENCY', 3)).toBe('NOTACURRENCY 4.500');
   });
+
+  it.each([
+    [0.0042, 2, '0.0042'],
+    [-0.0042, 2, '0.0042'],
+    [0.049, 2, '0.049'],
+    [0.05, 2, '0.05'],
+    [0.126, 2, '0.13'],
+    [2.8439631822, 2, '2.84'],
+    [0.42, 0, '0.42'],
+    [298, 0, '298'],
+  ])(
+    'writes %p to two figures at least, where the currency has %p places',
+    (amount, places, written) => {
+      onLocale('en-US');
+      const shown = formatCurrency(amount, 'USD', places);
+      expect(shown.replace(/[^\d.]/g, '')).toBe(written);
+      expect(Math.abs(amountAsShown(amount, places))).toBe(Number(written));
+    },
+  );
 });
 
 describe('currencySymbol', () => {

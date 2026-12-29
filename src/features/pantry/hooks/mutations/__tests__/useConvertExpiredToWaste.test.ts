@@ -59,7 +59,6 @@ const convert = (
 const sentOnce = (server: EdgeServer) =>
   expect(server.requestsFor(ConvertExpiredPantryItemToWasteDocument)).toEqual([
     {
-      batchesFirst: 100,
       input: {
         id: 'item-1',
         today: todayKey(),

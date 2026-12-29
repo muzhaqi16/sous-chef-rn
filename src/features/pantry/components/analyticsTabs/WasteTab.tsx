@@ -83,11 +83,11 @@ export const WasteTab: React.FC<
           subtitle={t('pantryAnalytics.itemsWasted')}
         />
         <AnalyticsSummaryCard
-          title={t('pantryAnalytics.wasteRate')}
+          title={t('pantryAnalytics.wasted')}
           value={wasteData ? formatPercent(wasteData.wasteRate) : null}
           icon="pie-chart"
           uniProps={theme => ({ color: theme.colors.warning })}
-          subtitle={t('pantryAnalytics.ofTotal')}
+          subtitle={t('pantryAnalytics.ofWhatLeft')}
         />
       </View>
 
@@ -109,14 +109,14 @@ export const WasteTab: React.FC<
           value={wasteData?.composted}
           icon="leaf-outline"
           uniProps={theme => ({ color: theme.colors.success })}
-          subtitle={t('labels.units')}
+          subtitle={t('pantryAnalytics.itemsWasted')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.recycled')}
           value={wasteData?.recycled}
           icon="refresh-outline"
           uniProps={theme => ({ color: theme.colors.info })}
-          subtitle={t('labels.units')}
+          subtitle={t('pantryAnalytics.itemsWasted')}
         />
       </View>
 

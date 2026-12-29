@@ -18,7 +18,11 @@ import { isRecord } from '#utils/isRecord';
 import { startedAmong, startedIn } from './domain/packages';
 import type { CountOfPackages, StockCount } from './domain/stockCount';
 import { snapStock } from './domain/stockDisplay';
-import { type CountedStock, packagesWeighing } from './packageRows';
+import {
+  type CountedStock,
+  packagesDividing,
+  packagesWeighing,
+} from './packageRows';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
@@ -98,17 +102,13 @@ function amountStated(
 } | null {
   const own = unitRefInputOf(stack.trackingUnit);
   if (!own) return null;
+  const active = batches.filter(({ status }) => status === 'ACTIVE');
   if (of === 'contents') {
     const size = stack.packageSize;
     const weight =
       size && quantityIn({ quantity: value, unitId }, size.unit.id, units);
     if (weight === null) return null;
-    const held = packagesWeighing(
-      stack,
-      batches.filter(({ status }) => status === 'ACTIVE'),
-      weight,
-      units,
-    );
+    const held = packagesWeighing(stack, active, weight, units);
     return {
       input: {
         quantity: { value: held, unit: own },
@@ -119,7 +119,7 @@ function amountStated(
     };
   }
   if (of === 'portions') {
-    const held = value / (stack.portionsPerTrackingUnit ?? 1);
+    const held = packagesDividing(stack, active, value, units);
     return { input: { quantity: { value: held, unit: own } }, held };
   }
   const held = inTrackingUnit(stack.id, value, unitId);
@@ -226,9 +226,9 @@ function isBeyondServer(
 }
 
 /**
- * A count sent again, of the stack as the server now holds it: at its version,
- * and stock beyond the record placed anew. Left out where nothing is beyond;
- * with the rest where something is and no answer was given.
+ * A count sent again, of the stack as the server now holds it: stock beyond
+ * the record is placed anew. Left out where nothing is beyond; with the rest
+ * where something is and no answer was given.
  */
 export function restatedCount(
   count: Record<string, unknown>,
@@ -238,12 +238,10 @@ export function restatedCount(
     typeof pantryItemId === 'string' ? statedStackOf(pantryItemId) : null;
   if (!held) return count;
   const { found, ...rest } = count;
-  const { version } = held.stack;
-  if (!isBeyondServer(rest, held)) return { ...rest, version };
+  if (!isBeyondServer(rest, held)) return rest;
   const separate = isRecord(found) && isRecord(found.separate);
   return {
     ...rest,
-    version,
     found: separate ? found : foundInputOf(held.stack, null),
   };
 }

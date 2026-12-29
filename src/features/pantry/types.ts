@@ -1,3 +1,4 @@
+import type { AmountUnit } from '#domain/partLevels';
 import type {
   ItemCondition,
   StorageState,
@@ -7,7 +8,9 @@ import type {
   UsagePurpose,
   WasteReason,
 } from '#entities/pantryItem/domain/usage';
+import type { Unit } from '#domain/reference';
 import type { OpenPackage } from '#entities/pantryItem/domain/openPackage';
+import type { PackageInside } from '#entities/pantryItem/domain/packages';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import type { Amount, MeasureShape, UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
@@ -43,11 +46,13 @@ export interface PantryActionSharedState {
   trackingQuantity: number;
   trackingUnit: UnitLabelSource;
   trackingUnitId: string | undefined;
-  /** A unit's own notation; null where its flag is unknown. */
+  /** A unit's notation as amounts of it are shown; null where unknown. */
   displayAsFractionOf: (unitId: string | undefined) => boolean | null;
   /** Selected unit, falling back to the tracking unit. */
   activeUnit: UnitLabelSource;
   activeUnitId: string | undefined;
+  /** What the selected unit is; null until the device holds it. */
+  activeUnitInfo: (AmountUnit & Pick<Unit, 'type'>) | null;
   /** A non-tracking unit is selected, so quantities need conversion. */
   isConvertedUnit: boolean;
   /**
@@ -56,22 +61,27 @@ export interface PantryActionSharedState {
    * dual-tracked stack, whose count moves by whole packages.
    */
   exactFactor: number | null;
+  /** As `exactFactor`, on a dual-tracked stack too. */
+  ownFactor: number | null;
+  /** Whether every package of the stock holds as much as the next. */
+  isOneSize: boolean;
   /**
    * What is left once `drawn` tracking units go, as the row will read it ("2
-   * doz", "9 cans", "1 lb"); a restock draws a negative amount.
+   * doz", "9 cans", "1 lb"); a restock draws a negative amount, in packages of
+   * `each` where they are not the stack's own size.
    */
-  leftAfter: (drawn: number) => ShownQuantity;
+  leftAfter: (drawn: number, each?: PackageInside | null) => ShownQuantity;
+  /** What is left as the row will read it once only `share` of the stock is. */
+  leftAtShare: (share: number) => ShownQuantity;
   /** An amount in another unit, where the device can tell; else the server is asked. */
   convertHere: ConvertHere;
   /** The packages an amount in the net-weight unit makes; null with no size. */
   packagesOfNetWeight: (amount: number) => number | null;
   pantryItemId: string | undefined;
-  /** Resolved from the ranked-units API, along with the three below. */
+  /** Resolved from the ranked-units API, as is its step below. */
   defaultUnit: PickableUnit | null;
-  defaultIncrement: number | null;
   /** The default unit's own step, whichever unit is picked. */
   defaultUnitIncrement: number | null;
-  commonFractions: readonly number[] | null;
   /** Null when the unit is the same or the conversion failed. */
   availableInSelectedUnit: number | null;
   availableLoading: boolean;
@@ -89,8 +99,10 @@ export interface PantryActionSharedState {
   netWeightUnitId: string | undefined;
   isDualTracked: boolean;
   portionUnitId: string | null;
-  /** The package whose level the amount can be given by; null where none can. */
+  /** The one of the stack in use, or next to be; null where no single one is. */
   openPackage: OpenPackage | null;
+  /** One of the stack holds something: a jar, a pack of 10, 1 pc of 900 g. */
+  isPackaged: boolean;
 }
 
 /** One line of a stack's history: stock that came in, went out or was corrected. */
@@ -210,4 +222,6 @@ export interface UsedBatch {
   /** What one of its packages holds, in the stack's net-weight unit. */
   netWeight: number | null;
   remainingNetWeight: number | null;
+  /** How many pieces one of its packages holds; null where its stack says. */
+  portionsPerTrackingUnit: number | null;
 }

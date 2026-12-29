@@ -4,12 +4,12 @@ import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { detailsPageBaseStyles } from './detailsPageStyles';
 import { BottomSheetFormScrollView } from '#components/atoms/BottomSheetFormScrollView';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
-import { FieldRow } from '#components/atoms/FieldRow';
 import { DropdownStack } from '#components/atoms/DropdownStack';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import type { UnitType } from '#domain/measure';
+import type { AmountUnit } from '#domain/partLevels';
 
 export interface DetailsPageProps {
   quantityInput: string;
@@ -17,6 +17,8 @@ export interface DetailsPageProps {
   /** Validation message for the quantity field. */
   quantityError?: string;
   unit: string;
+  /** The unit the field names, where the device holds it. */
+  unitInfo: AmountUnit | null;
   setUnit: (value: string) => void;
   unitError?: string;
   handleUnitSelected: (
@@ -26,6 +28,8 @@ export interface DetailsPageProps {
   ) => void;
   /** A measure holds nothing, so "each holds" is not offered for it. */
   holdsContents: boolean;
+  /** What each holds is stated: only whole ones can be added. */
+  isSized: boolean;
   sizeInput: string;
   setSizeInput: (value: string) => void;
   sizeError?: string;
@@ -45,10 +49,12 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
   setQuantityInput,
   quantityError,
   unit,
+  unitInfo,
   setUnit,
   unitError,
   handleUnitSelected,
   holdsContents,
+  isSized,
   sizeInput,
   setSizeInput,
   sizeError,
@@ -71,27 +77,28 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
       keyboardShouldPersistTaps="handled"
     >
       <DropdownStack>
-        <FieldRow>
-          <EditableCounter
-            label={t('labels.quantity')}
-            required
-            error={quantityError}
-            value={quantityInput}
-            onChangeText={setQuantityInput}
-            placeholder={t('addToPantry.quantityPlaceholder')}
-            testID={pantryTestIDs.addDetailsQuantityInput}
-          />
-          <UnitAutocompleteField
-            variant="inline"
-            label={t('labels.unit')}
-            value={unit}
-            onChangeText={setUnit}
-            onUnitSelected={handleUnitSelected}
-            placeholder={t('labels.pcsDozen')}
-            error={unitError}
-            testID={pantryTestIDs.addDetailsUnitPicker}
-          />
-        </FieldRow>
+        <AmountInput
+          label={t('labels.quantity')}
+          required
+          error={quantityError}
+          value={quantityInput}
+          onChangeText={setQuantityInput}
+          testID={pantryTestIDs.addDetailsQuantityInput}
+          unit={unitInfo}
+          wholeOnly={isSized}
+          unitField={
+            <UnitAutocompleteField
+              variant="inline"
+              label={t('labels.unit')}
+              value={unit}
+              onChangeText={setUnit}
+              onUnitSelected={handleUnitSelected}
+              placeholder={t('labels.pcsDozen')}
+              error={unitError}
+              testID={pantryTestIDs.addDetailsUnitPicker}
+            />
+          }
+        />
         {holdsContents ? (
           <PackageContentsFields
             variant="inline"

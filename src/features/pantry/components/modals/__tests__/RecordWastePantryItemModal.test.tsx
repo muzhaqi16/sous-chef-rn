@@ -4,7 +4,6 @@ import {
   fireEvent,
   screen,
   userEvent,
-  within,
 } from '@testing-library/react-native';
 import {
   aPantry,
@@ -18,7 +17,7 @@ import {
 import { seedDevice } from '#/test-utils/builders/seed';
 import { counted } from '#/test-utils/countedEvents';
 import { Button } from '#components/molecules/Button';
-import { EMPTY_LEVEL } from '#entities/pantryItem/domain/openPackage';
+import { EMPTY_LEVEL } from '#domain/partLevels';
 import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
 import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
 import {
@@ -34,7 +33,6 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
-import { localizeNumericHint } from '#utils/formatters/number';
 import { RecordWastePantryItemModal } from '../RecordWastePantryItemModal';
 
 const t = translateIn('pantry');
@@ -112,15 +110,7 @@ const openOnBatch = () =>
   });
 
 /** The amount field's wrapper, by the label read; it holds the error. */
-const amountField = () => {
-  const [wrapper] = screen.getAllByLabelText(t('pantryAction.howMuch'));
-  if (!wrapper) throw new Error('no waste amount field');
-  return wrapper;
-};
-const amountInput = () =>
-  within(amountField()).getByPlaceholderText(
-    localizeNumericHint(t('labels.eG1114Or15')),
-  );
+const amountInput = () => screen.getByTestId(pantryTestIDs.wasteAmount);
 const notesInput = () =>
   screen.getByPlaceholderText(t('pantryAction.notesPlaceholder'));
 
@@ -194,7 +184,7 @@ it('opens on all that is left in a part-used bag, which its Empty mark sets agai
     packageSize: { value: 5, unit: 'lbs', type: 'WEIGHT' },
     remaining: { value: 1.25, unit: 'lbs' },
   });
-  expect(amountInput()).toHaveDisplayValue('0.25');
+  expect(amountInput()).toHaveDisplayValue('1/4');
 
   typeAmount('0.1');
   fireEvent.press(
@@ -266,14 +256,14 @@ it('says on the amount field that it is more than is held, until it is not, and 
   typeAmount('15');
   await confirm();
 
-  expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
+  expect(screen.getByText(MORE_THAN_HELD())).toBeTruthy();
   expect(alertService.alert).not.toHaveBeenCalled();
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([]);
   expect(screen.getByText('Throw out')).toBeOnTheScreen();
   await retypeAmount('12');
-  expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
+  expect(screen.getByText(MORE_THAN_HELD())).toBeTruthy();
   await retypeAmount('5');
-  expect(within(amountField()).queryByText(MORE_THAN_HELD())).toBeNull();
+  expect(screen.queryByText(MORE_THAN_HELD())).toBeNull();
 });
 
 it('starts fresh each time it opens, with no error left from the last', async () => {
@@ -282,14 +272,14 @@ it('starts fresh each time it opens, with no error left from the last', async ()
   fireEvent.changeText(notesInput(), 'half a bag');
   typeAmount('15');
   await confirm();
-  expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
+  expect(screen.getByText(MORE_THAN_HELD())).toBeTruthy();
 
   fireEvent.press(screen.getByLabelText(t('labels.close')));
   discard();
   fireEvent.press(screen.getByText('Open'));
 
   expect(amountInput()).toHaveDisplayValue('5');
-  expect(within(amountField()).queryByText(MORE_THAN_HELD())).toBeNull();
+  expect(screen.queryByText(MORE_THAN_HELD())).toBeNull();
   await confirm();
   await server.receives(CreatePantryItemUsageDocument);
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([wasted()]);
@@ -349,7 +339,7 @@ describe('from one batch', () => {
     typeAmount('3');
     await confirm();
 
-    expect(within(amountField()).getByText(MORE_THAN_HELD('2'))).toBeTruthy();
+    expect(screen.getByText(MORE_THAN_HELD('2'))).toBeTruthy();
     expect([
       ...server.requestsFor(WastePantryItemBatchDocument),
       ...server.requestsFor(CreatePantryItemUsageDocument),
@@ -364,7 +354,11 @@ describe('from one batch', () => {
     await server.receives(CreatePantryItemUsageDocument);
 
     expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
-      wasted({ usageAmount: inPounds(1), targetBatchId: 'b1' }),
+      wasted({
+        usageAmount: inPounds(1),
+        targetBatchId: 'b1',
+        sealedBatchId: expect.any(String),
+      }),
     ]);
   });
 });

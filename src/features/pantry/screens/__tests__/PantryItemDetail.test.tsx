@@ -1,5 +1,10 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
@@ -32,6 +37,7 @@ import {
   DeletePantryItemDocument,
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { AdjustmentKind, UsagePurpose } from '#graphql/generated/schemaTypes';
@@ -605,18 +611,29 @@ describe('deleting the stack', () => {
   });
 });
 
-// The server's EXPIRED flag can be a day late east of UTC; the date decides.
+// The server refuses it where no batch it holds is past its date.
 describe('discarding what has expired', () => {
-  it.each<{ why: string; stack: Stack; offered: boolean }>([
+  it.each<{
+    why: string;
+    stack: Stack;
+    batches?: Open['batches'];
+    offered: boolean;
+  }>([
     {
-      why: "the batches' date has passed",
+      why: 'its date has passed',
       stack: { ...MILK, expiresOn: day(-1), earliestBatchExpiresOn: day(-1) },
       offered: true,
     },
     {
-      why: 'the server flags it expired',
+      why: 'it is marked expired, and held in no batch',
       stack: { ...MILK, condition: 'EXPIRED' },
       offered: true,
+    },
+    {
+      why: 'it is marked expired, and its batch is in date',
+      stack: { ...MILK, condition: 'EXPIRED' },
+      batches: [{ id: 'b1', expiresOn: day(5) }],
+      offered: false,
     },
     {
       // The server takes a guess on its day of grace, before it marks it.
@@ -638,6 +655,7 @@ describe('discarding what has expired', () => {
       // An edit moves only the item's date; the server finds no expired batch.
       why: 'only the item date, not its batches, has passed',
       stack: { ...MILK, expiresOn: day(-1), earliestBatchExpiresOn: null },
+      batches: [{ id: 'b1', expiresOn: null }],
       offered: false,
     },
     {
@@ -645,8 +663,8 @@ describe('discarding what has expired', () => {
       stack: { ...MILK, quantity: 0, condition: 'EXPIRED' },
       offered: false,
     },
-  ])('is offered when $why: $offered', async ({ stack, offered }) => {
-    await openDetail({ stack });
+  ])('is offered when $why: $offered', async ({ stack, batches, offered }) => {
+    await openDetail({ stack, batches });
 
     expect(headerAction(pantryTestIDs.itemDiscardButton) !== null).toBe(
       offered,
@@ -906,6 +924,38 @@ describe('a stack in one part', () => {
     expect(shown('What you have')).toBe(false);
   });
 
+  it('asks how many of its pieces were opened, and leaves the others sealed', async () => {
+    const server = await openDetail({
+      stack: { ...MILK, quantity: 6, unit: { symbol: 'pc' } },
+      batches: [{ ...ONE, quantity: 6 }],
+    });
+    const opened = () => screen.getByTestId(pantryTestIDs.openedCount);
+    const save = () =>
+      userEvent
+        .setup()
+        .press(screen.getByTestId(pantryTestIDs.openedCountSave));
+
+    pressHeaderAction(pantryTestIDs.itemOpenedTodayButton);
+    expect(opened()).toHaveDisplayValue('6');
+    fireEvent.changeText(opened(), '7');
+    await save();
+    expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([]);
+
+    fireEvent.changeText(opened(), '2');
+    await save();
+    await server.receives(OpenPantryItemBatchDocument);
+
+    expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          batchId: 'b1',
+          quantity: { value: 2, unit: { id: unitIdOf('pc') } },
+        }),
+      },
+    ]);
+    expect(shown('What you have')).toBe(true);
+  });
+
   it('leaves both to each part once there are two', async () => {
     await openDetail({ stack: JARS, batches: [ONE, { ...ONE, id: 'b2' }] });
 
@@ -1023,6 +1073,46 @@ describe('its history', () => {
     // The three newest; the rest are one tap away.
     expect(shown('Cooked')).toBe(false);
     expect(shown('See all')).toBe(true);
+  });
+
+  it('says part of a package in the pieces it holds, and whole ones as packages', async () => {
+    const cartons = (value: number): HistoryRow['quantityUsed'] => ({
+      __typename: 'Quantity',
+      value,
+      unitId: unitIdOf('carton'),
+    });
+    const server = holdingIt().answers(GetPantryItemDocument, {
+      pantryItem: {
+        id: 'pi1',
+        version: 1,
+        usageRecordsConnection: {
+          totalCount: 2,
+          edges: [
+            line('counted', {
+              quantityUsed: cartons(0.916666667),
+              purpose: UsagePurpose.Restock,
+              adjustmentKind: AdjustmentKind.User,
+            }),
+            line('bought', {
+              quantityUsed: cartons(1),
+              purpose: UsagePurpose.Restock,
+            }),
+          ],
+        },
+      },
+    });
+    await openDetail({
+      server,
+      stack: {
+        name: 'Eggs',
+        unit: { symbol: 'carton' },
+        portionUnit: 'pc',
+        portionsPerTrackingUnit: 12,
+      },
+    });
+
+    expect(shown('+11 pc')).toBe(true);
+    expect(shown('+1 carton')).toBe(true);
   });
 
   it('adds a change as its newest line once the server has taken it', async () => {

@@ -14,7 +14,7 @@ const base = () => ({
       sortOrder: 0,
     },
   ],
-  steps: [{ id: 's1', instruction: 'Boil water', sortOrder: 0 }],
+  steps: [{ id: 's1', instruction: 'Boil water', section: '', sortOrder: 0 }],
 });
 
 async function firstError(state: unknown): Promise<string | null> {
@@ -101,45 +101,40 @@ describe('the recipe form bounds', () => {
     });
   });
 
-  describe('the instructions JSON bound', () => {
-    it('refuses more than 1,000 steps', async () => {
-      const steps = Array.from({ length: 1001 }, (_, i) => ({
-        id: `s${i}`,
-        instruction: 'x',
-        sortOrder: i,
-      }));
-      expect(await firstError({ ...base(), steps })).toContain('1000');
-    });
+  // The API's recipe bounds, on create and update alike.
+  const stepsOf = (count: number, length = 1) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `s${i}`,
+      instruction: 'x'.repeat(length),
+      section: '',
+      sortOrder: i,
+    }));
+  it.each([
+    ['name', 255, (n: number) => ({ name: 'x'.repeat(n) })],
+    ['description', 2000, (n: number) => ({ description: 'x'.repeat(n) })],
+    ['tips', 2000, (n: number) => ({ tips: 'x'.repeat(n) })],
+    ['originalAuthor', 255, (n: number) => ({ originalAuthor: 'x'.repeat(n) })],
+    ['steps', 100, (n: number) => ({ steps: stepsOf(n) })],
+    ['steps[0].instruction', 4096, (n: number) => ({ steps: stepsOf(1, n) })],
+    [
+      'steps[0].section',
+      255,
+      (n: number) => ({
+        steps: stepsOf(1).map(step => ({ ...step, section: 'x'.repeat(n) })),
+      }),
+    ],
+  ])(
+    'takes %s up to %i, and refuses it past that on the field',
+    async (path, max, state) => {
+      expect(await firstRefusal({ ...base(), ...state(max) })).toBeNull();
+      expect(await firstRefusal({ ...base(), ...state(max + 1) })).toEqual({
+        path,
+        message: expect.stringContaining(String(max)),
+      });
+    },
+  );
 
-    it('accepts exactly 1,000', async () => {
-      const steps = Array.from({ length: 1000 }, (_, i) => ({
-        id: `s${i}`,
-        instruction: 'x',
-        sortOrder: i,
-      }));
-      expect(await firstError({ ...base(), steps })).toBeNull();
-    });
-
-    it('refuses steps over 64 KiB serialized', async () => {
-      const steps = [
-        { id: 's1', instruction: 'x'.repeat(70 * 1024), sortOrder: 0 },
-      ];
-      expect(await firstError({ ...base(), steps })).toBeTruthy();
-    });
-
-    it('measures UTF-8 bytes, not UTF-16 code units', async () => {
-      // Every character here is 3 bytes, so 30k of them is ~90 KiB — over the
-      // bound — while `String.length` would read 30k and let it through, which
-      // is exactly the accented and non-Latin recipes the server refuses.
-      const steps = [
-        { id: 's1', instruction: '日'.repeat(30_000), sortOrder: 0 },
-      ];
-      expect(await firstError({ ...base(), steps })).toBeTruthy();
-    });
-  });
-
-  // The API's recipe bounds: at most 10 tags of 1–50 characters after
-  // trimming, tips at most 2,000 characters.
+  // At most 10 tags of 1–50 characters after trimming.
   describe('tags', () => {
     const tagList = (count: number, length = 5) =>
       Array.from({ length: count }, (_, i) => `${i}`.padEnd(length, 'x')).join(
@@ -165,20 +160,6 @@ describe('the recipe form bounds', () => {
     it('counts neither blank entries nor surrounding spaces', async () => {
       const tags = ` ${'x'.repeat(50)} ,, ${tagList(9)}, `;
       expect(await firstError({ ...base(), tags })).toBeNull();
-    });
-  });
-
-  describe('tips', () => {
-    it('accepts 2,000 characters', async () => {
-      expect(
-        await firstError({ ...base(), tips: 'x'.repeat(2000) }),
-      ).toBeNull();
-    });
-
-    it('refuses 2,001', async () => {
-      expect(await firstError({ ...base(), tips: 'x'.repeat(2001) })).toContain(
-        '2000',
-      );
     });
   });
 });

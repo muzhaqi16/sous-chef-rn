@@ -35,6 +35,8 @@ const BADGE_ICON_TONE: Record<BadgeVariant, IconTone> = {
 export interface BadgeLine {
   icon: IconName;
   text: string;
+  /** What `text` is out of, muted beside it. */
+  of?: string;
   variant: BadgeVariant;
 }
 
@@ -98,13 +100,21 @@ export const BadgeStack: React.FC<{ label: string; lines: BadgeLine[] }> = ({
         <Icon name={line.icon} size="xs" tone={BADGE_ICON_TONE[line.variant]} />
         <Text role="footnoteStrong" tone={BADGE_TEXT_TONE[line.variant]}>
           {line.text}
+          {line.of === undefined ? null : (
+            <Text role="footnote" tone="secondary">
+              /{line.of}
+            </Text>
+          )}
         </Text>
       </View>
     ))}
   </View>
 );
 
-const styles = StyleSheet.create(theme => ({
+/** A count as wide as `10/15`, in ems of its type: figures and a slash. */
+const COUNT_EMS = 2.5;
+
+const styles = StyleSheet.create((theme, rt) => ({
   badge: {
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.xs,
@@ -139,6 +149,13 @@ const styles = StyleSheet.create(theme => ({
   },
   stack: {
     gap: theme.spacing['2xs'],
+    // As wide on every row, so the icons of a list's rows stand in one column.
+    minWidth:
+      theme.sizes.icon.xs +
+      theme.spacing.xs +
+      theme.type.footnoteStrong.fontSize *
+        COUNT_EMS *
+        Math.min(rt.fontScale, theme.maxFontScaleMultiplier),
   },
   stackLine: {
     flexDirection: 'row',

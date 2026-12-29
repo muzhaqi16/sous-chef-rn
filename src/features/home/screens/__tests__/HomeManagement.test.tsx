@@ -339,13 +339,14 @@ describe('joining by code', () => {
 
   it('previews a code once it is long enough, joins it, and closes the form', async () => {
     const server = new EdgeServer()
-      .answers(ShareLinkPreviewDocument, {
+      .answersFrom(ShareLinkPreviewDocument, ({ code }) => ({
         shareLinkPreview: {
           targetType: 'HOME_JOIN',
-          name: 'Loft',
+          name: code === 'ABCD' ? 'Loft' : 'Cabin',
           memberCount: 3,
+          isAlreadyMember: code !== 'ABCD',
         },
-      })
+      }))
       .answers(JoinHomeByCodeDocument, {
         joinHomeByCode: {
           __typename: 'JoinHomeByCodePayload',
@@ -359,10 +360,15 @@ describe('joining by code', () => {
     fireEvent.changeText(code, 'ABC');
     fireEvent(code, 'blur');
     expect(server.requestsFor(ShareLinkPreviewDocument)).toEqual([]);
-    fireEvent.changeText(code, 'ABCD');
+    fireEvent.changeText(code, 'MINE');
     fireEvent(code, 'blur');
     await server.answered(ShareLinkPreviewDocument);
+    expect(screen.getByText(t('joinHome.alreadyInThisHome'))).toBeOnTheScreen();
+    fireEvent.changeText(code, 'abcd');
+    fireEvent(code, 'blur');
+    await server.answered(ShareLinkPreviewDocument, 2);
     expect(screen.getByText('Loft')).toBeOnTheScreen();
+    expect(screen.queryByText(t('joinHome.alreadyInThisHome'))).toBeNull();
 
     await user.press(screen.getByText(t('homeManagement.join')));
     await server.answered(JoinHomeByCodeDocument);
