@@ -43,12 +43,10 @@ const suggestionOf = (
   recipe: RecipeSummary,
   nameOf: ReadonlyMap<string, string>,
 ): RecipeSuggestion => {
-  const [firstUsed] = answer.usedIngredients;
   return {
     recipe,
     missingIngredientCount: answer.missingIngredientCount,
     usedIngredientCount: answer.usedIngredients.length,
-    firstUsedItemName: firstUsed?.item?.name ?? null,
     expiringItemNames: answer.expiringStacks.flatMap(
       stack => nameOf.get(stack.id) ?? [],
     ),

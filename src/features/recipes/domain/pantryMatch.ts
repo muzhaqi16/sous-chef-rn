@@ -1,30 +1,33 @@
-/** What one pantry covers of a saved recipe, by amount, at the servings judged. */
-export interface SavedMatch {
+/** What one pantry covers of a recipe, by amount, at the servings judged. */
+export interface PantryMatch {
   readonly servings: number;
-  /** Too little of it held, or none. */
+  /**
+   * How many of its ingredients are in the pantry and not to buy, a basic with
+   * no record aside; null where the device does not hold the recipe's lines.
+   */
+  readonly held: number | null;
+  /** Too little of it held, or nothing known to be it. */
   readonly toBuy: readonly string[];
-  /** Nothing says whether enough of it is held. */
+  /** Held, with nothing to say whether it is enough. */
   readonly unsure: readonly string[];
   /** Covered only by stock past its date. */
   readonly pastDate: readonly string[];
-  /** Salt, oil and the like the pantry has no record of. */
-  readonly unrecordedBasics: readonly string[];
   /** It breaks a diet the person keeps, or one shared in the pantry's home. */
   readonly breaksDiet: boolean;
 }
 
 /**
- * What is known of a saved recipe: its match, null when it could not be
- * judged, or that the server's whole answer left it out, as a save it has yet
- * to hear of.
+ * What is known of a listed recipe: its match, null when it could not be
+ * judged, or that the server's whole answer left it out, as one it has yet to
+ * hear of.
  */
-export type SavedVerdict = SavedMatch | null | 'leftOut';
+export type MatchVerdict = PantryMatch | null | 'leftOut';
 
 /** How Saved Recipes is narrowed by the pantry. */
 export type SavedMatchMode = 'canMake' | 'missingFew';
 
 /** The most ingredients left to buy that still count as a few. */
-const FEW = 2;
+export const FEW_TO_BUY = 2;
 
 /**
  * Whether a recipe belongs to a mode. `unsure` is one that might, once the
@@ -32,11 +35,11 @@ const FEW = 2;
  */
 export function standingIn(
   mode: SavedMatchMode,
-  match: SavedVerdict,
+  match: MatchVerdict,
 ): 'fits' | 'unsure' | 'out' {
   if (!match || match === 'leftOut') return 'unsure';
   const missing = match.toBuy.length;
-  if (match.breaksDiet || missing > (mode === 'canMake' ? 0 : FEW)) {
+  if (match.breaksDiet || missing > (mode === 'canMake' ? 0 : FEW_TO_BUY)) {
     return 'out';
   }
   if (match.unsure.length > 0 || match.pastDate.length > 0) return 'unsure';

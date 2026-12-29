@@ -41,6 +41,7 @@ const MyRecipesContent: React.FC = () => {
 
   const {
     recipes: filteredRecipes,
+    verdictOn,
     isEmpty,
     complete,
     offline,
@@ -107,6 +108,7 @@ const MyRecipesContent: React.FC = () => {
   const renderItem = ({ item }: { item: Recipe }) => (
     <MyRecipeCard
       recipe={item}
+      match={verdictOn(item.id)}
       onPress={handleItemPress}
       onEdit={handleEditRecipe}
       onDelete={() => handleDeleteRecipe(item)}

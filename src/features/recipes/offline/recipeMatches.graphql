@@ -49,14 +49,70 @@ query SavedRecipeMatches(
               }
               untrackedBasics {
                 id
-                name
-                item {
-                  version
-                  id
-                }
               }
               hasDietaryConflict
             }
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+
+# The same of the recipes the person wrote, which the API lists with the ones
+# they saved. Inline, not a shared fragment, whose fields are typed masked.
+query OwnRecipeMatches(
+  $pantryId: ID!
+  $servingsToCook: Float
+  $today: LocalDate!
+  $first: Int!
+  $after: String
+) {
+  me {
+    id
+    recipesConnection(first: $first, after: $after) {
+      edges {
+        node {
+          version
+          id
+          pantryMatch(
+            pantryId: $pantryId
+            servingsToCook: $servingsToCook
+            today: $today
+          ) {
+            servingsToCook
+            shortIngredients {
+              id
+              name
+              item {
+                version
+                id
+              }
+            }
+            uncertainIngredients {
+              id
+              name
+              item {
+                version
+                id
+              }
+            }
+            expiredIngredients {
+              id
+              name
+              item {
+                version
+                id
+              }
+            }
+            untrackedBasics {
+              id
+            }
+            hasDietaryConflict
           }
         }
       }

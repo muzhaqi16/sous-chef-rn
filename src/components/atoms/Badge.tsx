@@ -35,6 +35,8 @@ const BADGE_ICON_TONE: Record<BadgeVariant, IconTone> = {
 export interface BadgeLine {
   icon: IconName;
   text: string;
+  /** What `text` is out of, muted beside it. */
+  of?: string;
   variant: BadgeVariant;
 }
 
@@ -98,6 +100,11 @@ export const BadgeStack: React.FC<{ label: string; lines: BadgeLine[] }> = ({
         <Icon name={line.icon} size="xs" tone={BADGE_ICON_TONE[line.variant]} />
         <Text role="footnoteStrong" tone={BADGE_TEXT_TONE[line.variant]}>
           {line.text}
+          {line.of === undefined ? null : (
+            <Text role="footnote" tone="secondary">
+              /{line.of}
+            </Text>
+          )}
         </Text>
       </View>
     ))}

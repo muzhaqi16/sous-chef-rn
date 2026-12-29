@@ -6,9 +6,12 @@ import { useTranslation, type TranslationKey } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { ListItem } from '#components/molecules/ListItem';
+import type { BadgeContent } from '#components/atoms/Badge';
 import type { Icon } from '#components/atoms/Icon';
-import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
-import type { MatchStatus } from '#features/recipes/ui/matchStatus';
+import {
+  recipeRowText,
+  type RowStatus,
+} from '#features/recipes/ui/RecipeRowText';
 
 /** A trailing icon button on a recipe row. */
 export interface RecipeCardAction {
@@ -28,7 +31,8 @@ interface RecipeCardViewProps {
   /** Total minutes, or null to omit the time entirely. */
   totalMinutes: number | null;
   /** Where it stands for the pantry, when that was asked. */
-  match?: MatchStatus;
+  status?: RowStatus;
+  badge?: BadgeContent;
   onPress: () => void;
   actions?: RecipeCardAction[];
 }
@@ -42,14 +46,15 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
   imageUrl,
   servings,
   totalMinutes,
-  match,
+  status,
+  badge,
   onPress,
   actions,
 }) => {
   const { t } = useTranslation('recipes');
   const meta = [
-    servings != null ? t('labels.servingsCount', { count: servings }) : null,
     totalMinutes != null ? t('labels.min', { count: totalMinutes }) : null,
+    servings != null ? t('labels.servingsCount', { count: servings }) : null,
   ]
     .filter(part => part !== null)
     .join(' • ');
@@ -57,7 +62,8 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
   const { subtitle, accessibilityLabel = name } = recipeRowText({
     title: name,
     subtitle: meta,
-    match,
+    status,
+    badge,
   });
 
   return (
@@ -65,8 +71,8 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
       <ListItem
         leftElement={<RowThumbnail uri={imageUrl} />}
         title={name}
-        titleNumberOfLines={1}
         subtitle={subtitle === '' ? undefined : subtitle}
+        badge={badge}
         onPress={onPress}
         accessibilityLabel={accessibilityLabel}
         trailingActions={

@@ -1,5 +1,6 @@
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import type { BadgeContent } from '#components/atoms/Badge';
 import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
 import { catalogHintOf } from '#features/recipes/hooks/useOpenCatalogRecipe';
@@ -16,17 +17,15 @@ import {
   ratingText,
   recipeCardBasics,
 } from '#features/recipes/utils/recipeCardText';
-import {
-  matchStatus,
-  type MatchStatus,
-} from '#features/recipes/ui/matchStatus';
+import { pantryCountBadge } from '#features/recipes/ui/pantryCounts';
+import type { RowStatus } from '#features/recipes/ui/RecipeRowText';
 
 export interface DisplayItem {
   id: string;
   title: string;
   subtitle: string;
-  /** Where it stands for the pantry; absent for one not matched against it. */
-  match?: MatchStatus;
+  /** The stock about to expire that it uses. */
+  status?: RowStatus;
   badge?: BadgeContent;
   imageUrl?: string;
   target: RecipeTarget;
@@ -54,110 +53,97 @@ const recipeDisplayItem = (
   };
 };
 
-/** A catalog recipe from search, its popularity as the badge. */
+/** A catalog recipe, its popularity after its facts. */
 const catalogDisplayItem = (
   hit: CatalogRecipe,
   translate: Translate<'recipes'>,
-): CardContent => {
-  const likes = likesText(hit.likes);
-  return {
-    ...recipeCardBasics(hit, translate),
-    badge: likes ? { text: likes, variant: 'primary' } : undefined,
-    target: { catalog: catalogHintOf(hit) },
-  };
-};
+): CardContent => ({
+  ...recipeCardBasics(hit, translate, likesText(hit.likes)),
+  target: { catalog: catalogHintOf(hit) },
+});
 
-function randomDisplayItem(
+const randomDisplayItem = (
   hit: CatalogRecipe,
   translate: Translate<'recipes'>,
-): CardContent {
-  return {
-    ...recipeCardBasics(hit, translate),
-    badge: { text: translate('labels.suggested') },
-    target: { catalog: catalogHintOf(hit) },
-  };
-}
+): CardContent => ({
+  ...catalogDisplayItem(hit, translate),
+  badge: { text: translate('labels.suggested') },
+});
 
-/** A catalog recipe matched against what the pantry holds. */
+/** A catalog recipe matched against the held ingredients it was asked for. */
 function pantryDisplayItem(
   { recipe: hit, usedIngredientCount, missedIngredientCount }: CatalogMatch,
   translate: Translate<'recipes'>,
 ): CardContent {
-  const basics = recipeCardBasics(hit, translate);
-  return {
-    ...basics,
-    subtitle: [likesText(hit.likes), basics.subtitle]
-      .filter(Boolean)
-      .join(' • '),
-    match: matchStatus(
-      {
-        usesHeld: usedIngredientCount > 0,
-        // Counted against the names asked about, not the whole pantry.
-        missingIngredientCount: null,
-        otherIngredientCount: missedIngredientCount,
-      },
-      translate,
+  // Counted against the names asked about, not the whole pantry, so what it
+  // needs besides them is never said to be left to buy.
+  const spoken = accessibilityLabelOf(
+    usedIngredientCount > 0 &&
       translate('recipes.usesHeldCount', { used: usedIngredientCount }),
+    missedIngredientCount > 0 &&
+      translate('recipes.needsMoreIngredients', {
+        count: missedIngredientCount,
+      }),
+  );
+  return {
+    ...catalogDisplayItem(hit, translate),
+    badge: pantryCountBadge(
+      {
+        have: usedIngredientCount,
+        need: missedIngredientCount,
+      },
+      spoken,
     ),
-    target: { catalog: catalogHintOf(hit) },
   };
 }
 
-/** A suggestion as its card: where it stands, its rating, the stock it uses up. */
+/** One name per item: two stacks of milk are still "Uses milk". */
+function namedOnce(names: readonly string[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const stated of names) {
+    const name = stated.trim();
+    const key = name.toLocaleLowerCase();
+    if (name !== '' && !byKey.has(key)) byKey.set(key, name);
+  }
+  return [...byKey.values()];
+}
+
+/** A suggestion as its card: what is held and to buy, and the stock it uses up. */
 function suggestionDisplayItem(
   suggestion: RecipeSuggestion,
   translate: Translate<'recipes'>,
 ): CardContent {
   const {
     recipe,
-    missingIngredientCount,
-    usedIngredientCount,
-    firstUsedItemName: usedName,
+    missingIngredientCount: need,
+    usedIngredientCount: have,
   } = suggestion;
-  // One name per item: two stacks of milk are still "Uses milk".
-  const named = new Set<string>();
-  const expiring = suggestion.expiringItemNames
-    .map(name => name.trim())
-    .filter(name => {
-      const key = name.toLocaleLowerCase();
-      if (name === '' || named.has(key)) return false;
-      named.add(key);
-      return true;
-    });
-  const subtitleParts: string[] = [];
-  const rating = ratingText(suggestion);
-  if (rating) subtitleParts.push(rating);
-  if (expiring.length > 0) {
-    subtitleParts.push(
-      translate('labels.usesExpiringSoon', {
-        names: expiring.join(', '),
-        count: expiring.length,
-      }),
-    );
-  }
-  subtitleParts.push(
-    translate('labels.servingsCount', { count: recipe.servings }),
-  );
-  if (recipe.totalTimeMinutes) {
-    subtitleParts.push(
-      translate('labels.min', { count: recipe.totalTimeMinutes }),
-    );
-  }
-
-  const imageUrl = recipe.imageUrl ?? undefined;
+  const expiring = namedOnce(suggestion.expiringItemNames);
+  const basics = recipeCardBasics(recipe, translate, ratingText(suggestion));
   return {
-    title: recipe.name,
-    subtitle: subtitleParts.join(' • '),
-    match: matchStatus(
-      { usesHeld: usedIngredientCount > 0, missingIngredientCount },
-      translate,
-      // The stock about to expire already names what it uses.
-      usedName && expiring.length === 0
-        ? translate('recipes.usesYourItem', { item: usedName })
-        : null,
+    ...basics,
+    status:
+      expiring.length > 0
+        ? {
+            text: translate('labels.usesExpiringSoon', {
+              names: expiring.join(', '),
+              count: expiring.length,
+            }),
+            tone: 'warning',
+          }
+        : undefined,
+    badge: pantryCountBadge(
+      { have, need },
+      translate('recipes.pantryCounts', {
+        used: have,
+        count: have + need,
+        missing: need,
+      }),
     ),
-    imageUrl,
-    target: { recipeId: recipe.id, row: { name: recipe.name, imageUrl } },
+    target: {
+      recipeId: recipe.id,
+      row: { name: recipe.name, imageUrl: basics.imageUrl },
+    },
   };
 }
 

@@ -8,6 +8,7 @@ import {
   readFeedAgain,
   useFeedStalled,
 } from '#hooks/data/feedState';
+import { usePantryVerdicts } from './usePantryVerdicts';
 
 const NO_RECIPES: readonly Recipe[] = [];
 
@@ -22,10 +23,12 @@ export function useRecipeManagement(searchQuery: string) {
   const { authored, whole } = useAuthoredRecipeList(viewerId);
   const held = authored ?? NO_RECIPES;
   const recipes = useLocalSearch(held, searchQuery, ['name', 'description']);
+  const { verdictOn, readAgain } = usePantryVerdicts('own', held);
   // The person wrote none: a search matching nothing is not this.
   const isEmpty = held.length === 0;
   return {
     recipes,
+    verdictOn,
     isEmpty,
     complete: whole,
     offline,
@@ -39,6 +42,9 @@ export function useRecipeManagement(searchQuery: string) {
       skipped: !viewerId,
       isEmpty,
     }),
-    refetch: readFeedAgain,
+    refetch: () => {
+      readAgain();
+      return readFeedAgain();
+    },
   };
 }

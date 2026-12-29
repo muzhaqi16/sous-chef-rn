@@ -1,5 +1,8 @@
 import React from 'react';
 import type { Recipe } from '#entities/recipe/domain/recipe';
+import type { MatchVerdict } from '#features/recipes/domain/pantryMatch';
+import { matchCard } from '#features/recipes/ui/matchCard';
+import { useTranslation } from '#i18n';
 import { RecipeCardView, type RecipeCardAction } from './RecipeCardView';
 import { recipeTotalMinutes } from '#features/recipes/utils/recipeTime';
 
@@ -14,6 +17,8 @@ interface MyRecipeCardProps {
     | 'cookTimeMinutes'
     | 'totalTimeMinutes'
   >;
+  /** What the pantry covers of it; undefined while that is not answered. */
+  match?: MatchVerdict;
   onPress: (id: string) => void;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
@@ -21,10 +26,12 @@ interface MyRecipeCardProps {
 
 export const MyRecipeCard: React.FC<MyRecipeCardProps> = ({
   recipe,
+  match,
   onPress,
   onEdit,
   onDelete,
 }) => {
+  const { t } = useTranslation('recipes');
   const actions: RecipeCardAction[] = [];
   if (onEdit) {
     actions.push({
@@ -51,6 +58,7 @@ export const MyRecipeCard: React.FC<MyRecipeCardProps> = ({
       imageUrl={recipe.imageUrl}
       servings={recipe.servings}
       totalMinutes={recipeTotalMinutes(recipe)}
+      {...(match === undefined ? {} : matchCard(match, t))}
       onPress={() => onPress(recipe.id)}
       actions={actions}
     />

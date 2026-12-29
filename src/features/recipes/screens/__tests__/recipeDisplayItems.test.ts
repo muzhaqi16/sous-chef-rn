@@ -35,7 +35,6 @@ const suggestion = (
     recipe: { ...frittata, totalTimeMinutes },
     missingIngredientCount,
     usedIngredientCount: used.length,
-    firstUsedItemName: used[0] ?? null,
     expiringItemNames,
     averageRating,
     likes,
@@ -55,72 +54,77 @@ const stew: CatalogRecipe = {
 const card = (row: RecipeResult, saved: ReadonlySet<string> = new Set()) =>
   toDisplayItems([row], t, saved)[0];
 
+/** What a card's badge draws, as its icons and values, a muted total after "of". */
+const counts = (row: RecipeResult) =>
+  card(row)?.badge?.lines?.map(({ icon, text, of }) =>
+    of === undefined ? `${icon} ${text}` : `${icon} ${text} of ${of}`,
+  );
+
 describe('a suggestion card', () => {
   it.each([
     {
-      name: 'six short says what is left to buy',
-      row: suggestion(6, ['eggs', 'cheddar']),
-      lines: ['6 more to buy · Uses your eggs'],
-    },
-    {
-      name: 'two short says what is left to buy',
+      name: 'little held',
       row: suggestion(2, ['lemon']),
-      lines: ['2 more to buy · Uses your lemon'],
+      drawn: ['checkmark-circle 1 of 3', 'cart-outline 2'],
+      spoken: '1 of 3 ingredients in your pantry, 2 to buy',
     },
     {
-      name: 'with nothing to buy claims only what is tracked, basics left out',
-      row: suggestion(0, ['eggs']),
-      lines: [
-        'Tracked ingredients on hand',
-        'Basics like salt and oil not counted',
-      ],
+      name: 'everything held',
+      row: suggestion(0, ['eggs', 'cheddar']),
+      drawn: ['checkmark-circle 2/2'],
+      spoken: '2 of 2 ingredients in your pantry, 0 to buy',
     },
     {
-      name: 'that uses nothing held is an idea',
+      name: 'nothing held',
       row: suggestion(6, []),
-      lines: ['Recipe idea · 6 to buy'],
+      drawn: ['checkmark-circle 0 of 6', 'cart-outline 6'],
+      spoken: '0 of 6 ingredients in your pantry, 6 to buy',
     },
-    {
-      name: 'leaves naming what it uses to the stock about to expire',
-      row: suggestion(4, ['spinach'], ['Spinach']),
-      lines: ['4 more to buy'],
+  ])(
+    'counts what is held out of all, and what is to buy, with $name',
+    ({ row, drawn, spoken }) => {
+      expect(counts(row)).toEqual(drawn);
+      expect(card(row)?.badge?.text).toBe(spoken);
+      expect(card(row)?.status).toBeUndefined();
     },
-  ])('$name', ({ row, lines }) => {
-    const item = card(row);
+  );
 
-    expect(item?.match?.lines).toEqual(lines);
-    expect(item?.badge).toBeUndefined();
+  it('counts nothing for a recipe of basics alone', () => {
+    expect(card(suggestion(0, []))?.badge).toBeUndefined();
   });
 
   it.each([
     {
       name: 'names the stock about to expire that it uses',
       row: suggestion(4, ['spinach'], ['Spinach']),
-      facts: 'Uses Spinach before it expires • 2 servings',
+      status: 'Uses Spinach before it expires',
+      facts: '2 servings',
     },
     {
       name: 'names an item once however many of its stacks are expiring',
       row: suggestion(4, ['milk'], ['milk', 'Milk ', 'eggs']),
-      facts: 'Uses milk, eggs before they expire • 2 servings',
+      status: 'Uses milk, eggs before they expire',
+      facts: '2 servings',
     },
     {
-      name: 'leads with the mean of its reviews',
+      name: 'ends with the mean of its reviews',
       row: suggestion(3, ['eggs'], [], { averageRating: 4.46, likes: 900 }),
-      facts: '⭐ 4.5 • 2 servings',
+      facts: '2 servings • ⭐ 4.5',
     },
     {
-      name: 'leads with its catalog likes when it has no reviews',
-      row: suggestion(3, ['eggs'], [], { likes: 900 }),
-      facts: '❤️ 900 • 2 servings',
+      name: 'ends with its catalog likes when it has no reviews',
+      row: suggestion(3, ['eggs'], [], { likes: 24647 }),
+      facts: '2 servings • ❤️ 24,647',
     },
     {
       name: 'keeps its time and servings with no rating',
       row: suggestion(6, [], [], { totalTimeMinutes: 35 }),
-      facts: '2 servings • 35 min',
+      facts: '35 min • 2 servings',
     },
-  ])('$name', ({ row, facts }) => {
+  ])('$name', ({ row, status, facts }) => {
     const item = card(row);
 
+    expect(item?.status?.text).toBe(status);
     expect(item?.subtitle).toBe(facts);
     expect(item?.target).toMatchObject({ recipeId: 'r1' });
   });
@@ -166,15 +170,15 @@ describe('a catalog idea', () => {
   });
 
   it('says what a matched one needs besides the held ones, not that it must be bought', () => {
-    const item = card({
+    const row: RecipeResult = {
       source: 'pantry',
       match: { recipe: stew, usedIngredientCount: 2, missedIngredientCount: 1 },
-    });
+    };
 
-    expect(item?.match?.lines).toEqual([
-      'Needs 1 more ingredient · Uses 2 you have',
-    ]);
-    expect(item?.subtitle).toBe('4 servings');
-    expect(item?.badge).toBeUndefined();
+    expect(counts(row)).toEqual(['checkmark-circle 2 of 3', 'cart-outline 1']);
+    expect(card(row)?.badge?.text).toBe(
+      'Uses 2 you have, Needs 1 more ingredient',
+    );
+    expect(card(row)?.subtitle).toBe('4 servings');
   });
 });

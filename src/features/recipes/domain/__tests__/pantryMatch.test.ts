@@ -1,11 +1,11 @@
-import { standingIn, type SavedMatch } from '../savedMatch';
+import { standingIn, type PantryMatch } from '../pantryMatch';
 
-const COVERED: SavedMatch = {
+const COVERED: PantryMatch = {
   servings: 4,
+  held: 5,
   toBuy: [],
   unsure: [],
   pastDate: [],
-  unrecordedBasics: [],
   breaksDiet: false,
 };
 
@@ -13,7 +13,7 @@ describe('standingIn', () => {
   it.each<
     [
       string,
-      Partial<SavedMatch> | null,
+      Partial<PantryMatch> | null,
       ReturnType<typeof standingIn>,
       ReturnType<typeof standingIn>,
     ]
@@ -30,12 +30,6 @@ describe('standingIn', () => {
       'unsure',
     ],
     ['only stock past its date', { pastDate: ['Milk'] }, 'unsure', 'unsure'],
-    [
-      'a basic the pantry has no record of',
-      { unrecordedBasics: ['Salt'] },
-      'fits',
-      'out',
-    ],
     ['a diet it breaks', { breaksDiet: true }, 'out', 'out'],
     [
       'a diet it breaks and one to buy',

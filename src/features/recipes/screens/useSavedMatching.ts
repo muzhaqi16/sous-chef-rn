@@ -1,14 +1,11 @@
 import { useState } from 'react';
 import type { SavedRecipeListing } from '#entities/recipe/domain/recipe';
-import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import {
   standingIn,
   type SavedMatchMode,
-  type SavedVerdict,
-} from '#features/recipes/domain/savedMatch';
-import { useSavedRecipeMatches } from '#features/recipes/offline/savedRecipeMatches';
+} from '#features/recipes/domain/pantryMatch';
 import { useDataState } from '#hooks/app/useDataState';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { usePantryVerdicts } from './usePantryVerdicts';
 
 /**
  * Saved Recipes narrowed by what the selected pantry covers. `saves` is the
@@ -19,34 +16,26 @@ export function useSavedMatching(
   saves: readonly SavedRecipeListing[],
   listed: readonly SavedRecipeListing[],
 ) {
-  const enabled = useFeatureFlag('savedRecipeMatching');
-  const { pantry } = useCurrentPantry();
   const [mode, setMode] = useState<SavedMatchMode | null>(null);
   const [servings, setServings] = useState<number | null>(null);
-  // Once asked for, the matches stay: All then shows why one was left out.
-  const [wanted, setWanted] = useState(false);
-
-  const offered = enabled && pantry !== null && saves.length > 0;
   const {
-    active: judged,
-    matches,
+    offered,
+    pantryName,
+    verdictOn,
+    answered,
     reading,
     failed,
     readAgain,
-  } = useSavedRecipeMatches(
-    offered && wanted ? { pantryId: pantry.id, servings } : null,
+  } = usePantryVerdicts(
+    'saved',
     saves.map(save => save.recipeId),
+    servings,
   );
 
   const active = offered ? mode : null;
-  const answered = judged && !reading && !failed;
-  const verdictOn = (save: SavedRecipeListing): SavedVerdict | undefined => {
-    const match = matches.get(save.recipeId);
-    return match === undefined && answered ? 'leftOut' : match;
-  };
   const standings = active
     ? listed.flatMap(save => {
-        const verdict = verdictOn(save);
+        const verdict = verdictOn(save.recipeId);
         // An unpublished recipe's save is listed only to be taken off.
         return save.recipe && verdict !== undefined
           ? [{ save, standing: standingIn(active, verdict) }]
@@ -64,16 +53,10 @@ export function useSavedMatching(
     offered,
     mode: active,
     /** Picks a mode, or with null goes back to every saved recipe. */
-    pickMode: (next: SavedMatchMode | null) => {
-      setMode(next);
-      if (next) setWanted(true);
-    },
-    /** The cards say what the pantry covers, under All too. */
-    judged,
-    pantryName: pantry?.name ?? '',
+    pickMode: setMode,
+    pantryName,
     servings,
     setServings,
-    /** What a save's card says of the pantry; undefined until it is answered. */
     verdictOn,
     shown,
     reading,

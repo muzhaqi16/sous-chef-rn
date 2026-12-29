@@ -21,7 +21,7 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useSavedMatching } from '#features/recipes/screens/useSavedMatching';
 import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
 import type { SavedRecipeListing } from '#entities/recipe/domain/recipe';
-import type { SavedMatchMode } from '#features/recipes/domain/savedMatch';
+import type { SavedMatchMode } from '#features/recipes/domain/pantryMatch';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useRecipeFolders } from '#features/recipes/hooks/useRecipeFolders';
 import { useRecipeTags } from '#features/recipes/screens/useRecipeTags';
@@ -135,6 +135,9 @@ const SavedRecipesContent: React.FC = () => {
   const matchingStopped = matchingOffline || narrowedState === 'error';
   // With none listed, the state in the list's place offers the retry.
   const partlyChecked = matching.failed && filteredRecipes.length > 0;
+  // Under All the cards speak for themselves, until something needs saying.
+  const noted =
+    matching.mode !== null || matching.servings !== null || partlyChecked;
 
   const flashListRef = useRef<FlashListRef<SavedRecipeListing>>(null);
   const perfCallbacks = useFlashListPerformance(flashListRef, {
@@ -245,7 +248,7 @@ const SavedRecipesContent: React.FC = () => {
   const renderItem = ({ item }: { item: SavedRecipeListing }) => (
     <SavedRecipeCard
       saved={item}
-      match={matching.verdictOn(item)}
+      match={matching.verdictOn(item.recipeId)}
       onPress={handleItemPress}
       onRemove={handleRemoveRecipe}
     />
@@ -266,7 +269,7 @@ const SavedRecipesContent: React.FC = () => {
               placeholder={t('recipes.savedRecipesSearchPlaceholder')}
             />
             {FilterHeader}
-            {matching.judged || matchingOffline ? (
+            {matching.offered && noted ? (
               <SavedMatchNote
                 pantryName={matching.pantryName}
                 servings={matching.servings}

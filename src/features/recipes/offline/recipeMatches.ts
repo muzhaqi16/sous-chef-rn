@@ -6,25 +6,30 @@ import { useScreening } from '#entities/account/accountData';
 import { useSharedNeedsAt } from '#entities/home/homeData';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import { dishLinesNow } from '#entities/recipe/recipeData';
 import { foodNameKey } from '#domain/sameFood';
-import type { SavedMatch } from '#features/recipes/domain/savedMatch';
+import type { PantryMatch } from '#features/recipes/domain/pantryMatch';
 import { useToday } from '#hooks/app/useToday';
 import { errorService } from '#services/errorService';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { dedupeById } from '#utils/dedupeById';
 import {
+  OwnRecipeMatchesDocument,
   SavedRecipeMatchesDocument,
   type SavedRecipeMatchesQuery,
   type SavedRecipeMatchesQueryVariables,
-} from './savedRecipeMatches.generated';
+} from './recipeMatches.generated';
 
 /** The most the API answers in one page. */
 const PAGE_SIZE = 100;
 
 /** By recipe; null for one that could not be judged. */
-export type SavedMatches = ReadonlyMap<string, SavedMatch | null>;
+type Matches = ReadonlyMap<string, PantryMatch | null>;
 
-const NO_MATCHES: SavedMatches = new Map();
+const NO_MATCHES: Matches = new Map();
+
+/** Which of the person's recipes are judged: the ones they saved, or wrote. */
+export type RecipeLibrary = 'saved' | 'own';
 
 /** The pantry a library is judged against, and for how many. */
 export interface LibraryAsked {
@@ -36,9 +41,14 @@ export interface LibraryAsked {
 type SavesPage = NonNullable<
   SavedRecipeMatchesQuery['me']
 >['savedRecipesConnection'];
-type MatchAnswer = NonNullable<
-  NonNullable<SavesPage['edges'][number]['node']['recipe']>['pantryMatch']
->;
+type JudgedRecipe = NonNullable<SavesPage['edges'][number]['node']['recipe']>;
+type MatchAnswer = NonNullable<JudgedRecipe['pantryMatch']>;
+
+/** One page of a library, whichever connection lists it. */
+interface LibraryPage {
+  readonly recipes: readonly JudgedRecipe[];
+  readonly pageInfo: SavesPage['pageInfo'];
+}
 
 /**
  * Each ingredient once: cornstarch for the slurry and for the sauce is one
@@ -52,37 +62,74 @@ const namesOf = (lines: MatchAnswer['shortIngredients']): string[] =>
     })),
   ).map(line => line.name);
 
-const toSavedMatch = (answer: MatchAnswer): SavedMatch => ({
-  servings: answer.servingsToCook,
-  toBuy: namesOf(answer.shortIngredients),
-  unsure: namesOf(answer.uncertainIngredients),
-  pastDate: namesOf(answer.expiredIngredients),
-  unrecordedBasics: namesOf(answer.untrackedBasics),
-  breaksDiet: answer.hasDietaryConflict,
-});
+/**
+ * An uncertain line that names an item is one the pantry holds, in an amount
+ * nobody can tell. One that names none was matched to nothing held, so it is
+ * still needed, as the recipe's page and a suggestion count it.
+ */
+function toPantryMatch(recipeId: string, answer: MatchAnswer): PantryMatch {
+  const uncertain = answer.uncertainIngredients;
+  const needed = [
+    ...answer.shortIngredients,
+    ...uncertain.filter(line => !line.item),
+  ];
+  const lines = dishLinesNow(recipeId);
+  // The answer judges no optional line.
+  const held =
+    lines.filter(line => !line.isOptional).length -
+    needed.length -
+    answer.untrackedBasics.length;
+  return {
+    servings: answer.servingsToCook,
+    held: lines.length > 0 ? Math.max(0, held) : null,
+    toBuy: namesOf(needed),
+    unsure: namesOf(uncertain.filter(line => line.item)),
+    pastDate: namesOf(answer.expiredIngredients),
+    breaksDiet: answer.hasDietaryConflict,
+  };
+}
 
-const matchesOn = (page: SavesPage): [string, SavedMatch | null][] =>
-  page.edges.flatMap(({ node: { recipe } }) =>
-    recipe
-      ? [[recipe.id, recipe.pantryMatch && toSavedMatch(recipe.pantryMatch)]]
-      : [],
-  );
+const matchesOn = ({ recipes }: LibraryPage): [string, PantryMatch | null][] =>
+  recipes.map(({ id, pantryMatch }) => [
+    id,
+    pantryMatch && toPantryMatch(id, pantryMatch),
+  ]);
 
 /**
- * Sent raw: what a pantry covers moves with its stock, and a save is the
- * device's own row, so Apollo's cache keeps neither.
+ * Sent raw: what a pantry covers moves with its stock, and the recipes are the
+ * device's own rows, so Apollo's cache keeps neither.
  */
-async function askPage(
-  client: ApolloClient,
-  variables: SavedRecipeMatchesQueryVariables,
-): Promise<{ page?: SavesPage; error?: unknown }> {
-  const { data, error } = await rawQuery(
-    client,
-    SavedRecipeMatchesDocument,
-    variables,
-  );
-  return { page: data?.me?.savedRecipesConnection, error };
-}
+const ASK_PAGE: Record<
+  RecipeLibrary,
+  (
+    client: ApolloClient,
+    variables: SavedRecipeMatchesQueryVariables,
+  ) => Promise<{ page?: LibraryPage; error?: unknown }>
+> = {
+  saved: async (client, variables) => {
+    const { data, error } = await rawQuery(
+      client,
+      SavedRecipeMatchesDocument,
+      variables,
+    );
+    const saves = data?.me?.savedRecipesConnection;
+    if (!saves) return { error };
+    // An unpublished recipe's save has none to judge.
+    const recipes = saves.edges.flatMap(({ node }) => node.recipe ?? []);
+    return { page: { recipes, pageInfo: saves.pageInfo } };
+  },
+  own: async (client, variables) => {
+    const { data, error } = await rawQuery(
+      client,
+      OwnRecipeMatchesDocument,
+      variables,
+    );
+    const own = data?.me?.recipesConnection;
+    if (!own) return { error };
+    const recipes = own.edges.map(({ node }) => node);
+    return { page: { recipes, pageInfo: own.pageInfo } };
+  },
+};
 
 /**
  * Reads the library page after page, handing over each as it lands. Resolves
@@ -90,9 +137,10 @@ async function askPage(
  */
 async function readLibrary(
   client: ApolloClient,
+  askPage: (typeof ASK_PAGE)[RecipeLibrary],
   asked: Omit<SavedRecipeMatchesQueryVariables, 'first' | 'after'>,
   signal: AbortSignal,
-  onPage: (matches: [string, SavedMatch | null][]) => void,
+  onPage: (matches: [string, PantryMatch | null][]) => void,
 ): Promise<boolean> {
   let after: string | null = null;
   do {
@@ -103,7 +151,9 @@ async function readLibrary(
     });
     if (signal.aborted) return false;
     if (!page) {
-      errorService.reportError(error, { operation: 'Match saved recipes' });
+      errorService.reportError(error, {
+        operation: 'Match recipes to a pantry',
+      });
       return false;
     }
     onPage(matchesOn(page));
@@ -134,14 +184,15 @@ const stockKeyOf = (stacks: readonly PantryItem[]): string =>
   );
 
 /**
- * What a pantry covers of every recipe the person saved, as the server judges
- * it now: asked page by page, and again when the pantry's stock, the diets it
- * screens by or the day changes, or `recipeIds` gains one. Null asks for
- * nothing.
+ * What a pantry covers of every recipe in a library, as the server judges it
+ * now: asked page by page, and again when the pantry's stock, the diets it
+ * screens by or the day changes, or `recipes` gains a value: an id, or a
+ * recipe's own value where an edit to it is to be judged. Null asks nothing.
  */
-export function useSavedRecipeMatches(
+export function useRecipeMatches(
+  which: RecipeLibrary,
   asked: LibraryAsked | null,
-  recipeIds: readonly string[],
+  recipes: readonly unknown[],
 ) {
   const client = useApolloClient();
   const today = useToday();
@@ -153,11 +204,11 @@ export function useSavedRecipeMatches(
   const [attempt, setAttempt] = useState(0);
 
   // Grows only: a recipe taken off the list asks for nothing again.
-  const [known, setKnown] = useState<ReadonlySet<string>>(
-    () => new Set(recipeIds),
+  const [known, setKnown] = useState<ReadonlySet<unknown>>(
+    () => new Set(recipes),
   );
-  if (recipeIds.some(id => !known.has(id))) {
-    setKnown(new Set([...known, ...recipeIds]));
+  if (recipes.some(recipe => !known.has(recipe))) {
+    setKnown(new Set([...known, ...recipes]));
   }
 
   // The diets are part of the question: a match read before one was added says
@@ -188,6 +239,7 @@ export function useSavedRecipeMatches(
     const { signal } = reading;
     void readLibrary(
       client,
+      ASK_PAGE[which],
       { pantryId, servingsToCook: servings, today },
       signal,
       page => {
@@ -209,6 +261,7 @@ export function useSavedRecipeMatches(
     return () => reading.abort();
   }, [
     client,
+    which,
     library,
     pantryId,
     servings,

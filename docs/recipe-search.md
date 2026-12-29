@@ -74,14 +74,17 @@ a shopping list or the saved recipes.
 
 ## Saved recipes by what the pantry holds
 
-With `savedRecipeMatching` on, Saved Recipes can be narrowed to the recipes the
-selected pantry covers: **Can make**, or **Missing 1 or 2**. **All** is ordinary
-browsing. The modes combine with the search, folder and tag filters, and never
-add a recipe that isn't saved.
+With `savedRecipeMatching` on, each card in Saved Recipes and My Recipes says what
+the selected pantry holds of it as the list opens. Saved Recipes can also be
+narrowed to the recipes that pantry covers: **Can make**, or **Missing 1 or 2**.
+**All** is ordinary browsing. The modes combine with the search, folder and tag
+filters, and never add a recipe that isn't saved.
 
-`useSavedMatching` reads `Recipe.pantryMatch(pantryId, servingsToCook, today)`
-over every page of `savedRecipesConnection`, 100 saves a page. It judges the
-whole library, then filters it on the device (`domain/savedMatch.ts`):
+`useRecipeMatches` reads `Recipe.pantryMatch(pantryId, servingsToCook, today)`
+over every page of the list's connection, 100 recipes a page:
+`savedRecipesConnection`, or `recipesConnection` for the ones the person wrote. It
+judges the whole library, then `useSavedMatching` filters the saves on the device
+(`domain/pantryMatch.ts`):
 
 - **Can make**: nothing left to buy.
 - **Missing 1 or 2**: one or two ingredients left to buy. An ingredient the
@@ -94,11 +97,19 @@ whole library, then filters it on the device (`domain/savedMatch.ts`):
   A save the answer leaves out counts here too, and its card says it is not
   checked yet.
 
-Basics the pantry has no record of, such as salt or oil, exclude nothing; the
-card names them to check. Each recipe is judged at its own servings, which the
+Basics the pantry has no record of, such as salt or oil, exclude nothing, and
+the card leaves them out. Each recipe is judged at its own servings, which the
 card states. The note can change the servings for every recipe at once.
 
-The note names the pantry and the servings, and says whether matching is:
+A card counts what is held out of all, and what is left to buy, as every recipe
+card matched against the pantry does (`ui/pantryCounts.ts`): the held number in
+green, the total muted, and the whole count green once nothing is left to buy. An
+ingredient the pantry holds in an amount nobody can tell counts as held; one
+matched to no food counts as left to buy, as the recipe's page counts it. The
+card names what to buy only when that is one or two ingredients.
+
+Under a mode, the note names the pantry and the servings, and says whether
+matching is:
 
 - still running;
 - incomplete, with a retry;
@@ -116,4 +127,5 @@ Reading a match never changes stock: cooking deducts only through the cook
 review on the Meal Plan.
 
 With `savedRecipeMatching` off, Saved Recipes offers search, folders and tags
-alone. Turning the flag off rolls the capability back.
+alone, and neither list counts anything. Turning the flag off rolls the
+capability back.

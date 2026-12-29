@@ -39,8 +39,7 @@ const suggestion = (
   coveragePercent: coverage,
   missingIngredientCount: missing,
   usedIngredients: uses.map((name, index) => ({
-    id: `line-${id}-${index}`,
-    item: { id: `item-${name}`, name },
+    id: `line-${id}-${name}-${index}`,
   })),
   expiringStacks: expiring.map(stackId => ({ id: stackId })),
   recipe: { id, name: `Recipe ${id}`, averageRating, likes },
@@ -105,7 +104,6 @@ describe('useServerRecipeSuggestions', () => {
       },
       missingIngredientCount: 2,
       usedIngredientCount: 2,
-      firstUsedItemName: 'Rice',
       expiringItemNames: [],
       averageRating: 4.5,
       likes: 900,
