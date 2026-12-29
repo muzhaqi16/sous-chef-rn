@@ -4,6 +4,7 @@ import { kitTestIDs } from '#components/testIDs';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getScrollClearancePadding, TAB_BAR_HEIGHT } from '#constants/layout';
+import { focusedFieldClearance } from '#theme/focusedFieldClearance';
 import { lightTheme } from '#theme/themes';
 import {
   TabBarActionsProvider,
@@ -94,9 +95,13 @@ describe('Screen', () => {
 
     // The Unistyles mock hands `uniProps` to the host unapplied.
     const fieldClearance = (): unknown => {
-      const props: { uniProps?: (theme: typeof lightTheme) => unknown } =
-        screen.getByTestId(PAGE).props;
-      return props.uniProps?.(lightTheme);
+      const props: {
+        uniProps?: (
+          theme: typeof lightTheme,
+          rt: { fontScale: number },
+        ) => unknown;
+      } = screen.getByTestId(PAGE).props;
+      return props.uniProps?.(lightTheme, { fontScale: 1 });
     };
 
     afterEach(() => {
@@ -116,7 +121,7 @@ describe('Screen', () => {
       expect(sticky).toContainElement(screen.getByText('Continue'));
       layOutFooter(120);
       expect(fieldClearance()).toEqual({
-        bottomOffset: 120 + lightTheme.spacing.md,
+        bottomOffset: 120 + focusedFieldClearance(lightTheme, 1),
       });
     });
 
@@ -133,7 +138,7 @@ describe('Screen', () => {
 
       layOutFooter(120);
       expect(fieldClearance()).toEqual({
-        bottomOffset: 120 - 34 + lightTheme.spacing.md,
+        bottomOffset: 120 - 34 + focusedFieldClearance(lightTheme, 1),
       });
     });
 

@@ -339,9 +339,7 @@ describe('its join code', () => {
   it('is copied', async () => {
     await openHome();
 
-    await userEvent
-      .setup()
-      .press(screen.getByLabelText(t('homeDetail.labelJoinCode')));
+    await userEvent.setup().press(screen.getByLabelText(t('labels.copy')));
 
     expect(Clipboard.setString).toHaveBeenCalledWith('ABC123');
   });

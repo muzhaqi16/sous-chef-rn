@@ -227,7 +227,7 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
                 size="sm"
                 tone={copied ? 'success' : 'textPrimary'}
                 onPress={handleCopyJoinCode}
-                accessibilityLabel={t('homeDetail.labelJoinCode')}
+                accessibilityLabel={t('labels.copy')}
                 pulled="start"
               />
               <IconButton

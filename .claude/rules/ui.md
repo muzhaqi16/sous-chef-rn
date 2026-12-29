@@ -128,7 +128,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Typed input is never dropped without asking: a form in a sheet reports `useSheetUnsavedInput(formState.isDirty)`; a full-screen form takes `unsavedChanges` from `useFormScreenExit`, and a landed save leaves through its `leave`, never a `goBack`.
 - A text input is only ever `ThemedTextInput`, which resolves to `SheetTextInput` inside a sheet (`useInBottomSheet`), the input gorhom's keyboard handling waits for. (@gorhom/bottom-sheet 5.2.14)
 - A form sheet names no stops: without `snapPoints` it sizes to its content and gorhom's `interactive` lift raises it above the keyboard; its scroll view is plain, never keyboard-aware; a sheet set to `extend` has one stop. (@gorhom/bottom-sheet 5.2.14)
-- Never hardcode `bottomOffset` or pass it `undefined` (it defaults to `theme.spacing.md`): it is the gap kept between the keyboard and the caret, the input's bottom edge until a selection arrives. (react-native-keyboard-controller 1.22.5)
+- Never hardcode `bottomOffset` or pass it `undefined` (it defaults to `focusedFieldClearance`, room for the field's error line): it is the gap kept between the keyboard and the caret, the input's bottom edge until a selection arrives. (react-native-keyboard-controller 1.25.1)
 - A `Dialog` stays mounted and is driven by `visible`, so on iOS its content stays live through the fade-out and `onDismiss` fires; content goes in `DialogBody`, actions in `DialogFooter`. (react-native 0.88.2 `Modal`)
 - A dialog's content mounts on open, so a form inside starts fresh with no `reset`. (react-native 0.88.2 `Modal`)
 - A dialog button whose action presents native UI sets `afterClose`: iOS would present it from the dialog's modal, which stops responding. (iOS)
@@ -152,6 +152,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Autocomplete hooks use `useAutocompleteSearch`: `localFirst: true` only for a complete reference set; offline a network picker answers from `fallbackItems` by itself; `InlineAutocomplete` caps at 6, else a modal picker; a stacked picker sets `stackBehavior="push"`.
 - `DynamicFormFields` renders a `component` name through the registry `FieldRendererProvider` supplies; callbacks travel in `props`; an entry rendering its own message sets `ownsErrorDisplay`.
 - Where the client lets the user give more than the API accepts, cap the input at its control; where a platform control can't be capped, say so and never send a part silently.
+- Never set `letterSpacing` on a text input: iOS keeps it on the native field it reuses, so the next screen's field comes out spaced. (react-native 0.88.2; seen on a simulator)
 - Setting a password uses `newPasswordRule`; signing in uses `passwordRule`, each mirroring the server (`auth.test.ts`).
 
 ## Quantities and money (§ Quantities; § Money)

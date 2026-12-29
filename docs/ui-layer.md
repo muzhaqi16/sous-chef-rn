@@ -637,12 +637,14 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   `KeyboardAwareScrollView` that also supplies the input context; the raw
   `BottomSheetKeyboardAwareScrollView` supplies the keyboard offset but not the
   input context, so its inputs would resolve to RN's.
-- **`bottomOffset`** defaults to the density-scaled `theme.spacing.md`, applied
-  as a `withUnistyles` mapping in `BottomSheetKeyboardAwareScrollView` (sheets)
-  and `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (scrolling
-  pages), so an explicit `undefined` overrides the mapping. It is the gap kept
-  between the keyboard and the caret, measured from the input's bottom edge
-  until a selection arrives.
+- **`bottomOffset`** defaults to `focusedFieldClearance`
+  (`src/theme/focusedFieldClearance.ts`): room for a field's error line plus the
+  usual gap, so a refused field shows why above the keyboard. It is a
+  `withUnistyles` mapping in `BottomSheetKeyboardAwareScrollView` (sheets) and
+  `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (scrolling pages),
+  so an explicit `undefined` overrides it. The gap is kept between the keyboard
+  and the caret, measured from the input's bottom edge until a selection
+  arrives.
 - **`BottomSheetView`** is absolutely positioned with no bottom or height, so a
   scrollable inside it is never height-bounded and cannot scroll; `Sheet`'s
   `list` mode is the plain `flex: 1` view a list needs.

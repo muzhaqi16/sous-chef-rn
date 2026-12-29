@@ -1,8 +1,7 @@
 import React from 'react';
-import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { Controller, type Control } from 'react-hook-form';
 import { useTranslation } from '#i18n';
+import { FieldRow } from '#components/atoms/FieldRow';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
 import { AmountInput } from '#components/molecules/AmountInput';
@@ -78,79 +77,71 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
         )}
       />
 
-      <View style={styles.row}>
-        <View style={styles.halfField}>
-          <Controller
-            control={control}
-            name="servings"
-            render={({ field }) => (
-              <AmountInput
-                ref={field.ref}
-                label={t('labels.servings')}
-                value={field.value}
-                onChangeText={field.onChange}
-                min={1}
-                step={1}
-                notation="decimal"
-              />
-            )}
-          />
-        </View>
-        <View style={styles.halfField}>
-          <Controller
-            control={control}
-            name="caloriesPerServing"
-            render={({ field }) => (
-              <AmountInput
-                ref={field.ref}
-                label={t('recipes.caloriesPerServing')}
-                value={field.value}
-                onChangeText={field.onChange}
-                min={0}
-                step={10}
-                notation="decimal"
-              />
-            )}
-          />
-        </View>
-      </View>
+      <FieldRow>
+        <Controller
+          control={control}
+          name="servings"
+          render={({ field }) => (
+            <AmountInput
+              ref={field.ref}
+              label={t('labels.servings')}
+              value={field.value}
+              onChangeText={field.onChange}
+              min={1}
+              step={1}
+              notation="decimal"
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="caloriesPerServing"
+          render={({ field }) => (
+            <AmountInput
+              ref={field.ref}
+              label={t('recipes.caloriesPerServing')}
+              value={field.value}
+              onChangeText={field.onChange}
+              min={0}
+              step={10}
+              notation="decimal"
+            />
+          )}
+        />
+      </FieldRow>
 
-      <View style={styles.row}>
-        <View style={styles.halfField}>
-          <Controller
-            control={control}
-            name="prepTimeMinutes"
-            render={({ field }) => (
-              <AmountInput
-                ref={field.ref}
-                label={t('recipes.prepTimeMin')}
-                value={field.value}
-                onChangeText={field.onChange}
-                min={0}
-                step={5}
-                notation="decimal"
-              />
-            )}
-          />
-        </View>
-        <View style={styles.halfField}>
-          <Controller
-            control={control}
-            name="cookTimeMinutes"
-            render={({ field }) => (
-              <AmountInput
-                ref={field.ref}
-                label={t('recipes.cookTimeMin')}
-                value={field.value}
-                onChangeText={field.onChange}
-                min={0}
-                step={5}
-                notation="decimal"
-              />
-            )}
-          />
-        </View>
-      </View>
+      <FieldRow>
+        <Controller
+          control={control}
+          name="prepTimeMinutes"
+          render={({ field }) => (
+            <AmountInput
+              ref={field.ref}
+              label={t('recipes.prepTimeMin')}
+              value={field.value}
+              onChangeText={field.onChange}
+              min={0}
+              step={5}
+              notation="decimal"
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="cookTimeMinutes"
+          render={({ field }) => (
+            <AmountInput
+              ref={field.ref}
+              label={t('recipes.cookTimeMin')}
+              value={field.value}
+              onChangeText={field.onChange}
+              min={0}
+              step={5}
+              notation="decimal"
+            />
+          )}
+        />
+      </FieldRow>
 
       <Controller
         control={control}
@@ -203,13 +194,3 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
     </>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  row: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-  },
-  halfField: {
-    flex: 1,
-  },
-}));

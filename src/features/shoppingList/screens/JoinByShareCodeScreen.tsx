@@ -1,10 +1,7 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 
 import type { StaticScreenProps } from '@react-navigation/native';
-import { Icon } from '#components/atoms/Icon';
 import { LoadingBranded } from '#components/molecules/Loading';
 import { useJoinShoppingListByShareCode } from '#features/shoppingList/hooks/useJoinShoppingListByShareCode';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -14,7 +11,6 @@ import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import { Text } from '#components/atoms/Text';
 import { SubScreen } from '#components/templates/SubScreen';
 import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { CodeEntryForm } from '#components/organisms/CodeEntryForm';
@@ -80,54 +76,18 @@ export const JoinByShareCodeScreen: React.FC<
   }
 
   return (
-    <SubScreen title={t('shoppingListScreens.joinTitle')} scroll="none">
-      <View style={styles.content}>
-        <View style={styles.intro}>
-          <View style={styles.iconContainer}>
-            <Icon name="link-outline" size="xl" tone="primary" />
-          </View>
-
-          <Text
-            role="heading"
-            accessibilityRole="header"
-            align="center"
-            style={styles.title}
-          >
-            {t('shoppingListScreens.joinEnterCodeTitle')}
-          </Text>
-          <Text role="body" tone="secondary" align="center">
-            {t('shoppingListScreens.joinEnterCodeDescription')}
-          </Text>
-        </View>
-
-        <CodeEntryForm
-          defaultCode={initialCode}
-          placeholder={t('shoppingListScreens.joinCodePlaceholder')}
-          submitLabel={t('shoppingListScreens.joinButton')}
-          requiredMessage={() => t('shoppingListScreens.joinEmptyCodeError')}
-          onSubmit={handleJoin}
-          submitting={joining}
-        />
-      </View>
+    <SubScreen title={t('shoppingListScreens.joinTitle')}>
+      <CodeEntryForm
+        icon="link-outline"
+        title={t('shoppingListScreens.joinEnterCodeTitle')}
+        description={t('shoppingListScreens.joinEnterCodeDescription')}
+        defaultCode={initialCode}
+        placeholder={t('shoppingListScreens.joinCodePlaceholder')}
+        submitLabel={t('shoppingListScreens.joinButton')}
+        requiredMessage={() => t('shoppingListScreens.joinEmptyCodeError')}
+        onSubmit={handleJoin}
+        submitting={joining}
+      />
     </SubScreen>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  content: {
-    flex: 1,
-    paddingVertical: theme.spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.layout.sectionGap,
-  },
-  intro: {
-    alignItems: 'center',
-  },
-  iconContainer: {
-    marginBottom: theme.spacing.lg,
-  },
-  title: {
-    marginBottom: theme.spacing.sm,
-  },
-}));

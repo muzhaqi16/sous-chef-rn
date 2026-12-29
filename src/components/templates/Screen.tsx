@@ -34,6 +34,7 @@ import {
   type ScrollToView,
 } from '#context/ScrollToViewContext';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { focusedFieldClearance } from '#theme/focusedFieldClearance';
 import { kitTestIDs } from '#components/testIDs';
 import { ScreenHeader } from './ScreenHeader';
 
@@ -229,10 +230,10 @@ export const Screen: React.FC<ScreenProps> = props => {
           onScroll={onScroll}
           testID={scrollTestID}
           // Open, the keyboard covers the footer's bottom inset; a focused
-          // field keeps the usual gap above the part that still shows.
-          uniProps={theme => ({
+          // field keeps its clearance above the part that still shows.
+          uniProps={(theme, rt) => ({
             bottomOffset:
-              theme.spacing.md +
+              focusedFieldClearance(theme, rt.fontScale) +
               (footer ? Math.max(footerHeight - insets.bottom, 0) : 0),
           })}
         >
