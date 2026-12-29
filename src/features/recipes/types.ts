@@ -30,6 +30,8 @@ export interface IngredientFormState {
 export interface StepFormState {
   id: string; // local temp id
   instruction: string;
+  /** The heading it falls under; blank for none. */
+  section: string;
   sortOrder: number;
 }
 

@@ -34,6 +34,7 @@ import {
   FeatureFlagName,
   ImageUploadPurpose,
   RecipeCaptureStatus,
+  RecipeCategory,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
@@ -540,7 +541,7 @@ describe('a capture', () => {
     expect(server.requestsFor(CreateRecipeDocument)).toEqual([]);
   });
 
-  it('saves a finished capture with the site and link it was read from, then clears it', async () => {
+  it('saves a finished capture with all its page stated and the link it was read from, then clears it', async () => {
     useRecipeCaptureStore.getState().addReading({
       id: 'capture-2',
       source: 'text',
@@ -553,8 +554,11 @@ describe('a capture', () => {
       imageUploadKey: null,
       authorName: 'Ana',
       sourceName: 'instagram.com',
+      statedCategory: RecipeCategory.MainCourse,
+      diets: [Diet.Pescetarian],
+      nutritionPerServing: { calories: 420 },
       lines: [line('salmon')],
-      steps: [{ number: 1, text: 'Roast', section: null }],
+      steps: [{ number: 1, text: 'Roast', section: 'Salmon' }],
     });
     openForm(server, { captureId: 'capture-2' });
     await server.answered(RecipeCaptureDocument);
@@ -568,6 +572,10 @@ describe('a capture', () => {
         sourceName: 'instagram.com',
         sourceUrl: 'https://www.instagram.com/p/abc/',
       },
+      metadata: { recipeCategory: 'MAIN_COURSE' },
+      dietary: { diets: ['PESCETARIAN'] },
+      nutrition: { caloriesPerServing: 420 },
+      instructions: [{ text: 'Roast', section: 'Salmon' }],
     });
     // It leaves the Recipes tab, where it waited.
     expect(

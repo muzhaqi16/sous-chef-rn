@@ -131,6 +131,7 @@
     "quantityTooLarge": "Sasia nuk mund të kalojë {{max}}",
     "amountTooLarge": "Shuma nuk mund të kalojë {{max}}",
     "notesTooLong": "Shënimet mund të kenë deri në {{max}} karaktere",
+    "textTooLong": "Përdor maksimumi {{max}} karaktere",
     "tagsTooMany": "Maksimumi {{max}} etiketa",
     "tagTooLong": "Çdo etiketë mund të ketë maksimumi {{max}} karaktere",
     "quantityFormat": "Shkruaj një sasi si 2, 0,5 ose 1 1/4",

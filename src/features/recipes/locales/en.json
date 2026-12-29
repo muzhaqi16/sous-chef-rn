@@ -353,8 +353,6 @@
     "saveOncePublished": "You can save this recipe once it's published",
     "ingredientsTooMany": "A recipe can have at most {{count}} ingredients",
     "stepsTooMany": "A recipe can have at most {{count}} steps",
-    "tipsTooLong": "Tips can be at most {{count}} characters",
-    "stepsTooLarge": "These steps are too long to save. Shorten them and try again.",
     "ingredientAlerts": {
       "lead": "Check before you cook: this affects people in your household.",
       "hint": "Shows who in your household this affects"

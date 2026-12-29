@@ -40,10 +40,12 @@ import { presentFailure } from '#utils/errors/presentFailure';
 /** The fields whose sections render their own validation message. */
 const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof RecipeFormState> = [
   'name',
+  'description',
   'ingredients',
   'steps',
   'tips',
   'tags',
+  'originalAuthor',
 ];
 
 export const RecipeFormScreen: React.FC<
@@ -215,9 +217,9 @@ export const RecipeFormScreen: React.FC<
   const handleSaveStep = (step: StepFormState) => {
     const existing = form.state.steps.find(s => s.id === step.id);
     if (existing) {
-      form.updateStep(step.id, step.instruction);
+      form.updateStep(step.id, step);
     } else {
-      form.addStep(step.instruction);
+      form.addStep(step);
     }
   };
 
@@ -321,6 +323,7 @@ export const RecipeFormScreen: React.FC<
       <RecipeStepEditor
         visible={stepEditor !== null}
         step={stepEditor?.step}
+        lastSection={form.state.steps.at(-1)?.section}
         onDismiss={() => setStepEditor(null)}
         onSave={handleSaveStep}
       />

@@ -5,6 +5,7 @@ import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import type { RecipeStep } from '#entities/recipe/domain/recipe';
+import { headingAt } from '#features/recipes/domain/recipeSteps';
 
 interface RecipeInstructionsProps {
   /** The steps in order, as the server numbers them. */
@@ -34,9 +35,17 @@ export const RecipeInstructions: React.FC<RecipeInstructionsProps> = ({
         {t('recipes.instructions')}
       </SectionHeader>
       <View style={styles.steps}>
-        {instructions.map(step => (
-          <Step key={step.number} num={step.number} text={step.text} />
-        ))}
+        {instructions.map((step, index) => {
+          const heading = headingAt(instructions, index);
+          return (
+            <React.Fragment key={step.number}>
+              {heading ? (
+                <SectionHeader variant="overline">{heading}</SectionHeader>
+              ) : null}
+              <Step num={step.number} text={step.text} />
+            </React.Fragment>
+          );
+        })}
       </View>
     </View>
   );

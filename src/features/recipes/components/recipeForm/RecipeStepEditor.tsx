@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
+import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
@@ -19,6 +20,8 @@ interface RecipeStepEditorProps {
   visible: boolean;
   /** The step being edited; absent, a new one. */
   step?: StepFormState;
+  /** The heading the last step falls under, which a new one continues. */
+  lastSection?: string;
   onDismiss: () => void;
   onSave: (step: StepFormState) => void;
 }
@@ -26,12 +29,18 @@ interface RecipeStepEditorProps {
 interface StepFormProps {
   /** The step being edited; absent for a new one. */
   step: StepFormState | undefined;
+  lastSection: string;
   onSave: (step: StepFormState) => void;
   onClose: () => void;
 }
 
-/** One opening, on the step's instruction or empty for a new step. */
-const StepForm: React.FC<StepFormProps> = ({ step, onSave, onClose }) => {
+/** One opening: the step's own text, or a new one under the last heading. */
+const StepForm: React.FC<StepFormProps> = ({
+  step,
+  lastSection,
+  onSave,
+  onClose,
+}) => {
   const { t } = useTranslation('recipes');
   const {
     control,
@@ -39,14 +48,18 @@ const StepForm: React.FC<StepFormProps> = ({ step, onSave, onClose }) => {
     formState: { isDirty },
   } = useForm<StepFormValues>({
     resolver: yupResolver(stepSchema),
-    defaultValues: { instruction: step?.instruction ?? '' },
+    defaultValues: {
+      instruction: step?.instruction ?? '',
+      section: step ? step.section : lastSection,
+    },
   });
   useSheetUnsavedInput(isDirty);
 
-  const save = handleSubmit(({ instruction }) => {
+  const save = handleSubmit(({ instruction, section }) => {
     onSave({
       id: step?.id ?? `temp-step-${generateId()}`,
       instruction,
+      section,
       sortOrder: 0,
     });
     onClose();
@@ -82,6 +95,21 @@ const StepForm: React.FC<StepFormProps> = ({ step, onSave, onClose }) => {
           />
         )}
       />
+      <Controller
+        control={control}
+        name="section"
+        render={({ field, fieldState }) => (
+          <FormInput
+            ref={field.ref}
+            label={t('recipes.section')}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            placeholder={t('recipes.sectionPlaceholder')}
+            error={fieldState.error?.message}
+          />
+        )}
+      />
     </>
   );
 };
@@ -89,6 +117,7 @@ const StepForm: React.FC<StepFormProps> = ({ step, onSave, onClose }) => {
 export const RecipeStepEditor: React.FC<RecipeStepEditorProps> = ({
   visible,
   step,
+  lastSection = '',
   onDismiss,
   onSave,
 }) => {
@@ -106,6 +135,7 @@ export const RecipeStepEditor: React.FC<RecipeStepEditorProps> = ({
         <StepForm
           key={opening.id}
           step={opening.payload}
+          lastSection={lastSection}
           onSave={onSave}
           onClose={onDismiss}
         />

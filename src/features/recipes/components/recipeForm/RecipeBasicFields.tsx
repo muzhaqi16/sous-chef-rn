@@ -39,7 +39,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
       <Controller
         control={control}
         name="description"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormTextArea
             ref={field.ref}
             label={t('labels.description')}
@@ -47,6 +47,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             placeholder={t('recipes.descriptionPlaceholder')}
+            error={fieldState.error?.message}
           />
         )}
       />
@@ -187,7 +188,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
       <Controller
         control={control}
         name="originalAuthor"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormInput
             ref={field.ref}
             label={t('recipes.originalAuthor')}
@@ -195,6 +196,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             placeholder={t('recipes.originalAuthorPlaceholder')}
+            error={fieldState.error?.message}
           />
         )}
       />

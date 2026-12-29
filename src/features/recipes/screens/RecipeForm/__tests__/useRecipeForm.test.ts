@@ -136,37 +136,41 @@ describe('useRecipeForm', () => {
     const { result } = renderHook(() => useRecipeForm());
 
     act(() => {
-      result.current.addStep('Boil water');
+      result.current.addStep({ instruction: 'Boil water', section: '' });
     });
 
     expect(result.current.state.steps).toHaveLength(1);
     expect(result.current.state.steps[0]!.instruction).toBe('Boil water');
   });
 
-  it('updateStep modifies instruction', () => {
+  it('updateStep modifies the instruction and its heading', () => {
     const { result } = renderHook(() => useRecipeForm());
 
     act(() => {
-      result.current.addStep('Boil water');
+      result.current.addStep({ instruction: 'Boil water', section: '' });
     });
 
     const stepId = result.current.state.steps[0]!.id;
 
     act(() => {
-      result.current.updateStep(stepId, 'Boil salted water');
+      result.current.updateStep(stepId, {
+        instruction: 'Boil salted water',
+        section: 'Pasta',
+      });
     });
 
-    expect(result.current.state.steps[0]!.instruction).toBe(
-      'Boil salted water',
-    );
+    expect(result.current.state.steps[0]).toMatchObject({
+      instruction: 'Boil salted water',
+      section: 'Pasta',
+    });
   });
 
   it('removeStep removes a step', () => {
     const { result } = renderHook(() => useRecipeForm());
 
     act(() => {
-      result.current.addStep('Step 1');
-      result.current.addStep('Step 2');
+      result.current.addStep({ instruction: 'Step 1', section: '' });
+      result.current.addStep({ instruction: 'Step 2', section: '' });
     });
 
     const firstStepId = result.current.state.steps[0]!.id;
@@ -221,7 +225,7 @@ describe('useRecipeForm', () => {
     ) => {
       act(() => {
         result.current.updateField('name', 'Test Recipe');
-        result.current.addStep('Cook');
+        result.current.addStep({ instruction: 'Cook', section: '' });
         for (let index = 0; index < count; index += 1) {
           result.current.addIngredient({ name: `Ingredient ${index}` });
         }
@@ -295,7 +299,7 @@ describe('useRecipeForm', () => {
     act(() => {
       result.current.updateField('name', 'Test Recipe');
       result.current.addIngredient();
-      result.current.addStep('Step 1');
+      result.current.addStep({ instruction: 'Step 1', section: '' });
     });
 
     await submit(result);
@@ -310,7 +314,7 @@ describe('useRecipeForm', () => {
     act(() => {
       result.current.updateField('name', 'Test Recipe');
       result.current.addIngredient({ name: 'Egg' });
-      result.current.addStep('Cook egg');
+      result.current.addStep({ instruction: 'Cook egg', section: '' });
     });
 
     await submit(result);
@@ -324,7 +328,7 @@ describe('useRecipeForm', () => {
       result.current.updateField('name', 'Test Recipe');
       result.current.updateField('servings', '6');
       result.current.addIngredient({ name: 'Flour', quantity: 2 });
-      result.current.addStep('Mix ingredients');
+      result.current.addStep({ instruction: 'Mix ingredients', section: '' });
     });
 
     const recipe = result.current.buildNewRecipe();
@@ -334,7 +338,7 @@ describe('useRecipeForm', () => {
     expect(recipe.lines).toEqual([
       expect.objectContaining({ name: 'Flour', quantity: 2 }),
     ]);
-    expect(recipe.steps).toEqual(['Mix ingredients']);
+    expect(recipe.steps).toEqual([{ text: 'Mix ingredients', section: null }]);
   });
 
   it('the builders read what was typed since the last render', () => {
@@ -365,13 +369,13 @@ describe('useRecipeForm', () => {
 
     act(() => {
       result.current.updateField('name', 'Updated Recipe');
-      result.current.addStep('New step');
+      result.current.addStep({ instruction: 'New step', section: '' });
     });
 
     const { content } = result.current.buildRecipeEdit();
 
     expect(content.name).toBe('Updated Recipe');
-    expect(content.steps).toEqual(['New step']);
+    expect(content.steps).toEqual([{ text: 'New step', section: null }]);
   });
 
   it('buildRecipeEdit carries tips, tags, and attribution', () => {
@@ -475,7 +479,7 @@ describe('useRecipeForm', () => {
             version: 4,
             healthGoals: [HealthGoal.HighProtein],
             intolerances: [Intolerance.Dairy],
-            instructions: [{ number: 1, text: 'Add salt' }],
+            instructions: [{ number: 1, text: 'Add salt', section: 'Sauce' }],
           },
         ),
       );
@@ -484,7 +488,10 @@ describe('useRecipeForm', () => {
       expect(result.current.state.servings).toBe('2');
       expect(result.current.state.ingredients).toHaveLength(1);
       expect(result.current.state.steps).toHaveLength(1);
-      expect(result.current.state.steps[0]!.instruction).toBe('Add salt');
+      // A save replaces the whole method, so the headings go back with it.
+      expect(result.current.buildRecipeEdit().content.steps).toEqual([
+        { text: 'Add salt', section: 'Sauce' },
+      ]);
       // Pins: editing a recipe preserves its dietary classification. Hardcoding
       // [] on populate wipes the tags on the next save.
       expect(result.current.state.diets).toEqual([Diet.Keto]);

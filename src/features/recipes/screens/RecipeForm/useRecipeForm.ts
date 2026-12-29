@@ -9,6 +9,7 @@ import type {
   RecipeContent,
   RecipeEdit,
   RecipeLineContent,
+  RecipeStepContent,
 } from '#features/recipes/domain/recipeContent';
 import type {
   IngredientFormState,
@@ -27,6 +28,9 @@ import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { unitLabel } from '#utils/formatQuantity';
+
+/** What the step editor saves of a step. */
+type StepText = Pick<StepFormState, 'instruction' | 'section'>;
 
 let nextTempId = 1;
 function generateTempId(): string {
@@ -65,12 +69,23 @@ const contentOf = (state: RecipeFormState): RecipeContent => ({
   healthGoals: state.healthGoals,
   intolerances: state.intolerances,
   lines: state.ingredients.map(lineContentOf),
-  steps: state.steps.map(step => step.instruction.trim()),
+  steps: state.steps.map(step => ({
+    text: step.instruction.trim(),
+    section: step.section.trim() || null,
+  })),
   notes: state.notes.trim() || null,
   tips: state.tips.trim() || null,
   tags: parseCommaTags(state.tags),
   originalAuthor: state.originalAuthor.trim() || null,
 });
+
+const stepsOf = (steps: readonly RecipeStepContent[]): StepFormState[] =>
+  steps.map(({ text, section }, index) => ({
+    id: generateTempId(),
+    instruction: text,
+    section: section ?? '',
+    sortOrder: index,
+  }));
 
 const minutesText = (minutes: number | null) =>
   minutes ? String(minutes) : '';
@@ -160,22 +175,23 @@ export function useRecipeForm() {
   };
 
   // Step management
-  const addStep = (instruction?: string) => {
+  const addStep = ({ instruction, section }: StepText) => {
     const current = getValues('steps');
     setSteps([
       ...current,
       {
         id: generateTempId(),
-        instruction: instruction ?? '',
+        instruction,
+        section,
         sortOrder: current.length,
       },
     ]);
   };
 
-  const updateStep = (id: string, instruction: string) => {
+  const updateStep = (id: string, { instruction, section }: StepText) => {
     setSteps(
       getValues('steps').map(step =>
-        step.id === id ? { ...step, instruction } : step,
+        step.id === id ? { ...step, instruction, section } : step,
       ),
     );
   };
@@ -254,11 +270,7 @@ export function useRecipeForm() {
         isOptional: line.isOptional,
         sortOrder: line.sortOrder,
       })),
-      steps: recipe.steps.map((instruction, i) => ({
-        id: generateTempId(),
-        instruction,
-        sortOrder: i,
-      })),
+      steps: stepsOf(recipe.steps),
       notes: recipe.notes ?? '',
       tips: recipe.tips ?? '',
       originalAuthor: recipe.originalAuthor ?? '',
@@ -289,6 +301,9 @@ export function useRecipeForm() {
       servings: draft.servings ? String(draft.servings) : defaults.servings,
       prepTimeMinutes: minutesText(draft.prepTimeMinutes),
       cookTimeMinutes: minutesText(draft.cookTimeMinutes),
+      caloriesPerServing: formatNumberForInput(draft.caloriesPerServing),
+      category: draft.category,
+      diets: [...draft.diets],
       originalAuthor: draft.authorName ?? '',
       photo: draft.imageUploadKey
         ? { uri: null, uploadKey: draft.imageUploadKey }
@@ -301,11 +316,7 @@ export function useRecipeForm() {
         id: generateTempId(),
         sortOrder: index,
       })),
-      steps: draft.steps.map((step, index) => ({
-        id: generateTempId(),
-        instruction: step.text,
-        sortOrder: index,
-      })),
+      steps: stepsOf(draft.steps),
     });
     if (draft.lines.length === 0) {
       void form.trigger('ingredients');

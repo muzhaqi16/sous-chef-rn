@@ -131,6 +131,7 @@
     "quantityTooLarge": "Quantity cannot exceed {{max}}",
     "amountTooLarge": "Amount cannot exceed {{max}}",
     "notesTooLong": "Keep notes to {{max}} characters",
+    "textTooLong": "Keep this to {{max}} characters",
     "tagsTooMany": "At most {{max}} tags",
     "tagTooLong": "Each tag can be at most {{max}} characters",
     "quantityFormat": "Enter an amount like 2, 0.5 or 1 1/4",

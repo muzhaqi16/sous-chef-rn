@@ -34,6 +34,9 @@ export function useFinishedCapture(captureId: string | null | undefined) {
               servings: draft.servings,
               prepTimeMinutes: draft.prepTimeMinutes,
               cookTimeMinutes: draft.cookTimeMinutes,
+              caloriesPerServing: draft.nutritionPerServing?.calories ?? null,
+              category: draft.statedCategory,
+              diets: draft.diets,
               authorName: draft.authorName,
               sourceName: draft.sourceName,
               lines: draft.lines.map(line => ({
@@ -41,7 +44,10 @@ export function useFinishedCapture(captureId: string | null | undefined) {
                 quantity: line.quantity?.value ?? null,
                 unit: heldEntry(units, line.quantity?.unit),
               })),
-              steps: draft.steps,
+              steps: draft.steps.map(({ text, section }) => ({
+                text,
+                section,
+              })),
             }
           : null,
       }

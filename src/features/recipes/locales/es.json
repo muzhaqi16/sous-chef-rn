@@ -353,8 +353,6 @@
     "saveOncePublished": "Podrás guardar esta receta cuando se publique",
     "ingredientsTooMany": "Una receta puede tener como máximo {{count}} ingredientes",
     "stepsTooMany": "Una receta puede tener como máximo {{count}} pasos",
-    "tipsTooLong": "Los consejos pueden tener como máximo {{count}} caracteres",
-    "stepsTooLarge": "Estos pasos son demasiado largos para guardarlos. Acórtalos e inténtalo de nuevo.",
     "ingredientAlerts": {
       "lead": "Revisa antes de cocinar: esto afecta a personas de tu hogar.",
       "hint": "Muestra a quién de tu hogar afecta"

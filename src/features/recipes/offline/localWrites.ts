@@ -355,10 +355,12 @@ function livePatch(
   if (typeof sentTotal === 'number') {
     patch.totalTimeMinutes = sentTotal;
   } else if (prep !== undefined || cook !== undefined) {
-    patch.totalTimeMinutes = totalOf(
-      prep === undefined ? held.prepTimeMinutes : prep,
-      cook === undefined ? held.cookTimeMinutes : cook,
-    );
+    // With neither part stated, the total stays as it is.
+    patch.totalTimeMinutes =
+      totalOf(
+        prep === undefined ? held.prepTimeMinutes : prep,
+        cook === undefined ? held.cookTimeMinutes : cook,
+      ) ?? held.totalTimeMinutes;
   }
   if (content.caloriesPerServing !== undefined) {
     patch.nutritionPerServing = nutritionOf(

@@ -101,7 +101,7 @@ afterEach(() => {
 
 /**
  * The form's writes, over the recipe `open` names (none at first), and the
- * names of the recipes Ana wrote.
+ * names and total times of the recipes Ana wrote.
  */
 const renderWrites = (
   server: EdgeServer,
@@ -110,11 +110,11 @@ const renderWrites = (
   renderHookOnDevice(
     () => {
       const [opened, open] = useState(recipeId);
+      const { authored } = useAuthoredRecipeList('author-1');
       return {
         open,
-        mine: useAuthoredRecipeList('author-1').authored?.map(
-          ({ name }) => name,
-        ),
+        mine: authored?.map(({ name }) => name),
+        minutes: authored?.map(({ totalTimeMinutes }) => totalTimeMinutes),
         ...useRecipeFormWrites(opened),
       };
     },
@@ -170,7 +170,7 @@ describe('useRecipeFormWrites.createRecipe', () => {
             line('Flour', { quantity: 1.5, unitId: 'unit-cup' }),
             line('Salt'),
           ],
-          steps: ['Knead'],
+          steps: [{ text: 'Knead', section: 'Dough' }],
         }),
         source: null,
         sourceUrl: null,
@@ -364,6 +364,55 @@ describe('useRecipeFormWrites, an edit of a held recipe', () => {
     );
   });
 
+  // The API works a total out again from any time it is sent, which would drop
+  // the resting time an author's total counts.
+  it.each([
+    ['leaves times it did not change unsaid', 10, 20, undefined, 90],
+    [
+      'sends times it changed, and shows the total they make',
+      10,
+      35,
+      { prepTimeMinutes: 10, cookTimeMinutes: 35 },
+      45,
+    ],
+    [
+      'clears both times, and keeps the total',
+      null,
+      null,
+      { prepTimeMinutes: null, cookTimeMinutes: null },
+      90,
+    ],
+  ])('%s', async (_, prepTimeMinutes, cookTimeMinutes, timing, total) => {
+    goOffline();
+    const server = queueing();
+    const writes = renderWrites(server, {
+      seed: [
+        ANA,
+        noOtherRecipes(),
+        aRecipe({
+          id: RECIPE_ID,
+          name: 'Bread',
+          prepTimeMinutes: 10,
+          cookTimeMinutes: 20,
+          totalTimeMinutes: 90,
+        }),
+      ],
+      recipeId: RECIPE_ID,
+    });
+
+    await sent(() =>
+      writes.current.updateRecipe(RECIPE_ID, {
+        content: contentOf({ prepTimeMinutes, cookTimeMinutes }),
+        seen: writes.current.editable?.seen ?? null,
+        linesUnread: false,
+      }),
+    );
+
+    const [request] = server.requestsFor(UpdateRecipeDocument);
+    expect(isRecord(request?.input) && request.input.timing).toEqual(timing);
+    expect(writes.current.minutes).toEqual([total]);
+  });
+
   // The form reopens from what the edit left: a line without them would send
   // neither next time, and the server would clear both.
   it('keeps a unit and a catalog item the recipe had not used, offline', async () => {
@@ -404,7 +453,12 @@ describe('useRecipeFormWrites.updateRecipe', () => {
   const opened = async (server: EdgeServer) => {
     server.answers(
       GetRecipeDocument,
-      aRecipeAnswer({ id: RECIPE_ID, name: 'Bread', version: 3 }),
+      aRecipeAnswer({
+        id: RECIPE_ID,
+        name: 'Bread',
+        version: 3,
+        cookTimeMinutes: 40,
+      }),
     );
     const writes = renderWrites(server, { recipeId: RECIPE_ID });
     await server.answered(GetRecipeDocument);
@@ -428,7 +482,7 @@ describe('useRecipeFormWrites.updateRecipe', () => {
             line('Flour', { quantity: 2, unitId: 'unit-cup' }),
             line('Eggs', { quantity: 3 }),
           ],
-          steps: ['Knead'],
+          steps: [{ text: 'Knead', section: 'Dough' }],
         }),
         seen,
         linesUnread: false,
@@ -463,7 +517,7 @@ describe('useRecipeFormWrites.updateRecipe', () => {
               sortOrder: 1,
             },
           ],
-          instructions: [{ text: 'Knead' }],
+          instructions: [{ text: 'Knead', section: 'Dough' }],
           media: { videoUrl: null, imageUploadKey: null },
           metadata: { servings: 2, cuisines: [] },
           timing: { prepTimeMinutes: null, cookTimeMinutes: null },

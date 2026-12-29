@@ -4,6 +4,7 @@ import { useTranslation } from '#i18n';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
+import { generateId } from '#utils/generateId';
 import { backoffDelay, sleep } from '#utils/backoff';
 import { getDeviceLocale } from '#utils/deviceLocale';
 import { RecipeCaptureReadersFragmentDoc } from '#graphql/readers/recipeCaptureReaders.generated';
@@ -40,7 +41,7 @@ const LABEL_LENGTH = 40;
  * the text's first line), and the page it reads or the post its text came from.
  */
 function describeRequest(request: CaptureRequest): {
-  input: Omit<CreateRecipeCaptureInput, 'id' | 'locale'>;
+  input: Omit<CreateRecipeCaptureInput, 'id' | 'language'>;
 } & Pick<CaptureEntry, 'label' | 'link'> {
   switch (request.source) {
     case 'url': {
@@ -68,9 +69,10 @@ function describeRequest(request: CaptureRequest): {
 }
 
 /**
- * Sends a capture under a device-minted id, so a resend after a lost answer is
- * the same capture. It is remembered before it is sent, and polled from the
- * Recipes tab until it ends; a refusal is the sheet's to show.
+ * Sends a capture under one operation id, so a resend after a lost answer is
+ * answered with the capture the first send made. It is remembered before it is
+ * sent, and polled from the Recipes tab until it ends; a refusal is the sheet's
+ * to show.
  */
 export function useRecipeCapture() {
   const { t } = useTranslation('recipes');
@@ -82,9 +84,10 @@ export function useRecipeCapture() {
 
   const sendOnce = async (
     input: CreateRecipeCaptureInput,
+    idempotencyKey: string,
   ): Promise<CaptureCreateResult> => {
     const settled = await settleMutation(
-      () => create({ variables: { input } }),
+      () => create({ variables: { input }, context: { idempotencyKey } }),
       {
         document: CreateRecipeCaptureDocument,
         fallback: t('errors.generic'),
@@ -123,14 +126,15 @@ export function useRecipeCapture() {
       createdAt: new Date().toISOString(),
     });
     setSending(true);
-    let result = await sendOnce(input);
+    const idempotencyKey = generateId();
+    let result = await sendOnce(input, idempotencyKey);
     for (
       let resend = 0;
       result.kind === 'resend' && resend < RESENDS;
       resend++
     ) {
       await sleep(backoffDelay(resend, { baseMs: RESEND_BASE_MS }));
-      result = await sendOnce(input);
+      result = await sendOnce(input, idempotencyKey);
     }
     setSending(false);
 

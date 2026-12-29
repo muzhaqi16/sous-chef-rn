@@ -80,6 +80,9 @@ export interface RecipeSeed {
   category?: RecipeCategory;
   photo?: string | null;
   servings?: number;
+  prepTimeMinutes?: number | null;
+  cookTimeMinutes?: number | null;
+  /** Its own statement: it can count resting time the other two do not. */
   totalTimeMinutes?: number | null;
   healthScore?: number | null;
   diets?: readonly Diet[];
@@ -183,6 +186,8 @@ const recipeFields = (
   | 'statedCategory'
   | 'imageUrl'
   | 'servings'
+  | 'prepTimeMinutes'
+  | 'cookTimeMinutes'
   | 'totalTimeMinutes'
   | 'healthScore'
   | 'diets'
@@ -214,6 +219,8 @@ const recipeFields = (
   statedCategory: seed.category ?? 'MAIN_COURSE',
   imageUrl: seed.photo ?? null,
   servings: seed.servings ?? 4,
+  prepTimeMinutes: seed.prepTimeMinutes ?? null,
+  cookTimeMinutes: seed.cookTimeMinutes ?? null,
   totalTimeMinutes: seed.totalTimeMinutes ?? null,
   healthScore: seed.healthScore ?? null,
   diets: [...(seed.diets ?? [])],

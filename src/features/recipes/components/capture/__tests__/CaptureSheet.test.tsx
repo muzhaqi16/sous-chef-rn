@@ -12,7 +12,8 @@ import { translateIn } from '#i18n';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useRecipeCapture } from '#features/recipes/hooks/useRecipeCapture';
 import { CreateRecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
-import { CaptureSheet, MAX_CAPTURE_TEXT } from '../CaptureSheet';
+import { MAX_CAPTURE_TEXT } from '#features/recipes/domain/recipeLimits';
+import { CaptureSheet } from '../CaptureSheet';
 
 const t = translateIn('recipes');
 

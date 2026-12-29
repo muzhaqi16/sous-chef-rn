@@ -62,7 +62,9 @@ export function useRecipeFormWrites(recipeId: string | undefined) {
         }),
       });
     }
-    return outcomeOf(await writes.updateRecipe(id, content, seen));
+    return outcomeOf(
+      await writes.updateRecipe(id, content, seen, editable ?? null),
+    );
   };
 
   return {

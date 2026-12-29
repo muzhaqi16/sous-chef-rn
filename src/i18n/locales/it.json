@@ -131,6 +131,7 @@
     "quantityTooLarge": "La quantità non può superare {{max}}",
     "amountTooLarge": "L'importo non può superare {{max}}",
     "notesTooLong": "Le note possono avere al massimo {{max}} caratteri",
+    "textTooLong": "Usa al massimo {{max}} caratteri",
     "tagsTooMany": "Al massimo {{max}} tag",
     "tagTooLong": "Ogni tag può avere al massimo {{max}} caratteri",
     "quantityFormat": "Scrivi una quantità come 2, 0,5 o 1 1/4",

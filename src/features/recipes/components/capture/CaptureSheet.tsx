@@ -16,6 +16,7 @@ import type {
   CaptureStart,
 } from '#features/recipes/hooks/useRecipeCapture';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import { MAX_CAPTURE_TEXT } from '#features/recipes/domain/recipeLimits';
 import { CaptureFormFrame, CaptureSheetShell } from './CaptureSheetShell';
 import {
   captureFormDefaults,
@@ -25,9 +26,6 @@ import {
   type CaptureSheetKind,
 } from './captureFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-
-/** What the server reads at most from shared text (`RECIPE_CAPTURE_MAX_CHARS`). */
-export const MAX_CAPTURE_TEXT = 24_000;
 
 /** The error type of a refusal the server made, as against a rule the form holds. */
 const REFUSED = 'refused';
