@@ -88,6 +88,8 @@ import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 // The chain and its store number print above the items (`ALDI` / `Store #027`).
 const HEADER_LINES = 6;
+/** The most of them the API takes (`merchantHeader`). */
+const MAX_HEADER_LENGTH = 500;
 
 /**
  * What a picked purchase can be refused on, as the API names the input field:
@@ -310,9 +312,10 @@ export function useReceiptReview() {
   const lines = draft?.parsed ? receiptReviewLines(draft.parsed) : [];
   const [firstPage = ''] = draft?.pages ?? [];
   // A receipt sent as photos keeps no pages: the merchant the server read stands in.
-  const merchantHeader =
+  const merchantHeader = (
     firstPage.split('\n').slice(0, HEADER_LINES).join('\n') ||
-    draft?.parsed?.merchant;
+    draft?.parsed?.merchant
+  )?.slice(0, MAX_HEADER_LENGTH);
   const {
     matchFor,
     matchState,

@@ -4,7 +4,6 @@ import { View, Platform } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { CartesianChart, Line, Area } from 'victory-native';
 import { matchFont, Circle } from '@shopify/react-native-skia';
-import type { TrendPoint } from '#features/pantry/domain/analytics';
 import { Text } from '#components/atoms/Text';
 import { typography } from '#theme/foundations/typography';
 import { motion } from '#theme/motion';
@@ -22,8 +21,8 @@ const axisFont = matchFont({
 });
 
 interface TrendLineChartProps {
-  /** One point per day: how many rows it holds. */
-  data: readonly TrendPoint[];
+  /** How many rows each day holds, the first day first. */
+  data: readonly number[];
   height?: number;
   showArea?: boolean;
   color?: string;
@@ -41,13 +40,7 @@ export const TrendLineChart: React.FC<TrendLineChartProps> = ({
   const { theme } = useUnistyles();
   const lineColor = color ?? theme.colors.primary;
 
-  const chartData = (() => {
-    if (data.length === 0) return [];
-    return data.map((point, index) => ({
-      x: index,
-      y: point.count,
-    }));
-  })();
+  const chartData = data.map((count, day) => ({ x: day, y: count }));
 
   if (chartData.length === 0) {
     return (

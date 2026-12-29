@@ -113,12 +113,20 @@ export function formatPercent(fraction: number | null | undefined): string {
 
 const currencyFormatters = new Map<string, Intl.NumberFormat | null>();
 
+/** The fewest and the most digits written after the separator. */
+interface FractionDigits {
+  minimumFractionDigits: number;
+  maximumFractionDigits: number;
+}
+
 /** Omitted digits are Intl's own for the code. */
 function getCurrencyFormatter(
   currency: string,
-  digits?: number,
+  digits?: FractionDigits,
 ): Intl.NumberFormat | null {
-  const key = `${currency}:${digits ?? ''}`;
+  const key = digits
+    ? `${currency}:${digits.minimumFractionDigits}:${digits.maximumFractionDigits}`
+    : currency;
   const cached = currencyFormatters.get(key);
   if (cached !== undefined) return cached;
 
@@ -127,10 +135,7 @@ function getCurrencyFormatter(
     formatter = new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency,
-      ...(digits != null && {
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-      }),
+      ...digits,
     });
   } catch {
     formatter = null;
@@ -145,6 +150,24 @@ function getCurrencyFormatter(
  * not an amount of zero.
  */
 export const UNKNOWN_AMOUNT = '—';
+
+/** The places the API keeps a price per unit to. */
+const MAX_PRICE_PLACES = 10;
+
+/**
+ * The places an amount reads with: its currency's, or enough for two figures
+ * of one under ten coins. The API rounds a total to a coin, so only a price per
+ * unit is finer, and it never reads as nothing: $0.0042 a gram.
+ */
+function shownPlaces(amount: number, decimalPlaces: number): number {
+  if (amount === 0) return decimalPlaces;
+  const twoFigures = 1 - Math.floor(Math.log10(Math.abs(amount)));
+  return Math.max(decimalPlaces, Math.min(twoFigures, MAX_PRICE_PLACES));
+}
+
+/** `amount` as `formatCurrency` writes it, so prices that read alike are equal. */
+export const amountAsShown = (amount: number, decimalPlaces = 2): number =>
+  Number(amount.toFixed(shownPlaces(amount, decimalPlaces)));
 
 /**
  * Symbol PLACEMENT is the locale's and FRACTION DIGITS the currency's: its
@@ -161,16 +184,19 @@ export function formatCurrency(
   if (value == null || !Number.isFinite(value)) return UNKNOWN_AMOUNT;
 
   // Two places only for a currency nothing describes.
-  const digits = decimalPlaces ?? 2;
-  const money = {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
+  const places = decimalPlaces ?? 2;
+  const digits = {
+    minimumFractionDigits: places,
+    maximumFractionDigits: shownPlaces(value, places),
   };
 
-  if (!currency) return formatDecimal(value, money);
+  if (!currency) return formatDecimal(value, digits);
 
-  const formatter = getCurrencyFormatter(currency, decimalPlaces ?? undefined);
-  if (!formatter) return `${currency} ${formatDecimal(value, money)}`;
+  const formatter = getCurrencyFormatter(
+    currency,
+    decimalPlaces == null ? undefined : digits,
+  );
+  if (!formatter) return `${currency} ${formatDecimal(value, digits)}`;
   return formatter.format(value);
 }
 
@@ -180,12 +206,10 @@ export function formatApproximateCurrency(
   currency: string,
 ): string {
   const rounded = Math.round(value);
-  const formatter = getCurrencyFormatter(currency, 0);
+  const digits = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
+  const formatter = getCurrencyFormatter(currency, digits);
   if (formatter) return formatter.format(rounded);
-  return `${currency} ${formatDecimal(rounded, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })}`;
+  return `${currency} ${formatDecimal(rounded, digits)}`;
 }
 
 /**

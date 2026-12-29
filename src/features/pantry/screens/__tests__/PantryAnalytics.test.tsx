@@ -553,8 +553,8 @@ describe('the ledger', () => {
 
     openTab(t('pantryAnalytics.tabLedger'));
 
-    expect(screen.getByText('100')).toBeTruthy();
-    expect(screen.getByText('-8')).toBeTruthy();
+    expect(screen.getByText('100 g')).toBeTruthy();
+    expect(screen.getByText('-8 g')).toBeTruthy();
     expect(screen.getByText('50')).toBeTruthy();
     expect(screen.getByText('40')).toBeTruthy();
   });
@@ -601,6 +601,28 @@ describe('the ledger', () => {
     expect(screen.queryByText(label)).toBeNull();
   });
 
+  it('lists the latest seven periods, the latest last', async () => {
+    const weeks = ['01', '08', '15', '22', '29'].map(day => `2024-01-${day}`);
+    weeks.push('2024-02-05', '2024-02-12', '2024-02-19');
+    await openAnalytics({
+      ledgerAnswer: ledger({
+        periodData: weeks.map(periodLabel => ({
+          periodLabel,
+          additionCount: 5,
+          consumptionCount: 3,
+          wasteCount: 1,
+        })),
+      }),
+    });
+
+    openTab(t('pantryAnalytics.tabLedger'));
+
+    const listed = screen.getAllByText(/^(Jan|Feb) \d+$/);
+    expect(listed).toHaveLength(7);
+    expect(listed[0]).toHaveTextContent('Jan 8');
+    expect(listed[6]).toHaveTextContent('Feb 19');
+  });
+
   it('reads each quantity as the formatter does', async () => {
     await openAnalytics({
       ledgerAnswer: ledger({
@@ -616,10 +638,10 @@ describe('the ledger', () => {
 
     openTab(t('pantryAnalytics.tabLedger'));
 
-    expect(screen.getByText('1 1/4')).toBeTruthy();
-    expect(screen.getByText('3.142')).toBeTruthy();
-    expect(screen.getByText('1/3')).toBeTruthy();
-    expect(screen.getByText('-177.441')).toBeTruthy();
+    expect(screen.getByText('1.25 g')).toBeTruthy();
+    expect(screen.getByText('3.142 g')).toBeTruthy();
+    expect(screen.getByText('0.333 g')).toBeTruthy();
+    expect(screen.getByText('-177.441 g')).toBeTruthy();
     expect(screen.getByText(t('pantryAnalytics.additionsByUnit'))).toBeTruthy();
     expect(screen.getByText('1.5 kg')).toBeTruthy();
   });

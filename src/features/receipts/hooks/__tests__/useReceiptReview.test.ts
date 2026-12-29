@@ -771,17 +771,17 @@ describe('useReceiptReview', () => {
     ) => anApi().answers(ReceiptResolutionDocument, answer);
 
     it.each([
-      ['the phone', undefined, ReceiptParser.Device],
-      ['the server', 'server', ReceiptParser.Server],
+      ['the phone', undefined, ReceiptParser.Device, 'KROGER'],
+      ['the server', 'server', ReceiptParser.Server, 'KROGER '.repeat(90)],
     ] as const)(
-      'asks once for the item lines %s read, with the header, the pantry and each plain name',
-      async (_reader, parsedBy, parser) => {
+      'asks once for the item lines %s read, with as much header as the API takes, the pantry and each plain name',
+      async (_reader, parsedBy, parser, page) => {
         const api = resolving();
         const { review } = await setup({
           api,
           matched: true,
           receipt: kroger(
-            { parsedBy },
+            { parsedBy, pages: [page] },
             KROGER_LINES.map(line =>
               line.product === 'BANANAS' ? { ...line, name: 'bananas' } : line,
             ),
@@ -792,7 +792,7 @@ describe('useReceiptReview', () => {
         expect(api.requestsFor(ReceiptResolutionDocument)).toEqual([
           {
             input: {
-              merchantHeader: 'KROGER',
+              merchantHeader: page.slice(0, 500),
               pantryId: PANTRY,
               language: expect.any(String),
               parsedBy: parser,

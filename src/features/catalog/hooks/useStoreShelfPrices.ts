@@ -13,7 +13,7 @@ import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEna
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { formatMonthDay } from '#utils/formatters/date';
-import { formatCurrency } from '#utils/formatters/number';
+import { amountAsShown, formatCurrency } from '#utils/formatters/number';
 import {
   StoreShelfPricesDocument,
   UseStoreShelfPrices_ItemFragmentDoc,
@@ -68,9 +68,9 @@ type StorePrice = UseStoreShelfPrices_ItemFragment['storePrices'][number];
 type SimilarPrice =
   UseStoreShelfPrices_ItemFragment['similarStorePrices'][number];
 
-// Compared to the currency's smallest coin, as a shopper reads them.
-const coinsOf = ({ amount, currencyCode }: Money, decimalsOf: DecimalsOf) =>
-  Math.round(amount * 10 ** (decimalsOf(currencyCode) ?? 2));
+// Compared as a shopper reads them.
+const shownOf = ({ amount, currencyCode }: Money, decimalsOf: DecimalsOf) =>
+  amountAsShown(amount, decimalsOf(currencyCode));
 
 const moneyIn =
   (decimalsOf: DecimalsOf) =>
@@ -107,19 +107,19 @@ function pricesOf(
   { price, unit, basis, normalizedPrice }: SoldPrice,
 ): { price: string; perBasis: string | null } {
   const money = moneyIn(decimalsOf);
-  const coins = coinsOf(price, decimalsOf);
+  const asSold = shownOf(price, decimalsOf);
   const normalized =
-    normalizedPrice == null ? null : coinsOf(normalizedPrice, decimalsOf);
+    normalizedPrice == null ? null : shownOf(normalizedPrice, decimalsOf);
   return {
     price:
-      basis === 'EACH' && normalized === coins
+      basis === 'EACH' && normalized === asSold
         ? t('labels.pricePer.each', { price: money(price) })
         : t('labels.pricePer.unit', {
             price: money(price),
             unit: unitLabel(unit),
           }),
     perBasis:
-      basis && normalizedPrice != null && normalized !== coins
+      basis && normalizedPrice != null && normalized !== asSold
         ? pricePerBasis(t, basis, money(normalizedPrice))
         : null,
   };
@@ -141,9 +141,9 @@ function rowOf(
   units: UnitIndex,
 ): StoreShelfPriceRow {
   const money = moneyIn(decimalsOf);
-  const coins = (amount: Money) => coinsOf(amount, decimalsOf);
-  const price = coins(moneyOf(node.price.money));
-  const typical = coins(moneyOf(node.typicalPrice.money));
+  const shown = (amount: Money) => shownOf(amount, decimalsOf);
+  const price = shown(moneyOf(node.price.money));
+  const typical = shown(moneyOf(node.typicalPrice.money));
   const short = node.coveredDays < SHORT_HISTORY_DAYS;
 
   let usual: string | null = null;
@@ -175,7 +175,7 @@ function rowOf(
     usual,
     lowest:
       node.isCurrent &&
-      price <= coins(moneyOf(node.lowestPrice.money)) &&
+      price <= shown(moneyOf(node.lowestPrice.money)) &&
       price < typical
         ? t('storeShelfPrices.lowestIn', {
             count: short ? node.coveredDays : PRICE_HISTORY_DAYS,
@@ -220,7 +220,7 @@ function similarRowOf(
       normalizedPrice: normalized,
     }),
     mightBeCheaper:
-      cheapest !== undefined && coinsOf(normalized, decimalsOf) < cheapest,
+      cheapest !== undefined && shownOf(normalized, decimalsOf) < cheapest,
   };
 }
 
@@ -244,9 +244,9 @@ function similarRowsOf(
     if (!basis || !node.normalizedPrice) continue;
     const money = moneyOf(node.normalizedPrice.money);
     const key = comparableKey(basis, money.currencyCode);
-    const coins = coinsOf(money, decimalsOf);
+    const shown = shownOf(money, decimalsOf);
     const held = cheapestSame.get(key);
-    if (held === undefined || coins < held) cheapestSame.set(key, coins);
+    if (held === undefined || shown < held) cheapestSame.set(key, shown);
   }
   return similar
     .filter(row => {
@@ -260,7 +260,7 @@ function similarRowsOf(
         basisOf(units, same.normalizedPrice) === basis &&
         ours !== null &&
         ours.currencyCode === theirs.currencyCode &&
-        coinsOf(theirs, decimalsOf) < coinsOf(ours, decimalsOf)
+        shownOf(theirs, decimalsOf) < shownOf(ours, decimalsOf)
       );
     })
     .map(row => similarRowOf(row, cheapestSame, t, decimalsOf, units));
@@ -322,9 +322,13 @@ export function useStoreShelfPrices(
       rowOf(
         node,
         {
-          // The server ranks current prices first, so a stale first row means
-          // none is current.
-          isCheapest: index === 0 && node.isCurrent && prices.length > 1,
+          // The server ranks the current prices it can compare first, by what
+          // a kg, L or piece costs: a first row that is neither says none is.
+          isCheapest:
+            index === 0 &&
+            node.isCurrent &&
+            node.normalizedPrice !== null &&
+            prices.length > 1,
           tag: node.store.id === tagged.storeId ? tagged.as : null,
         },
         t,

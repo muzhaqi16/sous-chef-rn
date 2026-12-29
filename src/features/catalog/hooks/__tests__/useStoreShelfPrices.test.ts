@@ -37,6 +37,8 @@ const at = (
   more: Omit<ShelfPriceSeed, 'store' | 'price'> & { price?: number } = {},
 ): ShelfPriceSeed => ({ store, price: 2.49, ...more });
 
+const perKg = (price: number) => ({ basis: PriceBasis.PerKg, price });
+
 /** Appleton Farms bacon, 12 oz, at $4.49: $13.20 a kilogram. */
 const appletonAt = (
   store: SimilarPriceSeed['store'],
@@ -255,17 +257,26 @@ describe('useStoreShelfPrices', () => {
     expect([stale?.isCheapest, other?.isCheapest]).toEqual([false, false]);
   });
 
-  it('marks the first current price the cheapest when another is ranked', async () => {
-    const rows = await rowsFor([
-      at(ALDI, { price: 1.99 }),
-      at(KROGER, { price: 2.79 }),
-    ]);
+  it.each([
+    { compared: 'can be compared', perBasis: perKg(4.39), cheapest: true },
+    { compared: 'cannot be compared', perBasis: undefined, cheapest: false },
+  ])(
+    'with another ranked, marks the first current price the cheapest where it $compared: $cheapest',
+    async ({ perBasis, cheapest }) => {
+      const rows = await rowsFor([
+        at(ALDI, { price: 1.99, perBasis }),
+        at(KROGER, { price: 2.79 }),
+      ]);
 
-    expect(rows.map(row => row.isCheapest)).toEqual([true, false]);
-  });
+      expect(rows.map(row => row.isCheapest)).toEqual([cheapest, false]);
+    },
+  );
 
   it('tags the store named as what it is, the cheapest still first', async () => {
-    const prices = [at(ALDI, { price: 1.99 }), at(GIANT_EAGLE)];
+    const prices = [
+      at(ALDI, { price: 1.99, perBasis: perKg(4.39) }),
+      at(GIANT_EAGLE),
+    ];
     const rows = await rowsFor(prices, { listStore: GIANT_EAGLE });
 
     expect(rows.map(row => [row.tag, row.isCheapest])).toEqual([

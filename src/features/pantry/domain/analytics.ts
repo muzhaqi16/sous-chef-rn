@@ -19,10 +19,35 @@ export type AnalyticsRange = DateRange | DaySpan;
 /** How the ledger groups its periods. */
 export type PeriodGranularity = 'DAILY' | 'MONTHLY' | 'WEEKLY';
 
-/** One day's count on a trend line. */
-export interface TrendPoint {
-  readonly date: string;
-  readonly count: number;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Past the hour a clock change moves a midnight by, as a share of a day. */
+const CLOCK_CHANGE = 0.05;
+
+/**
+ * How many rows each day of a period holds, its first day first. The API lists
+ * the days that have some, by the household's midnight, earliest first.
+ */
+export function dailyCounts(
+  days: readonly { periodStartsAt: string; count: number }[],
+  period: { periodStartsAt: string; periodEndsAt: string },
+): number[] {
+  const [first] = days;
+  if (!first) return [];
+  const daysFromFirst = (instant: string) =>
+    (Date.parse(instant) - Date.parse(first.periodStartsAt)) / DAY_MS;
+  const before = Math.max(
+    0,
+    Math.ceil(-daysFromFirst(period.periodStartsAt) - CLOCK_CHANGE),
+  );
+  const after = Math.max(
+    0,
+    Math.floor(daysFromFirst(period.periodEndsAt) - CLOCK_CHANGE),
+  );
+  const counts = new Array<number>(before + 1 + after).fill(0);
+  for (const { periodStartsAt, count } of days) {
+    counts[before + Math.round(daysFromFirst(periodStartsAt))] = count;
+  }
+  return counts;
 }
 
 /** A share of a total, by what it counts. */
@@ -54,7 +79,8 @@ export interface UsageAnalytics {
   readonly usageByPurpose: readonly (Share & { purpose: UsagePurpose })[];
   readonly usageBySource: readonly (Share & { source: UsageSource })[];
   readonly topUsedItems: readonly RankedFood[];
-  readonly usageTrend: readonly TrendPoint[];
+  /** The uses of each day of the period, its first day first. */
+  readonly usageTrend: readonly number[];
 }
 
 export interface WasteAnalytics {
@@ -69,7 +95,8 @@ export interface WasteAnalytics {
   readonly topWastedItems: readonly (RankedFood & {
     valueByCurrency: readonly Money[];
   })[];
-  readonly wasteTrend: readonly TrendPoint[];
+  /** The wastes of each day of the period, its first day first. */
+  readonly wasteTrend: readonly number[];
 }
 
 /** What a period's additions or uses came to in one unit. */
@@ -102,7 +129,8 @@ export interface LedgerAnalytics {
     readonly additionCount: number;
     readonly consumptionCount: number;
     readonly wasteCount: number;
-    readonly unitName: string | null;
+    /** The unit the four totals share. */
+    readonly unit: LabelledUnit | null;
     readonly additionsByUnit: readonly UnitTotal[];
     readonly consumptionByUnit: readonly UnitTotal[];
   };

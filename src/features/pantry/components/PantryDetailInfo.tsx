@@ -97,9 +97,9 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
     item.condition === 'SPOILED' || item.condition === 'EXPIRED';
   const conditionTone = isCriticalCondition ? 'danger' : 'warning';
 
-  // The server derives both from the active batches; `costPerUnit` is a display
-  // rate rounded to cents, so it is never multiplied back — `totalCost` is the
-  // authoritative value. Null means no priced stock, and the row is omitted.
+  // The server derives both from the active batches; `costPerUnit` is a rate of
+  // `totalCost`, the authoritative value, so it is never multiplied back. Null
+  // means no priced stock, and the row is omitted.
   const isAveraged = pricing?.isAveraged ?? false;
   // Unpriced stock dilutes the rate below any price actually paid; the value is
   // still honest about the part it knows.
