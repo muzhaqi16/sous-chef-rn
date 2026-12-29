@@ -16,9 +16,9 @@ export NODE_OPTIONS=--max-old-space-size=1536
 # leaves the task's fixes to look at. The version's pin: docs/development.md
 # § Pinned dependencies.
 #
-# lint-staged prints a task's output only when it ends, and jest over many
-# files runs for minutes. The jest reporter `__tests__/setup/commitProgress.js`
-# appends each finished test file to $progress, and tail shows it as it lands.
+# lint-staged prints a task's output only when it ends. The jest reporter
+# `__tests__/setup/commitProgress.js` appends each finished test file to
+# $progress, and tail shows it as it lands.
 progress=$(mktemp "${TMPDIR:-/tmp}/commit-progress.XXXXXX")
 tail -f "$progress" >&2 &
 tail_pid=$!

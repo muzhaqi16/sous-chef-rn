@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Shows a commit's related tests as each file finishes. lint-staged prints a
+ * Shows a commit's tests as each file finishes. lint-staged prints a
  * task's output only when the task ends, so `.husky/pre-commit` tails the
  * file COMMIT_PROGRESS_FILE names; with no such file this does nothing.
  */
@@ -24,7 +24,7 @@ class CommitProgress {
     this.write(
       `  jest: ${this.total} test ${
         this.total === 1 ? 'file' : 'files'
-      } related to the staged files`,
+      } named for the staged files`,
     );
   }
 

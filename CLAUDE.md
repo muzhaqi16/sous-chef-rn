@@ -12,8 +12,8 @@ the device's rows immediately and replay through an offline queue.
   `.graphql` file an agent edits and hands back the findings (`.claude/` tracks
   its `rules/`, `hooks/` and `settings.json`; the rest stays local).
   At commit, lint-staged lints every staged file `npm run lint` covers and runs
-  the tests related to staged app TypeScript; `typecheck` runs before each push
-  and in CI. `docs/rules/README.md` indexes every `sous-chef/*` rule and
+  the tests named for staged app TypeScript; `typecheck` runs before each push
+  and in CI, which runs every test. `docs/rules/README.md` indexes every `sous-chef/*` rule and
   `restricted-syntax.md` every `no-restricted-syntax` entry, each message naming
   the replacement. What no gate catches is a review rule (§ Area rules).
 - **Loosening a gate is the user's decision.** Edits to `eslint/`,
