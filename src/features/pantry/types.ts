@@ -63,11 +63,8 @@ export interface PantryActionSharedState {
   exactFactor: number | null;
   /** As `exactFactor`, on a dual-tracked stack too. */
   ownFactor: number | null;
-  /**
-   * Whether an amount of the selected unit converts the same whichever package
-   * it comes from: false where they hold different amounts of it.
-   */
-  isSizeKnown: boolean;
+  /** Whether every package of the stock holds as much as the next. */
+  isOneSize: boolean;
   /**
    * What is left once `drawn` tracking units go, as the row will read it ("2
    * doz", "9 cans", "1 lb"); a restock draws a negative amount, in packages of

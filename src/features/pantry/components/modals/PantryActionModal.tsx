@@ -22,7 +22,6 @@ import type { UnitLabelSource } from '#utils/formatQuantity';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { StackWithUnit } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryActionItem } from '#features/pantry/components/modals/usePantryActionItem';
-import { quantityIn } from '#entities/unit/domain/conversion';
 import {
   areOneSize,
   insideAfter,
@@ -229,18 +228,6 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     recorded && estimate && activeUnitId
       ? withEstimate(recorded, { unitId: activeUnitId, takes: estimate }, units)
       : recorded;
-  // Only what a package holds relates the two: it says so where all hold as much.
-  const basisUnitId = isDualTracked
-    ? pantryItem.netWeightUnit.id
-    : trackingUnitId;
-  const one = activeUnitId ? { quantity: 1, unitId: activeUnitId } : null;
-  const isByPackage =
-    !!one &&
-    !!basisUnitId &&
-    !!recorded &&
-    quantityIn(one, basisUnitId, units) === null &&
-    stackAmountIn(one, basisUnitId, recorded, units) !== null;
-  const isSizeKnown = !stock || !isByPackage || areOneSize(stock, purchases);
   const convertHere: ConvertHere = (amount, unitId) =>
     measure ? stackAmountIn(amount, unitId, measure, units) : null;
 
@@ -285,7 +272,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     isConvertedUnit,
     exactFactor,
     ownFactor,
-    isSizeKnown,
+    isOneSize: !stock || areOneSize(stock, purchases),
     leftAfter,
     leftAtShare,
     convertHere,

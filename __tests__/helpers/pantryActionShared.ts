@@ -37,7 +37,7 @@ export function pantryActionShared(
     isConvertedUnit: false,
     exactFactor: 1,
     ownFactor: 1,
-    isSizeKnown: true,
+    isOneSize: true,
     leftAfter: drawn => ({
       quantity: state.trackingQuantity - drawn,
       unit: state.trackingUnit,

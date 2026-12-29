@@ -11,7 +11,7 @@ import {
   type OpenPackage,
   type TakenIn,
 } from './openPackage';
-import { packagesIn } from './packages';
+import { areOneSize, packagesIn, purchasesOf } from './packages';
 import type { PantryItemBatch, StackWithUnit } from './pantryItem';
 import { packagesStarted } from './stockDisplay';
 
@@ -36,14 +36,16 @@ export function takenFromStack(
   batches: readonly PantryItemBatch[],
   { all, unit }: { readonly all: number; readonly unit: Unit | null },
 ): TakenFrom {
-  const packages = packagesIn(stack, batches);
   return {
     all,
     unit,
     isOwnUnit: unit?.id === stack.unit.id,
-    open: stack.unit.type === 'COUNT' ? openOneOf(stack, packages) : null,
+    open:
+      stack.unit.type === 'COUNT'
+        ? openOneOf(stack, packagesIn(stack, batches))
+        : null,
     isPackaged: isPackaged(stack),
-    isOneSize: packages.size !== null,
+    isOneSize: areOneSize(stack, purchasesOf(stack, batches)),
   };
 }
 

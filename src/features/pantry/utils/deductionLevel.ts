@@ -22,6 +22,6 @@ export function actionLevelOf(
         isOwnUnit: shared.activeUnitId === shared.trackingUnitId,
         open: shared.openPackage,
         isPackaged: shared.isPackaged,
-        isOneSize: shared.isSizeKnown,
+        isOneSize: shared.isOneSize,
       });
 }

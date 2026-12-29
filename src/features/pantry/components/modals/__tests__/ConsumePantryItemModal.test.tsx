@@ -353,6 +353,34 @@ it.each<[string, PantryItemSeed, string, string]>([
     '0.38',
     '1/2',
   ],
+  [
+    'jars of two sizes, by the gram',
+    {
+      id: 'olives',
+      quantity: 3,
+      unit: { symbol: 'jar' },
+      useUnits: [{ symbol: 'g', type: 'WEIGHT' }, { symbol: 'jar' }],
+      netWeight: 400,
+      netWeightUnit: { symbol: 'g', type: 'WEIGHT' },
+      remainingNetWeight: 1000,
+      batches: [
+        aPantryItemBatch({
+          id: 'b1',
+          quantity: 2,
+          netWeight: 400,
+          remainingNetWeight: 800,
+        }),
+        aPantryItemBatch({
+          id: 'b2',
+          quantity: 1,
+          netWeight: 200,
+          remainingNetWeight: 200,
+        }),
+      ],
+    },
+    '500',
+    '667',
+  ],
 ])('sets a level of all there is of %s', (_of, stack, half, twoThirds) => {
   openUse(stack);
 
