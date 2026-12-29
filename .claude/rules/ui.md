@@ -79,7 +79,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Search runs on the keyboard's Search key; no submit button.
 - A chip is `Chip`, a row of them `ChipScrollRow`; a count sits in a badge; no per-item colour or drawing.
 - A selectable chip is the kit `Chip`, never a `Button` whose variant flips on its own press.
-- A food the household avoids takes one `HouseholdAlertBadge` on its row or tile, and its press opens `HouseholdAlertsSheet`; a page about that one food shows `HouseholdAlertDetails` in place. Neither opens by itself, and nothing calls a food safe.
+- A food the household avoids takes one `HouseholdAlertBadge` on its row (beside the size, never on a line or control of its own) or tile; pressing the row or tile opens a sheet that shows `HouseholdAlertDetails`: its own, or `HouseholdAlertsSheet` where it has none. Nothing opens by itself or calls a food safe.
 - A count badge is the only sign a control is active; a filtered list hides what describes the whole pantry (the stock-check banner).
 - Store mode is its own screen; the main shopping list carries no aisle UI.
 

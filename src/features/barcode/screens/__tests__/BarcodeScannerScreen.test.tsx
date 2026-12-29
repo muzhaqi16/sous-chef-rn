@@ -593,12 +593,11 @@ describe('packages scanned for a pantry', () => {
     const tray = within(screen.getByTestId(barcodeTestIDs.scanTray));
     await userEvent.setup().press(
       tray.getByRole('button', {
-        name: t('dietaryProfile.avoidSeverity.allergy'),
+        name: new RegExp(t('dietaryProfile.avoidSeverity.allergy')),
       }),
     );
-    const sheet = within(screen.getByTestId(barcodeTestIDs.scannedAlertsSheet));
-    expect(sheet.getByText('Sam')).toBeVisible();
-    expect(sheet.getByText(t('dietaryAlerts.checkLabel'))).toBeVisible();
+    expect(screen.getByText('Sam')).toBeVisible();
+    expect(screen.getByText(t('dietaryAlerts.checkLabel'))).toBeVisible();
 
     await held(TOMATO_CODE);
     expect(tray.getByDisplayValue('1')).toBeVisible();

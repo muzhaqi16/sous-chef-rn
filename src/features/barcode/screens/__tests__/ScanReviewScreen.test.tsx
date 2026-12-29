@@ -632,7 +632,7 @@ describe('what the household avoids', () => {
   };
   const caveat = t('dietaryAlerts.checkLabel');
 
-  it('is one mark on the product, whose sheet says what and whom it concerns', async () => {
+  it('is one mark beside the product’s size, and its sheet says what and whom it concerns', async () => {
     scanned(BEANS_CODE);
     await openFound(1, {
       server: anApiKnowing({
@@ -651,18 +651,18 @@ describe('what the household avoids', () => {
     });
     expect(screen.getAllByText(caveat)).toHaveLength(1);
 
-    await userEvent.setup().press(
-      row(BEANS_CODE).getByRole('button', {
-        name: t('dietaryAlerts.andMore', {
+    expect(
+      row(BEANS_CODE).getByText(
+        t('dietaryAlerts.andMore', {
           label: t('dietaryProfile.avoidSeverity.allergy'),
           count: 2,
         }),
-      }),
-    );
+      ),
+    ).toBeVisible();
 
-    const sheet = within(screen.getByTestId(barcodeTestIDs.scannedAlertsSheet));
+    await openProduct('Beans');
     expect(
-      sheet
+      screen
         .getAllByText(/^(Contains .*|Sam|Ana)$/)
         .map(node => node.props.children),
     ).toEqual(['Contains Peanut', 'Sam', 'Ana', 'Contains Soy', 'Sam']);

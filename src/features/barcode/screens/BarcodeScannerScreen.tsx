@@ -93,7 +93,7 @@ export const BarcodeScannerScreen: React.FC<
     isActive ? listPantryId : undefined,
     () => HapticService.warning(),
   );
-  const { rowProps, isCovered, sheets } = useScannedRows(
+  const { rowProps, isEditing, sheet } = useScannedRows(
     listPantryId,
     list,
     lookups,
@@ -221,7 +221,7 @@ export const BarcodeScannerScreen: React.FC<
       if (!isActive || hasNavigatedRef.current) return;
       if (listPantryId) {
         // What passes behind an open sheet is not being scanned.
-        if (!isCovered) countPackages(barcodes);
+        if (!isEditing) countPackages(barcodes);
         return;
       }
       const [first] = barcodes;
@@ -376,7 +376,7 @@ export const BarcodeScannerScreen: React.FC<
       ) : (
         <ScanInstructions isScanning={isScanning} />
       )}
-      {sheets}
+      {sheet}
     </View>
   );
 };

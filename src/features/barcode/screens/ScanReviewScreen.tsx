@@ -67,7 +67,7 @@ export const ScanReviewScreen: React.FC<
   const list = useScanList(pantryId);
   // The camera opened over it looks up for itself.
   const lookups = useScanLookups(useIsFocused() ? pantryId : undefined);
-  const { rowProps, open, sheets } = useScannedRows(pantryId, list, lookups);
+  const { rowProps, open, sheet } = useScannedRows(pantryId, list, lookups);
   const save = useSaveScanList(pantryId);
 
   const { packages } = scanTotals(list.rows);
@@ -243,7 +243,7 @@ export const ScanReviewScreen: React.FC<
           action={{ label: t('labels.scanBarcode'), onPress: scanMore }}
         />
       )}
-      {sheets}
+      {sheet}
     </Screen>
   );
 };

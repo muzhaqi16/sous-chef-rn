@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { Text } from '#components/atoms/Text';
-import type { Theme } from '#theme/themes';
 
 interface TextLinkProps {
   label: string;
@@ -13,23 +12,6 @@ interface TextLinkProps {
   accessibilityLabel?: string;
   testID?: string;
 }
-
-/**
- * How far a target reaches past the one line of text it holds (`frame`: what is
- * drawn around that line), above and below. None once enlarged text fills it.
- */
-export const textTargetSlack = (
-  theme: Theme,
-  fontScale: number,
-  lineHeight: number,
-  frame = 0,
-) =>
-  Math.max(
-    0,
-    theme.sizes.touchTarget.min -
-      lineHeight * Math.min(fontScale, theme.maxFontScaleMultiplier) -
-      frame,
-  ) / 2;
 
 /**
  * An action set as accent text: no fill, border or padding of its own. It lays
@@ -61,14 +43,16 @@ export const TextLink: React.FC<TextLinkProps> = ({
 const styles = StyleSheet.create((theme, rt) => ({
   // The touch target is a box at the platform floor (`hitSlop` never reaches
   // past the parent on Android), pulled by its slack so only the text takes
-  // room in the layout.
+  // room in the layout. Enlarged text leaves less slack, then none.
   target: {
     minHeight: theme.sizes.touchTarget.min,
     justifyContent: 'center',
-    marginVertical: -textTargetSlack(
-      theme,
-      rt.fontScale,
-      theme.type.label.lineHeight,
-    ),
+    marginVertical:
+      -Math.max(
+        0,
+        theme.sizes.touchTarget.min -
+          theme.type.label.lineHeight *
+            Math.min(rt.fontScale, theme.maxFontScaleMultiplier),
+      ) / 2,
   },
 }));
