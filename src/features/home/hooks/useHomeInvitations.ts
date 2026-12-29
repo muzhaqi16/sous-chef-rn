@@ -9,6 +9,7 @@ import {
   ShareLinkPreviewDocument,
 } from '#operations/home/home.generated';
 import { homeLink } from '#features/home/domain/shareLink';
+import { joinHomeRefusals } from './joinHomeRefusals';
 import type { HomeListing } from '#entities/home/domain/home';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { MembershipRole } from '#entities/home/domain/home';
@@ -138,7 +139,11 @@ export function useHomeInvitations({
         joinHomeByCodeMutation({
           variables: { input: { joinCode: joinCode.trim() } },
         }),
-      { document: JoinHomeByCodeDocument, fallback: t('joinHome.joinFailed') },
+      {
+        document: JoinHomeByCodeDocument,
+        fallback: t('joinHome.joinFailed'),
+        copy: joinHomeRefusals(t),
+      },
     );
     const payload = appliedPayload(settled.data);
     if (!payload) return false;

@@ -8,15 +8,18 @@ import { Text } from '#components/atoms/Text';
 import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { BaseInput } from '#components/molecules/BaseInput/BaseInput';
 import { Button } from '#components/molecules/Button';
+import {
+  codeEntrySchema,
+  type CodeEntryFormValues,
+} from '#components/organisms/codeEntryFormConfig';
 import type { ShareLinkPreview } from '#features/home/domain/shareLink';
 import { reportValidationErrors } from '#utils/validation/common';
-import { joinHomeSchema, type JoinHomeFormValues } from './joinHomeFormConfig';
 
 /** A code this long can name a home, so leaving the field looks it up. */
 const PREVIEW_MIN_LENGTH = 4;
 
 interface JoinHomeFormProps {
-  /** Receives the trimmed code; a blank one never reaches it. */
+  /** Receives the code as issued, in capitals; a blank one never reaches it. */
   onSubmit: (code: string) => Promise<void>;
   onPreview: (code: string) => void;
   onCancel: () => void;
@@ -34,8 +37,10 @@ export const JoinHomeForm: React.FC<JoinHomeFormProps> = ({
   preview,
 }) => {
   const { t } = useTranslation('home');
-  const { control, handleSubmit } = useForm<JoinHomeFormValues>({
-    resolver: yupResolver(joinHomeSchema),
+  const { control, handleSubmit } = useForm<CodeEntryFormValues>({
+    resolver: yupResolver(
+      codeEntrySchema(() => t('labels.pleaseEnterAJoinCode')),
+    ),
     defaultValues: { code: '' },
   });
 
@@ -51,7 +56,7 @@ export const JoinHomeForm: React.FC<JoinHomeFormProps> = ({
             onChangeText={field.onChange}
             onBlur={() => {
               field.onBlur();
-              const code = field.value.trim();
+              const code = field.value.trim().toUpperCase();
               if (code.length >= PREVIEW_MIN_LENGTH) onPreview(code);
             }}
             placeholder={t('labels.enterJoinCode')}
@@ -67,7 +72,9 @@ export const JoinHomeForm: React.FC<JoinHomeFormProps> = ({
             {preview.name}
           </Text>
           <Text role="caption" style={styles.previewSubtitle}>
-            {t('labels.memberCount', { count: preview.memberCount ?? 0 })}
+            {preview.isAlreadyMember
+              ? t('joinHome.alreadyInThisHome')
+              : t('labels.memberCount', { count: preview.memberCount ?? 0 })}
           </Text>
         </View>
       )}

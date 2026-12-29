@@ -164,7 +164,13 @@ describe('previewing a code', () => {
       ({ code }) => ({
         shareLinkPreview:
           code === 'XYZ789'
-            ? { targetType: 'HOME_JOIN', name: 'Test Home', memberCount: 2 }
+            ? {
+                targetType: 'HOME_JOIN',
+                name: 'Test Home',
+                memberCount: 2,
+                homeId: 'home-1',
+                isAlreadyMember: false,
+              }
             : { targetType: 'LIST_JOIN', name: 'Groceries' },
       }),
     );
@@ -177,6 +183,8 @@ describe('previewing a code', () => {
       targetType: 'HOME_JOIN',
       name: 'Test Home',
       memberCount: 2,
+      homeId: 'home-1',
+      isAlreadyMember: false,
     });
     expect(list).toBeNull();
     expect(result.current.previewHome).toBeNull();

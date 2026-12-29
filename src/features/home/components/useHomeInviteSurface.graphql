@@ -15,6 +15,7 @@ query HomeInviteSurface($homeId: ID!) {
           version
           id
           status
+          expiresAt
           email
           recipientName
           # Whoever sent an invite may withdraw it without managing the home.

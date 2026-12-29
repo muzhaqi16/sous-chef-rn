@@ -11,7 +11,10 @@ import { ErrorState } from '#components/molecules/ErrorState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { LoadingBranded } from '#components/molecules/Loading';
-import { useJoinHomeByCode } from '#features/home/hooks/useJoinHomeByCode';
+import {
+  useJoinHomeByCode,
+  type HomeToOpen,
+} from '#features/home/hooks/useJoinHomeByCode';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
 import { trackJoined } from '#services/telemetry/growthEvents';
@@ -29,7 +32,8 @@ import { CodeEntryForm } from '#components/organisms/CodeEntryForm';
 /**
  * Join a home via share link or a typed code. Mirrors
  * {@link JoinByShareCodeScreen} but adds a preview-then-confirm step, so the
- * user sees the home name and member count before committing.
+ * user sees the home name and member count before committing. Someone already
+ * in the home opens it instead.
  */
 export const JoinHomeByCodeScreen: React.FC<
   // `list`: a household list's join link names the list it invites to.
@@ -61,17 +65,43 @@ export const JoinHomeByCodeScreen: React.FC<
     setLastCode(initialCode);
   }
 
-  const { home, previewLoading, previewState, retryPreview, joinHome } =
-    useJoinHomeByCode({
-      code,
-      skip: gate !== 'open',
-    });
+  const {
+    home,
+    previewLoading,
+    previewState,
+    retryPreview,
+    joinHome,
+    homeToOpen,
+  } = useJoinHomeByCode({
+    code,
+    skip: gate !== 'open',
+  });
+  // A typed code is not the link's, so the link's list is not its.
+  const namedList = code === initialCode ? linkedList : undefined;
 
   const { requireVerifiedEmail } = useVerifiedEmailGate();
 
   const handleUseDifferentCode = () => {
     setLastCode(code);
     setCode('');
+  };
+
+  const show = ({ homeId, homeKnown, landingListId }: HomeToOpen) => {
+    // An unknown home would read as one the user left, and be swapped
+    // back out for the account default.
+    if (homeKnown) setSelectedHomeId(homeId);
+    if (landingListId) {
+      setSelectedShoppingListId(landingListId);
+      toShoppingListMain();
+    } else {
+      toPantryMain();
+    }
+  };
+
+  const handleOpen = (homeId: string) => {
+    void executeWithLoadingState(async () => {
+      show(await homeToOpen(homeId, namedList));
+    }, setJoining);
   };
 
   const handleJoin = () => {
@@ -82,28 +112,13 @@ export const JoinHomeByCodeScreen: React.FC<
 
     void executeWithLoadingState(
       async () => {
-        // A typed code is not the link's, so the link's list is not its.
-        const outcome = await joinHome(
-          code,
-          code === initialCode ? linkedList : undefined,
-        );
+        const outcome = await joinHome(code, namedList);
         if (!outcome.joined) {
           toastService.error(outcome.body);
           return;
         }
         trackJoined('home', code === initialCode ? 'link' : 'code');
-
-        // An unknown home would read as one the user left, and be swapped
-        // back out for the account default.
-        if (outcome.homeKnown) {
-          setSelectedHomeId(outcome.homeId);
-        }
-        if (outcome.landingListId) {
-          setSelectedShoppingListId(outcome.landingListId);
-          toShoppingListMain();
-        } else {
-          toPantryMain();
-        }
+        show(outcome);
         toastService.success(
           t('labels.joined', {
             name: firstNonBlank(home?.name) ?? t('labels.home'),
@@ -183,13 +198,14 @@ export const JoinHomeByCodeScreen: React.FC<
 
     // Preview-then-confirm (home is non-null here).
     const memberCount = home.memberCount ?? 0;
+    const ownHomeId = home.isAlreadyMember ? home.homeId : null;
     return (
       <View style={styles.content}>
         <View style={styles.iconContainer}>
           <Icon name="home" size="xl" tone="primary" />
         </View>
         <Text role="body" tone="secondary" align="center" style={styles.title}>
-          {t('joinHome.invitedToJoin')}
+          {ownHomeId ? t('joinHome.alreadyIn') : t('joinHome.invitedToJoin')}
         </Text>
         <View style={styles.previewCard}>
           <Text role="heading" align="center">
@@ -205,8 +221,11 @@ export const JoinHomeByCodeScreen: React.FC<
           </Text>
         </View>
         <Button
-          title={t('labels.joinHome')}
-          onPress={handleJoin}
+          title={ownHomeId ? t('joinHome.openHome') : t('labels.joinHome')}
+          onPress={() => {
+            if (ownHomeId) handleOpen(ownHomeId);
+            else handleJoin();
+          }}
           loading={joining}
           style={styles.actionButton}
         />

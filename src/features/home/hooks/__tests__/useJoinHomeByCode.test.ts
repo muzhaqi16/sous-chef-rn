@@ -4,6 +4,7 @@ import { translateIn } from '#i18n';
 import { JoinHomeByCodeDocument } from '#operations/home/home.generated';
 import { aHome } from '#/test-utils/builders/home';
 import {
+  type AnswerOf,
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
@@ -49,21 +50,35 @@ it('sends the list a join link names, and answers the home and list the server o
   });
 });
 
-// A code never undoes a removal: the person is told why, in the app's words,
-// and where to turn.
-it('tells a removed member to ask for an invite back', async () => {
-  const server = new EdgeServer().answers(JoinHomeByCodeDocument, {
-    joinHomeByCode: {
+// A code never undoes a removal, and one is refused to a member or while the
+// home takes nobody new.
+it.each<{
+  who: string;
+  refusal: AnswerOf<typeof JoinHomeByCodeDocument>['joinHomeByCode'];
+  body: string;
+}>([
+  {
+    who: 'a removed member to ask for an invite back',
+    refusal: {
       __typename: 'ForbiddenError',
       code: ErrorCode.HomeMembershipRemoved,
       message: 'You cannot rejoin this home',
     },
-  });
-
-  const outcome = await joining(server)('ABC123');
-
-  expect(outcome).toEqual({
-    joined: false,
     body: t('errors.codes.homeMembershipRemoved'),
+  },
+  {
+    who: 'someone the home does not take why it may not',
+    refusal: {
+      __typename: 'ConflictError',
+      code: ErrorCode.Conflict,
+      message: 'This home is not accepting new members',
+    },
+    body: t('joinHome.joinConflict'),
+  },
+])('tells $who', async ({ refusal, body }) => {
+  const server = new EdgeServer().answers(JoinHomeByCodeDocument, {
+    joinHomeByCode: refusal,
   });
+
+  expect(await joining(server)('ABC123')).toEqual({ joined: false, body });
 });

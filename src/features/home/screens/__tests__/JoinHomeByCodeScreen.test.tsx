@@ -15,6 +15,7 @@ import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -37,13 +38,25 @@ const tabsOn = (tab: 'Pantry' | 'ShoppingList') =>
     includeHiddenElements: true,
   });
 
-/** A server that previews the home each code names; null names nothing. */
-const previewing = (homes: Record<string, string | null>) =>
+/**
+ * A server that previews the home each code names, home-1 to someone new to it
+ * unless `isAlreadyMember`; null names nothing.
+ */
+const previewing = (
+  homes: Record<string, string | null>,
+  isAlreadyMember = false,
+) =>
   new EdgeServer().answersFrom(ShareLinkPreviewDocument, ({ code }) => {
     const name = typeof code === 'string' ? homes[code] : undefined;
     return {
       shareLinkPreview: name
-        ? { targetType: 'HOME_JOIN', name, memberCount: 2 }
+        ? {
+            targetType: 'HOME_JOIN',
+            name,
+            memberCount: 2,
+            homeId: 'home-1',
+            isAlreadyMember,
+          }
         : null,
     };
   });
@@ -208,6 +221,33 @@ describe('joining', () => {
   });
 });
 
+describe('a code for a home the person is in', () => {
+  beforeEach(() => useStore.setState({ selectedShoppingListId: null }));
+
+  it.each([
+    ['its pantry', undefined, 'Pantry' as const, null],
+    ['the list the link names', 'list-7', 'ShoppingList' as const, 'list-7'],
+  ])('opens %s, and joins nothing', async (_, list, tab, selected) => {
+    const server = previewing({ ABC123: 'Family Home' }, true);
+    open(server, routeTo('ABC123', list), [
+      anAccount({ id: 'user-1' }),
+      aHome({ id: 'home-1', name: 'Family Home' }),
+      aHome({ id: 'home-0', name: 'Our Place' }),
+      aShoppingList({ id: 'list-7', name: 'Weekly' }),
+    ]);
+    await server.answered(ShareLinkPreviewDocument);
+    expect(screen.getByText(t('joinHome.alreadyIn'))).toBeOnTheScreen();
+
+    await userEvent.setup().press(screen.getByText(t('joinHome.openHome')));
+    await act(async () => undefined);
+
+    expect(tabsOn(tab)).toBeVisible();
+    expect(useStore.getState().selectedHomeId).toBe('home-1');
+    expect(useStore.getState().selectedShoppingListId).toBe(selected);
+    expect(server.requestsFor(JoinHomeByCodeDocument)).toEqual([]);
+  });
+});
+
 describe('typing a code', () => {
   it('asks for a code on the field when Find is pressed without one', async () => {
     open(new EdgeServer(), routeTo());
@@ -220,13 +260,13 @@ describe('typing a code', () => {
     expect(toastService.error).not.toHaveBeenCalled();
   });
 
-  it('previews the code typed, trimmed', async () => {
+  it('previews the code typed, in the capitals it was issued in', async () => {
     const server = previewing({ XYZ789: 'Beach House' });
     open(server, routeTo());
 
     fireEvent.changeText(
       screen.getByPlaceholderText(t('labels.enterJoinCode')),
-      '  XYZ789 ',
+      '  xyz789 ',
     );
     await userEvent.setup().press(screen.getByText(t('joinHome.findHome')));
     await server.answered(ShareLinkPreviewDocument);

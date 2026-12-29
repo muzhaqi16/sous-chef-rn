@@ -109,7 +109,7 @@ const inviteSurface = () =>
         joinLink: null,
         invitesConnection: {
           __typename: 'HomeInviteConnection',
-          totalCount: 1,
+          totalCount: 2,
           edges: [
             {
               __typename: 'HomeInviteEdge',
@@ -120,6 +120,19 @@ const inviteSurface = () =>
                 status: InviteStatus.Pending,
                 email: 'guest@souschef.dev',
                 recipientName: 'Guest',
+                expiresAt: '2126-01-01T00:00:00.000Z',
+              },
+            },
+            {
+              __typename: 'HomeInviteEdge',
+              node: {
+                __typename: 'HomeInvite',
+                id: 'inv-2',
+                version: 1,
+                status: InviteStatus.Pending,
+                email: 'late@souschef.dev',
+                recipientName: null,
+                expiresAt: '2026-01-01T00:00:00.000Z',
               },
             },
           ],
@@ -228,7 +241,11 @@ it("shows a home's card from its rows, and its invites once read online", async 
 
   await log.landed(HomeInviteSurfaceDocument);
 
-  expect(result.current?.invites.map(invite => invite.id)).toEqual(['inv-1']);
+  // One past its last day reads as expired, though nobody has answered it.
+  expect(result.current?.invites).toMatchObject([
+    { id: 'inv-1', status: 'PENDING' },
+    { id: 'inv-2', status: 'EXPIRED' },
+  ]);
 });
 
 it("reads a home's detail with the viewer's membership, and its join code once read online", async () => {
