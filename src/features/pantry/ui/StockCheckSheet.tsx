@@ -38,6 +38,7 @@ import { pantryTestIDs } from '../testIDs';
 import { StockCountFields } from '../components/StockCountFields';
 import {
   countEvent,
+  onlyAsked,
   stockCountDefaults,
   type StockCountValues,
 } from '../components/stockCountFormConfig';
@@ -336,6 +337,15 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
     }
   };
 
+  const submit = handleSubmit(onValid, reportValidationErrors);
+  const save = () => {
+    for (const { id, opening } of rows) {
+      const count = getValues(`rows.${id}.count`);
+      if (count) setValue(`rows.${id}.count`, onlyAsked(opening, count));
+    }
+    return submit();
+  };
+
   return (
     <>
       <SheetHeaderSlot>
@@ -348,7 +358,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
               ? undefined
               : {
                   onPress: () => {
-                    void handleSubmit(onValid, reportValidationErrors)();
+                    void save();
                   },
                   loading: isSubmitting,
                   testID: pantryTestIDs.stockCheckSave,

@@ -45,13 +45,7 @@ export const stockCountSchema = object({
   from: mixed<FoundStock['from']>().oneOf(['here', 'bought']).required(),
   /** The day what is beyond the record expires; null for the rest's. */
   expiresOn: string().nullable().defined(),
-  // Hidden unless they were bought, so left as typed it never blocks.
-  price: string()
-    .defined()
-    .when('from', {
-      is: 'bought',
-      then: () => optionalMoneyRule(() => t('errors.invalidAmountPaid')),
-    }),
+  price: optionalMoneyRule(() => t('errors.invalidAmountPaid')),
 });
 
 export type StockCountValues = InferType<typeof stockCountSchema>;
@@ -75,6 +69,16 @@ export const enteredBy = (
     level,
     left: amountOf(left),
   });
+
+/** The values as asked: a price typed, then hidden again, never holds back a save. */
+export const onlyAsked = (
+  opening: CountOpening,
+  values: StockCountValues,
+): StockCountValues => {
+  const { beyond, takesSource } = enteredBy(opening, values);
+  const asksPrice = beyond !== null && takesSource && values.from === 'bought';
+  return asksPrice ? values : { ...values, price: '' };
+};
 
 /** Whether there is any of it, so an open one among them. */
 export const countsAny = (

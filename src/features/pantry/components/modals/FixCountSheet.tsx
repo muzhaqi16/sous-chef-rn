@@ -23,6 +23,7 @@ import {
   countEvent,
   fixCountDefaults,
   fixCountSchema,
+  onlyAsked,
   recordedBy,
   type FixCountValues,
   type StockCountValues,
@@ -88,7 +89,7 @@ const FixCountForm: React.FC<Omit<FixCountSheetProps, 'visible'>> = ({
       { shouldDirty: true, shouldValidate: isSubmitted },
     );
 
-  const save = handleSubmit(values => {
+  const submit = handleSubmit(values => {
     if (!stack) return;
     onClose();
     const { paid, ...recorded } = recordedBy(stack.opening, values.count);
@@ -101,6 +102,10 @@ const FixCountForm: React.FC<Omit<FixCountSheetProps, 'visible'>> = ({
       paid,
     });
   }, reportValidationErrors);
+  const save = () => {
+    if (stack) setValue('count', onlyAsked(stack.opening, getValues('count')));
+    return submit();
+  };
 
   return (
     <>

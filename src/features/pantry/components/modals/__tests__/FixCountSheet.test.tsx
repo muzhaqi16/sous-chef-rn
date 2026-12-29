@@ -65,6 +65,9 @@ const press = (id: string) => () => fireEvent.press(screen.getByTestId(id));
 const setLevel = (level: number) =>
   press(pantryTestIDs.packageLevelMark(PACKAGE_LEVELS.indexOf(level)));
 const justBought = press(pantryTestIDs.countJustBought);
+const alreadyHere = press(pantryTestIDs.countAlreadyHere);
+const paid = (price: string) => () =>
+  fireEvent.changeText(screen.getByTestId(pantryTestIDs.countPrice), price);
 
 const save = () =>
   userEvent.setup().press(screen.getByTestId(pantryTestIDs.countSave));
@@ -157,7 +160,8 @@ it.each<{
     what: 'two more at the back of the cupboard, with the rest',
     of: CANS,
     opensOn: '3',
-    change: [type('5')],
+    // Said to be bought at first, with a price that is none.
+    change: [type('5'), justBought, paid('4.50x'), alreadyHere],
     more: '2 cans',
     sends: { ...packages(5, 0, 'can'), found: { isCombined: true } },
     reads: '5 cans',
@@ -243,15 +247,7 @@ it.each<{
   {
     what: 'at the price paid',
     of: CANS,
-    change: [
-      type('5'),
-      justBought,
-      () =>
-        fireEvent.changeText(
-          screen.getByTestId(pantryTestIDs.countPrice),
-          '4.50',
-        ),
-    ],
+    change: [type('5'), justBought, paid('4.50')],
     restocks: {
       stockAmount: { measured: inUnit(2, 'can') },
       totalPrice: { amount: '4.5', currencyCode: 'USD' },
