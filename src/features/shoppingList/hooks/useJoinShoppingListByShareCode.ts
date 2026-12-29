@@ -38,6 +38,20 @@ export function useJoinShoppingListByShareCode() {
             title: t('labels.error'),
             body: failureMessage,
           },
+          // An invitation to this list is waiting, and accepting it joins.
+          [ErrorCode.Conflict]: {
+            title: t('labels.error'),
+            body: t('shoppingListScreens.joinInvitePending'),
+          },
+          [ErrorCode.Forbidden]: {
+            title: t('labels.error'),
+            body: t('shoppingListScreens.joinRemoved'),
+          },
+          // Refused on the code itself: a home's list is joined by its home.
+          [ErrorCode.ValidationFailed]: {
+            title: t('labels.error'),
+            body: t('shoppingListScreens.joinHomeList'),
+          },
         },
         present: 'none',
       },

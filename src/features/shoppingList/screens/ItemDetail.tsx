@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useMoney } from '#hooks/settings/useMoney';
+import { useCurrencyDecimals, useMoney } from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useTranslation } from '#i18n';
 import { formatNetWeightDisplay, unitLabel } from '#utils/formatQuantity';
@@ -107,6 +107,7 @@ const ShoppingListItemDetailContent: React.FC<
 > = ({ route }) => {
   const { t } = useTranslation('shoppingList');
   const money = useMoney();
+  const decimalsOf = useCurrencyDecimals();
   // Off, the line reads with no estimate or amount paid.
   const showPrices = useBudgetAndPricesEnabled();
   const withoutAccount = useUsesWithoutAccount();
@@ -256,7 +257,11 @@ const ShoppingListItemDetailContent: React.FC<
   const perUnitPaid = paid?.amount ?? null;
   const purchasedTotal =
     showPrices && purchasedQuantity != null
-      ? totalFromUnitPrice(perUnitPaid, purchasedQuantity)
+      ? totalFromUnitPrice(
+          perUnitPaid,
+          purchasedQuantity,
+          paid ? decimalsOf(paid.currencyCode) : undefined,
+        )
       : null;
   // At quantity 1 the per-unit price IS the total; repeating it reads as noise.
   const perUnitSubline =

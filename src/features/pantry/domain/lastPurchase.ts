@@ -43,10 +43,11 @@ export function totalAsLastTime(
   last: Priced | null,
   inUnit: (unitId: string) => number | null,
   currency: string,
+  decimalPlaces?: number,
 ): number | null {
   if (!last?.unitPrice) return null;
   const { money, per } = last.unitPrice;
   const bought = inUnit(per.unitId);
   if (money.currencyCode !== currency || !bought) return null;
-  return lineTotal(money.amount / per.quantity, bought) || null;
+  return lineTotal(money.amount / per.quantity, bought, decimalPlaces) || null;
 }

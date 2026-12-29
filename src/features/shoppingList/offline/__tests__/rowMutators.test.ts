@@ -427,13 +427,14 @@ describe('UpdateShoppingListItem', () => {
     expect(shadowCount()).toBe(0);
   });
 
-  it('clears the move to pantry when a tick flips the line', () => {
+  it('clears the move to pantry and the bought package’s size on an un-tick', () => {
     rows.applyServer({
       rows: [
         {
           table: 'shopping_list_item',
           row: serverLine('line-1', {
             version: 2,
+            packageSize: gramsOf(500),
             purchaseInfo: {
               isPurchased: true,
               movedToPantryAt: '2026-11-28T09:00:00.000Z',
@@ -451,9 +452,9 @@ describe('UpdateShoppingListItem', () => {
       ),
     );
 
-    expect(line('line-1')?.purchaseInfo).toMatchObject({
-      isPurchased: false,
-      movedToPantryAt: null,
+    expect(line('line-1')).toMatchObject({
+      packageSize: null,
+      purchaseInfo: { isPurchased: false, movedToPantryAt: null },
     });
   });
 

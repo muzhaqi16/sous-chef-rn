@@ -18,16 +18,25 @@ export const unitPriceFromTotal = (
 
 /**
  * A per-unit price times the line's quantity (a line with none counts once),
- * as the API's `suggestedTotal` adds lines up. Rounded to cents so the input
- * shows `14.97`, not the 14.969999999999999 that 4.99 × 3 produces.
+ * to its currency's `decimalPlaces` as the API records it: 3 × 333.33 yen is
+ * 1000, and 4.99 × 3 is 14.97, not 14.969999999999999.
  */
-export const lineTotal = (unitPrice: number, quantity: number): number =>
-  Math.round((quantity > 0 ? unitPrice * quantity : unitPrice) * 100) / 100;
+export const lineTotal = (
+  unitPrice: number,
+  quantity: number,
+  decimalPlaces = 2,
+): number => {
+  const total = quantity > 0 ? unitPrice * quantity : unitPrice;
+  const coins = 10 ** decimalPlaces;
+  return Math.round(total * coins) / coins;
+};
 
 export const totalFromUnitPrice = (
   unitPrice: number | null,
   quantity: number,
-): number | null => (unitPrice == null ? null : lineTotal(unitPrice, quantity));
+  decimalPlaces?: number,
+): number | null =>
+  unitPrice == null ? null : lineTotal(unitPrice, quantity, decimalPlaces);
 
 /** A typed total's per-unit split, or null where it is the total (quantity 1). */
 export const shownUnitPrice = (

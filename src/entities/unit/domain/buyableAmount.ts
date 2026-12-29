@@ -1,4 +1,4 @@
-import type { MeasuringUnit } from '#entities/unit/domain/conversion';
+import type { MeasuringUnit } from './conversion';
 
 // In a dimension's base unit, which the API states as the gram and the
 // millilitre. Less than this is spooned from a jar, never bought by measure.
@@ -24,7 +24,7 @@ const stepOf = (amount: number, unit: MeasuringUnit): number => {
 };
 
 /**
- * What a shop sells of an amount a plan needs, never less than it: a count or
+ * What a shop sells of an amount that is needed, never less than it: a count or
  * a package whole, a measure up to a readable step, and null for a few spoons,
  * which are listed with no amount. A unit the device does not hold reads as a
  * count.

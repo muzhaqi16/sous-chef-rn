@@ -73,8 +73,8 @@ export function useShoppingListItemForm(
    * and saving without touching it sends nothing.
    */
   const setFromItem = (item: EditedLine) => {
-    // The API echoes `quantityInput` as a float string, so it is re-formatted;
-    // text no parser reads ("a pinch") stays as the person wrote it.
+    // Text no parser reads ("a pinch") stays as the person wrote it; an amount
+    // is written from its number, which the API's own text may round.
     const typed = item.quantityInput?.trim();
     const typedValue = typed ? parseStoredQuantityText(typed) : null;
     setQuantitySeed(typed && typedValue == null ? typed : null);
@@ -84,7 +84,7 @@ export function useShoppingListItemForm(
       quantityInput:
         (typed && typedValue == null
           ? typed
-          : formatQuantityForInput(typedValue ?? item.quantity)) || '1',
+          : formatQuantityForInput(item.quantity ?? typedValue)) || '1',
       unit: item.unitLabel ?? '',
       notes: item.notes ?? '',
       category: item.categoryName ?? '',

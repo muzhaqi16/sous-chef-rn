@@ -8,8 +8,10 @@ import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
 import { translateIn } from '#i18n';
 import { errorService } from '#services/errorService';
-import { typedItemRef } from '#utils/refInput';
-import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
+import {
+  useAddPantryItemToShoppingList,
+  type StackToRestock,
+} from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
 import {
   useCorrectPackageSize,
@@ -36,29 +38,21 @@ import type {
 const t = translateIn('pantry');
 
 type PantryItemForActions =
-  | (StackStorage & {
-      id: string;
-      /**
-       * The item's OWN pantry, from its row, authoritative whatever pantry
-       * is selected: `selectedPantryId` starts null, and a deep link can land
-       * here before it resolves.
-       */
-      pantryId?: string | null;
-      quantity?: number | null;
-      unit?: {
+  | (StackStorage &
+      StackToRestock & {
         id: string;
-        name?: string | null;
-        symbol?: string | null;
-        isDisplayedAsFraction?: boolean | null;
-      } | null;
-      /** The catalog item it is a stack of. */
-      itemId?: string | null;
-      name?: string | null;
-      activeBatchCount?: number | null;
-      expiresOn?: string | null;
-      expiryKind?: ExpiryKind | null;
-      wasPastDateWhenFrozen: PantryItem['wasPastDateWhenFrozen'];
-    })
+        /**
+         * The item's OWN pantry, from its row, authoritative whatever pantry
+         * is selected: `selectedPantryId` starts null, and a deep link can land
+         * here before it resolves.
+         */
+        pantryId?: string | null;
+        quantity?: number | null;
+        activeBatchCount?: number | null;
+        expiresOn?: string | null;
+        expiryKind?: ExpiryKind | null;
+        wasPastDateWhenFrozen: PantryItem['wasPastDateWhenFrozen'];
+      })
   | null
   | undefined;
 
@@ -138,7 +132,7 @@ export function usePantryItemDetailActions({
     pantryId: resolvedPantryId ?? '',
   });
 
-  const { addRow } = useAddShoppingRows();
+  const { addToList } = useAddPantryItemToShoppingList();
 
   const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste();
   const { openBatch } = useOpenPantryItemBatch();
@@ -177,6 +171,8 @@ export function usePantryItemDetailActions({
   };
 
   const handleAddToShoppingList = async () => {
+    if (!item) return;
+
     if (!selectedShoppingListId) {
       onAddToShoppingListNeedsList();
       return;
@@ -188,27 +184,7 @@ export function usePantryItemDetailActions({
 
     setAddToListStatus('loading');
 
-    const catalogItemId = item?.itemId ?? '';
-    const itemName = item?.name ?? '';
-    // An out-of-stock item (quantity 0) still adds one to the list.
-    const quantity = item?.quantity === 0 ? 1 : item?.quantity ?? 1;
-    const created = await addRow({
-      listId: selectedShoppingListId,
-      row: {
-        itemName,
-        quantity,
-        unitId: item?.unit?.id,
-        unitLabel: unitLabel(item?.unit, { quantity }),
-      },
-      line: {
-        item: catalogItemId
-          ? { itemId: catalogItemId }
-          : typedItemRef(itemName),
-        quantity,
-        unit: item?.unit?.id ? { id: item.unit.id } : undefined,
-      },
-      fallback: t('errors.addItemFailed'),
-    });
+    const created = await addToList(selectedShoppingListId, item);
     if (created.failure) {
       alertService.alert(created.failure.title, created.failure.body);
     }

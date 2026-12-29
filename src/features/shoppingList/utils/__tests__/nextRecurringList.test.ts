@@ -4,10 +4,7 @@ import { RecurringPattern } from '#graphql/generated/schemaTypes';
 import { advanceRecurringDate, nextRecurringList } from '../nextRecurringList';
 import type { CopyableList } from '../listFromTemplate';
 
-/**
- * The roll mirrors `ShoppingListService.generateNextRecurringList`: the same
- * copy `listFromTemplate` makes, plus where the schedule pointer moves to.
- */
+/** The copy `listFromTemplate` makes, plus where the schedule moves to. */
 
 const NOW = new Date('2026-03-10T09:00:00.000Z');
 
@@ -54,6 +51,15 @@ describe('advanceRecurringDate', () => {
     expect(iso(advanceRecurringDate(RecurringPattern.Monthly, 2, NOW))).toBe(
       '2026-05-10',
     );
+    expect(
+      iso(
+        advanceRecurringDate(
+          RecurringPattern.Monthly,
+          1,
+          new Date('2026-01-31T12:00:00.000Z'),
+        ),
+      ),
+    ).toBe('2026-02-28');
   });
 
   it('counts a custom interval in days, as the server does', () => {

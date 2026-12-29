@@ -14,7 +14,7 @@ export const suggestedLineCost = (
 ): string | null => {
   if (!price?.currencyCode) return null;
   const decimalPlaces = decimalsOf(price.currencyCode);
-  const total = lineTotal(price.amount, quantity);
-  if (Math.round(total * 10 ** (decimalPlaces ?? 2)) === 0) return null;
+  const total = lineTotal(price.amount, quantity, decimalPlaces);
+  if (total === 0) return null;
   return formatCurrency(total, price.currencyCode, decimalPlaces);
 };

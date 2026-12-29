@@ -363,15 +363,18 @@ describe('formatQuantityForDisplay', () => {
     expect(formatQuantityForDisplay(2.4567)).toBe('2.457');
   });
 
-  it("keeps the user's own notation", () => {
-    expect(formatQuantityForDisplay(1.25, { quantityInput: '1 1/4' })).toBe(
-      '1 1/4',
+  it('writes the number the API holds, whose text it may have rounded', () => {
+    expect(formatQuantityForDisplay(1.2, { quantityInput: '1 1/4' })).toBe(
+      '1.2',
     );
   });
 
-  it('keeps text no parser can read', () => {
-    expect(formatQuantityForDisplay(null, { quantityInput: 'a pinch' })).toBe(
+  it('keeps text no parser can read, and reads one that stands alone', () => {
+    expect(formatQuantityForDisplay(1, { quantityInput: 'a pinch' })).toBe(
       'a pinch',
+    );
+    expect(formatQuantityForDisplay(null, { quantityInput: '0.5' })).toBe(
+      '1/2',
     );
   });
 

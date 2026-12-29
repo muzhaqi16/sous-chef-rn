@@ -1,3 +1,4 @@
+import { addDays, addMonths } from 'date-fns';
 import { toDateKey } from '#domain/dateKey';
 import type { RepeatPattern } from '#entities/shoppingList/domain/shoppingList';
 import {
@@ -11,30 +12,22 @@ type RecurrenceAdvance = (from: Date, interval: number) => Date;
 
 const byDays =
   (daysPerPeriod: number): RecurrenceAdvance =>
-  (from, interval) => {
-    const next = new Date(from);
-    next.setDate(from.getDate() + interval * daysPerPeriod);
-    return next;
-  };
+  (from, interval) =>
+    addDays(from, interval * daysPerPeriod);
 
 /**
- * Where one interval lands, per pattern — the client half of the server's
- * `RECURRENCE_ADVANCE`. `CUSTOM` counts days, which is what an interval means
- * when the pattern names no larger period.
+ * Where one interval lands, per pattern, as the API advances it: a month from
+ * the 31st lands on a shorter month's last day. `CUSTOM` counts days.
  */
 const RECURRENCE_ADVANCE = {
   DAILY: byDays(1),
   WEEKLY: byDays(7),
   BIWEEKLY: byDays(14),
   CUSTOM: byDays(1),
-  MONTHLY: (from: Date, interval: number) => {
-    const next = new Date(from);
-    next.setMonth(from.getMonth() + interval);
-    return next;
-  },
+  MONTHLY: addMonths,
 } satisfies Record<RepeatPattern, RecurrenceAdvance>;
 
-/** A list with no pattern advances by days, as the server's null arm does. */
+/** A list with no pattern advances by days, as at the API. */
 export function advanceRecurringDate(
   pattern: RepeatPattern | null | undefined,
   interval: number,
@@ -50,7 +43,7 @@ export interface DerivedRecurringList extends DerivedList {
 
 interface RollOptions {
   pattern: RepeatPattern | null | undefined;
-  /** Absent counts as zero, matching the server's `?? 0`. */
+  /** Absent counts as zero, as at the API. */
   interval: number | null | undefined;
   /** Already resolved and localized by the caller. */
   name: string;
@@ -62,9 +55,8 @@ interface RollOptions {
 
 /**
  * The next occurrence of a recurring list: a copy of it, plus where the
- * recurrence pointer moves to. Mirrors
- * `ShoppingListService.generateNextRecurringList`, except that the server also
- * stamps `lastRecurredAt`, which no client input reaches.
+ * recurrence pointer moves to. The API also stamps `lastRecurredAt`, which no
+ * client input reaches.
  */
 export function nextRecurringList(
   source: CopyableList,

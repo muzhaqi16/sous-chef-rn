@@ -1,4 +1,4 @@
-import { buyableAmount } from '#features/mealPlan/domain/buyableAmount';
+import { buyableAmount } from '#entities/unit/domain/buyableAmount';
 import type { MeasuringUnit } from '#entities/unit/domain/conversion';
 import {
   CAN,

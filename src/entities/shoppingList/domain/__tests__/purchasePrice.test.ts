@@ -18,11 +18,14 @@ describe('unitPriceFromTotal', () => {
 
 describe('totalFromUnitPrice', () => {
   it.each([
-    ['multiplies by the quantity, rounded to cents', 4.99, 3, 14.97],
-    ['passes an unknown estimate through', null, 2, null],
-    ['uses the estimate as-is with no quantity to multiply by', 4.99, 0, 4.99],
-  ])('%s', (_case, unitPrice, quantity, total) => {
-    expect(totalFromUnitPrice(unitPrice, quantity)).toBe(total);
+    ['multiplies by the quantity, rounded to cents', 4.99, 3, 2, 14.97],
+    ['rounds to whole coins in a currency with none', 333.33, 3, 0, 1000],
+    ['keeps a third place in a currency with one', 1.2345, 3, 3, 3.704],
+    ['reads as cents until the currency is known', 4.99, 3, undefined, 14.97],
+    ['passes an unknown estimate through', null, 2, 2, null],
+    ['uses the estimate as-is with no quantity', 4.99, 0, 2, 4.99],
+  ])('%s', (_case, unitPrice, quantity, decimals, total) => {
+    expect(totalFromUnitPrice(unitPrice, quantity, decimals)).toBe(total);
   });
 });
 

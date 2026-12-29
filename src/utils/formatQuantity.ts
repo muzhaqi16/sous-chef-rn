@@ -54,9 +54,9 @@ export function formatQuantityAsFraction(
 
 export interface QuantityDisplayOptions {
   /**
-   * The user's own text, e.g. "1 1/4". Re-formatted rather than trusted: the
-   * API echoes this field back as a stringified float, so an item added from a
-   * recipe comes back carrying "0.33333334".
+   * The user's own text. Shown only where it is a note ("a pinch"): the API
+   * rounds a merged line's text to a kitchen fraction, so an amount it holds as
+   * a number is written from that number.
    */
   quantityInput?: string | null;
   notation?: QuantityNotation;
@@ -72,9 +72,11 @@ export function formatQuantityForDisplay(
   { quantityInput, notation = 'mixed' }: QuantityDisplayOptions = {},
 ): string {
   const typed = quantityInput?.trim();
-  const value = typed ? parseStoredQuantityText(typed) : quantity;
+  const typedValue = typed ? parseStoredQuantityText(typed) : null;
+  if (typed && typedValue === null) return typed;
 
-  if (value == null) return typed ?? '';
+  const value = quantity ?? typedValue;
+  if (value === null) return '';
   if (!Number.isFinite(value)) return '';
 
   return formatQuantityAsFraction(value, notation);

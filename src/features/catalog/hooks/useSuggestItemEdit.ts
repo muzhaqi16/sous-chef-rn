@@ -21,9 +21,9 @@ import {
   type SuggestibleItemChangesInput,
 } from '#graphql/generated/schemaTypes';
 import {
-  buildSuggestibleItemChanges,
+  buildItemChanges,
   type EditableItemSnapshot,
-  type SuggestedItemChanges,
+  type ItemChanges,
 } from '#domain/items/suggestItemChanges';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
 import type { AddItemSubmitPayload } from '#features/catalog/types';
@@ -57,7 +57,7 @@ function changesInput({
   baseDimension,
   replacesBrandId,
   ...item
-}: SuggestedItemChanges): SuggestibleItemChangesInput {
+}: ItemChanges): SuggestibleItemChangesInput {
   const classification: ItemClassificationInput = {
     ...(storageState === undefined ? {} : { storageState }),
     ...(tags === undefined ? {} : { tags: [...tags] }),
@@ -71,8 +71,11 @@ function changesInput({
     ...(netWeight === undefined
       ? {}
       : {
-          netWeight: { value: netWeight.value, unit: netWeight.unit },
-          netWeightKind: netWeight.kind,
+          netWeight: netWeight && {
+            value: netWeight.value,
+            unit: netWeight.unit,
+          },
+          netWeightKind: netWeight?.kind ?? null,
         }),
     ...(baseDimension === undefined ? {} : { baseDimension }),
   };
@@ -99,15 +102,10 @@ export function useSuggestItemEdit() {
   );
   const [updateItem, { loading: updating }] = useMutation(UpdateItemDocument);
 
-  // The 5-pending cap is the only CONFLICT either mutation raises.
   const failureCopy = {
     fallback: t('suggestItemEdit.failedBody'),
     title: t('labels.couldnTSendThat'),
     copy: {
-      [ErrorCode.Conflict]: {
-        title: t('suggestItemEdit.pendingCapTitle'),
-        body: t('suggestItemEdit.pendingCapBody'),
-      },
       [ErrorCode.NotFound]: {
         title: t('errors.itemNotFound'),
         body: t('labels.thisItemIsnTInTheCatalogAnyMoreItMayHaveBeenRemoved'),
@@ -124,10 +122,9 @@ export function useSuggestItemEdit() {
     const images = Array.isArray(formData.selectedImages)
       ? formData.selectedImages
       : [];
-    const { changes, hasChanges } = buildSuggestibleItemChanges(
-      original,
-      formData,
-    );
+    const { changes, hasChanges } = buildItemChanges(original, formData, {
+      mayClear: writesItemDirectly(original),
+    });
 
     // Block a no-op before it reaches the wire: the server answers `{}` with a
     // ValidationError *and* spends one of only 10 suggestions per hour.
@@ -209,7 +206,18 @@ export function useSuggestItemEdit() {
             },
           },
         }),
-      { document: CreateItemEditSuggestionDocument, ...failureCopy },
+      {
+        document: CreateItemEditSuggestionDocument,
+        ...failureCopy,
+        copy: {
+          ...failureCopy.copy,
+          // The 5-pending cap is the only conflict a suggestion meets.
+          [ErrorCode.Conflict]: {
+            title: t('suggestItemEdit.pendingCapTitle'),
+            body: t('suggestItemEdit.pendingCapBody'),
+          },
+        },
+      },
     );
     const payload = appliedPayload(settled.data);
     if (settled.status === 'failed' || !payload) return FAILED;

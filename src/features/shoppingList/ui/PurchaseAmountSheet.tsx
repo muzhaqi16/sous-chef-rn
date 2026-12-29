@@ -41,7 +41,10 @@ import {
   withinQuantityCap,
 } from '#utils/validation/common';
 import { purchaseAmountSchema } from './purchaseAmountFormConfig';
-import { useFormatCurrency } from '#hooks/settings/useMoney';
+import {
+  useCurrencyDecimals,
+  useFormatCurrency,
+} from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 interface PurchaseAmountSheetItem {
@@ -197,8 +200,13 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
   // would record a guess as the price paid, which the API never counts. With
   // prices off the sheet suggests no price at all.
   const showPrices = useBudgetAndPricesEnabled();
+  const decimalsOf = useCurrencyDecimals();
   const estimatedTotal = showPrices
-    ? totalFromUnitPrice(item.estimatedPrice, item.requestedQuantity)
+    ? totalFromUnitPrice(
+        item.estimatedPrice,
+        item.requestedQuantity,
+        currency ? decimalsOf(currency) : undefined,
+      )
     : null;
 
   const [quantityInput, priceInput] = useWatch({

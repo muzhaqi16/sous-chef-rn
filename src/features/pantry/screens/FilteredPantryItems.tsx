@@ -35,7 +35,10 @@ import { useSelectedShoppingListId, useUser } from '#store/useAppStore';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
-import { useAddPantryItemToShoppingList } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
+import {
+  useAddPantryItemToShoppingList,
+  type StackToRestock,
+} from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import {
   useTutorialSequence,
   type TutorialStep,
@@ -172,12 +175,7 @@ const FilteredRenderItemComponent: React.FC<FilteredRenderItemProps> = ({
         name="cart-outline"
         size="sm"
         tone="primary"
-        onPress={() =>
-          handleAddToList(item.itemId, {
-            itemName: item.name,
-            unitId: item.unitId,
-          })
-        }
+        onPress={() => handleAddToList(item)}
         accessibilityLabel={t('labels.addToShoppingList')}
         pulled
       />
@@ -315,11 +313,7 @@ const FilteredPantryItemsContent: React.FC<
     addToList,
     // The rows on screen: the button adds what the person is looking at, not a
     // set the server picks and the client cannot see.
-    rows: () =>
-      filteredItems.map(item => ({
-        itemId: item.itemId,
-        display: { itemName: item.name, unitId: item.unitId },
-      })),
+    rows: () => filteredItems,
     homeId: selectedHomeId ?? undefined,
   });
 
@@ -354,17 +348,13 @@ const FilteredPantryItemsContent: React.FC<
 
   const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
 
-  const handleAddToList = async (
-    itemId: string,
-    display: { itemName: string; unitId?: string },
-  ) => {
+  const handleAddToList = async (stack: StackToRestock) => {
     if (!selectedShoppingListId) {
-      picker.openForRow({ itemId, display });
+      picker.openForRow(stack);
       return;
     }
-    if (
-      (await addToList(selectedShoppingListId, itemId, display)) === 'reverted'
-    ) {
+    const { outcome } = await addToList(selectedShoppingListId, stack);
+    if (outcome === 'reverted') {
       alertService.alert(
         t('labels.error'),
         t('filteredPantry.addToShoppingFailed'),

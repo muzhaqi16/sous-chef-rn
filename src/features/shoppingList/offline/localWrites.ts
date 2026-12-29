@@ -278,7 +278,8 @@ const addRowsMutator: RowMutator<AddRowsInputs & CompletedLines> = {
 
 /**
  * A line's purchase after a tick, an un-tick or a recorded amount. An un-tick
- * ends the purchase, so its facts go with it, as the API clears them.
+ * ends the purchase, so its facts go with it, as the API clears them, and so
+ * does the size of the packages bought (`updateRowMutator`).
  */
 function purchasedAs(
   line: ShoppingListItemRow,
@@ -344,6 +345,7 @@ const updateRowMutator: RowMutator<UpdateRowInputs> = {
     if (!flips && !purchase.paid) return;
     edit.patch(SHOPPING_LIST_ITEM_TABLE, id, {
       purchaseInfo: purchasedAs(line, purchase),
+      ...(!purchase.isPurchased && { packageSize: null }),
       updatedAt: purchase.now,
     });
     const price = purchase.paid?.unitPrice;

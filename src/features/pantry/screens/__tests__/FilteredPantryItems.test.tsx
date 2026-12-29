@@ -58,7 +58,7 @@ const row = (
     ...state,
   });
 
-const eggs = row('eggs', 'Eggs', { isLowStock: true });
+const eggs = row('eggs', 'Eggs', { isLowStock: true, restockQuantity: 6 });
 const rice = row('rice', 'Rice');
 const soup = row('soup', 'Soup', { expiresOn: day(0) });
 const milk = row('milk', 'Milk', { expiresOn: day(1) });
@@ -226,7 +226,7 @@ describe('the cart', () => {
 
   // `item: { itemId }` is resolved as a catalog item: the row's own id is
   // refused, for every user, every time.
-  it('adds a row to the chosen list as its catalog item, named as the row shows it', async () => {
+  it('adds what a row is short of to the chosen list as its catalog item, named as the row shows it', async () => {
     const server = openScreen({
       server: addsAll().holds(AddItemToShoppingListDocument),
     });
@@ -239,7 +239,10 @@ describe('the cart', () => {
         input: {
           shoppingListId: 'list-1',
           items: [
-            expect.objectContaining({ item: { itemId: 'catalog-eggs' } }),
+            expect.objectContaining({
+              item: { itemId: 'catalog-eggs' },
+              quantity: { value: 5, unit: { id: 'unit-pc' } },
+            }),
           ],
         },
       },

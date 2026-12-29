@@ -31,7 +31,19 @@ const milk = {
   id: 'item-1',
   pantryId: 'pantry-1',
   quantity: 3,
-  unit: { id: 'unit-1', name: 'cups', symbol: 'c' },
+  heldQuantity: 3,
+  minQuantity: null,
+  restockQuantity: null,
+  unitId: 'unit-1',
+  unit: {
+    id: 'unit-1',
+    name: 'cups',
+    symbol: 'c',
+    type: 'VOLUME' as const,
+    isDisplayedAsFraction: true,
+    commonFractions: null,
+    isContainer: false,
+  },
   itemId: 'catalog-1',
   name: 'Milk',
   activeBatchCount: 0,
@@ -241,8 +253,11 @@ describe('adding it to the shopping list', () => {
     expect(needsList).toHaveBeenCalledTimes(1);
   });
 
-  it('adds its catalog item, amount and unit to the chosen list', async () => {
-    const { result, server } = renderActions({}, { server: adding() });
+  it('adds its catalog item to the chosen list, up to its restock level', async () => {
+    const { result, server } = renderActions(
+      { item: { ...milk, restockQuantity: 5 } },
+      { server: adding() },
+    );
 
     await act(() => result.current.actions.handleAddToShoppingList());
 
@@ -255,54 +270,13 @@ describe('adding it to the shopping list', () => {
               // Client-minted, so a queued create replays as itself.
               id: expect.any(String),
               item: { itemId: 'catalog-1' },
-              quantity: { value: 3, unit: { id: 'unit-1' } },
+              quantity: { value: 2, unit: { id: 'unit-1' } },
             },
           ],
         },
       },
     ]);
     expect(result.current.actions.addToListStatus).toBe('success');
-  });
-
-  it('names a stack with no catalog item by its name', async () => {
-    const { result, server } = renderActions(
-      { item: { ...milk, itemId: null } },
-      { server: adding() },
-    );
-
-    await act(() => result.current.actions.handleAddToShoppingList());
-
-    expect(sentLine(server).item).toEqual({
-      inline: { id: expect.any(String), name: 'Milk' },
-    });
-  });
-
-  it.each([
-    { what: 'an empty stack', quantity: 0 },
-    { what: 'a stack with no amount', quantity: null },
-  ])('adds one of $what', async ({ quantity }) => {
-    const { result, server } = renderActions(
-      { item: { ...milk, quantity } },
-      { server: adding() },
-    );
-
-    await act(() => result.current.actions.handleAddToShoppingList());
-
-    expect(sentLine(server).quantity).toMatchObject({ value: 1 });
-  });
-
-  it('adds pieces of a stack with no unit', async () => {
-    const { result, server } = renderActions(
-      { item: { ...milk, unit: null } },
-      { server: adding() },
-    );
-
-    await act(() => result.current.actions.handleAddToShoppingList());
-
-    expect(sentLine(server).quantity).toEqual({
-      value: 3,
-      unit: { symbol: 'pc' },
-    });
   });
 
   it('adds it once however often it is tapped while adding, naming the new line’s unit', async () => {

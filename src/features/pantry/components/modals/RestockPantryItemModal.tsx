@@ -49,7 +49,10 @@ import {
   parseMoneyInput,
   reportValidationErrors,
 } from '#utils/validation/common';
-import { usePreferredCurrency } from '#hooks/settings/useMoney';
+import {
+  useCurrencyDecimals,
+  usePreferredCurrency,
+} from '#hooks/settings/useMoney';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useToday } from '#hooks/app/useToday';
 import { useUsesWithoutAccount } from '#store/useAppStore';
@@ -289,6 +292,7 @@ const RestockFields: React.FC<{
 }) => {
   const { t } = useTranslation('pantry');
   const currency = usePreferredCurrency();
+  const decimalsOf = useCurrencyDecimals();
   const eachHolds = packageSizeText(stack, useReadingSystem());
   const [noting, setNoting] = useState(false);
   const {
@@ -385,6 +389,7 @@ const RestockFields: React.FC<{
                   unitId,
                 ),
           currency,
+          decimalsOf(currency),
         )
       : null;
 
