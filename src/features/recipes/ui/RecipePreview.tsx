@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { HERO_IMAGE_HEIGHT } from '#components/templates/CollapsingHeroDetail';
+import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
+import { HouseholdAlertsSheet } from '#features/profile/ui/HouseholdAlertsSheet';
 import { useRecipeData } from '#features/recipes/hooks/useRecipeData';
 import { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDietaryAlerts';
 import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
@@ -38,6 +40,11 @@ export const RecipePreview: React.FC<RecipePreviewProps> = ({ target }) => {
       openFailure: recipeId ? null : failure,
     });
   const household = useRecipeDietaryAlerts(recipeId);
+  // Kept after closing, so the sheet animates out full.
+  const [flagged, setFlagged] = useState<{
+    ingredient: RecipeIngredient;
+    isOpen: boolean;
+  } | null>(null);
   const retry = () => {
     void (recipeId ? refetch() : reopen());
   };
@@ -92,10 +99,20 @@ export const RecipePreview: React.FC<RecipePreviewProps> = ({ target }) => {
         <RecipeIngredientsSection
           ingredients={displayData.ingredients}
           household={household}
+          onOpenFlagged={ingredient => setFlagged({ ingredient, isOpen: true })}
           compact
         />
       ) : null}
       <RecipeInstructions instructions={displayData.instructions} />
+      <HouseholdAlertsSheet
+        visible={!!flagged?.isOpen}
+        name={flagged?.ingredient.name ?? ''}
+        alerts={flagged ? household.alertsFor(flagged.ingredient.id) : []}
+        isStale={household.check === 'stale'}
+        onDismiss={() =>
+          setFlagged(current => current && { ...current, isOpen: false })
+        }
+      />
     </View>
   );
 };

@@ -354,8 +354,7 @@
     "ingredientsTooMany": "Una receta puede tener como máximo {{count}} ingredientes",
     "stepsTooMany": "Una receta puede tener como máximo {{count}} pasos",
     "ingredientAlerts": {
-      "lead": "Revisa antes de cocinar: esto afecta a personas de tu hogar.",
-      "hint": "Muestra a quién de tu hogar afecta"
+      "lead": "Revisa antes de cocinar: esto afecta a personas de tu hogar."
     },
     "substitutes": {
       "title": "En lugar de {{name}}",

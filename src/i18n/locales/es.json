@@ -227,6 +227,8 @@
     "discardChangesTitle": "¿Descartar los cambios?",
     "logoutWithPending_one": "Tienes {{count}} cambio sin sincronizar. Al cerrar sesión se descartará.",
     "logoutWithPending_other": "Tienes {{count}} cambios sin sincronizar. Al cerrar sesión se descartarán.",
+    "logoutWithScans_one": "Tienes {{count}} paquete escaneado que aún no está en tu despensa. Al cerrar sesión se descartará.",
+    "logoutWithScans_other": "Tienes {{count}} paquetes escaneados que aún no están en tu despensa. Al cerrar sesión se descartarán.",
     "deleteHomeTitle": "Eliminar hogar",
     "removeMemberTitle": "Eliminar miembro",
     "removeMemberNamed": "¿Seguro que quieres eliminar a {{name}} de este hogar?",
@@ -802,6 +804,7 @@
       "mayNotDiet": "Puede no ser {{what}}"
     },
     "andMore": "{{label}} +{{count}}",
+    "hint": "Muestra a quién de tu hogar afecta",
     "checkLabel": "Revisa siempre la etiqueta: los datos del producto pueden estar incompletos.",
     "stale": "Comprobado antes; puede no estar al día.",
     "needsConnection": "Conéctate a internet para comprobarlo para tu hogar.",

@@ -171,9 +171,7 @@ describe('IngredientTile', () => {
     expect(screen.getByText(label)).toBeTruthy();
     const tile = screen.getByTestId('tile');
     expect(tile.props.accessibilityLabel).toContain(label);
-    expect(tile.props.accessibilityHint).toBe(
-      t('recipes.ingredientAlerts.hint'),
-    );
+    expect(tile.props.accessibilityHint).toBe(t('dietaryAlerts.hint'));
 
     fireEvent.press(tile);
     expect(onPress).toHaveBeenCalledTimes(1);

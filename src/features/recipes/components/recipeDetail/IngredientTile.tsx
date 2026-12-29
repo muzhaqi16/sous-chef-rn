@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useMoney } from '#hooks/settings/useMoney';
-import { useTranslation, type TranslateFn } from '#i18n';
+import { useTranslation } from '#i18n';
 import { Badge } from '#components/atoms/Badge';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { recipesTestIDs } from '#features/recipes/testIDs';
@@ -12,13 +12,8 @@ import { SkeletonRectangle } from '#components/atoms/Skeleton/SkeletonRectangle'
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useTextScale } from '#hooks/ui/useTextEnlarged';
-import {
-  alertSeverityLabelKey,
-  householdAlertReasonKey,
-  isStrictSeverity,
-  strictestFirst,
-  type HouseholdAlert,
-} from '#domain/dietary';
+import { householdAlertSummary, type HouseholdAlert } from '#domain/dietary';
+import { HouseholdAlertBadge } from '#features/profile/ui/HouseholdAlertBadge';
 import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { radii } from '#theme/foundations/radii';
@@ -46,22 +41,6 @@ interface IngredientTileProps {
   /** A row-height pill, its photo beside the text, for a rail that only shows. */
   compact?: boolean;
   testID?: string;
-}
-
-/** "Allergy", "Avoid +1": the most serious alert, by the word the profile picked. */
-function alertSummary(
-  alerts: HouseholdAlert[],
-  t: TranslateFn<'recipes'>,
-): string | null {
-  const [lead] = alerts;
-  if (!lead) return null;
-  const severityKey = alertSeverityLabelKey(lead);
-  const label = severityKey
-    ? t(severityKey)
-    : t(householdAlertReasonKey(lead), { what: lead.what });
-  return alerts.length > 1
-    ? t('dietaryAlerts.andMore', { label, count: alerts.length - 1 })
-    : label;
 }
 
 /**
@@ -98,10 +77,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
       ? money(ingredient.estimatedPrice)
       : null;
   const { imageUrl } = ingredient;
-  const ordered = strictestFirst(alerts);
-  const [lead] = ordered;
-  const summary = alertSummary(ordered, t);
-  const strict = !!lead && isStrictSeverity(lead.severity);
+  const summary = householdAlertSummary(alerts, t);
   const textScale = useTextScale();
   const variantStyles = styles.useVariants({
     corner: isAdded ? 'added' : 'add',
@@ -118,7 +94,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
           : [variantStyles.tile, variantStyles.wide(textScale)]
       }
       onPress={onPress}
-      disabled={isAdded ? !lead : false}
+      disabled={isAdded ? !summary : false}
       accessibilityLabel={[
         name,
         amount,
@@ -135,8 +111,8 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
       accessibilityHint={
         !onPress
           ? undefined
-          : lead
-          ? t('recipes.ingredientAlerts.hint')
+          : summary
+          ? t('dietaryAlerts.hint')
           : isAdded
           ? undefined
           : t('labels.addToShoppingList')
@@ -171,14 +147,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
             {price}
           </Text>
         )}
-        {!!summary && (
-          <Badge
-            variant={strict ? 'danger' : 'warning'}
-            icon={strict ? 'alert-circle' : 'warning'}
-          >
-            {summary}
-          </Badge>
-        )}
+        <HouseholdAlertBadge alerts={alerts} />
         {isMissing ? (
           <Badge variant="primary">{t('labels.missing')}</Badge>
         ) : null}
@@ -187,7 +156,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
         <View style={variantStyles.corner}>
           <Icon name="checkmark" size="2xs" tone="onSuccess" />
         </View>
-      ) : lead || !onPress ? null : (
+      ) : summary || !onPress ? null : (
         <View style={variantStyles.corner}>
           <Icon name="add" size="xs" tone="onPrimary" />
         </View>

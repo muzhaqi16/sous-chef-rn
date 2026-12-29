@@ -354,8 +354,7 @@
     "ingredientsTooMany": "A recipe can have at most {{count}} ingredients",
     "stepsTooMany": "A recipe can have at most {{count}} steps",
     "ingredientAlerts": {
-      "lead": "Check before you cook: this affects people in your household.",
-      "hint": "Shows who in your household this affects"
+      "lead": "Check before you cook: this affects people in your household."
     },
     "substitutes": {
       "title": "Instead of {{name}}",

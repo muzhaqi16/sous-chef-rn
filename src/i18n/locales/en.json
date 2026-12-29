@@ -227,6 +227,8 @@
     "discardChangesTitle": "Discard changes?",
     "logoutWithPending_one": "You have {{count}} change that hasn't synced yet. Signing out will discard it.",
     "logoutWithPending_other": "You have {{count}} changes that haven't synced yet. Signing out will discard them.",
+    "logoutWithScans_one": "You have {{count}} scanned package that isn't in your pantry yet. Signing out will discard it.",
+    "logoutWithScans_other": "You have {{count}} scanned packages that aren't in your pantry yet. Signing out will discard them.",
     "deleteHomeTitle": "Delete home",
     "removeMemberTitle": "Remove member",
     "removeMemberNamed": "Are you sure you want to remove {{name}} from this home?",
@@ -802,6 +804,7 @@
       "mayNotDiet": "May not be {{what}}"
     },
     "andMore": "{{label}} +{{count}}",
+    "hint": "Shows who in your household this affects",
     "checkLabel": "Always check the label: product data can be incomplete.",
     "stale": "Checked earlier; this may be out of date.",
     "needsConnection": "Connect to the internet to check this for your household.",

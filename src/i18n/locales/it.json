@@ -227,6 +227,8 @@
     "discardChangesTitle": "Annullare le modifiche?",
     "logoutWithPending_one": "Hai {{count}} modifica non sincronizzata. Uscendo verrà eliminata.",
     "logoutWithPending_other": "Hai {{count}} modifiche non sincronizzate. Uscendo verranno eliminate.",
+    "logoutWithScans_one": "Hai {{count}} confezione scansionata non ancora in dispensa. Uscendo verrà eliminata.",
+    "logoutWithScans_other": "Hai {{count}} confezioni scansionate non ancora in dispensa. Uscendo verranno eliminate.",
     "deleteHomeTitle": "Elimina casa",
     "removeMemberTitle": "Rimuovi membro",
     "removeMemberNamed": "Vuoi davvero rimuovere {{name}} da questa casa?",
@@ -802,6 +804,7 @@
       "mayNotDiet": "Potrebbe non essere {{what}}"
     },
     "andMore": "{{label}} +{{count}}",
+    "hint": "Mostra a chi della tua casa crea problemi",
     "checkLabel": "Controlla sempre l'etichetta: i dati del prodotto possono essere incompleti.",
     "stale": "Verificato in precedenza; potrebbe non essere aggiornato.",
     "needsConnection": "Connettiti a internet per verificarlo per la tua casa.",

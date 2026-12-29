@@ -18,14 +18,13 @@ type IngredientShopping = Pick<
   | 'handleAddAll'
   | 'handleAddMissing'
   | 'handleAddSingleIngredient'
-> & {
-  /** A flagged ingredient opens its sheet instead of going on the list. */
-  onOpenFlagged: (ingredient: RecipeIngredient) => void;
-};
+>;
 
 interface RecipeIngredientsSectionProps {
   ingredients: readonly RecipeIngredient[];
   household: ReturnType<typeof useRecipeDietaryAlerts>;
+  /** A flagged ingredient shows whom it concerns instead of going on the list. */
+  onOpenFlagged: (ingredient: RecipeIngredient) => void;
   /** Left out where the recipe is only shown, as in a preview. */
   shopping?: IngredientShopping;
   /** Row-height tiles, for a page that previews the recipe. */
@@ -34,7 +33,7 @@ interface RecipeIngredientsSectionProps {
 
 export const RecipeIngredientsSection: React.FC<
   RecipeIngredientsSectionProps
-> = ({ ingredients, household, shopping, compact }) => {
+> = ({ ingredients, household, onOpenFlagged, shopping, compact }) => {
   const { t } = useTranslation('recipes');
   const showPrices = useBudgetAndPricesEnabled();
 
@@ -79,11 +78,10 @@ export const RecipeIngredientsSection: React.FC<
               showPrice={showPrices}
               compact={compact}
               onPress={
-                shopping
-                  ? () =>
-                      alerts.length > 0
-                        ? shopping.onOpenFlagged(ingredient)
-                        : shopping.handleAddSingleIngredient(ingredient)
+                alerts.length > 0
+                  ? () => onOpenFlagged(ingredient)
+                  : shopping
+                  ? () => shopping.handleAddSingleIngredient(ingredient)
                   : undefined
               }
               testID={recipesTestIDs.ingredientTile(index)}

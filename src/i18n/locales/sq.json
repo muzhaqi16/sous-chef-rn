@@ -227,6 +227,8 @@
     "discardChangesTitle": "T'i shpërfillësh ndryshimet?",
     "logoutWithPending_one": "Ke {{count}} ndryshim të pasinkronizuar. Dalja do ta heqë atë.",
     "logoutWithPending_other": "Ke {{count}} ndryshime të pasinkronizuara. Dalja do t'i heqë ato.",
+    "logoutWithScans_one": "Ke {{count}} paketim të skanuar që ende nuk është në qilar. Dalja do ta heqë atë.",
+    "logoutWithScans_other": "Ke {{count}} paketime të skanuara që ende nuk janë në qilar. Dalja do t'i heqë ato.",
     "deleteHomeTitle": "Fshi shtëpinë",
     "removeMemberTitle": "Hiq anëtarin",
     "removeMemberNamed": "Vërtet dëshiron ta heqësh {{name}} nga kjo shtëpi?",
@@ -802,6 +804,7 @@
       "mayNotDiet": "Mund të mos jetë {{what}}"
     },
     "andMore": "{{label}} +{{count}}",
+    "hint": "Tregon kë prek në shtëpinë tënde",
     "checkLabel": "Kontrollo gjithmonë etiketën: të dhënat e produktit mund të jenë të paplota.",
     "stale": "U kontrollua më parë; mund të mos jetë i përditësuar.",
     "needsConnection": "Lidhu me internetin për ta kontrolluar për shtëpinë tënde.",

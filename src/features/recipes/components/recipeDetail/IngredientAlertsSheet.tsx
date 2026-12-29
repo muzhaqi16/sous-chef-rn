@@ -2,14 +2,14 @@ import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { Sheet } from '#components/templates/Sheet';
 import { Card } from '#components/atoms/Card';
 import { Badge } from '#components/atoms/Badge';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
-import { strictestFirst, type HouseholdAlert } from '#domain/dietary';
-import { HouseholdAlertLine } from '#features/profile/ui/HouseholdAlertLine';
+import type { HouseholdAlert } from '#domain/dietary';
+import { HouseholdAlertList } from '#features/profile/ui/HouseholdAlertList';
+import { HouseholdAlertsSheet } from '#features/profile/ui/HouseholdAlertsSheet';
 import type { SubstituteOption } from '#features/recipes/hooks/useRecipeSubstitutes';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
@@ -46,106 +46,79 @@ export const IngredientAlertsSheet: React.FC<IngredientAlertsSheetProps> = ({
   const { t } = useTranslation('recipes');
 
   return (
-    <Sheet
+    <HouseholdAlertsSheet
       visible={visible}
+      name={ingredientName}
+      lead={t('recipes.ingredientAlerts.lead')}
+      alerts={alerts}
+      isStale={stale}
       onDismiss={onDismiss}
-      enableDynamicSizing
-      snapPoints={[]}
-      title={ingredientName}
+      testID={recipesTestIDs.ingredientSheet}
     >
-      <View style={styles.body} testID={recipesTestIDs.ingredientSheet}>
-        <Text role="body" tone="secondary">
-          {t('recipes.ingredientAlerts.lead')}
-        </Text>
-        <Card style={styles.alerts}>
-          {strictestFirst(alerts).map(alert => (
-            <HouseholdAlertLine key={alert.id} alert={alert} />
-          ))}
-        </Card>
-        {stale ? (
-          <Text role="caption" tone="secondary">
-            {t('dietaryAlerts.stale')}
+      {options.length > 0 && (
+        <View style={styles.list}>
+          <Text role="heading" accessibilityRole="header">
+            {t('recipes.substitutes.title', { name: ingredientName })}
           </Text>
-        ) : null}
-        <Text role="caption" tone="tertiary">
-          {t('dietaryAlerts.checkLabel')}
-        </Text>
-        {options.length > 0 && (
-          <View style={styles.list}>
-            <Text role="heading" accessibilityRole="header">
-              {t('recipes.substitutes.title', { name: ingredientName })}
-            </Text>
-            {options.map(option => (
-              <Card
-                key={option.id}
-                style={styles.option}
-                testID={recipesTestIDs.substituteOption(option.id)}
-              >
-                {option.stock !== 'none' && (
-                  <Badge
-                    variant={option.stock === 'all' ? 'success' : 'warning'}
-                  >
-                    {option.stock === 'all'
-                      ? t('recipes.substitutes.inPantry')
-                      : t('recipes.substitutes.partlyInPantry')}
-                  </Badge>
-                )}
-                {option.parts.map(part => (
-                  <View key={part.key} style={styles.part}>
-                    <Icon
-                      name={
-                        part.isInPantry ? 'checkmark-circle' : 'ellipse-outline'
-                      }
-                      size="sm"
-                      tone={part.isInPantry ? 'success' : 'iconSecondary'}
-                    />
-                    <Text role="body" style={styles.partText}>
-                      {part.text}
-                    </Text>
-                  </View>
-                ))}
-                {!!option.per && (
-                  <Text role="caption" tone="secondary">
-                    {t('recipes.substitutes.per', {
-                      amount: option.per,
-                      name: ingredientName,
-                    })}
+          {options.map(option => (
+            <Card
+              key={option.id}
+              style={styles.option}
+              testID={recipesTestIDs.substituteOption(option.id)}
+            >
+              {option.stock !== 'none' && (
+                <Badge variant={option.stock === 'all' ? 'success' : 'warning'}>
+                  {option.stock === 'all'
+                    ? t('recipes.substitutes.inPantry')
+                    : t('recipes.substitutes.partlyInPantry')}
+                </Badge>
+              )}
+              {option.parts.map(part => (
+                <View key={part.key} style={styles.part}>
+                  <Icon
+                    name={
+                      part.isInPantry ? 'checkmark-circle' : 'ellipse-outline'
+                    }
+                    size="sm"
+                    tone={part.isInPantry ? 'success' : 'iconSecondary'}
+                  />
+                  <Text role="body" style={styles.partText}>
+                    {part.text}
                   </Text>
-                )}
-                {!!option.note && (
-                  <Text role="caption" tone="secondary">
-                    {option.note}
-                  </Text>
-                )}
-                {strictestFirst(option.alerts).map(alert => (
-                  <HouseholdAlertLine key={alert.id} alert={alert} />
-                ))}
-              </Card>
-            ))}
-          </View>
-        )}
-        <Button
-          icon={isAdded ? 'checkmark' : 'add'}
-          onPress={onAdd}
-          disabled={isAdded}
-          fullWidth
-          testID={recipesTestIDs.ingredientSheetAdd}
-        >
-          {isAdded ? t('labels.added') : t('labels.addToShoppingList')}
-        </Button>
-      </View>
-    </Sheet>
+                </View>
+              ))}
+              {!!option.per && (
+                <Text role="caption" tone="secondary">
+                  {t('recipes.substitutes.per', {
+                    amount: option.per,
+                    name: ingredientName,
+                  })}
+                </Text>
+              )}
+              {!!option.note && (
+                <Text role="caption" tone="secondary">
+                  {option.note}
+                </Text>
+              )}
+              <HouseholdAlertList alerts={option.alerts} />
+            </Card>
+          ))}
+        </View>
+      )}
+      <Button
+        icon={isAdded ? 'checkmark' : 'add'}
+        onPress={onAdd}
+        disabled={isAdded}
+        fullWidth
+        testID={recipesTestIDs.ingredientSheetAdd}
+      >
+        {isAdded ? t('labels.added') : t('labels.addToShoppingList')}
+      </Button>
+    </HouseholdAlertsSheet>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  body: {
-    gap: theme.layout.stackGap,
-  },
-  alerts: {
-    padding: theme.spacing.md,
-    gap: theme.spacing.md,
-  },
   list: {
     gap: theme.spacing.sm,
   },

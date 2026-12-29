@@ -359,6 +359,46 @@ export const strictestFirst = (
   alerts: readonly HouseholdAlert[],
 ): HouseholdAlert[] => [...alerts].sort((a, b) => rankOf(a) - rankOf(b));
 
+/** One reason, "contains peanut", with every member it concerns. */
+export interface HouseholdAlertGroup {
+  key: string;
+  /** Most serious first; the first speaks for the group. */
+  alerts: [HouseholdAlert, ...HouseholdAlert[]];
+}
+
+/** Alerts by what they are about, so four people and one nut are one entry. */
+export function groupHouseholdAlerts(
+  alerts: readonly HouseholdAlert[],
+): HouseholdAlertGroup[] {
+  const groups = new Map<string, HouseholdAlertGroup>();
+  for (const alert of strictestFirst(alerts)) {
+    const key = [alert.state, alert.isDiet, alert.what].join(':');
+    const group = groups.get(key);
+    if (group) group.alerts.push(alert);
+    else groups.set(key, { key, alerts: [alert] });
+  }
+  return [...groups.values()];
+}
+
+/**
+ * The few words a row or tile has room for: "Allergy", or "Allergy +2" with two
+ * more behind it. The most serious leads, by the word its profile picked.
+ */
+export function householdAlertSummary(
+  alerts: readonly HouseholdAlert[],
+  t: Translate<'common'>,
+): string | null {
+  const [lead, ...others] = strictestFirst(alerts);
+  if (!lead) return null;
+  const severityKey = alertSeverityLabelKey(lead);
+  const label = severityKey
+    ? t(severityKey)
+    : t(householdAlertReasonKey(lead), { what: lead.what });
+  return others.length > 0
+    ? t('dietaryAlerts.andMore', { label, count: others.length })
+    : label;
+}
+
 /**
  * - `checked`: showing the server's answer, its refresh not failed.
  * - `stale`: showing an earlier answer, offline or after a failed refresh.

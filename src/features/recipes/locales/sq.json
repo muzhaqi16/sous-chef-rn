@@ -354,8 +354,7 @@
     "ingredientsTooMany": "Një recetë mund të ketë maksimumi {{count}} përbërës",
     "stepsTooMany": "Një recetë mund të ketë maksimumi {{count}} hapa",
     "ingredientAlerts": {
-      "lead": "Kontrollo para se të gatuash: kjo prek njerëz në shtëpinë tënde.",
-      "hint": "Tregon kë prek në shtëpinë tënde"
+      "lead": "Kontrollo para se të gatuash: kjo prek njerëz në shtëpinë tënde."
     },
     "substitutes": {
       "title": "Në vend të {{name}}",
