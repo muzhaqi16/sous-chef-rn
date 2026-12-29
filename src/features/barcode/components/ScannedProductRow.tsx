@@ -14,19 +14,13 @@ import { useListedProduct } from '#features/barcode/hooks/useListedProduct';
 import { useProductDietaryAlerts } from '#features/barcode/hooks/useProductDietaryAlerts';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { HouseholdAlertBadge } from '#features/profile/ui/HouseholdAlertBadge';
-import type { HouseholdAlertsSheet } from '#features/profile/ui/HouseholdAlertsSheet';
 import { useFiguresWrap } from '#hooks/ui/useTextEnlarged';
 import { useTranslation } from '#i18n';
 import { useIsApiUnavailable } from '#store/useAppStore';
+import { rowType } from '#theme/foundations/type';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { PackageCount } from './PackageCount';
 import { useScannedRowCopy } from './useScannedRowCopy';
-
-/** What the pop-up of a row's alerts is about. */
-export type ShownAlerts = Pick<
-  React.ComponentProps<typeof HouseholdAlertsSheet>,
-  'name' | 'alerts' | 'isStale'
->;
 
 interface ScannedProductRowProps {
   row: ListedProduct;
@@ -40,8 +34,6 @@ interface ScannedProductRowProps {
   onCount: (count: number) => void;
   /** Handed the name the row shows, for the message that offers it back. */
   onTakeOut: (name: string) => void;
-  /** Shows who in the household its alerts concern. */
-  onShowAlerts: (shown: ShownAlerts) => void;
   /**
    * The last one read, under the camera: lit for a moment at each reading, and
    * told to a screen reader as it changes.
@@ -63,7 +55,6 @@ export const ScannedProductRow: React.FC<ScannedProductRowProps> = ({
   onOpen,
   onCount,
   onTakeOut,
-  onShowAlerts,
   atCamera,
 }) => {
   const { t } = useTranslation('barcode');
@@ -71,11 +62,14 @@ export const ScannedProductRow: React.FC<ScannedProductRowProps> = ({
   // Large text leaves the name no room beside the count, which then goes under it.
   const isCountUnder = useFiguresWrap();
   const product = useListedProduct(row, pantryId);
-  const { alerts, check } = useProductDietaryAlerts(product.item?.id ?? null);
+  const { alerts } = useProductDietaryAlerts(product.item?.id ?? null);
   const { title, subtitle, note } = useScannedRowCopy(row, product, {
     listState,
     hasFailed,
   });
+  const avoided = householdAlertSummary(alerts, t);
+  // The confirmation's heading says it of every row under it.
+  const details = !atCamera && product.needsName ? undefined : subtitle;
   const isComing =
     product.name === null && !product.needsName && !hasFailed && !offline;
 
@@ -87,7 +81,7 @@ export const ScannedProductRow: React.FC<ScannedProductRowProps> = ({
           name: product.name ?? subtitle,
           number: row.count,
         }),
-        householdAlertSummary(alerts, t),
+        avoided,
       );
   // Android reads the live region below; iOS has none.
   const isAnnounced = !!atCamera?.isTold && Platform.OS === 'ios';
@@ -107,16 +101,6 @@ export const ScannedProductRow: React.FC<ScannedProductRowProps> = ({
   );
   // Under the row only where there is something to say.
   const says = [
-    alerts.length > 0 && (
-      <HouseholdAlertBadge
-        key="alerts"
-        alerts={alerts}
-        onPress={() =>
-          onShowAlerts({ name: title, alerts, isStale: check === 'stale' })
-        }
-        testID={barcodeTestIDs.scannedRowAlerts(row.id)}
-      />
-    ),
     row.refusal && (
       <Text key="refusal" role="error" tone="error">
         {row.refusal.reason}
@@ -151,8 +135,19 @@ export const ScannedProductRow: React.FC<ScannedProductRowProps> = ({
       ) : null}
       <ListItem
         title={title}
-        // The confirmation's heading says it of every row under it.
-        subtitle={!atCamera && product.needsName ? undefined : subtitle}
+        subtitle={
+          alerts.length > 0 ? (
+            <View style={styles.details}>
+              <Text role={rowType.subtitle} tone="secondary">
+                {details}
+              </Text>
+              <HouseholdAlertBadge alerts={alerts} />
+            </View>
+          ) : (
+            details
+          )
+        }
+        accessibilityLabel={accessibilityLabelOf(title, details, avoided)}
         leftElement={<RowThumbnail uri={product.item?.imageUrl} />}
         onPress={onOpen}
         accessibilityHint={t('labels.tapToEdit')}
@@ -182,6 +177,14 @@ const styles = StyleSheet.create(theme => ({
     position: 'absolute',
     width: 1,
     height: 1,
+  },
+  // The size and the mark, on one line where they fit.
+  details: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: theme.spacing.sm,
+    rowGap: theme.layout.rowTextGap,
   },
   foot: {
     gap: theme.spacing.xs,

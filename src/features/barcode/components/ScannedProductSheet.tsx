@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -15,6 +16,7 @@ import {
   useListedProduct,
   type ShownProduct,
 } from '#features/barcode/hooks/useListedProduct';
+import { useProductDietaryAlerts } from '#features/barcode/hooks/useProductDietaryAlerts';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { listedAnswerOf } from '#features/barcode/utils/listedProduct';
 import { refusedFieldOf } from '#features/barcode/utils/refusedField';
@@ -25,6 +27,7 @@ import type {
   ListedChoices,
   ListedProduct,
 } from '#features/pantry/domain/scanList';
+import { HouseholdAlertDetails } from '#features/profile/ui/HouseholdAlertDetails';
 import { useOpening } from '#hooks/ui/useOpening';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
@@ -60,6 +63,7 @@ const ScannedProductForm: React.FC<ScannedProductFormProps> = ({
   // With no name yet, the name is all that is asked.
   const isUnnamed = name === null;
   const keptIn = row.storageState ?? listState;
+  const { alerts, check } = useProductDietaryAlerts(item?.id ?? null);
   const form = useForm<ScannedProductFormValues, ScannedProductFormContext>({
     resolver: yupResolver(scannedProductSchema),
     context: { asksName },
@@ -153,6 +157,12 @@ const ScannedProductForm: React.FC<ScannedProductFormProps> = ({
           }}
         />
       </SheetHeaderSlot>
+
+      {alerts.length > 0 ? (
+        <View style={styles.alerts}>
+          <HouseholdAlertDetails alerts={alerts} isStale={check === 'stale'} />
+        </View>
+      ) : null}
 
       <DropdownStack>
         {refusal && !refusedOn ? (
@@ -253,8 +263,8 @@ interface ScannedProductSheetProps
 }
 
 /**
- * What a scanned product adds, where it goes, and more about it; for one nobody
- * knows, its name.
+ * What in a scanned product the household avoids, what it adds, where it goes,
+ * and more about it; for one nobody knows, its name.
  */
 export const ScannedProductSheet: React.FC<ScannedProductSheetProps> = ({
   visible,
@@ -283,5 +293,9 @@ export const ScannedProductSheet: React.FC<ScannedProductSheetProps> = ({
 const styles = StyleSheet.create(theme => ({
   content: {
     paddingBottom: theme.spacing.md,
+  },
+  alerts: {
+    gap: theme.layout.stackGap,
+    marginBottom: theme.layout.stackGap,
   },
 }));

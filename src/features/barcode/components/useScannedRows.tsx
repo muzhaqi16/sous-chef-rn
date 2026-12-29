@@ -3,17 +3,14 @@ import { codeOf } from '#features/barcode/hooks/useListedProduct';
 import type { useScanLookups } from '#features/barcode/hooks/useScanLookups';
 import type { ListedProduct } from '#features/pantry/domain/scanList';
 import type { useScanList } from '#features/pantry/hooks/useScanList';
-import { HouseholdAlertsSheet } from '#features/profile/ui/HouseholdAlertsSheet';
-import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
-import type { ShownAlerts } from './ScannedProductRow';
 import { ScannedProductSheet } from './ScannedProductSheet';
 
 /**
  * What the camera and the confirmation let a person do with a scanned product:
- * the handlers of its row, and the sheets the row opens.
+ * the handlers of its row, and the sheet the row opens.
  */
 export function useScannedRows(
   pantryId: string | undefined,
@@ -27,9 +24,6 @@ export function useScannedRows(
     id: string;
     isOpen: boolean;
   } | null>(null);
-  const [alerting, setAlerting] = useState<
-    (ShownAlerts & { isOpen: boolean }) | null
-  >(null);
   const edited = list.rows.find(row => row.id === editing?.id) ?? null;
   const open = (id: string) => setEditing({ id, isOpen: true });
 
@@ -65,44 +59,29 @@ export function useScannedRows(
       onOpen: () => open(row.id),
       onCount: (count: number) => list.setCount(row.id, count),
       onTakeOut: (name: string) => takeOut(row.id, name),
-      onShowAlerts: (shown: ShownAlerts) =>
-        setAlerting({ ...shown, isOpen: true }),
     };
   };
 
   return {
     rowProps,
     open,
-    /** A sheet is open over the rows. */
-    isCovered: !!editing?.isOpen || !!alerting?.isOpen,
-    sheets: (
-      <>
-        <ScannedProductSheet
-          visible={!!editing?.isOpen}
-          row={edited}
-          pantryId={pantryId}
-          listState={list.storageState}
-          onSave={(count, choices) => {
-            if (edited) list.choose(edited.id, count, choices);
-          }}
-          onAbout={() => {
-            if (edited) openAbout(edited);
-          }}
-          onClose={() =>
-            setEditing(current => current && { ...current, isOpen: false })
-          }
-        />
-        <HouseholdAlertsSheet
-          visible={!!alerting?.isOpen}
-          name={alerting?.name ?? ''}
-          alerts={alerting?.alerts ?? []}
-          isStale={!!alerting?.isStale}
-          onDismiss={() =>
-            setAlerting(current => current && { ...current, isOpen: false })
-          }
-          testID={barcodeTestIDs.scannedAlertsSheet}
-        />
-      </>
+    isEditing: !!editing?.isOpen,
+    sheet: (
+      <ScannedProductSheet
+        visible={!!editing?.isOpen}
+        row={edited}
+        pantryId={pantryId}
+        listState={list.storageState}
+        onSave={(count, choices) => {
+          if (edited) list.choose(edited.id, count, choices);
+        }}
+        onAbout={() => {
+          if (edited) openAbout(edited);
+        }}
+        onClose={() =>
+          setEditing(current => current && { ...current, isOpen: false })
+        }
+      />
     ),
   };
 }

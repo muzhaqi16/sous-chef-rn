@@ -18,9 +18,6 @@ export const barcodeTestIDs = {
   scannedRow: (id: string) => `scanned-row-${id}`,
   scannedRowCount: (id: string) => `scanned-row-count-${id}`,
   scannedRowTakeOut: (id: string) => `scanned-row-take-out-${id}`,
-  scannedRowAlerts: (id: string) => `scanned-row-alerts-${id}`,
-  /** Who in the household those alerts concern. */
-  scannedAlertsSheet: 'scanned-alerts-sheet',
   /** The sheet that row opens. */
   scannedProductName: 'scanned-product-name',
   scannedProductPlace: 'scanned-product-place',
