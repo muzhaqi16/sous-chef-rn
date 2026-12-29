@@ -2,10 +2,15 @@ import React from 'react';
 import { View } from 'react-native';
 import Slider from '@callstack/slider';
 import { StyleSheet, withUnistyles } from 'react-native-unistyles';
-import { useTranslation } from '#i18n';
+import { useTranslation, type TranslationKey } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { Text } from '#components/atoms/Text';
-import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
+import {
+  EMPTY_LEVEL,
+  FULL_LEVEL,
+  PART_LEVELS,
+  type PartOf,
+} from '#domain/partLevels';
 import { kitTestIDs } from '#components/testIDs';
 import { useTextEnlarged } from '#hooks/ui/useTextEnlarged';
 import { formatQuantityAsFraction } from '#utils/formatQuantity';
@@ -23,6 +28,15 @@ const MARKS = marksEvery(2);
 /** None, ½ and all, whose words need the room once text is enlarged. */
 const ENLARGED_MARKS = marksEvery(4);
 
+type EndWords = Record<'empty' | 'full', TranslationKey>;
+
+/** What the ends of the track are called; one of something reads 0 to 1. */
+const END_WORDS: Record<PartOf, EndWords | null> = {
+  package: { empty: 'partSlider.empty', full: 'partSlider.full' },
+  all: { empty: 'partSlider.none', full: 'partSlider.all' },
+  one: null,
+};
+
 export interface PartSliderProps {
   /** What the slider is of, as a screen reader names it: "How much is left". */
   label: string;
@@ -33,9 +47,9 @@ export interface PartSliderProps {
   onChange: (level: number) => void;
   /** What the level comes to, as a screen reader says it; its mark, if left out. */
   says?: string | null | undefined;
-  /** A package reads Empty to Full, anything else None to All. */
-  isPackage?: boolean;
-  min?: number;
+  /** A package reads Empty to Full, one of anything else 0 to 1, all there is None to All. */
+  of?: PartOf;
+  /** The highest level the amount can leave it at. */
   max?: number;
   disabled?: boolean;
   testID?: string;
@@ -48,8 +62,7 @@ export const PartSlider: React.FC<PartSliderProps> = ({
   level,
   onChange,
   says,
-  isPackage = false,
-  min = EMPTY_LEVEL,
+  of = 'one',
   max = FULL_LEVEL,
   disabled = false,
   testID,
@@ -59,14 +72,13 @@ export const PartSlider: React.FC<PartSliderProps> = ({
   // The native slider can say again the value it was given.
   const set = (next: number) => {
     if (disabled) return;
-    const held = Math.min(max, Math.max(min, Math.round(next)));
+    const held = Math.min(max, Math.max(EMPTY_LEVEL, Math.round(next)));
     if (held !== level) onChange(held);
   };
   const markLabel = (mark: number) => {
-    if (mark === EMPTY_LEVEL)
-      return t(isPackage ? 'partSlider.empty' : 'partSlider.none');
-    if (mark === FULL_LEVEL)
-      return t(isPackage ? 'partSlider.full' : 'partSlider.all');
+    const ends = END_WORDS[of];
+    if (ends && mark === EMPTY_LEVEL) return t(ends.empty);
+    if (ends && mark === FULL_LEVEL) return t(ends.full);
     return formatQuantityAsFraction(PART_LEVELS[mark] ?? 0);
   };
 
@@ -94,7 +106,6 @@ export const PartSlider: React.FC<PartSliderProps> = ({
           style={styles.slider}
           minimumValue={EMPTY_LEVEL}
           maximumValue={FULL_LEVEL}
-          lowerLimit={min}
           upperLimit={max}
           step={1}
           value={level}
@@ -104,7 +115,7 @@ export const PartSlider: React.FC<PartSliderProps> = ({
       </View>
       <View style={styles.marks}>
         {marks.map(mark => {
-          const isOut = disabled || mark < min || mark > max;
+          const isOut = disabled || mark > max;
           return (
             <AppPressable
               key={mark}

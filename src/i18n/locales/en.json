@@ -1863,13 +1863,18 @@
   "amountInput": {
     "decrease": "Decrease quantity",
     "increase": "Increase quantity",
-    "hint": "Tap to edit manually or use buttons to adjust"
+    "hint": "Tap to edit manually or use buttons to adjust",
+    "remainingAfter": "Remaining: {{amount}} {{unit}}"
   },
   "partSlider": {
     "empty": "Empty",
     "full": "Full",
     "none": "None",
-    "all": "All"
+    "all": "All",
+    "ofOne": "How much of one",
+    "ofLast": "How much of the last one",
+    "left": "How much is left",
+    "leftInOpen": "How much is left of the open one"
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% remaining)",

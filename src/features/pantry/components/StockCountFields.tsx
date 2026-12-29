@@ -8,25 +8,32 @@ import { Reveal } from '#components/atoms/Reveal';
 import { Text } from '#components/atoms/Text';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { AmountInput } from '#components/molecules/AmountInput';
-import { FractionInput } from '#components/molecules/FractionInput';
+import type { PartSliderProps } from '#components/molecules/PartSlider';
 import { RadioRow } from '#components/molecules/RadioRow';
 import { fromDateKey, toDateKey } from '#domain/dateKey';
+import { EMPTY_LEVEL, FULL_LEVEL, partLevelOf } from '#domain/partLevels';
 import type {
   CountEntered,
   CountOpening,
+  CountUnit,
 } from '#entities/pantryItem/domain/countEntry';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import {
+  contentsAtLevel,
+  sealed,
+} from '#entities/pantryItem/domain/openPackage';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
+import { useLastOne } from '#hooks/ui/useLastOne';
+import {
+  formatQuantityDisplay,
   formatQuantityForInput,
   formatQuantityWithUnit,
-  resolveQuantityNotation,
   unitLabel,
 } from '#utils/formatQuantity';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { pantryTestIDs } from '../testIDs';
-import { PackageLevelSlider } from '../ui/PackageLevelSlider';
-import { packageLevelWords } from '../utils/packageLevelWords';
+import type { AmountGivenBy } from '../types';
 import {
   enteredBy,
   howManyIn,
@@ -41,12 +48,12 @@ interface StockCountFieldsProps {
   errors: FieldErrors<StockCountValues> | undefined;
 }
 
-/** Packages are counted whole: how full the open one is has its own control. */
+/** Packages whose pieces are counted are counted whole: the open one's have their own field. */
 const digitsOf = (text: string) => text.replace(/\D/g, '');
 
 /**
- * A count of a stack: how many, how much is left in the open one, and where
- * any beyond the record came from. Each part shows the record until changed.
+ * A count of a stack: how much there is, and where any beyond the record came
+ * from. Each part shows the record until changed.
  */
 export const StockCountFields: React.FC<StockCountFieldsProps> = ({
   opening,
@@ -62,17 +69,20 @@ export const StockCountFields: React.FC<StockCountFieldsProps> = ({
     <View>
       <AmountField
         opening={opening}
-        value={values.amount}
-        onChange={amount => onChange({ amount })}
+        values={values}
+        entered={entered}
+        onChange={onChange}
         error={errors?.amount?.message}
       />
-      {counted.by === 'level' || counted.by === 'portions' ? (
+      {counted.by === 'portions' ? (
         <Reveal open={howManyIn(opening, values) > 0}>
           <View style={styles.revealed}>
-            <OpenPackageField
-              opening={opening}
-              values={values}
-              onChange={onChange}
+            <OpenPiecesField
+              each={counted.each}
+              recorded={counted.left}
+              unit={opening.insideUnit}
+              value={values.left}
+              onChange={left => onChange({ left })}
               error={errors?.left?.message}
             />
           </View>
@@ -93,101 +103,135 @@ export const StockCountFields: React.FC<StockCountFieldsProps> = ({
   );
 };
 
-/** How many there are, or the one amount of stock no count of packages says. */
-const AmountField: React.FC<{
-  opening: CountOpening;
-  value: string | null;
-  onChange: (value: string | null) => void;
-  error: string | undefined;
-}> = ({ opening: { counted, recorded, unit }, value, onChange, error }) => {
+/** What the one the slider is over holds; null unsized, or with only whole ones held. */
+function heldInLast(
+  { counted, insideUnit }: CountOpening,
+  { count }: CountEntered,
+  { others, level }: { others: number; level: number },
+): { held: number; unit: CountUnit } | null {
+  if (counted.by !== 'ones' || !count.packages || !insideUnit) return null;
+  const { value: size = null } = counted.open.size ?? {};
+  const isWhole = level === EMPTY_LEVEL || (level === FULL_LEVEL && others > 0);
+  if (size === null || isWhole) return null;
+  return { held: (count.packages.part || 1) * size, unit: insideUnit };
+}
+
+/** How many there are, a part-used one as its part, or the one amount there is. */
+const AmountField: React.FC<
+  Pick<StockCountFieldsProps, 'opening' | 'values' | 'onChange'> & {
+    entered: CountEntered;
+    error: string | undefined;
+  }
+> = ({ opening, values, entered, onChange, error }) => {
   const { t } = useTranslation('pantry');
+  const { counted, recorded, unit, isPackaged } = opening;
+  const unitInfo = useUnitIndex().get(unit.id) ?? null;
+  const seed = formatQuantityForInput(recorded);
+  const value = values.amount ?? seed;
+  const give = (text: string, by: AmountGivenBy) =>
+    onChange(
+      text === seed ? { amount: null, by: 'preset' } : { amount: text, by },
+    );
+  const last = useLastOne(value, text => give(text, 'level'));
+  const inLast = heldInLast(opening, entered, last);
+  const says =
+    inLast &&
+    t(last.others > 0 ? 'packageLevel.leftInOpen' : 'addToPantry.amountLeft', {
+      count: inLast.held,
+      amount: formatQuantityDisplay(inLast.held, inLast.unit),
+    });
+
+  const sliderOf = (): Omit<PartSliderProps, 'says'> | null => {
+    const testID = pantryTestIDs.packageLevel;
+    if (counted.by === 'portions') return null;
+    if (counted.by === 'ones') {
+      return {
+        label: t(last.others > 0 ? 'partSlider.leftInOpen' : 'partSlider.left'),
+        isLabelShown: last.others > 0 && says === null,
+        level: last.level,
+        of: isPackaged ? 'package' : 'one',
+        onChange: last.onChange,
+        testID,
+      };
+    }
+    // One amount has no last one: the slider is over what is recorded.
+    if (recorded <= 0) return null;
+    const all = sealed({ value: recorded, step: unitInfo?.step ?? 0 });
+    return {
+      label: t('partSlider.left'),
+      level: partLevelOf((parseFractionalInput(value) ?? 0) / recorded),
+      of: 'all',
+      onChange: level =>
+        give(formatQuantityForInput(contentsAtLevel(all, level)), 'level'),
+      testID,
+    };
+  };
+
   const isMeasured =
     counted.by === 'amount' &&
     (counted.of === 'measure' || counted.of === 'contents');
-  const isWhole = counted.by === 'level' || counted.by === 'portions';
-  const seed = formatQuantityForInput(recorded, {
-    notation: isMeasured
-      ? resolveQuantityNotation(unit.isDisplayedAsFraction)
-      : 'mixed',
-  });
-  const field = {
-    value: value ?? seed,
-    onChangeText: (typed: string) => {
-      const text = isWhole ? digitsOf(typed) : typed;
-      onChange(text === seed ? null : text);
-    },
-    error,
-    testID: pantryTestIDs.countAmount,
-  };
-  return isMeasured ? (
-    <FractionInput
-      {...field}
-      label={t('stockCount.howMuch', { unit: unitLabel(unit) })}
-    />
-  ) : (
+  const isWhole = counted.by === 'portions';
+  return (
     <AmountInput
-      {...field}
-      label={t('stockCount.howMany', {
-        unit: unitLabel(unit, { form: 'name', quantity: 2 }),
-      })}
+      label={
+        isMeasured
+          ? t('stockCount.howMuch', { unit: unitLabel(unit) })
+          : t('stockCount.howMany', {
+              unit: unitLabel(unit, { form: 'name', quantity: 2 }),
+            })
+      }
+      value={value}
+      onChangeText={text => give(isWhole ? digitsOf(text) : text, 'typed')}
       notation={isWhole ? 'decimal' : 'mixed'}
+      unit={unitInfo}
+      error={error}
+      says={error ? null : says}
+      slider={sliderOf()}
+      testID={pantryTestIDs.countAmount}
     />
   );
 };
 
-/** How much the open package holds: judged by eye, or its pieces counted. */
-const OpenPackageField: React.FC<
-  Pick<StockCountFieldsProps, 'opening' | 'values' | 'onChange'> & {
-    error: string | undefined;
-  }
-> = ({ opening, values, onChange, error }) => {
+/** The pieces left in the open package, of the `each` a full one holds. */
+const OpenPiecesField: React.FC<{
+  each: number;
+  recorded: number;
+  unit: CountUnit | null;
+  value: string | null;
+  onChange: (value: string | null) => void;
+  error: string | undefined;
+}> = ({ each, recorded, unit, value, onChange, error }) => {
   const { t } = useTranslation('pantry');
-  const { counted, insideUnit } = opening;
-  if (counted.by === 'level') {
-    const { open } = counted;
-    const level = values.level ?? open.level;
-    const says = packageLevelWords(open, level, insideUnit);
-    return (
-      <>
-        <View style={styles.openOne}>
-          <Text role="label">
-            {howManyIn(opening, values) <= 1
-              ? t('packageLevel.label')
-              : t('stockCount.openOne')}
-          </Text>
-          <Text role="body" tone="secondary">
-            {says}
-          </Text>
-        </View>
-        <PackageLevelSlider
-          level={level}
-          onChange={next =>
-            onChange({ level: next === open.level ? null : next })
-          }
-          says={says}
-          // The count above it says how many there are.
-          others={0}
-        />
-      </>
-    );
-  }
-  if (counted.by !== 'portions') return null;
-  const seed = formatQuantityForInput(counted.left);
+  const seed = formatQuantityForInput(recorded);
+  const shown = value ?? seed;
+  const pieces = parseFractionalInput(shown) ?? 0;
+  const give = (text: string) => onChange(text === seed ? null : text);
   return (
     <AmountInput
       label={t('stockCount.openOneHolds', {
-        unit: unitLabel(insideUnit, { form: 'name', quantity: 2 }),
+        unit: unitLabel(unit, { form: 'name', quantity: 2 }),
       })}
-      value={values.left ?? seed}
-      onChangeText={typed => {
-        const pieces = parseFractionalInput(typed);
-        const left =
-          pieces !== null && pieces > counted.each
-            ? formatQuantityForInput(counted.each)
-            : typed;
-        onChange({ left: left === seed ? null : left });
-      }}
+      value={shown}
+      onChangeText={text =>
+        give(
+          (parseFractionalInput(text) ?? 0) > each
+            ? formatQuantityForInput(each)
+            : text,
+        )
+      }
       error={error}
+      slider={{
+        label: t('partSlider.left'),
+        level: partLevelOf(pieces / each),
+        of: 'package',
+        onChange: level =>
+          give(
+            formatQuantityForInput(
+              contentsAtLevel(sealed({ value: each, step: 1 }), level),
+            ),
+          ),
+        testID: pantryTestIDs.packageLevel,
+      }}
       testID={pantryTestIDs.countLeft}
     />
   );
@@ -305,13 +349,6 @@ const styles = StyleSheet.create(theme => ({
   revealed: {
     gap: theme.spacing.sm,
     paddingTop: theme.layout.stackGap,
-  },
-  openOne: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    columnGap: theme.spacing.sm,
   },
   source: {
     gap: theme.spacing.sm,

@@ -203,7 +203,7 @@ export const StockCheckItem: React.FC<StockCheckItemProps> = ({
             onPress={onToggle}
             style={variantStyles.head}
             accessibilityRole="button"
-            accessibilityState={{ expanded: isOpen }}
+            accessibilityState={{ expanded: showsDetail }}
           >
             <RowThumbnail uri={row.photoUrl} />
             <View style={variantStyles.what}>

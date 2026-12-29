@@ -371,26 +371,28 @@ export function startedAmong(
 }
 
 /**
- * The packages a stack holds. Its size is its default: it is each one's only
- * where each says so.
+ * The packages a stack holds. What each holds is its purchase's to say: the
+ * stack's own size is the default of the next one bought.
  */
 export function packagesIn(
   stack: Pick<PantryItem, 'quantity' | 'activeBatchCount'> & Weighed,
   batches: readonly (Pick<PantryItemBatch, 'quantity' | 'status'> & Weighed)[],
 ): PackagesHeld {
   const active = batches.filter(isActive);
-  const isEachDefault =
-    stack.activeBatchCount <= 1 ||
-    (active.length === stack.activeBatchCount &&
-      active.every(
-        ({ netWeight, netWeightUnit }) =>
-          netWeight === stack.netWeight &&
-          netWeightUnit?.id === stack.netWeightUnit?.id,
-      ));
-  return {
-    started: startedAmong(stack.quantity, active),
-    size: isEachDefault ? stack.netWeight : null,
+  const [first, ...others] = active;
+  const statedBy = ({ netWeight, netWeightUnit }: Weighed): number | null =>
+    netWeightUnit?.id === stack.netWeightUnit?.id ? netWeight : null;
+  const sizeOf = (): number | null => {
+    if (active.length < stack.activeBatchCount && stack.activeBatchCount > 1) {
+      return null;
+    }
+    if (!first || (first.netWeight === null && others.length === 0)) {
+      return stack.netWeight;
+    }
+    const size = statedBy(first);
+    return others.every(other => statedBy(other) === size) ? size : null;
   };
+  return { started: startedAmong(stack.quantity, active), size: sizeOf() };
 }
 
 /** What a change leaves a package holding, in the stack's own unit. */

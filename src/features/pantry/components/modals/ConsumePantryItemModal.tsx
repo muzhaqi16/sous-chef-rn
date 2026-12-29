@@ -21,7 +21,7 @@ import {
   estimatedDrawOf,
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
-import { deductionLevelOf } from '#features/pantry/utils/deductionLevel';
+import { actionLevelOf } from '#features/pantry/utils/deductionLevel';
 import type { UsagePurpose } from '#entities/pantryItem/domain/usage';
 import { commonStyles } from '#styles/commonStyles';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
@@ -154,9 +154,9 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
       );
       if (!judged.ok) return;
       setSentFrom(shared);
-      const level = deductionLevelOf(judged.amount, shared);
+      const level = actionLevelOf(judged.amount, shared);
       const quantity = level?.amount ?? judged.amount;
-      if (level?.isPackage) {
+      if (level?.of === 'package') {
         Telemetry.trackEvent('package_amount_stated', {
           where: 'use',
           by: givenBy,

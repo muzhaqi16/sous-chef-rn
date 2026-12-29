@@ -5,7 +5,7 @@ import {
   type ReadingSystem,
   type UnitType,
 } from '#domain/measure';
-import { PART_FRACTIONS } from '#domain/partLevels';
+import { PART_FRACTIONS, SEEN_WINDOW } from '#domain/partLevels';
 
 type UnitShape = { id: string; symbol: string };
 
@@ -29,9 +29,6 @@ const FRACTION_WINDOW = 0.002;
 
 /** How far a held count may sit from a whole one and still be it. */
 const WHOLE_WINDOW = 1e-6;
-
-/** How far a count left may sit from a whole one and read as it: no one sees a hundredth of a can. */
-const SEEN_WINDOW = 0.01;
 
 const STOCK_NOISE_SCALE = 1e9;
 

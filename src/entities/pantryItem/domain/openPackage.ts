@@ -1,7 +1,12 @@
-import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
+import {
+  EMPTY_LEVEL,
+  FULL_LEVEL,
+  PART_LEVELS,
+  partLevelOf,
+} from '#domain/partLevels';
 import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
 import type { PantryItem, StackUnit } from './pantryItem';
-import { leftAsRead, snapStock } from './stockDisplay';
+import { snapStock } from './stockDisplay';
 
 /** What one package holds, in a unit rounded to `step`. */
 interface PackageSize {
@@ -9,7 +14,7 @@ interface PackageSize {
   readonly step: number;
 }
 
-/** The one package of a stack whose fill can be judged by eye. */
+/** The one of a stack that is part used, or the next to be: a jar, an egg. */
 export interface OpenPackage {
   /** How much of it is recorded as left, 0 to 1. */
   readonly left: number;
@@ -20,38 +25,54 @@ export interface OpenPackage {
   readonly size: PackageSize | null;
 }
 
-const levelOf = (left: number, slack = SAME_QUANTITY_TOLERANCE): number =>
-  left < slack * 2
-    ? EMPTY_LEVEL
-    : PART_LEVELS.indexOf(leftAsRead(Math.min(left, 1), 'COUNT'));
+/** What a size is known by on a stack: what its packages all hold, and its unit. */
+type SizedStack = Pick<
+  PantryItem,
+  'heldQuantity' | 'fullPackages' | 'netWeightUnit'
+>;
 
-type JudgedStack = Pick<PantryItem, 'heldQuantity' | 'netWeight'> & {
-  readonly unit: Pick<StackUnit, 'type' | 'isContainer'>;
-  /** The dozen it is shown in; null where it reads in its own unit. */
-  readonly displayUnit: object | null;
-};
+/** What one package of a stack holds, as its unit is rounded; null unsized. */
+export const sizeIn = (
+  { netWeightUnit }: Pick<PantryItem, 'netWeightUnit'>,
+  size: number | null,
+): PackageSize | null =>
+  size !== null && size > 0 && netWeightUnit
+    ? { value: size, step: netWeightUnit.step }
+    : null;
 
-/**
- * Whether how full one of a stack is can be judged by eye: a container's, or a
- * piece's where it is the last one, one is part used already, or it has a size
- * as a package does (1 pc of whey). Twelve eggs are counted.
- */
-export function isJudgedByEye({
+/** The one of a stack a level is about ({@link openPackageOf}), from its packages. */
+export const openOneOf = (
+  stack: SizedStack,
+  { started, size }: { readonly started: number; readonly size: number | null },
+): OpenPackage | null =>
+  openPackageOf({
+    held: stack.heldQuantity,
+    fullPackages: stack.fullPackages,
+    started,
+    size: sizeIn(stack, size),
+  });
+
+/** Whether one of a stack holds something: a jar, a pack of 10, 1 pc of 900 g. */
+export const isPackaged = ({
   unit,
-  heldQuantity: held,
   netWeight,
-  displayUnit,
-}: JudgedStack): boolean {
-  if (unit.type !== 'COUNT') return false;
-  if (unit.isContainer) return true;
-  if (held <= 0) return false;
-  const isPartUsed = snapStock(held - Math.floor(held)) > 0;
-  return held <= 1 || isPartUsed || (netWeight !== null && !displayUnit);
-}
+  portionUnitId,
+}: Pick<PantryItem, 'netWeight' | 'portionUnitId'> & {
+  readonly unit: Pick<StackUnit, 'isContainer'>;
+}): boolean => unit.isContainer || netWeight !== null || portionUnitId !== null;
+
+/** One nobody opened, or anything whole, holding `size`. */
+export const sealed = (size: PackageSize | null): OpenPackage => ({
+  left: 1,
+  level: FULL_LEVEL,
+  others: 0,
+  size,
+});
+
+const roundedTo = (step: number, amount: number): number =>
+  step > 0 ? snapStock(Math.round(amount / step) * step) : amount;
 
 interface PackagedStack {
-  /** What a package holds is counted (10 cans), so it is counted, not judged. */
-  readonly holdsPortions?: boolean;
   /** The packages held, a part-used one as its part. */
   readonly held: number;
   /** The unopened ones among them. */
@@ -62,26 +83,23 @@ interface PackagedStack {
 }
 
 /**
- * The package a level is about, of a stack judged by eye ({@link isJudgedByEye}):
- * the open one, or one of the unopened where none is. Null where no one is.
+ * The one a level is about: the open one, or one of the unopened where none is.
+ * Null where it is no one of them.
  */
 export function openPackageOf({
-  holdsPortions = false,
   held,
   fullPackages,
   started,
   size,
 }: PackagedStack): OpenPackage | null {
   const part = snapStock(held - fullPackages);
-  if (holdsPortions || held <= 0 || part < 0 || part >= 1) {
-    return null;
-  }
+  if (held <= 0 || part < 0 || part >= 1) return null;
   // Two part-used ones add up to a part no package is at.
   if (started - fullPackages !== (part === 0 ? 0 : 1)) return null;
   const left = part === 0 ? 1 : part;
   return {
     left,
-    level: levelOf(left),
+    level: partLevelOf(left),
     others: part === 0 ? fullPackages - 1 : fullPackages,
     size: size && size.value > 0 ? size : null,
   };
@@ -99,8 +117,8 @@ export function contentsAtLevel(
   if (!size) return null;
   if (level === recorded) return snapStock(left * size.value);
   const exact = snapStock((PART_LEVELS[level] ?? 0) * size.value);
-  const rounded = snapStock(Math.round(exact / size.step) * size.step);
-  return level !== FULL_LEVEL && levelOf(rounded / size.value) === level
+  const rounded = roundedTo(size.step, exact);
+  return level !== FULL_LEVEL && partLevelOf(rounded / size.value) === level
     ? rounded
     : exact;
 }
@@ -153,16 +171,14 @@ export function packageReached(
     if (unit === 'packages' || !open.size || level === EMPTY_LEVEL)
       return exact;
     // Rounded as its unit is, where that still leaves it at the level.
-    const { step } = open.size;
-    const rounded =
-      step > 0 ? snapStock(Math.round(exact / step) * step) : exact;
+    const rounded = roundedTo(open.size.step, exact);
     const left = snapStock(into.left + gone - rounded / each);
-    return levelOf(left) === level ? rounded : exact;
+    return partLevelOf(left) === level ? rounded : exact;
   };
   return {
     open: into,
     level: Math.min(
-      levelOf(snapStock(into.left + gone - packages), slack),
+      partLevelOf(snapStock(into.left + gone - packages), slack),
       max,
     ),
     max,

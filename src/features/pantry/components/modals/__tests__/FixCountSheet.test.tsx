@@ -122,11 +122,20 @@ it.each<{
   {
     what: 'one jar fewer, the open one as it was',
     of: jars(2.5),
-    opensOn: '3',
-    change: [type('2')],
+    opensOn: '2 1/2',
+    change: [type('1 1/2')],
     sends: packages(1, 0.5, 'jar'),
     reads: '1 1/2 jars',
     says: 'Counted 1 jar less',
+  },
+  {
+    what: 'the open one finished, the others as they were',
+    of: jars(2.5),
+    opensOn: '2 1/2',
+    change: [setLevel(0)],
+    sends: packages(2, 0, 'jar'),
+    reads: '2 jars',
+    says: 'Counted 1/2 jar less',
   },
   {
     what: 'the open one emptier than recorded',
@@ -140,7 +149,7 @@ it.each<{
   {
     what: 'the open one fuller than recorded, which is nothing more',
     of: jars(1.25),
-    opensOn: '2',
+    opensOn: '1 1/4',
     change: [setLevel(1 / 2)],
     sends: packages(1, 0.5, 'jar'),
     reads: '1 1/2 jars',

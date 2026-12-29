@@ -367,12 +367,12 @@ const avocado = aPantryItem({
 });
 const HALF_LEVEL = PART_LEVELS.indexOf(1 / 2);
 
-it.each<[string, PantryItemSeed, number, string, object, string]>([
+it.each<[string, PantryItemSeed, number, string, object, string | null]>([
   [
     'half a jar as half of one',
     honey,
     HALF_LEVEL,
-    'About 1/2 left',
+    '1/2',
     {
       answer: 'SOME_LEFT',
       packages: {
@@ -386,7 +386,7 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
     'half a carton as what is in it',
     carton,
     HALF_LEVEL,
-    'About 1/2 left, 32 fl oz',
+    '32 fl oz left',
     {
       answer: 'SOME_LEFT',
       packages: {
@@ -400,7 +400,7 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
     'half a carton of two bought on two days as a full one and what is in it',
     twoCartons(64),
     HALF_LEVEL,
-    'About 1/2 left, 32 fl oz',
+    '32 fl oz left in the open one',
     {
       answer: 'SOME_LEFT',
       packages: {
@@ -414,7 +414,7 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
     'half a carton of two sizes as a part of one, which has no one size',
     twoCartons(32),
     HALF_LEVEL,
-    'About 1/2 left',
+    '1/2',
     {
       answer: 'SOME_LEFT',
       packages: {
@@ -428,7 +428,7 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
     'half of the last piece as half of one',
     avocado,
     HALF_LEVEL,
-    'About 1/2 left',
+    '1/2',
     {
       answer: 'SOME_LEFT',
       packages: {
@@ -436,7 +436,8 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
         openPackage: { value: 0.5, unit: { id: 'unit-pc' } },
       },
     },
-    'level',
+    // An avocado is no package.
+    null,
   ],
   [
     'an empty jar as used up',
@@ -478,9 +479,9 @@ it.each<[string, PantryItemSeed, number, string, object, string]>([
       }),
     }),
   ]);
-  expect(counted('package_amount_stated')).toEqual([
-    { where: 'stock_check', by: givenBy },
-  ]);
+  expect(counted('package_amount_stated')).toEqual(
+    givenBy === null ? [] : [{ where: 'stock_check', by: givenBy }],
+  );
 });
 
 it('opens the row being answered, and folds the others into what they say', async () => {
@@ -488,6 +489,9 @@ it('opens the row being answered, and folds the others into what they say', asyn
   const headOf = (name: string, expanded: boolean) =>
     screen.getByRole('button', { name: new RegExp(`^${name}`), expanded });
 
+  // Marked, it has nothing to open before its answer.
+  fireEvent.press(headOf('Eggs', false));
+  expect(headOf('Eggs', false)).toBeVisible();
   countAs('eggs', '5');
   expect(headOf('Eggs', true)).toBeVisible();
   pick('milk', 'USED_UP');
@@ -579,7 +583,7 @@ it("asks a refused level again from where the stack stands by then, so saving it
   );
 
   expect(screen.getByText(t('pantryScreen.stockCheckStale'))).toBeVisible();
-  expect(slider()).toHaveAccessibilityValue({ text: 'About 1/2 left' });
+  expect(slider()).toHaveAccessibilityValue({ text: '1/2' });
 
   // Moved, the row is answered again, and says so no more.
   mark(EMPTY_LEVEL);
@@ -595,7 +599,7 @@ it("asks a refused level again from where the stack stands by then, so saving it
   });
 });
 
-// No one level is of two open jars.
+// No one level is of two open jars, so the slider is over what they hold together.
 it('asks for the one amount of a stack with two part-used jars', async () => {
   const stack = {
     ...honey,
@@ -610,8 +614,15 @@ it('asks for the one amount of a stack with two part-used jars', async () => {
 
   recount(stack.id);
 
-  expect(screen.getByTestId(pantryTestIDs.countAmount)).toBeVisible();
-  expect(screen.queryByTestId(pantryTestIDs.packageLevel)).toBeNull();
+  const amount = screen.getByTestId(pantryTestIDs.countAmount);
+  expect(amount).toHaveDisplayValue('3/4');
+  expect(
+    screen.getByTestId(pantryTestIDs.packageLevel),
+  ).toHaveAccessibilityValue({ text: 'All' });
+  fireEvent.press(
+    screen.getByTestId(pantryTestIDs.packageLevelMark(HALF_LEVEL)),
+  );
+  expect(amount).toHaveDisplayValue('0.38');
 });
 
 it('refuses a count it cannot read on the field, and sends nothing', async () => {

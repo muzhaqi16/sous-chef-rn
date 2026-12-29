@@ -892,7 +892,7 @@ describe('a cook of the lines shown', () => {
     expect(edited({ stackId: 'pi-2' })).toBe(true);
     expect(edited({ stackId: 'pi-1' })).toBe(false);
     expect(edited({ amount: { quantity: 1, unitId: 'unit-cup' } })).toBe(true);
-    expect(edited({ amount: undefined })).toBe(false);
+    expect(edited({ amount: { quantity: 2, unitId: 'unit-cup' } })).toBe(false);
   });
 
   it('leaves out a line whose amount the cook cleared', async () => {

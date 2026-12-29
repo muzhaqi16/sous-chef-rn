@@ -1,3 +1,4 @@
+import type { AmountUnit } from '#domain/partLevels';
 import type {
   ItemCondition,
   StorageState,
@@ -51,7 +52,7 @@ export interface PantryActionSharedState {
   activeUnit: UnitLabelSource;
   activeUnitId: string | undefined;
   /** What the selected unit is; null until the device holds it. */
-  activeUnitInfo: Pick<Unit, 'type' | 'step' | 'isDisplayedAsFraction'> | null;
+  activeUnitInfo: (AmountUnit & Pick<Unit, 'type'>) | null;
   /** A non-tracking unit is selected, so quantities need conversion. */
   isConvertedUnit: boolean;
   /**

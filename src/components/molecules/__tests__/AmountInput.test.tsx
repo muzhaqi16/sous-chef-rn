@@ -151,7 +151,7 @@ describe('AmountInput', () => {
           label: 'How much is left',
           level: 4,
           max: 6,
-          isPackage: true,
+          of: 'package',
           onChange: onLevel,
           testID: 'part',
         }}
@@ -170,5 +170,40 @@ describe('AmountInput', () => {
 
     // Past the most it can hold, a mark sets nothing.
     expect(screen.getByTestId('part-8')).toBeDisabled();
+  });
+
+  it('slides the last one, which stays the one shown once it is emptied', () => {
+    const Jars = () => {
+      const [value, setValue] = React.useState('1 1/2');
+      return (
+        <AmountInput
+          value={value}
+          onChangeText={setValue}
+          unit={{ isDisplayedAsFraction: false, isContainer: true, step: 0.01 }}
+        />
+      );
+    };
+    render(<Jars />);
+    const field = screen.getByLabelText('Quantity value');
+
+    fireEvent.press(screen.getByText('Empty'));
+    expect(field).toHaveDisplayValue('1');
+    expect(screen.getByRole('adjustable')).toHaveAccessibilityValue({
+      text: 'Empty',
+    });
+
+    fireEvent.press(screen.getByText('Full'));
+    expect(field).toHaveDisplayValue('2');
+  });
+
+  it.each([
+    [
+      'grams, which no one takes a part of',
+      { isDisplayedAsFraction: false, isContainer: false, step: 1 },
+    ],
+    ['people, who are given no unit', undefined],
+  ])('gives no slider for %s', (_of, unit) => {
+    render(<AmountInput {...defaultProps} unit={unit} />);
+    expect(screen.queryByRole('adjustable')).toBeNull();
   });
 });

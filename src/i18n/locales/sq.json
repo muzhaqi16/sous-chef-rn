@@ -1863,13 +1863,18 @@
   "amountInput": {
     "decrease": "Zvogëlo sasinë",
     "increase": "Rrit sasinë",
-    "hint": "Trokit për ta modifikuar manualisht ose përdor butonat për ta rregulluar"
+    "hint": "Trokit për ta modifikuar manualisht ose përdor butonat për ta rregulluar",
+    "remainingAfter": "Mbetet: {{amount}} {{unit}}"
   },
   "partSlider": {
     "empty": "Bosh",
     "full": "Plot",
     "none": "Asgjë",
-    "all": "Gjithë"
+    "all": "Gjithë",
+    "ofOne": "Sa nga një",
+    "ofLast": "Sa nga i fundit",
+    "left": "Sa ka mbetur",
+    "leftInOpen": "Sa ka mbetur nga ai i hapuri"
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% e mbetur)",

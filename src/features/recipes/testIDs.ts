@@ -58,8 +58,7 @@ export const recipesTestIDs = {
   cookReviewUnavailable: 'recipe-cook-review-unavailable',
   cookLine: (ingredientId: string) => `cook-line-${ingredientId}`,
   cookLineAmount: (ingredientId: string) => `cook-line-amount-${ingredientId}`,
-  cookShare: (ingredientId: string, share: string) =>
-    `cook-share-${share}-${ingredientId}`,
+  cookLineLevel: (ingredientId: string) => `cook-line-level-${ingredientId}`,
   cookEnterSize: (ingredientId: string) => `cook-enter-size-${ingredientId}`,
   cookChooseItem: (ingredientId: string) => `cook-choose-item-${ingredientId}`,
   cookUseNextTime: (ingredientId: string) =>

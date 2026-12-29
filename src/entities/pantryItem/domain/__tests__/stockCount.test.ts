@@ -1,9 +1,8 @@
-import { FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
+import { FULL_LEVEL } from '#domain/partLevels';
 import type { PantryItemBatch } from '../pantryItem';
 import {
   boughtBeyond,
-  countAtLevel,
-  countOfPieces,
+  countOfOnes,
   countOfPortions,
   type CountedBy,
   type CountOfPackages,
@@ -92,14 +91,10 @@ const bought = (over: Partial<PantryItemBatch>): PantryItemBatch => ({
 const countedBy = (stack: Stack, batches: PantryItemBatch[] = []): CountedBy =>
   stockRecordOf(stack, batches).counted;
 
-/** Packages counted, the open one at the level `fraction` full; as recorded where none is said. */
-const jars = (counted: CountedBy, packages: number, fraction?: number) => {
-  if (counted.by !== 'level') throw new Error('not counted by a level');
-  return countAtLevel(
-    counted.open,
-    packages,
-    fraction === undefined ? counted.open.level : PART_LEVELS.indexOf(fraction),
-  );
+/** So many of them, the last a part: jars, or pieces. */
+const ones = (counted: CountedBy, amount: number) => {
+  if (counted.by !== 'ones') throw new Error('not counted one by one');
+  return countOfOnes(counted.open, amount);
 };
 const cartons = (_counted: CountedBy, packages: number, left: number) =>
   countOfPortions(packages, left, 12);
@@ -118,37 +113,43 @@ it.each<
   [
     '2 of 3 jars, the open one half full as recorded',
     holding(2.5),
-    by => jars(by, 2),
+    by => ones(by, 1.5),
     { full: 1, part: 0.5, open: half, beyond: 0 },
   ],
   [
     '2 full tubs, one of them now half',
     holding(2),
-    by => jars(by, 2, 1 / 2),
+    by => ones(by, 1.5),
     { full: 1, part: 0.5, open: half, beyond: 0 },
   ],
   [
     'the open one fuller than recorded, which finds nothing',
     holding(1.25),
-    by => jars(by, 2, 3 / 4),
+    by => ones(by, 1.75),
     { full: 1, part: 0.75, open: { value: 0.75, of: 'package' }, beyond: 0 },
+  ],
+  [
+    'an open one two fifths full, as it was typed',
+    holding(1, BAGS_OF_500),
+    by => ones(by, 0.4),
+    { full: 0, part: 0.4, open: { value: 0.4, of: 'package' }, beyond: 0 },
   ],
   [
     'the open one empty, which is one fewer',
     holding(2.5),
-    by => jars(by, 3, 0),
+    by => ones(by, 2),
     { full: 2, part: 0, open: NONE, beyond: 0 },
   ],
   [
     'a third of a 500 g bag, to the gram',
     holding(1, BAGS_OF_500),
-    by => jars(by, 1, 1 / 3),
+    by => ones(by, 1 / 3),
     { full: 0, part: 0.334, open: { value: 167, of: 'contents' }, beyond: 0 },
   ],
   [
     'seven eighths of a 2 fl oz bottle, between two half ounces',
     holding(1, BOTTLES_OF_2),
-    by => jars(by, 1, 7 / 8),
+    by => ones(by, 7 / 8),
     {
       full: 0,
       part: 0.875,
@@ -159,37 +160,37 @@ it.each<
   [
     '5 cans where 3 were',
     holding(3),
-    by => jars(by, 5),
+    by => ones(by, 5),
     { full: 5, part: 0, open: NONE, beyond: 2 },
   ],
   [
     '4 jars, one of them half, where 2 were',
     holding(2),
-    by => jars(by, 4, 1 / 2),
+    by => ones(by, 3.5),
     { full: 3, part: 0.5, open: half, beyond: 2 },
   ],
   [
     '2 where nothing was',
     holding(0),
-    by => jars(by, 2),
+    by => ones(by, 2),
     { full: 2, part: 0, open: NONE, beyond: 2 },
   ],
   [
     'none',
     holding(2.5),
-    by => jars(by, 0),
+    by => ones(by, 0),
     { full: 0, part: 0, open: NONE, beyond: 0 },
   ],
   [
     '18 eggs where a dozen were',
     holding(12, PIECES),
-    () => countOfPieces(18),
+    by => ones(by, 18),
     { full: 18, part: 0, open: NONE, beyond: 6 },
   ],
   [
     'an onion and a half where 2 were',
     holding(2, PIECES),
-    () => countOfPieces(1.5),
+    by => ones(by, 1.5),
     { full: 1, part: 0.5, open: half, beyond: 0 },
   ],
   [
@@ -265,14 +266,18 @@ it.each<[string, Stack, CountedBy, PantryItemBatch[]?]>([
   [
     'a dozen eggs, by the piece',
     holding(12, PIECES),
-    { by: 'pieces', pieces: 12 },
+    {
+      by: 'ones',
+      held: 12,
+      open: { left: 1, level: FULL_LEVEL, others: 11, size: null },
+    },
   ],
   [
     'one avocado, by how much of it is left',
     holding(1, PIECES),
     {
-      by: 'level',
-      packages: 1,
+      by: 'ones',
+      held: 1,
       open: { left: 1, level: FULL_LEVEL, others: 0, size: null },
     },
   ],
@@ -283,30 +288,23 @@ it.each<[string, Stack, CountedBy, PantryItemBatch[]?]>([
 it('records nothing for a count left as it opened', () => {
   const by = countedBy(holding(2.3));
 
-  expect(isAsRecorded(by, jars(by, 3))).toBe(true);
-  expect(isAsRecorded(by, jars(by, 2))).toBe(false);
-  expect(isAsRecorded(by, jars(by, 3, PART_LEVELS[FULL_LEVEL]))).toBe(false);
+  expect(isAsRecorded(by, ones(by, 2.3))).toBe(true);
+  expect(isAsRecorded(by, ones(by, 2))).toBe(false);
+  expect(isAsRecorded(by, ones(by, 3))).toBe(false);
 });
 
 it.each([
-  ['the open one right', holding(2), 4, undefined, null, null],
-  ['the open one wrong too', holding(2), 4, 1 / 2, [1, 0.5], null],
-  ['nothing there before', holding(0), 2, undefined, null, null],
-  [
-    'nothing there before, and one opened',
-    holding(0),
-    2,
-    1 / 2,
-    null,
-    [1, 0.5],
-  ],
+  ['the open one right', holding(2), 4, null, null],
+  ['the open one wrong too', holding(2), 3.5, [1, 0.5], null],
+  ['nothing there before', holding(0), 2, null, null],
+  ['nothing there before, and one opened', holding(0), 1.5, null, [1, 0.5]],
 ])(
   'restocks what was bought beyond the record: %s',
-  (_case, stack, packages, level, before, after) => {
+  (_case, stack, amount, before, after) => {
     const by = countedBy(stack);
     const counts = (count: CountOfPackages | null) =>
       count && [count.full, count.part];
-    const restocked = boughtBeyond(by, jars(by, packages, level));
+    const restocked = boughtBeyond(by, ones(by, amount));
 
     expect(restocked.bought).toBe(2);
     expect(counts(restocked.before)).toEqual(before);

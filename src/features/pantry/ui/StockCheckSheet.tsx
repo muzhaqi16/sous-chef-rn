@@ -333,18 +333,29 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
 };
 
 /**
- * A refused row's answer, asked again over the stack as it is now: the open
- * one goes back to where that stands, so saving it unmoved undoes no one's use.
+ * A refused row's answer, asked again over the stack as it is now: a level goes
+ * back to where that stands, so saving it unmoved undoes no one's use.
  */
 const refusedValues = (
   values: StockCheckRowValues | undefined,
-): StockCheckRowValues => ({
-  ...values,
-  seen: undefined,
-  ...(values?.count && {
-    count: { ...values.count, level: null, left: null },
-  }),
-});
+): StockCheckRowValues => {
+  const count = values?.count;
+  const asRecorded: Pick<StockCountValues, 'amount' | 'by'> = {
+    amount: null,
+    by: 'preset',
+  };
+  return {
+    ...values,
+    seen: undefined,
+    ...(count && {
+      count: {
+        ...count,
+        ...(count.by === 'level' && asRecorded),
+        left: null,
+      },
+    }),
+  };
+};
 
 /**
  * Up to five doubtful stacks, each answered Still have or Gone, with another

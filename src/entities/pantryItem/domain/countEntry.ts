@@ -6,10 +6,10 @@ import {
 } from '#domain/measure';
 import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
 import type { PantryItemBatch, StackWithUnit } from './pantryItem';
+import { isPackaged } from './openPackage';
 import {
   boughtBeyond,
-  countAtLevel,
-  countOfPieces,
+  countOfOnes,
   countOfPortions,
   packagesBeyond,
   stockRecordOf,
@@ -23,6 +23,7 @@ import {
 import {
   countFactorOver,
   inCountedUnit,
+  leftAsRead,
   shownStock,
   snapStock,
 } from './stockDisplay';
@@ -49,14 +50,14 @@ export interface CountOpening extends StockRecord {
   readonly insideUnit: CountUnit | null;
   /** The stack's own unit, which what is beyond the record reads in. */
   readonly ownUnit: CountUnit;
+  /** It is held in packages, which empty; false for pieces and loose stock. */
+  readonly isPackaged: boolean;
 }
 
 /** What a person changed of a count; each null while it is as recorded. */
 export interface CountEntry {
   /** How many, or the one amount, in the opening's unit. */
   readonly amount: number | null;
-  /** The level the open package is at. */
-  readonly level: number | null;
   /** The pieces left in the open package. */
   readonly left: number | null;
 }
@@ -131,13 +132,19 @@ function recordedIn(
 ): Figure & Pick<CountOpening, 'factor' | 'insideUnit'> {
   const { unit } = stack;
   switch (counted.by) {
-    case 'level':
+    case 'ones': {
+      const shown = shownStock(counted.held, unit, stack.displayUnit);
+      const factor =
+        stack.displayUnit && shown.unit === stack.displayUnit
+          ? countFactorOver(stack.displayUnit, unit.id)
+          : null;
       return {
-        recorded: counted.packages,
-        unit,
-        factor: 1,
+        recorded: factor ? shown.quantity : leftAsRead(counted.held, 'COUNT'),
+        unit: shown.unit,
+        factor: factor ?? 1,
         insideUnit: counted.open.size && stack.netWeightUnit,
       };
+    }
     case 'portions':
       return {
         recorded: counted.packages,
@@ -145,19 +152,6 @@ function recordedIn(
         factor: 1,
         insideUnit: stack.portionUnit,
       };
-    case 'pieces': {
-      const shown = shownStock(counted.pieces, unit, stack.displayUnit);
-      const factor =
-        stack.displayUnit && shown.unit === stack.displayUnit
-          ? countFactorOver(stack.displayUnit, unit.id)
-          : null;
-      return {
-        recorded: shown.quantity,
-        unit: shown.unit,
-        factor: factor ?? 1,
-        insideUnit: null,
-      };
-    }
     case 'amount':
       return {
         ...recordedAmount(stack, counted.of, system),
@@ -178,6 +172,7 @@ export function countOpeningOf(
     ...record,
     ...recordedIn(stack, record.counted, system),
     ownUnit: stack.unit,
+    isPackaged: isPackaged(stack),
   };
 }
 
@@ -189,16 +184,11 @@ const wentBy = (change: number, slack = 0): CountWent => {
 function packagesEntered(
   counted: Exclude<CountedBy, { by: 'amount' }>,
   amount: number,
-  { level, left }: Pick<CountEntry, 'level' | 'left'>,
+  left: number | null,
 ): CountOfPackages {
-  switch (counted.by) {
-    case 'level':
-      return countAtLevel(counted.open, amount, level ?? counted.open.level);
-    case 'portions':
-      return countOfPortions(amount, left ?? counted.left, counted.each);
-    case 'pieces':
-      return countOfPieces(amount);
-  }
+  return counted.by === 'ones'
+    ? countOfOnes(counted.open, amount)
+    : countOfPortions(amount, left ?? counted.left, counted.each);
 }
 
 const heldIn = ({ full, part }: CountOfPackages): number => full + part;
@@ -224,11 +214,12 @@ export function countEntered(
     };
   }
   const own = inCountedUnit(amount, factor);
-  const packages = packagesEntered(counted, own, entry);
-  const asRecorded = packagesEntered(counted, inCountedUnit(recorded, factor), {
-    level: null,
-    left: null,
-  });
+  const packages = packagesEntered(counted, own, entry.left);
+  const asRecorded = packagesEntered(
+    counted,
+    inCountedUnit(recorded, factor),
+    null,
+  );
   const beyond = packagesBeyond(counted, packages);
   return {
     count: { packages },
@@ -246,13 +237,13 @@ export function countedAmount(
 ): { readonly quantity: number; readonly unit: CountUnit } {
   if (!count.packages) return { quantity: count.amount.quantity, unit };
   const { full, part, open } = count.packages;
-  if (counted.by === 'pieces') {
+  if (factor !== 1) {
     return { quantity: snapStock((full + part) / factor), unit };
   }
   const each =
     open.of === 'portions' && counted.by === 'portions'
       ? counted.each
-      : open.of === 'contents' && counted.by === 'level'
+      : open.of === 'contents' && counted.by === 'ones'
       ? counted.open.size?.value
       : undefined;
   return part > 0 && each !== undefined && insideUnit

@@ -186,7 +186,6 @@
     "title": "Korrigjo sasinë",
     "howMany": "Sa {{unit}}",
     "howMuch": "Sa ka, në {{unit}}",
-    "openOne": "Ai që është nisur",
     "openOneHolds": "Ka mbetur në paketimin e hapur, në {{unit}}",
     "more": "{{amount}} më shumë nga sa kishim",
     "alreadyHere": "Ishte këtu",
@@ -336,20 +335,12 @@
     "stockLastConfirmed": "Konfirmimi i fundit: {{when}}"
   },
   "packageLevel": {
-    "label": "Sa ka mbetur",
-    "openOneLabel": "Sa ka mbetur nga ai i hapuri",
-    "empty": "Bosh",
-    "full": "Plot",
-    "about": "Ka mbetur rreth {{fraction}}",
-    "withAmount": "{{level}}, {{amount}}",
-    "othersUnopened_one": "Edhe {{count}} e pahapur",
-    "othersUnopened_other": "Edhe {{count}} të pahapura"
+    "leftInOpen": "Kanë mbetur {{amount}} në atë të hapurin"
   },
   "deduction": {
     "invalidWaste": "Shkruaj sa ke hedhur",
     "exceedsAvailableConsume": "Nuk mund të përdorësh më shumë se sa ke ({{amount}} {{unit}})",
     "exceedsAvailableWaste": "Nuk mund të hedhësh më shumë se sa ke ({{amount}} {{unit}})",
-    "remainingAfter": "Mbetet: {{amount}} {{unit}}",
     "exceedsAvailable": "Tejkalon sasinë e disponueshme ({{amount}} {{unit}})",
     "stockMovedTitle": "Nuk ka mbetur aq",
     "stockMoved": "Një pjesë është përdorur që kur e hape këtë. Kontrollo sa ka mbetur dhe provo përsëri."

@@ -435,9 +435,6 @@
     "optionalNotTaken": "Optional, nothing is taken",
     "notInPantry": "{{amount}}. Not in your pantry, so nothing is taken.",
     "howMuch": "{{amount}} can't be worked out for {{name}}. Nothing is taken until you say how much.",
-    "shareLittle": "A little",
-    "shareOpened": "What's open",
-    "shareAll": "All of it",
     "amountUsed": "Amount used ({{unit}})",
     "chooseItem": "Choose from your pantry",
     "chooseAnother": "Choose another item",
@@ -452,7 +449,6 @@
   "markCookedModal": {
     "markCooked": "Mark cooked",
     "servingsMade": "Servings made",
-    "servingsPlaceholderPrefix": "e.g., {{count}}",
     "deductFromPantry": "Deduct from pantry",
     "deductFromPantryDesc": "Automatically reduce ingredient quantities in your pantry",
     "notesPlaceholder": "How did it turn out?"

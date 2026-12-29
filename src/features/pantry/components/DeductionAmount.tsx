@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import type { FocusableInputRef } from '#components/atoms/inputRef';
 import { TextLink } from '#components/atoms/TextLink';
 import { AmountInput } from '#components/molecules/AmountInput';
-import { amountStepOf, EMPTY_LEVEL } from '#domain/partLevels';
+import { EMPTY_LEVEL } from '#domain/partLevels';
 import { ConversionPreview } from '#features/pantry/components/ConversionPreview';
 import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -12,7 +12,7 @@ import type {
   AmountGivenBy,
   PantryActionSharedState,
 } from '#features/pantry/types';
-import { deductionLevelOf } from '#features/pantry/utils/deductionLevel';
+import { actionLevelOf } from '#features/pantry/utils/deductionLevel';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';
 import { useTranslation } from '#i18n';
 import {
@@ -49,7 +49,7 @@ export const DeductionAmount: React.FC<DeductionAmountProps> = ({
     amount,
     shared,
   );
-  const level = deductionLevelOf(amount, shared);
+  const level = actionLevelOf(amount, shared);
   // A row made offline holds a unit with no symbol to name.
   const unit = unitLabel(shared.activeUnit);
   const isShort = !!remaining && !!available && remaining.quantity < 0;
@@ -69,13 +69,13 @@ export const DeductionAmount: React.FC<DeductionAmountProps> = ({
         required
         value={value}
         onChangeText={text => onGive(text, 'typed')}
-        step={amountStepOf(shared.activeUnitInfo)}
+        unit={shared.activeUnitInfo}
         error={error ?? exceeds}
         accessory={accessory}
         testID={testID}
         says={
           remaining && !isShort && !error
-            ? t('deduction.remainingAfter', {
+            ? t('amountInput.remainingAfter', {
                 amount: formatQuantityForDisplay(remaining.quantity),
                 unit: unitLabel(remaining.unit, {
                   quantity: remaining.quantity,
@@ -85,12 +85,12 @@ export const DeductionAmount: React.FC<DeductionAmountProps> = ({
         }
         slider={{
           label: level?.isOneOfSeveral
-            ? t('packageLevel.openOneLabel')
-            : t('packageLevel.label'),
+            ? t('partSlider.leftInOpen')
+            : t('partSlider.left'),
           isLabelShown: level?.isOneOfSeveral,
           level: level?.level ?? EMPTY_LEVEL,
           max: level?.max,
-          isPackage: level?.isPackage ?? shared.isPackaged,
+          of: level?.of ?? (shared.isPackaged ? 'package' : 'one'),
           disabled: !level,
           onChange: next => {
             if (level)

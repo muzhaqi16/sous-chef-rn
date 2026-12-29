@@ -1863,13 +1863,18 @@
   "amountInput": {
     "decrease": "Reducir cantidad",
     "increase": "Aumentar cantidad",
-    "hint": "Toca para editar manualmente o usa los botones para ajustar"
+    "hint": "Toca para editar manualmente o usa los botones para ajustar",
+    "remainingAfter": "Restante: {{amount}} {{unit}}"
   },
   "partSlider": {
     "empty": "Vacío",
     "full": "Lleno",
     "none": "Nada",
-    "all": "Todo"
+    "all": "Todo",
+    "ofOne": "Cuánto de uno",
+    "ofLast": "Cuánto del último",
+    "left": "Cuánto queda",
+    "leftInOpen": "Cuánto queda del que está abierto"
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% restante)",

@@ -435,9 +435,6 @@
     "optionalNotTaken": "Opsional, nuk zbritet asgjë",
     "notInPantry": "{{amount}}. Nuk është në qilarin tënd, ndaj nuk zbritet asgjë.",
     "howMuch": "Nuk llogaritet dot sa është {{amount}} nga {{name}}. Nuk zbritet asgjë derisa ta tregosh.",
-    "shareLittle": "Pak",
-    "shareOpened": "Ajo që është hapur",
-    "shareAll": "E gjitha",
     "amountUsed": "Sasia e përdorur ({{unit}})",
     "chooseItem": "Zgjidh nga qilari",
     "chooseAnother": "Zgjidh një artikull tjetër",
@@ -452,7 +449,6 @@
   "markCookedModal": {
     "markCooked": "Shëno si të gatuar",
     "servingsMade": "Pjesë të bëra",
-    "servingsPlaceholderPrefix": "p.sh. {{count}}",
     "deductFromPantry": "Zbrit nga qilari",
     "deductFromPantryDesc": "Zvogëlo automatikisht sasitë e përbërësve në qilarin tënd",
     "notesPlaceholder": "Si dolën?"

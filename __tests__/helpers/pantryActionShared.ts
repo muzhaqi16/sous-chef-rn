@@ -32,6 +32,7 @@ export function pantryActionShared(
       type: 'VOLUME',
       step: 0.125,
       isDisplayedAsFraction: true,
+      isContainer: false,
     },
     isConvertedUnit: false,
     exactFactor: 1,

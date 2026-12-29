@@ -1,12 +1,14 @@
 import type { Amount, UnitType } from '#domain/measure';
 import type { ExpiryKind } from '#domain/expiry';
 import { firstNonBlank } from '#domain/firstNonBlank';
-import { FULL_LEVEL } from '#domain/partLevels';
+import { lastOneOf, PART_LEVELS } from '#domain/partLevels';
+import { isSameQuantity } from '#domain/quantityText';
 import {
   contentsAtLevel,
-  isJudgedByEye,
   leftAtLevel,
-  openPackageOf,
+  openOneOf,
+  sealed,
+  sizeIn,
   type OpenPackage,
 } from './openPackage';
 import {
@@ -28,10 +30,10 @@ export type AmountOf = 'measure' | 'packages' | 'contents' | 'portions';
 
 /** What a stack is counted by, and its record in that. */
 export type CountedBy =
-  /** Packages, the open one judged by eye. */
+  /** Packages or pieces, a part-used one as its part. */
   | {
-      readonly by: 'level';
-      readonly packages: number;
+      readonly by: 'ones';
+      readonly held: number;
       readonly open: OpenPackage;
     }
   /** Packages of so many pieces `each`, the open one's counted. */
@@ -41,8 +43,6 @@ export type CountedBy =
       readonly left: number;
       readonly each: number;
     }
-  /** Pieces, in the stack's own unit. */
-  | { readonly by: 'pieces'; readonly pieces: number }
   /** One amount: a weight, or packages more than one of which is part used. */
   | { readonly by: 'amount'; readonly of: AmountOf };
 
@@ -92,9 +92,6 @@ export const writtenNote = (note: string | null | undefined): string | null => {
 export const isMeasured = (type: UnitType): boolean =>
   type === 'WEIGHT' || type === 'VOLUME';
 
-/** A package nobody opened, as the one a count of an empty stack is judged by. */
-const SEALED = { left: 1, level: FULL_LEVEL, others: 0 };
-
 function countedBy(
   stack: CountedStack,
   batches: readonly PantryItemBatch[],
@@ -118,21 +115,10 @@ function countedBy(
     const left = part > 0 ? snapStock(part * each) : each;
     return { by: 'portions', packages: started, left, each };
   }
-  if (!isJudgedByEye(stack)) return { by: 'pieces', pieces: held };
-  const sized =
-    size !== null && size > 0 && stack.netWeightUnit
-      ? { value: size, step: stack.netWeightUnit.step }
-      : null;
   return {
-    by: 'level',
-    packages: started,
-    open: openPackageOf({
-      holdsPortions: false,
-      held,
-      fullPackages,
-      started,
-      size: sized,
-    }) ?? { ...SEALED, size: sized },
+    by: 'ones',
+    held,
+    open: openOneOf(stack, { started, size }) ?? sealed(sizeIn(stack, size)),
   };
 }
 
@@ -193,7 +179,7 @@ function openAt(
 }
 
 /** `started` packages, the open one at `level`. */
-export function countAtLevel(
+function countAtLevel(
   open: OpenPackage,
   started: number,
   level: number,
@@ -224,15 +210,31 @@ export function countOfPieces(pieces: number): CountOfPackages {
   return { full, part, open: { value: part, of: 'package' } };
 }
 
+/**
+ * So many, the last of them a part. One left where it is recorded is as
+ * recorded, though what it holds only reads as that part.
+ */
+export function countOfOnes(
+  open: OpenPackage,
+  amount: number,
+): CountOfPackages {
+  const { others, level } = lastOneOf(amount);
+  const part = amount - others;
+  const isAtLevel =
+    isSameQuantity(part, PART_LEVELS[level] ?? 0) ||
+    isSameQuantity(part, open.left);
+  return isAtLevel
+    ? countAtLevel(open, others + 1, level)
+    : countOfPieces(amount);
+}
+
 /** The packages a stack is recorded to hold; null where it is one amount. */
 function recordedPackages(counted: CountedBy): CountOfPackages | null {
   switch (counted.by) {
-    case 'level':
-      return countAtLevel(counted.open, counted.packages, counted.open.level);
+    case 'ones':
+      return countOfOnes(counted.open, counted.held);
     case 'portions':
       return countOfPortions(counted.packages, counted.left, counted.each);
-    case 'pieces':
-      return countOfPieces(counted.pieces);
     case 'amount':
       return null;
   }

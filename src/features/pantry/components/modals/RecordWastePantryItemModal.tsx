@@ -19,7 +19,7 @@ import {
   estimatedDrawOf,
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
-import { deductionLevelOf } from '#features/pantry/utils/deductionLevel';
+import { actionLevelOf } from '#features/pantry/utils/deductionLevel';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
@@ -137,9 +137,9 @@ const WasteForm: React.FC<WasteFormProps> = ({
       );
       if (!judged.ok) return;
       setSentFrom(shared);
-      const level = deductionLevelOf(judged.amount, shared);
+      const level = actionLevelOf(judged.amount, shared);
       const quantity = level?.amount ?? judged.amount;
-      if (level?.isPackage) {
+      if (level?.of === 'package') {
         Telemetry.trackEvent('package_amount_stated', {
           where: 'waste',
           by: givenBy,

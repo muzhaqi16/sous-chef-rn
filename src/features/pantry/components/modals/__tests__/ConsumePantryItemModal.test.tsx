@@ -127,7 +127,7 @@ const stepLevel = (actionName: 'increment' | 'decrement') =>
   fireEvent(level(), 'accessibilityAction', { nativeEvent: { actionName } });
 /** What a level says it leaves. */
 const leaves = (amount: string, unit = 'jar') => ({
-  text: t('deduction.remainingAfter', { amount, unit }),
+  text: t('amountInput.remainingAfter', { amount, unit }),
 });
 const LEFT_WOULD_BE = (amount: string) =>
   t('deduction.exceedsAvailable', { amount, unit: 'lbs' });
@@ -350,7 +350,7 @@ it.each<[string, PantryItemSeed, string, string]>([
         aPantryItemBatch({ id: 'b2', quantity: 0.5 }),
       ],
     },
-    '3/8',
+    '0.38',
     '1/2',
   ],
 ])('sets a level of all there is of %s', (_of, stack, half, twoThirds) => {
@@ -387,7 +387,7 @@ describe('a spoonful of a jar that says no size', () => {
     expect(screen.getByText('4 tbsp, about 1/4 jar')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        t('deduction.remainingAfter', { amount: '3/4', unit: 'jar' }),
+        t('amountInput.remainingAfter', { amount: '3/4', unit: 'jar' }),
       ),
     ).toBeOnTheScreen();
     await confirm();

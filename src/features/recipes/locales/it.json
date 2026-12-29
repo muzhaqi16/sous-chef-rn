@@ -435,9 +435,6 @@
     "optionalNotTaken": "Opzionale, non si sottrae nulla",
     "notInPantry": "{{amount}}. Non è nella tua dispensa, quindi non si sottrae nulla.",
     "howMuch": "Non si può calcolare quanto sia {{amount}} di {{name}}. Non si sottrae nulla finché non lo indichi.",
-    "shareLittle": "Un po’",
-    "shareOpened": "Quello già aperto",
-    "shareAll": "Tutto",
     "amountUsed": "Quantità usata ({{unit}})",
     "chooseItem": "Scegli dalla dispensa",
     "chooseAnother": "Scegli un altro articolo",
@@ -452,7 +449,6 @@
   "markCookedModal": {
     "markCooked": "Segna come cucinato",
     "servingsMade": "Porzioni preparate",
-    "servingsPlaceholderPrefix": "es., {{count}}",
     "deductFromPantry": "Sottrai dalla dispensa",
     "deductFromPantryDesc": "Riduci automaticamente le quantità degli ingredienti nella dispensa",
     "notesPlaceholder": "Com'è venuto?"

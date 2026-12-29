@@ -1,17 +1,31 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
-import { FractionInput } from '#components/molecules/FractionInput';
 import { readingOf, type Amount, type ReadingSystem } from '#domain/measure';
-import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { takesParts } from '#domain/partLevels';
+import {
+  deductionLevelOf,
+  takenFromStack,
+} from '#entities/pantryItem/domain/deductionLevel';
+import {
+  withItsUnit,
+  type PantryItem,
+} from '#entities/pantryItem/domain/pantryItem';
+import {
+  insideAtShare,
+  purchasesOf,
+} from '#entities/pantryItem/domain/packages';
 import { leftAsRead } from '#entities/pantryItem/domain/stockDisplay';
+import { stockLeft } from '#entities/pantryItem/domain/stockLeft';
+import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
 import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
 import { useEstimateWords } from '#features/pantry/hooks/useEstimateWords';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
@@ -20,10 +34,9 @@ import {
   amountEntryOf,
   drawsOf,
   insideUsed,
-  sharesOf,
   type CookLine,
   type LineChange,
-  type PackageShare,
+  type StackOption,
 } from '#features/recipes/domain/cookReview';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -35,6 +48,7 @@ import {
   formatQuantityForInput,
   formatQuantityWithUnit,
   formatReading,
+  resolveQuantityNotation,
   unitLabel,
 } from '#utils/formatQuantity';
 
@@ -119,12 +133,6 @@ const takenOf = (
   );
 };
 
-const SHARE_WORDS: Partial<Record<PackageShare, TranslationKey<'recipes'>>> = {
-  little: 'cookSheet.shareLittle',
-  opened: 'cookSheet.shareOpened',
-  all: 'cookSheet.shareAll',
-};
-
 /** One ingredient of the cook: what it takes, and what changes that. */
 export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
   line,
@@ -201,9 +209,10 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
         </View>
       ) : null}
 
-      {isOpen && !substitute ? (
+      {isOpen && option && !substitute ? (
         <AmountEntryField
           line={line}
+          option={option}
           units={units}
           onChange={onChange}
           onEnterSize={onEnterSize}
@@ -257,66 +266,95 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
   );
 };
 
-/**
- * How much is taken: an amount, or a share of a package its unit can't
- * measure. The input keeps one place in both, as typing in it can turn one
- * into the other.
- */
-const AmountEntryField: React.FC<
-  Pick<IngredientMatchRowProps, 'line' | 'onChange' | 'onEnterSize'> & {
-    units: UnitIndex;
-  }
-> = ({ line, units, onChange, onEnterSize }) => {
+interface AmountEntryFieldProps
+  extends Pick<IngredientMatchRowProps, 'line' | 'onChange' | 'onEnterSize'> {
+  option: StackOption;
+  units: UnitIndex;
+}
+
+/** How much is taken, and what it leaves. */
+const AmountEntryField: React.FC<AmountEntryFieldProps> = ({
+  line,
+  option,
+  units,
+  onChange,
+  onEnterSize,
+}) => {
   const { t } = useTranslation('recipes');
-  const { ingredient, option, amount, isEstimated } = line;
-  const entry = amountEntryOf(line);
-  if (!option || !entry) return null;
+  const batches = usePantryItemBatches(option.stack.id);
+  const { ingredient, isEstimated } = line;
+  const { unitId, all, quantity, asksSize } = amountEntryOf(line, option);
+  const unit = units.get(unitId) ?? null;
   const { stack } = option;
-  const shares = entry.by === 'share' ? sharesOf(stack) : [];
-  const asksSize = entry.by === 'share' && !entry.isSizeKnown;
-  const picked = shares.find(
-    ({ quantity }) =>
-      !isEstimated &&
-      amount?.unitId === stack.unitId &&
-      amount.quantity === quantity,
-  );
+
+  // An estimate of a package is a figure nobody counts in.
+  const shown = asksSize && isEstimated ? null : quantity;
+  const seed = (value: number | null) =>
+    formatQuantityForInput(value, {
+      notation: takesParts(unit) ? 'mixed' : 'decimal',
+    });
+  // The field keeps its own text, so a half-typed "1." survives; it is seeded
+  // again only when the amount changes from outside it.
+  const [text, setText] = useState(() => seed(shown));
+  const [synced, setSynced] = useState(shown);
+  if (shown !== synced) {
+    setSynced(shown);
+    setText(seed(shown));
+  }
+  // A field holding no amount takes nothing, never the last one.
+  const take = (taken: number | null) =>
+    onChange({ amount: taken ? { quantity: taken, unitId } : null });
+
+  const counted = withItsUnit(stack);
+  const level =
+    counted &&
+    deductionLevelOf(quantity, takenFromStack(counted, batches, { all, unit }));
+  const remainingOf = (): string | null => {
+    if (!counted) return null;
+    const share = Math.max(0, 1 - (quantity ?? 0) / all);
+    const inside = insideAtShare(counted, share, purchasesOf(counted, batches));
+    const left = stockLeft(counted, inside);
+    const notation = resolveQuantityNotation(left.isDisplayedAsFraction);
+    return t('amountInput.remainingAfter', {
+      amount: formatQuantityForDisplay(left.quantity, { notation }),
+      unit: unitLabel(left.unit, { quantity: left.quantity, notation }),
+    });
+  };
   return (
     <>
-      {shares.length > 0 ? (
-        <ChipScrollRow
-          options={shares.map(({ share, quantity }) => {
-            const words = SHARE_WORDS[share];
-            return {
-              key: share,
-              label: words ? t(words) : formatQuantityForDisplay(quantity),
-              testID: recipesTestIDs.cookShare(ingredient.id, share),
-            };
-          })}
-          selected={picked?.share ?? []}
-          onSelect={key => {
-            const share = shares.find(offered => offered.share === key);
-            if (!share) return;
-            // A second press on the picked share goes back to the recipe's amount.
-            onChange({
-              amount:
-                share === picked
-                  ? undefined
-                  : { quantity: share.quantity, unitId: stack.unitId },
-            });
-          }}
-          edgeFadeColor="surface"
-        />
-      ) : null}
-      {entry.unitId ? (
-        <AmountInput
-          // An estimate of a package is a figure nobody counts in.
-          amount={asksSize && isEstimated ? null : amount}
-          unitId={entry.unitId}
-          units={units}
-          testID={recipesTestIDs.cookLineAmount(ingredient.id)}
-          onChange={onChange}
-        />
-      ) : null}
+      <AmountInput
+        label={t('cookSheet.amountUsed', { unit: unitLabel(unit) })}
+        value={text}
+        onChangeText={typed => {
+          setText(typed);
+          const parsed = parseFractionalInput(typed);
+          const taken = parsed !== null && parsed > 0 ? parsed : null;
+          setSynced(taken);
+          take(taken);
+        }}
+        // Blank over an estimate, which the line words; else nothing is taken.
+        placeholder={quantity === null ? '0' : ''}
+        unit={unit}
+        says={remainingOf()}
+        slider={
+          level
+            ? {
+                label: t(
+                  level.isOneOfSeveral
+                    ? 'partSlider.leftInOpen'
+                    : 'partSlider.left',
+                ),
+                isLabelShown: level.isOneOfSeveral,
+                level: level.level,
+                max: level.max,
+                of: level.of,
+                onChange: next => take(level.amountAt(next)),
+                testID: recipesTestIDs.cookLineLevel(ingredient.id),
+              }
+            : null
+        }
+        testID={recipesTestIDs.cookLineAmount(ingredient.id)}
+      />
       {asksSize ? (
         <View style={styles.linkRow}>
           <TextLink
@@ -327,45 +365,6 @@ const AmountEntryField: React.FC<
         </View>
       ) : null}
     </>
-  );
-};
-
-const AmountInput: React.FC<{
-  amount: Amount | null;
-  unitId: string;
-  units: UnitIndex;
-  testID: string;
-  onChange: (change: LineChange) => void;
-}> = ({ amount, unitId, units, testID, onChange }) => {
-  const { t } = useTranslation('recipes');
-  const unit = units.get(unitId);
-  const quantity = amount?.unitId === unitId ? amount.quantity : null;
-  const seed = (value: number | null) =>
-    formatQuantityForInput(value, {
-      notation: unit?.isDisplayedAsFraction ? 'mixed' : 'decimal',
-    });
-  // The field keeps its own text, so a half-typed "1." survives; it is seeded
-  // again only when the amount changes from outside it.
-  const [text, setText] = useState(() => seed(quantity));
-  const [synced, setSynced] = useState(quantity);
-  if (quantity !== synced) {
-    setSynced(quantity);
-    setText(seed(quantity));
-  }
-  return (
-    <FractionInput
-      label={t('cookSheet.amountUsed', { unit: unitLabel(unit) })}
-      value={text}
-      onChangeText={typed => {
-        setText(typed);
-        // A field holding no amount takes nothing, never the last one.
-        const parsed = parseFractionalInput(typed);
-        const next = parsed !== null && parsed > 0 ? parsed : null;
-        setSynced(next);
-        onChange({ amount: next === null ? null : { quantity: next, unitId } });
-      }}
-      testID={testID}
-    />
   );
 };
 

@@ -44,15 +44,14 @@ export const stockCheckSchema = object({
 export type StockCheckRowValues = InferType<typeof rowSchema>;
 export type StockCheckFormValues = InferType<typeof stockCheckSchema>;
 
-/** How a row's amount was given; null where no level was offered for it. */
+/** How a row's amount was given; null where it is not of a package. */
 export function amountGivenBy(
   { opening }: StockCheckRow,
   values: StockCheckRowValues | undefined,
 ): AmountGivenBy | null {
   const count = values?.answer === 'SOME_LEFT' ? values.count : undefined;
-  if (!count || opening.counted.by !== 'level') return null;
-  if (count.level !== null) return 'level';
-  return count.amount === null ? 'preset' : 'typed';
+  const isOfPackages = opening.isPackaged && opening.counted.by === 'ones';
+  return count && isOfPackages ? count.by : null;
 }
 
 /** A row's answer as the server takes it; null for one nobody answered. */

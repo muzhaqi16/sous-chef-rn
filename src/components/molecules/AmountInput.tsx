@@ -16,12 +16,16 @@ import {
 } from '#utils/formatQuantity';
 import { Label } from '#components/atoms/Label';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
+import { useLastOne } from '#hooks/ui/useLastOne';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { Text } from '#components/atoms/Text';
+import { kitTestIDs } from '#components/testIDs';
 import {
   PartSlider,
   type PartSliderProps,
 } from '#components/molecules/PartSlider';
+import { FieldRow } from '#components/atoms/FieldRow';
+import { amountStepOf, takesParts, type AmountUnit } from '#domain/partLevels';
 
 interface AmountInputProps {
   label?: string;
@@ -31,10 +35,19 @@ interface AmountInputProps {
   error?: string;
   placeholder?: string;
   min?: number;
+  /** What − and + move by, where the unit does not say. */
   step?: number;
+  /**
+   * The unit the amount is in, null while none is known: it says what − and +
+   * move by, and gives a slider over the last one. Left out for what no part of
+   * one is asked for, such as people or minutes.
+   */
+  unit?: AmountUnit | null;
+  /** The field the unit is picked in, beside the number; the slider runs under both. */
+  unitField?: React.ReactNode;
   disabled?: boolean;
   required?: boolean;
-  /** How a stepped value is written; `decimal` for a field whose parser takes no `/`. */
+  /** How a stepped value is written; `decimal`, as in whole grams, takes no `/`. */
   notation?: QuantityNotation;
   testID?: string;
   /** The field, for a host that focuses it; attached in a sheet or out. */
@@ -49,8 +62,8 @@ interface AmountInputProps {
   says?: string | null;
   /** More on what it comes to, under `says`, such as what it converts to. */
   children?: React.ReactNode;
-  /** The part of one the amount leaves or makes; none where no part is asked. */
-  slider?: Omit<PartSliderProps, 'says'>;
+  /** What the slider is over, where that is not the last one of the amount; null for none. */
+  slider?: Omit<PartSliderProps, 'says'> | null;
 }
 
 /**
@@ -64,10 +77,12 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   error,
   placeholder = '1',
   min = 0,
-  step = 1,
+  unit,
+  step = amountStepOf(unit),
+  unitField,
   disabled = false,
   required = false,
-  notation = 'mixed',
+  notation = unit && !takesParts(unit) ? 'decimal' : 'mixed',
   testID,
   ref,
   returnKeyType,
@@ -131,68 +146,93 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     onSubmitEditing,
   };
 
+  const { others, ...last } = useLastOne(value, onChangeText);
+  const overLastOne: Omit<PartSliderProps, 'says'> | null =
+    unit === undefined || !takesParts(unit)
+      ? null
+      : {
+          ...last,
+          label: t(others > 0 ? 'partSlider.ofLast' : 'partSlider.ofOne'),
+          isLabelShown: others > 0,
+          of: unit?.isContainer ? 'package' : 'one',
+          disabled,
+          testID: testID ? kitTestIDs.partSlider(testID) : undefined,
+        };
+  const shownSlider = slider === undefined ? overLastOne : slider;
+
+  const amount = (
+    <View style={variantStyles.labelled}>
+      {label ? (
+        <Label required={required} {...field.labelProps}>
+          {label}
+        </Label>
+      ) : null}
+      {/* Not one accessible element: that hides the field from VoiceOver,
+            so a value could only be stepped, never typed. */}
+      <View style={variantStyles.row}>
+        <View style={variantStyles.container}>
+          <IconButton
+            name="remove-outline"
+            size="xs"
+            tone={disabled ? 'iconDisabled' : 'onPrimary'}
+            onPress={handleDecrement}
+            accessibilityLabel={t('amountInput.decrease')}
+            accessibilityHint={t('a11y.currentQuantity', { value })}
+            accessibilityRole="button"
+            disabled={disabled}
+            filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
+            style={variantStyles.stepper}
+          />
+
+          <QuantityTextInput
+            ref={node => assignRef(ref, node)}
+            {...inputProps}
+            takesFractions={notation !== 'decimal'}
+            // Between the steppers of a half-width counter it would leave no
+            // room for "1 1/4".
+            slashKey="above"
+          />
+
+          <IconButton
+            name="add"
+            size="xs"
+            tone={disabled ? 'iconDisabled' : 'onPrimary'}
+            onPress={handleIncrement}
+            accessibilityLabel={t('amountInput.increase')}
+            accessibilityHint={t('a11y.currentQuantity', { value })}
+            accessibilityRole="button"
+            disabled={disabled}
+            filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
+            style={variantStyles.stepper}
+          />
+        </View>
+        {accessory}
+      </View>
+      {error ? (
+        <Text role="error" tone="error">
+          {error}
+        </Text>
+      ) : null}
+      {says ? (
+        <Text role="caption" tone="secondary">
+          {says}
+        </Text>
+      ) : null}
+      {children}
+    </View>
+  );
+
   return (
     <View style={variantStyles.amount}>
-      <View style={variantStyles.labelled}>
-        {label ? (
-          <Label required={required} {...field.labelProps}>
-            {label}
-          </Label>
-        ) : null}
-        {/* Not one accessible element: that hides the field from VoiceOver,
-            so a value could only be stepped, never typed. */}
-        <View style={variantStyles.row}>
-          <View style={variantStyles.container}>
-            <IconButton
-              name="remove-outline"
-              size="xs"
-              tone={disabled ? 'iconDisabled' : 'onPrimary'}
-              onPress={handleDecrement}
-              accessibilityLabel={t('amountInput.decrease')}
-              accessibilityHint={t('a11y.currentQuantity', { value })}
-              accessibilityRole="button"
-              disabled={disabled}
-              filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
-              style={variantStyles.stepper}
-            />
-
-            <QuantityTextInput
-              ref={node => assignRef(ref, node)}
-              {...inputProps}
-              takesFractions={notation !== 'decimal'}
-              // Between the steppers of a half-width counter it would leave no
-              // room for "1 1/4".
-              slashKey="above"
-            />
-
-            <IconButton
-              name="add"
-              size="xs"
-              tone={disabled ? 'iconDisabled' : 'onPrimary'}
-              onPress={handleIncrement}
-              accessibilityLabel={t('amountInput.increase')}
-              accessibilityHint={t('a11y.currentQuantity', { value })}
-              accessibilityRole="button"
-              disabled={disabled}
-              filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
-              style={variantStyles.stepper}
-            />
-          </View>
-          {accessory}
-        </View>
-        {error ? (
-          <Text role="error" tone="error">
-            {error}
-          </Text>
-        ) : null}
-        {says ? (
-          <Text role="caption" tone="secondary">
-            {says}
-          </Text>
-        ) : null}
-        {children}
-      </View>
-      {slider ? <PartSlider {...slider} says={says} /> : null}
+      {unitField ? (
+        <FieldRow>
+          {amount}
+          {unitField}
+        </FieldRow>
+      ) : (
+        amount
+      )}
+      {shownSlider ? <PartSlider {...shownSlider} says={says} /> : null}
     </View>
   );
 };

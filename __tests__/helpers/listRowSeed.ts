@@ -347,10 +347,21 @@ const CONTAINERS: ReadonlySet<string> = new Set([
   'tub',
 ]);
 
+/** What an amount in a unit is rounded to, as the API states it; 0.01 for any other. */
+const PRECISIONS: ReadonlyMap<string, number> = new Map([
+  ['g', 1],
+  ['mL', 1],
+  ['oz', 0.1],
+  ['fl oz', 0.5],
+  ['tbsp', 0.5],
+  ['tsp', 0.25],
+  ['cup', 0.125],
+]);
+
 /**
  * A reference row as a test states it: a unit is shown in decimals, is no
- * count of another and is a container only by its symbol, unless it says; a
- * category's type is held under the feed's alias.
+ * count of another, and is a container and rounded only by its symbol, unless
+ * it says; a category's type is held under the feed's alias.
  */
 export const statedReference = (
   stated: Record<string, unknown>,
@@ -369,6 +380,7 @@ export const statedReference = (
       unitRole: CONTAINERS.has(String(stated.symbol))
         ? 'CONTAINER'
         : 'MEASUREMENT',
+      minPrecision: PRECISIONS.get(String(stated.symbol)) ?? 0.01,
       ...stated,
     };
   }

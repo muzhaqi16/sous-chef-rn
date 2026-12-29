@@ -186,7 +186,6 @@
     "title": "Corregir la cantidad",
     "howMany": "Cantidad de {{unit}}",
     "howMuch": "Cuánto hay, en {{unit}}",
-    "openOne": "El que está empezado",
     "openOneHolds": "Queda en el envase abierto, en {{unit}}",
     "more": "{{amount}} más de lo que teníamos",
     "alreadyHere": "Ya estaba aquí",
@@ -336,20 +335,12 @@
     "stockLastConfirmed": "Última confirmación: {{when}}"
   },
   "packageLevel": {
-    "label": "Cuánto queda",
-    "openOneLabel": "Cuánto queda del que está abierto",
-    "empty": "Vacío",
-    "full": "Lleno",
-    "about": "Queda alrededor de {{fraction}}",
-    "withAmount": "{{level}}, {{amount}}",
-    "othersUnopened_one": "{{count}} más, sin abrir",
-    "othersUnopened_other": "{{count}} más, sin abrir"
+    "leftInOpen": "Quedan {{amount}} en el que está abierto"
   },
   "deduction": {
     "invalidWaste": "Indica cuánto has tirado",
     "exceedsAvailableConsume": "No puedes usar más de lo que tienes ({{amount}} {{unit}})",
     "exceedsAvailableWaste": "No puedes tirar más de lo que tienes ({{amount}} {{unit}})",
-    "remainingAfter": "Restante: {{amount}} {{unit}}",
     "exceedsAvailable": "Supera lo disponible ({{amount}} {{unit}})",
     "stockMovedTitle": "No queda tanto",
     "stockMoved": "Parte se ha usado desde que abriste esto. Revisa lo que queda e inténtalo de nuevo."

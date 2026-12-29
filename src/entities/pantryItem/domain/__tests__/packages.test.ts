@@ -224,6 +224,7 @@ describe('the packages a stack holds', () => {
       2,
       null,
     ],
+    ['one of a size the stack does not take', 0.5, 1, holding([0.5], 2), 1, 2],
     ['one purchase the device does not hold', 2, 1, [], 2, 5],
     ['a purchase of two the device does not hold', 2, 2, holding([1]), 2, null],
   ])(

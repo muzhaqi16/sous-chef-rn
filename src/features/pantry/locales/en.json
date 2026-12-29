@@ -186,7 +186,6 @@
     "title": "Fix the count",
     "howMany": "How many {{unit}}",
     "howMuch": "How much, in {{unit}}",
-    "openOne": "The open one",
     "openOneHolds": "Left in the open one, in {{unit}}",
     "more": "{{amount}} more than we had",
     "alreadyHere": "Already here",
@@ -336,20 +335,12 @@
     "stockLastConfirmed": "Last confirmed {{when}}"
   },
   "packageLevel": {
-    "label": "How much is left",
-    "openOneLabel": "How much is left of the open one",
-    "empty": "Empty",
-    "full": "Full",
-    "about": "About {{fraction}} left",
-    "withAmount": "{{level}}, {{amount}}",
-    "othersUnopened_one": "{{count}} more, unopened",
-    "othersUnopened_other": "{{count}} more, unopened"
+    "leftInOpen": "{{amount}} left in the open one"
   },
   "deduction": {
     "invalidWaste": "Enter how much you threw out",
     "exceedsAvailableConsume": "You can't use more than you have ({{amount}} {{unit}})",
     "exceedsAvailableWaste": "You can't throw out more than you have ({{amount}} {{unit}})",
-    "remainingAfter": "Remaining: {{amount}} {{unit}}",
     "exceedsAvailable": "Exceeds available ({{amount}} {{unit}})",
     "stockMovedTitle": "Not that much left",
     "stockMoved": "Some of it went since you opened this. Check what is left and try again."
