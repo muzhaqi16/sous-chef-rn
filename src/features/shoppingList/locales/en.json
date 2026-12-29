@@ -182,9 +182,6 @@
     "priorityLow": "Low",
     "priorityHigh": "High",
     "store": "Preferred store",
-    "storePlaceholder": "e.g., Costco",
-    "boughtAt": "Bought at {{store}}",
-    "addBoughtAt": "Add where you bought it",
     "storeNotCorrected": "That store wasn't saved. An item on a receipt or already in the pantry keeps its store.",
     "packageSizeCleared": "This item was already on the list with a different package size, so the line no longer records one.",
     "aisles": {

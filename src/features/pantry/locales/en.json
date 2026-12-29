@@ -41,7 +41,6 @@
       "acquired": "Acquired",
       "costPerUnit": "Cost/unit",
       "minStock": "Min stock",
-      "restockAt": "Restock at",
       "lastPurchase": "Last purchase",
       "lastUsed": "Last used",
       "added": "Added"
@@ -65,14 +64,6 @@
       "historySummary_other": "{{active}} of {{total}} left",
       "emptyTitle": "Nothing here yet"
     },
-    "discardBatchesTitle": "Discard expired batches",
-    "discardBatchesBody": "This will mark all expired batches as wasted.",
-    "discardItemTitle": "Discard expired item",
-    "discardItemBody": "This will mark the remaining {{quantity}} {{unit}} as wasted due to expiration.",
-    "discardPassedBatchesTitle": "Discard batches past their date",
-    "discardPassedBatchesBody": "This will mark all batches past their date as wasted.",
-    "discardPassedItemTitle": "Discard item past its date",
-    "discardPassedItemBody": "This will mark the remaining {{quantity}} {{unit}} as wasted.",
     "usage": {
       "totalEntries_one": "{{count}} entry",
       "totalEntries_other": "{{count}} entries",
@@ -84,7 +75,13 @@
     "removedTitle": "This item is no longer in your pantry",
     "removedBody": "It was removed, perhaps from another device.",
     "hiddenTitle": "This item isn't shown to you",
-    "hiddenBody": "It's in a pantry you can't view. Someone who manages the home can let you see it."
+    "hiddenBody": "It's in a pantry you can't view. Someone who manages the home can let you see it.",
+    "throwOutExpiredTitle": "Throw out what has expired",
+    "throwOutExpiredBody": "Everything that has expired will be recorded as thrown out.",
+    "throwOutExpiredAmount": "The remaining {{quantity}} {{unit}} will be recorded as thrown out because it expired.",
+    "throwOutPassedTitle": "Throw out what's past its date",
+    "throwOutPassedBody": "Everything past its date will be recorded as thrown out.",
+    "throwOutPassedAmount": "The remaining {{quantity}} {{unit}} will be recorded as thrown out."
   },
   "pantrySettings": {
     "createTitle": "Create new pantry",
@@ -104,7 +101,7 @@
   },
   "pantryAnalytics": {
     "title": "Pantry analytics",
-    "tabWaste": "Waste",
+    "tabWaste": "Thrown out",
     "tabLedger": "Ledger",
     "period": "Period:",
     "granularityDaily": "Daily",
@@ -112,36 +109,36 @@
     "itemsUsed": "items used",
     "avgPerDay": "Avg per day",
     "itemsPerDay": "items/day",
-    "totalWaste": "Total waste",
-    "itemsWasted": "items wasted",
-    "wasteRate": "Waste rate",
+    "totalWaste": "Total thrown out",
+    "itemsWasted": "items thrown out",
+    "wasteRate": "Share thrown out",
     "ofTotal": "of total",
     "estValueLost": "Est. value lost",
     "composted": "Composted",
     "recycled": "Recycled",
     "added": "Added",
-    "consumed": "Consumed",
-    "wasted": "Wasted",
+    "consumed": "Used",
+    "wasted": "Thrown out",
     "netChange": "Net change",
     "totalQuantity": "total quantity",
-    "netChangeFormula": "added - used - wasted",
+    "netChangeFormula": "added - used - thrown out",
     "additions": "Additions",
-    "consumptions": "Consumptions",
+    "consumptions": "Uses",
     "transactions": "transactions",
     "usageTrend": "Usage trend",
     "usageTrendSubtitle": "Items used over time",
     "usageByPurpose": "Usage by purpose",
     "usageBySource": "Usage by source",
     "topUsedItems": "Top used items",
-    "wasteTrend": "Waste trend",
-    "wasteTrendSubtitle": "Items wasted over time",
-    "wasteByReason": "Waste by reason",
-    "topWastedItems": "Top wasted items",
+    "wasteTrend": "What you threw out",
+    "wasteTrendSubtitle": "Items thrown out over time",
+    "wasteByReason": "Thrown out by reason",
+    "topWastedItems": "Top thrown out items",
     "activityOverTime": "Activity over time",
     "additionsByUnit": "Additions by unit",
     "perUnit": "per {{unit}}",
-    "consumptionByUnit": "Consumption by unit",
-    "topRestockedItems": "Top restocked items",
+    "consumptionByUnit": "Use by unit",
+    "topRestockedItems": "Top bought items",
     "transactionCount": "({{count}} transactions)",
     "sourceManual": "Manual",
     "sourceRecipeAuto": "Recipe (auto)",
@@ -178,6 +175,13 @@
     "emptyMessage": "No pantries available",
     "viewAnalytics": "Analytics"
   },
+  "jobs": {
+    "boughtMore": "Bought more",
+    "use": "Use",
+    "throwOut": "Throw out",
+    "notSavedYet": "You can do this once the item is saved to your account. That needs a connection.",
+    "noneLeft": "There's none left."
+  },
   "stockCount": {
     "title": "Fix the count",
     "howMany": "How many {{unit}}",
@@ -205,35 +209,26 @@
     }
   },
   "recordWaste": {
-    "wasteBy": "Waste by",
-    "wasteAmount": "Waste amount",
-    "wasteReason": "Waste reason *",
+    "wasteReason": "Reason *",
     "sustainability": "Sustainability",
     "composted": "Composted",
     "recycledPackaging": "Recycled (packaging)",
-    "notesPlaceholder": "Add any notes about this waste...",
     "reasonSpoiled": "Spoiled",
     "reasonSpilled": "Spilled",
     "reasonBurnt": "Burnt",
     "reasonBadTaste": "Bad taste"
   },
   "restockItem": {
-    "title": "Restock item",
-    "restockBy": "Restock by",
     "currentLabel": "Current:",
-    "quantityToAdd": "Quantity to add",
     "differentSize": "A different size?",
-    "newQuantityPrefix": "New quantity: ",
-    "costPerUnit": "Cost per unit",
-    "notesPlaceholder": "Add any notes about this restock..."
+    "willHave": "You'll have {{amount}}",
+    "estimatedDate": "{{date}} (estimate)",
+    "willEstimate": "We'll estimate it",
+    "asLastTime": "Same price as last time: {{price}}"
   },
   "consumeItem": {
-    "title": "Consume item",
-    "consumeBy": "Consume by",
-    "quantityToConsume": "Quantity to consume",
     "fifoHint": "Takes what's open first, then what expires soonest",
     "purpose": "Purpose *",
-    "notesPlaceholder": "Add any notes about this usage...",
     "purposeCooking": "Cooking",
     "purposeTransfer": "Transfer",
     "useAll": "Use all",
@@ -241,9 +236,11 @@
     "estimated": "Estimated"
   },
   "pantryAction": {
-    "useByDefault": "Use by",
     "availableDefault": "Available:",
-    "availableAmount": "{{amount}} {{unit}}"
+    "availableAmount": "{{amount}} {{unit}}",
+    "countIn": "Count in",
+    "howMuch": "How much",
+    "notesPlaceholder": "Add any notes..."
   },
   "correctWeight": {
     "invalidWeight": "Please enter a valid size",
@@ -262,7 +259,7 @@
     "quantityPlaceholder": "1",
     "itemNamePlaceholder": "e.g., Milk, Eggs, Bread...",
     "brandPlaceholder": "e.g., Whole Foods, Organic Valley",
-    "restockFailed": "Failed to restock item.",
+    "restockFailed": "Couldn't add what you bought.",
     "pageMain": "Main",
     "pageStock": "Stock",
     "addItemDetails": "Add item details",
@@ -347,9 +344,9 @@
     "othersUnopened_other": "{{count}} more, unopened"
   },
   "deduction": {
-    "invalidWaste": "Please enter a valid waste amount",
-    "exceedsAvailableConsume": "Cannot consume more than available quantity ({{amount}} {{unit}})",
-    "exceedsAvailableWaste": "Cannot waste more than available quantity ({{amount}} {{unit}})",
+    "invalidWaste": "Enter how much you threw out",
+    "exceedsAvailableConsume": "You can't use more than you have ({{amount}} {{unit}})",
+    "exceedsAvailableWaste": "You can't throw out more than you have ({{amount}} {{unit}})",
     "remainingAfter": "Remaining: {{amount}} {{unit}}",
     "exceedsAvailable": "Exceeds available ({{amount}} {{unit}})",
     "stockMovedTitle": "Not that much left",
@@ -412,7 +409,7 @@
   },
   "packageSize": {
     "defaultTitle": "Default package size",
-    "defaultHint": "New stock takes this size when none is given. To fix a package you already have, use Correct package size on the item's page."
+    "defaultHint": "New stock takes this size when none is given. To fix a package you already have, use Correct the size on the item's page."
   },
   "itemForm": {
     "itemInformation": "Item information",

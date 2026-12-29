@@ -82,6 +82,7 @@ import { PIECE_ID } from '#/test-utils/builders/quantity';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const t = translateIn('shoppingList');
+const tCatalog = translateIn('catalog');
 
 const USER_ID = 'user-1';
 
@@ -505,7 +506,7 @@ describe('a line', () => {
     // Seeded from the line only once its sheet opens.
     expect(quantity.props.value).toBe('2');
     expect(
-      screen.getByText(t('shoppingListScreens.boughtAt', { store: 'ALDI' })),
+      screen.getByText(tCatalog('storePicker.boughtAt', { store: 'ALDI' })),
     ).toBeTruthy();
     fireEvent.changeText(quantity, '3');
     fireEvent.press(

@@ -4,8 +4,8 @@ import {
 } from '#entities/pantryItem/pantryItemData';
 import {
   restockAmountInputOf,
+  restockPaidInputOf,
   restockProfileInputOf,
-  restockPriceOf,
   storeNamed,
 } from '#features/pantry/offline/stackInputs';
 import type { AddStockInputs } from '#features/pantry/offline/localWrites';
@@ -20,11 +20,8 @@ import {
   type PackageSize,
   type StockAmount,
 } from '#domain/stockAmount';
-import {
-  addedStock,
-  paidFor,
-  type StatedCost,
-} from '#features/pantry/domain/restock';
+import { addedStock } from '#features/pantry/domain/restock';
+import type { Money } from '#domain/money';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleOptions } from '#apollo/utils/settleMutation';
 import { todayKey } from '#utils/dateUtils';
@@ -44,8 +41,10 @@ export type PantryRestockOutcome =
   | { status: 'rejected'; sizeRefusal: string | null };
 
 /** What a restock states of the batch it makes, beside its amount. */
-interface RestockDetails extends StatedCost {
-  storeId?: string;
+interface RestockDetails {
+  /** What it all cost; left out where that is unknown. */
+  totalCost?: Money | undefined;
+  storeId?: string | undefined;
   /** The day it expires; null leaves it to the server's estimate. */
   expiresOn?: string | null;
   notes?: string;
@@ -167,17 +166,10 @@ export function usePantryRestock(pantryId: string | undefined) {
       return { status: 'rejected', sizeRefusal: null };
     }
     const batch: Partial<RestockDetails> = details;
-    const {
-      measurementProfile,
-      costPerUnit,
-      totalCost,
-      packagePortions,
-      ...rest
-    } = batch;
+    const { measurementProfile, totalCost, packagePortions, ...rest } = batch;
     const inputs: AddStockInputs = {
       delta: added,
       now: new Date().toISOString(),
-      pantryId,
       contents: {
         size: packages?.size,
         portions:
@@ -185,7 +177,7 @@ export function usePantryRestock(pantryId: string | undefined) {
           batch.measurementProfile?.portionsPerTrackingUnit,
       },
       bought: {
-        paid: paidFor(batch, amount),
+        paid: batch.totalCost ?? null,
         expiresOn: batch.expiresOn ?? null,
         store: storeNamed(batch.storeId),
         notes: firstNonBlank(batch.notes) ?? null,
@@ -198,7 +190,7 @@ export function usePantryRestock(pantryId: string | undefined) {
           id: pantryItemId,
           stockAmount: quantity,
           ...rest,
-          ...restockPriceOf(pantryItemId, { costPerUnit, totalCost }, quantity),
+          ...(totalCost && { totalPrice: restockPaidInputOf(totalCost) }),
           ...(packagePortions !== undefined && {
             portionsPerPackage: packagePortions,
           }),

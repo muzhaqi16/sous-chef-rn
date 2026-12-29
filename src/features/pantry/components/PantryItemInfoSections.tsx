@@ -3,6 +3,7 @@ import { useTranslation } from '#i18n';
 import { DetailSection } from '#components/molecules/DetailSection';
 import { currentReading } from '#domain/measure';
 import { hasNutritionData } from '#domain/nutrition';
+import { activeInUseOrder } from '#entities/pantryItem/domain/packages';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { NutritionSummary } from '#features/catalog/ui/NutritionSummary';
 import { BatchSection } from '#features/pantry/components/BatchSection';
@@ -27,7 +28,7 @@ interface PantryItemInfoSectionsProps {
   canEdit: boolean;
 }
 
-/** Nutrition, the item's details, its batches and how it has been used. */
+/** Nutrition, the item's details, the parts its stock came in and its history. */
 export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   itemId,
   item,
@@ -57,13 +58,6 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   const netWeightText = packageSizeReading
     ? formatReading(packageSizeReading)
     : formatNetWeightDisplay(item.netWeight, item.netWeightUnit);
-
-  const activeBatches = batches.filter(batch => batch.status === 'ACTIVE');
-  const [soleBatch] = activeBatches;
-  const soleWeighedBatchId =
-    activeBatches.length === 1 && soleBatch?.netWeight != null
-      ? soleBatch.id
-      : null;
 
   return (
     <>
@@ -102,16 +96,11 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
           )}
           shelfLifeDays={item.catalogItem.shelfLifeDays}
           shelfLifeOpenedDays={item.catalogItem.shelfLifeOpenedDays}
-          onCorrectPackageSize={
-            soleWeighedBatchId && canEdit
-              ? () => actions.setCorrectingBatchId(soleWeighedBatchId)
-              : undefined
-          }
           pricing={batchPricing}
         />
       </DetailSection>
 
-      {batches.length > 1 && (
+      {activeInUseOrder(batches).length > 1 && (
         <BatchSection
           batches={batches}
           totalCount={batchTotalCount}
@@ -122,7 +111,8 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
             })
           }
           onUse={canEdit ? onUseBatch : undefined}
-          onWaste={actions.setWastingBatchId}
+          onOpen={canEdit ? actions.handleOpenedToday : undefined}
+          onWaste={canEdit ? actions.setWastingBatchId : undefined}
           onCorrectSize={canEdit ? actions.setCorrectingBatchId : undefined}
         />
       )}

@@ -9,7 +9,7 @@ import { ActionMenu, type MenuItem } from '#components/molecules/ActionMenu';
 import { purchaseDay } from '#domain/dateKey';
 import { expiryAlert, packageExpiryLabel, readExpiry } from '#domain/expiry';
 import { currentReading } from '#domain/measure';
-import { narrowedTo } from '#entities/pantryItem/domain/packages';
+import { narrowedTo, takesASize } from '#entities/pantryItem/domain/packages';
 import {
   isKeptFrozen,
   type PantryItem,
@@ -36,6 +36,7 @@ import {
 } from '#utils/formatQuantity';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { pantryTestIDs } from '../testIDs';
+import { openedLabel } from './openedLabel';
 
 interface BatchListItemProps {
   batch: PantryItemBatch;
@@ -108,13 +109,7 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
         wasPastDateWhenFrozen: batch.wasPastDateWhenFrozen,
       }),
   );
-  const openedOn = formatDate(batch.openedAt);
-  // Nobody said when, so it is part used and may still be marked opened.
-  const opened = openedOn
-    ? t('pantryItemDetail.batch.openedOn', { date: openedOn })
-    : batch.isOpened && isActive
-    ? t('pantryItemDetail.batch.partUsed')
-    : null;
+  const opened = openedLabel(batch, t);
 
   // In the user's unit system while the reading still describes the stored
   // size; after a local correction, as stored until the server answers.
@@ -142,7 +137,7 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
       !!batch.purchasedOn &&
       batch.totalCost &&
       money(batch.totalCost),
-    batch.storeName,
+    batch.store?.name,
   ].filter(Boolean);
 
   const choices: MenuItem[] = [
@@ -156,7 +151,8 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
           } satisfies MenuItem,
         ]
       : []),
-    ...(onOpen && !openedOn
+    // Part used with no day known, it may still be marked opened.
+    ...(onOpen && !batch.openedAt
       ? [
           {
             label: t('pantryItemDetail.openedToday'),
@@ -165,8 +161,7 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
           } satisfies MenuItem,
         ]
       : []),
-    ...(onCorrectSize &&
-    (batch.netWeight != null || stack?.unit?.type === 'COUNT')
+    ...(onCorrectSize && takesASize(batch, stack?.unit?.type)
       ? [
           {
             label: t('correctWeight.title'),

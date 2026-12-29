@@ -842,7 +842,7 @@ describe('RestockPantryItem', () => {
     writeOf(
       RestockPantryItemDocument,
       { input: { id: 's-1' } },
-      { delta: 2, pantryId: 'pantry-1', now: NOW },
+      { delta: 2, now: NOW },
     );
 
   it('adds the stock as a batch of its own at once, and after a reopen', () => {
@@ -930,7 +930,7 @@ describe('what packages hold, as a write moves the stack', () => {
       writeOf(
         RestockPantryItemDocument,
         { input: { id: 's-pk' } },
-        { delta: 1, pantryId: 'pantry-1', now: NOW, contents },
+        { delta: 1, now: NOW, contents },
       ),
     );
 

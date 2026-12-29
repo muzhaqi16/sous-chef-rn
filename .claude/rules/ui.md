@@ -153,6 +153,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Quantities and money (§ Quantities; § Money)
 
+- Stock changes through four jobs, named alike wherever one is offered: Bought more, Use, Throw out (`jobs.*`) and Fix the count (`stockCount.title`). An item's page holds them under its amount (`PantryItemJobs`), and the list's swipe is their shortcut. Copy never says batch, restock, adjust or inventory.
 - An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` for a `decimal-pad` field); `quantityInput` is re-formatted, never shown verbatim.
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`).
 - Render code formats money through `useMoney` or `useFormatCurrency`.

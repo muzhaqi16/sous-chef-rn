@@ -38,6 +38,7 @@ import { ShoppingListDetailsStep } from '../ShoppingListDetailsStep';
 import { isRecord } from '#utils/isRecord';
 
 const t = translateIn('shoppingList');
+const tCatalog = translateIn('catalog');
 
 const NAME = shoppingListTestIDs.addSheetNameInput;
 const QUANTITY = shoppingListTestIDs.addSheetQuantityInput;
@@ -220,7 +221,7 @@ describe('the details step', () => {
     fireEvent.changeText(screen.getByPlaceholderText('e.g., 4.99'), '3.50');
     fireEvent.press(screen.getByText(t('shoppingListScreens.priorityHigh')));
     await pick(
-      screen.getByPlaceholderText(t('shoppingListScreens.storePlaceholder')),
+      screen.getByPlaceholderText(tCatalog('storePicker.example')),
       'Cor',
       server,
       SearchStoresDocument,

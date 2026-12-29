@@ -9,8 +9,8 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
-import { BoughtAtLine } from '#features/shoppingList/components/BoughtAtLine';
-import { StorePickLine } from '#features/shoppingList/components/StorePickLine';
+import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
+import { StorePickLine } from '#features/catalog/ui/StorePickLine';
 import {
   linesByStore,
   showsStore,

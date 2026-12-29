@@ -61,13 +61,11 @@ interface RecordWastePantryItemModalProps {
 export const RecordWastePantryItemModal: React.FC<
   RecordWastePantryItemModalProps
 > = ({ visible, pantryItemId, batch = null, onClose, onConfirm }) => {
-  const { t } = useTranslation('pantry');
   return (
     <PantryActionModal
       visible={visible}
       pantryItemId={pantryItemId}
       onClose={onClose}
-      unitToggleLabel={t('recordWaste.wasteBy')}
       operation={PantryOperation.Waste}
       batch={batch}
       renderForm={(shared, pantryItem) => (
@@ -174,8 +172,8 @@ const WasteForm: React.FC<WasteFormProps> = ({
   return (
     <>
       <PantryActionHeader
-        title={t('labels.recordWaste')}
-        confirmLabel={t('labels.recordWaste')}
+        title={t('jobs.throwOut')}
+        confirmLabel={t('labels.save')}
         onClose={onClose}
         onConfirm={ready ? () => submit() : null}
       />
@@ -220,7 +218,7 @@ const WasteFields: React.FC<{
       {/* Waste Amount Input */}
       <View style={styles.quantity}>
         <FractionInput
-          label={t('recordWaste.wasteAmount')}
+          label={t('pantryAction.howMuch')}
           required
           ref={amountRef}
           value={wasteAmountInput}
@@ -298,7 +296,7 @@ const WasteFields: React.FC<{
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            placeholder={t('recordWaste.notesPlaceholder')}
+            placeholder={t('pantryAction.notesPlaceholder')}
             multiline
             numberOfLines={3}
           />

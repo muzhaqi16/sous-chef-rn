@@ -79,7 +79,6 @@ mutation ChangePantryItemUnit(
         id
         ...PantryItemReaders
         ...restatedStack_batches
-        ...restatedStack_usage
       }
     }
     ... on Error {

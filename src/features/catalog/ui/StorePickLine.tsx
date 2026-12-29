@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { Reveal } from '#components/atoms/Reveal';
 import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreAutocompleteField';
-import { DetailLine } from '#features/shoppingList/components/DetailLine';
+import { DetailLine } from '#features/catalog/ui/DetailLine';
 import { useTranslation } from '#i18n';
 
 interface StorePickLineProps {
@@ -30,7 +30,7 @@ export const StorePickLine: React.FC<StorePickLineProps> = ({
   testID,
   fieldTestID,
 }) => {
-  const { t } = useTranslation('shoppingList');
+  const { t } = useTranslation('catalog');
   const [choosing, setChoosing] = useState(false);
   const [text, setText] = useState<string | null>(null);
 
@@ -63,7 +63,6 @@ export const StorePickLine: React.FC<StorePickLineProps> = ({
               setText(null);
               setChoosing(false);
             }}
-            placeholder={t('shoppingListScreens.storePlaceholder')}
             helperText={t('labels.storeSelectHint')}
             testID={fieldTestID}
           />

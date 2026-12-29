@@ -347,7 +347,7 @@ describe('MoveToPantryModal', () => {
     const at = [
       t('labels.quantity'),
       t('moveToPantry.removeFromShopping'),
-      t('shoppingListScreens.boughtAt', { store: ALDI.name }),
+      tCatalog('storePicker.boughtAt', { store: ALDI.name }),
       t('moveToPantry.packageSizeHint'),
       t('moveToPantry.storageType'),
     ].map(label => tree.indexOf(`"${label}`));
@@ -367,7 +367,7 @@ describe('MoveToPantryModal', () => {
 
       expect(
         screen.getByText(
-          t('shoppingListScreens.boughtAt', { store: ALDI.name }),
+          tCatalog('storePicker.boughtAt', { store: ALDI.name }),
         ),
       ).toBeTruthy();
       expect(screen.queryByRole('button', { name: /ALDI/ })).toBeNull();
@@ -392,7 +392,7 @@ describe('MoveToPantryModal', () => {
 
       expect(
         screen.getByText(
-          t('shoppingListScreens.boughtAt', { store: GIANT_EAGLE.name }),
+          tCatalog('storePicker.boughtAt', { store: GIANT_EAGLE.name }),
         ),
       ).toBeTruthy();
       expect(onConfirm).not.toHaveBeenCalled();

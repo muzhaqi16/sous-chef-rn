@@ -1,6 +1,7 @@
-import { date, object, string, type ObjectSchema } from 'yup';
+import { date, mixed, object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
 import type { PackageContentsValues } from '#domain/stockAmount';
+import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
 import {
   isPickedWhenSized,
   isWholeWhenSized,
@@ -13,8 +14,9 @@ const t = translateIn('pantry');
 export interface RestockFormValues
   extends Omit<PackageContentsValues, 'unitType'> {
   quantityInput: string;
-  costPerUnitInput: string;
   totalCostInput: string;
+  /** The store picked; null leaves it to where the last purchase was made. */
+  store: PurchaseStore | null;
   expiresAt: Date | null;
   notes: string;
 }
@@ -27,8 +29,8 @@ export interface RestockFormContext {
 
 export const restockDefaults: RestockFormValues = {
   quantityInput: '1',
-  costPerUnitInput: '',
   totalCostInput: '',
+  store: null,
   expiresAt: null,
   notes: '',
   sizeInput: '',
@@ -52,9 +54,9 @@ export const restockSchema: ObjectSchema<RestockFormValues> = object({
           )
         : schema,
   ),
-  // Hidden with budget & prices off, so left blank: they never block.
-  costPerUnitInput: optionalMoneyRule(() => t('errors.invalidAmountPaid')),
+  // Hidden with budget & prices off, so left blank: it never blocks.
   totalCostInput: optionalMoneyRule(() => t('errors.invalidAmountPaid')),
+  store: mixed<PurchaseStore>().nullable().defined(),
   expiresAt: date().nullable().defined(),
   notes: string().defined(),
   ...packageContentsFields,

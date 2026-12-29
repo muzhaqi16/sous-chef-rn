@@ -82,13 +82,11 @@ export const ConsumePantryItemModal: React.FC<ConsumePantryItemModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const { t } = useTranslation('pantry');
   return (
     <PantryActionModal
       visible={visible}
       pantryItemId={pantryItemId}
       onClose={onClose}
-      unitToggleLabel={t('consumeItem.consumeBy')}
       operation={PantryOperation.Consume}
       batch={batch}
       renderForm={(shared, pantryItem) => (
@@ -187,8 +185,8 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
   return (
     <>
       <PantryActionHeader
-        title={t('consumeItem.title')}
-        confirmLabel={t('labels.confirm')}
+        title={t('jobs.use')}
+        confirmLabel={t('labels.save')}
         onClose={onClose}
         onConfirm={pantryItem ? () => submit() : null}
       />
@@ -243,8 +241,8 @@ const ConsumeFields: React.FC<{
           label={
             // A row made offline holds a unit with no symbol to name.
             activeUnitText
-              ? `${t('consumeItem.quantityToConsume')} (${activeUnitText})`
-              : t('consumeItem.quantityToConsume')
+              ? `${t('pantryAction.howMuch')} (${activeUnitText})`
+              : t('pantryAction.howMuch')
           }
           error={quantityState.error?.message}
           required
@@ -331,7 +329,7 @@ const ConsumeFields: React.FC<{
                 value={field.value}
                 onChangeText={field.onChange}
                 onBlur={field.onBlur}
-                placeholder={t('consumeItem.notesPlaceholder')}
+                placeholder={t('pantryAction.notesPlaceholder')}
                 multiline
                 numberOfLines={3}
               />

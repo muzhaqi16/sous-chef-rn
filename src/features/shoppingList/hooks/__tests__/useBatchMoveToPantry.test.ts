@@ -602,8 +602,10 @@ describe('the lines and the pantry, as the move shows them', () => {
     expect(result.current.packages).toContainEqual(
       expect.objectContaining({
         quantity: 3,
-        costPerUnit: { amount: 1.5, currencyCode: 'USD' },
-        storeName: 'ALDI',
+        unitPrice: expect.objectContaining({
+          money: { amount: 1.5, currencyCode: 'USD' },
+        }),
+        store: { id: 'store-1', name: 'ALDI' },
       }),
     );
   });

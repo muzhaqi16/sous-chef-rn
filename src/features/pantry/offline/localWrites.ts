@@ -226,7 +226,6 @@ export type WasteBatchInputs = PackageInputs & {
 };
 
 export type AddStockInputs = StockDeltaInputs & {
-  pantryId?: string;
   contents?: Parameters<typeof bumpStockFields>[4];
   /** What the restock states of the package it makes. */
   bought?: {

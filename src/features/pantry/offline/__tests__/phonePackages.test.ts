@@ -214,14 +214,14 @@ describe('restocking', () => {
 
     expect(stackOn(phone)).toMatchObject({ quantity: 18, expiresOn: SOON });
     expect(phone.current.packages).toMatchObject([
-      { quantity: 6, expiresOn: SOON, costPerUnit: dollars(0.5) },
+      { quantity: 6, expiresOn: SOON, unitPrice: { money: dollars(0.5) } },
       {
         batchNumber: 2,
         quantity: 12,
         expiresOn: LATER,
-        costPerUnit: dollars(0.25),
+        unitPrice: { money: dollars(0.25), per: { quantity: 1 } },
         totalCost: dollars(3),
-        storeName: 'Corner Shop',
+        store: { id: 'store-1', name: 'Corner Shop' },
         notes: 'On offer',
       },
     ]);
@@ -368,7 +368,7 @@ describe('recounting a stack', () => {
       // Worth what the rest is, so a miscount and its correction cancel out,
       // with nothing paid for it.
       expect(phone.current.packages[1]).toMatchObject({
-        costPerUnit: dollars(0.5),
+        unitPrice: { money: dollars(0.5) },
         totalCost: null,
       });
     },

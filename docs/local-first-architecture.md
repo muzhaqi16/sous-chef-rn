@@ -499,17 +499,17 @@ own earlier write on that stack returned, as every queued write does, never onto
 row's absolute count ahead of the answer:
 
 - **Still have** moves nothing.
-- **Some left** sets the count in the stack's unit. Where it has a package that can be judged by
-  eye (`openPackageOf`), and its packages all hold the same or say no size, it is set on an Empty-to-Full scale instead, with the count one tap away. A level
-  left where it stood is Still have, and Empty with nothing beside it is Used up.
-- **Used up** and **Threw out** set zero.
+- **A different amount** (`SOME_LEFT`) counts the stack in the fields Fix the count uses (`StockCountFields`): how
+  many, how full the open package is where it can be judged by eye (`openPackageOf`), and where any
+  beyond the record came from. A count left as recorded is Still have, and none at all is Gone.
+- **Gone** (`USED_UP`) and **Threw it out** (`THREW_OUT`) set zero.
   A count stated with what the packages hold (CHECK-04: one carton holding 40 fl oz) sets at once what
   the server records for it: the packages as stated, what they hold, and what is held as that over the
   package size (40 of 64 fl oz is 0.625 of a carton), each package by its own size where the device holds
   the stack's purchases (`countedStockFields`). Where it doesn't, the server owns that arithmetic. The ledger meaning is the API's:
-- Some left records an adjustment of the difference (10 eggs found as 6 is a correction of 4, CHECK-01).
-- Used up is a correction to zero, never consumption.
-- Threw out is waste.
+- A different amount records an adjustment of the difference (10 eggs found as 6 is a correction of 4, CHECK-01).
+- Gone is a correction to zero, never consumption.
+- Threw it out is waste.
 - Still have is a confirmation with no movement (CHECK-02).
   A confirmation does not force the level HIGH: the answer reads the stack's confidence again. The sheet
   keeps its answers in component state only, so a session end leaves nothing behind (REL-03).

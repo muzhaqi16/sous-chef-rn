@@ -16,8 +16,10 @@ import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { absentFieldsOf } from '#replica/rowTables';
+import { serverStateOf } from '#replica/serverState';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
+import { useServerChange } from '#replica/useServerChange';
 import {
   type CategoryIndex,
   categoryIndexIn,
@@ -154,8 +156,14 @@ const toPantryItemBatch = (
   packageSize: measureOrNull(row.packageSize, units),
   remaining: measureOrNull(row.remaining, units),
   remainingNetWeight: row.remaining?.value ?? null,
-  storeName: row.store?.name ?? null,
-  costPerUnit: row.unitPrice && moneyOf(row.unitPrice.money),
+  store: row.store && { id: row.store.id, name: row.store.name },
+  unitPrice: row.unitPrice && {
+    money: moneyOf(row.unitPrice.money),
+    per: {
+      quantity: row.unitPrice.per.value,
+      unitId: row.unitPrice.per.unitId,
+    },
+  },
   totalCost: row.totalPrice && moneyOf(row.totalPrice),
   purchasedOn: row.purchase?.purchasedAt ?? null,
   createdAt: row.createdAt,
@@ -233,6 +241,24 @@ export function usePantryItem(id: string | null): PantryItem | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
   const units = useUnitIndex();
   return row ? toPantryItem(row, units) : null;
+}
+
+/**
+ * Runs `changed` each time the server's copy of a pantry item moves: a feed
+ * page or a write's answer landed, never a local edit.
+ */
+export function usePantryItemServerChange(
+  id: string,
+  changed: () => void,
+): void {
+  const state = useTableRead(
+    heldReplica(),
+    PANTRY_ITEM_TABLE.name,
+    `pantryItem-server:${id}`,
+    open => serverStateOf(open, [{ table: PANTRY_ITEM_TABLE.name, id }]),
+    null,
+  );
+  useServerChange(state, changed);
 }
 
 /** `usePantryItem`, and once the device drops it the last it held: its list row draws it while it slides out. */

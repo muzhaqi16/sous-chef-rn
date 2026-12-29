@@ -542,7 +542,6 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
           }
           isLowStock
           ...useCreatePantryItemUsage_pantryItem
-          ...restatedStack_usage
         }
         usedBy {
           id
@@ -623,7 +622,6 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
         pantryItem {
           id
           ...PantryItemReaders
-          ...restatedStack_usage
         }
       }
     }
@@ -711,7 +709,6 @@ mutation AdjustPantryItemQuantity($input: AdjustPantryItemQuantityInput!) {
         id
         ...PantryItemReaders
         ...useAdjustPantryItemQuantity_pantryItem
-        ...restatedStack_usage
       }
       pantry {
         id
@@ -803,7 +800,6 @@ mutation ConvertExpiredPantryItemToWaste(
         id
         ...PantryItemReaders
         ...useConvertExpiredToWaste_pantryItem
-        ...restatedStack_usage
         ...restatedStack_batches
       }
       pantry {
@@ -846,7 +842,6 @@ mutation WastePantryItemBatch($input: WastePantryItemBatchInput!) {
         id
         ...PantryItemReaders
         ...useWastePantryItemBatch_pantryItem
-        ...restatedStack_usage
       }
       pantry {
         id

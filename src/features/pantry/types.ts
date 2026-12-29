@@ -12,6 +12,7 @@ import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLa
 import type { Amount, MeasureShape, UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 import type { Money } from '#domain/money';
+import type { RestockContents } from '#domain/stockAmount';
 
 /** A unit as `UnitPicker` renders it; the hooks that rank units produce this shape. */
 export interface PickableUnit {
@@ -185,6 +186,21 @@ export interface StatedWaste {
   usageUnitId: string | undefined;
   /** What it takes of the stack, as shown, where only an estimate says. */
   estimate?: Amount | null;
+}
+
+/** More of a stack, as the sheet states it. */
+export interface StatedRestock {
+  /** In `unitId`; packages where `contents` says what each holds. */
+  quantity: number;
+  unitId: string | undefined;
+  contents: RestockContents | null;
+  /** What it all cost; null where the person gave no price. */
+  totalPaid: number | null;
+  /** Where it was bought, which only a price states. */
+  storeId: string | undefined;
+  /** The day it expires; null leaves it to the server's estimate. */
+  expiresOn: string | null;
+  notes: string;
 }
 
 /** A batch a use or a waste is taken from alone: what it holds bounds it. */

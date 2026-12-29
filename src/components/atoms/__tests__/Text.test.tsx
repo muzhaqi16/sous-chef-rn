@@ -4,20 +4,27 @@ import { useThemePreferences } from '#store/displaySettings';
 import { FontScalePreference } from '#store/slices/preferenceTypes';
 import { MAX_FONT_SCALE } from '#theme/foundations/type';
 import { FONT_SCALE_META } from '#theme/foundations/appearanceConfig';
-import { Text } from '../Text';
+import { AnimatedText, Text } from '../Text';
 
 describe('Text', () => {
   it("leaves the phone's text size only what the app's own leaves of the ceiling", () => {
     const settings = renderHook(() => useThemePreferences());
-    render(<Text>Milk</Text>);
+    render(
+      <>
+        <Text>Milk</Text>
+        <AnimatedText>Eggs</AnimatedText>
+      </>,
+    );
 
     for (const size of Object.values(FontScalePreference)) {
       act(() => settings.result.current.setFontScalePreference(size));
 
-      const { maxFontSizeMultiplier } = screen.getByText('Milk').props;
-      expect(
-        maxFontSizeMultiplier * FONT_SCALE_META[size].multiplier,
-      ).toBeCloseTo(MAX_FONT_SCALE);
+      for (const text of [screen.getByText('Milk'), screen.getByText('Eggs')]) {
+        const { maxFontSizeMultiplier } = text.props;
+        expect(
+          maxFontSizeMultiplier * FONT_SCALE_META[size].multiplier,
+        ).toBeCloseTo(MAX_FONT_SCALE);
+      }
     }
   });
 });

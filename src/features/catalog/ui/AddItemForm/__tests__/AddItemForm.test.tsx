@@ -101,7 +101,7 @@ const UNIT_REQUIRED = t('itemValidation.netWeightUnitRequired');
 
 /** Turns to Inventory and adds a blank net weight row. */
 const addNetWeight = async () => {
-  await toPage(t('labels.inventory'));
+  await toPage(t('labels.stock'));
   await userEvent
     .setup()
     .press(screen.getByText(t('netWeightEntry.addButton')));
@@ -220,7 +220,7 @@ describe('the form', () => {
     openForm();
     named('Oat milk');
 
-    await toPage(t('labels.inventory'));
+    await toPage(t('labels.stock'));
     await moreOptions();
     await userEvent
       .setup()

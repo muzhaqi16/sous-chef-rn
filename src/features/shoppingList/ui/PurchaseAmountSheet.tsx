@@ -29,7 +29,7 @@ import {
 } from '#entities/shoppingList/domain/purchasePrice';
 import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
-import { BoughtAtLine } from '#features/shoppingList/components/BoughtAtLine';
+import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {

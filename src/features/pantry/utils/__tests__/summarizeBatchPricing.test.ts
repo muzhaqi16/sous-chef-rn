@@ -7,10 +7,16 @@ const money = (amount: number, currencyCode = 'USD'): Money => ({
   currencyCode,
 });
 
+/** A price for one of the unit bought in. */
+const each = (amount: number) => ({
+  money: money(amount),
+  per: { quantity: 1, unitId: 'unit-pc' },
+});
+
 /** A batch bought the day it was recorded, unless said. */
 const batch = (overrides: Partial<PantryItemBatch> & { id: string }) => ({
   status: 'ACTIVE' as const,
-  costPerUnit: null,
+  unitPrice: null,
   totalCost: null,
   createdAt: '2026-08-01',
   purchasedOn: overrides.createdAt ?? '2026-08-01',
@@ -20,8 +26,8 @@ const batch = (overrides: Partial<PantryItemBatch> & { id: string }) => ({
 describe('summarizeBatchPricing', () => {
   it('calls the rate an average once two priced batches back it', () => {
     const summary = summarizeBatchPricing([
-      batch({ id: 'b1', quantity: 5, costPerUnit: money(0.59) }),
-      batch({ id: 'b2', quantity: 3, costPerUnit: money(1) }),
+      batch({ id: 'b1', quantity: 5, unitPrice: each(0.59) }),
+      batch({ id: 'b2', quantity: 3, unitPrice: each(1) }),
     ]);
 
     expect(summary.isAveraged).toBe(true);
@@ -31,7 +37,7 @@ describe('summarizeBatchPricing', () => {
   it('does not call a single priced batch an average', () => {
     expect(
       summarizeBatchPricing([
-        batch({ id: 'b1', quantity: 5, costPerUnit: money(0.59) }),
+        batch({ id: 'b1', quantity: 5, unitPrice: each(0.59) }),
       ]).isAveraged,
     ).toBe(false);
   });
@@ -40,8 +46,8 @@ describe('summarizeBatchPricing', () => {
     // The server's totalCost covers only the priced batch, but its unitCost
     // spreads that over all 8 units — below anything actually paid.
     const summary = summarizeBatchPricing([
-      batch({ id: 'paid', quantity: 5, costPerUnit: money(0.59) }),
-      batch({ id: 'gifted', quantity: 3, costPerUnit: null }),
+      batch({ id: 'paid', quantity: 5, unitPrice: each(0.59) }),
+      batch({ id: 'gifted', quantity: 3, unitPrice: null }),
     ]);
 
     expect(summary.isRateDiluted).toBe(true);
@@ -50,7 +56,7 @@ describe('summarizeBatchPricing', () => {
   it('does not flag dilution when nothing is priced at all', () => {
     // Then the server reports null and there is no rate to mislead with.
     const summary = summarizeBatchPricing([
-      batch({ id: 'b1', quantity: 5, costPerUnit: null }),
+      batch({ id: 'b1', quantity: 5, unitPrice: null }),
     ]);
 
     expect(summary.isRateDiluted).toBe(false);
@@ -59,17 +65,17 @@ describe('summarizeBatchPricing', () => {
 
   it('ignores batches that are no longer active', () => {
     const summary = summarizeBatchPricing([
-      batch({ id: 'b1', quantity: 5, costPerUnit: money(0.59) }),
+      batch({ id: 'b1', quantity: 5, unitPrice: each(0.59) }),
       batch({
         id: 'b2',
         quantity: 3,
-        costPerUnit: money(1),
+        unitPrice: each(1),
         status: 'WASTED',
       }),
       batch({
         id: 'b3',
         quantity: 2,
-        costPerUnit: money(9),
+        unitPrice: each(9),
         status: 'DEPLETED',
       }),
     ]);
@@ -84,20 +90,20 @@ describe('summarizeBatchPricing', () => {
     const summary = summarizeBatchPricing([
       batch({
         id: 'b1',
-        costPerUnit: money(0.59),
+        unitPrice: each(0.59),
         totalCost: money(2.95),
         createdAt: '2026-08-01',
       }),
       batch({
         id: 'b2',
-        costPerUnit: money(1),
+        unitPrice: each(1),
         totalCost: money(3),
         createdAt: '2026-08-31',
       }),
       // A count found these: worth what the stack is, and nobody paid it.
       batch({
         id: 'found',
-        costPerUnit: money(0.75),
+        unitPrice: each(0.75),
         totalCost: money(1.5),
         createdAt: '2026-09-02',
         purchasedOn: null,
@@ -115,7 +121,7 @@ describe('summarizeBatchPricing', () => {
     const summary = summarizeBatchPricing([
       batch({
         id: 'counted',
-        costPerUnit: money(0.59),
+        unitPrice: each(0.59),
         totalCost: money(2.95),
         createdAt: '2026-08-01',
       }),
@@ -139,12 +145,12 @@ describe('summarizeBatchPricing', () => {
 });
 
 describe('a batch recorded at zero cost', () => {
-  // A batch's `costPerUnit` is nullable, so 0.00 is a recordable price — a gift or
+  // A batch's `unitPrice` is nullable, so 0.00 is a recordable price — a gift or
   // a sample. Treating it as UNPRICED makes a fully-known set look partial.
   it('counts as priced, not as unknown', () => {
     const summary = summarizeBatchPricing([
-      batch({ id: 'b1', quantity: 5, costPerUnit: money(2) }),
-      batch({ id: 'b2', quantity: 1, costPerUnit: money(0) }),
+      batch({ id: 'b1', quantity: 5, unitPrice: each(2) }),
+      batch({ id: 'b2', quantity: 1, unitPrice: each(0) }),
     ]);
 
     expect(summary.isRateDiluted).toBe(false);
@@ -152,8 +158,8 @@ describe('a batch recorded at zero cost', () => {
 
   it('still dilutes when a batch has no recorded cost at all', () => {
     const summary = summarizeBatchPricing([
-      batch({ id: 'b1', quantity: 5, costPerUnit: money(2) }),
-      batch({ id: 'b2', quantity: 1, costPerUnit: null }),
+      batch({ id: 'b1', quantity: 5, unitPrice: each(2) }),
+      batch({ id: 'b2', quantity: 1, unitPrice: null }),
     ]);
 
     expect(summary.isRateDiluted).toBe(true);
@@ -167,13 +173,13 @@ describe('which acquisition is the newest', () => {
     const summary = summarizeBatchPricing([
       batch({
         id: 'older',
-        costPerUnit: money(1),
+        unitPrice: each(1),
         totalCost: money(10),
         createdAt: '2026-08-20',
       }),
       batch({
         id: 'newer',
-        costPerUnit: money(2),
+        unitPrice: each(2),
         totalCost: money(99),
         createdAt: '2026-08-20T00:00:00.500Z',
       }),
@@ -187,13 +193,13 @@ describe('which acquisition is the newest', () => {
     // did not happen — an earlier date and a smaller total than a moment ago.
     const older = batch({
       id: 'older',
-      costPerUnit: money(1),
+      unitPrice: each(1),
       totalCost: money(10),
       createdAt: '2026-08-01',
     });
     const newest = batch({
       id: 'newest',
-      costPerUnit: money(2),
+      unitPrice: each(2),
       totalCost: money(40),
       createdAt: '2026-08-28',
     });
@@ -215,14 +221,14 @@ describe('which acquisition is the newest', () => {
     const summary = summarizeBatchPricing([
       batch({
         id: 'receipt',
-        costPerUnit: money(1.85),
+        unitPrice: each(1.85),
         totalCost: money(1.85),
         createdAt: '2026-10-19T09:00:00Z',
         purchasedOn: '2026-10-10T00:00:00Z',
       }),
       batch({
         id: 'shop',
-        costPerUnit: money(2),
+        unitPrice: each(2),
         totalCost: money(4),
         createdAt: '2026-10-15T18:30:00Z',
         purchasedOn: '2026-10-15T18:30:00Z',
@@ -239,7 +245,7 @@ describe('which acquisition is the newest', () => {
     const summary = summarizeBatchPricing([
       batch({
         id: 'b1',
-        costPerUnit: money(2.99),
+        unitPrice: each(2.99),
         totalCost: money(2.99),
         createdAt: '2026-10-19T09:00:00Z',
         purchasedOn: '2026-10-17T00:00:00Z',

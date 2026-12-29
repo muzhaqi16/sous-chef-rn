@@ -1,4 +1,5 @@
 import { compareExpiry, type ExpiryKind } from '#domain/expiry';
+import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { PantryItem, PantryItemBatch } from './pantryItem';
 import { packagesStarted, snapStock } from './stockDisplay';
@@ -38,6 +39,20 @@ export const byUseOrder = (a: Listed, b: Listed): number => {
 export const activeInUseOrder = <T extends Listed>(
   batches: readonly T[],
 ): T[] => batches.filter(isActive).sort(byUseOrder);
+
+/** The one package the stock is in; null when it is in none or several. */
+export const solePackage = <T extends Listed>(
+  batches: readonly T[],
+): T | null => {
+  const [first = null, ...others] = activeInUseOrder(batches);
+  return others.length === 0 ? first : null;
+};
+
+/** Whether a package's size can be stated: it has one, or is counted. */
+export const takesASize = (
+  { netWeight }: { netWeight: number | null },
+  unitType: UnitType | undefined,
+): boolean => netWeight !== null || unitType === 'COUNT';
 
 /** A package in use, its amounts per one of the stack's own unit. */
 export interface StockPackage extends Drawn {

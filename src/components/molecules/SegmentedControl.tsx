@@ -7,6 +7,7 @@ import {
 import { AppPressable } from '#components/atoms/AppPressable';
 import { kitTestIDs } from '#components/testIDs';
 import { StyleSheet } from 'react-native-unistyles';
+import { AnimatedText } from '#components/atoms/Text';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { useTextScale } from '#hooks/ui/useTextEnlarged';
 import Animated, {
@@ -118,13 +119,13 @@ const SegmentedTab = <T extends string>({
       accessibilityState={{ checked: selected }}
       testID={testID}
     >
-      <Animated.Text
+      <AnimatedText
         style={[variantStyles.segmentText, textAnimatedStyle]}
         numberOfLines={2}
         onTextLayout={onLabelLayout}
       >
         {formatLabel(option)}
-      </Animated.Text>
+      </AnimatedText>
     </AppPressable>
   );
 };

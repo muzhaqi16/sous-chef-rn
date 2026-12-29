@@ -357,7 +357,10 @@
     "locationOff": "La ubicación está desactivada para {{appName}}. Actívala en Ajustes o escribe un código postal.",
     "locationFailed": "No se pudo saber dónde estás. Escribe un código postal.",
     "hasPrices": "Tiene precios",
-    "takeBackHint": "La quita de tus tiendas"
+    "takeBackHint": "La quita de tus tiendas",
+    "boughtAt": "Comprado en {{store}}",
+    "addBoughtAt": "Añade dónde lo compraste",
+    "example": "ej., Costco"
   },
   "barcode": {
     "upc": "UPC/código de barras"

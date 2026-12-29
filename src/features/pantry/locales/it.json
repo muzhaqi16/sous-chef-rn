@@ -41,7 +41,6 @@
       "acquired": "Acquisito",
       "costPerUnit": "Costo/unità",
       "minStock": "Scorta minima",
-      "restockAt": "Rifornire a",
       "lastPurchase": "Ultimo acquisto",
       "lastUsed": "Ultimo utilizzo",
       "added": "Aggiunto"
@@ -65,14 +64,6 @@
       "historySummary_other": "Ne restano {{active}} su {{total}}",
       "emptyTitle": "Ancora niente"
     },
-    "discardBatchesTitle": "Scarta i lotti scaduti",
-    "discardBatchesBody": "Questo segnerà tutti i lotti scaduti come sprecati.",
-    "discardItemTitle": "Scarta articolo scaduto",
-    "discardItemBody": "Questo segnerà i {{quantity}} {{unit}} rimanenti come sprecati per scadenza.",
-    "discardPassedBatchesTitle": "Scarta i lotti oltre la data",
-    "discardPassedBatchesBody": "Questo segnerà tutti i lotti oltre la data come sprecati.",
-    "discardPassedItemTitle": "Scarta articolo oltre la data",
-    "discardPassedItemBody": "Questo segnerà i {{quantity}} {{unit}} rimanenti come sprecati.",
     "usage": {
       "totalEntries_one": "{{count}} voce",
       "totalEntries_other": "{{count}} voci",
@@ -84,7 +75,13 @@
     "removedTitle": "Questo articolo non è più nella tua dispensa",
     "removedBody": "È stato rimosso, forse da un altro dispositivo.",
     "hiddenTitle": "Questo articolo non ti viene mostrato",
-    "hiddenBody": "Si trova in una dispensa che non puoi vedere. Chi gestisce la casa può permetterti di vederla."
+    "hiddenBody": "Si trova in una dispensa che non puoi vedere. Chi gestisce la casa può permetterti di vederla.",
+    "throwOutExpiredTitle": "Butta ciò che è scaduto",
+    "throwOutExpiredBody": "Tutto ciò che è scaduto verrà registrato come buttato.",
+    "throwOutExpiredAmount": "I {{quantity}} {{unit}} rimanenti verranno registrati come buttati perché scaduti.",
+    "throwOutPassedTitle": "Butta ciò che è oltre la data",
+    "throwOutPassedBody": "Tutto ciò che è oltre la data verrà registrato come buttato.",
+    "throwOutPassedAmount": "I {{quantity}} {{unit}} rimanenti verranno registrati come buttati."
   },
   "pantrySettings": {
     "createTitle": "Crea nuova dispensa",
@@ -104,7 +101,7 @@
   },
   "pantryAnalytics": {
     "title": "Analitica dispensa",
-    "tabWaste": "Sprechi",
+    "tabWaste": "Buttato",
     "tabLedger": "Registro",
     "period": "Periodo:",
     "granularityDaily": "Giornaliero",
@@ -112,36 +109,36 @@
     "itemsUsed": "articoli usati",
     "avgPerDay": "Media giornaliera",
     "itemsPerDay": "articoli/giorno",
-    "totalWaste": "Spreco totale",
-    "itemsWasted": "articoli sprecati",
-    "wasteRate": "Tasso di spreco",
+    "totalWaste": "Totale buttato",
+    "itemsWasted": "articoli buttati",
+    "wasteRate": "Quota buttata",
     "ofTotal": "del totale",
     "estValueLost": "Valore stimato perso",
     "composted": "Compostato",
     "recycled": "Riciclato",
     "added": "Aggiunto",
-    "consumed": "Consumato",
-    "wasted": "Sprecato",
+    "consumed": "Usato",
+    "wasted": "Buttato",
     "netChange": "Variazione netta",
     "totalQuantity": "quantità totale",
-    "netChangeFormula": "aggiunto − usato − sprecato",
+    "netChangeFormula": "aggiunto − usato − buttato",
     "additions": "Aggiunte",
-    "consumptions": "Consumi",
+    "consumptions": "Utilizzi",
     "transactions": "transazioni",
     "usageTrend": "Andamento utilizzo",
     "usageTrendSubtitle": "Articoli usati nel tempo",
     "usageByPurpose": "Utilizzo per scopo",
     "usageBySource": "Utilizzo per fonte",
     "topUsedItems": "Articoli più usati",
-    "wasteTrend": "Andamento sprechi",
-    "wasteTrendSubtitle": "Articoli sprecati nel tempo",
-    "wasteByReason": "Sprechi per motivo",
-    "topWastedItems": "Articoli più sprecati",
+    "wasteTrend": "Ciò che hai buttato",
+    "wasteTrendSubtitle": "Articoli buttati nel tempo",
+    "wasteByReason": "Buttato per motivo",
+    "topWastedItems": "Articoli più buttati",
     "activityOverTime": "Attività nel tempo",
     "additionsByUnit": "Aggiunte per unità",
     "perUnit": "per {{unit}}",
-    "consumptionByUnit": "Consumo per unità",
-    "topRestockedItems": "Articoli più riassortiti",
+    "consumptionByUnit": "Uso per unità",
+    "topRestockedItems": "Articoli più comprati",
     "transactionCount": "({{count}} transazioni)",
     "sourceManual": "Manuale",
     "sourceRecipeAuto": "Ricetta (auto)",
@@ -178,6 +175,13 @@
     "emptyMessage": "Nessuna dispensa disponibile",
     "viewAnalytics": "Statistiche"
   },
+  "jobs": {
+    "boughtMore": "Comprato altro",
+    "use": "Usa",
+    "throwOut": "Butta",
+    "notSavedYet": "Potrai farlo quando l'articolo sarà salvato nel tuo account. Serve una connessione.",
+    "noneLeft": "Non ne resta."
+  },
   "stockCount": {
     "title": "Correggi la quantità",
     "howMany": "Numero di {{unit}}",
@@ -205,35 +209,26 @@
     }
   },
   "recordWaste": {
-    "wasteBy": "Spreco per",
-    "wasteAmount": "Quantità sprecata",
-    "wasteReason": "Motivo dello spreco *",
+    "wasteReason": "Motivo *",
     "sustainability": "Sostenibilità",
     "composted": "Compostato",
     "recycledPackaging": "Riciclato (imballaggio)",
-    "notesPlaceholder": "Aggiungi note su questo spreco...",
     "reasonSpoiled": "Andato a male",
     "reasonSpilled": "Versato",
     "reasonBurnt": "Bruciato",
     "reasonBadTaste": "Sapore sgradevole"
   },
   "restockItem": {
-    "title": "Rifornisci articolo",
-    "restockBy": "Rifornisci per",
     "currentLabel": "Attuale:",
-    "quantityToAdd": "Quantità da aggiungere",
     "differentSize": "Un formato diverso?",
-    "newQuantityPrefix": "Nuova quantità: ",
-    "costPerUnit": "Costo per unità",
-    "notesPlaceholder": "Aggiungi note su questo rifornimento..."
+    "willHave": "Avrai {{amount}}",
+    "estimatedDate": "{{date}} (stima)",
+    "willEstimate": "La stimeremo noi",
+    "asLastTime": "Stesso prezzo dell'ultima volta: {{price}}"
   },
   "consumeItem": {
-    "title": "Consuma articolo",
-    "consumeBy": "Consuma per",
-    "quantityToConsume": "Quantità da consumare",
     "fifoHint": "Si usa prima ciò che è aperto, poi ciò che scade prima",
     "purpose": "Scopo *",
-    "notesPlaceholder": "Aggiungi note su questo utilizzo...",
     "purposeCooking": "Cucina",
     "purposeTransfer": "Trasferimento",
     "useAll": "Usa tutto",
@@ -241,9 +236,11 @@
     "estimated": "Stimato"
   },
   "pantryAction": {
-    "useByDefault": "Da consumare entro",
     "availableDefault": "Disponibile:",
-    "availableAmount": "{{amount}} {{unit}}"
+    "availableAmount": "{{amount}} {{unit}}",
+    "countIn": "Conta in",
+    "howMuch": "Quanto",
+    "notesPlaceholder": "Aggiungi note..."
   },
   "correctWeight": {
     "invalidWeight": "Inserisci una dimensione valida",
@@ -262,7 +259,7 @@
     "quantityPlaceholder": "1",
     "itemNamePlaceholder": "es., Latte, Uova, Pane...",
     "brandPlaceholder": "es., Whole Foods, Organic Valley",
-    "restockFailed": "Impossibile rifornire l'articolo.",
+    "restockFailed": "Impossibile aggiungere ciò che hai comprato.",
     "pageMain": "Principale",
     "pageStock": "Scorte",
     "addItemDetails": "Aggiungi dettagli articolo",
@@ -329,7 +326,7 @@
     "stockCheckAreGone_one": "{{count}} è finito",
     "stockCheckAreGone_other": "{{count}} sono finiti",
     "stockCheckAllGoneTitle": "Questi articoli non sono più nella tua dispensa",
-    "stockCheckAllGoneBody": "Sono stati consumati o rimossi, forse da un altro dispositivo.",
+    "stockCheckAllGoneBody": "Sono stati usati o rimossi, forse da un altro dispositivo.",
     "stockDoubtNotConfirmed": "Non controllato da un po'",
     "stockDoubtPastExpiry": "Oltre la data",
     "stockDoubtPastRunOut": "Di solito a quest'ora è finito",
@@ -347,9 +344,9 @@
     "othersUnopened_other": "Altri {{count}} ancora chiusi"
   },
   "deduction": {
-    "invalidWaste": "Inserisci una quantità di spreco valida",
-    "exceedsAvailableConsume": "Non puoi consumare più della quantità disponibile ({{amount}} {{unit}})",
-    "exceedsAvailableWaste": "Non puoi sprecare più della quantità disponibile ({{amount}} {{unit}})",
+    "invalidWaste": "Inserisci quanto hai buttato",
+    "exceedsAvailableConsume": "Non puoi usare più di quanto hai ({{amount}} {{unit}})",
+    "exceedsAvailableWaste": "Non puoi buttare più di quanto hai ({{amount}} {{unit}})",
     "remainingAfter": "Rimanente: {{amount}} {{unit}}",
     "exceedsAvailable": "Supera la disponibilità ({{amount}} {{unit}})",
     "stockMovedTitle": "Non ne resta così tanto",
@@ -412,7 +409,7 @@
   },
   "packageSize": {
     "defaultTitle": "Dimensione predefinita della confezione",
-    "defaultHint": "Le nuove scorte prendono questa dimensione se non ne viene indicata un'altra. Per correggere una confezione che hai già, usa Correggi dimensione della confezione nella pagina dell'articolo."
+    "defaultHint": "Le nuove scorte prendono questa dimensione se non ne viene indicata un'altra. Per correggere una confezione che hai già, usa Correggi la dimensione nella pagina dell'articolo."
   },
   "itemForm": {
     "itemInformation": "Informazioni articolo",

@@ -2,6 +2,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import {
   usePantryItemBatches,
   usePantryItemDetail,
+  usePantryItemServerChange,
 } from '#entities/pantryItem/pantryItemData';
 import { useUnitIndex } from '#entities/unit/unitData';
 import { useRecorderName } from '#features/pantry/hooks/useRecorderName';
@@ -33,6 +34,12 @@ export function usePantryItemDetailData(itemId: string) {
     GetPantryItemDocument,
     isUnconfirmed ? skipToken : { variables: { id: itemId } },
   );
+
+  // A write's answer settles in the rows alone, so what it added to the ledger
+  // is read once the server's copy of the stack has moved.
+  usePantryItemServerChange(itemId, () => {
+    if (!isUnconfirmed) void refetch();
+  });
 
   // Keyed by the row, not by the query result: that is what lets a locally-created
   // item render with no API at all, since `data` is undefined while the query is

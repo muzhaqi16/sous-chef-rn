@@ -5,6 +5,7 @@ import {
   type TextStyle,
   type StyleProp,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
 import { useFontScaleCeiling } from '#hooks/ui/useTextEnlarged';
 import type { TypeRoleName } from '#theme/foundations/type';
@@ -83,6 +84,16 @@ export interface TextProps extends Omit<RNTextProps, 'style' | 'role'> {
   style?: StyleProp<TextStyle>;
 }
 
+/** The cap on the phone's text size, for every text the app draws. */
+const useCeiling = (): Pick<RNTextProps, 'maxFontSizeMultiplier'> => ({
+  maxFontSizeMultiplier: useFontScaleCeiling(),
+});
+
+/** Reanimated's text under the same cap; its style is the caller's own. */
+export const AnimatedText: React.FC<
+  React.ComponentProps<typeof Animated.Text>
+> = props => <Animated.Text {...props} {...useCeiling()} />;
+
 export const Text: React.FC<TextProps> = ({
   role = 'body',
   tone,
@@ -94,9 +105,7 @@ export const Text: React.FC<TextProps> = ({
   children,
   ...rest
 }) => {
-  const ceiling: Pick<RNTextProps, 'maxFontSizeMultiplier'> = {
-    maxFontSizeMultiplier: useFontScaleCeiling(),
-  };
+  const ceiling = useCeiling();
   const variantStyles = styles.useVariants({
     role,
     tone,

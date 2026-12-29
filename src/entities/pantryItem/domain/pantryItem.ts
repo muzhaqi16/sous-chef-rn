@@ -150,6 +150,13 @@ export const withItsUnit = <S extends PantryItem>(
 ): StackWithUnit<S> | null => (stack && holdsItsUnit(stack) ? stack : null);
 
 /**
+ * Whether the stack's unit is named: one added by name while offline waits for
+ * the server to say it, and no amount can be stated before then.
+ */
+export const hasNamedUnit = ({ unitId }: Pick<PantryItem, 'unitId'>): boolean =>
+  unitId !== '';
+
+/**
  * A brand or location picked by its id, else typed: the server finds or
  * creates it by its name.
  */
@@ -233,8 +240,9 @@ export interface PantryItemBatch {
   readonly packageSize: Measure | null;
   readonly remaining: Measure | null;
   readonly remainingNetWeight: number | null;
-  readonly storeName: string | null;
-  readonly costPerUnit: Money | null;
+  readonly store: { readonly id: string; readonly name: string } | null;
+  /** What was paid for `per` of the unit it was bought in. */
+  readonly unitPrice: { readonly money: Money; readonly per: Amount } | null;
   /** What it cost; what its stack's is worth where a count found it. */
   readonly totalCost: Money | null;
   /** The day of its purchase (a receipt's printed one); null when none is recorded. */

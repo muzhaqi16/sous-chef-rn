@@ -27,14 +27,18 @@ import { kitTestIDs } from '#components/testIDs';
 import type { ReadingSystem } from '#domain/measure';
 import type { Money } from '#domain/money';
 import { catalogTestIDs } from '#features/catalog/testIDs';
-import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import {
+  AdjustPantryItemQuantityDocument,
+  DeletePantryItemDocument,
+  UpdatePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { AdjustmentKind, UsagePurpose } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
@@ -197,6 +201,39 @@ const pressHeaderAction = (testID: string) => {
   fireEvent.press(action);
 };
 
+/** The four jobs on the page, and what the sheet each opens asks for. */
+const JOBS = [
+  {
+    job: 'Bought more',
+    button: pantryTestIDs.itemBoughtMoreButton,
+    asks: () => screen.getByTestId(pantryTestIDs.restockQuantity),
+  },
+  {
+    job: 'Use',
+    button: pantryTestIDs.itemUseButton,
+    asks: () => screen.getByTestId(pantryTestIDs.consumeQuantity),
+  },
+  {
+    job: 'Throw out',
+    button: pantryTestIDs.itemThrowOutButton,
+    asks: () => screen.getByText(t('recordWaste.wasteReason')),
+  },
+  {
+    job: 'Fix the count',
+    button: pantryTestIDs.itemCountButton,
+    asks: () => screen.getByTestId(pantryTestIDs.countAmount),
+  },
+];
+
+/** What each job tells a person who taps it and can't do it; null where they can. */
+const whatJobsSay = () =>
+  JOBS.map(({ job, button }) => {
+    const tile = screen.getByTestId(button);
+    if (tile.props.accessibilityState?.disabled !== true) return [job, null];
+    fireEvent.press(tile);
+    return [job, jest.mocked(toastService.info).mock.lastCall?.[0]];
+  });
+
 const shown = (text: string | RegExp) => screen.queryAllByText(text).length > 0;
 
 beforeEach(() => {
@@ -324,7 +361,7 @@ describe('what the stack is', () => {
   // A count is worked in the stack's unit, so it is asked once that lands.
   it('asks for its count once the device holds its unit', async () => {
     await openDetail({ aheadOfReference: true });
-    pressHeaderAction(pantryTestIDs.itemCountButton);
+    fireEvent.press(screen.getByTestId(pantryTestIDs.itemCountButton));
     expect(screen.queryByTestId(pantryTestIDs.countAmount)).toBeNull();
 
     act(() => {
@@ -488,7 +525,6 @@ describe('what a member may do', () => {
 
     for (const action of [
       pantryTestIDs.itemAddToListButton,
-      pantryTestIDs.itemCountButton,
       pantryTestIDs.itemEditButton,
       catalogTestIDs.entryPhotoChangeButton,
       pantryTestIDs.itemRelinkButton,
@@ -522,6 +558,14 @@ describe('what a member may do', () => {
     ]) {
       expect([action, headerAction(action)]).toEqual([action, null]);
     }
+  });
+
+  it('tells a viewer who taps a job that they may only look', async () => {
+    await openDetail({ membership: VIEWER });
+
+    expect(whatJobsSay()).toEqual(
+      JOBS.map(({ job }) => [job, t('pantrySettings.readOnlyNote')]),
+    );
   });
 
   it('offers no catalog match to correct, and no recipes to try, without an account', async () => {
@@ -812,6 +856,78 @@ describe('vouching for a stack past its date', () => {
   });
 });
 
+describe('what can be done to the stock', () => {
+  it.each(JOBS)('opens $job from its name', async ({ button, asks }) => {
+    await openDetail();
+
+    fireEvent.press(screen.getByTestId(button));
+
+    expect(asks()).toBeOnTheScreen();
+  });
+
+  it.each<{ why: string; stack: Stack; says: (string | null)[] }>([
+    {
+      why: 'none is left',
+      stack: { ...MILK, quantity: 0 },
+      says: [null, t('jobs.noneLeft'), t('jobs.noneLeft'), null],
+    },
+    {
+      why: 'the server has not named its unit',
+      stack: { ...MILK, madeHere: true },
+      says: JOBS.map(() => t('jobs.notSavedYet')),
+    },
+  ])(
+    'says which cannot be done, and why, while $why',
+    async ({ stack, says }) => {
+      await openDetail({ stack });
+
+      expect(whatJobsSay()).toEqual(
+        JOBS.map(({ job }, index) => [job, says[index]]),
+      );
+    },
+  );
+});
+
+// Several parts each say how opened they are, and have a menu of their own.
+describe('a stack in one part', () => {
+  const ONE: PantryItemBatchSeed = { id: 'b1', quantity: 2, packageSize: null };
+  const onThePart = [
+    pantryTestIDs.itemOpenedTodayButton,
+    pantryTestIDs.itemCorrectSizeButton,
+  ];
+  const JARS: Stack = { ...MILK, unit: { symbol: 'jar' } };
+
+  it('is opened and sized from the page, with no list of parts', async () => {
+    await openDetail({ stack: JARS, batches: [ONE] });
+
+    for (const action of onThePart) {
+      expect([action, headerAction(action) !== null]).toEqual([action, true]);
+    }
+    expect(shown('What you have')).toBe(false);
+  });
+
+  it('leaves both to each part once there are two', async () => {
+    await openDetail({ stack: JARS, batches: [ONE, { ...ONE, id: 'b2' }] });
+
+    for (const action of onThePart) {
+      expect([action, headerAction(action)]).toEqual([action, null]);
+    }
+    expect(shown('What you have')).toBe(true);
+  });
+
+  it.each([
+    ['when it was opened', '2026-12-20T12:00:00Z', 'Opened Dec 20, 2026'],
+    ['that it is part used where nobody said when', null, 'Part used'],
+  ])('says %s under its name', async (_, openedAt, says) => {
+    await openDetail({
+      stack: JARS,
+      batches: [{ ...ONE, isOpened: true, openedAt }],
+    });
+
+    expect(shown(says)).toBe(true);
+  });
+});
+
 // A use from one part alone is part of stock tracking.
 describe('using one part', () => {
   const TWO_BATCHES: PantryItemBatchSeed[] = [
@@ -907,6 +1023,45 @@ describe('its history', () => {
     // The three newest; the rest are one tap away.
     expect(shown('Cooked')).toBe(false);
     expect(shown('See all')).toBe(true);
+  });
+
+  it('adds a change as its newest line once the server has taken it', async () => {
+    const server = await openDetail({
+      server: holdingIt()
+        .answers(AdjustPantryItemQuantityDocument, {
+          adjustPantryItemQuantity: {
+            __typename: 'AdjustPantryItemQuantityPayload',
+            pantryItem: { id: 'pi1', version: 2 },
+          },
+        })
+        .holds(AdjustPantryItemQuantityDocument),
+    });
+    fireEvent.press(screen.getByTestId(pantryTestIDs.itemCountButton));
+    fireEvent.changeText(screen.getByTestId(pantryTestIDs.countAmount), '1');
+    fireEvent.press(screen.getByTestId(pantryTestIDs.countSave));
+    await server.receives(AdjustPantryItemQuantityDocument);
+
+    expect(server.requestsFor(GetPantryItemDocument)).toHaveLength(1);
+
+    server.answers(GetPantryItemDocument, {
+      pantryItem: {
+        id: 'pi1',
+        version: 2,
+        usageRecordsConnection: {
+          totalCount: 1,
+          edges: [
+            line('counted', {
+              purpose: UsagePurpose.Adjustment,
+              adjustmentKind: AdjustmentKind.User,
+            }),
+          ],
+        },
+      },
+    });
+    await server.release(AdjustPantryItemQuantityDocument);
+    await server.answered(GetPantryItemDocument, 2);
+
+    expect(shown('Counted')).toBe(true);
   });
 });
 

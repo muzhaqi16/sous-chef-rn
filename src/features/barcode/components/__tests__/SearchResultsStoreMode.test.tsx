@@ -550,7 +550,7 @@ describe('the price sheet', () => {
     await enterPrice();
     expect(
       screen.getByText(
-        tShoppingList('shoppingListScreens.boughtAt', {
+        tCatalog('storePicker.boughtAt', {
           store: 'Giant Eagle',
         }),
       ),

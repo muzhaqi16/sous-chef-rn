@@ -50,7 +50,6 @@ interface PantryActionModalProps {
   /** Read as the sheet opens; the caller may clear it as the sheet closes. */
   pantryItemId: string | null;
   onClose: () => void;
-  unitToggleLabel?: string;
   currentQuantityLabel?: string;
   /** Selects which unit-eligibility query runs. */
   operation: PantryOperation;
@@ -113,7 +112,6 @@ type PantryActionFrameProps = Omit<
  */
 const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
   pantryItemId,
-  unitToggleLabel,
   currentQuantityLabel,
   operation,
   batch = null,
@@ -122,8 +120,6 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
   const { t } = useTranslation('pantry');
   const readingSystem = useReadingSystem();
   const units = useUnitIndex();
-  const resolvedUnitToggleLabel =
-    unitToggleLabel ?? t('pantryAction.useByDefault');
   const resolvedCurrentQuantityLabel =
     currentQuantityLabel ?? t('pantryAction.availableDefault');
   const {
@@ -361,7 +357,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
 
           {/* Unit Picker */}
           <UnitPicker
-            label={resolvedUnitToggleLabel}
+            label={t('pantryAction.countIn')}
             ranked={allUnits}
             groups={groups}
             selectedUnitId={selectedUnitInfo?.unitId}

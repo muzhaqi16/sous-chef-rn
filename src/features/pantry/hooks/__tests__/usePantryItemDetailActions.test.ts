@@ -396,48 +396,35 @@ describe('adding it to the shopping list', () => {
 
 describe('discarding what expired', () => {
   it.each([
-    {
-      held: 'in batches',
-      activeBatchCount: 2,
-      title: () => t('pantryItemDetail.discardBatchesTitle'),
-    },
-    {
-      held: 'whole',
-      activeBatchCount: 0,
-      title: () => t('pantryItemDetail.discardItemTitle'),
-    },
-  ])(
-    'asks before discarding a stack held $held',
-    ({ activeBatchCount, title }) => {
-      const { result } = renderActions({ item: { ...milk, activeBatchCount } });
+    { held: 'in batches', activeBatchCount: 2 },
+    { held: 'whole', activeBatchCount: 0 },
+  ])('asks before discarding a stack held $held', ({ activeBatchCount }) => {
+    const { result } = renderActions({ item: { ...milk, activeBatchCount } });
 
-      act(() => result.current.actions.handleDiscardExpired());
+    act(() => result.current.actions.handleDiscardExpired());
 
-      expect(lastAlert().title).toBe(title());
-    },
-  );
+    expect(lastAlert().title).toBe(t('pantryItemDetail.throwOutExpiredTitle'));
+  });
 
   // A passed long-life estimate reads "Due a check", never expired.
   it.each([
     {
       held: 'in batches',
       activeBatchCount: 2,
-      title: () => t('pantryItemDetail.discardPassedBatchesTitle'),
-      body: () => t('pantryItemDetail.discardPassedBatchesBody'),
+      body: () => t('pantryItemDetail.throwOutPassedBody'),
     },
     {
       held: 'whole',
       activeBatchCount: 0,
-      title: () => t('pantryItemDetail.discardPassedItemTitle'),
       body: () =>
-        t('pantryItemDetail.discardPassedItemBody', {
+        t('pantryItemDetail.throwOutPassedAmount', {
           quantity: '3',
           unit: 'c',
         }),
     },
   ])(
     'asks to discard a stack held $held that is due a check as past its date, never expired',
-    ({ activeBatchCount, title, body }) => {
+    ({ activeBatchCount, body }) => {
       const { result } = renderActions({
         item: {
           ...milk,
@@ -449,7 +436,10 @@ describe('discarding what expired', () => {
 
       act(() => result.current.actions.handleDiscardExpired());
 
-      expect(lastAlert()).toMatchObject({ title: title(), body: body() });
+      expect(lastAlert()).toMatchObject({
+        title: t('pantryItemDetail.throwOutPassedTitle'),
+        body: body(),
+      });
     },
   );
 

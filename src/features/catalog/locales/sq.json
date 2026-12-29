@@ -357,7 +357,10 @@
     "locationOff": "Vendndodhja është e çaktivizuar për {{appName}}. Aktivizoje te Cilësimet ose shkruaj një kod postar.",
     "locationFailed": "Nuk u kuptua dot ku ndodhesh. Shkruaj një kod postar.",
     "hasPrices": "Ka çmime",
-    "takeBackHint": "E heq nga dyqanet e tua"
+    "takeBackHint": "E heq nga dyqanet e tua",
+    "boughtAt": "Blerë te {{store}}",
+    "addBoughtAt": "Shto ku e bleve",
+    "example": "p.sh., Costco"
   },
   "barcode": {
     "upc": "UPC/barkod"

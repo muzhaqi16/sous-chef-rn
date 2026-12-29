@@ -273,10 +273,13 @@ const styles = StyleSheet.create(theme => ({
 const statStyles = StyleSheet.create(theme => ({
   container: {
     alignItems: 'center',
-    flex: 1,
+    flexGrow: 1,
+    // Never by `flex` or `flexBasis`: Yoga keeps a mounted view's first basis,
+    // so a new text size would not move it. (react-native 0.88.2)
     variants: {
       twoByTwo: {
-        true: { flexBasis: '40%' },
+        true: { width: '40%' },
+        false: { width: '20%' },
       },
     },
     paddingVertical: theme.spacing.sm,

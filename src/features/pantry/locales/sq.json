@@ -41,7 +41,6 @@
       "acquired": "Marrë më",
       "costPerUnit": "Kosto/njësi",
       "minStock": "Stoku minimal",
-      "restockAt": "Rimbush në",
       "lastPurchase": "Blerja e fundit",
       "lastUsed": "Përdorur së fundi",
       "added": "Shtuar"
@@ -65,14 +64,6 @@
       "historySummary_other": "Kanë mbetur {{active}} nga {{total}}",
       "emptyTitle": "Ende asgjë"
     },
-    "discardBatchesTitle": "Hidh grupet e skaduara",
-    "discardBatchesBody": "Kjo do t'i shënojë të gjitha grupet e skaduara si të shpenzuara.",
-    "discardItemTitle": "Hidh artikullin e skaduar",
-    "discardItemBody": "Kjo do të shënojë {{quantity}} {{unit}} të mbetura si të shpenzuara për shkak të skadimit.",
-    "discardPassedBatchesTitle": "Hidh grupet që u ka kaluar data",
-    "discardPassedBatchesBody": "Kjo do t'i shënojë si të shpenzuara të gjitha grupet që u ka kaluar data.",
-    "discardPassedItemTitle": "Hidh artikullin që i ka kaluar data",
-    "discardPassedItemBody": "Kjo do të shënojë {{quantity}} {{unit}} të mbetura si të shpenzuara.",
     "usage": {
       "totalEntries_one": "{{count}} regjistrim",
       "totalEntries_other": "{{count}} regjistrime",
@@ -84,7 +75,13 @@
     "removedTitle": "Ky artikull nuk është më në qilarin tënd",
     "removedBody": "U hoq, ndoshta nga një pajisje tjetër.",
     "hiddenTitle": "Ky artikull nuk të shfaqet",
-    "hiddenBody": "Është në një qilar që nuk mund ta shohësh. Kush e menaxhon shtëpinë mund të të lejojë ta shohësh."
+    "hiddenBody": "Është në një qilar që nuk mund ta shohësh. Kush e menaxhon shtëpinë mund të të lejojë ta shohësh.",
+    "throwOutExpiredTitle": "Hidh atë që ka skaduar",
+    "throwOutExpiredBody": "E gjithë ajo që ka skaduar do të regjistrohet si e hedhur.",
+    "throwOutExpiredAmount": "{{quantity}} {{unit}} e mbetura do të regjistrohen si të hedhura sepse kanë skaduar.",
+    "throwOutPassedTitle": "Hidh atë që i ka kaluar data",
+    "throwOutPassedBody": "E gjithë ajo që i ka kaluar data do të regjistrohet si e hedhur.",
+    "throwOutPassedAmount": "{{quantity}} {{unit}} e mbetura do të regjistrohen si të hedhura."
   },
   "pantrySettings": {
     "createTitle": "Krijo qilar të ri",
@@ -104,7 +101,7 @@
   },
   "pantryAnalytics": {
     "title": "Analitika e qilarit",
-    "tabWaste": "Mbeturinat",
+    "tabWaste": "Hedhur",
     "tabLedger": "Regjistri",
     "period": "Periudha:",
     "granularityDaily": "Ditore",
@@ -112,36 +109,36 @@
     "itemsUsed": "artikuj të përdorur",
     "avgPerDay": "Mes. në ditë",
     "itemsPerDay": "artikuj/ditë",
-    "totalWaste": "Mbeturinat totale",
-    "itemsWasted": "artikuj të humbur",
-    "wasteRate": "Niveli i mbeturinave",
+    "totalWaste": "Gjithsej të hedhura",
+    "itemsWasted": "artikuj të hedhur",
+    "wasteRate": "Pjesa e hedhur",
     "ofTotal": "i totalit",
     "estValueLost": "Vlera e humbur (vlerësim)",
     "composted": "Kompostuar",
     "recycled": "Riciluar",
     "added": "Të shtuar",
-    "consumed": "Të konsumuar",
-    "wasted": "Të humbur",
+    "consumed": "Përdorur",
+    "wasted": "Hedhur",
     "netChange": "Ndryshimi neto",
     "totalQuantity": "sasia totale",
-    "netChangeFormula": "shtuar − përdorur − humbur",
+    "netChangeFormula": "shtuar − përdorur − hedhur",
     "additions": "Shtimet",
-    "consumptions": "Konsumet",
+    "consumptions": "Përdorime",
     "transactions": "transaksione",
     "usageTrend": "Tendenca e përdorimit",
     "usageTrendSubtitle": "Artikuj të përdorur me kohë",
     "usageByPurpose": "Përdorimi sipas qëllimit",
     "usageBySource": "Përdorimi sipas burimit",
     "topUsedItems": "Artikujt më të përdorur",
-    "wasteTrend": "Tendenca e mbeturinave",
-    "wasteTrendSubtitle": "Artikuj të humbur me kohë",
-    "wasteByReason": "Mbeturinat sipas arsyes",
-    "topWastedItems": "Artikujt më të humbur",
+    "wasteTrend": "Çfarë ke hedhur",
+    "wasteTrendSubtitle": "Artikuj të hedhur me kohë",
+    "wasteByReason": "Hedhur sipas arsyes",
+    "topWastedItems": "Artikujt më të hedhur",
     "activityOverTime": "Aktiviteti me kohë",
     "additionsByUnit": "Shtimet sipas njësisë",
     "perUnit": "për {{unit}}",
-    "consumptionByUnit": "Konsumi sipas njësisë",
-    "topRestockedItems": "Artikujt më të riblerë",
+    "consumptionByUnit": "Përdorimi sipas njësisë",
+    "topRestockedItems": "Artikujt më të blerë",
     "transactionCount": "({{count}} transaksione)",
     "sourceManual": "Manual",
     "sourceRecipeAuto": "Recetë (auto)",
@@ -178,6 +175,13 @@
     "emptyMessage": "Asnjë qilar i disponueshëm",
     "viewAnalytics": "Analitika"
   },
+  "jobs": {
+    "boughtMore": "Bleva më shumë",
+    "use": "Përdor",
+    "throwOut": "Hidh",
+    "notSavedYet": "Mund ta bësh pasi artikulli të ruhet në llogarinë tënde. Për këtë duhet lidhje interneti.",
+    "noneLeft": "Nuk ka mbetur më."
+  },
   "stockCount": {
     "title": "Korrigjo sasinë",
     "howMany": "Sa {{unit}}",
@@ -205,35 +209,26 @@
     }
   },
   "recordWaste": {
-    "wasteBy": "Mbeturina nga",
-    "wasteAmount": "Sasia e mbeturinave",
-    "wasteReason": "Arsyeja e mbeturinave *",
+    "wasteReason": "Arsyeja *",
     "sustainability": "Qëndrueshmëria",
     "composted": "Të kompostuara",
     "recycledPackaging": "Të ricikluara (ambalazhi)",
-    "notesPlaceholder": "Shto shënime për këto mbeturina...",
     "reasonSpoiled": "Prishur",
     "reasonSpilled": "Derdhur",
     "reasonBurnt": "Djegur",
     "reasonBadTaste": "Shije e keqe"
   },
   "restockItem": {
-    "title": "Riplotëso artikullin",
-    "restockBy": "Riplotësuar nga",
     "currentLabel": "Aktualisht:",
-    "quantityToAdd": "Sasia për t'u shtuar",
     "differentSize": "Madhësi tjetër?",
-    "newQuantityPrefix": "Sasia e re: ",
-    "costPerUnit": "Kostoja për njësi",
-    "notesPlaceholder": "Shto shënime për këtë riplotësim..."
+    "willHave": "Do të kesh {{amount}}",
+    "estimatedDate": "{{date}} (vlerësim)",
+    "willEstimate": "Do ta vlerësojmë ne",
+    "asLastTime": "I njëjti çmim si herën e fundit: {{price}}"
   },
   "consumeItem": {
-    "title": "Konsumo artikullin",
-    "consumeBy": "Konsumuar nga",
-    "quantityToConsume": "Sasia për t'u konsumuar",
     "fifoHint": "Përdoret më parë ajo që është e hapur, pastaj ajo që skadon më shpejt",
     "purpose": "Qëllimi *",
-    "notesPlaceholder": "Shto shënime për këtë përdorim...",
     "purposeCooking": "Gatim",
     "purposeTransfer": "Transferim",
     "useAll": "Përdor të gjitha",
@@ -241,9 +236,11 @@
     "estimated": "Me përafërsi"
   },
   "pantryAction": {
-    "useByDefault": "Përdor deri më",
     "availableDefault": "I disponueshëm:",
-    "availableAmount": "{{amount}} {{unit}}"
+    "availableAmount": "{{amount}} {{unit}}",
+    "countIn": "Numëro në",
+    "howMuch": "Sa",
+    "notesPlaceholder": "Shto shënime..."
   },
   "correctWeight": {
     "invalidWeight": "Shkruaj një madhësi të vlefshme",
@@ -262,7 +259,7 @@
     "quantityPlaceholder": "1",
     "itemNamePlaceholder": "p.sh. Qumësht, vezë, bukë...",
     "brandPlaceholder": "p.sh. Whole Foods, Organic Valley",
-    "restockFailed": "Nuk u riplotësua dot artikulli.",
+    "restockFailed": "Nuk u shtua dot ajo që bleve.",
     "pageMain": "Kryesore",
     "pageStock": "Stoku",
     "addItemDetails": "Shto detajet e artikullit",
@@ -347,9 +344,9 @@
     "othersUnopened_other": "Edhe {{count}} të pahapura"
   },
   "deduction": {
-    "invalidWaste": "Shkruaj një sasi të vlefshme mbeturinash",
-    "exceedsAvailableConsume": "Nuk mund të konsumosh më shumë se sasia e disponueshme ({{amount}} {{unit}})",
-    "exceedsAvailableWaste": "Nuk mund të hedhësh më shumë se sasia e disponueshme ({{amount}} {{unit}})",
+    "invalidWaste": "Shkruaj sa ke hedhur",
+    "exceedsAvailableConsume": "Nuk mund të përdorësh më shumë se sa ke ({{amount}} {{unit}})",
+    "exceedsAvailableWaste": "Nuk mund të hedhësh më shumë se sa ke ({{amount}} {{unit}})",
     "remainingAfter": "Mbetet: {{amount}} {{unit}}",
     "exceedsAvailable": "Tejkalon sasinë e disponueshme ({{amount}} {{unit}})",
     "stockMovedTitle": "Nuk ka mbetur aq",
@@ -412,7 +409,7 @@
   },
   "packageSize": {
     "defaultTitle": "Madhësia e paracaktuar e paketimit",
-    "defaultHint": "Stoku i ri merr këtë madhësi kur nuk jepet tjetër. Për të korrigjuar një paketim që e keni tashmë, përdorni Korrigjo madhësinë e paketimit në faqen e artikullit."
+    "defaultHint": "Stoku i ri merr këtë madhësi kur nuk jepet tjetër. Për të korrigjuar një paketim që e ke tashmë, përdor Korrigjo madhësinë në faqen e artikullit."
   },
   "itemForm": {
     "itemInformation": "Informacioni i artikullit",

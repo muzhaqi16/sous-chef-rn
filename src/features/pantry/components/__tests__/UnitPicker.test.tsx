@@ -41,7 +41,7 @@ const sodaGroups: PickableUnitGroup[] = [
 ];
 
 const pickerProps = {
-  label: 'Consume by',
+  label: 'Count in',
   ranked: soda,
   groups: sodaGroups,
   selectedUnitId: 'can',
@@ -63,7 +63,7 @@ describe('UnitPicker', () => {
   it('shows the loading state when there is nothing to show yet', () => {
     render(<UnitPicker {...pickerProps} ranked={[]} groups={[]} loading />);
 
-    expect(screen.getByText('Consume by')).toBeTruthy();
+    expect(screen.getByText('Count in')).toBeTruthy();
     expect(screen.queryByText('can')).toBeNull();
   });
 
@@ -140,6 +140,6 @@ describe('UnitPicker', () => {
   it('asks nothing with one unit to choose from', () => {
     render(<UnitPicker {...pickerProps} ranked={soda.slice(0, 1)} />);
 
-    expect(screen.queryByText('Consume by')).toBeNull();
+    expect(screen.queryByText('Count in')).toBeNull();
   });
 });

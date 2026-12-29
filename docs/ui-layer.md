@@ -153,8 +153,8 @@ because no check can tell them apart:
   - **One open sheet per screen** (`ui.md` § Sheets and dialogs). The sheets a
     screen opens from its own actions are one union in `useActiveSheet`:
     opening one closes the others, and a sheet's late dismiss never closes the
-    one that replaced it. A flow's sheet, such as a write's batch-use or
-    recount sheet, keeps the flow's state because the flow produces its data;
+    one that replaced it. A flow's sheet, such as those of an item's jobs
+    (`usePantryJobs`), keeps the flow's state because the flow produces its data;
     gorhom stacks presentations, not payloads.
   - **Unsaved input** (`ui.md` § Sheets and dialogs). With
     `useSheetUnsavedInput(formState.isDirty)` reported, closing the sheet by
@@ -621,8 +621,8 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   keyboard gorhom shrinks the content area to fit. A keyboard-aware scroll view
   would scroll by the field's position measured before gorhom moves the sheet,
   and overshoot by the move. Measured on the Pixel 7 emulator with the real
-  keyboard (2026-11-30): Adjust Quantity, the barcode Add Item form's
-  Description and its lowest field (SKU) all sat above the keyboard with the
+  keyboard (2026-11-30): the barcode Add Item form's
+  Description and its lowest field (SKU) both sat above the keyboard with the
   header in view; the lowest field sat flush on it, brought there by Android's
   own scroll-to-focus. iOS scrolls to a field only as it takes focus, before
   gorhom shrinks the content, so there `useFocusedFieldInView` scrolls to it

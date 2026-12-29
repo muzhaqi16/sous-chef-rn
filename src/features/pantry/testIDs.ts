@@ -67,7 +67,13 @@ export const pantryTestIDs = {
   stockCheckFreeze: (pantryItemId: string) =>
     `pantry-stock-check-${pantryItemId}-freeze`,
   itemAddToListButton: 'pantry-item-add-to-list-button',
+  /** The four jobs under the amount on the detail. */
+  itemBoughtMoreButton: 'pantry-item-bought-more-button',
+  itemUseButton: 'pantry-item-use-button',
+  itemThrowOutButton: 'pantry-item-throw-out-button',
   itemCountButton: 'pantry-item-count-button',
+  itemOpenedTodayButton: 'pantry-item-opened-today-button',
+  itemCorrectSizeButton: 'pantry-item-correct-size-button',
   itemEditButton: 'pantry-item-edit-button',
   itemDeleteButton: 'pantry-item-delete-button',
   itemReportPhotoButton: 'pantry-item-report-photo-button',
@@ -87,6 +93,15 @@ export const pantryTestIDs = {
   addDetailsSizeInput: 'add-pantry-item-size-input',
   addDetailsSizeUnitPicker: 'add-pantry-item-size-unit-picker',
   restockDifferentSize: 'restock-different-size',
+  restockQuantity: 'restock-quantity',
+  restockDate: 'restock-date',
+  restockPrice: 'restock-price',
+  /** Fills in what this amount costs at the price last paid. */
+  restockLastPrice: 'restock-last-price',
+  restockStore: 'restock-store',
+  restockStoreField: 'restock-store-field',
+  restockAddNote: 'restock-add-note',
+  restockNote: 'restock-note',
   addDetailsSubmitButton: 'add-pantry-item-submit-button',
   addDetailsCancelButton: 'add-pantry-item-cancel-button',
 

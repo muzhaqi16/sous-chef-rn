@@ -182,9 +182,6 @@
     "priorityLow": "Baja",
     "priorityHigh": "Alta",
     "store": "Tienda preferida",
-    "storePlaceholder": "ej., Costco",
-    "boughtAt": "Comprado en {{store}}",
-    "addBoughtAt": "Añade dónde lo compraste",
     "storeNotCorrected": "No se guardó esa tienda. Un artículo de un ticket o que ya está en la despensa conserva la suya.",
     "packageSizeCleared": "Este artículo ya estaba en la lista con otro tamaño de paquete, así que la línea ya no guarda ninguno.",
     "aisles": {

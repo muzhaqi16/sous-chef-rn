@@ -106,7 +106,7 @@ const typeAmount = (text: string) => fireEvent.changeText(amountField(), text);
 const confirm = () =>
   userEvent
     .setup()
-    .press(screen.getByRole('button', { name: t('labels.confirm') }));
+    .press(screen.getByRole('button', { name: t('labels.save') }));
 
 /** Taps Discard on what a close of a sheet holding input asks. */
 const discard = () => {
@@ -143,13 +143,13 @@ beforeEach(() => {
 
 it('sends the use and closes as it is sent, before the server answers', async () => {
   const server = openUse();
-  expect(screen.getByText(t('consumeItem.title'))).toBeOnTheScreen();
+  expect(screen.getByText(t('jobs.use'))).toBeOnTheScreen();
 
   await confirm();
   await server.receives(CreatePantryItemUsageDocument);
 
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([used()]);
-  expect(screen.queryByText(t('consumeItem.title'))).toBeNull();
+  expect(screen.queryByText(t('jobs.use'))).toBeNull();
 });
 
 it('uses all it holds, with the notes its optional details take', async () => {
@@ -161,7 +161,7 @@ it('uses all it holds, with the notes its optional details take', async () => {
   );
   expect(screen.getByText(t('labels.notes'))).toBeOnTheScreen();
   fireEvent.changeText(
-    screen.getByPlaceholderText(t('consumeItem.notesPlaceholder')),
+    screen.getByPlaceholderText(t('pantryAction.notesPlaceholder')),
     'For dinner',
   );
   fireEvent.press(
@@ -583,7 +583,7 @@ describe('an amount it cannot use', () => {
           targetBatchId: 'b1',
         }),
       ]);
-      expect(screen.queryByText(t('consumeItem.title'))).toBeNull();
+      expect(screen.queryByText(t('jobs.use'))).toBeNull();
     });
   });
 });

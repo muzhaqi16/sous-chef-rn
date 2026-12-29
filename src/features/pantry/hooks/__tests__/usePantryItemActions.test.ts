@@ -119,10 +119,10 @@ async function consume(
   } = {},
 ) {
   act(() => {
-    result.current.actions.handleConsumeItem(itemId);
+    result.current.actions.jobs.handleConsumeItem(itemId);
   });
   await act(async () => {
-    await result.current.actions.handleConfirmConsume({
+    await result.current.actions.jobs.handleConfirmConsume({
       quantity,
       all: false,
       purpose,
@@ -138,10 +138,10 @@ async function waste(
   { unitId, itemId = 'item-1' }: { unitId?: string; itemId?: string } = {},
 ) {
   act(() => {
-    result.current.actions.handleWasteItem(itemId);
+    result.current.actions.jobs.handleWasteItem(itemId);
   });
   await act(async () => {
-    await result.current.actions.handleConfirmWaste({
+    await result.current.actions.jobs.handleConfirmWaste({
       quantity: 1,
       all: false,
       wasteReason: 'EXPIRED',
@@ -153,18 +153,26 @@ async function waste(
   });
 }
 
+/** A restock saved with nothing but its amount. */
+const STATED = {
+  contents: null,
+  totalPaid: null,
+  storeId: undefined,
+  expiresOn: null,
+  notes: '',
+};
+
 /** Opens the restock modal on the item and confirms `quantity` of it. */
 async function restock(result: Hook, quantity = 1, unitId?: string) {
   act(() => {
-    result.current.actions.handleRestockItem('item-1');
+    result.current.actions.jobs.handleRestockItem('item-1');
   });
   await act(async () => {
-    await result.current.actions.handleConfirmRestock(
+    await result.current.actions.jobs.handleConfirmRestock({
+      ...STATED,
       quantity,
-      String(quantity),
-      '',
       unitId,
-    );
+    });
   });
 }
 
@@ -186,9 +194,9 @@ describe('opening a modal', () => {
     const { result } = renderActions();
 
     for (const modal of [
-      result.current.actions.consumeModal,
-      result.current.actions.wasteModal,
-      result.current.actions.restockModal,
+      result.current.actions.jobs.consumeModal,
+      result.current.actions.jobs.wasteModal,
+      result.current.actions.jobs.restockModal,
     ]) {
       expect(modal).toMatchObject({ visible: false, itemId: null });
     }
@@ -204,14 +212,14 @@ describe('opening a modal', () => {
       const { result } = renderActions();
 
       act(() => {
-        result.current.actions[open]('unknown');
+        result.current.actions.jobs[open]('unknown');
       });
-      expect(result.current.actions[modal].visible).toBe(false);
+      expect(result.current.actions.jobs[modal].visible).toBe(false);
 
       act(() => {
-        result.current.actions[open]('item-2');
+        result.current.actions.jobs[open]('item-2');
       });
-      expect(result.current.actions[modal]).toMatchObject({
+      expect(result.current.actions.jobs[modal]).toMatchObject({
         visible: true,
         itemId: 'item-2',
       });
@@ -222,28 +230,28 @@ describe('opening a modal', () => {
     const { result } = renderActions();
 
     act(() => {
-      result.current.actions.handleRestockItem('item-1');
+      result.current.actions.jobs.handleRestockItem('item-1');
     });
 
-    expect(result.current.actions.restockModal.reason).toBeUndefined();
+    expect(result.current.actions.jobs.restockModal.reason).toBeUndefined();
   });
 
   it('keeps one modal open at a time, and closes it', () => {
     const { result } = renderActions();
 
     act(() => {
-      result.current.actions.handleConsumeItem('item-1');
+      result.current.actions.jobs.handleConsumeItem('item-1');
     });
     act(() => {
-      result.current.actions.handleWasteItem('item-2');
+      result.current.actions.jobs.handleWasteItem('item-2');
     });
-    expect(result.current.actions.consumeModal.visible).toBe(false);
-    expect(result.current.actions.wasteModal.visible).toBe(true);
+    expect(result.current.actions.jobs.consumeModal.visible).toBe(false);
+    expect(result.current.actions.jobs.wasteModal.visible).toBe(true);
 
     act(() => {
-      result.current.actions.wasteModal.close();
+      result.current.actions.jobs.wasteModal.close();
     });
-    expect(result.current.actions.wasteModal.visible).toBe(false);
+    expect(result.current.actions.jobs.wasteModal.visible).toBe(false);
   });
 
   describe('asking for the restock amount', () => {
@@ -254,11 +262,14 @@ describe('opening a modal', () => {
 
       let opened;
       act(() => {
-        opened = result.current.actions.openRestockAsking('item-1', REASON);
+        opened = result.current.actions.jobs.openRestockAsking(
+          'item-1',
+          REASON,
+        );
       });
 
       expect(opened).toBe(true);
-      expect(result.current.actions.restockModal).toMatchObject({
+      expect(result.current.actions.jobs.restockModal).toMatchObject({
         visible: true,
         itemId: 'item-1',
         reason: REASON,
@@ -270,14 +281,14 @@ describe('opening a modal', () => {
 
       let opened;
       act(() => {
-        opened = result.current.actions.openRestockAsking(
+        opened = result.current.actions.jobs.openRestockAsking(
           'item-unknown',
           REASON,
         );
       });
 
       expect(opened).toBe(false);
-      expect(result.current.actions.restockModal.visible).toBe(false);
+      expect(result.current.actions.jobs.restockModal.visible).toBe(false);
     });
   });
 });
@@ -329,10 +340,11 @@ describe('editing and deleting', () => {
 describe('using some', () => {
   it('returns applied versus queued settlement and suppresses repeated confirmation', async () => {
     const { result, server } = renderActions(using());
-    act(() => result.current.actions.handleConsumeItem('item-1'));
+    act(() => result.current.actions.jobs.handleConsumeItem('item-1'));
     await act(async () => {
-      const first = result.current.actions.handleConfirmConsume(USE_TWO);
-      const repeated = result.current.actions.handleConfirmConsume(USE_TWO);
+      const first = result.current.actions.jobs.handleConfirmConsume(USE_TWO);
+      const repeated =
+        result.current.actions.jobs.handleConfirmConsume(USE_TWO);
       expect(await repeated).toBeUndefined();
       expect(await first).toBe('applied');
     });
@@ -341,20 +353,20 @@ describe('using some', () => {
 
   it('returns queued without claiming the server applied the use', async () => {
     const { result } = renderActions(using(QUEUED));
-    act(() => result.current.actions.handleConsumeItem('item-1'));
+    act(() => result.current.actions.jobs.handleConsumeItem('item-1'));
     await act(async () => {
-      expect(await result.current.actions.handleConfirmConsume(USE_TWO)).toBe(
-        'queued',
-      );
+      expect(
+        await result.current.actions.jobs.handleConfirmConsume(USE_TWO),
+      ).toBe('queued');
     });
   });
 
   it('sends the use of a sheet opened again before the last one is answered', async () => {
     const { result, server } = renderActions(using());
-    act(() => result.current.actions.handleConsumeItem('item-1'));
+    act(() => result.current.actions.jobs.handleConsumeItem('item-1'));
     let answered: Promise<unknown> = Promise.resolve();
     act(() => {
-      answered = result.current.actions.handleConfirmConsume(USE_TWO);
+      answered = result.current.actions.jobs.handleConfirmConsume(USE_TWO);
     });
 
     await consume(result, { quantity: 2 });
@@ -398,7 +410,7 @@ describe('using some', () => {
     const { result, server } = renderActions(using());
 
     await act(async () => {
-      await result.current.actions.handleConfirmConsume(USE_TWO);
+      await result.current.actions.jobs.handleConfirmConsume(USE_TWO);
     });
 
     expect(server.received).toEqual([]);
@@ -413,7 +425,7 @@ describe('using some', () => {
       quantity: 5,
       heldQuantity: 5,
     });
-    expect(result.current.actions.consumeModal.visible).toBe(false);
+    expect(result.current.actions.jobs.consumeModal.visible).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
       expect.any(String),
@@ -437,7 +449,7 @@ describe('using some', () => {
     });
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(saidRecorded()).toEqual(['Item item-1: 3 ea | Cooked 2 ea']);
-    expect(result.current.actions.consumeModal.visible).toBe(false);
+    expect(result.current.actions.jobs.consumeModal.visible).toBe(false);
   });
 
   it.each([
@@ -583,10 +595,10 @@ describe('using what a package holds', () => {
     const { result } = renderActions(server, {
       items: [packages(2, 16, OZ, 2)],
     });
-    act(() => result.current.actions.handleConsumeItem('item-1'));
+    act(() => result.current.actions.jobs.handleConsumeItem('item-1'));
     let settled: Promise<unknown> = Promise.resolve();
     await act(async () => {
-      settled = result.current.actions.handleConfirmConsume({
+      settled = result.current.actions.jobs.handleConfirmConsume({
         ...USE_TWO,
         quantity: 12,
         usageUnitId: 'unit-oz',
@@ -630,7 +642,7 @@ describe('wasting some', () => {
     });
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(saidRecorded()).toEqual(['Item item-1: 4 ea | Threw out 1 ea']);
-    expect(result.current.actions.wasteModal.visible).toBe(false);
+    expect(result.current.actions.jobs.wasteModal.visible).toBe(false);
   });
 
   it('puts the amount back and says so when the write fails', async () => {
@@ -644,7 +656,7 @@ describe('wasting some', () => {
       displayAmount: { quantity: 5 },
     });
     expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(result.current.actions.wasteModal.visible).toBe(false);
+    expect(result.current.actions.jobs.wasteModal.visible).toBe(false);
   });
 });
 
@@ -704,7 +716,7 @@ describe('restocking', () => {
       heldQuantity: 5,
     });
     expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(result.current.actions.restockModal.visible).toBe(true);
+    expect(result.current.actions.jobs.restockModal.visible).toBe(true);
   });
 
   /** Restocks `quantity` of item-1 in `unitId`, queued, and what was sent. */
@@ -718,15 +730,14 @@ describe('restocking', () => {
     });
     const { result } = renderActions(server, { items: [item] });
     act(() => {
-      result.current.actions.handleRestockItem('item-1');
+      result.current.actions.jobs.handleRestockItem('item-1');
     });
     await act(async () => {
-      await result.current.actions.handleConfirmRestock(
+      await result.current.actions.jobs.handleConfirmRestock({
+        ...STATED,
         quantity,
-        String(quantity),
-        '',
         unitId,
-      );
+      });
     });
     return server.requestsFor(RestockPantryItemDocument);
   };
@@ -919,7 +930,7 @@ describe('a refused write', () => {
         'Invalid unit',
         'That unit cannot be used here.',
       );
-      expect(result.current.actions[modal].visible).toBe(open);
+      expect(result.current.actions.jobs[modal].visible).toBe(open);
     },
   );
 

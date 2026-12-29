@@ -1,7 +1,5 @@
 import type { HeldUnit, StockAmount } from '#domain/stockAmount';
-import { addedStock, paidFor, type StatedCost } from '../restock';
-
-const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
+import { addedStock } from '../restock';
 
 const bags = (count: number, over: { unitId?: string } = {}): StockAmount => ({
   packages: {
@@ -9,34 +7,6 @@ const bags = (count: number, over: { unitId?: string } = {}): StockAmount => ({
     size: { netWeight: 500, netWeightUnitId: 'g' },
     ...over,
   },
-});
-
-describe('paidFor', () => {
-  it.each<[string, StatedCost, StockAmount, number | null]>([
-    ['the total, when one is stated', { totalCost: usd(9) }, bags(2), 9],
-    [
-      'the total before a price each',
-      { totalCost: usd(9), costPerUnit: usd(5) },
-      bags(2),
-      9,
-    ],
-    ['a price for each package', { costPerUnit: usd(3) }, bags(2), 6],
-    [
-      'a price for each of the unit measured in',
-      { costPerUnit: usd(2) },
-      { measured: { quantity: '1 1/2', unitId: 'kg' } },
-      3,
-    ],
-    [
-      'nothing for an amount that reads as no number',
-      { costPerUnit: usd(2) },
-      { measured: { quantity: 'some' } },
-      null,
-    ],
-    ['nothing where no cost is stated', {}, bags(2), null],
-  ])('is %s', (_what, cost, amount, paid) => {
-    expect(paidFor(cost, amount)).toEqual(paid === null ? null : usd(paid));
-  });
 });
 
 describe('addedStock', () => {

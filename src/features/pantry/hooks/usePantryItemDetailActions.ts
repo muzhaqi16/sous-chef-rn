@@ -3,6 +3,7 @@ import {
   type PantryItem,
   type StackStorage,
 } from '#entities/pantryItem/domain/pantryItem';
+import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
 import { translateIn } from '#i18n';
@@ -95,6 +96,8 @@ export interface UsePantryItemDetailActionsResult {
   handleCorrectPackageSize: (
     input: PackageSizeCorrectionInput,
   ) => Promise<string | null>;
+  /** Marks a part opened today. */
+  handleOpenedToday: (batchId: string) => void;
 }
 
 /**
@@ -138,6 +141,7 @@ export function usePantryItemDetailActions({
   const { addRow } = useAddShoppingRows();
 
   const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste();
+  const { openBatch } = useOpenPantryItemBatch();
 
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
@@ -223,34 +227,28 @@ export function usePantryItemDetailActions({
       quantity: formatQuantityForDisplay(item.quantity, { notation }),
       unit: unitLabel(item.unit, { quantity: item.quantity, notation }),
     };
-    const title = hasBatches
-      ? t(
-          dueCheck
-            ? 'pantryItemDetail.discardPassedBatchesTitle'
-            : 'pantryItemDetail.discardBatchesTitle',
-        )
-      : t(
-          dueCheck
-            ? 'pantryItemDetail.discardPassedItemTitle'
-            : 'pantryItemDetail.discardItemTitle',
-        );
+    const title = t(
+      dueCheck
+        ? 'pantryItemDetail.throwOutPassedTitle'
+        : 'pantryItemDetail.throwOutExpiredTitle',
+    );
     const body = hasBatches
       ? t(
           dueCheck
-            ? 'pantryItemDetail.discardPassedBatchesBody'
-            : 'pantryItemDetail.discardBatchesBody',
+            ? 'pantryItemDetail.throwOutPassedBody'
+            : 'pantryItemDetail.throwOutExpiredBody',
         )
       : t(
           dueCheck
-            ? 'pantryItemDetail.discardPassedItemBody'
-            : 'pantryItemDetail.discardItemBody',
+            ? 'pantryItemDetail.throwOutPassedAmount'
+            : 'pantryItemDetail.throwOutExpiredAmount',
           amount,
         );
 
     alertService.alert(
       title,
       body,
-      destructiveConfirm(t('labels.discard'), () => {
+      destructiveConfirm(t('jobs.throwOut'), () => {
         void convertExpiredPantryItemToWaste(item.id, { hasBatches });
       }),
     );
@@ -273,6 +271,10 @@ export function usePantryItemDetailActions({
   ): Promise<string | null> => {
     if (!correctingBatchId) return null;
     return correctPackageSize(itemId, correctingBatchId, input);
+  };
+
+  const handleOpenedToday = (batchId: string) => {
+    void openBatch(batchId);
   };
 
   // Taken from the batch picked, which the server never swaps for another. The
@@ -315,5 +317,6 @@ export function usePantryItemDetailActions({
     handleDiscardExpired,
     handleStopTrackingDate,
     handleCorrectPackageSize,
+    handleOpenedToday,
   };
 }

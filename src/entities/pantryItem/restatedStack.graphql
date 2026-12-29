@@ -17,26 +17,3 @@ fragment restatedStack_batches on PantryItem {
     }
   }
 }
-
-# The head of a stack's ledger, which the write added to: every field its
-# readers select, as a node short of one leaves their reads incomplete.
-fragment restatedStack_usage on PantryItem {
-  version
-  id
-  usageRecordsConnection(
-    first: 5
-    orderBy: [{ field: USED_AT, direction: DESC }]
-  ) {
-    totalCount
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    edges {
-      node {
-        id
-        ...PantryItemUsageReaders
-      }
-    }
-  }
-}

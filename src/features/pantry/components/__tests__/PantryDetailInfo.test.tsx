@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { addDaysToKey } from '#domain/dateKey';
@@ -243,7 +243,7 @@ describe('PantryDetailInfo', () => {
       'Cost/unit',
       'Stock value',
       'Min stock',
-      'Restock at',
+      'Stock up to',
       'Last used',
       'Shelf life',
       'Packages',
@@ -264,7 +264,6 @@ describe('PantryDetailInfo', () => {
 
     expect(shown('75 fl oz')).toBe(true);
     expect(shown('Remaining weight')).toBe(false);
-    expect(shown('Inventory')).toBe(false);
     expect(shown('Portions')).toBe(false);
   });
 
@@ -367,7 +366,7 @@ describe('PantryDetailInfo', () => {
 
     expect(shown('Min stock')).toBe(true);
     expect(shown('1/2 L')).toBe(true);
-    expect(shown('Restock at')).toBe(true);
+    expect(shown('Stock up to')).toBe(true);
     expect(shown('1 1/3 L')).toBe(true);
   });
 
@@ -376,20 +375,6 @@ describe('PantryDetailInfo', () => {
 
     expect(shown('Last used')).toBe(true);
     expect(shown('Jun 15, 2024')).toBe(true);
-  });
-
-  it('offers the package size correction only when the screen passes one', () => {
-    const onCorrectPackageSize = jest.fn();
-    showDetail({}, { netWeightText: '500g', onCorrectPackageSize });
-
-    fireEvent.press(screen.getByLabelText('Correct the size'));
-    expect(onCorrectPackageSize).toHaveBeenCalled();
-  });
-
-  it('offers no correction when the screen passes none', () => {
-    showDetail({}, { netWeightText: '500g' });
-
-    expect(screen.queryByLabelText('Correct the size')).toBeNull();
   });
 
   it.each<[number, number | null, string]>([
