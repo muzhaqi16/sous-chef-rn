@@ -39,8 +39,9 @@ import { createHash } from 'crypto';
 // is batched (`syncSnapshots`), and no feed answer is cached: no purge. A
 // Quantity keeps the readings a narrower answer leaves out (`valueTypePolicies`),
 // which shape-12's purge covers. The policies are typed by the schema, and the
-// one for a field it lacks is gone: no purge.
-const REVIEWED_CACHE_POLICY_HASH = '0939c749028dd116';
+// one for a field it lacks is gone: no purge. A scanned pack's facts are keyed
+// by the lookup that found it, and an older key is only a miss: no purge.
+const REVIEWED_CACHE_POLICY_HASH = 'e8058de49e445af1';
 
 const FEATURES = join('src', 'features');
 
