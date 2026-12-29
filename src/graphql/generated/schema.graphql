@@ -13046,7 +13046,8 @@ type PantryItemBatch {
   """
   Whether a package of the batch is open: opened by openPantryItemBatch, drawn
   on by a use, or part-used by any other change to the stock (a correction, a
-  cook, 1.5 jars added). An open package is used first.
+  cook, 1.5 jars added). An open package is used first. With a null openedAt it
+  is false again once every package of the batch is full.
   """
   isOpened: Boolean!
   """Free text given when the stock arrived; null when none"""
