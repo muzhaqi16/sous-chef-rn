@@ -21,6 +21,8 @@ export interface TypedItem {
   readonly name?: string | null;
   readonly brand?: string | null;
   readonly category?: NamedRef | null;
+  /** The barcode on its package, which the item made for it takes. */
+  readonly barcode?: string | null;
 }
 
 /** The item a new stack is of: picked, typed, or a product's variation. */

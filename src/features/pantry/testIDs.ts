@@ -10,6 +10,8 @@ export const pantryTestIDs = {
   pantryCheckNotNow: 'pantry-check-not-now',
   pantryCheckAnswer: (accuracy: string) => `pantry-check-${accuracy}`,
   stockCheckEntry: 'pantry-stock-check-entry',
+  /** The way back to packages scanned and not saved. */
+  unsavedScansEntry: 'pantry-unsaved-scans-entry',
   stockCheckNotNow: 'pantry-stock-check-not-now',
   /** A batch row's use, taken from that batch alone. */
   batchMenu: (batchId: string) => `pantry-batch-menu-${batchId}`,

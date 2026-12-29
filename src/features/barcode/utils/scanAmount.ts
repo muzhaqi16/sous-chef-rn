@@ -1,34 +1,25 @@
-import { object, string, type ObjectSchema } from 'yup';
-import { translateIn } from '#i18n';
-import { quantityRule } from '#utils/validation/common';
-import { parseFractionalInput } from '#utils/fractionUtils';
-import {
-  formatQuantityForInput,
-  type QuantityDisplayOptions,
-  unitLabel,
-} from '#utils/formatQuantity';
 import {
   takesContents,
   type HeldUnit,
   type PackageContents,
   type PackageContentsValues,
 } from '#domain/stockAmount';
-import { statedContents } from '#utils/packageContents';
-import type { ScanAmount } from '#features/barcode/types';
-import type { ScannedItem } from '#features/barcode/domain/scannedItem';
+import { readingOf, type ReadingSystem, type UnitType } from '#domain/measure';
+import type { MeasuringUnit } from '#entities/unit/domain/conversion';
 import { piecesHeld } from '#entities/unit/domain/piecesHeld';
 import { pieceUnitIn } from '#entities/unit/domain/pieceUnit';
-import type { UnitIndex } from '#entities/unit/unitData';
-import { readingOf, type ReadingSystem, type UnitType } from '#domain/measure';
+import type { ScannedItem } from '#features/barcode/domain/scannedItem';
+import type { ScanAmount } from '#features/barcode/types';
 import {
-  isPickedWhenSized,
-  isWholeWhenSized,
-  packageContentsFields,
-} from '#features/catalog/ui/packageContentsRules';
+  formatQuantityForInput,
+  type QuantityDisplayOptions,
+  unitLabel,
+} from '#utils/formatQuantity';
+import { parseFractionalInput } from '#utils/fractionUtils';
+import { statedContents } from '#utils/packageContents';
 
-const t = translateIn('barcode');
-
-export interface ScanAmountFormValues extends PackageContentsValues {
+/** What a pantry add from a scan records, as its fields hold it. */
+export interface ScanAmountValues extends PackageContentsValues {
   quantityInput: string;
   /** The unit as its field shows it; `unitId` is the unit it names. */
   unitDisplay: string;
@@ -37,7 +28,7 @@ export interface ScanAmountFormValues extends PackageContentsValues {
   expiresOn: string | null;
 }
 
-interface UnitChoice {
+export interface UnitChoice {
   id: string;
   symbol: string;
   type?: UnitType | null;
@@ -45,62 +36,27 @@ interface UnitChoice {
 
 const AS_DECIMAL: QuantityDisplayOptions = { notation: 'decimal' };
 
-export const scanAmountSchema: ObjectSchema<ScanAmountFormValues> = object({
-  quantityInput: quantityRule(() => t('barcode.amount.quantityInvalid')).test(
-    'whole-packages',
-    () => t('packageSize.wholePackages'),
-    (value, context: { parent: ScanAmountFormValues }) =>
-      isWholeWhenSized(
-        value,
-        context.parent.unitType,
-        context.parent.sizeInput,
-      ),
-  ),
-  unitDisplay: string().defined(),
-  // The amount is recorded in a unit's id: the one picked, or the one typed text
-  // names, adopted before the form validates (`useResolveUnit`).
-  unitId: string()
-    .nullable()
-    .defined()
-    .test(
-      'unit-picked',
-      () => t('barcode.amount.unitRequired'),
-      value => !!value,
-    ),
-  // Any unit type, as the size's unit takes.
-  unitType: packageContentsFields.sizeUnitType,
-  ...packageContentsFields,
-  sizeUnitId: string()
-    .nullable()
-    .defined()
-    .test(
-      'size-unit-picked',
-      () => t('packageSize.unitRequired'),
-      (value, context: { parent: ScanAmountFormValues }) =>
-        isPickedWhenSized(
-          value,
-          context.parent.unitType,
-          context.parent.sizeInput,
-        ),
-    ),
-  expiresOn: string().nullable().defined(),
-});
-
 /** A package of several pieces ("6 x 250mL"), counted as its pieces. */
 export const isMultipack = (item: ScannedItem): boolean =>
   (item.packs?.count ?? 1) > 1;
+
+/** What one package of the product counts as: six for a pack of six cans. */
+export const piecesPerPackage = (item: ScannedItem | null): number =>
+  item?.packs && isMultipack(item) ? item.packs.count : 1;
 
 /**
  * The COUNT unit a scan is counted in: the pantry's counted stack of the item,
  * so a repeat scan joins it, else the container its label names (can, jar),
  * else a counted tracking unit (the API's), else the container households
- * count it in, which that unit reaches only for a sized pack, else a piece.
+ * count it in, which that unit reaches only for a sized pack, else a piece. A
+ * product nobody knows is counted in pieces.
  */
 export function packageUnitOf(
-  item: ScannedItem,
+  item: ScannedItem | null,
   heldUnit: HeldUnit,
   units: readonly UnitChoice[],
 ): UnitChoice | null {
+  if (!item) return pieceUnitIn(units) ?? null;
   const { trackingUnit } = item;
   if (heldUnit?.type === 'COUNT') {
     const held =
@@ -142,7 +98,7 @@ function packSizeOf(item: ScannedItem, system: ReadingSystem) {
 /** The package unit as the form holds it; with none, the field is the user's. */
 export function packageUnitFields(
   packageUnit: UnitChoice | null,
-): Pick<ScanAmountFormValues, 'unitDisplay' | 'unitId' | 'unitType'> {
+): Pick<ScanAmountValues, 'unitDisplay' | 'unitId' | 'unitType'> {
   return {
     unitDisplay: unitLabel(packageUnit),
     unitId: packageUnit?.id ?? null,
@@ -158,12 +114,10 @@ export function scanAmountDefaults(
   item: ScannedItem,
   packageUnit: UnitChoice | null,
   system: ReadingSystem,
-): ScanAmountFormValues {
+): ScanAmountValues {
   const size = packSizeOf(item, system);
   return {
-    quantityInput: String(
-      item.packs && isMultipack(item) ? item.packs.count : 1,
-    ),
+    quantityInput: String(piecesPerPackage(item)),
     ...packageUnitFields(packageUnit),
     sizeInput: size ? formatQuantityForInput(size.value, AS_DECIMAL) : '',
     sizeUnitDisplay: unitLabel(size?.unit),
@@ -192,13 +146,14 @@ export function labelPieceOf(item: ScannedItem): PackageContents | null {
  * What a valid form records. The unit decides what it is: a measure is an
  * amount, and so are a part of a count and packs of the unit counted in; any
  * other whole count is packages. A size still as prefilled is the record's,
- * which the API applies itself, so only one the user changed is sent. A multipack's prefill is one piece's size, never the
- * record's total, so it always goes: as the label states it while unchanged.
+ * which the API applies itself, so only one the user changed is sent. A
+ * multipack's prefill is one piece's size, never the record's total, so it
+ * always goes: as the label states it while unchanged.
  */
 export function scanAmountOf(
-  values: ScanAmountFormValues,
-  prefilled: ScanAmountFormValues,
-  units: UnitIndex,
+  values: ScanAmountValues,
+  prefilled: ScanAmountValues,
+  units: ReadonlyMap<string, MeasuringUnit & { readonly symbol: string }>,
   { labelPiece = null }: { labelPiece?: PackageContents | null } = {},
 ): ScanAmount | null {
   const quantity = parseFractionalInput(values.quantityInput);

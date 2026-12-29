@@ -30,6 +30,8 @@ interface AddItemOptions {
   fallback?: string;
   /** Leaves saying what was added to the caller, which adds several at once. */
   quiet?: boolean;
+  /** The id the stack is added under, where it had one before: sent twice, it is added once. */
+  id?: string;
 }
 
 /**
@@ -55,6 +57,7 @@ export function usePantryIntake(pantryId: string | undefined) {
       present = 'none',
       fallback = t('errors.addItemFailedRetry'),
       quiet = false,
+      id = generateEntityId(),
     }: AddItemOptions = {},
   ): Promise<AddPantryItemOutcome> => {
     if (!pantryId) {
@@ -62,7 +65,6 @@ export function usePantryIntake(pantryId: string | undefined) {
     }
 
     // A refusal naming a field reads as its localized `errors.field.*` copy.
-    const id = generateEntityId();
     const send = () =>
       create.send(id, pantryId, itemName, stack, local, { fallback, present });
     const settled = await (quiet

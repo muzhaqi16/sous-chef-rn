@@ -24,6 +24,7 @@ import { authoritativeBiometryName } from '#components/organisms/biometric/biome
 import { errorService } from '#services/errorService';
 import { useAuthPreferences } from '#hooks/auth/useAuthPreferences';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { unsavedPackagesNow } from '#features/pantry/store/scanListStore';
 import { useCurrencyPreference } from '#features/profile/hooks/useCurrencyPreference';
 import { useLanguagePreference } from '#features/profile/hooks/useLanguagePreference';
 import { destructiveConfirm } from '#services/destructiveConfirm';
@@ -299,14 +300,21 @@ export const useConfigurableSettings = () => {
     // to lose; an empty queue stays a one-tap sign-out.
     const pendingCount =
       queueStore.getPendingCount() + queueStore.getRefusedCount();
-    if (pendingCount === 0) {
+    const unsavedPackages = unsavedPackagesNow();
+    if (pendingCount === 0 && unsavedPackages === 0) {
       signOut();
       return;
     }
+    const losses = [
+      pendingCount > 0 &&
+        t('confirmations.logoutWithPending', { count: pendingCount }),
+      unsavedPackages > 0 &&
+        t('confirmations.logoutWithScans', { count: unsavedPackages }),
+    ].filter(Boolean);
 
     alertService.alert(
       t('profile.labels.logout'),
-      t('confirmations.logoutWithPending', { count: pendingCount }),
+      losses.join('\n\n'),
       destructiveConfirm(t('profile.labels.logout'), signOut),
     );
   };

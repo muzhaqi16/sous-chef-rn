@@ -86,6 +86,33 @@ describe('AmountInput', () => {
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('0');
   });
 
+  // A row of its own says the rest: the label is only spoken.
+  it('stands alone as a number a row can hold, never stepped below its least', async () => {
+    const user = userEvent.setup();
+    const onBlur = jest.fn();
+    const props = {
+      ...defaultProps,
+      label: 'Packages of Milk',
+      numberAlone: true,
+      wholeOnly: true,
+      min: 1,
+      onBlur,
+    };
+    render(<AmountInput {...props} value="2" />);
+    expect(screen.queryByText('Packages of Milk')).toBeNull();
+    expect(screen.queryByRole('adjustable')).toBeNull();
+    const field = screen.getByLabelText(/^Packages of Milk/);
+    expect(field).toHaveDisplayValue('2');
+
+    await user.press(screen.getByLabelText('Decrease quantity'));
+    fireEvent(field, 'blur');
+    expect(defaultProps.onChangeText).toHaveBeenCalledWith('1');
+    expect(onBlur).toHaveBeenCalledTimes(1);
+
+    screen.rerender(<AmountInput {...props} value="1" />);
+    expect(screen.getByLabelText('Decrease quantity')).toBeDisabled();
+  });
+
   it('steps a blank field from none, and shows the least it takes', async () => {
     const user = userEvent.setup();
     render(<AmountInput {...defaultProps} value="" />);

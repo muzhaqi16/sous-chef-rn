@@ -397,5 +397,8 @@
     "withRest": "Scade il {{date}}, come il resto",
     "willEstimate": "Ne stimeremo la data",
     "fix": "Correggi"
+  },
+  "storageStateControl": {
+    "usual": "Abituale"
   }
 }

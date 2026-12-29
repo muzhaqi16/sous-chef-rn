@@ -1,14 +1,5 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
-import { useTranslation } from '#i18n';
-import {
-  householdCheckOf,
-  toHouseholdAlert,
-  type HouseholdAlert,
-  type HouseholdCheck,
-} from '#domain/dietary';
-import { useRestrictionsInPlay } from '#features/profile/hooks/useRestrictionsInPlay';
-import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
-import { useUser, useIsApiUnavailable } from '#store/useAppStore';
+import { useHouseholdCheck } from '#features/profile/hooks/useHouseholdCheck';
 import {
   ProductDietaryAlertsDocument,
   UseProductDietaryAlerts_ItemFragmentDoc,
@@ -26,33 +17,31 @@ export interface DietaryAlternative {
 /**
  * The household's alerts for one product, read through the persisted cache so
  * a product checked before still shows them offline. `listId` is the list the
- * product was scanned for, whose household they are.
+ * product was scanned for, whose household they are. A null item is one not
+ * known yet, or to nobody: it is never checked.
  */
-export function useProductDietaryAlerts(itemId: string, listId?: string) {
-  const { t } = useTranslation('barcode');
+export function useProductDietaryAlerts(
+  itemId: string | null,
+  listId?: string,
+) {
   const homeId = useScanHomeId(listId);
-  const currentUserId = useUser()?.id;
-  const offline = useIsApiUnavailable();
-  const restrictionsInPlay = useRestrictionsInPlay(homeId);
-  const members = useHomeMembers(homeId);
+  const { checkOf, wordAlerts, restrictionsApply } = useHouseholdCheck(homeId);
   // The scan's lookup stores these with the item, so this asks only for an
   // item that came another way.
   const { loading, error, refetch } = useQuery(
     ProductDietaryAlertsDocument,
-    homeId
+    homeId && itemId
       ? { variables: { itemId, homeId }, fetchPolicy: 'cache-first' }
       : skipToken,
   );
   const { data, complete } = useFragment({
     fragment: UseProductDietaryAlerts_ItemFragmentDoc,
     fragmentName: 'useProductDietaryAlerts_item',
-    from: homeId ? { __typename: 'Item', id: itemId } : null,
+    from: homeId && itemId ? { __typename: 'Item', id: itemId } : null,
     variables: { homeId: homeId ?? '' },
   });
   const item = complete ? data : undefined;
-  const alerts: HouseholdAlert[] = (item?.dietaryAlerts ?? []).map(alert =>
-    toHouseholdAlert(alert, members, t, currentUserId),
-  );
+  const alerts = wordAlerts(item?.dietaryAlerts ?? []);
   const alternatives: DietaryAlternative[] = (
     item?.dietaryAlternatives ?? []
   ).map(({ id, name, imageUrl, primaryUpc }) => ({
@@ -62,24 +51,18 @@ export function useProductDietaryAlerts(itemId: string, listId?: string) {
     primaryUpc,
   }));
 
-  const check: HouseholdCheck = householdCheckOf({
-    hasHome: !!homeId,
-    answered: !!item,
-    offline,
-    failed: !!error,
-    loading,
-  });
+  const check = checkOf({ answered: !!item, failed: !!error, loading });
 
   const answered = check === 'checked' || check === 'stale';
   // An answer with no alert still shows the caveat unless no restriction can alert.
-  const caveat =
-    answered && (alerts.length > 0 || restrictionsInPlay !== false);
+  const caveat = answered && (alerts.length > 0 || restrictionsApply);
 
   return {
     check,
     alerts,
     alternatives,
     caveat,
+    restrictionsApply,
     /** Asks again after a failed check. */
     retry: () => {
       void refetch();

@@ -1,5 +1,6 @@
 import React from 'react';
 import { createNativeStackScreen } from '@react-navigation/native-stack';
+import { ScanReviewScreen } from './ScanReviewScreen';
 import { SearchResultsScreen } from './SearchResultsScreen';
 
 // Lazy-loaded to defer vision-camera's JS until the scanner is actually opened.
@@ -18,6 +19,10 @@ export const barcodeScreens = {
   BarcodeScanner: createNativeStackScreen({
     screen: BarcodeScannerScreen,
     linking: 'scan',
+  }),
+  ScanReview: createNativeStackScreen({
+    screen: ScanReviewScreen,
+    linking: null,
   }),
   SearchResults: createNativeStackScreen({
     screen: SearchResultsScreen,

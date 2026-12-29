@@ -45,6 +45,9 @@ import { PantryListSkeletonOverlay } from './PantryListSkeletonOverlay';
 import { StockCheckEntry } from '../ui/StockCheckEntry';
 import { useStockCheckEntry } from './useStockCheckEntry';
 import { StockCheckSheet } from '../ui/StockCheckSheet';
+import { UnsavedScansEntry } from '../ui/UnsavedScansEntry';
+import { useScanList } from '#features/pantry/hooks/useScanList';
+import { useSelectedPantryId } from '#store/useAppStore';
 import type { PantryContentProps } from './pantryDisplay/types';
 
 export const PantryContent = ({
@@ -194,15 +197,15 @@ export const PantryContent = ({
   // empty state as "empty" over a loading list.
   const footerVisible = !overlayVisible;
 
-  // The stock check heads the list and scrolls with it. It covers the whole
-  // pantry, so a narrowed list leaves it out, and like the footer it waits
-  // for the overlay, whose first skeleton row it would cover.
+  // What asks for an answer heads the list and scrolls with it. It covers the
+  // whole pantry, so a narrowed list leaves it out, and like the footer it
+  // waits for the overlay, whose first skeleton row it would cover.
+  const entriesShown =
+    locationFilter === 'all' && !searchQuery && !overlayVisible;
   const stockCheck = useStockCheckEntry();
-  const stockCheckShown =
-    stockCheck.count > 0 &&
-    locationFilter === 'all' &&
-    !searchQuery &&
-    !overlayVisible;
+  const stockCheckShown = entriesShown && stockCheck.count > 0;
+  const unsaved = useScanList(useSelectedPantryId() ?? undefined).totals;
+  const unsavedShown = entriesShown && unsaved.packages > 0;
 
   useDataReferenceTracker(
     sortedItems,
@@ -317,12 +320,19 @@ export const PantryContent = ({
                   }
                   ListHeaderComponentStyle={styles.listHeader}
                   ListHeaderComponent={
-                    stockCheckShown ? (
-                      <StockCheckEntry
-                        count={stockCheck.count}
-                        onPress={stockCheck.openSheet}
-                        onNotNow={stockCheck.notNow}
-                      />
+                    unsavedShown || stockCheckShown ? (
+                      <View style={styles.entries}>
+                        {unsavedShown ? (
+                          <UnsavedScansEntry packages={unsaved.packages} />
+                        ) : null}
+                        {stockCheckShown ? (
+                          <StockCheckEntry
+                            count={stockCheck.count}
+                            onPress={stockCheck.openSheet}
+                            onNotNow={stockCheck.notNow}
+                          />
+                        ) : null}
+                      </View>
                     ) : null
                   }
                   ListFooterComponent={
@@ -384,6 +394,9 @@ const styles = StyleSheet.create(theme => ({
   },
   listHeader: {
     paddingBottom: theme.layout.stackGap,
+  },
+  entries: {
+    gap: theme.layout.stackGap,
   },
   // No lead-in: the controls above hold the gap to the rows.
   listContent: {

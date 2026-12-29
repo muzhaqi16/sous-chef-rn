@@ -1,4 +1,3 @@
-import type { ValidationError } from 'yup';
 import type { MeasureReadingShape, UnitType } from '#domain/measure';
 import { heldUnit, PIECE } from '#/test-utils/builders/measuringUnits';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
@@ -8,9 +7,7 @@ import {
   packageUnitOf,
   scanAmountDefaults,
   scanAmountOf,
-  scanAmountSchema,
-  type ScanAmountFormValues,
-} from '../scanAmountFormConfig';
+} from '../scanAmount';
 
 const COUNT: UnitType = 'COUNT';
 const VOLUME: UnitType = 'VOLUME';
@@ -160,53 +157,6 @@ describe('the amount a scan prefills', () => {
         'IMPERIAL',
       ),
     ).toMatchObject({ sizeInput: '', sizeUnitId: null });
-  });
-});
-
-describe('the amount schema', () => {
-  const filled = scanAmountDefaults(honey, jar, 'IMPERIAL');
-
-  const pathOf = async (values: ScanAmountFormValues) => {
-    const error = await scanAmountSchema
-      .validate(values)
-      .catch((e: ValidationError) => e);
-    return (error as ValidationError).path;
-  };
-
-  it('accepts the prefill', async () => {
-    await expect(scanAmountSchema.validate(filled)).resolves.toBeTruthy();
-  });
-
-  it.each([
-    ['quantityInput', { quantityInput: '0' }],
-    ['unitId', { unitId: null }],
-    ['sizeInput', { sizeInput: '0' }],
-    ['sizeUnitId', { sizeUnitId: null }],
-  ])('reports a bad %s on that field', async (path, override) => {
-    expect(await pathOf({ ...filled, ...override })).toBe(path);
-  });
-
-  it('takes a package with no size', async () => {
-    await expect(
-      scanAmountSchema.validate({
-        ...filled,
-        sizeInput: '',
-        sizeUnitId: null,
-        sizeUnitDisplay: '',
-      }),
-    ).resolves.toBeTruthy();
-  });
-
-  // A measure holds nothing, so any part of one is an amount.
-  it('takes a fraction of a measure', async () => {
-    await expect(
-      scanAmountSchema.validate({
-        ...filled,
-        quantityInput: '1 1/2',
-        unitId: 'unit-cup',
-        unitType: 'VOLUME',
-      }),
-    ).resolves.toBeTruthy();
   });
 });
 

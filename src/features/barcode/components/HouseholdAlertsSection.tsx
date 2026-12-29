@@ -2,17 +2,13 @@ import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import {
-  strictestFirst,
-  type HouseholdAlert,
-  type HouseholdCheck,
-} from '#domain/dietary';
-import { HouseholdAlertLine } from '#features/profile/ui/HouseholdAlertLine';
+import type { HouseholdAlert, HouseholdCheck } from '#domain/dietary';
+import { HouseholdAlertDetails } from '#features/profile/ui/HouseholdAlertDetails';
+import { HouseholdUncheckedNote } from '#features/profile/ui/HouseholdUncheckedNote';
 import { Card } from '#components/atoms/Card';
 import { RowCard } from '#components/atoms/RowCard';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { Text } from '#components/atoms/Text';
-import { TextLink } from '#components/atoms/TextLink';
 import { ListItem } from '#components/molecules/ListItem';
 import type { DietaryAlternative } from '#features/barcode/hooks/useProductDietaryAlerts';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
@@ -23,6 +19,8 @@ interface HouseholdAlertsSectionProps {
   alerts: HouseholdAlert[];
   /** Whether the label caveat shows; on its own when nothing matched. */
   caveat: boolean;
+  /** Whether a restriction can alert, so a check that did not run is worth saying. */
+  restrictionsApply: boolean;
   alternatives: DietaryAlternative[];
   /** Opens an alternative's own result; absent, the alternatives only list. */
   onOpenAlternative?: (alternative: DietaryAlternative) => void;
@@ -38,6 +36,7 @@ export const HouseholdAlertsSection: React.FC<HouseholdAlertsSectionProps> = ({
   check,
   alerts,
   caveat,
+  restrictionsApply,
   alternatives,
   onOpenAlternative,
   onRetry,
@@ -46,54 +45,32 @@ export const HouseholdAlertsSection: React.FC<HouseholdAlertsSectionProps> = ({
 
   if (check === 'unchecked' || check === 'failed') {
     return (
-      <Card style={styles.card} testID={barcodeTestIDs.householdUnchecked}>
-        <Text role="caption" tone="secondary">
-          {t(
-            check === 'failed'
-              ? 'dietaryAlerts.checkFailed'
-              : 'dietaryAlerts.needsConnection',
-          )}
-        </Text>
-        {check === 'failed' ? (
-          <View style={styles.retry}>
-            <TextLink label={t('labels.tryAgain')} onPress={onRetry} />
-          </View>
-        ) : null}
-      </Card>
+      <HouseholdUncheckedNote
+        check={check}
+        restrictionsApply={restrictionsApply}
+        onRetry={onRetry}
+        testID={barcodeTestIDs.householdUnchecked}
+      />
     );
   }
   if (check !== 'checked' && check !== 'stale') return null;
-  if (alerts.length === 0) {
-    if (!caveat) return null;
-    return (
-      <Card style={styles.card} testID={barcodeTestIDs.householdCaveat}>
-        {check === 'stale' && (
-          <Text role="caption" tone="secondary">
-            {t('dietaryAlerts.stale')}
-          </Text>
-        )}
-        <Text role="caption" tone="secondary">
-          {t('dietaryAlerts.checkLabel')}
-        </Text>
-      </Card>
-    );
-  }
+  const isFlagged = alerts.length > 0;
+  if (!isFlagged && !caveat) return null;
 
   return (
-    <Card style={styles.card} testID={barcodeTestIDs.householdAlerts}>
-      <Text role="bodyStrong">{t('dietaryAlerts.title')}</Text>
-      {strictestFirst(alerts).map(alert => (
-        <HouseholdAlertLine key={alert.id} alert={alert} />
-      ))}
-      {check === 'stale' && (
-        <Text role="caption" tone="secondary">
-          {t('dietaryAlerts.stale')}
-        </Text>
-      )}
-      <Text role="caption" tone="secondary">
-        {t('dietaryAlerts.checkLabel')}
-      </Text>
-      {alternatives.length > 0 && (
+    <Card
+      style={styles.card}
+      testID={
+        isFlagged
+          ? barcodeTestIDs.householdAlerts
+          : barcodeTestIDs.householdCaveat
+      }
+    >
+      {isFlagged ? (
+        <Text role="bodyStrong">{t('dietaryAlerts.title')}</Text>
+      ) : null}
+      <HouseholdAlertDetails alerts={alerts} isStale={check === 'stale'} />
+      {isFlagged && alternatives.length > 0 ? (
         <View style={styles.alternatives}>
           <Text
             role="bodyStrong"
@@ -124,7 +101,7 @@ export const HouseholdAlertsSection: React.FC<HouseholdAlertsSectionProps> = ({
             ))}
           </RowGroup>
         </View>
-      )}
+      ) : null}
     </Card>
   );
 };
@@ -136,9 +113,6 @@ const styles = StyleSheet.create(theme => ({
   },
   alternatives: {
     marginTop: theme.spacing.sm,
-  },
-  retry: {
-    alignItems: 'flex-start',
   },
   alternativesTitle: {
     marginBottom: theme.spacing.xs,

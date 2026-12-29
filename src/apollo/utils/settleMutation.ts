@@ -287,7 +287,7 @@ export function settledStatus(
 function describe(
   failure: Failure,
   error: unknown,
-  options: SettleOptions,
+  options: Omit<SettleOptions, 'document'>,
 ): SettledFailure {
   const { code, field, fieldPath, resource, available } = failure;
   const named = { code, field, fieldPath };
@@ -372,6 +372,30 @@ function describe(
       : options.fallback,
   };
 }
+
+/**
+ * What the person is told of a refusal known by its code and field alone, as
+ * the queue keeps one.
+ */
+export const refusalText = (
+  { code, field }: { code?: string; field?: string },
+  fallback: string,
+): string =>
+  describe(
+    {
+      code: code ?? null,
+      disposition: undefined,
+      field: field ?? null,
+      fieldPath: null,
+      resource: null,
+      validUnits: [],
+      denial: null,
+      available: null,
+      refusal: null,
+    },
+    undefined,
+    { fallback },
+  ).body;
 
 /** An applied batch's first refused element, described as a refusal member is. */
 function refusedElementOf(

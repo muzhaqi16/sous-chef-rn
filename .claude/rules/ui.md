@@ -79,6 +79,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Search runs on the keyboard's Search key; no submit button.
 - A chip is `Chip`, a row of them `ChipScrollRow`; a count sits in a badge; no per-item colour or drawing.
 - A selectable chip is the kit `Chip`, never a `Button` whose variant flips on its own press.
+- A food the household avoids takes one `HouseholdAlertBadge` on its row or tile, and its press opens `HouseholdAlertsSheet`; a page about that one food shows `HouseholdAlertDetails` in place. Neither opens by itself, and nothing calls a food safe.
 - A count badge is the only sign a control is active; a filtered list hides what describes the whole pantry (the stock-check banner).
 - Store mode is its own screen; the main shopping list carries no aisle UI.
 
@@ -156,7 +157,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 ## Quantities and money (§ Quantities; § Money)
 
 - Stock changes through four jobs, named alike wherever one is offered: Bought more, Use, Throw out (`jobs.*`) and Fix the count (`stockCount.title`). An item's page holds them under its amount (`PantryItemJobs`), and the list's swipe is their shortcut. Copy never says batch, restock, adjust or inventory.
-- An amount of food is asked for with `AmountInput` alone: a number with − and +, its slider, and one line on what it comes to; never a second number field, quick-pick chips or a format hint. It draws the slider from the `unit` it is given, never from a condition in the host.
+- An amount of food is asked for with `AmountInput` alone: a number with − and +, its slider, and one line on what it comes to; never a second number field, quick-pick chips or a format hint. It draws the slider from the `unit` it is given, never from a condition in the host. Where a row counts whole packages it is `numberAlone`: the − and + around the number, with its label spoken; the row's sheet holds the whole input.
 - An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` for a `decimal-pad` field); `quantityInput` is re-formatted, never shown verbatim.
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`).
 - Render code formats money through `useMoney` or `useFormatCurrency`.

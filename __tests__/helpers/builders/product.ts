@@ -3,13 +3,18 @@
  * answers the scan's lookup. A test states only what it turns on: a product is
  * a public catalog item anyone may suggest an edit to and only its creator
  * edits, counted in pieces, with no photo, size, pack, brand, nutrition or
- * barcode record of its own. Every other field is the server's, completed from
- * the SDL.
+ * barcode record of its own, and nothing the home avoids in it. Every other
+ * field is the server's, completed from the SDL.
  */
 import type { Unmasked } from '@apollo/client/masking';
 import type { NetWeightKind } from '#domain/items/createItemMapping';
 import type { ItemByLookupQuery } from '#features/barcode/hooks/useSearchResults.generated';
-import { ExternalSource } from '#graphql/generated/schemaTypes';
+import {
+  DietaryAlertState,
+  ExternalSource,
+  RestrictionSeverity,
+  type Intolerance,
+} from '#graphql/generated/schemaTypes';
 import type { PhotoCreditValue } from '#types/attribution';
 import type { MockPart } from '../apolloMockProvider';
 import { namedUnit, theReference, unitIdOf } from './reference';
@@ -57,6 +62,8 @@ export interface ProductSeed {
   preferredUnit?: string;
   /** Its current price at each store, which a store-mode lookup carries. */
   shelfPrices?: readonly ShelfPriceSeed[];
+  /** The allergies of the home's members it holds, by their membership. */
+  allergyOf?: readonly { memberId: string; intolerance: Intolerance }[];
 }
 
 type LookupAnswer = MockPart<Unmasked<ItemByLookupQuery>>;
@@ -110,6 +117,7 @@ const nodeOf = ({
   countsIn = { symbol: 'pc' },
   preferredUnit,
   shelfPrices,
+  allergyOf = [],
 }: ProductSeed): LookupNode => ({
   __typename: 'Item',
   id,
@@ -165,6 +173,22 @@ const nodeOf = ({
   preferredTrackingUnit: preferredUnit ? namedUnit(preferredUnit) : null,
   suggestedPackageUnit: null,
   shownNutrition: null,
+  dietaryAlerts: allergyOf.map(({ memberId, intolerance }) => ({
+    __typename: 'DietaryAlert',
+    state: DietaryAlertState.Contains,
+    membership: { __typename: 'Membership', id: memberId },
+    restriction: {
+      __typename: 'SharedDietaryRestriction',
+      id: `restriction-${memberId}-${intolerance}`,
+      diet: null,
+      intolerance,
+      healthGoal: null,
+      religiousDiet: null,
+      item: null,
+      severity: RestrictionSeverity.Allergy,
+    },
+  })),
+  dietaryAlternatives: [],
   ...(shelfPrices && {
     storePrices: shelfPrices.map(({ store, price, currencyCode = 'USD' }) => ({
       store: { __typename: 'Store', ...store },

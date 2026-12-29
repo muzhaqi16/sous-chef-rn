@@ -397,5 +397,8 @@
     "withRest": "Expires {{date}} with the rest",
     "willEstimate": "We'll estimate its date",
     "fix": "Fix"
+  },
+  "storageStateControl": {
+    "usual": "Usual"
   }
 }

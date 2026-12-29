@@ -12,13 +12,22 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { StaticScreenProps } from '@react-navigation/native';
 
 import { useScanningState } from '#features/barcode/store/barcodeScannerStore';
+import type { ScannedBarcode } from '#features/barcode/domain/scannedBarcode';
+import { NEW_PASS, readInPass } from '#features/barcode/domain/scanPass';
+import { useScanLookups } from '#features/barcode/hooks/useScanLookups';
+import { needsName, rowOfBarcode } from '#features/pantry/domain/scanList';
+import { useScanList } from '#features/pantry/hooks/useScanList';
 import { useBarcodeOutput } from './useBarcodeOutput';
 import { usePermission } from '#features/barcode/screens/usePermission';
+import { ScanTray } from '../components/ScanTray';
 import { ThemedBarcodeMask } from '../components/ThemedBarcodeMask';
+import { useScannedRows } from '../components/useScannedRows';
 import { Button } from '#components/molecules/Button';
 import { IconButton } from '#components/atoms/IconButton';
 import { HapticService } from '#services/haptic/HapticService';
 import { Telemetry } from '#services/telemetry';
+import { toastService } from '#services/toastService';
+import { useSelectedPantryId } from '#store/useAppStore';
 
 import type { BarcodeSource } from '#features/barcode/types';
 import { Text } from '#components/atoms/Text';
@@ -36,7 +45,8 @@ export const BarcodeScannerScreen: React.FC<
   >
 > = ({ route }) => {
   const { t } = useTranslation('barcode');
-  const { toSearchResults, goBack, navigation } = useAppNavigation();
+  const { toSearchResults, toScanReview, goBack, navigation } =
+    useAppNavigation();
   const { source, pantryId, shoppingListId } = route.params ?? {};
   const countOpened = useEffectEvent(() => {
     Telemetry.trackEvent('barcode_scan_opened', { source });
@@ -71,6 +81,56 @@ export const BarcodeScannerScreen: React.FC<
   // start/stop are both asynchronous. Track the session's own started/stopped
   // events so a command issued mid-transition is deferred rather than rejected.
   const [isSessionRunning, setIsSessionRunning] = useState(false);
+
+  // For a pantry each package joins its list and the camera reads on; for a
+  // shopping list or store mode the first one read opens its card.
+  const selectedPantryId = useSelectedPantryId();
+  const listPantryId =
+    source === 'pantry' ? pantryId ?? selectedPantryId ?? undefined : undefined;
+  const list = useScanList(listPantryId);
+  const lookups = useScanLookups(
+    // What is on top of the camera looks up for itself.
+    isActive ? listPantryId : undefined,
+    () => HapticService.warning(),
+  );
+  const { rowProps, isCovered, sheets } = useScannedRows(
+    listPantryId,
+    list,
+    lookups,
+  );
+  const last = rowOfBarcode(list, list.lastRead);
+  const pass = useRef(NEW_PASS);
+  const [reads, setReads] = useState(0);
+
+  const countPackages = (barcodes: readonly ScannedBarcode[]) => {
+    const next = readInPass(pass.current, barcodes);
+    pass.current = next.pass;
+    if (next.counts.length === 0) return;
+    next.counts.forEach(list.add);
+    setReads(count => count + next.counts.length);
+    const isKnownUnnamed = next.counts.some(({ value }) => {
+      const row = rowOfBarcode(list, value);
+      return !!row && needsName(row);
+    });
+    if (isKnownUnnamed) HapticService.warning();
+    else HapticService.success();
+  };
+
+  const tellKept = useEffectEvent(() => {
+    const { packages } = list.totals;
+    // Not when the confirmation closes the camera beneath it.
+    if (!listPantryId || packages === 0 || !navigation.isFocused()) return;
+    toastService.info(t('scanList.kept', { count: packages }), {
+      action: {
+        label: t('scanList.review'),
+        onPress: () => toScanReview({ pantryId: listPantryId }),
+      },
+    });
+  });
+  useEffect(
+    () => navigation.addListener('beforeRemove', () => tellKept()),
+    [navigation],
+  );
 
   // 1) Ask for permission only after the screen SETTLES — on mount the OS
   //    dialog lands over the running stack push and the Add-to-Pantry sheet's
@@ -154,8 +214,19 @@ export const BarcodeScannerScreen: React.FC<
       'upc-a', // US standard
       'upc-e', // UPC compressed
     ],
-    onBarcodeScanned: ({ value, format }) => {
+    onNothingRead: () => {
+      pass.current = NEW_PASS;
+    },
+    onBarcodesRead: barcodes => {
       if (!isActive || hasNavigatedRef.current) return;
+      if (listPantryId) {
+        // What passes behind an open sheet is not being scanned.
+        if (!isCovered) countPackages(barcodes);
+        return;
+      }
+      const [first] = barcodes;
+      if (!first) return;
+      const { value, format } = first;
       hasNavigatedRef.current = true;
       setScanning(false);
 
@@ -295,6 +366,28 @@ export const BarcodeScannerScreen: React.FC<
         />
       </View>
 
+      {list.rows.length > 0 && listPantryId ? (
+        <ScanTray
+          last={last ? rowProps(last) : null}
+          totals={list.totals}
+          reads={reads}
+          onDone={() => toScanReview({ pantryId: listPantryId })}
+        />
+      ) : (
+        <ScanInstructions isScanning={isScanning} />
+      )}
+      {sheets}
+    </View>
+  );
+};
+
+/** What to do with the camera, until something has been scanned. */
+const ScanInstructions: React.FC<{ isScanning: boolean }> = ({
+  isScanning,
+}) => {
+  const { t } = useTranslation('barcode');
+  return (
+    <>
       <View style={styles.instructionsContainer}>
         <Text role="bodyStrong" align="center" style={styles.instructionsText}>
           {t('instructions.pointCamera')}
@@ -318,7 +411,7 @@ export const BarcodeScannerScreen: React.FC<
           </Text>
         </View>
       </View>
-    </View>
+    </>
   );
 };
 

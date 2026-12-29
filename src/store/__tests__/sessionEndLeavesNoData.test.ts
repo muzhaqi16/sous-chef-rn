@@ -54,6 +54,11 @@ import {
   useMadeList,
 } from '#features/mealPlan/store/madeLists';
 import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
+import { addPackage } from '#features/pantry/domain/scanList';
+import {
+  changeScanList,
+  unsavedPackagesNow,
+} from '#features/pantry/store/scanListStore';
 import { useStorePickerStore } from '#features/catalog/store/storePickerStore';
 import {
   useNoteSeenItems,
@@ -233,6 +238,18 @@ describe('a session end leaves no data belonging to the previous person', () => 
       held: [],
     });
     expect(registeredSessionScopedStores()).toContain('recipeCaptures');
+  });
+
+  it('lets go of the packages this account scanned and did not save', async () => {
+    changeScanList('pantry-1', list =>
+      addPackage(list, { value: '051500255162', format: 'ean-13' }, 'row-1'),
+    );
+    expect(unsavedPackagesNow()).toBe(1);
+
+    await useStore.getState().endSession('signed_out');
+
+    expect(unsavedPackagesNow()).toBe(0);
+    expect(registeredSessionScopedStores()).toContain('scanLists');
   });
 
   it("forgets what this account's onboarding did", async () => {

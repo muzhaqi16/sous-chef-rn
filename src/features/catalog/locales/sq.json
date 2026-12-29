@@ -397,5 +397,8 @@
     "withRest": "Skadon më {{date}}, si pjesa tjetër",
     "willEstimate": "Do ta vlerësojmë datën",
     "fix": "Korrigjo"
+  },
+  "storageStateControl": {
+    "usual": "I zakonshëm"
   }
 }

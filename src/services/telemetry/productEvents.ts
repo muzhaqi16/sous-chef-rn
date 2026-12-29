@@ -165,6 +165,13 @@ export const PRODUCT_EVENTS = {
     source: scanSource,
     result: oneOf('matched', 'unmatched', 'failed'),
   },
+  /** A pantry's scan list saved; `corrected` and `unnamed` count its products. */
+  scan_list_saved: {
+    packages: count,
+    corrected: onRecord(count),
+    unnamed: onRecord(count),
+  },
+  scan_list_discarded: { packages: count },
 
   // ── The pantry ──
   add_pantry_item_clicked: {},

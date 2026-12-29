@@ -20,6 +20,7 @@ import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { saveLastBiometricEmail } from '#native/storage/keychain';
 import { useCoreStartup } from '#bootstrap/useCoreStartup';
+import { unsavedPackagesNow } from '#features/pantry/store/scanListStore';
 import { useMobileStartupHost } from '../mobileStartupHost';
 
 /** The start-up the mobile root runs: the core's, with this device's steps. */
@@ -184,6 +185,24 @@ describe('launch-argument injection', () => {
 
     expect(useStore.getState().user).toBeNull();
   });
+
+  // A simulator has no camera, so a run hands over what it would have read.
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    'leaves one scanned package in its pantry’s list however often it starts, with the capability %s',
+    async (isOn, packages) => {
+      jest.mocked(Environment.allowsLaunchArgAuth).mockReturnValue(isOn);
+      launchedWith({ detoxScan: { pantryId: 'p-1', barcode: '051500255162' } });
+
+      start();
+      start();
+      await startedUp();
+
+      expect(unsavedPackagesNow()).toBe(packages);
+    },
+  );
 
   it('is ignored in a development-flavoured build that did not opt in', () => {
     // A local RELEASE build resolves `isDevelopment()` true, so a gate reading

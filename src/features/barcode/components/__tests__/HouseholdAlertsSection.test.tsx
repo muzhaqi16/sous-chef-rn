@@ -1,6 +1,8 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { translateIn } from '#i18n';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { HouseholdAlert } from '#domain/dietary';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { HouseholdAlertsSection } from '../HouseholdAlertsSection';
@@ -33,6 +35,7 @@ describe('HouseholdAlertsSection', () => {
         caveat
         check="checked"
         alerts={[PEANUT, VEGAN]}
+        restrictionsApply
         alternatives={[]}
         onRetry={retry}
       />,
@@ -56,6 +59,7 @@ describe('HouseholdAlertsSection', () => {
         check="checked"
         alerts={[]}
         caveat
+        restrictionsApply
         alternatives={[]}
         onRetry={retry}
       />,
@@ -73,6 +77,7 @@ describe('HouseholdAlertsSection', () => {
         check="checked"
         alerts={[]}
         caveat={false}
+        restrictionsApply={false}
         alternatives={[]}
         onRetry={retry}
       />,
@@ -88,6 +93,7 @@ describe('HouseholdAlertsSection', () => {
         check="stale"
         alerts={[]}
         caveat
+        restrictionsApply
         alternatives={[]}
         onRetry={retry}
       />,
@@ -103,6 +109,7 @@ describe('HouseholdAlertsSection', () => {
         caveat
         check="stale"
         alerts={[PEANUT]}
+        restrictionsApply
         alternatives={[]}
         onRetry={retry}
       />,
@@ -117,6 +124,7 @@ describe('HouseholdAlertsSection', () => {
         caveat
         check="unchecked"
         alerts={[]}
+        restrictionsApply
         alternatives={[]}
         onRetry={retry}
       />,
@@ -131,6 +139,7 @@ describe('HouseholdAlertsSection', () => {
         check="failed"
         alerts={[]}
         caveat={false}
+        restrictionsApply
         alternatives={[]}
         onRetry={retry}
       />,
@@ -143,6 +152,22 @@ describe('HouseholdAlertsSection', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  it('says without an account that the check needs one', () => {
+    renderOnDevice(
+      <HouseholdAlertsSection
+        check="unchecked"
+        alerts={[]}
+        caveat={false}
+        restrictionsApply
+        alternatives={[]}
+        onRetry={retry}
+      />,
+      { seed: [aDeviceProfile()] },
+    );
+
+    expect(screen.getByText(t('dietaryAlerts.needsAccount'))).toBeTruthy();
+  });
+
   it('opens an alternative that has a barcode', () => {
     const onOpen = jest.fn();
     render(
@@ -150,6 +175,7 @@ describe('HouseholdAlertsSection', () => {
         caveat
         check="checked"
         alerts={[PEANUT]}
+        restrictionsApply
         alternatives={[
           {
             id: 'oat-granola',

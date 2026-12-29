@@ -26,6 +26,9 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { PantryContentProps } from '../pantryDisplay/types';
 import { sortOptionLabelKey } from '../PantrySortModal';
 import { PantryContent } from '../PantryContent';
+import { addPackage, EMPTY_SCAN_LIST } from '#features/pantry/domain/scanList';
+import { changeScanList } from '#features/pantry/store/scanListStore';
+import { useStore } from '#store/index';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const t = translateIn('pantry');
@@ -279,6 +282,44 @@ describe('the chrome', () => {
     await pullToRefresh(screen.getByTestId(pantryTestIDs.list));
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('packages scanned and not saved', () => {
+  const counts = { all: 1, fridge: 1 };
+  const card = () => screen.queryByTestId(pantryTestIDs.unsavedScansEntry);
+  const scannedFor = (pantryId: string) =>
+    changeScanList(pantryId, list =>
+      addPackage(list, { value: '051500255162', format: 'ean-13' }, 'row-1'),
+    );
+  beforeEach(() => {
+    useStore.setState({ selectedPantryId: 'p1' });
+  });
+  afterEach(() => {
+    changeScanList('p1', () => EMPTY_SCAN_LIST);
+    changeScanList('p2', () => EMPTY_SCAN_LIST);
+    useStore.setState({ selectedPantryId: null });
+  });
+
+  it('head the whole pantry they were scanned for, never a narrowed list', () => {
+    scannedFor('p1');
+    const { update } = renderContent({ locationCounts: counts }, MILK);
+    expect(card()).toBeVisible();
+    expect(
+      screen.getByText(t('pantryScreen.unsavedScans', { count: 1 })),
+    ).toBeVisible();
+
+    update({ locationFilter: 'fridge' });
+    expect(card()).toBeNull();
+    update({ searchQuery: 'mil' });
+    expect(card()).toBeNull();
+  });
+
+  it('stay out of another pantry', () => {
+    scannedFor('p2');
+    renderContent({ locationCounts: counts }, MILK);
+
+    expect(card()).toBeNull();
   });
 });
 

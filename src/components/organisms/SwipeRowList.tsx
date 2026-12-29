@@ -6,6 +6,7 @@ import {
 } from '@shopify/flash-list';
 import { StyleSheet } from 'react-native-unistyles';
 import { PresenceRow } from '#components/atoms/PresenceRow';
+import { SectionHeader } from '#components/atoms/SectionHeader';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
@@ -23,9 +24,6 @@ import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTrac
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
 
-// Every row is the same component, so one recycling pool is correct.
-const getItemType = () => 'item';
-
 /** What the list gives each of its rows. */
 export interface ListedRow {
   /** Runs `write` at once, as the row slides out in its place. */
@@ -41,28 +39,41 @@ interface SwipeRowListProps<Row> {
   /** At module scope: it is read in state updates. */
   keyOf: (row: Row) => string;
   renderRow: (row: Row, listed: ListedRow) => React.ReactElement;
-  refreshing: boolean;
-  onRefresh: () => void;
+  /** The heading over a row: the first row of each section carries its section's. */
+  headingOf?: (row: Row) => string | undefined;
+  /** The pull in progress, from `usePullToRefresh` with `onRefresh`. */
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  /** Scrolls with the rows, above and under them. */
+  header?: React.ReactElement;
   footer?: React.ReactElement;
+  /** False where the list starts the page, with no `ListWithControls` over it. */
+  belowControls?: boolean;
+  /** Its rows hold fields, not swipes: a focused one stays above the keyboard. */
+  takesInput?: boolean;
   testID?: string;
 }
 
 /**
  * The rows of things a person keeps, each with its actions under the pull, below
- * the fixed controls of a `ListWithControls`. It is the page, so it holds the
- * gutter.
+ * the fixed controls of a `ListWithControls`; or the rows of a list still being
+ * filled in, each with its close. It is the page, so it holds the gutter.
  */
 export function SwipeRowList<Row>({
   name,
   rows,
   keyOf,
   renderRow,
-  refreshing,
+  headingOf,
+  refreshing = false,
   onRefresh,
+  header,
   footer,
+  belowControls = true,
+  takesInput = false,
   testID,
 }: SwipeRowListProps<Row>) {
-  const listInset = useScreenListInset({ belowControls: true });
+  const listInset = useScreenListInset({ belowControls });
   const flashListRef = useRef<FlashListRef<Row>>(null);
   const reflow = useRowReflow(flashListRef);
   const presence = useRowPresence(rows, keyOf, reflow);
@@ -80,8 +91,14 @@ export function SwipeRowList<Row>({
 
   const renderItem = ({ item }: ListRenderItemInfo<Row>) => {
     const key = keyOf(item);
+    const heading = headingOf?.(item);
     return (
       <PresenceRow rowKey={key}>
+        {heading ? (
+          <SectionHeader variant="overline" style={styles.heading}>
+            {heading}
+          </SectionHeader>
+        ) : null}
         {renderRow(item, {
           onRemove: write => {
             presence.slideOut(key);
@@ -100,6 +117,7 @@ export function SwipeRowList<Row>({
           ref={flashListRef}
           testID={testID}
           renderScrollComponent={SwipeAwareScrollComponent}
+          overrideProps={{ clearsKeyboard: takesInput }}
           CellRendererComponent={perfCallbacks.CellRendererComponent}
           onLoad={perfCallbacks.onLoad}
           onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
@@ -108,14 +126,21 @@ export function SwipeRowList<Row>({
           data={presence.rows}
           maintainVisibleContentPosition={MVCP_DISABLED}
           keyExtractor={keyOf}
-          getItemType={getItemType}
+          // A row under a heading recycles apart from the rest.
+          getItemType={row => (headingOf?.(row) ? 'sectionStart' : 'item')}
           renderItem={renderItem}
+          // The default "never" spends a control's first tap dismissing the
+          // keyboard; a tap on empty space still dismisses it.
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={header}
           ListFooterComponent={footer}
           refreshControl={
-            <ThemedRefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-            />
+            onRefresh ? (
+              <ThemedRefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+              />
+            ) : undefined
           }
           contentContainerStyle={[styles.content, listInset]}
           {...FLASHLIST_DEFAULTS.fullScreen}
@@ -128,5 +153,9 @@ export function SwipeRowList<Row>({
 const styles = StyleSheet.create(theme => ({
   content: {
     paddingHorizontal: theme.layout.pageGutter,
+  },
+  heading: {
+    paddingTop: theme.spacing.md,
+    paddingBottom: theme.spacing.sm,
   },
 }));

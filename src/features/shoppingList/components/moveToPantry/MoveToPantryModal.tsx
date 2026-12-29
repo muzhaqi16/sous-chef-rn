@@ -19,7 +19,7 @@ import { Text } from '#components/atoms/Text';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { useMoveToPantryItem } from '#features/shoppingList/components/moveToPantry/useMoveToPantryItem';
 import { PantrySelector } from './PantrySelector';
-import { StorageStateControl } from './StorageStateControl';
+import { StorageStateControl } from '#features/catalog/ui/StorageStateControl';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
@@ -237,6 +237,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
           name="storageState"
           render={({ field }) => (
             <StorageStateControl
+              label={t('moveToPantry.storageType')}
               value={field.value}
               onChange={field.onChange}
             />

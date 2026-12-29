@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { IconButton } from '#components/atoms/IconButton';
+import { IconButton, type IconButtonProps } from '#components/atoms/IconButton';
 import { useTranslation } from '#i18n';
 import {
   View,
@@ -67,6 +67,12 @@ interface AmountInputProps {
   children?: React.ReactNode;
   /** What the slider is over, where that is not the last one of the amount; null for none. */
   slider?: Omit<PartSliderProps, 'says'> | null;
+  /**
+   * The number with − and + alone, for a row of scanned packages, which are
+   * counted whole and whose sheet asks the rest: `label` is only spoken.
+   */
+  numberAlone?: boolean;
+  onBlur?: () => void;
 }
 
 /**
@@ -96,10 +102,12 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   says,
   children,
   slider,
+  numberAlone = false,
+  onBlur,
 }) => {
   const { t } = useTranslation('common');
   const field = useLabelledField({
-    label,
+    label: numberAlone ? undefined : label,
     required,
     error,
     accessibilityLabel: label
@@ -114,12 +122,14 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     focused: isFocused,
     disabled,
     error: !!error,
+    numberAlone,
   });
 
   // Blank steps from none. Text that reads as no amount is not stepped over: it
   // would be lost with no undo.
   const typed = value.trim() === '' ? 0 : parseFractionalInput(value);
   const cannotStep = disabled || typed === null;
+  const cannotStepDown = cannotStep || (numberAlone && typed <= min);
   const stepBy = (change: number) => (e?: GestureResponderEvent) => {
     e?.stopPropagation();
     if (cannotStep) return;
@@ -133,7 +143,10 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     value,
     onChangeText,
     onFocus: () => setIsFocused(true),
-    onBlur: () => setIsFocused(false),
+    onBlur: () => {
+      setIsFocused(false);
+      onBlur?.();
+    },
     placeholder,
     editable: !disabled,
     selectTextOnFocus: true,
@@ -145,6 +158,50 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     submitBehavior,
     onSubmitEditing,
   };
+
+  // A list draws many of these: in a row the glyphs stand without their fill.
+  const stepperLook = (
+    enabled: boolean,
+  ): Pick<IconButtonProps, 'size' | 'tone' | 'filled' | 'style'> =>
+    numberAlone
+      ? { size: 'sm', tone: 'primary' }
+      : {
+          size: 'xs',
+          tone: enabled ? 'onPrimary' : 'iconDisabled',
+          filled: { size: 'md', tone: 'primary', shape: 'rounded' },
+          style: variantStyles.stepper,
+        };
+  const counter = (
+    <View style={variantStyles.container}>
+      <IconButton
+        name="remove-outline"
+        {...stepperLook(!cannotStepDown)}
+        onPress={stepBy(-step)}
+        accessibilityLabel={t('amountInput.decrease')}
+        accessibilityHint={t('a11y.currentQuantity', { value })}
+        accessibilityRole="button"
+        disabled={cannotStepDown}
+        testID={testID ? kitTestIDs.amountDecrease(testID) : undefined}
+      />
+
+      <QuantityTextInput
+        ref={node => assignRef(ref, node)}
+        {...inputProps}
+        takesFractions={notation !== 'decimal'}
+      />
+
+      <IconButton
+        name="add"
+        {...stepperLook(!cannotStep)}
+        onPress={stepBy(step)}
+        accessibilityLabel={t('amountInput.increase')}
+        accessibilityHint={t('a11y.currentQuantity', { value })}
+        accessibilityRole="button"
+        disabled={cannotStep}
+        testID={testID ? kitTestIDs.amountIncrease(testID) : undefined}
+      />
+    </View>
+  );
 
   const { others, ...last } = useLastOne(value, onChangeText);
   const overLastOne: Omit<PartSliderProps, 'says'> | null =
@@ -160,6 +217,8 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         };
   const shownSlider = slider === undefined ? overLastOne : slider;
 
+  if (numberAlone) return counter;
+
   const amount = (
     <View style={variantStyles.labelled}>
       {label ? (
@@ -170,40 +229,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
       {/* Not one accessible element: that hides the field from VoiceOver,
             so a value could only be stepped, never typed. */}
       <View style={variantStyles.row}>
-        <View style={variantStyles.container}>
-          <IconButton
-            name="remove-outline"
-            size="xs"
-            tone={cannotStep ? 'iconDisabled' : 'onPrimary'}
-            onPress={stepBy(-step)}
-            accessibilityLabel={t('amountInput.decrease')}
-            accessibilityHint={t('a11y.currentQuantity', { value })}
-            accessibilityRole="button"
-            disabled={cannotStep}
-            filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
-            style={variantStyles.stepper}
-          />
-
-          <QuantityTextInput
-            ref={node => assignRef(ref, node)}
-            {...inputProps}
-            takesFractions={notation !== 'decimal'}
-          />
-
-          <IconButton
-            name="add"
-            size="xs"
-            tone={cannotStep ? 'iconDisabled' : 'onPrimary'}
-            onPress={stepBy(step)}
-            accessibilityLabel={t('amountInput.increase')}
-            accessibilityHint={t('a11y.currentQuantity', { value })}
-            accessibilityRole="button"
-            disabled={cannotStep}
-            filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
-            style={variantStyles.stepper}
-            testID={testID ? kitTestIDs.amountIncrease(testID) : undefined}
-          />
-        </View>
+        {counter}
         {accessory}
       </View>
       {error ? (
@@ -281,6 +307,13 @@ const styles = StyleSheet.create(theme => ({
           borderWidth: theme.borderWidth.medium,
         },
       },
+      numberAlone: {
+        true: {
+          flex: 0,
+          paddingHorizontal: 0,
+          height: theme.sizes.touchTarget.min,
+        },
+      },
     },
   },
   stepper: {
@@ -296,6 +329,12 @@ const styles = StyleSheet.create(theme => ({
     variants: {
       disabled: {
         true: { color: theme.colors.iconDisabled },
+      },
+      numberAlone: {
+        true: {
+          flex: 0,
+          minWidth: theme.spacing.xl,
+        },
       },
     },
   },

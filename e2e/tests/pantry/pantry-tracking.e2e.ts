@@ -225,26 +225,33 @@ describe('Pantry tracking', () => {
   });
 
   it('IN-02 adds one 6 x 250 mL multipack as six pieces, 1500 mL in all', async () => {
-    // The simulator has no camera: the scan's result opens by its link, from
-    // the spec's pantry, as the pantry's scan does.
+    // The simulator has no camera: the package starts in the pantry's scan
+    // list, as one scan leaves it.
     const tokens = await getAuthTokens();
     await launchAppWithFabricWorkaround({
       newInstance: true,
-      url: `souschef://scan/result?barcode=${GINGER_BEER_6_X_250_ML}&source=pantry&pantryId=${home.pantryId}`,
+      url: 'souschef://pantry',
       launchArgs: {
         detoxUserToken: tokens.accessToken,
         detoxRefreshToken: tokens.refreshToken,
         detoxUser: JSON.stringify(tokens.user),
+        detoxScan: JSON.stringify({
+          pantryId: home.pantryId,
+          barcode: GINGER_BEER_6_X_250_ML,
+        }),
       },
     });
-    // One package is proposed; reading the barcode alone records nothing.
-    await waitFor(element(by.id(barcodeTestIDs.scanAmountSummary)))
+    const unsaved = element(by.id(pantryTestIDs.unsavedScansEntry));
+    await waitFor(unsaved).toBeVisible().withTimeout(COLD_START);
+    await unsaved.tap();
+    // The multipack is read as six cans; reading it alone records nothing.
+    await waitFor(element(by.text(/^6 .*250 ?mL/i)))
       .toBeVisible()
-      .withTimeout(COLD_START);
+      .withTimeout(WAIT);
     const before = new Set(
       (await pantryStacks(home.pantryId)).map(stack => stack.id),
     );
-    await element(by.id(barcodeTestIDs.scanAdd)).tap();
+    await element(by.id(barcodeTestIDs.scanSave)).tap();
 
     const [added, ...more] = await retry(async () => {
       const arrived = (await pantryStacks(home.pantryId)).filter(

@@ -1,18 +1,12 @@
+import { useRef } from 'react';
 import { useBarcodeScannerOutput as useMLKitBarcodeOutput } from 'react-native-vision-camera-barcode-scanner';
 import type { BarcodeFormat } from 'react-native-vision-camera-barcode-scanner';
-
-export type NormalizedBarcodeFormat = 'ean-13' | 'ean-8' | 'upc-a' | 'upc-e';
-
-export interface ScannedBarcode {
-  value: string;
-  format: NormalizedBarcodeFormat;
-}
-
-export interface UseBarcodeOutputOptions {
-  formats: NormalizedBarcodeFormat[];
-  onBarcodeScanned: (barcode: ScannedBarcode) => void;
-  onError?: (error: unknown) => void;
-}
+import {
+  PACKAGE_GONE_MS,
+  type NormalizedBarcodeFormat,
+  type ScannedBarcode,
+  type UseBarcodeOutputOptions,
+} from '#features/barcode/domain/scannedBarcode';
 
 const noopOnError = () => {};
 
@@ -40,15 +34,29 @@ const fromMLKitFormat = (
 };
 
 export function useBarcodeOutput(options: UseBarcodeOutputOptions) {
+  // When the readings with no barcode began. ML Kit reports every picture, so
+  // two of them this far apart say a package has left, where a clock alone
+  // would also say so of a phone too slow to read.
+  const emptySince = useRef<number | null>(null);
   return useMLKitBarcodeOutput({
     barcodeFormats: options.formats,
-    onBarcodeScanned: barcodes => {
-      for (const barcode of barcodes) {
-        if (!barcode.rawValue) continue;
+    onBarcodeScanned: read => {
+      const barcodes = read.flatMap<ScannedBarcode>(barcode => {
         const format = fromMLKitFormat(barcode.format);
-        if (!format) continue;
-        options.onBarcodeScanned({ value: barcode.rawValue, format });
+        return barcode.rawValue && format
+          ? [{ value: barcode.rawValue, format }]
+          : [];
+      });
+      if (barcodes.length > 0) {
+        emptySince.current = null;
+        options.onBarcodesRead(barcodes);
         return;
+      }
+      const now = Date.now();
+      const since = emptySince.current ?? now;
+      emptySince.current = since;
+      if (now - since >= PACKAGE_GONE_MS) {
+        options.onNothingRead?.();
       }
     },
     onError: options.onError ?? noopOnError,

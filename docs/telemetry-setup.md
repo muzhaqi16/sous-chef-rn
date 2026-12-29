@@ -409,6 +409,10 @@ What the events from list to pantry to meal mean, where the name does not say:
 - **barcode_scan_opened** `{source}` is a visit to the scanner;
   **barcode_scanned** `{source, result}` is each lookup: `matched`,
   `unmatched`, or `failed` when it gave no answer, offline included.
+- **scan_list_saved** `{packages}` is a pantry's scans saved together, and
+  **scan_list_discarded** `{packages}` one let go unsaved. The record of a saved
+  one alone also counts its products corrected by hand and those left without a
+  name (`corrected`, `unnamed`).
 - **store_mode_item_ticked** `{via}` counts lines moved into the cart in store
   mode, never one taken back out. **shop_finished** `{from, bought, left}` is
   store mode's Done with something in the cart, or a list marked complete.
