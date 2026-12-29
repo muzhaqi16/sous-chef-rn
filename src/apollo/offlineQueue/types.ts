@@ -53,7 +53,7 @@ export interface QueueError {
   field?: string;
   timestamp: number;
   retryable: boolean;
-  /** Set on a rate-limit refusal: no drain runs until this much time passes. */
+  /** The wait a refusal asks for: its operation's when `entryScoped`, else every drain's. */
   retryAfterMs?: number;
   /** A fault on the server's side that may be this write's own: it is counted. */
   fault?: boolean;

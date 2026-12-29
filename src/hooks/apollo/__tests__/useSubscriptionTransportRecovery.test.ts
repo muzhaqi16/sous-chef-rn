@@ -147,18 +147,17 @@ describe('useSubscriptionTransportRecovery', () => {
     expect(restart).not.toHaveBeenCalled();
   });
 
-  // The schema documents SUBSCRIPTION_ERROR as retryable, and a database the
-  // API could not reach (as while it restarts) comes tagged `infrastructure`.
-  // The socket is still up in both, so no reconnect would re-subscribe.
+  // The socket is still up in each, so no reconnect would re-subscribe.
   it.each([
-    ['SUBSCRIPTION_ERROR', { code: 'SUBSCRIPTION_ERROR' }],
-    [
-      'an infrastructure INTERNAL_SERVER_ERROR',
-      { code: 'INTERNAL_SERVER_ERROR', category: 'infrastructure' },
-    ],
-  ])('re-subscribes after the server ends it with %s', (_label, extensions) => {
+    'SUBSCRIPTION_ERROR',
+    'SUBSCRIPTION_LIMIT_EXCEEDED',
+    'INTERNAL_SERVER_ERROR',
+  ])('re-subscribes after the server ends it with a retryable %s', code => {
     const restart = jest.fn();
-    renderRecovery({ error: serverEnded(extensions), restart });
+    renderRecovery({
+      error: serverEnded({ code, disposition: 'RETRY' }),
+      restart,
+    });
 
     act(() => {
       jest.advanceTimersByTime(2_000);
@@ -167,10 +166,10 @@ describe('useSubscriptionTransportRecovery', () => {
     expect(restart).toHaveBeenCalledTimes(1);
   });
 
-  it('does not re-subscribe after an internal error that is not infrastructure', () => {
+  it('does not re-subscribe after a refusal the API says to give up on', () => {
     const restart = jest.fn();
     renderRecovery({
-      error: serverEnded({ code: 'INTERNAL_SERVER_ERROR' }),
+      error: serverEnded({ code: 'FORBIDDEN', disposition: 'FAIL' }),
       restart,
     });
 

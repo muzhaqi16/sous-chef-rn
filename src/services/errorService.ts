@@ -142,7 +142,7 @@ export class ErrorService {
     [NEEDS_ACCOUNT]: 'needsAccount',
 
     // Query Complexity Errors
-    PAGINATION_LIMIT_EXCEEDED: 'genericRetry',
+    PAGINATION_LIMIT_EXCEEDED: 'genericLater',
 
     // Version Control Errors
     VERSION_CONFLICT: 'versionConflict',
@@ -166,10 +166,11 @@ export class ErrorService {
     // Refused before execution: the request is larger than the server reads.
     PAYLOAD_TOO_LARGE: 'payloadTooLarge',
     INTERNAL_SERVER_ERROR: 'genericLater',
+    // Refused the same however often it is sent.
+    DB_CONSTRAINT_VIOLATION: 'genericLater',
+    PAGINATION_FANOUT_EXCEEDED: 'genericLater',
     // Transient server-side conditions: the same request is worth retrying.
     DEADLOCK: 'genericRetry',
-    DB_CONSTRAINT_VIOLATION: 'genericRetry',
-    PAGINATION_FANOUT_EXCEEDED: 'genericRetry',
     SUBSCRIPTION_ERROR: 'genericRetry',
     SUBSCRIPTION_FILTER_ERROR: 'genericRetry',
     SUBSCRIPTION_LIMIT_EXCEEDED: 'genericRetry',

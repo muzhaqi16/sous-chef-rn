@@ -96,7 +96,17 @@
       "StorageLocation": "Vendndodhja e ruajtjes",
       "User": "Përdoruesi",
       "Item": "Artikulli",
-      "Notification": "Njoftimi"
+      "Notification": "Njoftimi",
+      "ShoppingListCollaborator": "Bashkëpunëtori",
+      "HomeInvite": "Ftesa",
+      "Membership": "Anëtari i shtëpisë",
+      "PantryItemBatch": "Paketimi",
+      "Purchase": "Blerja",
+      "Store": "Dyqani",
+      "BrandList": "Lista e markave",
+      "SavedRecipe": "Receta e ruajtur",
+      "MealTemplateItem": "Vakti i modelit",
+      "ItemImage": "Fotoja"
     },
     "queuedChangeRejected": "Një ndryshim nuk u ruajt dhe u zhbë.",
     "queuedChangeRejectedResource": "{{resource}}: ndryshimi juaj nuk u ruajt dhe u zhbë.",

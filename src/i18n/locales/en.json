@@ -96,7 +96,17 @@
       "StorageLocation": "storage location",
       "User": "user",
       "Item": "item",
-      "Notification": "notification"
+      "Notification": "notification",
+      "ShoppingListCollaborator": "collaborator",
+      "HomeInvite": "invite",
+      "Membership": "home member",
+      "PantryItemBatch": "package",
+      "Purchase": "purchase",
+      "Store": "store",
+      "BrandList": "brand list",
+      "SavedRecipe": "saved recipe",
+      "MealTemplateItem": "template meal",
+      "ItemImage": "photo"
     },
     "queuedChangeRejected": "A change couldn't be saved and has been undone.",
     "queuedChangeRejectedResource": "Your change to the {{resource}} couldn't be saved and has been undone.",

@@ -1346,6 +1346,21 @@ describe('QueueManager', () => {
         'transport',
       ],
       [
+        'OPERATION_RATE_LIMITED',
+        new CombinedGraphQLErrors({
+          errors: [
+            {
+              message: 'Refused',
+              extensions: {
+                code: 'OPERATION_RATE_LIMITED',
+                disposition: 'RETRY',
+              },
+            },
+          ],
+        }),
+        'entry',
+      ],
+      [
         'DEADLOCK',
         new ReplayRejectedError(
           'ConflictError',
@@ -1594,18 +1609,17 @@ describe('QueueManager', () => {
     });
   });
 
-  describe('a rate-limit refusal holds every drain for about retryAfter', () => {
-    const rateLimited = (retryAfter?: number) => ({
+  describe('a rate-limit refusal holds what it covers for about retryAfter', () => {
+    const rateLimited = (
+      retryAfter?: number,
+      budget: Record<string, unknown> = { code: 'OPERATION_RATE_LIMITED' },
+    ) => ({
       data: undefined,
       error: new CombinedGraphQLErrors({
         errors: [
           {
             message: 'Rate limit exceeded',
-            extensions: {
-              code: 'OPERATION_RATE_LIMITED',
-              disposition: 'RETRY',
-              retryAfter,
-            },
+            extensions: { ...budget, disposition: 'RETRY', retryAfter },
           },
         ],
       }),
@@ -1650,6 +1664,45 @@ describe('QueueManager', () => {
       await jest.advanceTimersByTimeAsync(7_000);
       expect(mockClient.mutate).toHaveBeenCalledTimes(2);
     });
+
+    it.each([
+      ["one operation's budget", { code: 'OPERATION_RATE_LIMITED' }, 2],
+      [
+        "the client's budget",
+        { code: 'RATE_LIMIT_EXCEEDED', limiter: 'ip' },
+        1,
+      ],
+    ])(
+      'after %s is spent, sends the other operations only when they may run',
+      async (_budget, extensions, sentAtOnce) => {
+        const pending = [
+          makeMutation({ id: 'limited-1', operationName: 'RateRecipe' }),
+          makeMutation({ id: 'limited-2', operationName: 'RateRecipe' }),
+          makeMutation({ id: 'other-1', operationName: 'AddItem' }),
+        ];
+        (queueStore.getPendingMutationsForUser as jest.Mock).mockImplementation(
+          () => pending,
+        );
+        mockClient.mutate
+          .mockResolvedValueOnce(rateLimited(30, extensions))
+          .mockResolvedValue({ data: { ok: true } });
+
+        await manager.processQueue();
+
+        expect(mockClient.mutate).toHaveBeenCalledTimes(sentAtOnce);
+        expect(manager.drainHoldMs('RateRecipe')).toBeGreaterThan(29_000);
+        expect(manager.drainHoldMs('AddItem') > 0).toBe(sentAtOnce === 1);
+
+        // A drain another write asks for runs now, and the held ones still
+        // go out when their wait ends.
+        pending.splice(2);
+        manager.requestDrain();
+        await jest.advanceTimersByTimeAsync(29_000);
+        expect(mockClient.mutate).toHaveBeenCalledTimes(sentAtOnce);
+        await jest.advanceTimersByTimeAsync(7_000);
+        expect(mockClient.mutate).toHaveBeenCalledTimes(sentAtOnce + 2);
+      },
+    );
 
     it('holds for the per-operation window when retryAfter is absent', async () => {
       mockClient.mutate.mockResolvedValue(rateLimited());

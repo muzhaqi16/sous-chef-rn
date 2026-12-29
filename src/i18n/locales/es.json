@@ -96,7 +96,17 @@
       "StorageLocation": "la ubicación de almacenamiento",
       "User": "el usuario",
       "Item": "el artículo",
-      "Notification": "la notificación"
+      "Notification": "la notificación",
+      "ShoppingListCollaborator": "el colaborador",
+      "HomeInvite": "la invitación",
+      "Membership": "el miembro del hogar",
+      "PantryItemBatch": "el paquete",
+      "Purchase": "la compra",
+      "Store": "la tienda",
+      "BrandList": "la lista de marcas",
+      "SavedRecipe": "la receta guardada",
+      "MealTemplateItem": "la comida de la plantilla",
+      "ItemImage": "la foto"
     },
     "queuedChangeRejected": "No se pudo guardar un cambio y se ha deshecho.",
     "queuedChangeRejectedResource": "Tu cambio en {{resource}} no se pudo guardar y se ha deshecho.",

@@ -50,9 +50,17 @@ describe('refusalOf', () => {
     expect(
       refusalOf(refused({ code: 'RATE_LIMIT_EXCEEDED', retryAfter: 3600 })),
     ).toMatchObject({ kind: 'allowanceSpent', retryAfter: 3600 });
-    expect(
-      refusalOf(answered(429, { code: 'RATE_LIMIT_EXCEEDED', retryAfter: 30 })),
-    ).toMatchObject({ kind: 'busy', retryAfter: 30, standing: false });
+    const traffic = { code: 'RATE_LIMIT_EXCEEDED', retryAfter: 30 };
+    for (const error of [
+      refused({ ...traffic, limiter: 'api_key' }),
+      answered(429, traffic),
+    ]) {
+      expect(refusalOf(error)).toMatchObject({
+        kind: 'busy',
+        retryAfter: 30,
+        standing: false,
+      });
+    }
   });
 
   it('reads a server fault as busy, and an answer that will not change as standing', () => {

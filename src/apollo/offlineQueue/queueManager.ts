@@ -173,8 +173,12 @@ export class QueueManager {
   private removalKeptHandler: RemovalKeptHandler | null = null;
   private drainedHandler: ((by: DrainedBy) => void) | null = null;
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Epoch ms before which no drain replays: the server's rate-limit window. */
+  /** Epoch ms `drainTimer` fires at. */
+  private drainDueAt = 0;
+  /** Epoch ms before which no drain replays: a wait the API asked of the client. */
   private drainNotBefore = 0;
+  /** The same for one operation, whose own budget is spent. */
+  private operationNotBefore = new Map<string, number>();
   /** Whether this drain has already re-fetched the unit vocabulary. */
   private hasRefreshedUnits = false;
   /** Writes became replayable while a pass that did not list them ran. */
@@ -260,7 +264,7 @@ export class QueueManager {
 
     // Every trigger lands here, so one check holds them all; the wake-up drain
     // is the only one that runs once the window has passed.
-    const holdMs = this.drainNotBefore - Date.now();
+    const holdMs = this.drainHoldMs();
     if (holdMs > 0) {
       Telemetry.increment('offline_queue_drain_skipped_total', 1, {
         reason: 'rate_limited',
@@ -339,6 +343,10 @@ export class QueueManager {
       'offline_queue_oldest_age_ms',
       Date.now() - Math.min(...mutations.map(m => m.createdAt)),
     );
+    if (mutations.every(held => this.drainHoldMs(held.operationName) > 0)) {
+      this.requestDrainWhenHoldsEnd(mutations);
+      return;
+    }
 
     // The one drain outcome worth a production log line.
     Telemetry.warn('Queue drain replaying pending mutations', {
@@ -389,12 +397,15 @@ export class QueueManager {
 
       const rowIds = this.orderedRowsOf(mutation);
       const dependencyIds = dependencyIdsOf(mutation);
-      if ([...rowIds, ...dependencyIds].some(id => blockedIds.has(id))) {
-        // Depends on an entry that has not landed; blocked itself, so anything
-        // downstream of IT waits too.
+      if (
+        this.drainHoldMs(mutation.operationName) > 0 ||
+        [...rowIds, ...dependencyIds].some(id => blockedIds.has(id))
+      ) {
+        // Its operation's budget is spent, or it depends on an entry that has
+        // not landed; blocked itself, so anything downstream of IT waits too.
         for (const id of rowIds) blockedIds.add(id);
         logger.info(
-          `⏭️ Queue: ${mutation.id} waits behind an undelivered dependency`,
+          `⏭️ Queue: ${mutation.id} waits for its operation or a dependency`,
         );
         continue;
       }
@@ -436,9 +447,9 @@ export class QueueManager {
       'offline_queue_drain_ms',
       performance.now() - drainStartedAt,
     );
-    if (queueStore.getPendingMutationsForUser(userId).length === 0) {
-      this.drainedHandler?.('replay');
-    }
+    const left = queueStore.getPendingMutationsForUser(userId);
+    if (left.length === 0) this.drainedHandler?.('replay');
+    else this.requestDrainWhenHoldsEnd(left);
   }
 
   private async processMutation(
@@ -816,7 +827,10 @@ export class QueueManager {
         ...(faults && { faults }),
       });
       if (queueError.retryAfterMs !== undefined) {
-        this.holdDrain(queueError.retryAfterMs);
+        this.holdDrain(
+          queueError.retryAfterMs,
+          queueError.entryScoped ? mutation.operationName : undefined,
+        );
       }
       logger.info(
         `🕓 Queue: ${mutation.id} deferred (transient ${queueError.type}) — stays PENDING for next drain`,
@@ -1485,10 +1499,14 @@ export class QueueManager {
   /**
    * Debounced drain for positive evidence the API is reachable while `isOnline`
    * never flipped — the case the offline→online trigger misses. `processQueue`
-   * no-ops when offline, empty or busy, so calling this liberally is safe.
+   * no-ops when offline, empty or busy, so calling this liberally is safe. The
+   * soonest request stands: a pass asks again for what it leaves held.
    */
   requestDrain(delayMs = 600): void {
-    if (this.drainTimer) return;
+    const dueAt = Date.now() + delayMs;
+    if (this.drainTimer && this.drainDueAt <= dueAt) return;
+    this.cancelPendingDrain();
+    this.drainDueAt = dueAt;
     this.drainTimer = setTimeout(() => {
       this.drainTimer = null;
       this.processQueue().catch(error => {
@@ -1505,22 +1523,50 @@ export class QueueManager {
     this.drainTimer = null;
   }
 
-  /** Replays nothing for about `ms`: the API asked for a wait before a resend. */
-  holdDrain(ms: number): void {
+  /**
+   * Replays nothing for about `ms`, or only holds `operationName` back when the
+   * API asked the wait of that operation alone.
+   */
+  holdDrain(ms: number, operationName?: string): void {
     // Each budget refuses on its own clock: a shorter wait never lifts a longer one.
-    const now = Date.now();
-    this.drainNotBefore = Math.max(this.drainNotBefore, now + withJitter(ms));
-    this.requestDrain(this.drainNotBefore - now);
+    const until = Date.now() + withJitter(ms);
+    if (operationName === undefined) {
+      this.drainNotBefore = Math.max(this.drainNotBefore, until);
+    } else {
+      this.operationNotBefore.set(
+        operationName,
+        Math.max(this.operationNotBefore.get(operationName) ?? 0, until),
+      );
+    }
+    this.requestDrain(this.drainHoldMs(operationName));
   }
 
-  /** A rate limit's wait is running, so the API would refuse a write sent now. */
-  isDrainHeld(): boolean {
-    return this.drainNotBefore > Date.now();
+  /**
+   * How long the API would still refuse `operationName`, or any write when none
+   * is named; 0 when it would not.
+   */
+  drainHoldMs(operationName?: string): number {
+    const until = Math.max(
+      this.drainNotBefore,
+      operationName === undefined
+        ? 0
+        : this.operationNotBefore.get(operationName) ?? 0,
+    );
+    return Math.max(0, until - Date.now());
   }
 
-  /** Lifts a rate-limit hold; the budget it tracked belonged to the old session. */
+  /** Lifts every hold; the budgets they tracked belonged to the old session. */
   releaseDrainHold(): void {
     this.drainNotBefore = 0;
+    this.operationNotBefore.clear();
+  }
+
+  /** Wakes a drain when the first hold among `waiting` ends, if one is held. */
+  private requestDrainWhenHoldsEnd(waiting: readonly QueuedMutation[]): void {
+    const holds = waiting
+      .map(({ operationName }) => this.drainHoldMs(operationName))
+      .filter(holdMs => holdMs > 0);
+    if (holds.length > 0) this.requestDrain(Math.min(...holds));
   }
 
   onOffline(): void {

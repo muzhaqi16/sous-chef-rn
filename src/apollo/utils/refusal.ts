@@ -12,6 +12,7 @@ import {
   refusalEnvelopeOf,
   RESOURCE_ACCESS_LOST_CODES,
 } from '#apollo/utils/graphqlErrors';
+import { lastNamedSegment } from '#apollo/utils/mutationPayload';
 import { getRateLimitDetails } from '#apollo/utils/rateLimit';
 import { isVersionConflictCode } from '#apollo/utils/versionConflict';
 
@@ -27,13 +28,6 @@ const FAULT_CODES: readonly string[] = [
   ErrorCode.Deadlock,
   TopLevelErrorCode.ServiceUnavailable,
 ];
-
-/** A dotted path's last named segment: `input.media.imageUrl` is `imageUrl`. */
-const lastNamedSegment = (path: string | null | undefined): string | null =>
-  path
-    ?.split('.')
-    .filter(segment => !/^\d+$/.test(segment))
-    .pop() ?? null;
 
 const nonEmpty = (value: string | undefined): string | null =>
   value === undefined || value === '' ? null : value;

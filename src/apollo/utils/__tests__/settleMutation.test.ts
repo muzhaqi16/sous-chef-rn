@@ -34,12 +34,13 @@ type Member<T extends { __typename: string }> = {
   code?: string;
   disposition?: ErrorDisposition;
   issues?: { path: string }[];
-  field?: string | null;
   resource?: string | null;
   validUnits?: string[];
   denial?: UnitDenial | null;
-  available?: number | null;
-  availableUnitSymbol?: string | null;
+  available?: Extract<
+    Use,
+    { __typename: 'InsufficientQuantityError' }
+  >['available'];
 };
 type Create = CreatePantryItemMutation['createPantryItem'];
 type Use = CreatePantryItemUsageMutation['createPantryItemUsage'];
@@ -328,7 +329,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'UnitEligibilityError',
           code: TopLevelErrorCode.UnitInvalid,
-          field: 'unitId',
+          issues: [{ path: 'usageAmount.measured.unit.unitId' }],
           validUnits: ['g', 'oz'],
           denial: UnitDenial.NoRoute,
         }),
@@ -351,16 +352,25 @@ describe('settleMutation', () => {
         use({
           __typename: 'InsufficientQuantityError',
           code: ErrorCode.InsufficientQuantity,
-          field: 'quantityUsed',
-          available: 1.5,
-          availableUnitSymbol: 'cup',
+          issues: [{ path: 'usageAmount' }],
+          available: {
+            __typename: 'Quantity',
+            value: 1.5,
+            unit: { __typename: 'Unit', id: 'unit-cup', symbol: 'cup' },
+          },
         }),
-        { document: CreatePantryItemUsageDocument, fallback: FALLBACK },
+        {
+          document: CreatePantryItemUsageDocument,
+          fallback: FALLBACK,
+          copy: {
+            INSUFFICIENT_QUANTITY: { title: 'Not that much left', body: '' },
+          },
+        },
       );
 
       expect(alerts()).toEqual([
         [
-          t('labels.error'),
+          'Not that much left',
           t('errors.onlyAvailable', { amount: '1 1/2', unit: 'cups' }),
         ],
       ]);
@@ -584,22 +594,25 @@ describe('settleMutation', () => {
     });
   });
 
-  it('names the list, not the index, for a refused list entry', async () => {
-    const refused = new CombinedGraphQLErrors({
-      errors: [
-        {
-          message: SERVER_TEXT,
-          extensions: { code: 'BAD_USER_INPUT', field: 'input.emails.1' },
-        },
-      ],
-    });
-    const settled = await settleMutation(throwing(refused), {
-      ...options,
-      present: 'none',
-    });
+  it.each(['input.emails.1', 'input.emails[1]'])(
+    'names the list, not the index, for a refused list entry (%s)',
+    async field => {
+      const refused = new CombinedGraphQLErrors({
+        errors: [
+          {
+            message: SERVER_TEXT,
+            extensions: { code: 'BAD_USER_INPUT', field },
+          },
+        ],
+      });
+      const settled = await settleMutation(throwing(refused), {
+        ...options,
+        present: 'none',
+      });
 
-    expect(settled.failure?.field).toBe('emails');
-  });
+      expect(settled.failure?.field).toBe('emails');
+    },
+  );
 
   it("shows a thrown refusal's code copy, not its text", async () => {
     await settleMutation(throwing(graphQLError(ErrorCode.Forbidden)), options);

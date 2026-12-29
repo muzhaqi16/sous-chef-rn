@@ -63,8 +63,8 @@ describe('subscriptionErrorHandler', () => {
   });
 
   describe('isPermanentSubscriptionRejection', () => {
-    // The server validates subscription documents against depth 5 / cost 500,
-    // and refuses a breach identically every time — so these must never retry.
+    // The server bounds a subscription document's depth and cost, and refuses a
+    // breach identically every time — so these must never retry.
     it('recognizes the depth rejection', () => {
       expect(
         isPermanentSubscriptionRejection({

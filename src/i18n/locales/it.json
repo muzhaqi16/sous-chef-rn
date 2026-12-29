@@ -96,7 +96,17 @@
       "StorageLocation": "La posizione di conservazione",
       "User": "L'utente",
       "Item": "L'articolo",
-      "Notification": "La notifica"
+      "Notification": "La notifica",
+      "ShoppingListCollaborator": "Il collaboratore",
+      "HomeInvite": "L'invito",
+      "Membership": "Il membro della casa",
+      "PantryItemBatch": "La confezione",
+      "Purchase": "L'acquisto",
+      "Store": "Il negozio",
+      "BrandList": "La lista di marchi",
+      "SavedRecipe": "La ricetta salvata",
+      "MealTemplateItem": "Il pasto del modello",
+      "ItemImage": "La foto"
     },
     "queuedChangeRejected": "Una modifica non è stata salvata ed è stata annullata.",
     "queuedChangeRejectedResource": "{{resource}}: la tua modifica non è stata salvata ed è stata annullata.",

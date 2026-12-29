@@ -30,8 +30,6 @@ export interface TopLevelGraphQLError {
   message: string;
   /** The refused argument path (`input.email`) of a value no resolver saw. */
   field: string | null;
-  /** The API's fault class; `infrastructure` is a store it could not reach. */
-  category: string | null;
   disposition: ErrorDisposition | undefined;
 }
 
@@ -47,12 +45,10 @@ export function getTopLevelGraphQLError(
   const first = error.errors[0];
   if (!first) return null;
   const field = first.extensions?.field;
-  const category = first.extensions?.category;
   return {
     code: describeValue(first.extensions?.code ?? ''),
     message: first.message,
     field: typeof field === 'string' && field ? field : null,
-    category: typeof category === 'string' ? category : null,
     disposition: asDisposition(first.extensions?.disposition),
   };
 }
@@ -73,9 +69,9 @@ const positiveSeconds = (value: unknown): number | null => {
 };
 
 /**
- * The envelope of a response refused before execution (rate limit, timeout,
- * oversized body). The API sends it non-2xx as `application/json`, which Apollo
+ * The envelope of a refusal sent non-2xx as `application/json`, which Apollo
  * leaves unparsed, so it arrives as a `ServerError` holding the envelope as TEXT.
+ * One sent as `application/graphql-response+json` arrives as an answer instead.
  */
 export function refusalEnvelopeOf(error: unknown): RefusalEnvelope | null {
   if (!ServerError.is(error)) return null;

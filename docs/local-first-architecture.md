@@ -591,11 +591,12 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   - (d) a `localFirst` write sent online gets no result: a network error or a 5xx. A 502, 503 or 504
     also counts towards the breaker, as the API is not there; a 500 says one request broke;
   - (e) a `localFirst` write sent online is refused with a wait: a rate limit, or a shed (the API's
-    `SERVICE_UNAVAILABLE` naming a `retryAfter`) (`queuedReason: 'asked-to-wait'`). It holds every
-    drain for that wait plus up to a fifth more, so devices told the same second spread out
-    (`queueManager.holdDrain`), and until it ends a replayable write is queued without being sent
-    (`isDrainHeld`). A shed is the API answering, so it never counts towards the breaker. No dialog
-    shows; the write's rows stay.
+    `SERVICE_UNAVAILABLE` naming a `retryAfter`) (`queuedReason: 'asked-to-wait'`). It holds what it
+    covers for that wait plus up to a fifth more, so devices told the same second spread out
+    (`queueManager.holdDrain`): one operation's own budget holds that operation's writes, and the
+    client's budget (it names a `limiter`) or a shed holds every drain. Until it ends, a replayable
+    write it covers is queued without being sent (`drainHoldMs`). A shed is the API answering, so it
+    never counts towards the breaker. No dialog shows; the write's rows stay.
 
   Offline, a mutation NOT on the allowlist fails fast with `OfflineRejectedError`, an honest immediate
   failure instead of a ghost replay on reconnect; with only the breaker open it is forwarded and

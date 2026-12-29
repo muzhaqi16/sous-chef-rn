@@ -1,4 +1,7 @@
-import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  ErrorDisposition,
+  TopLevelErrorCode,
+} from '#graphql/generated/schemaTypes';
 import { errorService } from '#services/errorService';
 import { serializeError } from '#utils/errorSerialization';
 import { getTopLevelGraphQLError } from '#apollo/utils/graphqlErrors';
@@ -32,22 +35,15 @@ export const classifyTransportTermination = (
 };
 
 /**
- * A server end a later attempt can get past: `SUBSCRIPTION_ERROR` (documented
- * retryable), or an internal error tagged `category: "infrastructure"`, as while
- * the API restarts. Any other server error repeats as it is.
+ * A server end a later attempt can get past, as the API says of each refusal: a
+ * full subscription budget, a fault while it restarts. Any other repeats as it is.
  */
-export const isRetryableServerEnd = (error: unknown): boolean => {
-  const top = getTopLevelGraphQLError(error);
-  return (
-    top?.code === TopLevelErrorCode.SubscriptionError ||
-    (top?.code === TopLevelErrorCode.InternalServerError &&
-      top.category === 'infrastructure')
-  );
-};
+export const isRetryableServerEnd = (error: unknown): boolean =>
+  getTopLevelGraphQLError(error)?.disposition === ErrorDisposition.Retry;
 
 /**
- * Narrow, since a permanent rejection disables a stream for the session:
- * `SUBSCRIPTION_LIMIT_EXCEEDED` frees up and `SUBSCRIPTION_ERROR` is retryable.
+ * Narrow, since a permanent rejection disables a stream for the session. An
+ * update clears a refused document, never a resend of the same one.
  */
 const PERMANENT_REJECTION_CODES = new Set<string>([
   'BAD_USER_INPUT',
@@ -58,7 +54,7 @@ const PERMANENT_REJECTION_CODES = new Set<string>([
 ]);
 
 /**
- * The server refused the DOCUMENT (over depth 5 or cost 500) and will every
+ * The server refused the DOCUMENT (too deep or too costly) and will every
  * time, so never retry. An armor rejection's code varies, so it is recognised
  * on its own.
  */

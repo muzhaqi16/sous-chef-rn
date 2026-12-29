@@ -16,6 +16,8 @@ import {
   firstIssuePath,
   isErrorTypename,
   isRefusedElement,
+  lastNamedSegment,
+  namedSegments,
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -123,8 +125,7 @@ interface Failure {
   validUnits: readonly string[];
   denial: string | null;
   /** `InsufficientQuantityError`: what the stack holds, in the unit asked. */
-  available: number | null;
-  availableUnitSymbol: string | null;
+  available: { value: number; unitSymbol: string | null } | null;
   refusal: Refusal | null;
 }
 
@@ -132,14 +133,6 @@ type MutationResult<TData> = { data?: TData | null; error?: unknown };
 
 const stringOrNull = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : null;
-
-// A dotted path's last named segment: `input.media.imageUrl` is `imageUrl`, and
-// a list index names no field, so `input.emails.1` is `emails`.
-const namedSegments = (path: string | null | undefined): string[] =>
-  path?.split('.').filter(segment => !/^\d+$/.test(segment)) ?? [];
-
-const fieldName = (path: string | null | undefined): string | null =>
-  namedSegments(path).pop() ?? null;
 
 // A nested input's field gets its own copy, which the last segment alone
 // (`size`) cannot name; `input.` is the argument, not part of the field.
@@ -170,14 +163,22 @@ function failureFromError(error: unknown): Failure {
     code,
     disposition: topLevel?.disposition,
     // A scalar refused before any resolver ran names its path here.
-    field: fieldName(topLevel?.field),
+    field: lastNamedSegment(topLevel?.field),
     fieldPath: fieldPathKey(topLevel?.field),
     resource: null,
     validUnits: [],
     denial: null,
     available: null,
-    availableUnitSymbol: null,
     refusal: refusalOf(error),
+  };
+}
+
+function availableOf(available: unknown): Failure['available'] {
+  if (!isRecord(available) || typeof available.value !== 'number') return null;
+  const { value, unit } = available;
+  return {
+    value,
+    unitSymbol: isRecord(unit) ? stringOrNull(unit.symbol) : null,
   };
 }
 
@@ -185,31 +186,23 @@ function failureFromPayload(payload: object): Failure {
   const code = 'code' in payload ? payload.code : undefined;
   const disposition =
     'disposition' in payload ? payload.disposition : undefined;
-  // A `ValidationError` names its fields in `issues`; `UnitEligibilityError` in `field`.
-  const field =
-    'field' in payload
-      ? payload.field
-      : firstIssuePath('issues' in payload ? payload.issues : null);
+  const path = firstIssuePath('issues' in payload ? payload.issues : null);
   const resource = 'resource' in payload ? payload.resource : undefined;
   const validUnits = 'validUnits' in payload ? payload.validUnits : undefined;
   const denial = 'denial' in payload ? payload.denial : undefined;
-  const available = 'available' in payload ? payload.available : undefined;
-  const availableUnitSymbol =
-    'availableUnitSymbol' in payload ? payload.availableUnitSymbol : undefined;
-  const refusedField = fieldName(stringOrNull(field));
+  const field = lastNamedSegment(path);
   return {
     code: stringOrNull(code),
     disposition: asDisposition(disposition),
-    field: refusedField,
-    fieldPath: fieldPathKey(stringOrNull(field)),
+    field,
+    fieldPath: fieldPathKey(path),
     resource: stringOrNull(resource),
     validUnits: Array.isArray(validUnits)
       ? validUnits.filter(unit => typeof unit === 'string')
       : [],
     denial: stringOrNull(denial),
-    available: typeof available === 'number' ? available : null,
-    availableUnitSymbol: stringOrNull(availableUnitSymbol),
-    refusal: refusalOfMember(stringOrNull(code), refusedField),
+    available: availableOf('available' in payload ? payload.available : null),
+    refusal: refusalOfMember(stringOrNull(code), field),
   };
 }
 
@@ -296,13 +289,25 @@ function describe(
   error: unknown,
   options: SettleOptions,
 ): SettledFailure {
-  const { code, field, fieldPath, resource, available, availableUnitSymbol } =
-    failure;
+  const { code, field, fieldPath, resource, available } = failure;
   const named = { code, field, fieldPath };
   const title = options.title ?? t('labels.error');
   const copy: Partial<Record<string, { title: string; body: string }>> =
     options.copy ?? {};
   const override = code ? copy[code] : undefined;
+  if (code === ErrorCode.InsufficientQuantity && available) {
+    return {
+      ...named,
+      title: override?.title ?? title,
+      body: t('errors.onlyAvailable', {
+        amount: formatQuantityForDisplay(available.value),
+        unit: unitLabel(
+          { symbol: available.unitSymbol },
+          { quantity: available.value },
+        ),
+      }),
+    };
+  }
   if (override) return { ...named, ...override };
 
   if (error !== undefined && isRateLimitError(error)) {
@@ -324,19 +329,6 @@ function describe(
       ...named,
       title: t('errors.invalidUnitTitle'),
       body: unitRefusalBody(failure),
-    };
-  }
-  if (code === ErrorCode.InsufficientQuantity && available !== null) {
-    return {
-      ...named,
-      title,
-      body: t('errors.onlyAvailable', {
-        amount: formatQuantityForDisplay(available),
-        unit: unitLabel(
-          { symbol: availableUnitSymbol },
-          { quantity: available },
-        ),
-      }),
     };
   }
   if (isGoneCode(code)) {

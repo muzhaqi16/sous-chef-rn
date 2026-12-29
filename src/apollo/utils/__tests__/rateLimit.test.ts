@@ -1,5 +1,5 @@
 import { CombinedGraphQLErrors, ServerError } from '@apollo/client/errors';
-import { serverWaitMs, withJitter } from '../rateLimit';
+import { serverWait, serverWaitMs, withJitter } from '../rateLimit';
 
 const answered = (extensions: Record<string, unknown>) =>
   new CombinedGraphQLErrors({ errors: [{ message: 'refused', extensions }] });
@@ -45,6 +45,34 @@ describe('serverWaitMs', () => {
         }),
       ),
     ).toBeNull();
+  });
+});
+
+describe('serverWait', () => {
+  it.each([
+    [
+      "an operation's own budget",
+      answered({ code: 'OPERATION_RATE_LIMITED', retryAfter: 9 }),
+      true,
+    ],
+    [
+      'the allowance of the work asked for',
+      answered({ code: 'RATE_LIMIT_EXCEEDED', retryAfter: 9 }),
+      true,
+    ],
+    [
+      "the client's budget",
+      answered({ code: 'RATE_LIMIT_EXCEEDED', limiter: 'ip', retryAfter: 9 }),
+      false,
+    ],
+    [
+      "the client's budget, refused before the request ran",
+      thrown(429, { code: 'RATE_LIMIT_EXCEEDED', retryAfter: 9 }),
+      false,
+    ],
+    ['a shed', answered({ code: 'SERVICE_UNAVAILABLE', retryAfter: 9 }), false],
+  ])('says whether only one operation waits: %s', (_, error, oneOperation) => {
+    expect(serverWait(error)).toEqual({ ms: 9_000, oneOperation });
   });
 });
 
