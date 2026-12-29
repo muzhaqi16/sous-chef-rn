@@ -1,6 +1,6 @@
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { BarPressable } from '#components/atoms/BarPressable';
 import { ActionMenu, type MenuItem } from '#components/molecules/ActionMenu';
 import { toastService } from '#services/toastService';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
@@ -39,7 +39,7 @@ export const ActionTarget: React.FC<ActionTargetProps> = ({
       {children}
     </ActionMenu>
   ) : (
-    <AppPressable
+    <BarPressable
       style={style}
       onPress={
         disabledReason ? () => toastService.info(disabledReason) : onPress
@@ -47,7 +47,6 @@ export const ActionTarget: React.FC<ActionTargetProps> = ({
       // Pressable writes any non-null `disabled` over the state's own.
       disabled={disabled || undefined}
       testID={testID}
-      accessibilityRole="button"
       accessibilityLabel={
         disabledReason
           ? accessibilityLabelOf(accessibilityLabel, disabledReason)
@@ -56,5 +55,5 @@ export const ActionTarget: React.FC<ActionTargetProps> = ({
       accessibilityState={{ disabled: disabled || !!disabledReason }}
     >
       {children}
-    </AppPressable>
+    </BarPressable>
   );

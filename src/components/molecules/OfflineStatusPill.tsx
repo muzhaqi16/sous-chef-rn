@@ -2,7 +2,7 @@ import React from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
-import { Pressable } from '#components/atoms/themedComponents';
+import { BarPressable } from '#components/atoms/BarPressable';
 import { useOfflineStatus } from '#hooks/ui/useOfflineStatus';
 import { toastService } from '#services/toastService';
 import { Text } from '#components/atoms/Text';
@@ -37,11 +37,10 @@ export const OfflineStatusPill: React.FC<OfflineStatusPillProps> = ({
       entering={FadeIn.duration(motion.timing.STANDARD)}
       exiting={FadeOut.duration(motion.timing.STANDARD)}
     >
-      <Pressable
+      <BarPressable
         testID={kitTestIDs.offlineBanner}
         onPress={handlePress}
         style={[styles.pressable, style]}
-        accessibilityRole="button"
         accessibilityLabel={message}
       >
         <Icon
@@ -56,7 +55,7 @@ export const OfflineStatusPill: React.FC<OfflineStatusPillProps> = ({
             </Text>
           </View>
         )}
-      </Pressable>
+      </BarPressable>
     </Animated.View>
   );
 };

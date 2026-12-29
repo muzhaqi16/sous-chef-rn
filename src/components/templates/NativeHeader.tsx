@@ -3,7 +3,7 @@ import { Platform, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { Pressable } from '#components/atoms/themedComponents';
+import { BarPressable } from '#components/atoms/BarPressable';
 import { Text } from '#components/atoms/Text';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import { BarActions, type BarAction } from '#components/molecules/BarActions';
@@ -27,9 +27,8 @@ const SwitchableTitle: React.FC<{ title: string; switchable: TitleSwitch }> = ({
   title,
   switchable,
 }) => (
-  <Pressable
+  <BarPressable
     onPress={switchable.onPress}
-    accessibilityRole="button"
     testID={kitTestIDs.headerTitleButton}
     style={styles.switchable}
   >
@@ -37,7 +36,7 @@ const SwitchableTitle: React.FC<{ title: string; switchable: TitleSwitch }> = ({
       {title}
     </Text>
     <ExpandChevron expanded={switchable.open ?? false} tone="textPrimary" />
-  </Pressable>
+  </BarPressable>
 );
 
 /**
