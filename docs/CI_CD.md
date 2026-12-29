@@ -240,7 +240,7 @@ access"), and `build-android.yml`, which sets its own `permissions:`, lists
 5. Write the keystore file — Play Store upload key or regular release key. Its passwords reach Gradle as environment variables of the build step alone, so none stays on the runner
 6. Generate `.env` file — Writes environment-specific config from GitHub environment secrets/variables
 7. Build — `assembleRelease`, `assembleStaging`, or `bundleRelease` (Play Store)
-8. Make the native symbols and upload them to Crashlytics (Play Store only; a failure warns)
+8. Keep the unstripped native libraries, which the `upload-symbols` job turns into Crashlytics symbols and sends, with nothing waiting for it (Play Store only; a failure warns)
 9. Check the bundle: build identity, launch-argument sign-in, third-party credentials
 10. Verify 16KB page alignment and rename the APKs (APK builds only)
 11. Archive the build in MinIO

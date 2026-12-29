@@ -339,36 +339,19 @@ jobs:
             ./gradlew assembleRelease --stacktrace
           fi
 
-      # Sends Crashlytics the symbols it names native frames with, for the Play
-      # Store build only; a failure here warns, never fails the build. They come
-      # from the libraries the build above merged, and leaving the merge out keeps
-      # gradle from compiling the C++ again. It is left out only when those are
-      # there: with none, the upload passes having sent nothing.
-      - name: Upload native symbols to Crashlytics
+      # `upload-symbols` makes Crashlytics' symbols from these unstripped
+      # libraries, so nothing the release needs waits for it. Without them that
+      # job warns; the build never fails here.
+      - name: Keep the native libraries for the symbol upload
         if: env.IS_PLAYSTORE == 'true'
         continue-on-error: true
-        timeout-minutes: 8
-        run: |
-          set -o pipefail
-          cd android
-          LOG="$RUNNER_TEMP/crashlytics-upload.log"
-          SKIP=()
-          if [ -n "$(ls -A app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib 2>/dev/null)" ]; then
-            SKIP=(-x mergeReleaseNativeLibs)
-          fi
-          for attempt in 1 2 3; do
-            if ./gradlew uploadCrashlyticsSymbolFileRelease "${SKIP[@]}" --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE} 2>&1 | tee "$LOG"; then
-              echo "Native symbols uploaded on attempt ${attempt}"
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Upload attempt ${attempt} failed; retrying in $((attempt * 20))s"
-              sleep $((attempt * 20))
-            fi
-          done
-          REASON=$(grep -m1 -oE 'response: [^]]+' "$LOG" || echo "see this step's log")
-          echo "::warning::Crashlytics native symbol upload failed 3 times (${REASON}); native frames in this build's crashes will show Missing BuildId"
-          echo "- :warning: Crashlytics native symbols not uploaded: ${REASON}" >> "$GITHUB_STEP_SUMMARY"
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-libraries-${{ github.job }}
+          path: android/app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
 
       # Both run AFTER the build, not before it. `metro.config.js` calls
       # generateEnv() at module scope, so gradle's bundling step rewrites
@@ -707,36 +690,19 @@ jobs:
             ./gradlew assembleRelease --stacktrace
           fi
 
-      # Sends Crashlytics the symbols it names native frames with, for the Play
-      # Store build only; a failure here warns, never fails the build. They come
-      # from the libraries the build above merged, and leaving the merge out keeps
-      # gradle from compiling the C++ again. It is left out only when those are
-      # there: with none, the upload passes having sent nothing.
-      - name: Upload native symbols to Crashlytics
+      # `upload-symbols` makes Crashlytics' symbols from these unstripped
+      # libraries, so nothing the release needs waits for it. Without them that
+      # job warns; the build never fails here.
+      - name: Keep the native libraries for the symbol upload
         if: env.IS_PLAYSTORE == 'true'
         continue-on-error: true
-        timeout-minutes: 8
-        run: |
-          set -o pipefail
-          cd android
-          LOG="$RUNNER_TEMP/crashlytics-upload.log"
-          SKIP=()
-          if [ -n "$(ls -A app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib 2>/dev/null)" ]; then
-            SKIP=(-x mergeReleaseNativeLibs)
-          fi
-          for attempt in 1 2 3; do
-            if ./gradlew uploadCrashlyticsSymbolFileRelease "${SKIP[@]}" --stacktrace ${VERSION_CODE:+-PversionCode=$VERSION_CODE} 2>&1 | tee "$LOG"; then
-              echo "Native symbols uploaded on attempt ${attempt}"
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Upload attempt ${attempt} failed; retrying in $((attempt * 20))s"
-              sleep $((attempt * 20))
-            fi
-          done
-          REASON=$(grep -m1 -oE 'response: [^]]+' "$LOG" || echo "see this step's log")
-          echo "::warning::Crashlytics native symbol upload failed 3 times (${REASON}); native frames in this build's crashes will show Missing BuildId"
-          echo "- :warning: Crashlytics native symbols not uploaded: ${REASON}" >> "$GITHUB_STEP_SUMMARY"
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-libraries-${{ github.job }}
+          path: android/app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
 
       # Both run AFTER the build, not before it. `metro.config.js` calls
       # generateEnv() at module scope, so gradle's bundling step rewrites
@@ -909,6 +875,65 @@ jobs:
             echo "::error::Play accepted $VERSION_CODE, but play-build/$VERSION_CODE was not pushed, and promotion needs it. Push it by hand: git tag play-build/$VERSION_CODE $GITHUB_SHA && git push origin play-build/$VERSION_CODE"
             exit 1
           }
+
+  # ─────────────────────────────────────────────────────────────
+  # Sends Crashlytics the symbols it names native frames with, for a Play Store
+  # build only. Nothing waits for this job, and a failure warns without failing
+  # the run.
+  # ─────────────────────────────────────────────────────────────
+  upload-symbols:
+    name: Native symbols to Crashlytics
+    needs: [build-self-hosted, build-github-hosted]
+    if: |
+      !cancelled() &&
+      ((github.event_name == 'workflow_dispatch' && inputs.build_type == 'playstore') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      (needs.build-self-hosted.result == 'success' || needs.build-github-hosted.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    # npx runs a package from the public registry, so the token reads the
+    # repository and nothing else.
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+
+      - name: Download the native libraries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: native-libraries-*
+          path: ${{ runner.temp }}/native-libraries
+
+      # Runs outside the checkout, whose .npmrc is the app's.
+      - name: Upload native symbols to Crashlytics
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          LOG="$RUNNER_TEMP/crashlytics-upload.log"
+          APP_ID=$(base64 --decode <<< "$GOOGLE_SERVICES_JSON_BASE64" | jq -er '.client[] | select(.client_info.android_client_info.package_name == "dev.souschef.app") | .client_info.mobilesdk_app_id')
+          echo "::add-mask::$APP_ID"
+          for attempt in 1 2 3; do
+            if npx --yes firebase-tools@16.0.1 crashlytics:symbols:upload --non-interactive --app="$APP_ID" "$RUNNER_TEMP/native-libraries" 2>&1 | tee "$LOG"; then
+              echo "Native symbols uploaded on attempt ${attempt}"
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Upload attempt ${attempt} failed; retrying in $((attempt * 20))s"
+              sleep $((attempt * 20))
+            fi
+          done
+          REASON=$(grep -m1 -oE 'response: [^]]+' "$LOG" || echo "see this step's log")
+          echo "::warning::Crashlytics native symbol upload failed 3 times (${REASON}); native frames in this build's crashes will show Missing BuildId"
+          echo "- :warning: Crashlytics native symbols not uploaded: ${REASON}" >> "$GITHUB_STEP_SUMMARY"
 
   # ─────────────────────────────────────────────────────────────
   # Build summary

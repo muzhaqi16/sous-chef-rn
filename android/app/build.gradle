@@ -204,9 +204,8 @@ if (file("google-services.json").exists()) {
     apply plugin: "com.google.gms.google-services"
     // Needs the same Firebase config, so it applies under the same condition.
     apply plugin: "com.google.firebase.crashlytics"
-    // Registers uploadCrashlyticsSymbolFileRelease, which the Play Store CI build
-    // runs; the upload never happens on its own. Without symbols a native crash
-    // shows no frames.
+    // Puts each native library's build ID in the app, which is how Crashlytics
+    // finds its symbols. build-android.yml's `upload-symbols` job sends those.
     android.buildTypes.getByName("release").firebaseCrashlytics {
         nativeSymbolUploadEnabled true
     }
