@@ -563,6 +563,12 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   into `modalProps.onChange`, and supplies the `animatedIndex` the backdrop's
   opacity follows. `dismiss()` on a modal that was never presented wedges it
   closed for the session; the hook guards that and a raw ref does not.
+- **A sheet is dragged up or down, never sideways.** gorhom's pan sets no
+  offsets of its own, so it starts on the first move in any direction. On
+  Android that cancels the touch of a native slider in the sheet before the
+  slider's own drag begins, and only a tap moves it. `SHEET_DRAG` gives gorhom
+  `activeOffsetY` and `failOffsetX`, its own props, so a sideways move fails the
+  sheet's pan and stays with what is under the finger.
 - **What changes while a sheet is open is read under its portal.**
   `BottomSheetModal` sends its content through gorhom's portal, which hands
   the host new children in an effect, so a re-render of the owner that gives
