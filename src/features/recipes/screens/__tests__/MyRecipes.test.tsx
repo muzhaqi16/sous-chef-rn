@@ -1,9 +1,4 @@
-import {
-  act,
-  fireEvent,
-  screen,
-  userEvent,
-} from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry } from '#/test-utils/builders/pantry';
@@ -45,11 +40,16 @@ const searchFor = (term: string) =>
     term,
   );
 
-/** Presses the bin of the first recipe listed. */
-const deleteFirst = async () => {
-  const [bin] = screen.getAllByLabelText(t('recipes.deleteRecipeA11y'));
-  if (!bin) throw new Error('no recipe to delete');
-  await userEvent.setup().press(bin);
+/** What pulling a recipe's card offers. */
+const pulled = (name: string) => {
+  const card = screen.getByLabelText(new RegExp(`^${name}`));
+  return {
+    actions: card.props.accessibilityActions.map(
+      (action: { name: string }) => action.name,
+    ),
+    press: (actionName: string) =>
+      fireEvent(card, 'accessibilityAction', { nativeEvent: { actionName } }),
+  };
 };
 
 const BOS_SOUP = aRecipe({
@@ -80,7 +80,8 @@ describe('MyRecipes', () => {
     expect(screen.getByText('Salad')).toBeOnTheScreen();
     expect(screen.queryByText('Soup')).toBeNull();
 
-    await deleteFirst();
+    expect(pulled('Pasta').actions).toEqual(['edit', 'delete']);
+    pulled('Pasta').press('delete');
     // Asked first, naming it: nothing goes until the answer.
     const [, asked, buttons] =
       jest.mocked(alertService.alert).mock.lastCall ?? [];

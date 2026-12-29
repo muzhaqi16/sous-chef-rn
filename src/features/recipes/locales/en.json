@@ -213,7 +213,6 @@
     "folders": "Folders",
     "tagCount_one": "{{count}} tag",
     "tagCount_other": "{{count}} tags",
-    "editRecipeA11y": "Edit recipe",
     "deleteRecipeA11y": "Delete recipe",
     "editReviewA11y": "Edit review",
     "deleteReviewA11y": "Delete review",

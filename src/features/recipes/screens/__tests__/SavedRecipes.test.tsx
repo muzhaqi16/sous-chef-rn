@@ -1,4 +1,10 @@
-import { act, screen, userEvent, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
@@ -84,6 +90,14 @@ const shown = () =>
     .queryAllByLabelText(/^(Apple pie|Banana bread|Carrot cake|Leek soup)$/)
     .map(card => String(card.props.accessibilityLabel));
 
+/** Pulls a card and takes it off the saved list. */
+const remove = (name: string) =>
+  fireEvent(
+    screen.getByLabelText(new RegExp(`^${name}`)),
+    'accessibilityAction',
+    { nativeEvent: { actionName: 'delete' } },
+  );
+
 const goOffline = () =>
   useStore.setState({ isOnline: false, apiReachable: null });
 
@@ -152,9 +166,7 @@ describe('the saved list', () => {
 
     expect(screen.getByText(t('errors.resourceGone'))).toBeOnTheScreen();
     expect(screen.queryByText(/servings/)).toBeNull();
-    await userEvent
-      .setup()
-      .press(screen.getByLabelText(t('recipes.removeFromSaved')));
+    remove(t('errors.resourceGone'));
     await server.receives(RemoveRecipeFromFavoritesDocument);
 
     expect(server.requestsFor(RemoveRecipeFromFavoritesDocument)).toEqual([
@@ -167,9 +179,7 @@ describe('the saved list', () => {
   it('takes one off at once, and sends its removal', async () => {
     const server = openSaved([theSaves(APPLE)]);
 
-    await userEvent
-      .setup()
-      .press(screen.getByLabelText(t('recipes.removeFromSaved')));
+    remove('Apple pie');
     await server.receives(RemoveRecipeFromFavoritesDocument);
 
     expect(shown()).toEqual([]);
@@ -935,8 +945,7 @@ describe('the pantry filter', () => {
     await user.press(tab('canMake'));
     await server.receives(SavedRecipeMatchesDocument);
     await user.press(tab('all'));
-    const [apple] = screen.getAllByLabelText(t('recipes.removeFromSaved'));
-    await user.press(apple!);
+    remove('Apple pie');
     await user.press(tab('canMake'));
 
     await server.release(SavedRecipeMatchesDocument);

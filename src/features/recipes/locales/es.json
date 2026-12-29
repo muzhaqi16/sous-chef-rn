@@ -213,7 +213,6 @@
     "folders": "Carpetas",
     "tagCount_one": "{{count}} etiqueta",
     "tagCount_other": "{{count}} etiquetas",
-    "editRecipeA11y": "Editar receta",
     "deleteRecipeA11y": "Eliminar receta",
     "editReviewA11y": "Editar reseña",
     "deleteReviewA11y": "Eliminar reseña",
