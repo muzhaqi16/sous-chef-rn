@@ -12,7 +12,7 @@ import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { DataState } from '#hooks/app/useDataState';
 import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/types';
-import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
+import { MAX_LIST_NAME_LENGTH } from '#entities/shoppingList/domain/shoppingList';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { newListSchema, type NewListFormValues } from './newListFormConfig';
@@ -65,7 +65,7 @@ const NewListForm: React.FC<NewListFormProps> = ({
               onBlur={field.onBlur}
               placeholder={t('shoppingListPicker.newListNamePlaceholder')}
               autoCapitalize="words"
-              maxLength={LIST_NAME_MAX_LENGTH}
+              maxLength={MAX_LIST_NAME_LENGTH}
             />
             <IconButton
               name="checkmark"

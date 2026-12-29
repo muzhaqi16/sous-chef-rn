@@ -34,12 +34,17 @@ describe('the create-meal-plan schema', () => {
     expect((error as ValidationError).path).toBe('name');
   });
 
-  it('refuses a missing start date, on the start-date field', async () => {
+  it.each([
+    ['startsOn', { startsOn: null }],
+    ['name', { name: 'n'.repeat(256) }],
+    ['description', { description: 'd'.repeat(2001) }],
+    ['budget', { budget: 'sixty' }],
+  ])('refuses a %s the API would, on its field', async (field, typed) => {
     const error = await createMealPlanSchema
-      .validate({ ...valid, name: 'Week one', startsOn: null })
+      .validate({ ...valid, name: 'Week one', ...typed })
       .catch((e: ValidationError) => e);
 
-    expect((error as ValidationError).path).toBe('startsOn');
+    expect((error as ValidationError).path).toBe(field);
   });
 
   it('defaults to the selected home, and to personal without one', () => {
@@ -83,7 +88,7 @@ describe('the plan the form states', () => {
   >([
     [
       "a budget, in the account's currency",
-      { budget: '12.5' },
+      { budget: '12,50' },
       'profile-1',
       { budget: { amount: 12.5, currencyCode: 'EUR' } },
     ],

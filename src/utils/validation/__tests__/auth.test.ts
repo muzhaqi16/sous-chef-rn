@@ -52,10 +52,13 @@ describe('signUpSchema', () => {
     ).rejects.toThrow();
   });
 
-  it('rejects name shorter than 2 chars', async () => {
+  it('takes a name of one letter, and none past what the API keeps', async () => {
     await expect(
-      signUpSchema.validate({ ...valid, name: 'J' }),
-    ).rejects.toThrow('2 characters');
+      signUpSchema.validate({ ...valid, name: '李' }),
+    ).resolves.toBeTruthy();
+    await expect(
+      signUpSchema.validate({ ...valid, name: 'J'.repeat(256) }),
+    ).rejects.toThrow('255');
   });
 
   // The show toggle and a saved password replace typing it twice.
@@ -308,11 +311,11 @@ describe('lazy localization across language switches', () => {
     await changeLanguage('es');
     await expect(
       signUpSchema.validate({
-        name: 'J',
+        name: '',
         email: 'john@example.com',
         password: 'Pass1234',
       }),
-    ).rejects.toThrow('al menos 2 caracteres');
+    ).rejects.toThrow('obligatorio');
   });
 
   it('resolves a shared common rule message in the active language', async () => {

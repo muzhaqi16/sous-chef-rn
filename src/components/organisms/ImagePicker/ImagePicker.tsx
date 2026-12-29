@@ -16,7 +16,6 @@ interface ImagePickerProps {
   multiSelect?: boolean;
   onError?: (error: Error) => void;
   disabled?: boolean;
-  isProfile?: boolean; // For different validation rules
   children?: React.ReactNode;
 }
 
@@ -26,13 +25,11 @@ export const ImagePicker: React.FC<ImagePickerProps> = ({
   multiSelect = false,
   onError,
   disabled = false,
-  isProfile = false,
   children,
 }) => {
   const { t } = useTranslation('common');
   const [sheetVisible, setSheetVisible] = useState(false);
   const { takePhoto, pickPhoto } = usePhotoCapture({
-    forProfile: isProfile,
     multiple: multiSelect && !!onMultiImageSelected,
     onInvalid: onError,
   });

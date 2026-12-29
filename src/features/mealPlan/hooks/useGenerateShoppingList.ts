@@ -24,7 +24,10 @@ import { madeListAfter } from '#features/mealPlan/domain/madeList';
 import { updateMadeList } from '#features/mealPlan/store/madeLists';
 import { whyListedText } from '#features/mealPlan/utils/heldFoodText';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
-import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
+import {
+  listNameOf,
+  type NewShoppingList,
+} from '#entities/shoppingList/domain/shoppingList';
 import { heldLinesToBuy } from '#entities/shoppingList/shoppingListData';
 import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
 import { useUnitIndex } from '#entities/unit/unitData';
@@ -247,7 +250,9 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
       {
         name:
           firstNonBlank(options.name)?.trim() ??
-          t('generateShoppingList.defaultName', { name: plan.name }),
+          listNameOf(
+            t('generateShoppingList.defaultName', { name: plan.name }),
+          ),
         homeId: plan.homeId,
         mealPlanId: plan.id,
       },

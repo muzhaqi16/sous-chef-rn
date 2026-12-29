@@ -30,8 +30,8 @@ const CAPTURE_OPTIONS: CameraOptions = {
 };
 
 interface PhotoCaptureOptions {
-  /** Profile photos validate against the avatar limits. */
-  forProfile?: boolean;
+  /** The most the server takes of a photo sent as picked; an item photo's by default. */
+  maxBytes?: number;
   /** The library returns every selected photo, not just the first. */
   multiple?: boolean;
   /** Called per photo that fails validation; a single capture also alerts. */
@@ -50,10 +50,10 @@ const toImageFile = (asset: Asset): ImageFile | null =>
 
 function validationErrorOf(
   imageFile: ImageFile,
-  forProfile: boolean,
+  maxBytes: number | undefined,
 ): ImageValidationError | null {
   try {
-    validateImageFile(imageFile, forProfile);
+    validateImageFile(imageFile, maxBytes);
     return null;
   } catch (error) {
     return error as ImageValidationError;
@@ -111,7 +111,7 @@ function alertCameraRefused(status: PermissionStatus) {
  * the caller.
  */
 export const usePhotoCapture = ({
-  forProfile = false,
+  maxBytes,
   multiple = false,
   onInvalid,
 }: PhotoCaptureOptions = {}) => {
@@ -126,7 +126,7 @@ export const usePhotoCapture = ({
     for (const asset of multiple ? assets : assets.slice(0, 1)) {
       const imageFile = toImageFile(asset);
       if (!imageFile) continue;
-      const error = validationErrorOf(imageFile, forProfile);
+      const error = validationErrorOf(imageFile, maxBytes);
       if (!error) {
         images.push(imageFile);
         continue;
@@ -136,7 +136,7 @@ export const usePhotoCapture = ({
         // The error's own message is English by construction; its code maps to copy.
         alertService.alert(
           t('labels.invalidImage'),
-          imageErrorMessage(t, error, forProfile),
+          imageErrorMessage(t, error),
         );
       }
     }

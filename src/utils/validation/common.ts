@@ -262,3 +262,14 @@ export const positiveDecimalRule = (
       const parsed = parseDecimalInput(value);
       return !Number.isNaN(parsed) && parsed > 0;
     });
+
+/** A package size: above zero, and stated whenever its unit is. */
+export const netWeightRule = positiveDecimalRule(
+  lazyMessage('errors.invalidQuantity'),
+  { optional: true },
+).test(
+  'net-weight-needs-value',
+  lazyMessage('errors.field.netWeight'),
+  (value, context: { parent: { netWeightUnitId?: string | null } }) =>
+    Boolean(value.trim()) || !context.parent.netWeightUnitId,
+);

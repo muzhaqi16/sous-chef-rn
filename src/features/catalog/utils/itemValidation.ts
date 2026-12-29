@@ -37,9 +37,21 @@ const decimalText = (value: unknown, originalValue: unknown): unknown => {
 // name such as "Cashew Splits R/s" must survive an edit.
 export const itemNameRule = itemNameText(msg('nameRequired'));
 
+// The API's bounds, so a catalog item's own values always pass.
+const MAX_ITEM_DESCRIPTION_LENGTH = 5000;
+const MAX_BRAND_NAME_LENGTH = 255;
+const MAX_EDIT_NOTE_LENGTH = 1000;
+
+// Ours, since the API bounds neither: a typo guard, past any real shelf life.
+const MAX_SHELF_LIFE_YEARS = 100;
+const MAX_SHELF_LIFE_DAYS = MAX_SHELF_LIFE_YEARS * 365;
+
 // Description validation
 export const descriptionRule = string()
-  .max(500, msg('descriptionMax', { count: 500 }))
+  .max(
+    MAX_ITEM_DESCRIPTION_LENGTH,
+    msg('descriptionMax', { count: MAX_ITEM_DESCRIPTION_LENGTH }),
+  )
   .optional();
 
 // '' becomes undefined so `.optional()` applies; else `.min(8)` and `.matches()`
@@ -68,7 +80,10 @@ export const shelfLifeDaysRule = number()
   .typeError(msg('wholeNumber'))
   .integer(msg('wholeNumber'))
   .min(1, msg('shelfLifeMin'))
-  .max(3650, msg('shelfLifeMax', { count: 10 }))
+  .max(
+    MAX_SHELF_LIFE_DAYS,
+    msg('shelfLifeMax', { count: MAX_SHELF_LIFE_YEARS }),
+  )
   .optional();
 
 // Shelf life once opened validation (in days)
@@ -79,7 +94,10 @@ export const shelfLifeOpenedDaysRule = number()
   .typeError(msg('wholeNumber'))
   .integer(msg('wholeNumber'))
   .min(1, msg('shelfLifeOpenedMin'))
-  .max(3650, msg('shelfLifeOpenedMax', { count: 10 }))
+  .max(
+    MAX_SHELF_LIFE_DAYS,
+    msg('shelfLifeOpenedMax', { count: MAX_SHELF_LIFE_YEARS }),
+  )
   .optional();
 
 // Category IDs validation
@@ -109,10 +127,13 @@ export const unitsRule = array()
 
 // Vendor/Brand name validation
 export const vendorRule = string()
-  .max(100, msg('vendorMax', { count: 100 }))
+  .max(
+    MAX_BRAND_NAME_LENGTH,
+    msg('vendorMax', { count: MAX_BRAND_NAME_LENGTH }),
+  )
   .optional();
 
-// Tags validation (array of strings)
+// An item's tags, which the API bounds neither in number nor in length.
 // Transform handles the case where the form value is still a comma-separated
 // string (onChange validation fires before the blur transform runs).
 export const tagsRule = array()
@@ -125,12 +146,7 @@ export const tagsRule = array()
     }
     return value;
   })
-  .of(
-    string()
-      .trim()
-      .max(30, msg('tagMax', { count: 30 })),
-  )
-  .max(10, msg('tagsMax', { count: 10 }))
+  .of(string().trim())
   .optional();
 
 // Selected images validation (for multi-image picker)
@@ -156,7 +172,10 @@ export const selectedImagesRule = array()
 
 // Edit reason validation (for suggest-edit flow)
 export const editReasonRule = string()
-  .max(500, msg('editReasonMax', { count: 500 }))
+  .max(
+    MAX_EDIT_NOTE_LENGTH,
+    msg('editReasonMax', { count: MAX_EDIT_NOTE_LENGTH }),
+  )
   .optional();
 
 /**
@@ -174,7 +193,10 @@ export const editReasonRequiredRule = string()
     MIN_EDIT_REASON_LENGTH,
     msg('editReasonMin', { count: MIN_EDIT_REASON_LENGTH }),
   )
-  .max(500, msg('editReasonMax', { count: 500 }));
+  .max(
+    MAX_EDIT_NOTE_LENGTH,
+    msg('editReasonMax', { count: MAX_EDIT_NOTE_LENGTH }),
+  );
 
 // --- Create Item validation schema -------------------------------------------
 

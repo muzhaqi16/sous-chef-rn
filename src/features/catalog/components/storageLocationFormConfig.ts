@@ -12,14 +12,14 @@ import {
 } from '#entities/storageLocation/domain/storageLocation';
 import { colors } from '#theme/foundations/colors';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { textUpTo } from '#utils/validation/common';
 
 const tGlobal = translateIn('catalog');
 
-/** One rule for a location's name, wherever a location is named. */
-export const storageLocationNameRule = string()
-  .trim()
-  .required(() => tGlobal('addStorageLocation.nameRequired'))
-  .min(2, () => tGlobal('commonValidation.nameMin'));
+/** One rule for a location's name, wherever a location is named, as the API bounds it. */
+export const storageLocationNameRule = textUpTo(255).required(() =>
+  tGlobal('addStorageLocation.nameRequired'),
+);
 
 /** The location form's fields, as typed; the submit maps them to the API's. */
 export interface StorageLocationFields {
@@ -40,7 +40,7 @@ export const storageLocationSchema: ObjectSchema<StorageLocationFields> =
     name: storageLocationNameRule,
     type: mixed<StorageType>().oneOf(STORAGE_TYPES).defined(),
     parentLocationId: string().nullable().defined(),
-    description: string().defined(),
+    description: textUpTo(1000),
     temperature: mixed<StorageState>().oneOf(STORAGE_STATES).defined(),
     color: string().nullable().defined(),
     isClimateControlled: boolean().defined(),

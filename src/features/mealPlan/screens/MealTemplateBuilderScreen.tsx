@@ -37,6 +37,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { reportValidationErrors } from '#utils/validation/common';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import {
+  dayOffsetOf,
   mealRefOf,
   newMealTemplate,
   templateChanges,
@@ -394,12 +395,13 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
       <Controller
         control={templateForm.control}
         name="description"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormTextArea
             ref={field.ref}
             label={t('labels.description')}
             value={field.value}
             onChangeText={field.onChange}
+            error={fieldState.error?.message}
             placeholder={t('mealTemplateBuilder.descriptionPlaceholder')}
           />
         )}
@@ -553,7 +555,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
               value={String((parseInt(field.value) || 0) + 1)}
               onChangeText={text => {
                 itemForm.clearErrors('itemMealType');
-                field.onChange(String(Math.max(0, (parseInt(text) || 1) - 1)));
+                field.onChange(String(dayOffsetOf(text)));
               }}
               min={1}
               step={1}

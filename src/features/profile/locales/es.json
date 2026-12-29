@@ -208,10 +208,6 @@
     "genericMethod": "biometría"
   },
   "profileValidation": {
-    "displayNameMin": "El nombre debe tener al menos {{count}} caracteres",
-    "displayNameMax": "El nombre debe tener menos de {{count}} caracteres",
-    "displayNameChars": "El nombre solo puede contener letras, números, guiones bajos, puntos y guiones",
-    "bioMax": "La biografía debe tener menos de {{count}} caracteres",
     "phoneInvalid": "Introduce un número de teléfono válido",
     "urlInvalid": "Introduce una URL válida",
     "urlScheme": "La URL debe empezar por http:// o https://",

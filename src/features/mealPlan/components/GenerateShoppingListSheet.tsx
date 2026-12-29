@@ -175,13 +175,14 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
         <Controller
           control={control}
           name="name"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormInput
               ref={field.ref}
               label={t('generateShoppingList.listNameLabel')}
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              error={fieldState.error?.message}
               placeholder={t('generateShoppingList.listNamePlaceholder')}
             />
           )}

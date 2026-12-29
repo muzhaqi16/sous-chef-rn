@@ -128,7 +128,6 @@ const AddStorageLocationForm: React.FC<AddStorageLocationFormProps> = ({
           placeholder={t('addStorageLocation.namePlaceholder')}
           autoCapitalize="words"
           autoCorrect={false}
-          maxLength={50}
           returnKeyType="done"
           onSubmitEditing={() => {
             void create();

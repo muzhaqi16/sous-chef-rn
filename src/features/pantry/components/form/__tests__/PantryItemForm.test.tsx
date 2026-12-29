@@ -572,7 +572,10 @@ describe('each entry the schema refuses', () => {
   it.each(CASES)(
     'shows every message the schema reports: %s',
     async (_entry, entered, enter) => {
-      const messages = await messagesFor(editItemSchema, entered);
+      const messages = await messagesFor(editItemSchema, {
+        netWeight: '',
+        ...entered,
+      });
       expect(messages).not.toEqual([]);
       openForm({ stack: flour({ quantity: 1 }) });
 

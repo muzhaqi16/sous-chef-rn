@@ -39,10 +39,10 @@ const t = ((key: string, opts?: Record<string, unknown>) => {
 
 function thrownBy(
   file: Parameters<typeof validateImageFile>[0],
-  isProfile = false,
+  maxBytes?: number,
 ) {
   try {
-    validateImageFile(file, isProfile);
+    validateImageFile(file, maxBytes);
   } catch (error) {
     return error as ImageValidationError;
   }
@@ -56,10 +56,8 @@ describe('what a rejected image shows the user', () => {
     expect(error.code).toBe('INVALID_TYPE');
     // The message stays English — `onError` reports it.
     expect(error.message).toBe('Only JPEG, PNG, and WebP images are allowed');
-    expect(imageErrorMessage(t, error, false)).toBe(
-      en.imageUpload.invalidTypeBody,
-    );
-    expect(imageErrorMessage(t, error, false)).not.toBe(error.message);
+    expect(imageErrorMessage(t, error)).toBe(en.imageUpload.invalidTypeBody);
+    expect(imageErrorMessage(t, error)).not.toBe(error.message);
   });
 
   it('maps an unreadable size to copy', () => {
@@ -67,32 +65,21 @@ describe('what a rejected image shows the user', () => {
 
     expect(error.code).toBe('UNKNOWN_ERROR');
     expect(error.message).toBe('Unable to determine file size');
-    expect(imageErrorMessage(t, error, false)).toBe(
-      en.imageUpload.unreadableBody,
-    );
-    expect(imageErrorMessage(t, error, false)).not.toBe(error.message);
+    expect(imageErrorMessage(t, error)).toBe(en.imageUpload.unreadableBody);
+    expect(imageErrorMessage(t, error)).not.toBe(error.message);
   });
 
-  it('names the limit that actually applied, profile or item', () => {
+  it('names the limit that applied', () => {
     const profile = thrownBy(
       { type: 'image/png', fileSize: MAX_PROFILE_SIZE + 1 },
-      true,
+      MAX_PROFILE_SIZE,
     );
     const item = thrownBy({ type: 'image/png', fileSize: MAX_IMAGE_SIZE + 1 });
 
     expect(profile.code).toBe('FILE_TOO_LARGE');
     expect(item.code).toBe('FILE_TOO_LARGE');
 
-    // Two different limits, so one sentence for both would be wrong wherever it
-    // was not the one that fired.
-    expect(imageErrorMessage(t, profile, true)).toContain(
-      String(MAX_PROFILE_SIZE / 1024 / 1024),
-    );
-    expect(imageErrorMessage(t, item, false)).toContain(
-      String(MAX_IMAGE_SIZE / 1024 / 1024),
-    );
-    expect(imageErrorMessage(t, profile, true)).not.toBe(
-      imageErrorMessage(t, item, false),
-    );
+    expect(imageErrorMessage(t, profile)).toContain('2 MB');
+    expect(imageErrorMessage(t, item)).toContain('5 MB');
   });
 });

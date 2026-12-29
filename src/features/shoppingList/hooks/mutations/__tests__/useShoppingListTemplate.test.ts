@@ -155,20 +155,21 @@ describe('a list made from a template', () => {
     ]);
   });
 
-  it('is named after the template when given no name, in the home picked', async () => {
-    const { result, server } = holding([aShoppingList(STAPLES)]);
+  it.each([
+    ['Weekly Staples', t('labels.copyOfName', { name: 'Weekly Staples' })],
+    ['S'.repeat(100), 'S'.repeat(100)],
+  ])(
+    'is named after the template %s when given no name, in the home picked',
+    async (name, copied) => {
+      const { result, server } = holding([aShoppingList({ ...STAPLES, name })]);
 
-    await copy(result, undefined, 'home-2');
+      await copy(result, undefined, 'home-2');
 
-    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
-      {
-        input: {
-          name: t('labels.copyOfName', { name: 'Weekly Staples' }),
-          homeId: 'home-2',
-        },
-      },
-    ]);
-  });
+      expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+        { input: { name: copied, homeId: 'home-2' } },
+      ]);
+    },
+  );
 
   it.each<[string, readonly Seed[], boolean]>([
     ['does not hold', [], true],

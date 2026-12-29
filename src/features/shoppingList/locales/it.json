@@ -227,7 +227,6 @@
     },
     "budget": {
       "over": "{{amount}} oltre il budget",
-      "invalid": "Inserisci un budget, ad esempio 60, o lascialo vuoto.",
       "noStore": "Nessun negozio scelto"
     }
   },

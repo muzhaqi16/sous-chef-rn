@@ -257,13 +257,14 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
         <Controller
           control={control}
           name="name"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormInput
               ref={field.ref}
               label={t('templatePreview.planNameLabel')}
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              error={fieldState.error?.message}
               placeholder={template.name}
             />
           )}

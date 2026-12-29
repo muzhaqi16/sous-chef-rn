@@ -80,9 +80,10 @@ describe('item validation', () => {
       expect(await validateRule(descriptionRule, 'A great item')).toBeNull();
     });
 
-    it('rejects over 500 chars', async () => {
-      const msg = await validateRule(descriptionRule, 'x'.repeat(501));
-      expect(msg).toContain('500');
+    it('rejects over 5000 chars', async () => {
+      expect(await validateRule(descriptionRule, 'x'.repeat(5000))).toBeNull();
+      const msg = await validateRule(descriptionRule, 'x'.repeat(5001));
+      expect(msg).toContain('5000');
     });
 
     it('allows undefined (optional)', async () => {
@@ -131,7 +132,7 @@ describe('item validation', () => {
     it('accepts valid days', async () => {
       expect(await validateRule(shelfLifeDaysRule, 30)).toBeNull();
       expect(await validateRule(shelfLifeDaysRule, 1)).toBeNull();
-      expect(await validateRule(shelfLifeDaysRule, 3650)).toBeNull();
+      expect(await validateRule(shelfLifeDaysRule, 36500)).toBeNull();
     });
 
     it('rejects 0 days', async () => {
@@ -139,9 +140,9 @@ describe('item validation', () => {
       expect(msg).toBeTruthy();
     });
 
-    it('rejects over 3650 days', async () => {
-      const msg = await validateRule(shelfLifeDaysRule, 3651);
-      expect(msg).toContain('10 years');
+    it('rejects over 100 years', async () => {
+      const msg = await validateRule(shelfLifeDaysRule, 36501);
+      expect(msg).toContain('100 years');
     });
 
     it('rejects non-integer', async () => {
@@ -158,7 +159,7 @@ describe('item validation', () => {
     it('accepts valid days', async () => {
       expect(await validateRule(shelfLifeOpenedDaysRule, 30)).toBeNull();
       expect(await validateRule(shelfLifeOpenedDaysRule, 1)).toBeNull();
-      expect(await validateRule(shelfLifeOpenedDaysRule, 3650)).toBeNull();
+      expect(await validateRule(shelfLifeOpenedDaysRule, 36500)).toBeNull();
     });
 
     it('rejects 0 days', async () => {
@@ -166,9 +167,9 @@ describe('item validation', () => {
       expect(msg).toBeTruthy();
     });
 
-    it('rejects over 3650 days', async () => {
-      const msg = await validateRule(shelfLifeOpenedDaysRule, 3651);
-      expect(msg).toContain('10 years');
+    it('rejects over 100 years', async () => {
+      const msg = await validateRule(shelfLifeOpenedDaysRule, 36501);
+      expect(msg).toContain('100 years');
     });
 
     it('rejects non-integer', async () => {
@@ -182,19 +183,9 @@ describe('item validation', () => {
   });
 
   describe('tagsRule', () => {
-    it('accepts valid tags', async () => {
-      expect(await validateRule(tagsRule, ['organic', 'fresh'])).toBeNull();
-    });
-
-    it('rejects more than 10 tags', async () => {
-      const tags = Array.from({ length: 11 }, (_, i) => `tag${i}`);
-      const msg = await validateRule(tagsRule, tags);
-      expect(msg).toContain('10');
-    });
-
-    it('rejects tags over 30 chars', async () => {
-      const msg = await validateRule(tagsRule, ['x'.repeat(31)]);
-      expect(msg).toContain('30');
+    it("accepts a catalog item's own tags, however many or long", async () => {
+      const tags = Array.from({ length: 40 }, (_, i) => `${i}`.repeat(40));
+      expect(await validateRule(tagsRule, tags)).toBeNull();
     });
   });
 

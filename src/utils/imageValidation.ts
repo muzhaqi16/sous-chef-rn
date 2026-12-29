@@ -20,8 +20,12 @@ export const normalizeImageMimeType = (mimeType: string): string =>
   mimeType === 'image/jpg' ? 'image/jpeg' : mimeType;
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 export const MAX_PROFILE_SIZE = 2 * 1024 * 1024; // 2MB
+/** A photo the server reads: a receipt's, or a recipe's page. */
+export const MAX_READ_PHOTO_SIZE = 4 * 1024 * 1024; // 4MB
 
 export interface ImageValidationError extends Error {
+  /** With `FILE_TOO_LARGE`: the limit that applied. */
+  maxBytes?: number;
   code:
     | 'INVALID_TYPE'
     | 'FILE_TOO_LARGE'
@@ -61,7 +65,7 @@ export const validateImageFile = (
     fileSize?: number; // react-native-image-picker uses fileSize
     fileName?: string;
   },
-  isProfile: boolean = false,
+  maxBytes: number = MAX_IMAGE_SIZE,
 ): void => {
   // Get the mime type from type or infer from fileName
   const mimeType =
@@ -84,14 +88,13 @@ export const validateImageFile = (
     );
   }
 
-  const maxSize = isProfile ? MAX_PROFILE_SIZE : MAX_IMAGE_SIZE;
-  const maxSizeMB = maxSize / 1024 / 1024;
-
-  if (fileSize > maxSize) {
-    throw createImageValidationError(
-      `File too large. Maximum size: ${maxSizeMB}MB`,
+  if (fileSize > maxBytes) {
+    const error = createImageValidationError(
+      `File too large. Maximum size: ${maxBytes / 1024 / 1024}MB`,
       'FILE_TOO_LARGE',
     );
+    error.maxBytes = maxBytes;
+    throw error;
   }
 };
 

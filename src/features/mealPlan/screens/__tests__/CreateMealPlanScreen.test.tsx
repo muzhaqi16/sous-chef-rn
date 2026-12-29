@@ -1,5 +1,10 @@
 import React from 'react';
-import { act, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { addDays, addMonths, format, startOfMonth } from 'date-fns';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
@@ -186,19 +191,34 @@ describe('a new meal plan', () => {
     });
   });
 
-  it('sends a budget, and no budget that is not a number', async () => {
+  it('says on its field what the API would refuse, then sends the plan put right', async () => {
     const { server } = openCreate();
     const user = userEvent.setup();
     await fill(user);
-    await user.type(
-      screen.getByTestId(mealPlanTestIDs.createBudgetInput),
-      'abc',
+    const budget = screen.getByTestId(mealPlanTestIDs.createBudgetInput);
+    const description = screen.getByTestId(
+      mealPlanTestIDs.createDescriptionInput,
     );
+    fireEvent.changeText(budget, 'abc');
+    fireEvent.changeText(description, 'd'.repeat(2001));
 
+    await save(user);
+
+    expect(screen.getByText(t('errors.invalidBudget'))).toBeOnTheScreen();
+    expect(
+      screen.getByText(t('errors.textTooLong', { max: 2000 })),
+    ).toBeOnTheScreen();
+    expect(server.requestsFor(CreateMealPlanDocument)).toEqual([]);
+
+    fireEvent.changeText(budget, '12,50');
+    fireEvent.changeText(description, 'Quick dinners');
     await save(user);
     await server.requested(CreateMealPlanDocument);
 
-    expect(sentPlan(server).budgetAmount).toBeUndefined();
+    expect(sentPlan(server)).toMatchObject({
+      description: 'Quick dinners',
+      budgetAmount: { amount: '12.5' },
+    });
   });
 
   it('tracks nutrition only on request, and only with a profile', async () => {

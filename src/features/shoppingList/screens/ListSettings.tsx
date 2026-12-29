@@ -12,7 +12,7 @@ import { InfoRow } from '#components/atoms/InfoRow';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
+import { MAX_LIST_NAME_LENGTH } from '#entities/shoppingList/domain/shoppingList';
 
 import type { StaticScreenProps } from '@react-navigation/native';
 import { Text } from '#components/atoms/Text';
@@ -267,7 +267,7 @@ const ListSettingsContent: React.FC<
                 onBlur={field.onBlur}
                 errorMessage={fieldState.error?.message}
                 placeholder={t('shoppingListScreens.listNamePlaceholder')}
-                maxLength={LIST_NAME_MAX_LENGTH}
+                maxLength={MAX_LIST_NAME_LENGTH}
               />
             )}
           />

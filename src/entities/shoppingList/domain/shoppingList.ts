@@ -11,6 +11,13 @@ export interface ShoppingList {
   readonly tracksPrices: boolean;
 }
 
+/** The longest name the API keeps. */
+export const MAX_LIST_NAME_LENGTH = 100;
+
+/** A name the app writes for a list, cut to what the API keeps. */
+export const listNameOf = (text: string): string =>
+  text.slice(0, MAX_LIST_NAME_LENGTH).trim();
+
 /** Where a list is in its life; a template is a list kept to copy. */
 export type ListStatus =
   | 'ACTIVE'

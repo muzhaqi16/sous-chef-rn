@@ -135,12 +135,26 @@ describe('StorageLocationForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('holds a name to the same rule as the quick add', async () => {
+  it('holds a name and a description to the lengths the API keeps', async () => {
     renderSheet();
-    fireEvent.changeText(screen.getByPlaceholderText(NAME_PLACEHOLDER()), 'K');
+    fireEvent.changeText(
+      screen.getByPlaceholderText(NAME_PLACEHOLDER()),
+      'K'.repeat(256),
+    );
+    fireEvent.changeText(
+      screen.getByPlaceholderText(
+        t('storageLocationForm.descriptionPlaceholder'),
+      ),
+      'd'.repeat(1001),
+    );
     await confirm(t('labels.create'));
 
-    expect(screen.getByText(t('commonValidation.nameMin'))).toBeTruthy();
+    expect(
+      screen.getByText(t('errors.textTooLong', { max: 255 })),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t('errors.textTooLong', { max: 1000 })),
+    ).toBeTruthy();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

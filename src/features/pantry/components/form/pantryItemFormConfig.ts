@@ -17,6 +17,7 @@ import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
+  netWeightRule,
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
@@ -98,14 +99,7 @@ export const editItemSchema = object({
   // All-or-nothing: `usePantryItemSubmission` drops the weight unless BOTH a
   // value and a resolved unit id are present, so not refusing the half-filled
   // pair discards what the user typed with nothing reported.
-  netWeight: string().test(
-    'net-weight-needs-value',
-    () => t('errors.field.netWeight'),
-    (value, context: { parent: NetWeightSiblings }) => {
-      if ((value ?? '').trim()) return true;
-      return !context.parent.netWeightUnitId;
-    },
-  ),
+  netWeight: netWeightRule,
   // Typed text passes: the submit resolves it to a unit, and reports on this
   // field when it can't.
   netWeightUnit: string().test(

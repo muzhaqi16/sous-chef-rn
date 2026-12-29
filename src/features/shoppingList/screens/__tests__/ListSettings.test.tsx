@@ -44,7 +44,7 @@ import {
   UpdateShoppingListDocument,
   UpdateShoppingListReminderDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
+import { MAX_LIST_NAME_LENGTH } from '#entities/shoppingList/domain/shoppingList';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { shoppingListDetailScreens } from '../registration';
 
@@ -184,7 +184,7 @@ describe('an owner’s list', () => {
     openSettings();
 
     expect(screen.getByDisplayValue('Weekly Groceries').props.maxLength).toBe(
-      LIST_NAME_MAX_LENGTH,
+      MAX_LIST_NAME_LENGTH,
     );
   });
 

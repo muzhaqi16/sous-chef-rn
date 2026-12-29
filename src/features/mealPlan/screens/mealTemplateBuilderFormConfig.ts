@@ -1,7 +1,16 @@
 import { mixed, object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
 import type { FieldNamesMarkedBoolean } from 'react-hook-form';
-import { commaTagsRule, parseCommaTags } from '#utils/validation/common';
+import {
+  MAX_PLAN_NAME_LENGTH,
+  MAX_PLAN_TEXT_LENGTH,
+  MAX_TEMPLATE_DAY_OFFSET,
+} from '#features/mealPlan/domain/planLimits';
+import {
+  commaTagsRule,
+  parseCommaTags,
+  textUpTo,
+} from '#utils/validation/common';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import { startingServings } from '#domain/servings';
 import {
@@ -59,12 +68,12 @@ interface ItemMeal {
 }
 
 export const templateSchema: ObjectSchema<TemplateFormValues> = object({
-  name: string()
-    .trim()
-    .required(() => t('mealTemplateBuilder.nameRequiredMessage')),
+  name: textUpTo(MAX_PLAN_NAME_LENGTH).required(() =>
+    t('mealTemplateBuilder.nameRequiredMessage'),
+  ),
   category: mixed<TemplateCategory>().oneOf(TEMPLATE_CATEGORIES).required(),
   defaultServings: string().defined(),
-  description: string().defined(),
+  description: textUpTo(MAX_PLAN_TEXT_LENGTH),
   tags: commaTagsRule(MAX_TEMPLATE_TAGS),
 });
 
@@ -118,6 +127,10 @@ export const templateFormValues = (
   defaultServings: String(template.servings),
   tags: template.tags.join(', '),
 });
+
+/** The day typed as the control shows it, from 1, as the offset the field holds. */
+export const dayOffsetOf = (typed: string): number =>
+  Math.min(MAX_TEMPLATE_DAY_OFFSET, Math.max(1, parseInt(typed) || 1) - 1);
 
 const servingsOf = (typed: string): number =>
   parseInt(typed) || DEFAULT_PLAN_SERVINGS;

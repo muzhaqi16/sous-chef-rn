@@ -227,7 +227,6 @@
     },
     "budget": {
       "over": "{{amount}} mbi buxhet",
-      "invalid": "Vendosni një buxhet, si 60, ose lëreni bosh.",
       "noStore": "Asnjë dyqan i zgjedhur"
     }
   },

@@ -293,13 +293,14 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
       <Controller
         control={control}
         name="description"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <FormTextArea
             ref={field.ref}
             label={t('storageLocationForm.descriptionLabel')}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
+            error={fieldState.error?.message}
             placeholder={t('storageLocationForm.descriptionPlaceholder')}
             numberOfLines={2}
           />

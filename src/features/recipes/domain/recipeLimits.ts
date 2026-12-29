@@ -18,6 +18,9 @@ export const MAX_CAPTURE_TEXT = 20_000;
 /** A review's comment. */
 export const MAX_REVIEW_LENGTH = 2000;
 
+/** A folder of saved recipes, which its name alone makes. */
+export const MAX_RECIPE_FOLDER_LENGTH = 255;
+
 /** A person's notes on a recipe they saved, and on one they cooked. */
 export const MAX_SAVED_RECIPE_NOTE_LENGTH = 1000;
 export const MAX_COOK_NOTE_LENGTH = 1000;

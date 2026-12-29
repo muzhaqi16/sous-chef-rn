@@ -167,11 +167,13 @@ it('offers nothing before the list is on the device', () => {
   expect(result.current.canEdit).toBe(false);
 });
 
-it('reports a budget that is not a number, and sends nothing', () => {
+it('sends nothing for text that is no number, or the limit it holds', () => {
   const { result, server } = onBudget();
 
-  expect(result.current.saveBudget('abc')).toBe('invalid');
-  expect(result.current.saveBudget('60')).toBe('unchanged');
+  act(() => {
+    result.current.saveBudget('abc');
+    result.current.saveBudget('60');
+  });
   expect(sentChanges(server)).toEqual([]);
 });
 
@@ -179,14 +181,14 @@ it('saves a changed limit, and an empty field clears it', async () => {
   const { result, server } = onBudget();
 
   act(() => {
-    expect(result.current.saveBudget('75')).toBe('saved');
+    result.current.saveBudget('75');
   });
   await server.receives(UpdateShoppingListDocument);
   // Written before the answer, so it shows at once and offline.
   expect(result.current.list?.budget).toMatchObject(usd(75));
 
   act(() => {
-    expect(result.current.saveBudget('')).toBe('saved');
+    result.current.saveBudget('');
   });
   await server.receives(UpdateShoppingListDocument, 2);
   expect(result.current.list?.budget).toBeNull();

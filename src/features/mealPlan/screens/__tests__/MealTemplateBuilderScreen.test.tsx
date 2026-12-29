@@ -399,7 +399,16 @@ describe('an edited template', () => {
     });
     openBuilder({ template: weekA(), server });
     await userEvent.setup().type(screen.getByDisplayValue('Week A'), ' plus');
+    const description = screen.getByPlaceholderText(
+      t('mealTemplateBuilder.descriptionPlaceholder'),
+    );
+    fireEvent.changeText(description, 'd'.repeat(2001));
 
+    await save();
+    expect(
+      screen.getByText(t('errors.textTooLong', { max: 2000 })),
+    ).toBeOnTheScreen();
+    fireEvent.changeText(description, 'Quick');
     await save();
     await server.answered(UpdateMealTemplateDocument);
 
@@ -407,6 +416,7 @@ describe('an edited template', () => {
       id: 'tpl-1',
       version: 1,
       name: 'Week A plus',
+      description: 'Quick',
     });
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(tabs()).toBeVisible();

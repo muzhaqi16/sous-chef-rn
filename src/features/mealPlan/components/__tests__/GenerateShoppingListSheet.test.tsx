@@ -165,12 +165,17 @@ describe('GenerateShoppingListSheet', () => {
       'valueChange',
       false,
     );
-    fireEvent.changeText(
-      screen.getByPlaceholderText(
-        t('generateShoppingList.listNamePlaceholder'),
-      ),
-      '  Party  ',
+    const name = screen.getByPlaceholderText(
+      t('generateShoppingList.listNamePlaceholder'),
     );
+    fireEvent.changeText(name, 'n'.repeat(101));
+    await user.press(generateButton());
+    expect(
+      screen.getByText(t('errors.textTooLong', { max: 100 })),
+    ).toBeOnTheScreen();
+    expect(defaultProps.onGenerate).not.toHaveBeenCalled();
+
+    fireEvent.changeText(name, '  Party  ');
     await user.press(generateButton());
     expect(defaultProps.onGenerate).toHaveBeenCalledWith({
       checkPantry: false,

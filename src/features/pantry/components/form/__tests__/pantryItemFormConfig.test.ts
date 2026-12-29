@@ -30,6 +30,18 @@ describe('editItemSchema quantityInput', () => {
       editItemSchema.validateAt('quantityInput', { quantityInput: '0' }),
     ).rejects.toThrow(t('errors.invalidQuantity'));
   });
+
+  it.each([
+    ['0', 'errors.invalidQuantity'],
+    ['', 'errors.field.netWeight'],
+  ] as const)(
+    'refuses a package size of "%s" with its unit',
+    async (netWeight, message) => {
+      await expect(
+        editItemSchema.validateAt('netWeight', { ...MILK, netWeight }),
+      ).rejects.toThrow(t(message));
+    },
+  );
 });
 
 /** Milk as the form holds it, a 1.5 package size typed in a unit picked. */
