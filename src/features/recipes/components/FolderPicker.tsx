@@ -3,7 +3,7 @@ import { SearchBar } from '#components/molecules/SearchBar';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
-import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { FlashList } from '@shopify/flash-list';
@@ -231,7 +231,6 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
   folderAction = null,
 }) => {
   const { t } = useTranslation('recipes');
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const filteredFolders = useLocalSearch(folders, searchQuery, [identity]);

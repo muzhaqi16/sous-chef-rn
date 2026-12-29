@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import {
   FlashList,
   type FlashListRef,
@@ -167,7 +167,6 @@ export function SuggestionList<T extends BaseSuggestionItem>({
   contentContainerStyle,
   ListEmptyComponent,
 }: SuggestionListProps<T>) {
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const listRef = useRef<FlashListRef<SuggestionEntry<T>>>(null);
   const reflow = useRowReflow(listRef);
   const { rows, presence, slideOut, onScrollBeginDrag } = useRowPresence(
@@ -215,7 +214,6 @@ export function SuggestionList<T extends BaseSuggestionItem>({
             }
             ListEmptyComponent={ListEmptyComponent}
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
           />
         </RowPresenceContext.Provider>
       </RowReflowContext.Provider>

@@ -419,7 +419,8 @@ describe('useStandardBottomSheet', () => {
   });
 
   describe('auto present/dismiss', () => {
-    it('calls present on ref when visible changes to true', () => {
+    it('closes the keyboard of the screen beneath, then presents, when visible changes to true', () => {
+      const closeKeyboard = jest.spyOn(Keyboard, 'dismiss');
       const { result, rerender } = renderHook(
         (props: { visible: boolean }) =>
           useStandardBottomSheet({ ...defaultOptions, visible: props.visible }),
@@ -431,6 +432,7 @@ describe('useStandardBottomSheet', () => {
 
       rerender({ visible: true });
 
+      expect(closeKeyboard).toHaveBeenCalledTimes(1);
       expect(mockPresent).toHaveBeenCalled();
     });
 

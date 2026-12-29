@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { Pressable } from '#components/atoms/themedComponents';
-import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
@@ -128,8 +128,6 @@ export function BottomSheetAutocompleteInput<T>({
     setShowAutocomplete(false);
     onModalClose?.();
   };
-
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
 
   const unavailable = useUnavailableReason();
 
@@ -356,7 +354,6 @@ export function BottomSheetAutocompleteInput<T>({
             getItemType={getItemType}
             renderItem={renderAutocompleteItem}
             ItemSeparatorComponent={AutocompleteSeparator}
-            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}
             ListFooterComponent={

@@ -129,9 +129,6 @@ export function SwipeRowList<Row>({
           // A row under a heading recycles apart from the rest.
           getItemType={row => (headingOf?.(row) ? 'sectionStart' : 'item')}
           renderItem={renderItem}
-          // The default "never" spends a control's first tap dismissing the
-          // keyboard; a tap on empty space still dismisses it.
-          keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
           ListFooterComponent={footer}
           refreshControl={

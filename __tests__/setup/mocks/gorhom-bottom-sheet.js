@@ -190,9 +190,5 @@ jest.mock('@gorhom/bottom-sheet', () => {
       function BottomSheetScrollable(props) {
         return React.createElement(Scrollable, props);
       },
-    useBottomSheetScrollableCreator: jest.fn(() => {
-      const ScrollableMock = props => React.createElement(View, props);
-      return ScrollableMock;
-    }),
   };
 });

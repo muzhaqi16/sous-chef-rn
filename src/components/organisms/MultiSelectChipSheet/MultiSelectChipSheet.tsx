@@ -4,7 +4,7 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { TextLink } from '#components/atoms/TextLink';
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { StyleSheet } from 'react-native-unistyles';
@@ -133,7 +133,7 @@ function MultiSelectChipContent<T extends string>({
           <Text tone="secondary">{t('loading.loading')}</Text>
         </View>
       ) : filteredItems.length > 0 ? (
-        <BottomSheetScrollView
+        <BottomSheetScrollable
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
@@ -147,7 +147,7 @@ function MultiSelectChipContent<T extends string>({
               />
             ))}
           </View>
-        </BottomSheetScrollView>
+        </BottomSheetScrollable>
       ) : (
         <View style={styles.gutter}>
           <EmptyState

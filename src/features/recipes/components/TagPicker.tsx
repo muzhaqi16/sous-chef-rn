@@ -4,7 +4,7 @@ import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { TextLink } from '#components/atoms/TextLink';
 import { AppPressable } from '#components/atoms/AppPressable';
-import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import { FlashList } from '@shopify/flash-list';
 import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { StyleSheet } from 'react-native-unistyles';
@@ -36,7 +36,6 @@ const TagPickerContent: React.FC<TagPickerContentProps> = ({
   selectedTags,
   onSelect,
 }) => {
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const { t } = useTranslation('recipes');
   const [searchQuery, setSearchQuery] = useState('');
 

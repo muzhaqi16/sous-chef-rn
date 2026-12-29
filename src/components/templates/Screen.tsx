@@ -27,7 +27,7 @@ import type { DataState } from '#hooks/app/useDataState';
 import {
   KEYBOARD_DISMISS_MODE,
   KEYBOARD_PERSIST_TAPS,
-} from '#components/templates/keyboardTaps';
+} from '#components/atoms/keyboardTaps';
 import { getScrollClearancePadding } from '#constants/layout';
 import {
   ScrollToViewProvider,

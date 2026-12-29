@@ -6,7 +6,7 @@ import { useModalPresence } from '#components/providers/OverlayBackdropProvider'
 import {
   KEYBOARD_DISMISS_MODE,
   KEYBOARD_PERSIST_TAPS,
-} from '#components/templates/keyboardTaps';
+} from '#components/atoms/keyboardTaps';
 
 interface DialogProps {
   visible: boolean;

@@ -2,6 +2,7 @@ import type React from 'react';
 import type { ScrollViewProps } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
+import { KEYBOARD_DISMISS_MODE, KEYBOARD_PERSIST_TAPS } from './keyboardTaps';
 import { ThemedKeyboardAwareScrollView } from './themedComponents';
 
 type KeyboardAwareProps = React.ComponentProps<
@@ -23,6 +24,7 @@ interface SwipeAwareScrollComponentProps extends ScrollViewProps {
  * The app's RNGH scroll host — FlashList's `renderScrollComponent` and a
  * standalone scroller alike. RNGH's refresh control throws outside one, and RN
  * turns `nestedScrollEnabled` on under a `refreshControl`, parking the spinner.
+ * A tap on a row or button works while a search still has the keyboard up.
  */
 export const SwipeAwareScrollComponent = ({
   clearsKeyboard = false,
@@ -32,8 +34,15 @@ export const SwipeAwareScrollComponent = ({
     <ThemedKeyboardAwareScrollView
       ScrollViewComponent={AnimatedScrollView}
       nestedScrollEnabled={false}
+      keyboardShouldPersistTaps={KEYBOARD_PERSIST_TAPS}
+      keyboardDismissMode={KEYBOARD_DISMISS_MODE}
       {...props}
     />
   ) : (
-    <ScrollView nestedScrollEnabled={false} {...props} />
+    <ScrollView
+      nestedScrollEnabled={false}
+      keyboardShouldPersistTaps={KEYBOARD_PERSIST_TAPS}
+      keyboardDismissMode={KEYBOARD_DISMISS_MODE}
+      {...props}
+    />
   );

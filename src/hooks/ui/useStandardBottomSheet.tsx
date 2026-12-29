@@ -224,6 +224,9 @@ export function useStandardBottomSheet({
       // A rapid blur → refocus interrupts the close, so gorhom never fires
       // onDismiss and a stale flag would swallow the next genuine one.
       blurDismissRef.current = false;
+      // A field focused beneath would keep the keyboard over the sheet and take
+      // what is typed.
+      Keyboard.dismiss();
       ref.current?.present();
     } else if (!active && isPresentedRef.current) {
       isPresentedRef.current = false;

@@ -274,9 +274,6 @@ export const ItemList: React.FC<ItemListProps> = ({
         onScrollEndDrag={onScrollEndDrag}
         onMomentumScrollEnd={onMomentumScrollEnd}
         scrollEventThrottle={scrollEventThrottle}
-        // The default "never" spends a button's first tap dismissing the
-        // keyboard; a tap on empty space still dismisses it.
-        keyboardShouldPersistTaps="handled"
         refreshControl={refreshControl}
       >
         {!!ListHeaderComponent &&
@@ -332,9 +329,6 @@ export const ItemList: React.FC<ItemListProps> = ({
             onScrollEndDrag={onScrollEndDrag}
             onMomentumScrollEnd={onMomentumScrollEnd}
             scrollEventThrottle={scrollEventThrottle}
-            // The default "never" spends a button's first tap dismissing the
-            // keyboard; a tap on empty space still dismisses it.
-            keyboardShouldPersistTaps="handled"
             refreshControl={refreshControl}
             renderItem={renderItem}
             drawDistance={FLASHLIST_DEFAULTS.fullScreen.drawDistance}

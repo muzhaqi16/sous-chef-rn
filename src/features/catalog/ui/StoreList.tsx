@@ -36,8 +36,6 @@ export function StoreList<T extends FoundOption>({
         style={styles.list}
         contentContainerStyle={[styles.content, listInset]}
         keyExtractor={option => option.key}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
         maintainVisibleContentPosition={MVCP_DISABLED}
         {...FLASHLIST_DEFAULTS.fullScreen}
       />
