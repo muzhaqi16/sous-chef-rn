@@ -101,6 +101,7 @@ const defaultProps = {
   selectedPantryId: 'p1',
   onClose: jest.fn(),
   onConfirm: jest.fn().mockResolvedValue(true),
+  currency: 'USD',
   // Nobody may correct a store, and prices are off.
   storeCorrection: {
     homeId: null,
@@ -476,6 +477,8 @@ describe('MoveToPantryModal', () => {
       /** What the sheet's header reads once it is seeded. */
       header?: string;
       askPrice?: boolean;
+      /** The list's, which the price is in. */
+      currency?: string;
       /** The units the device holds. */
       held?: { id: string; name: string; symbol: string; type: UnitType }[];
     }
@@ -494,15 +497,16 @@ describe('MoveToPantryModal', () => {
       onClose = jest.fn(),
       header = 'Purchased: 5 gal',
       askPrice,
+      currency = 'USD',
       held = [],
     }: OpenWithPurchase = {}) {
-      const props = { ...defaultProps, onConfirm, onClose, askPrice };
+      const props = { ...defaultProps, onConfirm, onClose, askPrice, currency };
       const purchased = milk({
         ...line,
         purchase: {
           ...(bought !== null && { quantity: bought }),
           ...(price !== null && {
-            price: { amount: price, currencyCode: 'USD' },
+            price: { amount: price, currencyCode: currency },
           }),
         },
       });
@@ -511,7 +515,13 @@ describe('MoveToPantryModal', () => {
         {
           seed: [
             aShoppingList({ id: 'list-1', lines: [purchased] }),
-            theReference({ units: [...UNITS, ...held] }),
+            theReference({
+              units: [...UNITS, ...held],
+              currencies: [
+                { id: 'cur-usd', currencyCode: 'USD', decimalPlaces: 2 },
+                { id: 'cur-jpy', currencyCode: 'JPY', decimalPlaces: 0 },
+              ],
+            }),
           ],
           link: server.answers(
             MoveToPantryPurchaseInfoDocument,
@@ -554,13 +564,28 @@ describe('MoveToPantryModal', () => {
       );
     });
 
-    it('prefills the amounts that were bought, not the ones requested', async () => {
-      await openWithPurchase();
+    // The field shows the TOTAL, to the list currency's coins; the API stores
+    // the price per unit.
+    it.each([
+      ['USD', 0.59, '2.95', '$0.59'],
+      ['JPY', 333.33, '1667', '¥333'],
+    ])(
+      'prefills the amounts that were bought, not the ones requested, in %s',
+      async (currency, price, total, perUnit) => {
+        await openWithPurchase({ currency, price });
 
-      expect(quantityInput()).toHaveDisplayValue('5');
-      // The field shows the TOTAL; the API stores the $0.59 per unit.
-      expect(totalPaidInput()).toHaveDisplayValue('2.95');
-    });
+        expect(quantityInput()).toHaveDisplayValue('5');
+        expect(totalPaidInput()).toHaveDisplayValue(total);
+        expect(
+          screen.getByText(
+            t('purchaseAmountSheet.perUnitOfHint', {
+              price: perUnit,
+              unit: 'gal',
+            }),
+          ),
+        ).toBeTruthy();
+      },
+    );
 
     it('prefills a fractional purchased quantity as a cooking fraction', async () => {
       await openWithPurchase({

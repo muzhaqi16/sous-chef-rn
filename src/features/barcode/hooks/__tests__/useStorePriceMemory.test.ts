@@ -128,7 +128,12 @@ const atTheShelf = async (
       link: server.link,
       seed: [
         aHome({ id: 'home-1' }),
-        theReference({ units: [JAR, LB, KG, LITRE, PIECE] }),
+        theReference({
+          units: [JAR, LB, KG, LITRE, PIECE],
+          currencies: [
+            { id: 'cur-usd', currencyCode: 'USD', decimalPlaces: 2 },
+          ],
+        }),
         aShoppingList({
           id: 'list-1',
           store: {
@@ -289,25 +294,40 @@ describe('what the household paid, at the shelf', () => {
 });
 
 describe('a shelf price against the usual', () => {
-  it('says how a price per jar compares with the usual per jar, to the cent', async () => {
-    const server = remembering({
-      usual: { medianPrice: 7.69, unitPrice: 3.49 },
-    });
-    const { result } = await atTheShelf(server);
+  it.each([
+    { usually: 3.49, above: [4.29, 0.8], alike: 3.491, below: [3.48, 0.01] },
+    // A price per gram shows more figures than its currency's coins.
+    {
+      usually: 0.0042,
+      above: [0.0051, 0.0009],
+      alike: 0.00421,
+      below: [0.004, 0.0002],
+    },
+  ] as const)(
+    'says how a price compares with the usual $usually, as each is shown',
+    async ({ usually, above, alike, below }) => {
+      const server = remembering({
+        usual: { medianPrice: 7.69, unitPrice: usually },
+      });
+      const { result } = await atTheShelf(server);
 
-    // The jar is the unit the usual comes in: nothing more is asked.
-    expect(server.requestsFor(HouseholdUsualUnitPriceDocument)).toEqual([]);
-    const usual = t('labels.pricePer.unit', { price: usd(3.49), unit: 'jar' });
-    expect(result.current.compareToUsual(4.29)).toBe(
-      t('barcode.price.aboveUsual', { difference: usd(0.8), usual }),
-    );
-    expect(result.current.compareToUsual(3.491)).toBe(
-      t('barcode.price.sameAsUsual', { usual }),
-    );
-    expect(result.current.compareToUsual(2.99)).toBe(
-      t('barcode.price.belowUsual', { difference: usd(0.5), usual }),
-    );
-  });
+      // The jar is the unit the usual comes in: nothing more is asked.
+      expect(server.requestsFor(HouseholdUsualUnitPriceDocument)).toEqual([]);
+      const usual = t('labels.pricePer.unit', {
+        price: usd(usually),
+        unit: 'jar',
+      });
+      expect(result.current.compareToUsual(above[0])).toBe(
+        t('barcode.price.aboveUsual', { difference: usd(above[1]), usual }),
+      );
+      expect(result.current.compareToUsual(alike)).toBe(
+        t('barcode.price.sameAsUsual', { usual }),
+      );
+      expect(result.current.compareToUsual(below[0])).toBe(
+        t('barcode.price.belowUsual', { difference: usd(below[1]), usual }),
+      );
+    },
+  );
 
   // A list line counting in pounds: the usual per pound is asked on its own.
   it("asks the usual per one of a list line's own unit", async () => {

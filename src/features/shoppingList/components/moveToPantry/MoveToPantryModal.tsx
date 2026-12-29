@@ -47,6 +47,8 @@ interface MoveToPantryModalProps {
   confirmDisabled?: boolean;
   /** False leaves out the amount paid, and the move records no price. */
   askPrice?: boolean;
+  /** The list's, which a price paid is in; null while the list is not held. */
+  currency: string | null;
   /** Who may correct where the line was bought, and whether that shows. */
   storeCorrection: Pick<
     StoreCorrecting,
@@ -69,6 +71,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
   onConfirm,
   confirmDisabled = false,
   askPrice = true,
+  currency,
   storeCorrection,
 }) => {
   const { t } = useTranslation('shoppingList');
@@ -79,6 +82,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
     moveItem,
     selectedPantryId,
     askPrice,
+    currency,
     onConfirm,
     onClose,
   });
@@ -266,7 +270,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
             />
             {form.perUnitPrice != null ? (
               <PerUnitHint
-                price={money(form.perUnitPrice)}
+                price={money(form.perUnitPrice, currency)}
                 unit={form.unitValue.trim()}
                 style={styles.perUnitHint}
               />

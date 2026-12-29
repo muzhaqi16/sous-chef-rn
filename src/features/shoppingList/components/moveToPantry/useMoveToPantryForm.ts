@@ -16,6 +16,7 @@ import {
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
+import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { isOwnKey } from '#domain/isOwnKey';
 import { statesContents } from '#domain/stockAmount';
 import { pieceUnitIn } from '#entities/unit/domain/pieceUnit';
@@ -44,6 +45,8 @@ interface UseMoveToPantryFormOptions {
   moveItem: LoadedMoveItem;
   selectedPantryId: string | null;
   askPrice: boolean;
+  /** The list's, which the price is recorded in; null while it is not held. */
+  currency: string | null;
   /** Resolves true once the move is applied or queued. */
   onConfirm: (input: MoveToPantryInput) => Promise<boolean>;
   onClose: () => void;
@@ -57,6 +60,7 @@ export function useMoveToPantryForm({
   moveItem,
   selectedPantryId,
   askPrice,
+  currency,
   onConfirm,
   onClose,
 }: UseMoveToPantryFormOptions) {
@@ -70,6 +74,16 @@ export function useMoveToPantryForm({
   } = moveItem;
 
   const units = useUnitIndex();
+  const decimalsOf = useCurrencyDecimals();
+  /** What `quantity` at `unitPrice` came to, as its field reads it. */
+  const totalText = (unitPrice: number | null, quantity: number) =>
+    formatNumberForInput(
+      totalFromUnitPrice(
+        unitPrice,
+        quantity,
+        currency ? decimalsOf(currency) : undefined,
+      ),
+    );
 
   // What the amounts are seeded from: what was BOUGHT, falling back to what was
   // requested. Prefilling the request is how a line asked for as 1 piece and
@@ -110,9 +124,7 @@ export function useMoveToPantryForm({
       unitId: resolvedUnit.id,
       unitType: resolvedUnit.type,
       pantryId: selectedPantryId,
-      actualPriceInput: formatNumberForInput(
-        totalFromUnitPrice(purchasedUnitPrice, seedQuantity ?? 1),
-      ),
+      actualPriceInput: totalText(purchasedUnitPrice, seedQuantity ?? 1),
     },
     mode: 'onTouched',
   });
@@ -181,9 +193,7 @@ export function useMoveToPantryForm({
       seedThisPass = {
         ...seedThisPass,
         quantityInput: formatQuantityForInput(purchasedQuantity) || '1',
-        actualPriceInput: formatNumberForInput(
-          totalFromUnitPrice(purchasedUnitPrice, purchasedQuantity),
-        ),
+        actualPriceInput: totalText(purchasedUnitPrice, purchasedQuantity),
       };
       setSeededUnitPrice(purchasedUnitPrice);
     }
@@ -212,9 +222,7 @@ export function useMoveToPantryForm({
     if (!paidInSeededUnit(id, unitText)) {
       setValue(
         'actualPriceInput',
-        formatNumberForInput(
-          totalFromUnitPrice(seededUnitPrice, seedQuantity ?? 1),
-        ),
+        totalText(seededUnitPrice, seedQuantity ?? 1),
       );
       return;
     }
@@ -222,9 +230,7 @@ export function useMoveToPantryForm({
     const usable = parsed !== null && !isNaN(parsed) && parsed > 0;
     setValue(
       'actualPriceInput',
-      usable
-        ? formatNumberForInput(totalFromUnitPrice(seededUnitPrice, parsed))
-        : '',
+      usable ? totalText(seededUnitPrice, parsed) : '',
     );
   };
 

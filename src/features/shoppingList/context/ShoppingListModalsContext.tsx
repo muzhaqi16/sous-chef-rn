@@ -134,6 +134,7 @@ export function ShoppingListModalsProvider({
         onClose={moveToPantry.close}
         onConfirm={moveToPantry.confirm}
         askPrice={asksPrice}
+        currency={listCurrency}
         storeCorrection={storeCorrection}
       />
 

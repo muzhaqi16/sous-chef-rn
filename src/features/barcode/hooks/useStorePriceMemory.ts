@@ -10,7 +10,7 @@ import {
   type PriceBasis,
 } from '#domain/money';
 import { useCurrencyDecimals } from '#hooks/settings/useMoney';
-import { formatCurrency } from '#utils/formatters/number';
+import { amountAsShown, formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
 import {
   HouseholdUsualUnitPriceDocument,
@@ -179,17 +179,17 @@ export function useStorePriceMemory(
   const usualPrice = ownUnit ? ownUsual : usual?.unitPrice;
   const usualPerUnit = usualPrice ? moneyOf(usualPrice.money) : null;
   /**
-   * How a price per one of `unit` compares with the usual, to the currency's
-   * smallest coin; null where the server could not put the usual on that unit.
+   * How a price per one of `unit` compares with the usual, as each is shown;
+   * null where the server could not put the usual on that unit.
    */
   const compareToUsual = (paidPerUnit: number): string | null => {
     if (!summary || !unit || usualPerUnit === null) return null;
     // The usual is in the caller's currency, the typed price in the list's.
     const { currencyCode } = usualPerUnit;
     if (currencyCode !== recordsIn) return null;
-    const scale = 10 ** (decimalsOf(currencyCode) ?? 2);
-    const difference =
-      Math.round(paidPerUnit * scale) - Math.round(usualPerUnit.amount * scale);
+    const asShown = (amount: number) =>
+      amountAsShown(amount, decimalsOf(currencyCode));
+    const difference = asShown(paidPerUnit) - asShown(usualPerUnit.amount);
     const usualText = t('labels.pricePer.unit', {
       price: money(usualPerUnit),
       unit: unitLabel(unit),
@@ -198,10 +198,7 @@ export function useStorePriceMemory(
       return t('barcode.price.sameAsUsual', { usual: usualText });
     }
     const options = {
-      difference: money({
-        amount: Math.abs(difference) / scale,
-        currencyCode,
-      }),
+      difference: money({ amount: Math.abs(difference), currencyCode }),
       usual: usualText,
     };
     return difference > 0
