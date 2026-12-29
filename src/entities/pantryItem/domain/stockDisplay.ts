@@ -5,6 +5,7 @@ import {
   type ReadingSystem,
   type UnitType,
 } from '#domain/measure';
+import { PART_FRACTIONS } from '#domain/partLevels';
 
 type UnitShape = { id: string; symbol: string };
 
@@ -22,12 +23,6 @@ export type DisplayUnitShape = UnitShape &
 
 /** The fractions a dozen that states none is shown in (the API's glyph set). */
 const DEFAULT_COMMON_FRACTIONS = [1 / 8, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4];
-
-/** The fractions a part-used package whose unit states none reads in (the API's list). */
-export const PART_USED_FRACTIONS: readonly number[] = [
-  ...DEFAULT_COMMON_FRACTIONS,
-  7 / 8,
-];
 
 /** How far a stated common fraction may sit from the one it names (0.333 is ⅓). */
 const FRACTION_WINDOW = 0.002;
@@ -190,7 +185,7 @@ function nearestCommonFraction(
   const whole = Math.floor(snapped);
   const part = snapStock(snapped - whole);
   if (part === 0) return whole;
-  const fractions = listed && listed.length > 0 ? listed : PART_USED_FRACTIONS;
+  const fractions = listed && listed.length > 0 ? listed : PART_FRACTIONS;
   return (
     whole +
     fractions.reduce((best, fraction) =>

@@ -764,7 +764,7 @@ The rules are in `ui.md` § Forms; the mechanisms:
 - **`field.ref`.** A failed submit focuses the first field in error, and the
   keyboard-aware scroller brings it into view, only through that ref. A kit
   input takes it as `ref` (`FormInput`, `FractionInput`, `FormTextArea`,
-  `EditableCounter`, `BaseInput`), an inline autocomplete as
+  `AmountInput`, `BaseInput`), an inline autocomplete as
   `chaining.inputRef`; a `modal` autocomplete is a button and takes none. A
   section with no input gives it a `focus` that scrolls the page to itself
   through `useScrollToView`, which `Screen` and `Sheet` provide
@@ -811,7 +811,7 @@ The rules are in `ui.md` § Quantities and money; the mechanisms:
   three places, as the input does, and at most three decimals otherwise, since
   1/8 is 0.125: 177.4412 reads `177.441`, and a weighed 1.82 lb reads `1.82`.
 - **`QuantityTextInput`** is the field a quantity is typed in (`FractionInput`,
-  `EditableCounter`, the list's quantity sheet). It opens iOS's
+  `AmountInput`, the list's quantity sheet). It opens iOS's
   numbers-and-punctuation pad, which has `/` and a space, and Android's decimal
   pad, since Android has no number pad with `/` (React Native maps
   `numbers-and-punctuation` on iOS only; Android would open the full

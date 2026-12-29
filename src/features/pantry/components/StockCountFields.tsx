@@ -7,7 +7,7 @@ import { FormInput } from '#components/atoms/FormInput';
 import { Reveal } from '#components/atoms/Reveal';
 import { Text } from '#components/atoms/Text';
 import { DatePickerField } from '#components/molecules/DatePickerField';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { RadioRow } from '#components/molecules/RadioRow';
 import { fromDateKey, toDateKey } from '#domain/dateKey';
@@ -125,7 +125,7 @@ const AmountField: React.FC<{
       label={t('stockCount.howMuch', { unit: unitLabel(unit) })}
     />
   ) : (
-    <EditableCounter
+    <AmountInput
       {...field}
       label={t('stockCount.howMany', {
         unit: unitLabel(unit, { form: 'name', quantity: 2 }),
@@ -174,7 +174,7 @@ const OpenPackageField: React.FC<
   if (counted.by !== 'portions') return null;
   const seed = formatQuantityForInput(counted.left);
   return (
-    <EditableCounter
+    <AmountInput
       label={t('stockCount.openOneHolds', {
         unit: unitLabel(insideUnit, { form: 'name', quantity: 2 }),
       })}

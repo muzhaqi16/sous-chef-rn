@@ -7,6 +7,7 @@ import type {
   UsagePurpose,
   WasteReason,
 } from '#entities/pantryItem/domain/usage';
+import type { Unit } from '#domain/reference';
 import type { OpenPackage } from '#entities/pantryItem/domain/openPackage';
 import type { PackageInside } from '#entities/pantryItem/domain/packages';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
@@ -49,6 +50,8 @@ export interface PantryActionSharedState {
   /** Selected unit, falling back to the tracking unit. */
   activeUnit: UnitLabelSource;
   activeUnitId: string | undefined;
+  /** What the selected unit is; null until the device holds it. */
+  activeUnitInfo: Pick<Unit, 'type' | 'step' | 'isDisplayedAsFraction'> | null;
   /** A non-tracking unit is selected, so quantities need conversion. */
   isConvertedUnit: boolean;
   /**
@@ -100,8 +103,10 @@ export interface PantryActionSharedState {
   netWeightUnitId: string | undefined;
   isDualTracked: boolean;
   portionUnitId: string | null;
-  /** The package whose level the amount can be given by; null where none can. */
+  /** The one of the stack in use, or next to be; null where no single one is. */
   openPackage: OpenPackage | null;
+  /** One of the stack holds something: a jar, a pack of 10, 1 pc of 900 g. */
+  isPackaged: boolean;
 }
 
 /** One line of a stack's history: stock that came in, went out or was corrected. */

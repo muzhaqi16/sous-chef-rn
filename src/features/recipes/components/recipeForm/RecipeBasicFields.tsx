@@ -5,7 +5,7 @@ import { Controller, type Control } from 'react-hook-form';
 import { useTranslation } from '#i18n';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import type { RecipeFormState } from '#features/recipes/types';
 import { RecipePhotoField } from './RecipePhotoField';
 
@@ -83,7 +83,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
             control={control}
             name="servings"
             render={({ field }) => (
-              <EditableCounter
+              <AmountInput
                 ref={field.ref}
                 label={t('labels.servings')}
                 value={field.value}
@@ -100,7 +100,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
             control={control}
             name="caloriesPerServing"
             render={({ field }) => (
-              <EditableCounter
+              <AmountInput
                 ref={field.ref}
                 label={t('recipes.caloriesPerServing')}
                 value={field.value}
@@ -120,7 +120,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
             control={control}
             name="prepTimeMinutes"
             render={({ field }) => (
-              <EditableCounter
+              <AmountInput
                 ref={field.ref}
                 label={t('recipes.prepTimeMin')}
                 value={field.value}
@@ -137,7 +137,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
             control={control}
             name="cookTimeMinutes"
             render={({ field }) => (
-              <EditableCounter
+              <AmountInput
                 ref={field.ref}
                 label={t('recipes.cookTimeMin')}
                 value={field.value}

@@ -1,4 +1,4 @@
-import { FULL_LEVEL, PACKAGE_LEVELS } from '../openPackage';
+import { FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
 import type { PantryItemBatch } from '../pantryItem';
 import {
   boughtBeyond,
@@ -98,9 +98,7 @@ const jars = (counted: CountedBy, packages: number, fraction?: number) => {
   return countAtLevel(
     counted.open,
     packages,
-    fraction === undefined
-      ? counted.open.level
-      : PACKAGE_LEVELS.indexOf(fraction),
+    fraction === undefined ? counted.open.level : PART_LEVELS.indexOf(fraction),
   );
 };
 const cartons = (_counted: CountedBy, packages: number, left: number) =>
@@ -287,7 +285,7 @@ it('records nothing for a count left as it opened', () => {
 
   expect(isAsRecorded(by, jars(by, 3))).toBe(true);
   expect(isAsRecorded(by, jars(by, 2))).toBe(false);
-  expect(isAsRecorded(by, jars(by, 3, PACKAGE_LEVELS[FULL_LEVEL]))).toBe(false);
+  expect(isAsRecorded(by, jars(by, 3, PART_LEVELS[FULL_LEVEL]))).toBe(false);
 });
 
 it.each([

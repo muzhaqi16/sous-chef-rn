@@ -336,7 +336,7 @@ export class ShoppingListScreen extends BaseScreen {
     );
 
     if (quantity !== undefined) {
-      // `EditableCounter` is a plain input, but `replaceText` requires 100%
+      // `AmountInput` is a plain input, but `replaceText` requires 100%
       // visibility (stricter than `toBeVisible`'s 75%) and a leftover keyboard
       // overlaps its bottom edge — reported as "not hittable at its visible
       // point". Two attempts, since blurring is itself best-effort.

@@ -11,7 +11,7 @@ import {
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { Link } from '#components/atoms/Link';
@@ -409,7 +409,7 @@ const RestockFields: React.FC<{
     <>
       <View style={styles.quantity}>
         {isCounted ? (
-          <EditableCounter
+          <AmountInput
             {...amountField}
             label={t('stockCount.howMany', {
               unit: unitLabel(shared.activeUnit, { form: 'name', quantity: 2 }),

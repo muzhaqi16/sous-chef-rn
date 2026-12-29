@@ -6,7 +6,8 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { EditableCounter } from '../EditableCounter';
+import { AmountInput } from '../AmountInput';
+import { EMPTY_LEVEL } from '#domain/partLevels';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
 
 jest.mock('@react-native-vector-icons/ionicons', () => ({
@@ -20,7 +21,7 @@ jest.mock('#utils/deviceLocale', () => ({
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 
-describe('EditableCounter', () => {
+describe('AmountInput', () => {
   const defaultProps = {
     value: '5',
     onChangeText: jest.fn(),
@@ -32,18 +33,18 @@ describe('EditableCounter', () => {
   });
 
   it('renders with the correct value', () => {
-    render(<EditableCounter {...defaultProps} />);
+    render(<AmountInput {...defaultProps} />);
     expect(screen.getByDisplayValue('5')).toBeTruthy();
   });
 
   it('renders label when provided', () => {
-    render(<EditableCounter {...defaultProps} label="Quantity" />);
+    render(<AmountInput {...defaultProps} label="Quantity" />);
     expect(screen.getByText('Quantity')).toBeTruthy();
   });
 
   // One accessible element over the counter hides the field from VoiceOver.
   it('leaves the field and each step reachable on their own', () => {
-    render(<EditableCounter {...defaultProps} />);
+    render(<AmountInput {...defaultProps} />);
     const field = screen.getByDisplayValue('5');
     const accessibleHosts: unknown[] = [];
     for (let node = field.parent; node; node = node.parent) {
@@ -63,7 +64,7 @@ describe('EditableCounter', () => {
 
   it('calls onChangeText when increment is pressed', async () => {
     const user = userEvent.setup();
-    render(<EditableCounter {...defaultProps} />);
+    render(<AmountInput {...defaultProps} />);
     const incrementBtn = screen.getByLabelText('Increase quantity');
     await user.press(incrementBtn);
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('6');
@@ -71,7 +72,7 @@ describe('EditableCounter', () => {
 
   it('calls onChangeText when decrement is pressed', async () => {
     const user = userEvent.setup();
-    render(<EditableCounter {...defaultProps} />);
+    render(<AmountInput {...defaultProps} />);
     const decrementBtn = screen.getByLabelText('Decrease quantity');
     await user.press(decrementBtn);
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('4');
@@ -79,7 +80,7 @@ describe('EditableCounter', () => {
 
   it('does not go below min value on decrement', async () => {
     const user = userEvent.setup();
-    render(<EditableCounter {...defaultProps} value="0" min={0} />);
+    render(<AmountInput {...defaultProps} value="0" min={0} />);
     const decrementBtn = screen.getByLabelText('Decrease quantity');
     await user.press(decrementBtn);
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('0');
@@ -87,7 +88,7 @@ describe('EditableCounter', () => {
 
   it('does not call callbacks when disabled', async () => {
     const user = userEvent.setup();
-    render(<EditableCounter {...defaultProps} disabled />);
+    render(<AmountInput {...defaultProps} disabled />);
     const incrementBtn = screen.getByLabelText('Increase quantity');
     await user.press(incrementBtn);
     expect(defaultProps.onChangeText).not.toHaveBeenCalled();
@@ -101,7 +102,7 @@ describe('EditableCounter', () => {
     it('steps a comma-typed value and writes the comma back', async () => {
       const user = userEvent.setup();
       render(
-        <EditableCounter
+        <AmountInput
           {...defaultProps}
           value="0,2"
           step={0.1}
@@ -114,29 +115,60 @@ describe('EditableCounter', () => {
 
     it('writes a cooking fraction where one equals the stepped value', async () => {
       const user = userEvent.setup();
-      render(<EditableCounter {...defaultProps} value="1,25" step={0.25} />);
+      render(<AmountInput {...defaultProps} value="1,25" step={0.25} />);
       await user.press(screen.getByLabelText('Increase quantity'));
       expect(defaultProps.onChangeText).toHaveBeenCalledWith('1 1/2');
     });
 
     it('rounds a stepped value to three places', async () => {
       const user = userEvent.setup();
-      render(<EditableCounter {...defaultProps} value="0,1" step={0.2} />);
+      render(<AmountInput {...defaultProps} value="0,1" step={0.2} />);
       await user.press(screen.getByLabelText('Increase quantity'));
       expect(defaultProps.onChangeText).toHaveBeenCalledWith('0,3');
     });
   });
 
   it('updates value on direct text input', () => {
-    render(<EditableCounter {...defaultProps} />);
+    render(<AmountInput {...defaultProps} />);
     const input = screen.getByDisplayValue('5');
     fireEvent.changeText(input, '10');
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('10');
   });
 
   it('drops a keystroke no quantity starts with', () => {
-    render(<EditableCounter {...defaultProps} />);
+    render(<AmountInput {...defaultProps} />);
     fireEvent.changeText(screen.getByDisplayValue('5'), '5a');
     expect(defaultProps.onChangeText).not.toHaveBeenCalled();
+  });
+
+  it('says what the amount comes to, and sets it by the part of one', () => {
+    const onLevel = jest.fn();
+    render(
+      <AmountInput
+        {...defaultProps}
+        says="Remaining: 3 jars"
+        slider={{
+          label: 'How much is left',
+          level: 4,
+          max: 6,
+          isPackage: true,
+          onChange: onLevel,
+          testID: 'part',
+        }}
+      />,
+    );
+    const slider = screen.getByRole('adjustable', { name: 'How much is left' });
+    expect(screen.getByText('Remaining: 3 jars')).toBeOnTheScreen();
+    expect(slider).toHaveAccessibilityValue({ text: 'Remaining: 3 jars' });
+
+    const step = (actionName: string) =>
+      fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName } });
+    step('increment');
+    step('decrement');
+    fireEvent.press(screen.getByText('Empty'));
+    expect(onLevel.mock.calls).toEqual([[5], [3], [EMPTY_LEVEL]]);
+
+    // Past the most it can hold, a mark sets nothing.
+    expect(screen.getByTestId('part-8')).toBeDisabled();
   });
 });

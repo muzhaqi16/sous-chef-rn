@@ -1,8 +1,6 @@
+import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
 import {
   contentsAtLevel,
-  EMPTY_LEVEL,
-  FULL_LEVEL,
-  PACKAGE_LEVELS,
   type OpenPackage,
 } from '#entities/pantryItem/domain/openPackage';
 import { translateIn } from '#i18n';
@@ -34,6 +32,6 @@ const levelWords = (level: number): string => {
   if (level === EMPTY_LEVEL) return t('packageLevel.empty');
   if (level === FULL_LEVEL) return t('packageLevel.full');
   return t('packageLevel.about', {
-    fraction: formatQuantityAsFraction(PACKAGE_LEVELS[level] ?? 0),
+    fraction: formatQuantityAsFraction(PART_LEVELS[level] ?? 0),
   });
 };

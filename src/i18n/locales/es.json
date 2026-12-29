@@ -1860,10 +1860,16 @@
     "searchPlaceholder": "Buscar...",
     "noMatches": "Ninguna opción coincide con \"{{query}}\""
   },
-  "editableCounter": {
+  "amountInput": {
     "decrease": "Reducir cantidad",
     "increase": "Aumentar cantidad",
     "hint": "Toca para editar manualmente o usa los botones para ajustar"
+  },
+  "partSlider": {
+    "empty": "Vacío",
+    "full": "Lleno",
+    "none": "Nada",
+    "all": "Todo"
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% restante)",

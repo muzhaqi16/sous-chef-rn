@@ -34,6 +34,7 @@ export const pantryTestIDs = {
   /** Confirm on the consume, waste and restock sheets. */
   actionConfirm: 'pantry-action-confirm',
   consumeQuantity: 'pantry-consume-quantity',
+  wasteAmount: 'pantry-waste-amount',
   consumeUseAll: 'pantry-consume-use-all',
   consumeDetails: 'pantry-consume-details',
   /** Asks what one package holds, where a use rests on an estimate of it. */

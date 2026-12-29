@@ -92,7 +92,7 @@ describe('QuantityEditSheet', () => {
     expect(screen.getByText('2')).toBeTruthy();
 
     await user.press(
-      screen.getByRole('button', { name: t('editableCounter.increase') }),
+      screen.getByRole('button', { name: t('amountInput.increase') }),
     );
 
     expect(screen.getByText('3')).toBeVisible();

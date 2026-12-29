@@ -1,69 +1,94 @@
 import {
-  EMPTY_LEVEL,
+  openPackageOf,
   packageReached,
   type OpenPackage,
   type TakenIn,
 } from '#entities/pantryItem/domain/openPackage';
+import { packagesStarted } from '#entities/pantryItem/domain/stockDisplay';
+import { EMPTY_LEVEL, FULL_LEVEL } from '#domain/partLevels';
 import { isSameQuantity } from '#domain/quantityText';
 import type { PantryActionSharedState } from '#features/pantry/types';
 import { allHeld } from './judgeDeduction';
-import { packageLevelWords } from './packageLevelWords';
 
-/** The level a use or a waste leaves the package it ends in at. */
+/** Where a use or a waste leaves what its slider is of. */
 export interface DeductionLevel {
   level: number;
   /** The highest level an amount can leave it at. */
   max: number;
-  /** The packages left beside it, all unopened. */
-  others: number;
-  /** The level in words. */
-  words: string;
+  /** It is a package, which reads Empty to Full. */
+  isPackage: boolean;
+  /** It is one of several held, rather than all there is. */
+  isOneOfSeveral: boolean;
   /**
    * The amount to take, in the selected unit: what the level takes where the one
    * entered reads as that, since a field holds three places (0.188 of 3/16).
    */
   amount: number;
-  /** The amount, in the selected unit, that leaves the package at `level`. */
+  /** The amount, in the selected unit, that leaves it at `level`. */
   amountAt: (level: number) => number;
 }
 
-/** What the selected unit counts of the package: a tablespoon is neither. */
-const takenIn = (
-  open: OpenPackage,
-  shared: PantryActionSharedState,
-): TakenIn | null => {
-  if (shared.estimate) return null;
-  if (shared.activeUnitId === shared.trackingUnitId) return 'packages';
-  return open.size && shared.activeUnitId === shared.netWeightUnitId
-    ? 'contents'
-    : null;
-};
+interface SliderOf {
+  readonly open: OpenPackage;
+  readonly unit: TakenIn;
+  readonly isPackage: boolean;
+}
 
 /**
- * The package `amount` of the selected unit ends in, and what it leaves there;
- * null where the stack has none to judge, or the unit measures something else.
+ * What the slider is of: one of what the unit counts (a jar, an egg, a dozen),
+ * else the open package a measure comes out of, else all there is.
+ */
+function sliderOf(shared: PantryActionSharedState, all: number): SliderOf {
+  const { openPackage, isPackaged: isPackage, activeUnitInfo } = shared;
+  const step = activeUnitInfo?.step ?? 0;
+  if (shared.activeUnitId === shared.trackingUnitId) {
+    if (openPackage) return { open: openPackage, unit: 'packages', isPackage };
+  } else if (activeUnitInfo?.type === 'COUNT') {
+    const one = openPackageOf({
+      held: all,
+      fullPackages: Math.floor(all),
+      started: packagesStarted(all),
+      size: null,
+    });
+    if (one) return { open: one, unit: 'packages', isPackage: false };
+  } else if (openPackage && shared.isSizeKnown) {
+    // Its share of all there is says what one holds, in any unit.
+    const value = all / (openPackage.others + openPackage.left);
+    return {
+      open: { ...openPackage, size: { value, step } },
+      unit: 'contents',
+      isPackage,
+    };
+  }
+  const size = { value: all, step };
+  return {
+    open: { left: 1, level: FULL_LEVEL, others: 0, size },
+    unit: 'contents',
+    isPackage: false,
+  };
+}
+
+/**
+ * Where taking `amount` of the selected unit leaves the slider; null while
+ * nothing says how much of that unit is held.
  */
 export function deductionLevelOf(
   amount: number | null,
   shared: PantryActionSharedState,
 ): DeductionLevel | null {
-  const unit = shared.openPackage && takenIn(shared.openPackage, shared);
-  if (!shared.openPackage || !unit) return null;
+  const all = allHeld(shared);
+  if (all === null || all <= 0) return null;
+  const { open: from, unit, isPackage } = sliderOf(shared, all);
   const entered = amount ?? 0;
-  const { open, level, max, takenAt } = packageReached(
-    shared.openPackage,
-    entered,
-    unit,
-  );
+  const { open, level, max, takenAt } = packageReached(from, entered, unit);
   const amountAt = (next: number) =>
-    (next === EMPTY_LEVEL && open.others === 0 ? allHeld(shared) : null) ??
-    takenAt(next);
+    next === EMPTY_LEVEL && open.others === 0 ? all : takenAt(next);
   const exact = amountAt(level);
   return {
     level,
     max,
-    others: open.others,
-    words: packageLevelWords(open, level, shared.netWeightUnit ?? null),
+    isPackage,
+    isOneOfSeveral: from.others > 0,
     amount: isSameQuantity(exact, entered) ? exact : entered,
     amountAt,
   };

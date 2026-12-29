@@ -36,6 +36,8 @@ export const kitTestIDs = {
   tabBarAddMenu: 'tab-bar-add-menu',
   /** An add menu entry that names no id of its own, by its key. */
   tabBarAddAction: (key: string) => `tab-bar-add-action-${key}`,
+  /** A mark under the slider `slider` names, by its level. */
+  partSliderMark: (slider: string, level: number) => `${slider}-${level}`,
   toastMessage: 'toast-message',
   toastDetail: 'toast-detail',
   alertModal: 'alert-modal',

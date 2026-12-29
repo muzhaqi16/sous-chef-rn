@@ -20,7 +20,7 @@ import { counted } from '#/test-utils/countedEvents';
 import { saidRecorded, tapFix } from '#/test-utils/stockMessages';
 import { Text } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
-import { PACKAGE_LEVELS } from '#entities/pantryItem/domain/openPackage';
+import { PART_LEVELS } from '#domain/partLevels';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import {
   AdjustPantryItemQuantityDocument,
@@ -68,7 +68,7 @@ const field = () => screen.getByTestId(pantryTestIDs.countAmount);
 const type = (amount: string) => () => fireEvent.changeText(field(), amount);
 const press = (id: string) => () => fireEvent.press(screen.getByTestId(id));
 const setLevel = (level: number) =>
-  press(pantryTestIDs.packageLevelMark(PACKAGE_LEVELS.indexOf(level)));
+  press(pantryTestIDs.packageLevelMark(PART_LEVELS.indexOf(level)));
 const justBought = press(pantryTestIDs.countJustBought);
 const alreadyHere = press(pantryTestIDs.countAlreadyHere);
 const paid = (price: string) => () =>

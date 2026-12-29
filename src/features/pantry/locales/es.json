@@ -337,6 +337,7 @@
   },
   "packageLevel": {
     "label": "Cuánto queda",
+    "openOneLabel": "Cuánto queda del que está abierto",
     "empty": "Vacío",
     "full": "Lleno",
     "about": "Queda alrededor de {{fraction}}",

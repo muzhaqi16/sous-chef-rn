@@ -5,11 +5,7 @@ import { StyleSheet, withUnistyles } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { Text } from '#components/atoms/Text';
-import {
-  EMPTY_LEVEL,
-  FULL_LEVEL,
-  PACKAGE_LEVELS,
-} from '#entities/pantryItem/domain/openPackage';
+import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
 import { useTextEnlarged } from '#hooks/ui/useTextEnlarged';
 import { formatQuantityAsFraction } from '#utils/formatQuantity';
 import { pantryTestIDs } from '../testIDs';
@@ -20,7 +16,7 @@ const ThemedSlider = withUnistyles(Slider, theme => ({
 }));
 
 const marksEvery = (step: number): readonly number[] =>
-  PACKAGE_LEVELS.map((_, level) => level).filter(level => level % step === 0);
+  PART_LEVELS.map((_, level) => level).filter(level => level % step === 0);
 
 /** Empty, ¼, ½, ¾ and Full, evenly along the track. */
 const MARKS = marksEvery(2);
@@ -28,7 +24,7 @@ const MARKS = marksEvery(2);
 const ENLARGED_MARKS = marksEvery(4);
 
 interface PackageLevelSliderProps {
-  /** An index of `PACKAGE_LEVELS`. */
+  /** An index of `PART_LEVELS`. */
   level: number;
   onChange: (level: number) => void;
   /** The level in words, which the caller shows above it and a screen reader hears. */
@@ -59,7 +55,7 @@ export const PackageLevelSlider: React.FC<PackageLevelSliderProps> = ({
   const markLabel = (mark: number) => {
     if (mark === EMPTY_LEVEL) return t('packageLevel.empty');
     if (mark === FULL_LEVEL) return t('packageLevel.full');
-    return formatQuantityAsFraction(PACKAGE_LEVELS[mark] ?? 0);
+    return formatQuantityAsFraction(PART_LEVELS[mark] ?? 0);
   };
 
   return (

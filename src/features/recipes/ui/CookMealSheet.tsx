@@ -9,7 +9,7 @@ import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
 import { Button } from '#components/molecules/Button';
 import { CollapsibleSection } from '#components/molecules/CollapsibleSection';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { Loading } from '#components/molecules/Loading';
 import { Sheet } from '#components/templates/Sheet';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -170,7 +170,7 @@ const CookMealForm: React.FC<
         control={control}
         name="servings"
         render={({ field, fieldState }) => (
-          <EditableCounter
+          <AmountInput
             ref={field.ref}
             label={t('markCookedModal.servingsMade')}
             value={field.value}

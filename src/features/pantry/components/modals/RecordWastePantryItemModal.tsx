@@ -9,12 +9,10 @@ import {
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import { FractionInput } from '#components/molecules/FractionInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import { CollapsibleChipPicker } from '#features/pantry/components/CollapsibleChipPicker';
-import { QuantityInputFeedback } from '#features/pantry/components/QuantityInputFeedback';
-import { parseFractionalInput } from '#utils/fractionUtils';
+import { DeductionAmount } from '#features/pantry/components/DeductionAmount';
 import {
   allHeld,
   deductionCap,
@@ -22,7 +20,7 @@ import {
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
 import { deductionLevelOf } from '#features/pantry/utils/deductionLevel';
-import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
@@ -31,7 +29,6 @@ import {
 } from '#features/pantry/components/modals/PantryActionModal';
 import { Text } from '#components/atoms/Text';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { formatQuantityForInput } from '#utils/formatQuantity';
 import { reportValidationErrors } from '#utils/validation/common';
 import { Telemetry } from '#services/telemetry';
 import type {
@@ -142,7 +139,7 @@ const WasteForm: React.FC<WasteFormProps> = ({
       setSentFrom(shared);
       const level = deductionLevelOf(judged.amount, shared);
       const quantity = level?.amount ?? judged.amount;
-      if (level) {
+      if (level?.isPackage) {
         Telemetry.trackEvent('package_amount_stated', {
           where: 'waste',
           by: givenBy,
@@ -206,43 +203,17 @@ const WasteFields: React.FC<{
     amount.onChange(next);
     givenBy.onChange(by);
   };
-  const wasteAmountInput = amount.value ?? untypedAmount(shared);
-  const wasteAmount = parseFractionalInput(wasteAmountInput);
-  const { conversion, remaining, available } = useQuantityFeedback(
-    wasteAmount,
-    shared,
-  );
 
   return (
     <>
-      {/* Waste Amount Input */}
-      <View style={styles.quantity}>
-        <FractionInput
-          label={t('pantryAction.howMuch')}
-          required
-          ref={amountRef}
-          value={wasteAmountInput}
-          onChangeText={text => give(text, 'typed')}
-          error={amountState.error?.message}
-        />
-        <QuantityInputFeedback
-          // A message on the field says it; the line below would repeat it.
-          remaining={amountState.error ? null : remaining}
-          available={available}
-          consumeUnit={shared.activeUnit}
-          isConvertedUnit={shared.isConvertedUnit}
-          previewText={conversion.previewText}
-          previewLoading={conversion.previewLoading}
-          conversionConfidence={conversion.confidence}
-          level={deductionLevelOf(wasteAmount, shared)}
-          commonFractions={shared.commonFractions}
-          onAmountSelect={(value, by) =>
-            give(formatQuantityForInput(value), by)
-          }
-          selectedFractionValue={wasteAmount ?? undefined}
-          onEnterSize={shared.onEnterSize}
-        />
-      </View>
+      <DeductionAmount
+        ref={amountRef}
+        shared={shared}
+        value={amount.value ?? untypedAmount(shared)}
+        onGive={give}
+        error={amountState.error?.message}
+        testID={pantryTestIDs.wasteAmount}
+      />
 
       {/* Waste Reason Selection */}
       <Controller
@@ -307,10 +278,6 @@ const WasteFields: React.FC<{
 };
 
 const styles = StyleSheet.create(theme => ({
-  // The field and the feedback on what it holds read as one block.
-  quantity: {
-    gap: theme.spacing.sm,
-  },
   sustainability: {
     gap: theme.spacing.sm,
   },

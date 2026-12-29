@@ -18,8 +18,12 @@ import { Label } from '#components/atoms/Label';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { Text } from '#components/atoms/Text';
+import {
+  PartSlider,
+  type PartSliderProps,
+} from '#components/molecules/PartSlider';
 
-interface EditableCounterProps {
+interface AmountInputProps {
   label?: string;
   value: string;
   onChangeText: (text: string) => void;
@@ -39,10 +43,21 @@ interface EditableCounterProps {
   returnKeyType?: TextInputProps['returnKeyType'];
   submitBehavior?: TextInputProps['submitBehavior'];
   onSubmitEditing?: () => void;
+  /** One control beside the counter: "Use all". */
+  accessory?: React.ReactNode;
+  /** What the amount comes to: "Remaining: 6 oz". */
+  says?: string | null;
+  /** More on what it comes to, under `says`, such as what it converts to. */
+  children?: React.ReactNode;
+  /** The part of one the amount leaves or makes; none where no part is asked. */
+  slider?: Omit<PartSliderProps, 'says'>;
 }
 
-/** Pill counter with +/- buttons and a quantity field; accepts fractions ("1/2"). */
-export const EditableCounter: React.FC<EditableCounterProps> = ({
+/**
+ * How an amount is asked for, on every screen: a number with − and +, what it
+ * comes to, and a slider for the part of one. The number also takes "1/2".
+ */
+export const AmountInput: React.FC<AmountInputProps> = ({
   label,
   value,
   onChangeText,
@@ -58,6 +73,10 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
   returnKeyType,
   submitBehavior,
   onSubmitEditing,
+  accessory,
+  says,
+  children,
+  slider,
 }) => {
   const { t } = useTranslation('common');
   const field = useLabelledField({
@@ -67,7 +86,7 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
     accessibilityLabel: label
       ? t('a11y.valueSuffix', { label })
       : t('a11y.quantityValue'),
-    accessibilityHint: t('editableCounter.hint'),
+    accessibilityHint: t('amountInput.hint'),
   });
   const [isFocused, setIsFocused] = useState(false);
   // `error` last so an invalid value stays visibly invalid while focused —
@@ -113,7 +132,7 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
   };
 
   return (
-    <View>
+    <View style={variantStyles.amount}>
       <View style={variantStyles.labelled}>
         {label ? (
           <Label required={required} {...field.labelProps}>
@@ -122,61 +141,77 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
         ) : null}
         {/* Not one accessible element: that hides the field from VoiceOver,
             so a value could only be stepped, never typed. */}
-        <View style={variantStyles.container}>
-          <IconButton
-            name="remove-outline"
-            size="xs"
-            tone={disabled ? 'iconDisabled' : 'onPrimary'}
-            onPress={handleDecrement}
-            accessibilityLabel={t('editableCounter.decrease')}
-            accessibilityHint={t('a11y.currentQuantity', { value })}
-            accessibilityRole="button"
-            disabled={disabled}
-            filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
-            style={variantStyles.stepper}
-          />
+        <View style={variantStyles.row}>
+          <View style={variantStyles.container}>
+            <IconButton
+              name="remove-outline"
+              size="xs"
+              tone={disabled ? 'iconDisabled' : 'onPrimary'}
+              onPress={handleDecrement}
+              accessibilityLabel={t('amountInput.decrease')}
+              accessibilityHint={t('a11y.currentQuantity', { value })}
+              accessibilityRole="button"
+              disabled={disabled}
+              filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
+              style={variantStyles.stepper}
+            />
 
-          <QuantityTextInput
-            ref={node => assignRef(ref, node)}
-            {...inputProps}
-            takesFractions={notation !== 'decimal'}
-            // Between the steppers of a half-width counter it would leave no
-            // room for "1 1/4".
-            slashKey="above"
-          />
+            <QuantityTextInput
+              ref={node => assignRef(ref, node)}
+              {...inputProps}
+              takesFractions={notation !== 'decimal'}
+              // Between the steppers of a half-width counter it would leave no
+              // room for "1 1/4".
+              slashKey="above"
+            />
 
-          <IconButton
-            name="add"
-            size="xs"
-            tone={disabled ? 'iconDisabled' : 'onPrimary'}
-            onPress={handleIncrement}
-            accessibilityLabel={t('editableCounter.increase')}
-            accessibilityHint={t('a11y.currentQuantity', { value })}
-            accessibilityRole="button"
-            disabled={disabled}
-            filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
-            style={variantStyles.stepper}
-          />
+            <IconButton
+              name="add"
+              size="xs"
+              tone={disabled ? 'iconDisabled' : 'onPrimary'}
+              onPress={handleIncrement}
+              accessibilityLabel={t('amountInput.increase')}
+              accessibilityHint={t('a11y.currentQuantity', { value })}
+              accessibilityRole="button"
+              disabled={disabled}
+              filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
+              style={variantStyles.stepper}
+            />
+          </View>
+          {accessory}
         </View>
+        {error ? (
+          <Text role="error" tone="error">
+            {error}
+          </Text>
+        ) : null}
+        {says ? (
+          <Text role="caption" tone="secondary">
+            {says}
+          </Text>
+        ) : null}
+        {children}
       </View>
-      {error ? (
-        <Text role="error" tone="error" style={variantStyles.errorText}>
-          {error}
-        </Text>
-      ) : null}
+      {slider ? <PartSlider {...slider} says={says} /> : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
+  amount: {
+    gap: theme.spacing.sm,
+  },
   // A label over its control: the field spaces them, the label carries no margin.
   labelled: {
     gap: theme.spacing.sm,
   },
-  errorText: {
-    marginTop: theme.spacing.xs,
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
   },
   container: {
+    flex: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',

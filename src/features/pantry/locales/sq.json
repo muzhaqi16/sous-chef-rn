@@ -337,6 +337,7 @@
   },
   "packageLevel": {
     "label": "Sa ka mbetur",
+    "openOneLabel": "Sa ka mbetur nga ai i hapuri",
     "empty": "Bosh",
     "full": "Plot",
     "about": "Ka mbetur rreth {{fraction}}",

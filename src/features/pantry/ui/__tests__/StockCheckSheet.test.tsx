@@ -24,11 +24,7 @@ import {
 import { seedDevice } from '#/test-utils/builders/seed';
 import { counted } from '#/test-utils/countedEvents';
 import { Text as AppText } from '#components/atoms/Text';
-import {
-  EMPTY_LEVEL,
-  FULL_LEVEL,
-  PACKAGE_LEVELS,
-} from '#entities/pantryItem/domain/openPackage';
+import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
 import type {
   StockCheckAnswer,
   StockDoubtReason,
@@ -369,7 +365,7 @@ const avocado = aPantryItem({
   quantity: 1,
   batches: [aPantryItemBatch({ id: 'b1' })],
 });
-const HALF_LEVEL = PACKAGE_LEVELS.indexOf(1 / 2);
+const HALF_LEVEL = PART_LEVELS.indexOf(1 / 2);
 
 it.each<[string, PantryItemSeed, number, string, object, string]>([
   [

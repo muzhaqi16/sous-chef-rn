@@ -1860,10 +1860,16 @@
     "searchPlaceholder": "Kërko...",
     "noMatches": "Asnjë opsion nuk përputhet me \"{{query}}\""
   },
-  "editableCounter": {
+  "amountInput": {
     "decrease": "Zvogëlo sasinë",
     "increase": "Rrit sasinë",
     "hint": "Trokit për ta modifikuar manualisht ose përdor butonat për ta rregulluar"
+  },
+  "partSlider": {
+    "empty": "Bosh",
+    "full": "Plot",
+    "none": "Asgjë",
+    "all": "Gjithë"
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% e mbetur)",

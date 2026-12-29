@@ -4,7 +4,7 @@ import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { detailsPageBaseStyles } from './detailsPageStyles';
 import { BottomSheetFormScrollView } from '#components/atoms/BottomSheetFormScrollView';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { DropdownStack } from '#components/atoms/DropdownStack';
@@ -72,7 +72,7 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
     >
       <DropdownStack>
         <FieldRow>
-          <EditableCounter
+          <AmountInput
             label={t('labels.quantity')}
             required
             error={quantityError}

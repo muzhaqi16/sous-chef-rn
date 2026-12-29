@@ -1,9 +1,9 @@
 import type { Amount, UnitType } from '#domain/measure';
 import type { ExpiryKind } from '#domain/expiry';
 import { firstNonBlank } from '#domain/firstNonBlank';
+import { FULL_LEVEL } from '#domain/partLevels';
 import {
   contentsAtLevel,
-  FULL_LEVEL,
   isJudgedByEye,
   leftAtLevel,
   openPackageOf,

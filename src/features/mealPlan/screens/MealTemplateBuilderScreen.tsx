@@ -20,7 +20,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
 import { FormSelect } from '#components/molecules/FormSelect';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { Icon } from '#components/atoms/Icon';
 import { Button } from '#components/molecules/Button';
 import { Text } from '#components/atoms/Text';
@@ -348,7 +348,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         control={templateForm.control}
         name="defaultServings"
         render={({ field }) => (
-          <EditableCounter
+          <AmountInput
             ref={field.ref}
             label={t('labels.defaultServings')}
             value={field.value}
@@ -514,7 +514,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
           control={itemForm.control}
           name="itemDay"
           render={({ field }) => (
-            <EditableCounter
+            <AmountInput
               ref={field.ref}
               label={t('mealTemplateBuilder.dayNumber')}
               // The field holds a zero-based offset; the control shows day 1.
@@ -532,7 +532,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
           control={itemForm.control}
           name="itemServings"
           render={({ field }) => (
-            <EditableCounter
+            <AmountInput
               ref={field.ref}
               label={t('labels.servings')}
               value={field.value}

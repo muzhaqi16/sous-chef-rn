@@ -337,6 +337,7 @@
   },
   "packageLevel": {
     "label": "How much is left",
+    "openOneLabel": "How much is left of the open one",
     "empty": "Empty",
     "full": "Full",
     "about": "About {{fraction}} left",

@@ -1,12 +1,6 @@
 import { DOZEN } from '#/test-utils/builders/measuringUnits';
-import {
-  EMPTY_LEVEL,
-  FULL_LEVEL,
-  isJudgedByEye,
-  openPackageOf,
-  packageReached,
-  PACKAGE_LEVELS,
-} from '../openPackage';
+import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
+import { isJudgedByEye, openPackageOf, packageReached } from '../openPackage';
 
 type Stack = Parameters<typeof openPackageOf>[0];
 
@@ -22,7 +16,7 @@ const aStack = ({ held = 1, ...over }: Partial<Stack> = {}): Stack => ({
 const openIn = (over: Partial<Stack> = {}) => openPackageOf(aStack(over))!;
 
 /** The level a package `fraction` full is at. */
-const at = (fraction: number) => PACKAGE_LEVELS.indexOf(fraction);
+const at = (fraction: number) => PART_LEVELS.indexOf(fraction);
 
 /** Three 5 lb bags, a quarter left in the open one. */
 const BAGS = { held: 2.25, fullPackages: 2, size: { value: 5, step: 0.25 } };

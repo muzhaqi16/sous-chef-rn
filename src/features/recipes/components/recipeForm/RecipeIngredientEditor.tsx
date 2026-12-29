@@ -14,7 +14,7 @@ import { ItemAutocompleteField } from '#features/catalog/ui/autocomplete/ItemAut
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { FormInput } from '#components/atoms/FormInput';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { Chip } from '#components/molecules/Chip';
 import { SheetHeader } from '#components/templates/SheetHeader';
@@ -193,7 +193,7 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
             control={control}
             name="quantity"
             render={({ field, fieldState }) => (
-              <EditableCounter
+              <AmountInput
                 ref={field.ref}
                 label={t('labels.quantity')}
                 value={field.value}

@@ -11,7 +11,7 @@ import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAut
 import { CategoryAutocompleteField } from '#features/catalog/ui/autocomplete/CategoryAutocompleteField';
 import { BrandAutocompleteField } from '#features/catalog/ui/autocomplete/BrandAutocompleteField';
 import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreAutocompleteField';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -326,7 +326,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
           control={control}
           name="quantityInput"
           render={({ field: { value, onChange, ref } }) => (
-            <EditableCounter
+            <AmountInput
               ref={ref}
               label={t('labels.quantity')}
               required

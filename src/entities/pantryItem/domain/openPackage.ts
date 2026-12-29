@@ -1,15 +1,7 @@
+import { EMPTY_LEVEL, FULL_LEVEL, PART_LEVELS } from '#domain/partLevels';
 import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
 import type { PantryItem, StackUnit } from './pantryItem';
-import { leftAsRead, PART_USED_FRACTIONS, snapStock } from './stockDisplay';
-
-/**
- * The levels a package's fill is picked from, Empty to Full: a part of one is
- * a fraction the pantry reads it in, so what is picked is what shows after.
- */
-export const PACKAGE_LEVELS: readonly number[] = [0, ...PART_USED_FRACTIONS, 1];
-
-export const EMPTY_LEVEL = 0;
-export const FULL_LEVEL = PACKAGE_LEVELS.length - 1;
+import { leftAsRead, snapStock } from './stockDisplay';
 
 /** What one package holds, in a unit rounded to `step`. */
 interface PackageSize {
@@ -21,7 +13,7 @@ interface PackageSize {
 export interface OpenPackage {
   /** How much of it is recorded as left, 0 to 1. */
   readonly left: number;
-  /** The level that reads as: an index of `PACKAGE_LEVELS`. */
+  /** The level that reads as: an index of `PART_LEVELS`. */
   readonly level: number;
   /** The packages beside it, all unopened. */
   readonly others: number;
@@ -31,7 +23,7 @@ export interface OpenPackage {
 const levelOf = (left: number, slack = SAME_QUANTITY_TOLERANCE): number =>
   left < slack * 2
     ? EMPTY_LEVEL
-    : PACKAGE_LEVELS.indexOf(leftAsRead(Math.min(left, 1), 'COUNT'));
+    : PART_LEVELS.indexOf(leftAsRead(Math.min(left, 1), 'COUNT'));
 
 type JudgedStack = Pick<PantryItem, 'heldQuantity' | 'netWeight'> & {
   readonly unit: Pick<StackUnit, 'type' | 'isContainer'>;
@@ -59,7 +51,7 @@ export function isJudgedByEye({
 
 interface PackagedStack {
   /** What a package holds is counted (10 cans), so it is counted, not judged. */
-  readonly holdsPortions: boolean;
+  readonly holdsPortions?: boolean;
   /** The packages held, a part-used one as its part. */
   readonly held: number;
   /** The unopened ones among them. */
@@ -74,7 +66,7 @@ interface PackagedStack {
  * the open one, or one of the unopened where none is. Null where no one is.
  */
 export function openPackageOf({
-  holdsPortions,
+  holdsPortions = false,
   held,
   fullPackages,
   started,
@@ -106,7 +98,7 @@ export function contentsAtLevel(
 ): number | null {
   if (!size) return null;
   if (level === recorded) return snapStock(left * size.value);
-  const exact = snapStock((PACKAGE_LEVELS[level] ?? 0) * size.value);
+  const exact = snapStock((PART_LEVELS[level] ?? 0) * size.value);
   const rounded = snapStock(Math.round(exact / size.step) * size.step);
   return level !== FULL_LEVEL && levelOf(rounded / size.value) === level
     ? rounded
@@ -115,19 +107,10 @@ export function contentsAtLevel(
 
 /** The part of the package left at `level`, as recorded at the level it reads as. */
 export const leftAtLevel = (open: OpenPackage, level: number): number =>
-  level === open.level ? open.left : PACKAGE_LEVELS[level] ?? 0;
+  level === open.level ? open.left : PART_LEVELS[level] ?? 0;
 
 /** An amount taken from a stack, in packages or in its size's unit. */
 export type TakenIn = 'packages' | 'contents';
-
-/** What has to be taken from a package for it to be left at `level`. */
-function takenToLevel(open: OpenPackage, level: number, unit: TakenIn): number {
-  if (level === open.level) return 0;
-  return unit === 'contents'
-    ? (contentsAtLevel(open, open.level) ?? 0) -
-        (contentsAtLevel(open, level) ?? 0)
-    : open.left - leftAtLevel(open, level);
-}
 
 /** The package an amount taken ends in. */
 interface PackageReached {
@@ -163,6 +146,19 @@ export function packageReached(
   // The packages emptied on the way to it.
   const gone = opened === 0 ? 0 : open.left + opened - 1;
   const max = opened === 0 ? open.level : FULL_LEVEL - 1;
+  const takenAt = (level: number): number => {
+    const exact = snapStock(
+      (gone + into.left - leftAtLevel(into, level)) * each,
+    );
+    if (unit === 'packages' || !open.size || level === EMPTY_LEVEL)
+      return exact;
+    // Rounded as its unit is, where that still leaves it at the level.
+    const { step } = open.size;
+    const rounded =
+      step > 0 ? snapStock(Math.round(exact / step) * step) : exact;
+    const left = snapStock(into.left + gone - rounded / each);
+    return levelOf(left) === level ? rounded : exact;
+  };
   return {
     open: into,
     level: Math.min(
@@ -170,6 +166,6 @@ export function packageReached(
       max,
     ),
     max,
-    takenAt: level => snapStock(gone * each + takenToLevel(into, level, unit)),
+    takenAt,
   };
 }

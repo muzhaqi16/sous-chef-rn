@@ -17,7 +17,7 @@ import { FormSelect } from '#components/molecules/FormSelect';
 import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { DatePickerField } from '#components/molecules/DatePickerField';
-import { EditableCounter } from '#components/molecules/EditableCounter';
+import { AmountInput } from '#components/molecules/AmountInput';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -256,7 +256,7 @@ export const CreateMealPlanScreen: React.FC<
         control={control}
         name="servings"
         render={({ field }) => (
-          <EditableCounter
+          <AmountInput
             ref={field.ref}
             label={t('labels.defaultServings')}
             value={field.value}

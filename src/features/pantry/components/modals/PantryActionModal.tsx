@@ -43,10 +43,7 @@ import {
   leftAsRead,
   shownStock,
 } from '#entities/pantryItem/domain/stockDisplay';
-import {
-  isJudgedByEye,
-  openPackageOf,
-} from '#entities/pantryItem/domain/openPackage';
+import { openPackageOf } from '#entities/pantryItem/domain/openPackage';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -298,9 +295,8 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     });
 
   const openPackage =
-    stock && packages && isJudgedByEye(stock)
+    stock && packages && stock.unit.type === 'COUNT'
       ? openPackageOf({
-          holdsPortions: stock.portionUnitId !== null,
           held: stock.heldQuantity,
           fullPackages: stock.fullPackages,
           started: packages.started,
@@ -330,6 +326,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     displayAsFractionOf,
     activeUnit,
     activeUnitId,
+    activeUnitInfo: units.get(activeUnitId ?? '') ?? null,
     isConvertedUnit,
     exactFactor,
     ownFactor,
@@ -361,6 +358,11 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     isDualTracked,
     portionUnitId: pantryItem?.portionUnitId ?? null,
     openPackage,
+    isPackaged:
+      !!stock &&
+      (stock.unit.isContainer ||
+        stock.netWeight !== null ||
+        stock.portionUnitId !== null),
   };
 
   return (

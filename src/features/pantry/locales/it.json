@@ -337,6 +337,7 @@
   },
   "packageLevel": {
     "label": "Quanto ne resta",
+    "openOneLabel": "Quanto resta di quello aperto",
     "empty": "Vuoto",
     "full": "Pieno",
     "about": "Ne resta circa {{fraction}}",

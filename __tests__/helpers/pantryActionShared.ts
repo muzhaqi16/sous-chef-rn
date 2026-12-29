@@ -28,6 +28,11 @@ export function pantryActionShared(
     displayAsFractionOf: () => true,
     activeUnit: CUP,
     activeUnitId: 'u1',
+    activeUnitInfo: {
+      type: 'VOLUME',
+      step: 0.125,
+      isDisplayedAsFraction: true,
+    },
     isConvertedUnit: false,
     exactFactor: 1,
     ownFactor: 1,
@@ -55,6 +60,7 @@ export function pantryActionShared(
     isDualTracked: false,
     portionUnitId: null,
     openPackage: null,
+    isPackaged: false,
     ...overrides,
   };
   return state;
