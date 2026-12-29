@@ -16,7 +16,7 @@ import type {
 } from '#entities/mealPlan/domain/planFigures';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
-import { useFiguresTwoByTwo } from '#hooks/ui/useTextEnlarged';
+import { useFiguresWrap } from '#hooks/ui/useTextEnlarged';
 
 interface NutritionSummaryCardProps {
   /** Null offline before the server answered: the card says it shows once online. */
@@ -39,7 +39,7 @@ function MacroStat({
   unit: string;
 }) {
   const variantStyles = statStyles.useVariants({
-    twoByTwo: useFiguresTwoByTwo(),
+    twoByTwo: useFiguresWrap(),
   });
   return (
     <View style={variantStyles.container}>

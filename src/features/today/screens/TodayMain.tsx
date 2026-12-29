@@ -428,6 +428,7 @@ export const TodayMain: React.FC = () => {
 const styles = StyleSheet.create(theme => ({
   stats: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: theme.spacing.sm,
   },
 }));

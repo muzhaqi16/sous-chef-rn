@@ -9,7 +9,7 @@ import { hasNamedUnit } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import type { PantryJobs } from '#features/pantry/hooks/usePantryJobs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { useFiguresTwoByTwo } from '#hooks/ui/useTextEnlarged';
+import { useFiguresWrap } from '#hooks/ui/useTextEnlarged';
 import { openFixCount } from '#store/accessors';
 
 interface Job {
@@ -37,7 +37,7 @@ export const PantryItemJobs: React.FC<PantryItemJobsProps> = ({
   jobs,
 }) => {
   const { t } = useTranslation('pantry');
-  const variants = styles.useVariants({ twoByTwo: useFiguresTwoByTwo() });
+  const variants = styles.useVariants({ twoByTwo: useFiguresWrap() });
 
   const refusal = !canEdit
     ? t('pantrySettings.readOnlyNote')
