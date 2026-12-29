@@ -27,7 +27,7 @@ import type {
   ListedChoices,
   ListedProduct,
 } from '#features/pantry/domain/scanList';
-import { HouseholdAlertDetails } from '#features/profile/ui/HouseholdAlertDetails';
+import { HouseholdAlerts } from '#features/profile/ui/HouseholdAlerts';
 import { useOpening } from '#hooks/ui/useOpening';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
@@ -160,7 +160,12 @@ const ScannedProductForm: React.FC<ScannedProductFormProps> = ({
 
       {alerts.length > 0 ? (
         <View style={styles.alerts}>
-          <HouseholdAlertDetails alerts={alerts} isStale={check === 'stale'} />
+          <HouseholdAlerts
+            name={name ?? ''}
+            alerts={alerts}
+            isStale={check === 'stale'}
+            testID={barcodeTestIDs.householdAlerts}
+          />
         </View>
       ) : null}
 
@@ -263,7 +268,7 @@ interface ScannedProductSheetProps
 }
 
 /**
- * What in a scanned product the household avoids, what it adds, where it goes,
+ * What a scanned product adds, where it goes, whether the household avoids it,
  * and more about it; for one nobody knows, its name.
  */
 export const ScannedProductSheet: React.FC<ScannedProductSheetProps> = ({
@@ -295,7 +300,6 @@ const styles = StyleSheet.create(theme => ({
     paddingBottom: theme.spacing.md,
   },
   alerts: {
-    gap: theme.layout.stackGap,
     marginBottom: theme.layout.stackGap,
   },
 }));

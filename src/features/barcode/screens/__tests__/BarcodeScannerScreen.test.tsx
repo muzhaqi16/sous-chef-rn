@@ -564,7 +564,7 @@ describe('packages scanned for a pantry', () => {
     ).toBeVisible();
   });
 
-  it('marks an allergy at the camera, and counts nothing behind the sheet that names it', async () => {
+  it('marks an allergy at the camera, and counts nothing behind the pop-up that names it', async () => {
     const { server } = await scanForPantry({
       server: anApiKnowing({
         [TOMATO_CODE]: {
@@ -596,6 +596,9 @@ describe('packages scanned for a pantry', () => {
         name: new RegExp(t('dietaryProfile.avoidSeverity.allergy')),
       }),
     );
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(barcodeTestIDs.householdAlerts));
     expect(screen.getByText('Sam')).toBeVisible();
     expect(screen.getByText(t('dietaryAlerts.checkLabel'))).toBeVisible();
 

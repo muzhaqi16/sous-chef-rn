@@ -34,7 +34,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - `Screen` never applies the top inset: the navigator does; a bare `<SafeAreaView>` (no `edges`) insets all four sides. (react-native-safe-area-context 5.9.1)
 - A screen scrolls as one page: never a `ScrollView` inside a `Screen`; use `scroll="scroll"` or `"form"` and hand `refresh` to the template.
 - The loading branch stays inside the header wrapper.
-- A screen presented as a modal takes `close`; a step inside a modal flow pushes as a card. A pushed screen shows back; one presented from the bottom shows close in the same slot.
+- A screen presented as a modal takes `close`; a step inside a modal flow pushes as a card, since a `Sheet` opened from a screen presented over another shows behind it on iOS. A pushed screen shows back; one presented from the bottom shows close in the same slot.
 - A state shown in place of a screen's content takes every back with `usePreventRemove`.
 - The bar keeps the platform's title; no custom title view.
 - Past three actions the rest go behind "more"; callers lead with the most used.
@@ -79,7 +79,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Search runs on the keyboard's Search key; no submit button.
 - A chip is `Chip`, a row of them `ChipScrollRow`; a count sits in a badge; no per-item colour or drawing.
 - A selectable chip is the kit `Chip`, never a `Button` whose variant flips on its own press.
-- A food the household avoids takes one `HouseholdAlertBadge` on its row (beside the size, never on a line or control of its own) or tile; pressing the row or tile opens a sheet that shows `HouseholdAlertDetails`: its own, or `HouseholdAlertsSheet` where it has none. Nothing opens by itself or calls a food safe.
+- A food the household avoids is one mark beside its size: `HouseholdAlertBadge` on a row or tile, which is itself the press, and `HouseholdAlerts` in its sheet or on its page. What it concerns and whom is said only in the pop-up, `HouseholdAlertsSheet`. Nothing opens by itself or calls a food safe.
 - A count badge is the only sign a control is active; a filtered list hides what describes the whole pantry (the stock-check banner).
 - Store mode is its own screen; the main shopping list carries no aisle UI.
 

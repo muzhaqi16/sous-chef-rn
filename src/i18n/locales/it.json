@@ -796,7 +796,6 @@
     "coalesced_other": "{{count}} nuove notifiche"
   },
   "dietaryAlerts": {
-    "title": "Per la tua casa",
     "reason": {
       "contains": "Contiene {{what}}",
       "mayContain": "Può contenere {{what}}",
