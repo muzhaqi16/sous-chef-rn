@@ -19,8 +19,8 @@ interface PlanSpan extends DaySpan {
 }
 
 /** The plan a day's dinner goes on: of those covering it, the latest-starting. */
-const planOn = (plans: readonly PlanSpan[], day: string): PlanSpan | null =>
-  plans.reduce<PlanSpan | null>(
+const planOn = <T extends DaySpan>(plans: readonly T[], day: string) =>
+  plans.reduce<T | null>(
     (latest, plan) =>
       plan.startsOn <= day &&
       plan.endsOn >= day &&
@@ -36,7 +36,7 @@ const planOn = (plans: readonly PlanSpan[], day: string): PlanSpan | null =>
  * that overlap.
  */
 function freeSpan(
-  plans: readonly PlanSpan[],
+  plans: readonly DaySpan[],
   day: string,
   today: string,
 ): DaySpan {
@@ -56,6 +56,21 @@ function freeSpan(
         return dayBefore < endsOn ? dayBefore : endsOn;
       }, weekEnd),
   };
+}
+
+/** The plans made for those of `days` that none of `plans` covers. */
+export function plansToMake(
+  days: readonly string[],
+  plans: readonly DaySpan[],
+  today: string,
+): readonly DaySpan[] {
+  const covering = [...plans];
+  return days.flatMap(day => {
+    if (planOn(covering, day)) return [];
+    const span = freeSpan(covering, day, today);
+    covering.push(span);
+    return [span];
+  });
 }
 
 const dinnerOf = (
@@ -87,33 +102,36 @@ export function acceptedWeek(
   nights: readonly WeekNight[],
   { plans, today, servings, homeId, nameOf, mintId }: AcceptOptions,
 ): AcceptedWeek {
-  const covering = [...plans];
-  const newPlans: Array<NewMealPlan & { id: string }> = [];
-  const meals = nights.flatMap(night => {
+  const dinners = nights.flatMap(night => {
     const dinner = dinnerOf(night);
-    if (!dinner) return [];
-    let plan = planOn(covering, night.day);
-    if (!plan) {
-      const span = freeSpan(covering, night.day, today);
-      plan = { id: mintId(), ...span };
-      covering.push(plan);
-      newPlans.push({
-        ...plan,
-        name: nameOf(span),
-        planType: 'WEEKLY',
-        servings,
-        ...(homeId !== null && { homeId }),
-      });
-    }
-    return [
-      {
-        id: mintId(),
-        mealPlanId: plan.id,
-        plannedOn: night.day,
-        servings,
-        ...dinner,
-      },
-    ];
+    return dinner ? [{ day: night.day, dinner }] : [];
+  });
+  const newPlans: AcceptedWeek['newPlans'] = plansToMake(
+    dinners.map(({ day }) => day),
+    plans,
+    today,
+  ).map(span => ({
+    id: mintId(),
+    ...span,
+    name: nameOf(span),
+    planType: 'WEEKLY',
+    servings,
+    ...(homeId !== null && { homeId }),
+  }));
+  const covering: readonly PlanSpan[] = [...plans, ...newPlans];
+  const meals = dinners.flatMap(({ day, dinner }) => {
+    const plan = planOn(covering, day);
+    return plan
+      ? [
+          {
+            id: mintId(),
+            mealPlanId: plan.id,
+            plannedOn: day,
+            servings,
+            ...dinner,
+          },
+        ]
+      : [];
   });
   return { newPlans, meals };
 }

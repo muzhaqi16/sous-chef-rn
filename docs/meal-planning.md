@@ -220,7 +220,9 @@ sees either. Today never offers it.
 time. The nights are those of the week from today on, those with a dinner starting
 unselected; people and time start from the dietary profile (`cooksFor`,
 `maxCookTimeMinutes`); accepting a week keeps on the profile each one it does not
-state yet.
+state yet. A person with a plan is told the dates of any new one their nights will go on
+(`plansToMake`, which accepting uses too), and nights past the month the week starts in
+name theirs.
 
 **Choosing.** The candidates are read once, so the week does not move on screen: the
 saved recipes the device holds (`offline/savedDinners.ts`) and the server's dinner

@@ -1,4 +1,4 @@
-import { format, formatDistanceToNow } from 'date-fns';
+import { format, formatDistanceToNow, isSameDay } from 'date-fns';
 import { getDateFnsLocale } from '#utils/dateLocale';
 
 /**
@@ -45,8 +45,11 @@ export const formatTimeOfDay = (date: Date): string => display(date, 'p');
 /** The locale's own short date: `11/4/2026` in en, `04/11/2026` in es. */
 export const formatShortDate = (date: Date): string => display(date, 'P');
 
+/** `Nov 4 – Nov 10`; one day alone is that day. */
 export const formatDateRange = (start: Date, end: Date): string =>
-  `${formatMonthDay(start)} – ${formatMonthDay(end)}`;
+  isSameDay(start, end)
+    ? formatMonthDay(start)
+    : `${formatMonthDay(start)} – ${formatMonthDay(end)}`;
 
 /** A range whose end carries the year, for a span that can cross one. */
 export const formatDateRangeWithYear = (start: Date, end: Date): string =>

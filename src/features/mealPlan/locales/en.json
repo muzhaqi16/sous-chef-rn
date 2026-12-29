@@ -234,6 +234,7 @@
     "menuDescription": "Choose dinners for the week, then make the list",
     "nights": "Which nights?",
     "nightsPlanned": "Already planned: {{days}}",
+    "newPlanFor": "No plan covers {{dates}} yet, so a new one will be made.",
     "nightsRequired": "Choose at least one night.",
     "people": "How many people?",
     "time": "How much time?",

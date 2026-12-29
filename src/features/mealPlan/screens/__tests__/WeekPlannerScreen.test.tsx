@@ -21,7 +21,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
-import { formatWeekdayMonthDay } from '#utils/formatters/date';
+import { formatDateRange, formatWeekdayMonthDay } from '#utils/formatters/date';
 import { addDaysToKey, fromDateKey } from '#domain/dateKey';
 import {
   FeatureFlagName,
@@ -326,6 +326,13 @@ describe('the week it plans', () => {
 });
 
 describe('the three answers', () => {
+  it('name the month of a night once the week runs into the next one', () => {
+    openPlanner({ weekOf: '2026-12-29' });
+
+    expect(nightChip('2026-12-31')).toHaveTextContent('Thu 31');
+    expect(nightChip('2027-01-01')).toHaveTextContent('Fri Jan 1');
+  });
+
   it('start from the profile, and plan dinners for that many within that time', async () => {
     const server = openPlanner({
       recipes: [
@@ -793,7 +800,19 @@ describe('accepting the week', () => {
       }),
     });
     const user = userEvent.setup();
+    const saysNewPlan = () =>
+      screen.queryByText(
+        t('weekPlanner.newPlanFor', {
+          dates: formatDateRange(
+            fromDateKey(inDays(3)),
+            fromDateKey(inDays(6)),
+          ),
+        }),
+      );
+    await chooseNights(user, 1);
+    expect(saysNewPlan()).not.toBeOnTheScreen();
     await chooseNights(user, 1, 4);
+    expect(saysNewPlan()).toBeOnTheScreen();
     await propose(user);
 
     await acceptWithList(user);

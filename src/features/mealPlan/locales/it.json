@@ -234,6 +234,7 @@
     "menuDescription": "Scegli le cene della settimana e prepara la lista",
     "nights": "Quali sere?",
     "nightsPlanned": "Già pianificate: {{days}}",
+    "newPlanFor": "Nessun piano copre ancora {{dates}}, quindi ne verrà creato uno nuovo.",
     "nightsRequired": "Scegli almeno una sera.",
     "people": "Per quante persone?",
     "time": "Quanto tempo?",

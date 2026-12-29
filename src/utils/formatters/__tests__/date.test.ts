@@ -66,9 +66,10 @@ describe('display date formatters', () => {
     expect(formatFullWeekdayMonthDay(date)).toBe('miércoles, noviembre 4');
   });
 
-  it('joins a range with an en dash', () => {
+  it('joins a range with an en dash, and names one day alone once', () => {
     expect(formatDateRange(date, new Date(2026, 10, 10))).toBe(
       'Nov 4 – Nov 10',
     );
+    expect(formatDateRange(date, new Date(2026, 10, 4))).toBe('Nov 4');
   });
 });
