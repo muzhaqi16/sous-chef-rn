@@ -19,7 +19,7 @@ Review rules; lint and `check-compiler-bailouts` hold the rest. Why:
 - An imperative handle is only for what a prop can't express, such as focusing on a press ([`useImperativeHandle`](https://react.dev/reference/react/useImperativeHandle#exposing-your-own-imperative-methods)).
 - A timer for a real delay (a debounce, a toast's display time) is cleared by what makes it moot: the cleanup of the Effect that starts it, keyed on the state the delay ends, or the handler that cancels it. No timer waits for data, a blur or a layout to arrive: an Effect keyed on it re-checks. A limit after which the app gives up on what may never come (a tour target that never measures, a poll's end) is a real delay.
 - Clear store state from an effect with a store action, not a `useState` setter; a re-run stays idempotent by re-reading the store.
-- A SharedValue is not React state: keep it for the worklet and a `useState` for React, updated together in one helper. (react-native-reanimated 4.8.1)
+- A SharedValue is not React state: keep it for the worklet and a `useState` for React, updated together in one helper. (react-native-reanimated 4.9.0)
 - `InteractionManager` is gone from React Native (reading it throws in development): use `requestIdleCallback`. (react-native 0.88.2)
 - In a feature, a hook that renders, picks an icon or reaches a device sits beside its UI, and a shape both layers read goes in the feature's `types.ts`.
 - Every member a hook returns is read by production code; an unread one is wired or deleted, never allowlisted.

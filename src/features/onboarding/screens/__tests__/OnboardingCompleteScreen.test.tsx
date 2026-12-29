@@ -288,7 +288,7 @@ describe('the celebration', () => {
   });
 
   // Reanimated finishes an animation at once under the OS setting when the
-  // call passes no override (react-native-reanimated 4.8.1; no probe).
+  // call passes no override (react-native-reanimated 4.9.0; no probe).
   it('leaves Reduce Motion to the device, so the check shows complete', async () => {
     await arrive();
 

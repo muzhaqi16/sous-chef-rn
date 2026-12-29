@@ -102,7 +102,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 ## Motion (`docs/reanimated.md`)
 
 - The motion scale stops at 300 ms; a loop's longer period stays a literal.
-- Never branch an animation on reduce motion: Reanimated applies it; `useMotionEnabled()` is the one read, for what a zero duration can't stop. (react-native-reanimated 4.8.1)
+- Never branch an animation on reduce motion: Reanimated applies it; `useMotionEnabled()` is the one read, for what a zero duration can't stop. (react-native-reanimated 4.9.0)
 - State moving one node is a Reanimated CSS transition and a self-running loop a CSS animation, both gated by `useMotionEnabled()` (CSS ignores reduce motion); shared values are for gestures, scroll, live values and orchestrated motion.
 - A view that shows or hides in the flow is `Reveal`, its spacing inside it and never in its parent's `gap`; a row that leaves a list goes through `useRowPresence` over `useRowReflow`. An in-flow `exiting` leaves layout at once and is drawn over what moves into its place (`docs/reanimated.md`).
 - `LayoutAnimation.configureNext` animates nothing on Android: React Native attaches its driver only under `enableLayoutAnimationsOnAndroid`, default `false`. (react-native 0.88.2; seen on a device)

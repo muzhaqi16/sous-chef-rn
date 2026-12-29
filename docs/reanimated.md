@@ -46,7 +46,7 @@ listed under [Device checks](#device-checks).
 
 Removing a subtree starts the `exiting` of every descendant that has one, and
 keeps the removed ancestors mounted as ghosts until those finish (Reanimated
-4.8, `LayoutAnimationsProxy`), so the content that replaces them lays out under
+4.9, `LayoutAnimationsProxy`), so the content that replaces them lays out under
 them. A conditional swap whose outgoing side has rows with `exiting` wraps them
 in `<LayoutAnimationConfig skipExiting>`. The wrapped child must reach the
 native tree: a style-less `View` is flattened away and its mark never read, so
@@ -84,33 +84,18 @@ experimental on Android. React Native 0.88 attaches the driver to an Android
 surface only under the `enableLayoutAnimationsOnAndroid` feature flag, which
 defaults to `false` (`FabricUIManagerBinding.cpp`), so `configureNext` animates
 nothing there: a pantry delete built on it jumped in one frame on an emulator.
-Turning the flag on means overriding an internal React Native flag, and on
-Reanimated 4.6+ both libraries then animate the same layout.
-
-### Fallback flag
-
-If the engine regresses something, switch back to the legacy engine in `package.json` and
-rebuild natively. The flags are read at pod install and Gradle configuration time. The
-legacy engine can't run shared element transitions, which are on by default, so the
-fallback turns them off too:
-
-```json
-"reanimated": {
-  "staticFeatureFlags": {
-    "USE_LEGACY_LAYOUT_ANIMATIONS_PROXY": true,
-    "ENABLE_SHARED_ELEMENT_TRANSITIONS": false
-  }
-}
-```
-
-Report the regression upstream: the legacy engine is a stopgap.
+Turning the flag on means overriding an internal React Native flag, and both
+libraries then animate the same layout.
 
 ## Upgrading Reanimated
 
 - **Bump Reanimated and Worklets in one command.** `compatibility.json` in the Reanimated
   package lists the Worklets versions and the React Native minors each Reanimated minor
-  takes, and `pod install` and Gradle enforce it. Both are native: run `pod install`, then
-  rebuild iOS and Android.
+  takes, and `pod install` and Gradle enforce it; the release notes name the Gesture
+  Handler it needs. All are native: run `pod install`, then rebuild iOS and Android, and
+  restart Metro with `--reset-cache`, since a running one keeps the old Babel plugin.
+- **Keep one Metro in the lockfile.** Worklets has `metro` as a peer with no upper bound,
+  so npm may add a newer one beside React Native's: `npm ls metro` shows one version.
 - **Run the Babel gate:** `npm run check:compiler-bailouts`. It compiles through the Worklets
   Babel plugin, which has to stay last.
 - **Re-check reduce motion on a device:** with the OS setting on, a `withTiming`, `withSpring`, `withRepeat` and an entering builder finish at once (no probe: under Jest, worklets' mock never reduces an animation).
