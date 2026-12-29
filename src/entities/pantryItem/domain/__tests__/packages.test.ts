@@ -328,6 +328,15 @@ describe('drawing from packages', () => {
     ).toEqual([{ id: 'opened', held: 0.75 }]);
   });
 
+  it.each([
+    ['none of the only one', 0.333334, 0],
+    ['a whole one of two', 1.333334, 1],
+  ])('leaves %s once a third was taken three times', (_, held, left) => {
+    expect(drawFrom([pack('cans', { held })], 0.333333)).toEqual([
+      { id: 'cans', held: left },
+    ]);
+  });
+
   it('takes an amount of the contents from each at its own size', () => {
     const bags = [
       pack('half-kilo', { size: 500, expiresOn: JAN_5 }),
@@ -370,6 +379,12 @@ describe('recounting packages', () => {
       left: [{ id: 'part', held: 1 }],
       found: 1,
     });
+    // Two thirds and a third more, each as typed, are a whole one.
+    expect(
+      recountTo([pack('part', { held: 0.666667 })], 0.999999, {
+        refills: true,
+      }).left,
+    ).toEqual([{ id: 'part', held: 1 }]);
     const halves = [
       pack('a', { held: 0.5, size: 500 }),
       pack('b', { held: 0.5, size: 500 }),

@@ -824,6 +824,17 @@ describe('CreatePantryItemUsage', () => {
     },
   );
 
+  it('leaves whole packages, none part-used, once a third is used three times', () => {
+    [1, 2, 3].forEach(() => rows.begin(use(-0.333333)));
+
+    expect(stack('s-1')).toMatchObject({
+      quantity: { value: 3 },
+      heldQuantity: amount(3),
+      stockBreakdown: { fullPackages: 3 },
+    });
+    expect(batch('b-1')).toMatchObject({ quantity: { value: 3 } });
+  });
+
   it("settles on the server's stack", () => {
     const write = use();
     rows.begin(write);

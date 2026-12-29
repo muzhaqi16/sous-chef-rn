@@ -3,7 +3,7 @@ import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import { isSameQuantity } from '#domain/quantityText';
 import type { PantryItem, PantryItemBatch } from './pantryItem';
-import { packagesStarted, snapStock } from './stockDisplay';
+import { packagesStarted, settledStock, snapStock } from './stockDisplay';
 
 // A stack's packages, one per purchase, by the API's rules: the order a use
 // draws them in, and what the stack shows of them all.
@@ -330,7 +330,7 @@ export function insideAfter(
   each?: PackageInside | null,
 ): StockInside {
   const { heldQuantity, remainingPortions, remainingNetWeight } = stack;
-  const held = heldQuantity - drawn;
+  const held = settledStock(heldQuantity - drawn);
   if (drawn <= 0) {
     const withMore = (inside: number | null, one: number | null) =>
       inside === null || !one ? null : inside - drawn * one;
@@ -432,10 +432,9 @@ export function drawFrom<T extends Drawn & PackageLeft>(
     if (holds <= 0) continue;
     const taken = Math.min(wanted, holds);
     wanted = snapStock(wanted - taken);
-    // Unrounded, so a third of a package still weighs a third.
     left.push({
       id: pack.id,
-      held: taken === holds ? 0 : pack.held - taken / each,
+      held: taken === holds ? 0 : settledStock(pack.held - taken / each),
     });
   }
   return left;
@@ -488,7 +487,7 @@ export function recountTo<T extends Drawn & PackageLeft>(
     part = snapStock(part - put);
     left.push({
       id: pack.id,
-      held: put === room ? full : pack.held + put / each(pack),
+      held: put === room ? full : settledStock(pack.held + put / each(pack)),
     });
   }
   return { left, found: snapStock(arrived + part) };

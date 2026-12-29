@@ -1023,13 +1023,14 @@ describe('a refused write', () => {
         createPantryItemUsage: {
           __typename: 'ValidationError',
           code: 'VALIDATION_FAILED',
-          message: 'Quantity must be greater than 0',
+          message:
+            'This item is counted in whole eggs: 0.5 pc is not a whole number',
           issues: [{ path: 'usageAmount.measured.value' }],
         },
       }),
     );
 
-    await consume(result, { quantity: 100 });
+    await consume(result, { quantity: 0.5 });
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',

@@ -20,6 +20,7 @@ import {
   heldAfterDraw,
   isLowOnStock,
   packagesStarted,
+  settledStock,
   shownStock,
   snapStock,
 } from './domain/stockDisplay';
@@ -193,7 +194,7 @@ function movedContents(
   const counted = isCounted(row, units);
   const moved = (left: number | null, perPackage: number | null | undefined) =>
     counted && left != null && perPackage != null
-      ? Math.max(0, left + delta * perPackage)
+      ? settledStock(Math.max(0, left + delta * perPackage), perPackage)
       : left;
   return {
     remainingPortions: portionsAt(
@@ -229,7 +230,7 @@ export function bumpStockFields(
   contents?: PackageContents,
 ): Partial<StackRow> {
   const inside = movedContents(row, delta, units, contents);
-  const held = Math.max(0, row.heldQuantity.value + delta);
+  const held = settledStock(Math.max(0, row.heldQuantity.value + delta));
   return {
     quantity: {
       __typename: 'Quantity',
@@ -242,7 +243,7 @@ export function bumpStockFields(
               size: row.packageSize?.value ?? null,
               portions: row.portionsPerTrackingUnit,
             })
-          : Math.max(0, row.quantity.value + delta),
+          : settledStock(Math.max(0, row.quantity.value + delta)),
     },
     ...inside,
     updatedAt: now,
@@ -280,7 +281,12 @@ export function drawInsideFields(
   }
   const drawn = stackAmountIn(stated, insideUnitId, stackMeasureOf(row), units);
   if (drawn === null) return null;
-  const left = snapStock(Math.max(0, held - drawn));
+  const each = portionUnit
+    ? row.portionsPerTrackingUnit
+    : row.packageSize?.value;
+  const left = snapStock(
+    settledStock(Math.max(0, held - drawn), each ?? undefined),
+  );
   // A package cut into portions weighs less by the same share.
   const weighed = portionUnit && held > 0 ? row.remaining?.value : undefined;
   const inside = portionUnit
@@ -295,9 +301,6 @@ export function drawInsideFields(
   // Packages that hold the same move every figure exactly, whichever is drawn;
   // of ones that differ, only the total is known until the server says which.
   const { quantity, heldQuantity, stockBreakdown } = row;
-  const each = portionUnit
-    ? row.portionsPerTrackingUnit
-    : row.packageSize?.value;
   const holdTheSame =
     row.activeBatchCount <= 1 ||
     (!!each && isSameQuantity(heldQuantity.value * each, held));
