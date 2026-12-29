@@ -339,7 +339,7 @@
     },
     "swipeActions": {
       "title": "Desliza para gestionar los artículos",
-      "subtitle": "Desliza un artículo a la derecha para editarlo o a la izquierda para eliminarlo. Con un lector de pantalla, ambas están en las acciones del artículo."
+      "subtitle": "Desliza un artículo a la izquierda para editarlo o eliminarlo. Con un lector de pantalla, ambas están en las acciones del artículo."
     },
     "checkbox": {
       "subtitle": "Toca la casilla para marcar este artículo como comprado."

@@ -339,7 +339,7 @@
     },
     "swipeActions": {
       "title": "Scorri per gestire gli articoli",
-      "subtitle": "Scorri un articolo a destra per modificarlo, a sinistra per eliminarlo. Con uno screen reader, le trovi tra le azioni dell’articolo."
+      "subtitle": "Scorri un articolo a sinistra per modificarlo o eliminarlo. Con uno screen reader, le trovi tra le azioni dell’articolo."
     },
     "checkbox": {
       "subtitle": "Tocca la casella per segnare questo articolo come acquistato."

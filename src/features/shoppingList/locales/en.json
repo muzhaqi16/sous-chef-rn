@@ -339,7 +339,7 @@
     },
     "swipeActions": {
       "title": "Swipe to manage items",
-      "subtitle": "Swipe an item right to edit it, or left to delete it. With a screen reader, both are in the item’s actions."
+      "subtitle": "Swipe an item left to edit or delete it. With a screen reader, both are in the item’s actions."
     },
     "checkbox": {
       "subtitle": "Tap the checkbox to mark this item as purchased."

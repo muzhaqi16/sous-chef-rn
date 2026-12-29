@@ -58,7 +58,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
 
   const { t } = useTranslation('shoppingList');
 
-  const { actions, permissions } = useSortableListActions();
+  const { actions } = useSortableListActions();
   const {
     onItemPress,
     onTogglePurchase,
@@ -68,11 +68,6 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
     onSwipeableClose,
     onRemoveRow,
   } = actions;
-
-  // Both are required, so there is no absent answer to have an opinion about.
-  // The swipe descriptors come from the screen rather than the actions bag, so
-  // these two are gated here; every handler is withheld upstream instead.
-  const { canRemoveItems, canEditItems } = permissions;
 
   // The List's tips point only at the first row.
   const tour = useFirstShopRowTargets();
@@ -93,9 +88,9 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   const isStocked = !!line?.purchaseInfo.movedToPantryAt;
 
   // The swipe's own delete, so both ways off the list run the same write.
-  const removeAction = canRemoveItems
-    ? swipeActions?.right?.find(action => action.key === 'delete')
-    : undefined;
+  const removeAction = swipeActions?.right?.find(
+    action => action.key === 'delete',
+  );
 
   // Defaults until the row is held: the hooks below run before the empty cell
   // returns.
@@ -362,10 +357,8 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
             ? () => onItemPress(itemId)
             : undefined
         }
-        // Edit left, delete right. The descriptors come from the screen; the
-        // permission gate stays here because it is per-row.
-        leftActions={canEditItems ? swipeActions?.left : undefined}
-        rightActions={canRemoveItems ? swipeActions?.right : undefined}
+        leftActions={swipeActions?.left}
+        rightActions={swipeActions?.right}
         friction={1}
         onSwipeableWillOpen={ref => {
           onSwipeableWillOpen?.(ref);

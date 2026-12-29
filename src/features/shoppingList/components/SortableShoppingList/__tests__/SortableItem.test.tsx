@@ -131,8 +131,14 @@ function RowUnderTest({
     >
       <ItemSwipeActionsProvider
         value={id => ({
-          left: [editAction('Edit', () => actions.onEdit(id))],
-          right: [deleteAction('Delete', () => onDelete(id))],
+          right: [
+            ...(permissions.canEditItems
+              ? [editAction('Edit', () => actions.onEdit(id))]
+              : []),
+            ...(permissions.canRemoveItems
+              ? [deleteAction('Delete', () => onDelete(id))]
+              : []),
+          ],
         })}
       >
         <ShoppingListRowOptionsContext.Provider
@@ -322,17 +328,13 @@ describe('a line to buy', () => {
     expect(heard).toEqual(['list.rowSwiped']);
   });
 
-  it('gives a viewer no checkbox, quantity or swipe', () => {
+  it('gives a viewer no checkbox or quantity', () => {
     renderRow({ permissions: VIEWER });
 
     expect(screen.queryByLabelText('Milk')).not.toBeOnTheScreen();
     expect(
       screen.getByTestId(shoppingListTestIDs.itemQuantity(ID)),
     ).toBeDisabled();
-    swipe('edit');
-    swipe('delete');
-    expect(actions.onEdit).not.toHaveBeenCalled();
-    expect(actions.onDelete).not.toHaveBeenCalled();
   });
 
   it('keeps drawing a line deleted under it, as its list slides it out', () => {

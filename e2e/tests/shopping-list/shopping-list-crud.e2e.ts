@@ -127,12 +127,9 @@ describe('Shopping List CRUD', () => {
         .toBeVisible()
         .withTimeout(TIMEOUTS.DEFAULT);
 
-      // Swipe RIGHT. `SortableItem` splits the two actions across the sides —
-      // `leftActions` is edit, `rightActions` is delete — and RNGH reveals the
-      // LEFT tray on a right swipe. So a LEFT swipe (the delete test's gesture)
-      // can never surface edit, however long it waits. Tapping the row is not
-      // the answer either; that opens the item detail screen.
-      await element(by.text(originalName)).swipe('right', 'fast', 0.7);
+      // Edit sits beside delete under a left swipe; tapping the row opens the
+      // item's detail screen instead.
+      await element(by.text(originalName)).swipe('left', 'fast', 0.7);
 
       // The row prefix ends in the item id and the action appends `-edit`, so
       // the id sits in the MIDDLE and only a pattern finds an unknown row's edit.

@@ -66,6 +66,7 @@ const StoreModeBody: React.FC<{
   }
 
   const inCart = state.tab === 'cart';
+  const canMoveAisle = !inCart && state.permissions.canEditItems;
   const moveToAisle = (id: string): SwipeAction => ({
     key: 'aisle',
     icon: 'storefront-outline',
@@ -98,7 +99,7 @@ const StoreModeBody: React.FC<{
         showImages={showImages}
         onItemPress={id => toShoppingListItemDetail({ listId, itemId: id })}
         itemSwipeActions={id =>
-          inCart ? undefined : { left: [moveToAisle(id)] }
+          canMoveAisle ? { left: [moveToAisle(id)] } : undefined
         }
         onTogglePurchase={(id, opts) => {
           // A long-press records what the line cost; a cart row, bought,

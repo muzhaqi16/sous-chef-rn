@@ -611,20 +611,26 @@ export const ShoppingListMainContent: React.FC<
             }
           }}
           itemSwipeActions={id => ({
-            left: [
-              editAction(t('labels.edit'), () => {
-                if (currentListId) {
-                  toEditItem({ listId: currentListId, itemId: id });
-                }
-              }),
-            ],
             right: [
-              {
-                ...deleteAction(t('labels.delete'), () => {
-                  void handleDeleteItem(id);
-                }),
-                removesRow: true,
-              },
+              ...(permissions.canEditItems
+                ? [
+                    editAction(t('labels.edit'), () => {
+                      if (currentListId) {
+                        toEditItem({ listId: currentListId, itemId: id });
+                      }
+                    }),
+                  ]
+                : []),
+              ...(permissions.canRemoveItems
+                ? [
+                    {
+                      ...deleteAction(t('labels.delete'), () => {
+                        void handleDeleteItem(id);
+                      }),
+                      removesRow: true,
+                    },
+                  ]
+                : []),
             ],
           })}
           refreshing={refreshing}

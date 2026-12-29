@@ -228,10 +228,9 @@ export class ShoppingListScreen extends BaseScreen {
   }
 
   /**
-   * Swipe a row away by name. A left swipe reveals the RIGHT actions, which are
-   * delete-only — edit sits on the left (`SortableItem` passes `leftActions` /
-   * `rightActions`). Two attempts: a swipe that springs back leaves the tap on a
-   * closed row, and `by.id(/…-delete$/).atIndex(0)` is not pinned to that row.
+   * Delete a row by name, from under a left swipe. Two attempts: a swipe that
+   * springs back leaves the tap on a closed row, and
+   * `by.id(/…-delete$/).atIndex(0)` is not pinned to that row.
    */
   async deleteItemByName(name: string) {
     for (let attempt = 0; attempt < 2; attempt++) {

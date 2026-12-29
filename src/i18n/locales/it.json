@@ -731,7 +731,7 @@
     "morePeople": "Più persone",
     "valueSuffix": "Valore di {{label}}",
     "quantityValue": "Valore quantità",
-    "swipeForActions": "Scorri a sinistra o a destra per altre azioni",
+    "swipeForActions": "Scorri per altre azioni",
     "currentQuantity": "La quantità attuale è {{value}}",
     "fractionSlash": "Barra di frazione",
     "previousWeek": "Settimana precedente",

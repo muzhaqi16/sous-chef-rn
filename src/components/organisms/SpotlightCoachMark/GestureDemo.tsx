@@ -57,8 +57,8 @@ interface GestureDemoProps {
 
 /**
  * A hand showing a gesture over the highlighted row, a few times, then gone.
- * It moves nothing but itself. With Reduce Motion on it stands still, with
- * arrows for a swipe.
+ * It moves nothing but itself. With Reduce Motion on it stands still, with an
+ * arrow the way a swipe goes.
  */
 export const GestureDemo = ({ kind, rect }: GestureDemoProps) => {
   // Reanimated's CSS animations ignore reduce motion, so a still hand stands in.
@@ -91,9 +91,6 @@ export const GestureDemo = ({ kind, rect }: GestureDemoProps) => {
             <Icon name="chevron-back" size="sm" tone="onPrimary" />
           ) : null}
           <HandMark />
-          {kind === 'swipe' ? (
-            <Icon name="chevron-forward" size="sm" tone="onPrimary" />
-          ) : null}
         </View>
       )}
     </View>
