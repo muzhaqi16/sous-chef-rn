@@ -182,9 +182,9 @@ export const MutedActivityIndicator = withUnistyles(
 );
 
 // Android draws the arc on a disc that defaults to white in every theme. No
-// `progressViewOffset`: the hidden circle rests at `offset - diameter`, and RN's
-// touch targeting takes a GONE view, so any offset parks a dead square on the
-// list's top (react-native 0.88.2; seen on a device).
+// `progressViewOffset` but under a bar: the hidden circle rests at `offset -
+// diameter`, and RN's touch targeting takes a GONE view, so an offset parks a
+// dead square there (react-native 0.88.2; seen on a device).
 const refreshTheme = (theme: Theme) => ({
   colors: [theme.colors.primary],
   tintColor: theme.colors.primaryText,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import {
@@ -41,6 +41,9 @@ const BAR_FADE = 24;
 const TITLE_AT = 12;
 // Same rule for no-hero screens, whose bar is solid from the top.
 const NO_HERO_TITLE_AT = 48;
+// iOS keeps a pull's spinner behind the page, so a hero covers it and the page
+// draws its own; Android draws its disc over the page.
+const HERO_HIDES_SPINNER = Platform.OS === 'ios';
 
 /** The bar's fill: clear over the hero until `solidAt`, or solid throughout. */
 const BarFill: React.FC<{
@@ -173,6 +176,9 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
             <PlainScrollRefreshControl
               refreshing={refreshing ?? false}
               onRefresh={onRefresh}
+              // Below the bar the page starts under. Android's disc rests one
+              // disc above it, behind the bar, where it takes no tap.
+              progressViewOffset={barHeight}
             />
           ) : undefined
         }
@@ -207,10 +213,7 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
         </View>
       </Animated.ScrollView>
 
-      {/* iOS draws a pull's own spinner at the scroll view's top edge, which an
-          edge-to-edge hero puts under the status bar; this one sits centred
-          just below the bar, in view through the whole pull. */}
-      {hasHero && refreshing ? (
+      {HERO_HIDES_SPINNER && hasHero && refreshing ? (
         <View
           pointerEvents="none"
           style={[styles.refreshRow, { top: barHeight }]}
