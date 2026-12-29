@@ -21,7 +21,8 @@ import {
 } from '#features/shoppingList/hooks/useStoreModeCart';
 import { PurchaseAmountSheet } from '#features/shoppingList/ui/PurchaseAmountSheet';
 import { useProductDietaryAlerts } from '#features/barcode/hooks/useProductDietaryAlerts';
-import { HouseholdAlertsSection } from './HouseholdAlertsSection';
+import { HouseholdCheckSection } from './HouseholdCheckSection';
+import { ProductAlerts } from './ProductAlerts';
 import { useStorePriceMemory } from '#features/barcode/hooks/useStorePriceMemory';
 import { StorePriceSection } from './StorePriceSection';
 import { useStoreShelfPrices } from '#features/catalog/hooks/useStoreShelfPrices';
@@ -235,6 +236,23 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
           onEditItem={onEditItem}
           onCreateVariant={onCreateVariant}
           editActionLabel={editActionLabel}
+          alerts={
+            household.alerts.length > 0 ? (
+              <ProductAlerts
+                name={item.name}
+                alerts={household.alerts}
+                isStale={household.check === 'stale'}
+                alternatives={household.alternatives}
+                onOpenAlternative={
+                  onOpenBarcode
+                    ? ({ primaryUpc }) => {
+                        if (primaryUpc) onOpenBarcode(primaryUpc);
+                      }
+                    : undefined
+                }
+              />
+            ) : null
+          }
           brandLists={
             scannedBrand
               ? {
@@ -255,18 +273,11 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
 
         <ProductOriginSection {...origin} />
 
-        <HouseholdAlertsSection
-          {...household}
+        <HouseholdCheckSection
+          check={household.check}
+          caveat={household.caveat}
+          restrictionsApply={household.restrictionsApply}
           onRetry={household.retry}
-          onOpenAlternative={
-            onOpenBarcode
-              ? alternative => {
-                  if (alternative.primaryUpc) {
-                    onOpenBarcode(alternative.primaryUpc);
-                  }
-                }
-              : undefined
-          }
         />
 
         <StorePriceSection {...prices} />

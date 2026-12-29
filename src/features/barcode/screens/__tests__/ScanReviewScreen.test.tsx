@@ -632,7 +632,7 @@ describe('what the household avoids', () => {
   };
   const caveat = t('dietaryAlerts.checkLabel');
 
-  it('is one mark beside the product’s size, and its sheet says what and whom it concerns', async () => {
+  it('is one mark beside the product’s size, and a pop-up says what and whom it concerns', async () => {
     scanned(BEANS_CODE);
     await openFound(1, {
       server: anApiKnowing({
@@ -661,6 +661,8 @@ describe('what the household avoids', () => {
     ).toBeVisible();
 
     await openProduct('Beans');
+    expect(screen.queryByText('Sam')).toBeNull();
+    await press(barcodeTestIDs.householdAlerts);
     expect(
       screen
         .getAllByText(/^(Contains .*|Sam|Ana)$/)

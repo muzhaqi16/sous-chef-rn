@@ -796,7 +796,6 @@
     "coalesced_other": "{{count}} njoftime të reja"
   },
   "dietaryAlerts": {
-    "title": "Për shtëpinë tënde",
     "reason": {
       "contains": "Përmban {{what}}",
       "mayContain": "Mund të përmbajë {{what}}",

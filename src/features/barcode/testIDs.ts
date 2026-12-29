@@ -33,10 +33,10 @@ export const barcodeTestIDs = {
   scanAdd: 'scan-add',
   /** The scanned product's nutrition card. */
   productNutrition: 'product-nutrition',
-  /** The household's dietary alerts on a scan, and its offline note. */
+  /** The mark of what the household avoids in a scan, and its offline note. */
   householdAlerts: 'household-alerts',
   householdUnchecked: 'household-unchecked',
-  /** The label caveat alone, on a checked product that matched nothing. */
+  /** The label caveat, on a product that was checked. */
   householdCaveat: 'household-caveat',
   /** A product of the same kind that raises no alert. */
   householdAlternative: (itemId: string) => `household-alternative-${itemId}`,

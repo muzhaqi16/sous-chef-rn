@@ -13,8 +13,14 @@ import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import type { UnitType } from '#domain/measure';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
+import { ProductDietaryAlertsDocument } from '#features/barcode/hooks/useProductDietaryAlerts.generated';
 import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  DietaryAlertState,
+  Intolerance,
+  RestrictionSeverity,
+} from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -91,6 +97,72 @@ describe('a scan', () => {
 
     expect(screen.getByText('Organic Milk')).toBeTruthy();
     expect(screen.queryByText(ADD)).not.toBeOnTheScreen();
+  });
+});
+
+describe('what the household avoids in it', () => {
+  const avoided = (id: string, intolerance: Intolerance) => ({
+    state: DietaryAlertState.Contains,
+    membership: { id: 'member-home-1-u-sam' },
+    restriction: {
+      id,
+      diet: null,
+      intolerance,
+      healthGoal: null,
+      religiousDiet: null,
+      item: null,
+      severity: RestrictionSeverity.Allergy,
+    },
+  });
+
+  it('is one mark on the product, whose pop-up says whom it concerns and what to take instead', async () => {
+    const onOpenBarcode = jest.fn();
+    const user = userEvent.setup();
+    const { server } = openResults({
+      props: { onOpenBarcode },
+      server: new EdgeServer().answers(ProductDietaryAlertsDocument, {
+        item: {
+          id: MILK.id,
+          dietaryAlerts: [
+            avoided('r-peanut', Intolerance.Peanut),
+            avoided('r-soy', Intolerance.Soy),
+          ],
+          dietaryAlternatives: [
+            {
+              id: 'oat-milk',
+              name: 'Oat Milk',
+              imageUrl: null,
+              primaryUpc: '012345678905',
+            },
+          ],
+        },
+      }),
+      seed: [
+        anAccount({ id: 'user-1' }),
+        aHome({ id: 'home-1', members: [{ userId: 'u-sam', name: 'Sam' }] }),
+        aShoppingList({
+          id: 'list-1',
+          home: { id: 'home-1', name: 'Home' },
+        }),
+        theReference({ units: [PIECE] }),
+      ],
+    });
+    await server.answered(ProductDietaryAlertsDocument);
+    expect(screen.queryByText('Sam')).toBeNull();
+
+    await user.press(
+      screen.getByRole('button', {
+        name: t('dietaryAlerts.andMore', {
+          label: t('dietaryProfile.avoidSeverity.allergy'),
+          count: 1,
+        }),
+      }),
+    );
+    expect(screen.getAllByText('Sam')).toHaveLength(2);
+
+    await user.press(screen.getByText('Oat Milk'));
+    expect(onOpenBarcode).toHaveBeenCalledWith('012345678905');
+    expect(screen.queryByText('Sam')).toBeNull();
   });
 });
 

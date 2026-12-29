@@ -4,7 +4,8 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { Sheet } from '#components/templates/Sheet';
 import type { HouseholdAlert } from '#domain/dietary';
-import { HouseholdAlertDetails } from './HouseholdAlertDetails';
+import { HouseholdAlertCaveat } from './HouseholdAlertCaveat';
+import { HouseholdAlertList } from './HouseholdAlertList';
 
 interface HouseholdAlertsSheetProps {
   visible: boolean;
@@ -22,9 +23,9 @@ interface HouseholdAlertsSheetProps {
 }
 
 /**
- * What `HouseholdAlertBadge` opens, wherever it stands: what in the food the
- * household avoids, and whom each concerns. It stacks over a sheet it is opened
- * from.
+ * The one pop-up that says what in a food the household avoids, and whom each
+ * concerns. `HouseholdAlerts` opens it from its mark, and a tile that is itself
+ * the press opens it directly. It stacks over a sheet it is opened from.
  */
 export const HouseholdAlertsSheet: React.FC<HouseholdAlertsSheetProps> = ({
   visible,
@@ -48,7 +49,8 @@ export const HouseholdAlertsSheet: React.FC<HouseholdAlertsSheetProps> = ({
           {lead}
         </Text>
       ) : null}
-      <HouseholdAlertDetails alerts={alerts} isStale={isStale} />
+      <HouseholdAlertList alerts={alerts} />
+      <HouseholdAlertCaveat isStale={isStale} />
       {children}
     </View>
   </Sheet>

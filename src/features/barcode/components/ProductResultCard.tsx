@@ -66,6 +66,8 @@ interface ItemCardProps {
     listings: readonly BrandListing[];
     onAddToList: () => void;
   };
+  /** The mark of what the household avoids in it, beside its size. */
+  alerts?: React.ReactNode;
 }
 
 export const ProductResultCard: React.FC<ItemCardProps> = ({
@@ -76,6 +78,7 @@ export const ProductResultCard: React.FC<ItemCardProps> = ({
   onCreateVariant,
   editActionLabel,
   brandLists,
+  alerts,
 }) => {
   const { t } = useTranslation('barcode');
   const money = useMoney();
@@ -160,11 +163,14 @@ export const ProductResultCard: React.FC<ItemCardProps> = ({
               ))}
             </View>
           ) : null}
-          {netWeightLine !== null && (
-            <Text role="body" tone="secondary">
-              {netWeightLine}
-            </Text>
-          )}
+          <View style={styles.size}>
+            {netWeightLine !== null && (
+              <Text role="body" tone="secondary">
+                {netWeightLine}
+              </Text>
+            )}
+            {alerts}
+          </View>
           {item.price != null && (
             <Text role="subheading" tone="success">
               {money(item.price)}
@@ -240,6 +246,12 @@ const styles = StyleSheet.create(theme => ({
   },
   brandListings: {
     gap: theme.spacing.xs,
+  },
+  size: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: theme.spacing.sm,
   },
   // One line: the barcode, its format trailing quietly at the far end.
   itemDetails: {

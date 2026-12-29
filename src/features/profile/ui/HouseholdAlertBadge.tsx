@@ -9,10 +9,9 @@ import {
 import { useTranslation } from '#i18n';
 
 /**
- * The one mark a food takes anywhere in a list when the household avoids it:
- * how serious, and how many more. Its row or tile is what is pressed, and opens
- * a sheet with `HouseholdAlertDetails`. Nothing avoided draws nothing, which
- * never says the food is safe.
+ * The mark of a food the household avoids: how serious, and how many more. Only
+ * drawn, for a row or tile that is itself the press; `HouseholdAlerts` is the
+ * mark that opens its own pop-up.
  */
 export const HouseholdAlertBadge: React.FC<{
   alerts: readonly HouseholdAlert[];
