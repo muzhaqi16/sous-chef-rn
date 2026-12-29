@@ -27,7 +27,7 @@ import {
   queuedSubject,
   subjectTypeOf,
 } from './queuedSubject';
-import { nameOfChange, nameOfRows } from './changeName';
+import { nameOfChange, nameOfHeldRow, nameOfRows } from './changeName';
 import { OfflineRejectedError } from './OfflineRejectedError';
 import { QUEUE_FULL_CODE, QueueCapacityError } from './types';
 import type { QueuedMutation } from './types';
@@ -251,13 +251,17 @@ function entryFor(
     const orderedBy = orderOf(operation);
     if (orderedBy) queuedMutation.orderedBy = orderedBy;
   }
+  const { cache } = operation.client;
+  const { orderedBy } = queuedMutation;
   const name =
     nameOfChange(queuedMutation) ??
     nameOfRows(
-      operation.client.cache,
+      cache,
       queuedSubject(queuedMutation).subjectIds,
       subjectTypeOf(queuedMutation),
-    );
+    ) ??
+    // A batch has no name of its own: its stack's says what it is.
+    (orderedBy ? nameOfHeldRow(orderedBy) : undefined);
   if (name) queuedMutation.name = name;
   return queuedMutation;
 }
@@ -464,9 +468,20 @@ function waitsBehindQueuedWrite(operation: ApolloLink.Operation): boolean {
     variables: operation.variables,
     orderedBy: orderOf(operation),
   };
-  return [...holdsBack(write), ...dependencyIdsOf(write)].some(id =>
-    undelivered.has(id),
-  );
+  const pendingWrites = pendingWritesOf(operation.client.cache);
+  const own = pendingWriteOf(operation.getContext(), pendingWrites);
+  const rowIds = [
+    ...holdsBack(write),
+    ...(own ? pendingWrites.raisedBy(own.id) : []),
+  ];
+  if ([...rowIds, ...dependencyIdsOf(write)].some(id => undelivered.has(id))) {
+    return true;
+  }
+  // A row an undelivered write raises without naming it, as a cook does a stack.
+  return queueStore
+    .getPendingWrites()
+    .flatMap(({ id }) => pendingWrites.raisedBy(id))
+    .some(id => rowIds.includes(id));
 }
 
 function isMutation(operation: { query: DocumentNode }): boolean {

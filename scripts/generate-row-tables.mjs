@@ -324,8 +324,10 @@ ${table.fields
   indexes: [${table.indexes
     .map(index => `[${index.map(c => `'${c}'`).join(', ')}]`)
     .join(', ')}],${table.reach || table.feedMade ? '\n  partial: true,' : ''}${
-      table.defaults ? `\n  defaults: ${defaultsConstant},` : ''
-    }
+      table.raises
+        ? `\n  raises: [${table.raises.map(c => `'${c}'`).join(', ')}],`
+        : ''
+    }${table.defaults ? `\n  defaults: ${defaultsConstant},` : ''}
 };
 
 /** \`${table.constant}\` for typed queries through \`rowDb\`. */

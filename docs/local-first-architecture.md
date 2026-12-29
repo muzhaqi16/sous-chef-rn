@@ -196,7 +196,7 @@ because a write restored from the queue carries a deserialized document.
 | Part                          | Member                                                                                          | Does                                                                                  |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Queue settings (`LocalWrite`) | `subject`                                                                                       | Names the row, where it is not the input's `id`, and whether it is minted or deleted  |
-|                               | `orderedBy`                                                                                     | Names what the write stays in order behind, when its input names no row               |
+|                               | `orderedBy`                                                                                     | Names what the write stays in order behind, beyond the rows it names                  |
 |                               | `restsOn`                                                                                       | Names the writes whose refusal, on a row its input names, keeps that row back unsent  |
 |                               | `recoverable`, `conflict`, `settlesFromFeed`                                                    | How a refusal, a stale write, a feed pull and a resend settle it                      |
 | Row mutator (`RowMutator`)    | `capture`                                                                                       | Once, as the write is made: reads from the rows what its caller did not pass          |
@@ -581,12 +581,12 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
     API reachable);
   - (b) the reachability breaker is open (`apiReachable === false`);
   - (c) it names a row an undelivered queued write changes (`getUndeliveredIds`: pending, replaying or
-    parked for re-auth), as its subject or a parent (`dependencyIdsOf`). Sent at once it would overtake
-    that write: an edit before the create it names, or a second write at the same base version. It
-    queues behind it (`queuedReason: 'behind-queued'`) and `drainAfterPass` sends it next. A write
-    still in flight online is not in the queue, so an edit made while its row's create is on the wire
-    is sent at once, and can meet `NotFoundError` or a `VERSION_CONFLICT` against the local row's
-    version. That window is an open gap;
+    parked for re-auth), as its subject or a parent (`dependencyIdsOf`), or one of the two raises
+    the version of a row the other goes in order on (`raisedBy`: a cook, and a count of a stack it
+    draws on). Sent at once it would overtake that write: an edit before the create it names, or a
+    second write at the same base version. It queues behind it (`queuedReason: 'behind-queued'`) and
+    `drainAfterPass` sends it next. A write still on its way online holds later ones by the same
+    rows (`PendingWrites.send`), and the drain holds those behind a deferred entry by them too;
   - (d) a `localFirst` write sent online gets no result: a network error or a 5xx. A 502, 503 or 504
     also counts towards the breaker, as the API is not there; a 500 says one request broke;
   - (e) a `localFirst` write sent online is refused with a wait: a rate limit, or a shed (the API's
@@ -662,7 +662,11 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   whose row the server may hold, and one a later queued write needs: a list deleted with lines queued
   for it is created, filled and deleted in turn. Writes to
   one entity queued from the same base `version` are replayed in turn: once one lands, the next is moved onto the
-  version the server returned instead of conflicting with its sibling. A converged answer is the row
+  version the server returned instead of conflicting with its sibling. That holds for each row the
+  landed write names and each whose version it raises (`raises` in `replicaScopes.mjs`): a cook, a
+  package opened or one thrown out raises its stack's. A row its answer states and it did not raise,
+  as the list of a ticked line, moves nothing on, so another member's change of it is still met as a
+  conflict. A converged answer is the row
   as it stands, so past one step it carries another device's change: the writes behind it keep their
   version and meet that as a conflict. A create the server merged into
   a row it already held (`outcome: MERGED`) moves every write still queued against the minted id to

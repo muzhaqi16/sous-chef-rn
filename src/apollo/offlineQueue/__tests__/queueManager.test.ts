@@ -101,6 +101,7 @@ jest.mock('#apollo/clientRegistry', () => ({
 }));
 
 const mockPendingWrites = {
+  raisedBy: jest.fn<string[], [string]>(() => []),
   confirm: jest.fn(),
   conflictOf: jest.fn(),
   drop: jest.fn(),
@@ -932,10 +933,19 @@ describe('QueueManager', () => {
       expect(processed).toEqual(['mut-create-a', 'mut-create-b']);
     });
 
-    it('holds a write behind a deferred one it shares an order with', async () => {
+    it('holds a write behind a deferred one it shares an order with, or whose row that one raises', async () => {
+      mockPendingWrites.raisedBy.mockImplementation(id =>
+        id === 'write-add' ? ['stack-1'] : [],
+      );
       const add = makeMutation({
         id: 'mut-add',
         orderedBy: 'usualStores:home-1',
+        pendingWrite: { id: 'write-add', inputs: {} },
+      });
+      const count = makeMutation({
+        id: 'mut-count',
+        ...queuedMutationFor(AdjustPantryItemQuantityDocument),
+        variables: { input: { id: 'stack-1' } },
       });
       const remove = makeMutation({
         id: 'mut-remove',
@@ -948,6 +958,7 @@ describe('QueueManager', () => {
       (queueStore.getPendingMutationsForUser as jest.Mock).mockReturnValue([
         add,
         remove,
+        count,
         other,
       ]);
 

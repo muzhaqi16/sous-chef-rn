@@ -47,6 +47,10 @@ export class UnshownWrites implements LocalEffects {
     );
   }
 
+  raisedBy(): readonly string[] {
+    return [];
+  }
+
   confirm(id: string): void {
     this.drop(id);
   }

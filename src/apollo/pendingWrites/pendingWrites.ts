@@ -45,7 +45,8 @@ const REPLICA_SEND: { fetchPolicy: 'no-cache' } = { fetchPolicy: 'no-cache' };
 
 /** A write on its way, which a later write to its row or a child of it waits for. */
 interface Sending {
-  subjectIds: readonly string[];
+  /** Each row it names, and each whose version it raises. */
+  rowIds: readonly string[];
   mintedIds: readonly string[];
   answered: Promise<Answered>;
 }
@@ -232,15 +233,16 @@ export class PendingWrites {
       ...sentAs,
       ...dependencyIdsOf({ mutation: document, variables }),
     ]);
-    const earlier = [...this.sending.values()].filter(({ subjectIds: ids }) =>
-      ids.some(id => named.has(id)),
+    const rowIds = [...sentAs, ...this.raisedBy(write.id)];
+    const earlier = [...this.sending.values()].filter(entry =>
+      entry.rowIds.some(id => named.has(id) || rowIds.includes(id)),
     );
 
     let answer: (answered: Answered) => void = () => undefined;
     const answered = new Promise<Answered>(resolve => {
       answer = resolve;
     });
-    this.sending.set(write.id, { subjectIds: sentAs, mintedIds, answered });
+    this.sending.set(write.id, { rowIds, mintedIds, answered });
 
     // What waits on this write hears of it on every way out, or it waits forever.
     let outcome: Answered = {
@@ -286,7 +288,12 @@ export class PendingWrites {
       const { input } = remaining ?? current;
       const sentAt = replicaNow();
       const settled = await settle({
-        variables: this.onAnsweredVersion(document, { ...variables, input }),
+        variables: this.onAnsweredVersion(
+          { mutation: document, variables: { ...variables, input }, orderedBy },
+          landed
+            .filter(entry => entry.rowIds.some(id => rowIds.includes(id)))
+            .map(entry => entry.data ?? entry.settled.data),
+        ),
         context: { localFirst: !online, pendingWriteId: write.id },
         update: (_cache, result) => {
           data = result.data;
@@ -294,7 +301,7 @@ export class PendingWrites {
         ...this.sendPolicyOf(write.id),
       });
       if (settled.status === 'applied') {
-        this.noteAnsweredVersion(subjectIds, data ?? settled.data);
+        this.noteAnsweredVersion(rowIds, data ?? settled.data);
         this.confirm(write.id, data ?? settled.data, sentAt);
       } else if (settled.status === 'failed') {
         this.drop(write.id);
@@ -318,6 +325,11 @@ export class PendingWrites {
    */
   amend(id: string, inputs: LocalInputs): void {
     this.holderOf(id)?.amend(id, inputs);
+  }
+
+  /** The ids of the rows whose versions a write raises, named by it or not. */
+  raisedBy(id: string): readonly string[] {
+    return this.holderOf(id)?.raisedBy(id) ?? [];
   }
 
   /** What `write` stays in order behind, beyond the rows it names. */
@@ -509,25 +521,33 @@ export class PendingWrites {
   }
 
   /** Each row the answer returned, so a later write on any of them sends it. */
-  private noteAnsweredVersion(
-    subjectIds: readonly string[],
-    data: unknown,
-  ): void {
-    for (const subject of subjectIds) {
-      const returned = returnedVersionOf(data, subject);
-      if (returned !== undefined) this.answeredVersions.set(subject, returned);
+  private noteAnsweredVersion(rowIds: readonly string[], data: unknown): void {
+    for (const rowId of rowIds) {
+      const returned = returnedVersionOf(data, rowId);
+      if (returned !== undefined) this.answeredVersions.set(rowId, returned);
     }
   }
 
-  /** Versions only rise, so what an answer returned is never older than the lock. */
+  /**
+   * The write at the newest version answers returned of each row it states,
+   * those of the writes it waited `behind` among them. Versions only rise.
+   */
   private onAnsweredVersion<TVariables extends OperationVariables>(
-    mutation: DocumentNode,
-    variables: TVariables,
+    write: {
+      mutation: DocumentNode;
+      variables: TVariables;
+      orderedBy: string | undefined;
+    },
+    behind: readonly unknown[],
   ): TVariables {
-    const input = restatedVersions({ mutation, variables }, (rowId, lock) => {
-      const answered = this.answeredVersions.get(rowId);
-      return answered !== undefined && answered > lock ? answered : lock;
-    });
+    const { variables } = write;
+    const input = restatedVersions(write, (rowId, lock) =>
+      Math.max(
+        lock,
+        this.answeredVersions.get(rowId) ?? lock,
+        ...behind.map(data => returnedVersionOf(data, rowId) ?? lock),
+      ),
+    );
     return input === undefined || input === variables.input
       ? variables
       : { ...variables, input };

@@ -64,6 +64,7 @@ jest.mock('../queueStore', () => ({
     answered: jest.fn(),
     handBack: jest.fn(),
     getUndeliveredIds: jest.fn(() => new Set<string>()),
+    getPendingWrites: jest.fn(() => []),
     getQueuedWriteIds: jest.fn(() => new Set<string>()),
     narrowEarlier: jest.fn(() => []),
   },
@@ -679,14 +680,24 @@ describe('createQueueLink', () => {
         context: { localFirst: true },
       });
 
-    it('queues behind a write the server has not taken for its row', () => {
+    it.each([
+      { how: 'names', named: 'item-1', raised: [] },
+      { how: 'raises without naming', named: 'recipe-1', raised: ['item-1'] },
+    ])('queues behind an undelivered write that $how its row', row => {
       online();
-      undelivered.mockReturnValueOnce(new Set(['item-1']));
+      undelivered.mockReturnValueOnce(new Set([row.named]));
+      (queueStore.getPendingWrites as jest.Mock).mockReturnValueOnce([
+        { id: 'earlier' },
+      ]);
+      const operation = send({ id: 'item-1', name: 'Oat milk' });
+      jest
+        .spyOn(pendingWritesOf(operation.client.cache), 'raisedBy')
+        .mockImplementation(id => (id === 'earlier' ? row.raised : []));
       const forward = makeForward();
       const results: ApolloLink.Result[] = [];
 
       link
-        .request(send({ id: 'item-1', name: 'Oat milk' }), forward)
+        .request(operation, forward)
         .subscribe(result => results.push(result));
 
       expect(results.map(result => result.extensions)).toEqual([

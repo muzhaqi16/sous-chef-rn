@@ -60,6 +60,8 @@ export interface LocalEffects {
   refuse(id: string): void;
   /** Superseded or withdrawn: the screen ends on what is under it. */
   drop(id: string): void;
+  /** The ids of the rows whose versions the write raises, as last applied. */
+  raisedBy(id: string): readonly string[];
   /** Writes the person sent back: they show again. */
   reopen(writes: readonly PendingWrite[]): void;
   /** Rewrites each write's variables, as a merged create moves its followers. */

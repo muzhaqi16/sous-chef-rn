@@ -13,7 +13,10 @@
  * `serverMade` marks a type only the server creates, which gets no create
  * defaults; `feedMade` one only its own feed makes rows of, so another
  * answer naming it moves a held row and never makes a short one. `records` names the fields resting at null or empty where a
- * create names a record, which its defaults give a neutral one.
+ * create names a record, which its defaults give a neutral one. `raises`
+ * marks a type whose version any change of a row raises by one, and names the
+ * columns naming the rows whose versions rise with it. A type with a field the
+ * server only computes (a list's counts, a recipe's rating) has none.
  */
 export const REPLICA_SCOPES = [
   {
@@ -114,6 +117,7 @@ export const REPLICA_SCOPES = [
           { name: 'storageLocationId', path: ['storageLocation', 'id'] },
         ],
         indexes: [['pantryId', 'storageLocationId']],
+        raises: [],
         records: ['brand', 'packageSize', 'portionUnit', 'storageLocation'],
       },
       {
@@ -123,6 +127,7 @@ export const REPLICA_SCOPES = [
         rowType: 'PantryItemBatchRow',
         lifted: [],
         indexes: [['pantryItemId']],
+        raises: ['pantryItemId'],
       },
     ],
   },

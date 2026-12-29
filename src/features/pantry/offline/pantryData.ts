@@ -231,7 +231,10 @@ export function useCorrectPackageSize() {
             version: stack.version,
           },
         },
-        unitType === 'COUNT' ? { portions: amount } : { size },
+        {
+          pantryItemId,
+          ...(unitType === 'COUNT' ? { portions: amount } : { size }),
+        },
       ),
     );
   };

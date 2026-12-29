@@ -183,6 +183,14 @@ export interface ServerChange {
   also?: (tx: RowWriter) => void;
 }
 
+/** What a write did as it was last applied. */
+interface Applied {
+  /** The ids of the rows whose versions it raises (`RowTable.raises`). */
+  raised: ReadonlySet<string>;
+  /** The rows it took away, which its confirm removes. */
+  removed: ReadonlySet<string>;
+}
+
 const keyOf = (table: string, id: string) => `${table}\u0000${id}`;
 
 const rowKeyOf = (key: string): RowKey => {
@@ -214,8 +222,8 @@ export class RowWrites implements LocalEffects {
    * sent before it did not see the row, so its removal of it is not taken.
    */
   private readonly answeredAt = new Map<string, number>();
-  /** The rows each applied write took away, none included; its confirm removes them. */
-  private readonly removedBy = new Map<string, ReadonlySet<string>>();
+  /** What each applied write did to the rows, none included. */
+  private readonly applied = new Map<string, Applied>();
   /** Writes the phone settled itself, until those made before them settle. */
   private readonly kept = new Set<string>();
   private readonly byName = new Map<string, RowTable<unknown, unknown>>();
@@ -339,7 +347,7 @@ export class RowWrites implements LocalEffects {
       const reached = this.reachedBy(tx, id);
       const taken = [
         ...namedGone,
-        ...[...(this.removedBy.get(id) ?? [])].map(rowKeyOf),
+        ...[...(this.applied.get(id)?.removed ?? [])].map(rowKeyOf),
         // The copy held is from after the removal: someone put the row back.
       ].filter(
         key =>
@@ -376,7 +384,7 @@ export class RowWrites implements LocalEffects {
       this.rebuild(tx, next);
     });
     this.writes = next;
-    this.removedBy.delete(id);
+    this.applied.delete(id);
     this.noteAnswered(landed);
   }
 
@@ -387,7 +395,7 @@ export class RowWrites implements LocalEffects {
    * could not show it: nothing else holds it, so it must not read as done.
    */
   keep(id: string): boolean {
-    if (!this.removedBy.has(id)) return false;
+    if (!this.applied.has(id)) return false;
     this.kept.add(id);
     this.landKept();
     return true;
@@ -408,7 +416,7 @@ export class RowWrites implements LocalEffects {
     this.writes = next;
     for (const { id } of landing) {
       this.kept.delete(id);
-      this.removedBy.delete(id);
+      this.applied.delete(id);
     }
   }
 
@@ -420,6 +428,10 @@ export class RowWrites implements LocalEffects {
     for (const { table, row } of rows) {
       this.answeredAt.set(keyOf(table, row.id), now);
     }
+  }
+
+  raisedBy(id: string): readonly string[] {
+    return [...(this.applied.get(id)?.raised ?? [])];
   }
 
   /** The server refused it for good: the rows end on the server's copy. */
@@ -775,8 +787,8 @@ export class RowWrites implements LocalEffects {
     this.store.transaction(tx => this.rebuild(tx, next));
     this.writes = next;
     const kept = new Set(next.map(write => write.id));
-    for (const id of this.removedBy.keys()) {
-      if (!kept.has(id)) this.removedBy.delete(id);
+    for (const id of this.applied.keys()) {
+      if (!kept.has(id)) this.applied.delete(id);
     }
   }
 
@@ -835,7 +847,8 @@ export class RowWrites implements LocalEffects {
     if (!mutator) return;
     // Rows this write shadows count as touched only once it applied.
     const mine = new Set<string>();
-    const removing = new Set<string>();
+    const removed = new Set<string>();
+    const raised = new Set<string>();
     const reached = this.reachedBy(tx, write.id);
     const touch = (table: string, id: string) => {
       const key = keyOf(table, id);
@@ -845,23 +858,40 @@ export class RowWrites implements LocalEffects {
         this.writeShadow(tx, table, id, this.visibleRow(tx, table, id));
       }
     };
+    // A row whose server copy already shows the write is raised by it too.
+    const raise = (
+      table: RowTable<unknown, unknown>,
+      id: string,
+      row: SqlRow | null,
+    ) => {
+      if (!table.raises) return;
+      raised.add(id);
+      for (const column of table.raises) {
+        const other = row?.[column];
+        if (typeof other === 'string') raised.add(other);
+      }
+    };
     const edit: RowEdit = {
       ...this.reader(tx),
       put: (table, row) => {
+        raise(table, row.id, encodeRow(table, row));
         if (reached.has(keyOf(table.name, row.id))) return;
         touch(table.name, row.id);
         tx.put(table.name, encodeRow(table, row));
       },
       patch: (table, id, fields) => {
+        const row = this.visibleRow(tx, table.name, id);
+        if (!row) return;
+        raise(table, id, row);
         if (reached.has(keyOf(table.name, id))) return;
-        if (!this.visibleRow(tx, table.name, id)) return;
         touch(table.name, id);
         tx.patch(table.name, id, encodeColumns(table, fields));
       },
       remove: (table, id) => {
+        raise(table, id, this.visibleRow(tx, table.name, id));
         if (reached.has(keyOf(table.name, id))) return;
         touch(table.name, id);
-        removing.add(keyOf(table.name, id));
+        removed.add(keyOf(table.name, id));
         tx.remove(table.name, id);
       },
     };
@@ -871,13 +901,13 @@ export class RowWrites implements LocalEffects {
     } catch (error) {
       tx.read('ROLLBACK TO write_apply');
       tx.read('RELEASE write_apply');
-      this.removedBy.delete(write.id);
+      this.applied.delete(write.id);
       reportApplyFailed(write, error);
       return;
     }
     tx.read('RELEASE write_apply');
     mine.forEach(key => touched.add(key));
-    this.removedBy.set(write.id, removing);
+    this.applied.set(write.id, { raised, removed });
   }
 }
 

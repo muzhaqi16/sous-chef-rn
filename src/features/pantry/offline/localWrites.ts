@@ -716,6 +716,8 @@ const setStockRows: RowMutator<SetStockInputs> = {
 
 /** A batch's package as it was misread: what it truly holds, or divides into. */
 export type CorrectPackageInputs = {
+  /** The batch's stack, whose version the correction states. */
+  pantryItemId: string;
   size?: { value: number; unitId: string };
   portions?: number;
 };
@@ -1078,7 +1080,11 @@ export const changePantryItemUnitWrite = defineRowWrite(
 );
 export const correctPantryItemPackageSizeWrite = defineRowWrite(
   CorrectPantryItemPackageSizeDocument,
-  { rows: correctPackageRows },
+  {
+    subject: { key: 'batchId', versionOf: 'orderedBy' },
+    orderedBy: ({ inputs: { pantryItemId } }) => pantryItemId,
+    rows: correctPackageRows,
+  },
 );
 /**
  * An answer the server only counts: it changes no row, and one about a home

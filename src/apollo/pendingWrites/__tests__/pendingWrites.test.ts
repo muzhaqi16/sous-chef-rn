@@ -302,9 +302,13 @@ describe('PendingWrites', () => {
       });
     });
 
-    it('sends two writes to one row in order', async () => {
+    it.each([
+      { how: 'names', first: 'row-1', raised: [] },
+      { how: 'raises without naming', first: 'cook-1', raised: ['row-1'] },
+    ])('sends a write after an earlier one that $how its row', async row => {
       const pending = seeded();
-      const first = held(pending, SET_QUANTITY, { id: 'row-1', quantity: 2 });
+      jest.spyOn(pending, 'raisedBy').mockReturnValueOnce(row.raised);
+      const first = held(pending, SET_QUANTITY, { id: row.first, quantity: 2 });
       const second = held(pending, SET_QUANTITY, { id: 'row-1', quantity: 3 });
       await Promise.resolve();
 

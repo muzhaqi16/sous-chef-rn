@@ -65,6 +65,10 @@ export function nameOfRows(
   return names.length > 0 ? names.join(', ') : undefined;
 }
 
+/** What the person calls a row the replica holds, whatever its type. */
+export const nameOfHeldRow = (id: string): string | undefined =>
+  nameIn(heldReplicaWrites()?.heldRow(id, null));
+
 /** A row's name fields; a type has only one of them. */
 const storedRow = (cache: ApolloCache, type: string, id: string): unknown => {
   const cacheId = cache.identify({ __typename: type, id });

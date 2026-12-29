@@ -357,7 +357,7 @@ export class QueueManager {
     const blockedIds = new Set<string>(
       [QueueStatus.AUTH_ERROR, QueueStatus.PROCESSING]
         .flatMap(status => queueStore.getMutationsForUser(userId, status))
-        .flatMap(held => this.getAllEntityIds(held)),
+        .flatMap(held => this.orderedRowsOf(held)),
     );
     let refusedRows = queueStore.getRefusedRows(userId);
     for (const queued of mutations) {
@@ -387,12 +387,12 @@ export class QueueManager {
       }
       if (!mutation) continue;
 
-      const entityIds = this.getAllEntityIds(mutation);
+      const rowIds = this.orderedRowsOf(mutation);
       const dependencyIds = dependencyIdsOf(mutation);
-      if ([...entityIds, ...dependencyIds].some(id => blockedIds.has(id))) {
+      if ([...rowIds, ...dependencyIds].some(id => blockedIds.has(id))) {
         // Depends on an entry that has not landed; blocked itself, so anything
         // downstream of IT waits too.
-        for (const id of entityIds) blockedIds.add(id);
+        for (const id of rowIds) blockedIds.add(id);
         logger.info(
           `⏭️ Queue: ${mutation.id} waits behind an undelivered dependency`,
         );
@@ -415,7 +415,8 @@ export class QueueManager {
         // names, so the child is withdrawn rather than delayed.
         if (!result.success) {
           refusedRows = queueStore.getRefusedRows(userId);
-          for (const id of entityIds) {
+          // Read again: one refused for good raises no version any more.
+          for (const id of this.orderedRowsOf(mutation)) {
             if (!refusedRows.has(id)) blockedIds.add(id);
           }
           logger.info(
@@ -566,16 +567,15 @@ export class QueueManager {
     variables: OperationVariables,
   ): Promise<Record<string, unknown> | undefined> {
     const client = requireApolloClient();
-    // One subject moves from the version it sent, or by one with none; the
-    // rows of a list each from the version their entry states.
-    const [entityId, ...otherSubjects] = queuedSubject(mutation).subjectIds;
-    const stated = statedVersions({ mutation: mutation.mutation, variables });
-    const rebases: readonly (readonly [string, number | undefined])[] =
-      otherSubjects.length > 0
-        ? [...stated]
-        : entityId === undefined
-        ? []
-        : [[entityId, stated.get(entityId)]];
+    const writeId = mutation.pendingWrite?.id;
+    // Each row moves from the version it sent, or by one with none.
+    const moved = new Map<string, number | undefined>([
+      ...[
+        ...queuedSubject(mutation).subjectIds,
+        ...this.raisedBy(mutation),
+      ].map((id): [string, undefined] => [id, undefined]),
+      ...statedVersions({ ...mutation, variables }),
+    ]);
 
     logger.info(`🔄 Queue: Replaying ${mutation.operationName}`);
 
@@ -588,7 +588,6 @@ export class QueueManager {
     // Masking applies only to what `mutate` returns; `update` sees the fields
     // inside fragment spreads, which the reconcilers read.
     let unmaskedData: Record<string, unknown> | null | undefined;
-    const writeId = mutation.pendingWrite?.id;
     const sentAt = replicaNow();
     const result = await client.mutate({
       mutation: typedMutation,
@@ -622,9 +621,7 @@ export class QueueManager {
     // SUCCESS and dequeued while its rows still show the change.
     const outcome = classifyReplayResult(payload);
     if (outcome.status !== 'rejected') {
-      for (const [rebaseKey, capturedVersion] of rebases) {
-        this.rebasePending(mutation, rebaseKey, capturedVersion, payload);
-      }
+      this.rebasePending(mutation, moved, payload);
     }
     const pendingWriteId = mutation.pendingWrite?.id;
     const pendingWrites = pendingWritesOf(client.cache);
@@ -914,7 +911,7 @@ export class QueueManager {
 
     const input: unknown = mutation.variables.input;
     if (outcome === 'landed') {
-      this.rebasePending(mutation, entityId, versionOf(input), {
+      this.rebasePending(mutation, new Map([[entityId, versionOf(input)]]), {
         ...row,
         converged: true,
       });
@@ -1049,36 +1046,42 @@ export class QueueManager {
   }
 
   /**
-   * Moves writes still queued against `entityId` at this replay's base version
-   * onto the version the server returned, as they build on this one. Written
-   * to the queue, so a restart mid-drain keeps it.
+   * Moves the writes still queued on the rows this replay `moved`, each from
+   * the version it sent (undefined with none), onto the version the server
+   * returned, as they build on this one. Written to the queue, so a restart
+   * mid-drain keeps it.
    */
   private rebasePending(
     replayed: QueuedMutation,
-    entityId: string | undefined,
-    capturedVersion: number | undefined,
+    moved: ReadonlyMap<string, number | undefined>,
     payload: unknown,
   ): void {
-    if (entityId === undefined) return;
-    const returned = returnedVersionOf(payload, entityId);
-    if (returned === undefined) return;
-    // A write that sends no version (a usage, a restock) still moves the
-    // entry's by exactly one. A larger gap is another device's change, and
-    // the writes built before it must still meet it as a conflict.
-    const base = capturedVersion ?? returned - 1;
-    if (returned === base) return;
-    // A converged answer is the row as it stands, not as this write left it, so
-    // past one step the same goes for a write that sent its version.
     const converged = isRecord(payload) && payload.converged === true;
-    if (converged && returned !== base + 1) return;
-    this.rewritePending(
-      replayed,
-      pending => queuedSubject(pending).subjectIds.includes(entityId),
-      (input, { mutation }) =>
-        restatedVersions({ mutation, variables: { input } }, (rowId, version) =>
-          rowId === entityId && version === base ? returned : version,
-        ) ?? input,
-    );
+    const raised = this.raisedBy(replayed);
+    this.rewritePending(replayed, (input, { orderedBy, ...pending }) => {
+      // The server picks the packages a stack's change draws on, so one held
+      // behind the stack may have moved with it.
+      const follows = orderedBy !== undefined && raised.includes(orderedBy);
+      const next = restatedVersions(
+        { ...pending, orderedBy, variables: { input } },
+        (rowId, version) => {
+          const returned =
+            follows || moved.has(rowId)
+              ? returnedVersionOf(payload, rowId)
+              : undefined;
+          if (returned === undefined) return version;
+          // A write that sends no version (a usage, a restock) still moves the
+          // row's by exactly one. A larger gap is another device's change, and
+          // the writes built before it must still meet it as a conflict.
+          const base = moved.get(rowId) ?? returned - 1;
+          // A converged answer is the row as it stands, not as this write left
+          // it, so past one step the same goes for one that sent its version.
+          if (converged && returned !== base + 1) return version;
+          return version === base ? returned : version;
+        },
+      );
+      return next ?? input;
+    });
   }
 
   /**
@@ -1138,12 +1141,10 @@ export class QueueManager {
     for (const { id } of [...dropped, ...overwrites]) {
       this.settledByAdoption.add(id);
     }
-    this.rewritePending(
-      replayed,
-      pending =>
-        !this.settledByAdoption.has(pending.id) &&
-        mentionsId(pending.variables.input, mintedId),
-      input => inputOnSurvivingRow(input, adoption),
+    this.rewritePending(replayed, (input, { id }) =>
+      !this.settledByAdoption.has(id) && mentionsId(input, mintedId)
+        ? inputOnSurvivingRow(input, adoption)
+        : input,
     );
     pendingWritesOf(requireApolloClient().cache).followQueue(
       queueStore.getPendingWrites(),
@@ -1220,8 +1221,7 @@ export class QueueManager {
       // As a replay's answer would: the writes built on it move with it.
       this.rebasePending(
         entry,
-        row.entityId,
-        versionOf(entry.variables.input),
+        new Map([[row.entityId, versionOf(entry.variables.input)]]),
         { id: row.entityId, version: row.version },
       );
       pendingWrites.drop(write.id);
@@ -1239,10 +1239,9 @@ export class QueueManager {
     }
   }
 
-  /** Rewrites the input of each other pending write `affects` picks. */
+  /** Rewrites the input of each other pending write; the same input leaves it. */
   private rewritePending(
     replayed: WriteAt,
-    affects: (pending: QueuedMutation) => boolean,
     rewrite: (
       input: Record<string, unknown>,
       pending: QueuedMutation,
@@ -1257,7 +1256,6 @@ export class QueueManager {
       };
       const input: unknown = pending.variables.input;
       if (pending.id === replayed.id || !isRecord(input)) continue;
-      if (!affects(pending)) continue;
       const next = rewrite(input, pending);
       if (next !== input) {
         const variables = { ...pending.variables, input: next };
@@ -1317,6 +1315,18 @@ export class QueueManager {
   /** Every entity a queued write changes, one per row of a batch, and its order. */
   private getAllEntityIds(mutation: QueuedMutation): string[] {
     return holdsBack(mutation);
+  }
+
+  /** The rows whose versions its change raises, named by it or not. */
+  private raisedBy({ pendingWrite }: QueuedMutation): readonly string[] {
+    return pendingWrite
+      ? pendingWritesOf(requireApolloClient().cache).raisedBy(pendingWrite.id)
+      : [];
+  }
+
+  /** The rows it goes in order on: a write sharing one waits for the other. */
+  private orderedRowsOf(mutation: QueuedMutation): string[] {
+    return [...this.getAllEntityIds(mutation), ...this.raisedBy(mutation)];
   }
 
   /**

@@ -658,6 +658,7 @@ export function useOpenPantryItemBatch() {
         },
       },
       {
+        pantryItemId: batch.pantryItemId,
         entity: { __typename: 'PantryItemBatch', id: batchId },
         fields: { isOpened: true, openedAt: new Date().toISOString() },
       },
