@@ -67,6 +67,8 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A row's status is its `StatusLine` alone, with no border, tint or badge repeating it.
 - The whole row opens its detail; no row shows a chevron.
 - A control in a row sits beside the row's press (`RowFrame`), never inside it; `rightElement` holds nothing that presses.
+- What a person does to a thing they keep (edit, delete, remove) is under its row's pull, Edit before Delete, on every list alike, with no button on the card. A control shown on a row is its main act alone (a tick, a star, an add, a switch). A row of a form being filled in, and a prompt that comes and goes, keep a visible close.
+- A page of such rows is a `SwipeRowList` below its `ListWithControls`, and each row an `ItemCard`; a screen builds neither its own list nor its own card.
 - A row's secondary actions with no control of their own go to the surface as `accessibilityActions`.
 - A swipeable row takes `leftActions`/`rightActions` of `SwipeAction` descriptors (`key` is also the accessibility action name), built by `SwipeableItem/commonActions.ts`; a swipe row is handed its press (`SwipeRowPress`), and `GestureRowContext` makes `IconButton` press through RNGH.
 - A FlashList row a tap removes leaves through `useRowPresence` over `useRowReflow`: the write runs at the tap, never after the slide; the cell is a `PresenceRow` under `RowPresenceContext` and reads its row through the entity's preserved read (`usePreservedPantryItem`), and the list takes the hook's `rows` and `onScrollBeginDrag`.

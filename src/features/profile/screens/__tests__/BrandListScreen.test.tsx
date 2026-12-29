@@ -104,9 +104,9 @@ describe('BrandListScreen', () => {
 
     expect(screen.getByText('SodaCo')).toBeTruthy();
     expect(screen.getByText('parent')).toBeTruthy();
-    fireEvent.press(
-      screen.getByLabelText(t('a11y.removeNamed', { name: 'SodaCo' })),
-    );
+    fireEvent(screen.getByLabelText('SodaCo, parent'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'delete' },
+    });
     await server.receives(RemoveBrandFromListDocument);
 
     expect(server.requestsFor(RemoveBrandFromListDocument)).toEqual([

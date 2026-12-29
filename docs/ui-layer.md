@@ -112,10 +112,10 @@ because no check can tell them apart:
   (`OnboardingStepScaffold`).
 - **Presets.** `SubScreen` is a pushed screen whose back returns to the
   previous screen; `FormScreen` a full-screen form (close + save);
-  `DetailTemplate` a screen of card sections; `PaginatedHistoryScreen` a
-  `SubScreen` over one paginated list; `AuthWrapper` and
-  `OnboardingStepScaffold` the auth and onboarding shells; `SheetHeader` a form
-  sheet's bar (close, centred title, primary confirm).
+  `PaginatedHistoryScreen` a `SubScreen` over one paginated list; `AuthWrapper`
+  and `OnboardingStepScaffold` the auth and onboarding shells; `SheetHeader` a
+  form sheet's bar (close, centred title, primary confirm). A page of card
+  sections is a `SubScreen` holding `DetailSection`s.
 - **`Sheet`** (`src/components/templates/Sheet.tsx`) takes
   `view | form | list`. `view`, the default, scrolls its content in one
   `BottomSheetScrollView`: a content-sized sheet takes its height from it and
@@ -196,7 +196,7 @@ drawn. The tokens are `theme.layout`'s:
 | Between                            | Token             | Owner                                                                 |
 | ---------------------------------- | ----------------- | --------------------------------------------------------------------- |
 | a header and the first content     | `pageTop` (16)    | `Screen`'s `leadIn`, `CollapsingHeroDetail`'s card                    |
-| a page's sections                  | `sectionGap` (24) | `Screen` content, `DetailTemplate`, `CollapsingHeroDetail`            |
+| a page's sections                  | `sectionGap` (24) | `Screen` content, `CollapsingHeroDetail`                              |
 | blocks in a section, form or sheet | `stackGap` (16)   | `FormScreen` body, `Sheet` content, `DialogBody`, `DynamicFormFields` |
 | a heading and its content          | `spacing.sm` (8)  | `SectionHeaderRow`; a field's label and control                       |
 | list rows                          | `rowGap` (8)      | the row (`RowCard`): FlashList positions cells itself                 |
@@ -265,9 +265,9 @@ core and have no React Native in them. A host registers what shows them:
 
 ## The list row
 
-Four shells compose one row — `BaseItemCard` (pantry), `ListItem` (shopping list,
-meal plan), `ItemCard` and `RecipeCardView` — so the row lives in one place and
-they read it (`ui.md` § Rows).
+Three shells compose one row — `BaseItemCard` (pantry), `ListItem` (shopping list,
+meal plan) and `ItemCard` (the standard card, recipes included) — so the row lives
+in one place and they read it (`ui.md` § Rows).
 
 - **The card.** `RowCard` (`src/components/atoms/RowCard.tsx`) draws the fill,
   every corner rounded, the shadow (`theme.shadows.card`) and the `rowGap`
@@ -297,7 +297,9 @@ they read it (`ui.md` § Rows).
   RNGH, which a control inside a `Swipeable` needs.
 - **Text** is `rowType` (`src/theme/foundations/type.ts`): `title` for the row's
   name and its trailing value, `subtitle` for everything supporting them,
-  named through `rowType` so no screen picks its own row title size.
+  named through `rowType` so no screen picks its own row title size. What
+  matters least, such as the place a location is inside, is the row's `note`: a
+  smaller, quieter line under the subtitle, drawn by `ListItem`.
 - **A thumbnail's margin** would double-space the one slot that has it:
   `rowContent`'s `gap` spaces every slot.
 - **Skeleton rows** are `RowCard`s over the same primitives, so a run of them
@@ -719,6 +721,10 @@ The rules are in `ui.md` § Rows; the mechanisms:
 - **Universal and domain verbs.** Edit and delete are the only universal verbs,
   with builders in `SwipeableItem/commonActions.ts`. A domain-flavoured action
   belongs to its feature (`src/features/pantry/components/pantrySwipeActions.ts`).
+- **`SwipeRowList`** (`src/components/organisms/SwipeRowList.tsx`) is the page of
+  things a person keeps: own and saved recipes, storage locations, a brand list.
+  It holds RNGH's scroll view, one row open at a time, the slide-out of a removed
+  row and the page gutter, and hands each row what it needs of them (`ListedRow`).
 - **`removesRow: true`** hands the action to the list with its row
   (`resolveRowActions` → `onRemoveRow(id, commit)`), which runs it at the tap
   and slides the row out (`SortableList`). `SwipeableItem` ignores it, since the

@@ -19,7 +19,7 @@ import { useTextEnlarged } from '#hooks/ui/useTextEnlarged';
 
 export interface ListItemProps {
   children?: React.ReactNode;
-  /** A pressable row's spoken label; title, subtitle and badge when absent. */
+  /** A pressable row's spoken label; title, subtitle, note and badge when absent. */
   accessibilityLabel?: string;
   /**
    * Replaces the pressable row's "Tap to view details" for a row whose tap does
@@ -32,6 +32,8 @@ export interface ListItemProps {
   subtitle?: string | React.ReactNode;
   /** Max lines for a text subtitle before truncating. Defaults to 1. */
   subtitleNumberOfLines?: number;
+  /** What matters least on the row: a smaller, quieter line under the subtitle. */
+  note?: string;
   onPress?: () => void;
   /** A pressable row's second action, such as a folder's manage menu. */
   onLongPress?: () => void;
@@ -66,6 +68,7 @@ const ListItemComponent: React.FC<ListItemProps> = ({
   titleNumberOfLines = 2,
   subtitle,
   subtitleNumberOfLines = 1,
+  note,
   onPress,
   onLongPress,
   selected,
@@ -124,6 +127,7 @@ const ListItemComponent: React.FC<ListItemProps> = ({
           ) : (
             <View style={styles.subtitleContainer}>{subtitle}</View>
           ))}
+        {note ? <ListItemNote>{note}</ListItemNote> : null}
       </View>
       {!!badge &&
         (badge.lines ? (
@@ -142,7 +146,7 @@ const ListItemComponent: React.FC<ListItemProps> = ({
         onLongPress,
         accessibilityLabel:
           accessibilityLabel ??
-          accessibilityLabelOf(title, subtitleText, badge?.text),
+          accessibilityLabelOf(title, subtitleText, note, badge?.text),
         accessibilityHint: accessibilityHint ?? t('labels.tapToViewDetails'),
         accessibilityState: {
           disabled: isPurchased,
@@ -213,6 +217,21 @@ const ListItemSubtitle: React.FC<{
   );
 };
 
+const ListItemNote: React.FC<{ children: string }> = ({ children }) => {
+  const enlarged = useTextEnlarged();
+  return (
+    <Text
+      role={rowType.subtitle}
+      size="2xs"
+      tone="tertiary"
+      style={styles.note}
+      numberOfLines={enlarged ? 2 : 1}
+    >
+      {children}
+    </Text>
+  );
+};
+
 export const ListItem = ListItemComponent;
 
 const styles = StyleSheet.create(theme => ({
@@ -252,5 +271,9 @@ const styles = StyleSheet.create(theme => ({
   },
   subtitleContainer: {
     marginTop: theme.layout.rowTextGap,
+  },
+  // Leading of its own: the subtitle's would leave it as tall as that line.
+  note: {
+    lineHeight: Math.round(theme.fonts.size['2xs'] * 1.25),
   },
 }));

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { StyleSheet } from 'react-native-unistyles';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { kitTestIDs } from '#components/testIDs';
 import {
@@ -14,9 +13,9 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { MatchServingsSheet } from '#features/recipes/components/MatchServingsSheet';
 import { SavedMatchNote } from '#features/recipes/components/SavedMatchNote';
 import {
-  RecipeCardList,
-  type ListedCard,
-} from '#features/recipes/components/RecipeCardList';
+  SwipeRowList,
+  type ListedRow,
+} from '#components/organisms/SwipeRowList';
 import { SavedRecipeCard } from '#features/recipes/components/SavedRecipeCard';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
@@ -221,7 +220,7 @@ const SavedRecipesContent: React.FC = () => {
       />
     ) : null;
 
-  const renderCard = (saved: SavedRecipeListing, card: ListedCard) => (
+  const renderCard = (saved: SavedRecipeListing, card: ListedRow) => (
     <SavedRecipeCard
       saved={saved}
       match={matching.verdictOn(saved.recipeId)}
@@ -275,12 +274,11 @@ const SavedRecipesContent: React.FC = () => {
             empty={emptyProps()}
           />
         ) : (
-          <RecipeCardList
+          <SwipeRowList
             name="SavedRecipes"
             rows={filteredRecipes}
             keyOf={keyExtractor}
-            renderCard={renderCard}
-            contentStyle={styles.listContent}
+            renderRow={renderCard}
             refreshing={refreshing}
             onRefresh={handleRefresh}
           />
@@ -339,9 +337,3 @@ export const SavedRecipes: React.FC = () => {
     </HeldDataGate>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  listContent: {
-    paddingHorizontal: theme.layout.pageGutter,
-  },
-}));

@@ -1,9 +1,6 @@
 import { toastService } from '#services/toastService';
 import { useDataState } from '#hooks/app/useDataState';
-import type {
-  StorageLocation,
-  StorageLocationChanges,
-} from '#entities/storageLocation/domain/storageLocation';
+import type { StorageLocationChanges } from '#entities/storageLocation/domain/storageLocation';
 import { useStorageLocationsRead } from './useStorageLocationsRead';
 import type { LocationFieldsInputs } from '#features/catalog/offline/localWrites';
 import {
@@ -16,61 +13,7 @@ import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStora
 import { useTranslation } from '#i18n';
 import { deleteStorageLocationWrite } from '#features/catalog/offline/localWrites';
 import type { EntityKey } from '#apollo/utils/entityKey';
-
-/** Flat storage-location node, as the replica holds it. */
-type FlatStorageLocation = StorageLocation;
-
-/** Flat node augmented with the nested children built by {@link buildTreeFromFlatList}. */
-type StorageLocationTreeNode = FlatStorageLocation & {
-  childLocations: StorageLocationTreeNode[];
-};
-
-/**
- * Build a tree structure from a flat list of locations using parentLocation references
- */
-function buildTreeFromFlatList(
-  locations: FlatStorageLocation[],
-): StorageLocationTreeNode[] {
-  const locationMap = new Map<string, StorageLocationTreeNode>(
-    locations.map(loc => [loc.id, { ...loc, childLocations: [] }]),
-  );
-
-  // Array to hold root locations (locations without a parent)
-  const roots: StorageLocationTreeNode[] = [];
-
-  // Build the tree structure
-  locations.forEach(location => {
-    const node = locationMap.get(location.id);
-    if (!node) return;
-
-    if (location.parentLocation?.id) {
-      // This location has a parent, add it to parent's children
-      const parent = locationMap.get(location.parentLocation.id);
-      if (parent) {
-        parent.childLocations.push(node);
-      } else {
-        // Parent not found, treat as root
-        roots.push(node);
-      }
-    } else {
-      // No parent, this is a root location
-      roots.push(node);
-    }
-  });
-
-  // Sort roots and children by sortOrder
-  const sortBySortOrder = (
-    a: StorageLocationTreeNode,
-    b: StorageLocationTreeNode,
-  ) => a.sortOrder - b.sortOrder;
-  roots.sort(sortBySortOrder);
-  roots.forEach(function sortChildren(node) {
-    node.childLocations.sort(sortBySortOrder);
-    node.childLocations.forEach(sortChildren);
-  });
-
-  return roots;
-}
+import { nestLocations } from '#features/catalog/domain/nestedLocations';
 
 /**
  * Hook for managing storage locations in a home
@@ -161,7 +104,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
   const locations = held ?? [];
 
   // Keyed on ids, so same-name locations under different parents stay distinct.
-  const tree = buildTreeFromFlatList(locations);
+  const nested = nestLocations(locations);
   // A failed or offline read is never "no locations": the screen would offer
   // to add one the household may already have.
   const state = useDataState({
@@ -174,7 +117,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
   return {
     // Data
     locations,
-    tree,
+    nested,
     state,
     creating,
     updating: update.updating,

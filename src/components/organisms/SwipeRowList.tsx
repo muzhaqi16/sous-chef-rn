@@ -4,7 +4,7 @@ import {
   type FlashListRef,
   type ListRenderItemInfo,
 } from '@shopify/flash-list';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { StyleSheet } from 'react-native-unistyles';
 import { PresenceRow } from '#components/atoms/PresenceRow';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
@@ -26,39 +26,42 @@ import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
 // Every row is the same component, so one recycling pool is correct.
 const getItemType = () => 'item';
 
-/** What the list gives each of its cards. */
-export interface ListedCard {
-  /** Runs `write` at once, as the card slides out in its place. */
+/** What the list gives each of its rows. */
+export interface ListedRow {
+  /** Runs `write` at once, as the row slides out in its place. */
   onRemove: (write: () => void) => void;
-  /** Closes the card swiped open before. */
+  /** Closes the row swiped open before. */
   onSwipeableWillOpen: (ref: SwipeableRef) => void;
 }
 
-interface RecipeCardListProps<Row> {
+interface SwipeRowListProps<Row> {
   /** Names the list in the performance records. */
   name: string;
   rows: readonly Row[];
   /** At module scope: it is read in state updates. */
   keyOf: (row: Row) => string;
-  renderCard: (row: Row, listed: ListedCard) => React.ReactElement;
+  renderRow: (row: Row, listed: ListedRow) => React.ReactElement;
   refreshing: boolean;
   onRefresh: () => void;
   footer?: React.ReactElement;
-  /** The page's gutter, which its screen owns. */
-  contentStyle: StyleProp<ViewStyle>;
+  testID?: string;
 }
 
-/** The recipe cards a person keeps, their own or saved, under fixed controls. */
-export function RecipeCardList<Row>({
+/**
+ * The rows of things a person keeps, each with its actions under the pull, below
+ * the fixed controls of a `ListWithControls`. It is the page, so it holds the
+ * gutter.
+ */
+export function SwipeRowList<Row>({
   name,
   rows,
   keyOf,
-  renderCard,
+  renderRow,
   refreshing,
   onRefresh,
   footer,
-  contentStyle,
-}: RecipeCardListProps<Row>) {
+  testID,
+}: SwipeRowListProps<Row>) {
   const listInset = useScreenListInset({ belowControls: true });
   const flashListRef = useRef<FlashListRef<Row>>(null);
   const reflow = useRowReflow(flashListRef);
@@ -79,7 +82,7 @@ export function RecipeCardList<Row>({
     const key = keyOf(item);
     return (
       <PresenceRow rowKey={key}>
-        {renderCard(item, {
+        {renderRow(item, {
           onRemove: write => {
             presence.slideOut(key);
             write();
@@ -95,6 +98,7 @@ export function RecipeCardList<Row>({
       <RowPresenceContext.Provider value={presence.presence}>
         <FlashList
           ref={flashListRef}
+          testID={testID}
           renderScrollComponent={SwipeAwareScrollComponent}
           CellRendererComponent={perfCallbacks.CellRendererComponent}
           onLoad={perfCallbacks.onLoad}
@@ -113,10 +117,16 @@ export function RecipeCardList<Row>({
               onRefresh={onRefresh}
             />
           }
-          contentContainerStyle={[contentStyle, listInset]}
+          contentContainerStyle={[styles.content, listInset]}
           {...FLASHLIST_DEFAULTS.fullScreen}
         />
       </RowPresenceContext.Provider>
     </RowReflowContext.Provider>
   );
 }
+
+const styles = StyleSheet.create(theme => ({
+  content: {
+    paddingHorizontal: theme.layout.pageGutter,
+  },
+}));

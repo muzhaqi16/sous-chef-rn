@@ -1,9 +1,7 @@
 import React from 'react';
-import { RowCard } from '#components/atoms/RowCard';
 import { useTranslation } from '#i18n';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
-import { ListItem } from '#components/molecules/ListItem';
-import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem';
+import { ItemCard } from '#components/organisms/ItemCard';
 import type {
   SwipeAction,
   SwipeableRef,
@@ -63,24 +61,16 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
   });
 
   return (
-    <RowCard>
-      <SwipeableItem
-        itemId={recipeId}
-        accessibilityLabel={accessibilityLabel}
-        rightActions={actions}
-        onPress={onPress}
-        onSwipeableWillOpen={onSwipeableWillOpen}
-      >
-        {press => (
-          <ListItem
-            swipe={press}
-            leftElement={<RowThumbnail uri={imageUrl} />}
-            title={name}
-            subtitle={subtitle === '' ? undefined : subtitle}
-            badge={badge}
-          />
-        )}
-      </SwipeableItem>
-    </RowCard>
+    <ItemCard
+      id={recipeId}
+      title={name}
+      subtitle={subtitle === '' ? undefined : subtitle}
+      badge={badge}
+      leftElement={<RowThumbnail uri={imageUrl} />}
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      rightActions={actions}
+      onSwipeableWillOpen={onSwipeableWillOpen}
+    />
   );
 };

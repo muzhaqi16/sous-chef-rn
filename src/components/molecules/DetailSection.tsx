@@ -8,10 +8,6 @@ interface DetailSectionProps {
   title?: string;
   /** Drops horizontal padding for children that manage their own insets. */
   flush?: boolean;
-  /** No card chrome (background/shadow/padding) — keeps only the section rhythm. */
-  transparent?: boolean;
-  /** Expands to fill available vertical space (useful for empty states). */
-  fill?: boolean;
   /**
    * Its rows each draw a divider below them, so the last one is clipped and a
    * divider only ever separates two rows. Never over a child with a shadow,
@@ -22,47 +18,33 @@ interface DetailSectionProps {
 }
 
 /**
- * The single detail-card primitive: detail screens compose it directly and
- * DetailTemplate renders its sections through it, so radius/shadow/heading and
- * the built-in vertical rhythm stay identical everywhere. It carries no
- * horizontal inset: the page container it sits in owns the gutter.
+ * The single detail-card primitive, so radius, shadow, heading and the built-in
+ * vertical rhythm stay identical everywhere. It carries no horizontal inset: the
+ * page container it sits in owns the gutter.
  */
 export const DetailSection: React.FC<DetailSectionProps> = ({
   title,
   flush,
-  transparent,
-  fill,
   dividedRows,
   children,
-}) =>
-  transparent ? (
-    <View style={fill ? styles.fill : undefined}>
-      {!!title && (
-        <SectionHeader style={styles.sectionHeading}>{title}</SectionHeader>
-      )}
-      {children}
-    </View>
-  ) : (
-    <Card
-      radius="xl"
-      padding="none"
-      style={[
-        flush ? styles.sectionFlush : styles.section,
-        !!fill && styles.fill,
-      ]}
-    >
-      {!!title && (
-        <SectionHeader style={styles.sectionHeading}>{title}</SectionHeader>
-      )}
-      {dividedRows ? (
-        <View style={[styles.clipLastDivider, !!fill && styles.fill]}>
-          <View style={[styles.rows, !!fill && styles.fill]}>{children}</View>
-        </View>
-      ) : (
-        children
-      )}
-    </Card>
-  );
+}) => (
+  <Card
+    radius="xl"
+    padding="none"
+    style={flush ? styles.sectionFlush : styles.section}
+  >
+    {!!title && (
+      <SectionHeader style={styles.sectionHeading}>{title}</SectionHeader>
+    )}
+    {dividedRows ? (
+      <View style={styles.clipLastDivider}>
+        <View style={styles.rows}>{children}</View>
+      </View>
+    ) : (
+      children
+    )}
+  </Card>
+);
 
 const styles = StyleSheet.create(theme => ({
   section: {
@@ -71,9 +53,6 @@ const styles = StyleSheet.create(theme => ({
   },
   sectionFlush: {
     paddingVertical: theme.spacing.xs,
-  },
-  fill: {
-    flex: 1,
   },
   clipLastDivider: {
     overflow: 'hidden',

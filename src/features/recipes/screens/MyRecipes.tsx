@@ -2,16 +2,15 @@ import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
-import { StyleSheet } from 'react-native-unistyles';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useDeleteRecipe } from '#features/recipes/hooks/useDeleteRecipe';
 import { MyRecipeCard } from '#features/recipes/components/MyRecipeCard';
 import {
-  RecipeCardList,
-  type ListedCard,
-} from '#features/recipes/components/RecipeCardList';
+  SwipeRowList,
+  type ListedRow,
+} from '#components/organisms/SwipeRowList';
 import type { Recipe } from '#entities/recipe/domain/recipe';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
@@ -72,7 +71,7 @@ const MyRecipesContent: React.FC = () => {
   // A refused removal is reported, and its row comes back with it.
   const askToDelete = (
     { id, name }: Recipe,
-    onRemove: ListedCard['onRemove'],
+    onRemove: ListedRow['onRemove'],
   ) => {
     alertService.alert(
       t('recipes.deleteRecipeA11y'),
@@ -87,7 +86,7 @@ const MyRecipesContent: React.FC = () => {
 
   const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
 
-  const renderCard = (recipe: Recipe, listed: ListedCard) => (
+  const renderCard = (recipe: Recipe, listed: ListedRow) => (
     <MyRecipeCard
       recipe={recipe}
       match={verdictOn(recipe.id)}
@@ -121,12 +120,11 @@ const MyRecipesContent: React.FC = () => {
             empty={emptyProps}
           />
         ) : (
-          <RecipeCardList
+          <SwipeRowList
             name="MyRecipes"
             rows={filteredRecipes}
             keyOf={keyExtractor}
-            renderCard={renderCard}
-            contentStyle={styles.listContent}
+            renderRow={renderCard}
             refreshing={refreshing}
             onRefresh={handleRefresh}
             footer={
@@ -156,9 +154,3 @@ export const MyRecipes: React.FC = () => {
     </HeldDataGate>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  listContent: {
-    paddingHorizontal: theme.layout.pageGutter,
-  },
-}));

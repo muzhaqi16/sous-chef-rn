@@ -1,92 +1,74 @@
 'use no memo';
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
+import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import { StorageLocationCard } from '#features/catalog/ui/StorageLocationCard';
-import { StorageType } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 
 const t = translateIn('catalog');
 
+const FRIDGE: StorageLocation = {
+  id: 'loc-fridge',
+  homeId: 'h1',
+  name: 'Kitchen Fridge',
+  type: 'REFRIGERATOR',
+  isDefault: false,
+  storageState: null,
+  description: null,
+  color: null,
+  capacity: null,
+  capacityUnitText: null,
+  isClimateControlled: false,
+  sortOrder: 0,
+  parentLocation: null,
+  parentName: null,
+  itemCount: 12,
+};
+
+const renderCard = (location: Partial<StorageLocation> = {}) =>
+  render(
+    <StorageLocationCard
+      location={{ ...FRIDGE, ...location }}
+      onEdit={jest.fn()}
+      onDelete={jest.fn()}
+      onSetDefault={jest.fn()}
+    />,
+  );
+
 describe('StorageLocationCard', () => {
-  const defaultLocation = {
-    name: 'Kitchen Fridge',
-    type: StorageType.Refrigerator,
-    itemCount: 12,
-    parentLocation: null,
-  };
+  const told: [string, Partial<StorageLocation>, string][] = [
+    ['its type and items', {}, 'Refrigerator • 12 items'],
+    ['a single item', { itemCount: 1 }, 'Refrigerator • 1 item'],
+    [
+      'its temperature and capacity',
+      { storageState: 'FROZEN', capacity: 40, capacityUnitText: 'litres' },
+      'Refrigerator • Frozen • 12 items / 40 litres',
+    ],
+    [
+      'the location it is in',
+      { parentLocation: { id: 'loc-kitchen' }, parentName: 'Kitchen' },
+      'Inside Kitchen',
+    ],
+  ];
 
-  const defaultProps = {
-    location: defaultLocation,
-    isDefault: false,
-    onPress: jest.fn(),
-    onEdit: jest.fn(),
-    onDelete: jest.fn(),
-    onSetDefault: jest.fn(),
-  };
+  it.each(told)('says %s', (_, location, details) => {
+    renderCard(location);
 
-  beforeEach(() => {
-    jest.clearAllMocks();
+    expect(screen.getByText('Kitchen Fridge')).toBeVisible();
+    expect(screen.getByText(details)).toBeVisible();
   });
 
-  it('renders location name', () => {
-    render(<StorageLocationCard {...defaultProps} />);
-    expect(screen.getByText('Kitchen Fridge')).toBeTruthy();
-  });
+  it.each([
+    ['is marked as the default', true],
+    ['offers to become the default', false],
+  ])('%s', (_, isDefault) => {
+    renderCard({ isDefault });
 
-  it('names its storage type', () => {
-    render(<StorageLocationCard {...defaultProps} />);
-    expect(
-      screen.getByText(`${t('storageLocationForm.typeRefrigerator')} • `),
-    ).toBeVisible();
-  });
-
-  it('renders item count with correct pluralization', () => {
-    render(<StorageLocationCard {...defaultProps} />);
-    expect(screen.getByText(/12 items/)).toBeTruthy();
-  });
-
-  it('renders singular item for count of 1', () => {
-    render(
-      <StorageLocationCard
-        {...defaultProps}
-        location={{ ...defaultLocation, itemCount: 1 }}
-      />,
+    expect(screen.queryAllByText(t('labels.defaultBadge'))).toHaveLength(
+      isDefault ? 1 : 0,
     );
-    expect(screen.getByText(/1 item/)).toBeTruthy();
-  });
-
-  it('renders Default badge when isDefault is true', () => {
-    render(<StorageLocationCard {...defaultProps} isDefault={true} />);
-    expect(screen.getByText('Default')).toBeTruthy();
-  });
-
-  it('renders Set Default button when not default', () => {
-    render(<StorageLocationCard {...defaultProps} />);
-    expect(screen.getByText('Set default')).toBeTruthy();
-  });
-
-  it('hides Set Default button when isDefault', () => {
-    render(<StorageLocationCard {...defaultProps} isDefault={true} />);
-    expect(screen.queryByText('Set default')).toBeNull();
-  });
-
-  it('renders Edit and Delete buttons', () => {
-    render(<StorageLocationCard {...defaultProps} />);
-    expect(screen.getByText('Edit')).toBeTruthy();
-    expect(screen.getByText('Delete')).toBeTruthy();
-  });
-
-  it('calls onEdit when Edit is pressed', async () => {
-    const user = userEvent.setup();
-    render(<StorageLocationCard {...defaultProps} />);
-    await user.press(screen.getByText('Edit'));
-    expect(defaultProps.onEdit).toHaveBeenCalled();
-  });
-
-  it('calls onDelete when Delete is pressed', async () => {
-    const user = userEvent.setup();
-    render(<StorageLocationCard {...defaultProps} />);
-    await user.press(screen.getByText('Delete'));
-    expect(defaultProps.onDelete).toHaveBeenCalled();
+    expect(screen.queryAllByLabelText(t('labels.setDefault'))).toHaveLength(
+      isDefault ? 0 : 1,
+    );
   });
 });

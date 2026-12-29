@@ -3,7 +3,6 @@ import {
   fireEvent,
   screen,
   userEvent,
-  within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
@@ -107,18 +106,15 @@ const cardNames = () =>
     .getAllByText(/^(Pantry|Kitchen|Fridge)$/)
     .map(node => String(node.props.children));
 
-/** The card titled `name`: the nearest ancestor of its title holding its actions. */
-const cardOf = (name: string) => {
-  let card = screen.getByText(name);
-  while (card.parent && !within(card).queryByText(t('labels.delete'))) {
-    card = card.parent;
-  }
-  return card;
-};
+/** The card of the location named `name`, which a tap opens. */
+const cardOf = (name: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${name}, `) });
 
-const pressIn = async (name: string, label: string) => {
-  await userEvent.setup().press(within(cardOf(name)).getByText(label));
-};
+/** Runs an action under the pull of the card named `name`. */
+const pull = (name: string, actionName: 'edit' | 'delete') =>
+  fireEvent(cardOf(name), 'accessibilityAction', {
+    nativeEvent: { actionName },
+  });
 
 /** Presses a button of the last alert raised. */
 async function answerAlert(text: string) {
@@ -174,15 +170,18 @@ describe('the storage locations', () => {
     expect(reachReads(server)).toHaveLength(2);
   });
 
-  it('nest sub-locations in the tree view', async () => {
+  it('say what each is inside, or nest it there in the tree view', async () => {
     openLocations({ held: [{ ...FRIDGE, sortOrder: 0 }, KITCHEN] });
     expect(cardNames()).toEqual(['Fridge', 'Kitchen']);
+    expect(screen.getByText('Inside Kitchen')).toBeVisible();
 
     await userEvent
       .setup()
       .press(screen.getByText(t('storageLocations.treeView')));
 
     expect(cardNames()).toEqual(['Kitchen', 'Fridge']);
+    expect(screen.queryByText('Inside Kitchen')).not.toBeOnTheScreen();
+    expect(cardOf('Fridge')).toHaveAccessibleName(/Inside Kitchen/);
   });
 });
 
@@ -254,7 +253,7 @@ describe('a location', () => {
       server: new EdgeServer().holds(UpdateStorageLocationDocument),
     });
 
-    await pressIn('Fridge', t('labels.edit'));
+    await userEvent.setup().press(cardOf('Fridge'));
     expect(screen.getByDisplayValue('Fridge')).toBeOnTheScreen();
     await nameAndConfirm('Big fridge', t('labels.update'));
     await server.receives(UpdateStorageLocationDocument);
@@ -266,6 +265,16 @@ describe('a location', () => {
       name: 'Big fridge',
       parentLocationId: KITCHEN.id,
     });
+  });
+
+  it('can go in any other location but one inside it', async () => {
+    openLocations();
+    await userEvent.setup().press(cardOf('Kitchen'));
+
+    // Each has its card behind the sheet; a choice of parent shows its name again.
+    expect(screen.getAllByText('Pantry')).toHaveLength(2);
+    expect(screen.getAllByText('Kitchen')).toHaveLength(1);
+    expect(screen.getAllByText('Fridge')).toHaveLength(1);
   });
 
   it('is edited keeping the temperature and capacity it holds', async () => {
@@ -283,7 +292,7 @@ describe('a location', () => {
       server: new EdgeServer().holds(UpdateStorageLocationDocument),
     });
 
-    await pressIn('Drinks fridge', t('labels.edit'));
+    pull('Drinks fridge', 'edit');
     await nameAndConfirm('Big fridge', t('labels.update'));
     await server.receives(UpdateStorageLocationDocument);
 
@@ -301,7 +310,9 @@ describe('a location', () => {
       server: new EdgeServer().holds(MarkStorageLocationAsDefaultDocument),
     });
 
-    await pressIn('Kitchen', t('labels.setDefault'));
+    // Pantry is the default, so the first star is Kitchen's.
+    const [star] = screen.getAllByLabelText(t('labels.setDefault'));
+    await userEvent.setup().press(star!);
     await server.receives(MarkStorageLocationAsDefaultDocument);
 
     expect(
@@ -317,7 +328,7 @@ describe('a location', () => {
       server: new EdgeServer().holds(DeleteStorageLocationDocument),
     });
 
-    await pressIn('Fridge', t('labels.delete'));
+    pull('Fridge', 'delete');
     await answerAlert(t('labels.delete'));
     await server.receives(DeleteStorageLocationDocument);
 
@@ -363,7 +374,7 @@ describe('a location', () => {
     async (_, name, held, title, stacked) => {
       const server = openLocations({ held, stacked });
 
-      await pressIn(name, t('labels.delete'));
+      pull(name, 'delete');
 
       expect(alertService.alert).toHaveBeenCalledWith(
         t(title),
