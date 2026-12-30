@@ -32,13 +32,17 @@ const TABLESPOON: HeldUnit = {
   type: 'VOLUME',
 };
 
-/** A held unit no label of which reads as `oz`: only the API's aliases name it. */
-const AVOIRDUPOIS_OUNCE: HeldUnit = {
-  id: 'api-oz',
-  name: 'avoirdupois ounce',
-  symbol: 'avdp oz',
-  type: 'WEIGHT',
-};
+/** Held units whose labels don't read as the text the API knows them by. */
+const KNOWN_BY_ALIAS: HeldUnit[] = [
+  {
+    id: 'api-oz',
+    name: 'avoirdupois ounce',
+    symbol: 'avdp oz',
+    type: 'WEIGHT',
+  },
+  { id: 'api-pail', name: 'bucket', symbol: 'bkt', type: 'COUNT' },
+  { id: 'api-sack', name: 'grain bag', symbol: 'gbg', type: 'COUNT' },
+];
 
 /** The API: it names a unit for every symbol but `xyz`. */
 const api = () =>
@@ -78,6 +82,17 @@ function resolverOn(
   return {
     id: (picked: string | null, text: string) =>
       answered(() => result.current.resolveUnitId(picked, text)),
+    /** Looked up at once, the API answering none until all are asked. */
+    idsOf: async (...texts: string[]) => {
+      const before = asked(server).length;
+      server.holds(GetUnitBySymbolDocument);
+      const ids = Promise.all(
+        texts.map(text => result.current.resolveUnitId(null, text)),
+      );
+      await server.receives(GetUnitBySymbolDocument, before + texts.length);
+      await server.release(GetUnitBySymbolDocument);
+      return ids;
+    },
     adopt: (text: string, picked: string | null = null) =>
       answered(() => result.current.unitToAdopt(text, picked)),
   };
@@ -90,13 +105,17 @@ afterEach(async () => {
 describe('useResolveUnit', () => {
   it('keeps a picked unit, and asks the API for one its labels do not name, its text trimmed', async () => {
     const server = api();
-    const resolve = resolverOn(server, { held: [...HELD, AVOIRDUPOIS_OUNCE] });
+    const resolve = resolverOn(server, { held: [...HELD, ...KNOWN_BY_ALIAS] });
 
     expect(await resolve.id('picked-unit', 'kg')).toBe('picked-unit');
     expect(await resolve.id(null, '   ')).toBeNull();
     expect(await resolve.id(null, '  oz  ')).toBe('api-oz');
     expect(await resolve.id(null, 'xyz')).toBeNull();
-    expect(asked(server)).toEqual(['oz', 'xyz']);
+    expect(await resolve.idsOf('pail', 'sack')).toEqual([
+      'api-pail',
+      'api-sack',
+    ]);
+    expect(asked(server)).toEqual(['oz', 'xyz', 'pail', 'sack']);
   });
 
   it.each([
