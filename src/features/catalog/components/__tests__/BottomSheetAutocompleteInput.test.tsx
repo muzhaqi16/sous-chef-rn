@@ -78,9 +78,10 @@ describe('BottomSheetAutocompleteInput', () => {
     expect(screen.getByText('Required field')).toBeVisible();
   });
 
-  it('calls onChangeText when typing', () => {
+  it('hands on what is typed at once, and as it was typed', () => {
     render(<BottomSheetAutocompleteInput {...defaultProps} />);
     const input = screen.getByPlaceholderText('Type ingredient name...');
+    expect(input).toHaveProp('autoCorrect', false);
 
     fireEvent.changeText(input, 'app');
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('app');

@@ -119,7 +119,7 @@ describe('useAutocompleteSearch', () => {
     expect(result.current.shouldSearch).toBe(true);
   });
 
-  it('debounces the search call', () => {
+  it('debounces the search call, loading from the first keystroke', () => {
     const mockSearch = jest.fn();
     const { result } = renderHook(() =>
       useAutocompleteSearch(
@@ -131,8 +131,9 @@ describe('useAutocompleteSearch', () => {
       result.current.handleSearchTermChange('test');
     });
 
-    // Search not called immediately
+    // Search not called immediately, and no answer claimed meanwhile
     expect(mockSearch).not.toHaveBeenCalled();
+    expect(result.current.isLoading).toBe(true);
 
     // Advance timer past debounce
     act(() => {
@@ -140,6 +141,7 @@ describe('useAutocompleteSearch', () => {
     });
 
     expect(mockSearch).toHaveBeenCalledWith('test');
+    expect(result.current.isLoading).toBe(false);
   });
 
   it('does not trigger search when offline and requiresNetwork is true', () => {
@@ -239,8 +241,9 @@ describe('useAutocompleteSearch', () => {
 
     // Should not fire API since 'cup' matches locally
     expect(mockSearch).not.toHaveBeenCalled();
-    // Display items should show the local match
+    // Display items should show the local match, with nothing to wait for
     expect(result.current.displayItems).toEqual([{ id: '1', name: 'Cup' }]);
+    expect(result.current.isLoading).toBe(false);
   });
 
   it('fires API search when localFirst is true but no local matches exist', () => {
@@ -503,7 +506,7 @@ describe('useAutocompleteSearch', () => {
 
     // "ba" has been sent, so it is the last fired term; the held results
     // still answered "app" and never stand in for it.
-    expect(result.current.searchPending).toBe(true);
+    expect(result.current.isLoading).toBe(true);
     expect(result.current.displayItems).toEqual([]);
   });
 

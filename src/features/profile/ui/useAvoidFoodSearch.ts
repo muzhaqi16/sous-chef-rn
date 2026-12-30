@@ -111,13 +111,13 @@ export function useAvoidFoodSearch({
       : [];
 
   const answered =
-    answersTerm && searchTerm === term && !autocomplete.searchPending;
+    answersTerm && searchTerm === term && !autocomplete.isLoading;
 
   return {
     foods: autocomplete.displayItems,
     suggestions,
     searchTerm,
-    searching: loading,
+    searching: autocomplete.isLoading,
     /** Why no food can be searched for; null when it can. */
     unavailable,
     noMatches: answered && !error && results.length === 0,

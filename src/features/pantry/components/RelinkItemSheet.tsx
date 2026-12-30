@@ -106,7 +106,7 @@ const RelinkContent: React.FC<
         debounceMs={250}
         autoCapitalize="words"
         returnKeyType="search"
-        isLoading={!!autocomplete.isLoading}
+        isLoading={autocomplete.isLoading}
       />
       {moving ? (
         <Loading size="small" message={t('relinkItem.moving')} />

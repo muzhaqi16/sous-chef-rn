@@ -97,13 +97,11 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
   // instead of the multi-section overview.
   const [activeSourceKey, setActiveSourceKey] = useState<string | null>(null);
 
-  // The overview stands until the search answers. `isLoading` is still false
-  // between the term landing and the query being sent, which reads as "nothing
-  // found" and tears the overview down only to put it back a frame later.
+  // The overview stands until the search answers.
   const hasSearchQuery = autocomplete.searchTerm.length >= 2;
   const hasSearchData =
     autocomplete.displayItems.length > 0 ||
-    (hasSearchQuery && !autocomplete.searchPending);
+    (hasSearchQuery && !autocomplete.isLoading);
   const showSearchResults = hasSearchQuery && hasSearchData;
   const showSuggestions = !showSearchResults;
 
@@ -274,7 +272,7 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
                   debounceMs={250}
                   autoCapitalize="words"
                   returnKeyType="search"
-                  isLoading={!!autocomplete.isLoading && hasSearchQuery}
+                  isLoading={autocomplete.isLoading}
                 />
                 {showSearchResults ? null : (
                   <AddManuallyOption

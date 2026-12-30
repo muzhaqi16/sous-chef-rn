@@ -9,7 +9,7 @@ export interface AutocompleteSearchConfig<TItem> {
   search: (term: string) => void;
   /** Read current results from Apollo cache / local state */
   getResults: () => TItem[];
-  /** Query loading state */
+  /** The query is in flight */
   loading: boolean;
   /** Extract unique key from item */
   keyExtractor: (item: TItem) => string;
@@ -42,12 +42,10 @@ export interface AutocompleteSearchReturn<TItem> {
   displayItems: TItem[];
   /** Current raw search term */
   searchTerm: string;
-  /** Whether search is loading */
+  /** No answer for the current term yet: the debounce runs or the query is in flight */
   isLoading: boolean;
   /** Whether search should be triggered (meets min chars and online) */
   shouldSearch: boolean;
-  /** No answer for the current term yet: the debounce runs or the query is in flight */
-  searchPending: boolean;
   /** Handle search term change (call from onChangeText) */
   handleSearchTermChange: (text: string) => void;
   /** Directly set search term without debounce (e.g., after selection reset) */
@@ -82,29 +80,21 @@ export function useAutocompleteSearch<TItem>(
   const shouldSearch =
     searchTerm.length >= minChars && (!requiresNetwork || !isOffline);
   const servesLocalFirst = localFirst || (requiresNetwork && isOffline);
+  const localMatches =
+    servesLocalFirst && filterFallback && searchTerm.length >= minChars
+      ? filterFallback(searchTerm, fallbackItems)
+      : [];
+  const answeredLocally = localMatches.length > 0;
 
   // Debounced search trigger
   useEffect(() => {
-    if (!shouldSearch) return;
-    // Local-first: check fallbackItems before firing the API
-    if (servesLocalFirst && filterFallback) {
-      const matches = filterFallback(searchTerm, fallbackItems);
-      if (matches.length > 0) return;
-    }
+    if (!shouldSearch || answeredLocally) return;
     const timer = setTimeout(() => {
       setLastFiredTerm(searchTerm);
       search(searchTerm);
     }, debounceMs);
     return () => clearTimeout(timer);
-  }, [
-    searchTerm,
-    shouldSearch,
-    search,
-    debounceMs,
-    servesLocalFirst,
-    filterFallback,
-    fallbackItems,
-  ]);
+  }, [searchTerm, shouldSearch, answeredLocally, search, debounceMs]);
 
   // Get current results
   const results = getResults();
@@ -124,11 +114,12 @@ export function useAutocompleteSearch<TItem>(
   const staleResultsUsable =
     held !== '' && (term.startsWith(held) || held.startsWith(term));
 
-  // No answer for the current term yet: the debounce is still running, or the
-  // request is in flight. Blanking the list through that window is what makes
-  // suggestions collapse and reappear on every keystroke.
-  const searchPending =
-    shouldSearch && (loading || searchTerm !== lastFiredTerm);
+  // The debounce counts too: a picker that heard only of the request would say
+  // "none found" before anything was asked.
+  const isLoading =
+    shouldSearch &&
+    !answeredLocally &&
+    (loading || searchTerm !== lastFiredTerm);
 
   // Anti-flicker: track last results using render-time conditional state update
   // (React-recommended pattern for syncing derived state with render values)
@@ -157,12 +148,7 @@ export function useAutocompleteSearch<TItem>(
     }
 
     // Local-first: return local matches if available
-    if (servesLocalFirst && filterFallback) {
-      const localMatches = filterFallback(searchTerm, fallbackItems);
-      if (localMatches.length > 0) {
-        return localMatches.slice(0, maxResults);
-      }
-    }
+    if (answeredLocally) return localMatches.slice(0, maxResults);
 
     // Show current results if available and relevant to current search term
     if (results.length > 0 && apiResultsAreRelevant) {
@@ -170,7 +156,7 @@ export function useAutocompleteSearch<TItem>(
     }
 
     // Anti-flicker: hold the last results until the pending query answers.
-    if (searchPending && lastResults.length > 0 && staleResultsUsable) {
+    if (isLoading && lastResults.length > 0 && staleResultsUsable) {
       return lastResults.slice(0, maxResults);
     }
 
@@ -191,9 +177,8 @@ export function useAutocompleteSearch<TItem>(
   return {
     displayItems,
     searchTerm,
-    isLoading: loading,
+    isLoading,
     shouldSearch,
-    searchPending,
     handleSearchTermChange,
     setSearchTerm,
     reset,

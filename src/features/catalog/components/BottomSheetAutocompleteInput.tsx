@@ -310,6 +310,9 @@ export function BottomSheetAutocompleteInput<T>({
         placeholder={placeholder}
         testID={testID}
         autoCapitalize={autoCapitalize}
+        // The picker takes focus as its rows arrive, and iOS commits a
+        // correction then: "gra" would search for "he's".
+        autoCorrect={false}
         {...field.inputProps}
       />
 
