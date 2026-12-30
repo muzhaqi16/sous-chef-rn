@@ -5,13 +5,16 @@ import {
   PantrySortDirection,
 } from '#features/pantry/domain/pantrySort';
 import { compareExpiry } from '#domain/expiry';
+import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 
 interface SortableItem {
   id: string;
   name: string;
   expiresOn: string | null;
   quantity: number;
-  createdAt: string;
+  heldQuantity: number;
+  /** When it was added, or came back after it had run out. */
+  stockedAt: string;
 }
 
 // Reference-identity cache: unchanged inputs must return the same array, or
@@ -36,15 +39,18 @@ function cachedSort<T extends SortableItem>(
   }
 
   // Pre-computed O(n) instead of wrapping each item.
-  const createdMap = new Map<string, number>();
+  const stockedMap = new Map<string, number>();
   for (const item of items) {
     if (option === PantrySortOption.RECENT) {
-      createdMap.set(item.id, new Date(item.createdAt).getTime());
+      stockedMap.set(item.id, new Date(item.stockedAt).getTime());
     }
   }
 
   const sorted = items.slice();
   sorted.sort((a, b) => {
+    // A search lists what has run out below what is there, whatever the sort.
+    const runOut = Number(hasRunOut(a)) - Number(hasRunOut(b));
+    if (runOut !== 0) return runOut;
     let comparison = 0;
     switch (option) {
       case PantrySortOption.NAME:
@@ -57,7 +63,7 @@ function cachedSort<T extends SortableItem>(
         comparison = a.quantity - b.quantity;
         break;
       case PantrySortOption.RECENT:
-        comparison = (createdMap.get(a.id) ?? 0) - (createdMap.get(b.id) ?? 0);
+        comparison = (stockedMap.get(a.id) ?? 0) - (stockedMap.get(b.id) ?? 0);
         break;
     }
     return direction === PantrySortDirection.ASC ? comparison : -comparison;

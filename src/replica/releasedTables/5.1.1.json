@@ -403,6 +403,7 @@
           "photos[].variants[].id",
           "photos[].variants[].kind",
           "photos[].variants[].url",
+          "rootId",
           "shelfLifeDays",
           "shelfLifeOpenedDays",
           "shownNutrition",

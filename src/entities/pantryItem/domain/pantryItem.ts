@@ -73,6 +73,8 @@ export interface PantryItem {
   readonly pantryId: string;
   /** The catalog item it is a stack of. */
   readonly itemId: string;
+  /** The food it is, whatever its brand; its own item until the server says. */
+  readonly foodId: string;
   /** The foods it stands in for, whatever its brand; none until the server says. */
   readonly coveredFoodIds: readonly string[];
   readonly name: string;

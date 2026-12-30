@@ -109,6 +109,7 @@ import {
   countedStockFields,
   discardExpiredPackages,
   drawStock,
+  endPackages,
   ensurePackaged,
   landStack,
   recountPackages,
@@ -715,6 +716,7 @@ const setStockRows: RowMutator<SetStockInputs> = {
       updatedAt: now,
       ...countedStockFields(edit, stack, counted, shown),
     });
+    endPackages(edit, id, now);
   },
 };
 
@@ -803,6 +805,7 @@ const stockCheckRows: RowMutator<StockCheckInputs> = {
         ...countedStockFields(edit, after, counted),
         updatedAt: now,
       });
+      endPackages(edit, pantryItemId, now);
     }
   },
 };
@@ -922,6 +925,7 @@ const discardExpiredRows: RowMutator<DiscardExpiredInputs> = {
       updatedAt: now,
       ...heldStockFields(stack, 0, stackUnitsIn(edit, stack)),
     });
+    endPackages(edit, id, now);
   },
 };
 

@@ -458,6 +458,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       'item.images': 'A photo needs an account',
       'item.name': 'itemName states it',
       'item.photos': 'A photo needs an account',
+      'item.rootId': 'The server works it out',
       'item.shelfLifeDays': 'The server works it out',
       'item.shelfLifeOpenedDays': 'The server works it out',
       'item.shownNutrition': 'The catalog’s own',

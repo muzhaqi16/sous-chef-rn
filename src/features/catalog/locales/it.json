@@ -8,6 +8,8 @@
     "cantDeleteDefaultMessage": "Imposta prima un'altra posizione come predefinita.",
     "cantDeleteTitle": "Impossibile eliminare la posizione",
     "cantDeleteWithItems": "\"{{name}}\" ha {{description}}. Sposta o rimuovi prima.",
+    "runOutCount_one": "{{count}} articolo esaurito",
+    "runOutCount_other": "{{count}} articoli esauriti",
     "subLocationSingular": "{{count}} sotto-posizione",
     "subLocationPlural": "{{count}} sotto-posizioni",
     "gotIt": "Capito",

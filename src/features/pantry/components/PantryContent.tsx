@@ -120,7 +120,9 @@ export const PantryContent = ({
   // Whole to FlashList, never via `useDeferredValue`: an interruptible render
   // throws "not enough layouts" (docs/flashlist-layout-index-race.md).
   // DRAW_DISTANCE bounds the mounted set.
-  const sortedItems = sortItems(items);
+  // The foods that are out keep their own order, the last to run out first.
+  const isOutOfStock = locationFilter === 'outOfStock';
+  const sortedItems = isOutOfStock ? items : sortItems(items);
 
   // A new tab or sort shows other rows or another order, so a kept offset
   // would land on an arbitrary slice: the list starts again at its top.
@@ -251,14 +253,18 @@ export const PantryContent = ({
                 onChangeText={onSearchChange}
                 placeholder={t('pantryScreen.searchPlaceholder')}
                 testID={pantryTestIDs.searchInput}
-                accessory={{
-                  icon: 'sort',
-                  onPress: openSortModal,
-                  accessibilityLabel: t('pantryScreen.sortedBy', {
-                    field: t(sortOptionLabelKey(sortOption)),
-                  }),
-                  testID: pantryTestIDs.sortButton,
-                }}
+                accessory={
+                  isOutOfStock
+                    ? undefined
+                    : {
+                        icon: 'sort',
+                        onPress: openSortModal,
+                        accessibilityLabel: t('pantryScreen.sortedBy', {
+                          field: t(sortOptionLabelKey(sortOption)),
+                        }),
+                        testID: pantryTestIDs.sortButton,
+                      }
+                }
               />
               <ChipScrollRow<LocationFilter>
                 options={locationOptions}
@@ -353,8 +359,12 @@ export const PantryContent = ({
                         onSelectHome={onSelectHome}
                         onCreatePantry={onCreatePantry}
                         overallItemCount={locationCounts.all ?? 0}
+                        foodsOutCount={locationCounts.outOfStock ?? 0}
                         matchesElsewhere={matchesElsewhere}
-                        onSearchAll={() => onLocationFilterChange('all')}
+                        onShowAll={() => onLocationFilterChange('all')}
+                        onShowOutOfStock={() =>
+                          onLocationFilterChange('outOfStock')
+                        }
                         failure={itemsFailure}
                       />
                     ) : null

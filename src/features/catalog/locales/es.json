@@ -8,6 +8,8 @@
     "cantDeleteDefaultMessage": "Primero establece otra ubicación como predeterminada.",
     "cantDeleteTitle": "No se puede eliminar la ubicación",
     "cantDeleteWithItems": "\"{{name}}\" tiene {{description}}. Muévelos o quítalos primero.",
+    "runOutCount_one": "{{count}} artículo agotado",
+    "runOutCount_other": "{{count}} artículos agotados",
     "subLocationSingular": "{{count}} sububicación",
     "subLocationPlural": "{{count}} sububicaciones",
     "gotIt": "Entendido",

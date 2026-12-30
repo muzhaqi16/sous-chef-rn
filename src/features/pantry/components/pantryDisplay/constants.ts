@@ -23,9 +23,18 @@ export const IMAGE_PRELOAD_COUNT = 24;
 // rendered in.
 export const getDefaultPantryTabs = (
   translate: Translate<'pantry'>,
-): ChipOption<LocationFilter>[] => [
-  { key: 'all', label: translate('pantryScreen.tabAll') },
-  { key: 'fridge', label: translate('storageState.REFRIGERATED') },
-  { key: 'freezer', label: translate('storageState.FROZEN') },
-  { key: 'pantry', label: translate('storageState.AMBIENT') },
-];
+  /** Whether something is out of stock, or a person is looking at what is. */
+  { outOfStock = false } = {},
+): ChipOption<LocationFilter>[] => {
+  const outOfStockTab: ChipOption<LocationFilter> = {
+    key: 'outOfStock',
+    label: translate('pantryScreen.tabOutOfStock'),
+  };
+  return [
+    { key: 'all', label: translate('pantryScreen.tabAll') },
+    ...(outOfStock ? [outOfStockTab] : []),
+    { key: 'fridge', label: translate('storageState.REFRIGERATED') },
+    { key: 'freezer', label: translate('storageState.FROZEN') },
+    { key: 'pantry', label: translate('storageState.AMBIENT') },
+  ];
+};

@@ -37,8 +37,10 @@ function EmptyReason({
   onSelectHome,
   onCreatePantry,
   overallItemCount,
+  foodsOutCount,
   matchesElsewhere = 0,
-  onSearchAll,
+  onShowAll,
+  onShowOutOfStock,
   failure,
 }: Omit<PantryEmptyStateProps, 'showSkeletons'>) {
   const { t } = useTranslation('pantry');
@@ -122,7 +124,7 @@ function EmptyReason({
   }
 
   // Adding what another place holds would enter it twice.
-  if (searchQuery && matchesElsewhere > 0 && onSearchAll) {
+  if (searchQuery && matchesElsewhere > 0 && onShowAll) {
     return (
       <EmptyState
         testID={pantryTestIDs.emptyState}
@@ -134,7 +136,7 @@ function EmptyReason({
         description={t('pantryScreen.searchFoundElsewhere', {
           count: matchesElsewhere,
         })}
-        action={{ label: t('pantryScreen.searchAll'), onPress: onSearchAll }}
+        action={{ label: t('pantryScreen.searchAll'), onPress: onShowAll }}
       />
     );
   }
@@ -154,6 +156,44 @@ function EmptyReason({
                 label: t('labels.addItem'),
                 onPress: onAddItem,
                 disabledReason: addDisabledReason,
+              }
+            : undefined
+        }
+      />
+    );
+  }
+
+  if (locationFilter === 'outOfStock') {
+    return (
+      <EmptyState
+        testID={pantryTestIDs.emptyState}
+        icon="basket-outline"
+        title={t('pantryScreen.nothingOutTitle')}
+        description={t('pantryScreen.nothingOutDescription')}
+        action={
+          onShowAll
+            ? { label: t('pantryScreen.showAll'), onPress: onShowAll }
+            : undefined
+        }
+      />
+    );
+  }
+
+  // Not a new pantry: what it had is kept for the next time it is bought.
+  if (overallItemCount === 0 && foodsOutCount > 0) {
+    return (
+      <EmptyState
+        testID={pantryTestIDs.emptyState}
+        icon="basket-outline"
+        title={t('pantryScreen.allOutTitle')}
+        description={t('pantryScreen.allOutDescription', {
+          count: foodsOutCount,
+        })}
+        action={
+          onShowOutOfStock
+            ? {
+                label: t('pantryScreen.showOutOfStock'),
+                onPress: onShowOutOfStock,
               }
             : undefined
         }

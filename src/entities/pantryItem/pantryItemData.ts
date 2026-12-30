@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, type SQL } from 'drizzle-orm';
 import {
   useLocalWrite,
   type WriteSettle,
@@ -65,6 +65,7 @@ import {
 } from './pantryRows.generated';
 import { answeredStackId } from './answeredStack';
 import { openPantryItemBatchWrite } from './pantryItemWrites';
+import { stockDaysOf, type StockDays } from './domain/outOfStock';
 import { stackAmountIn } from './domain/stackAmount';
 import { writtenNote } from './domain/stockCount';
 import { inTrackingUnit } from './stock';
@@ -86,6 +87,7 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   id: row.id,
   pantryId: row.pantryId,
   itemId: row.itemId,
+  foodId: row.item.rootId || row.item.id,
   coveredFoodIds: row.item.coveredRootIds,
   name: row.itemName,
   quantity: row.quantity.value,
@@ -530,6 +532,84 @@ export const readPantryItemsIn = (
     .filter(heldWhole)
     .map(row => toPantryItem(row, units));
 };
+
+/** When each stack `which` names was stocked, and ran out, by its id. */
+function readDaysOf(store: RowStore, which: SQL): Map<string, StockDays> {
+  const db = rowDb(store);
+  const stackIds = db
+    .select({ id: pantryItemRows.id })
+    .from(pantryItemRows)
+    .where(which);
+  const packages = new Map<
+    string,
+    { createdAt: string; depletedAt: string | null }[]
+  >();
+  for (const { stackId, ...arrived } of db
+    .select({
+      stackId: pantryItemBatchRows.pantryItemId,
+      createdAt: pantryItemBatchRows.createdAt,
+      depletedAt: pantryItemBatchRows.depletedAt,
+    })
+    .from(pantryItemBatchRows)
+    .where(inArray(pantryItemBatchRows.pantryItemId, stackIds))
+    .all()) {
+    packages.set(stackId, [...(packages.get(stackId) ?? []), arrived]);
+  }
+  return new Map(
+    db
+      .select({
+        id: pantryItemRows.id,
+        createdAt: pantryItemRows.createdAt,
+        updatedAt: pantryItemRows.updatedAt,
+        held: pantryItemRows.heldQuantity,
+      })
+      .from(pantryItemRows)
+      .where(which)
+      .all()
+      .map(({ id, held, ...stack }) => [
+        id,
+        stockDaysOf(
+          { ...stack, heldQuantity: held.value },
+          packages.get(id) ?? [],
+        ),
+      ]),
+  );
+}
+
+/** The days of a pantry's stacks, inside a read already open on the replica. */
+export const readStockDaysIn = (
+  store: RowStore,
+  pantryId: string,
+): ReadonlyMap<string, StockDays> =>
+  readDaysOf(store, eq(pantryItemRows.pantryId, pantryId));
+
+/** The days as last read, while they say the same. */
+const keptDays = (
+  before: StockDays | null | undefined,
+  days: StockDays | undefined,
+): StockDays | null =>
+  before &&
+  days &&
+  before.stockedAt === days.stockedAt &&
+  before.ranOutAt === days.ranOutAt
+    ? before
+    : days ?? null;
+
+const DAYS_TABLES = [PANTRY_ITEM_TABLE.name, PANTRY_ITEM_BATCH_TABLE.name];
+
+/** When a stack was stocked, and ran out, live; null while it is not held. */
+export function useStockDays(stackId: string | null): StockDays | null {
+  return useTableRead<StockDays | null>(
+    stackId ? heldReplica() : null,
+    DAYS_TABLES,
+    `stockDays:${stackId ?? ''}`,
+    (store, previous) => {
+      const days = readDaysOf(store, eq(pantryItemRows.id, stackId ?? ''));
+      return keptDays(previous, days.get(stackId ?? ''));
+    },
+    null,
+  );
+}
 
 /** The stacks with a package opened, inside a read already open on the replica. */
 export const readOpenedStackIds = (store: RowStore): ReadonlySet<string> =>

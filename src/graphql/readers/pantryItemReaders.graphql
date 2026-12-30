@@ -99,6 +99,7 @@ fragment PantryItemReaders on PantryItem {
       id
       ...ItemPhotoReaders
     }
+    rootId
     shelfLifeDays
     shelfLifeOpenedDays
     shownNutrition {

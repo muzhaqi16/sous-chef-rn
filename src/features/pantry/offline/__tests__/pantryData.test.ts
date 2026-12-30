@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   aPantry,
@@ -6,6 +7,7 @@ import {
   aPantryItemBatch,
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   queueDrained,
@@ -27,19 +29,29 @@ import {
 import {
   usePantryItem,
   usePantryItemBatch,
+  useStockDays,
 } from '#entities/pantryItem/pantryItemData';
 import {
   AdjustPantryItemQuantityDocument,
   CorrectPantryItemPackageSizeDocument,
+  CreatePantryItemUsageDocument,
   UpdatePantryDocument,
   UpdatePantryItemDocument,
+  WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
+import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
+import { useWastePantryItemBatch } from '#features/pantry/hooks/mutations/useWastePantryItemBatch';
+import { usePantryBatchHistory } from '#features/pantry/hooks/usePantryBatchHistory';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
+import { addDaysToKey } from '#domain/dateKey';
+import { todayKey } from '#utils/dateUtils';
 import {
   useCorrectPackageSize,
   useCountPantryItem,
@@ -47,6 +59,7 @@ import {
   useSavePantry,
   useUpdatePantryItem,
 } from '../pantryData';
+import { useRecordStockCheck, useStacksLeftToCheck } from '../stockCheckData';
 
 const t = translateIn('pantry');
 
@@ -948,6 +961,207 @@ describe('an edit of a stack', () => {
     buttons?.find(button => button.text === t('labels.refresh'))?.onPress?.();
     expect(catchUp).toHaveBeenCalledTimes(1);
     catchUp.mockRestore();
+  });
+});
+
+describe('a write that leaves none of a stack, on a phone with an account', () => {
+  const YESTERDAY = addDaysToKey(todayKey(), -1);
+  const MADE = '2026-03-02T09:00:00.000Z';
+
+  /** Two cartons of milk, the first of them past its date. */
+  const milk = aPantry({
+    id: 'p1',
+    items: [
+      aPantryItem({
+        id: 'milk',
+        createdAt: MADE,
+        quantity: 2,
+        batches: [
+          aPantryItemBatch({
+            id: 'first',
+            createdAt: MADE,
+            expiresOn: YESTERDAY,
+          }),
+          aPantryItemBatch({ id: 'second', createdAt: MADE }),
+        ],
+      }),
+    ],
+  });
+
+  const offlineWithMilk = (server: EdgeServer) => {
+    const { result } = renderHookOnDevice(
+      () => ({
+        ...useCountPantryItem(),
+        ...useRecordPantryUsage(),
+        ...useWastePantryItemBatch(),
+        ...useChangesNotSaved(),
+        check: useRecordStockCheck(),
+        toCheck: useStacksLeftToCheck(['milk']),
+        stack: usePantryItem('milk'),
+        packages: usePantryBatchHistory('milk').batches,
+        days: useStockDays('milk'),
+      }),
+      {
+        seed: [anAccount({ id: 'user-1' }), milk],
+        link: server.link,
+        realLinks: true,
+      },
+    );
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+    return result;
+  };
+  type Phone = ReturnType<typeof offlineWithMilk>['current'];
+
+  const online = async () => {
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+    });
+    await queueDrained();
+  };
+  const statusOf = ({ packages }: Phone) =>
+    Object.fromEntries(packages.map(({ id, status }) => [id, status]));
+
+  const useAll = (phone: Phone) =>
+    phone.recordUsage({
+      pantryItemId: 'milk',
+      quantity: 2,
+      usageUnitId: 'unit-pc',
+      usage: { purpose: 'GENERAL' },
+      fallback: 'Not used',
+    });
+  const wasteOf = (phone: Phone, id: string) =>
+    phone.wasteBatch(
+      { id, pantryItemId: 'milk', quantity: 1 },
+      {
+        wasteReason: 'SPOILED',
+        isComposted: false,
+        isRecycled: false,
+        notes: '',
+      },
+    );
+
+  it.each<{
+    what: string;
+    document: DocumentNode;
+    empties: ((phone: Phone) => Promise<unknown>)[];
+    left: { first: string; second: string };
+  }>([
+    {
+      what: 'a use',
+      document: CreatePantryItemUsageDocument,
+      empties: [useAll],
+      left: { first: 'DEPLETED', second: 'DEPLETED' },
+    },
+    {
+      what: 'a count of none',
+      document: AdjustPantryItemQuantityDocument,
+      empties: [
+        phone =>
+          phone.countStock('milk', {
+            count: { packages: countOfPieces(0) },
+            expiresOn: null,
+          }),
+      ],
+      left: { first: 'DEPLETED', second: 'DEPLETED' },
+    },
+    {
+      what: 'an answer in a stock check',
+      document: RecordPantryStockCheckDocument,
+      empties: [
+        phone =>
+          phone.check(
+            'p1',
+            phone.toCheck.map(stack => ({
+              id: 'milk',
+              name: 'Milk',
+              seen: stack!.seen,
+              stillGood: null,
+              choice: { answer: 'USED_UP' as const },
+            })),
+          ),
+      ],
+      left: { first: 'DEPLETED', second: 'DEPLETED' },
+    },
+    {
+      what: 'throwing out each package',
+      document: WastePantryItemBatchDocument,
+      empties: [
+        phone => wasteOf(phone, 'first'),
+        phone => wasteOf(phone, 'second'),
+      ],
+      left: { first: 'WASTED', second: 'WASTED' },
+    },
+  ])(
+    '$what closes its packages offline, and one refused and discarded opens them again',
+    async ({ document, empties, left }) => {
+      const server = new EdgeServer().fails(document, aRefusal('FORBIDDEN'));
+      const phone = offlineWithMilk(server);
+
+      for (const empty of empties) {
+        await act(async () => {
+          await empty(phone.current);
+        });
+      }
+
+      expect(phone.current.stack).toMatchObject({ heldQuantity: 0 });
+      expect(statusOf(phone.current)).toEqual(left);
+      expect(phone.current.days?.ranOutAt).toEqual(expect.any(String));
+
+      await online();
+      // A change behind a refused one is sent once that one is gone.
+      for (let sent = 0; sent < empties.length; sent += 1) {
+        act(() => {
+          phone.current.changes.forEach(({ id }) => phone.current.discard(id));
+        });
+        await queueDrained();
+      }
+
+      expect(phone.current.stack).toMatchObject({ heldQuantity: 2 });
+      expect(statusOf(phone.current)).toEqual({
+        first: 'ACTIVE',
+        second: 'ACTIVE',
+      });
+      expect(phone.current.days).toEqual({ stockedAt: MADE, ranOutAt: null });
+    },
+  );
+
+  it('takes the server’s packages over the ones it closed', async () => {
+    const usedUp = '2026-12-20T10:00:00.000Z';
+    const server = new EdgeServer().answers(CreatePantryItemUsageDocument, {
+      createPantryItemUsage: {
+        __typename: 'CreatePantryItemUsagePayload',
+        pantryItemUsage: {
+          pantryItem: {
+            id: 'milk',
+            version: 2,
+            quantity: { value: 0 },
+            heldQuantity: { value: 0 },
+            batchesConnection: {
+              edges: ['first', 'second'].map(id => ({
+                node: {
+                  id,
+                  version: 2,
+                  pantryItemId: 'milk',
+                  status: 'DEPLETED' as const,
+                  createdAt: MADE,
+                  depletedAt: usedUp,
+                },
+              })),
+            },
+          },
+        },
+      },
+    });
+    const phone = offlineWithMilk(server);
+    await act(async () => {
+      await useAll(phone.current);
+    });
+
+    await online();
+
+    expect(phone.current.days?.ranOutAt).toBe(usedUp);
   });
 });
 

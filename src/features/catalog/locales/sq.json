@@ -8,6 +8,8 @@
     "cantDeleteDefaultMessage": "Cakto më parë një vend tjetër si të parazgjedhur.",
     "cantDeleteTitle": "Nuk mund të fshihet vendi",
     "cantDeleteWithItems": "\"{{name}}\" ka {{description}}. Lëvizi ose hiqi më parë.",
+    "runOutCount_one": "{{count}} artikull që ka mbaruar",
+    "runOutCount_other": "{{count}} artikuj që kanë mbaruar",
     "subLocationSingular": "{{count}} nën-vend",
     "subLocationPlural": "{{count}} nën-vende",
     "gotIt": "Kuptova",

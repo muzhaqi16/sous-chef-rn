@@ -60,6 +60,7 @@ function openLocations({
   held = [PANTRY, KITCHEN, FRIDGE],
   homeHeld = true,
   stacked = 0,
+  runOut = 0,
   server = new EdgeServer(),
   feed = false,
 }: {
@@ -67,6 +68,8 @@ function openLocations({
   /** Whether the feed has read the home. */
   homeHeld?: boolean;
   stacked?: number;
+  /** How many of those have none left. */
+  runOut?: number;
   server?: EdgeServer;
   /** Whether the person's change feed runs. */
   feed?: boolean;
@@ -87,6 +90,7 @@ function openLocations({
                   aPantryItem({
                     id: `stack-${index}`,
                     storageLocation: 'Kitchen',
+                    ...(index < runOut && { quantity: 0 }),
                   }),
                 ),
               }),
@@ -339,46 +343,65 @@ describe('a location', () => {
     );
   });
 
-  const undeletable: [
-    string,
-    string,
-    readonly StorageLocationSeed[],
-    TranslationKey<'catalog'>,
-    number,
-  ][] = [
-    [
-      'the default',
-      'Pantry',
-      [PANTRY],
-      'storageLocations.cantDeleteDefaultTitle',
-      0,
-    ],
-    [
-      'one holding items',
-      'Kitchen',
-      [KITCHEN],
-      'storageLocations.cantDeleteTitle',
-      3,
-    ],
-    [
-      'one with sub-locations',
-      'Kitchen',
-      [KITCHEN, FRIDGE],
-      'storageLocations.cantDeleteTitle',
-      0,
-    ],
+  const cantDelete = (name: string, description: string) =>
+    t('storageLocations.cantDeleteWithItems', { name, description });
+  const undeletable: {
+    what: string;
+    name: string;
+    held: readonly StorageLocationSeed[];
+    stacked?: number;
+    runOut?: number;
+    title?: TranslationKey<'catalog'>;
+    says: string;
+  }[] = [
+    {
+      what: 'the default',
+      name: 'Pantry',
+      held: [PANTRY],
+      title: 'storageLocations.cantDeleteDefaultTitle',
+      says: t('storageLocations.cantDeleteDefaultMessage'),
+    },
+    {
+      what: 'one holding items, some of them run out',
+      name: 'Kitchen',
+      held: [KITCHEN],
+      stacked: 3,
+      runOut: 1,
+      says: cantDelete('Kitchen', '2 items & 1 item that has run out'),
+    },
+    {
+      what: 'one whose only food has run out',
+      name: 'Kitchen',
+      held: [KITCHEN],
+      stacked: 2,
+      runOut: 2,
+      says: cantDelete('Kitchen', '2 items that have run out'),
+    },
+    {
+      what: 'one with sub-locations',
+      name: 'Kitchen',
+      held: [KITCHEN, FRIDGE],
+      says: cantDelete('Kitchen', '1 sub-location'),
+    },
   ];
 
   it.each(undeletable)(
-    'is not deleted when it is %s',
-    async (_, name, held, title, stacked) => {
-      const server = openLocations({ held, stacked });
+    'is not deleted when it is $what',
+    async ({
+      name,
+      held,
+      stacked,
+      runOut,
+      title = 'storageLocations.cantDeleteTitle',
+      says,
+    }) => {
+      const server = openLocations({ held, stacked, runOut });
 
       pull(name, 'delete');
 
       expect(alertService.alert).toHaveBeenCalledWith(
         t(title),
-        expect.any(String),
+        says,
         expect.any(Array),
       );
       expect(server.requestsFor(DeleteStorageLocationDocument)).toEqual([]);

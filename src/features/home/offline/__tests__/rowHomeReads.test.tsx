@@ -81,13 +81,14 @@ const location = (id: string, name: string, parent: string | null = null) => ({
   },
 });
 
-const stack = (id: string, storageLocationId: string) => ({
+const stack = (id: string, storageLocationId: string, held = 1) => ({
   table: 'pantry_item',
   row: {
     __typename: 'PantryItem',
     id,
     version: 1,
     pantryId: 'pantry-1',
+    heldQuantity: { __typename: 'Quantity', value: held, unitId: 'unit-pc' },
     storageLocation: {
       __typename: 'StorageLocation',
       id: storageLocationId,
@@ -198,6 +199,7 @@ beforeEach(() => {
       location('loc-2', 'Door', 'loc-1'),
       stack('s-1', 'loc-1'),
       stack('s-2', 'loc-1'),
+      stack('s-3', 'loc-1', 0),
       {
         table: 'pantry',
         row: {
@@ -282,21 +284,24 @@ it('reads a home the reach leaves out as not found', () => {
   expect(result.current.homeState).toBe('empty');
 });
 
-it("lists a home's locations, counting the stacks held in each", () => {
+it("lists a home's locations, counting the stacks held in each and those that ran out", () => {
   const { result } = renderHookWithApollo(
     () => useStorageLocationManagement(HOME),
     { operationMocks: [] },
   );
 
   expect(
-    result.current.locations.map(({ id, itemCount, parentName }) => ({
-      id,
-      itemCount,
-      parentName,
-    })),
+    result.current.locations.map(
+      ({ id, itemCount, runOutCount, parentName }) => ({
+        id,
+        itemCount,
+        runOutCount,
+        parentName,
+      }),
+    ),
   ).toEqual([
-    { id: 'loc-2', itemCount: 0, parentName: 'Fridge' },
-    { id: 'loc-1', itemCount: 2, parentName: null },
+    { id: 'loc-2', itemCount: 0, runOutCount: 0, parentName: 'Fridge' },
+    { id: 'loc-1', itemCount: 2, runOutCount: 1, parentName: null },
   ]);
   expect(result.current.state).toBe('ready');
 });

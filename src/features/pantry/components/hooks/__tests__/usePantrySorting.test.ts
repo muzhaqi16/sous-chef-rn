@@ -15,7 +15,8 @@ interface TestItem {
   name: string;
   expiresOn: string | null;
   quantity: number;
-  createdAt: string;
+  heldQuantity: number;
+  stockedAt: string;
 }
 
 const makeItem = (
@@ -23,7 +24,8 @@ const makeItem = (
 ): TestItem => ({
   name: '',
   expiresOn: null,
-  createdAt: '2024-01-01',
+  heldQuantity: 1,
+  stockedAt: '2024-01-01',
   ...overrides,
 });
 
@@ -162,9 +164,9 @@ describe('usePantrySorting', () => {
     const { result } = renderSorting<TestItem>();
 
     const items: TestItem[] = [
-      makeItem({ id: '1', createdAt: '2024-01-01', quantity: 1 }),
-      makeItem({ id: '2', createdAt: '2024-06-01', quantity: 1 }),
-      makeItem({ id: '3', createdAt: '2024-03-01', quantity: 1 }),
+      makeItem({ id: '1', stockedAt: '2024-01-01', quantity: 1 }),
+      makeItem({ id: '2', stockedAt: '2024-06-01', quantity: 1 }),
+      makeItem({ id: '3', stockedAt: '2024-03-01', quantity: 1 }),
     ];
 
     expect(result.current.sortItems(items).map(i => i.id)).toEqual([
@@ -181,9 +183,9 @@ describe('usePantrySorting', () => {
     });
 
     const items: TestItem[] = [
-      makeItem({ id: '1', createdAt: '2024-01-01', quantity: 1 }),
-      makeItem({ id: '2', createdAt: '2024-06-01', quantity: 1 }),
-      makeItem({ id: '3', createdAt: '2024-03-01', quantity: 1 }),
+      makeItem({ id: '1', stockedAt: '2024-01-01', quantity: 1 }),
+      makeItem({ id: '2', stockedAt: '2024-06-01', quantity: 1 }),
+      makeItem({ id: '3', stockedAt: '2024-03-01', quantity: 1 }),
     ];
 
     const sorted = result.current.sortItems(items);
@@ -216,27 +218,27 @@ describe('usePantrySorting', () => {
     [PantrySortOption.RECENT, ['a', 'b', 'c']],
   ] as const)('%s, both ways', (option, ascending) => {
     const items: TestItem[] = [
-      {
+      makeItem({
         id: 'b',
         name: 'B',
         expiresOn: '2024-02-01',
         quantity: 2,
-        createdAt: '2024-02-01',
-      },
-      {
+        stockedAt: '2024-02-01',
+      }),
+      makeItem({
         id: 'c',
         name: 'C',
         expiresOn: '2024-03-01',
         quantity: 3,
-        createdAt: '2024-03-01',
-      },
-      {
+        stockedAt: '2024-03-01',
+      }),
+      makeItem({
         id: 'a',
         name: 'A',
         expiresOn: '2024-01-01',
         quantity: 1,
-        createdAt: '2024-01-01',
-      },
+        stockedAt: '2024-01-01',
+      }),
     ];
 
     it.each([PantrySortDirection.ASC, PantrySortDirection.DESC])(
@@ -254,5 +256,19 @@ describe('usePantrySorting', () => {
         );
       },
     );
+
+    it('lists what has run out below what is there', () => {
+      const { result } = renderSorting<TestItem>({
+        option,
+        direction: PantrySortDirection.ASC,
+      });
+      const [b, c, first] = items;
+
+      expect(
+        result.current
+          .sortItems([{ ...first!, heldQuantity: 0 }, b!, c!])
+          .map(i => i.id),
+      ).toEqual(['b', 'c', 'a']);
+    });
   });
 });

@@ -13,16 +13,28 @@ import { pantryCountsOf, type CountedStack } from '../pantryCounts';
 
 const TODAY = '2026-12-01';
 
-const stack = (over: Partial<CountedStack> = {}): CountedStack => ({
-  quantity: 1,
-  heldQuantity: 1,
-  minQuantity: null,
-  expiresOn: null,
-  expiryKind: ExpiryKind.Label,
-  storageState: StorageState.Refrigerated,
-  storageLocationId: null,
-  ...over,
-});
+const MATCHING = { byName: false };
+
+let made = 0;
+/** A stack of a food of its own, unless said. */
+const stack = (over: Partial<CountedStack> = {}): CountedStack => {
+  made += 1;
+  const itemId = `item-${made}`;
+  return {
+    itemId,
+    foodId: itemId,
+    coveredFoodIds: [],
+    name: `Food ${made}`,
+    quantity: 1,
+    heldQuantity: 1,
+    minQuantity: null,
+    expiresOn: null,
+    expiryKind: ExpiryKind.Label,
+    storageState: StorageState.Refrigerated,
+    storageLocationId: null,
+    ...over,
+  };
+};
 
 it('counts expiring from today to a week on, and expired before today', () => {
   const counts = pantryCountsOf(
@@ -39,6 +51,7 @@ it('counts expiring from today to a week on, and expired before today', () => {
     ],
     TODAY,
     [],
+    MATCHING,
   );
 
   expect(counts.totalItems).toBe(6);
@@ -50,7 +63,7 @@ it('counts a guess as expired from its second day past, as its row reads', () =>
   const guess = (expiresOn: string) =>
     stack({ expiresOn, expiryKind: ExpiryKind.PerishableEstimate });
   const counted = (expiresOn: string) => {
-    const counts = pantryCountsOf([guess(expiresOn)], TODAY, []);
+    const counts = pantryCountsOf([guess(expiresOn)], TODAY, [], MATCHING);
     return [counts.expiringCount, counts.expiredCount];
   };
 
@@ -68,25 +81,42 @@ it('counts low stock as empty or at or under the minimum', () => {
     ],
     TODAY,
     [],
+    MATCHING,
   );
 
   expect(counts.lowStockCount).toBe(2);
 });
 
-it('counts every stack by storage state and by its named location', () => {
+it('counts what is held by storage state and by its named location, and apart from it the foods that are out', () => {
+  const none = { quantity: 0, heldQuantity: 0 };
   const counts = pantryCountsOf(
     [
       stack({ storageLocationId: 'loc-1' }),
-      stack({ storageLocationId: 'loc-1', storageState: StorageState.Frozen }),
+      stack({
+        storageLocationId: 'loc-1',
+        storageState: StorageState.Frozen,
+        foodId: 'food-milk',
+        coveredFoodIds: ['food-milk'],
+      }),
       stack({ storageState: StorageState.None }),
+      // Another brand of the milk in the freezer, which is not out.
+      stack({ ...none, storageLocationId: 'loc-1', foodId: 'food-milk' }),
+      stack({ ...none, storageLocationId: 'loc-2', foodId: 'food-rice' }),
+      stack({ ...none, storageState: StorageState.None }),
     ],
     TODAY,
     [
       { id: 'loc-1', name: 'Fridge', type: StorageType.Refrigerator },
       { id: 'loc-2', name: 'Shelf', type: StorageType.PantryShelf },
     ],
+    MATCHING,
   );
 
+  expect(counts).toMatchObject({
+    totalItems: 6,
+    inStockCount: 3,
+    foodsOutCount: 2,
+  });
   expect(counts.storageStateCounts).toEqual({
     refrigerated: 1,
     frozen: 1,

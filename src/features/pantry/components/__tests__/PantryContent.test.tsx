@@ -8,8 +8,8 @@ import {
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
+import { useRowPantry } from '#features/pantry/offline/useRowPantry';
 import { translateIn } from '#i18n';
 
 import {
@@ -59,7 +59,13 @@ interface ContentProps {
 
 /** The content as the pantry tab mounts it, under the app's backdrop. */
 function Content({ over, shown, sheetOpen }: ContentProps) {
-  const held = usePantryItemsIn('p1') ?? [];
+  const { data } = useRowPantry({
+    pantryId: 'p1',
+    filters: null,
+    today: '2026-12-01',
+    offline: false,
+  });
+  const held = data?.items ?? [];
   const items = shown ? held.filter(({ id }) => shown.includes(id)) : held;
   return (
     <OverlayBackdropProvider>

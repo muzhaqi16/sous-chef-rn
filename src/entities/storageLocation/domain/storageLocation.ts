@@ -51,8 +51,10 @@ export interface StorageLocation {
   readonly parentLocation: { readonly id: string } | null;
   /** Its parent's name, as the parent's row holds it. */
   readonly parentName: string | null;
-  /** The stacks held in it, in any of the home's pantries. */
+  /** The stacks in it with something left, in any of the home's pantries. */
   readonly itemCount: number;
+  /** The stacks kept in it that have run out. */
+  readonly runOutCount: number;
 }
 
 /** A capacity and its unit change together: an edit states both or neither. */

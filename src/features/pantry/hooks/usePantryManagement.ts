@@ -1,16 +1,34 @@
 /**
- * Composition of `usePantryQuery` + `usePantryStats` + `usePantryItemMutations`;
- * new code should prefer those directly.
+ * Composition of `usePantryQuery` + `usePantryItemMutations`; new code should
+ * prefer those directly.
  */
 
 import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
 import { usePantryQuery, type PantryQueryOptions } from './usePantryQuery';
-import { usePantryStats } from './usePantryStats';
+import type { LocationCounts } from './pantryDataTypes';
 import { usePantryItemMutations } from './mutations/usePantryItemMutations';
 
 export interface PantryManagementOptions extends PantryQueryOptions {
   filters?: PantryItemFilters | null;
 }
+
+type PantryStats = NonNullable<
+  ReturnType<typeof usePantryQuery>['state']['stats']
+>;
+
+const locationCountsOf = (stats: PantryStats | null): LocationCounts => ({
+  all: stats?.inStockCount ?? 0,
+  outOfStock: stats?.foodsOutCount ?? 0,
+  fridge: stats?.storageStateCounts.refrigerated ?? 0,
+  freezer: stats?.storageStateCounts.frozen ?? 0,
+  pantry: stats?.storageStateCounts.ambient ?? 0,
+  unassigned: stats?.storageStateCounts.none ?? 0,
+  ...Object.fromEntries(
+    (stats?.storageLocationCounts ?? []).map(
+      ({ storageLocationId, itemCount }) => [storageLocationId, itemCount],
+    ),
+  ),
+});
 
 export function usePantryManagement(
   pantryId: string | undefined,
@@ -20,6 +38,7 @@ export function usePantryManagement(
   const {
     state: {
       pantryItems,
+      foodsOut,
       pantryStorageLocations,
       stats,
       loading,
@@ -29,24 +48,17 @@ export function usePantryManagement(
     actions: { refetch },
   } = usePantryQuery(pantryId, options?.filters, options);
 
-  // The "all" tab counts every stack, not the filtered set.
-  const { locationCounts } = usePantryStats({
-    pantryItems,
-    totalCount: stats?.totalItems,
-    storageStateCounts: stats?.storageStateCounts ?? null,
-    storageLocationCounts: stats?.storageLocationCounts ?? [],
-  });
-
   const { removeItem } = usePantryItemMutations({ pantryId });
 
   return {
     state: {
       items: pantryItems,
+      foodsOut,
       pantryStorageLocations,
       loading,
       hasResult,
       skipped,
-      locationCounts,
+      locationCounts: locationCountsOf(stats),
     },
     actions: {
       removeItem,

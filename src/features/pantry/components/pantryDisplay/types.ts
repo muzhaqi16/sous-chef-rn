@@ -100,10 +100,14 @@ export interface PantryEmptyStateProps {
   pantriesHidden?: boolean;
   onSelectHome?: () => void;
   onCreatePantry?: () => void;
+  /** How many rows of the whole pantry have something left. */
   overallItemCount: number;
+  /** How many foods the pantry is out of. */
+  foodsOutCount: number;
   /** How many a search finds outside the filter it runs in. */
   matchesElsewhere?: number;
-  /** Runs the search over the whole pantry. */
-  onSearchAll?: () => void;
+  /** Leaves the filter for the whole pantry, keeping the search. */
+  onShowAll?: () => void;
+  onShowOutOfStock?: () => void;
   failure?: PantryItemsFailure | null;
 }

@@ -5,8 +5,10 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { addDaysToKey } from '#domain/dateKey';
 import { EXPIRING_SOON_DAYS } from '#domain/expiry';
+import type { FoodMatching } from './domain/foodStacks';
+import { foodsOutIn, type FoodRow } from './domain/outOfStock';
 import { isExpired, isExpiringSoon } from './domain/stackExpiry';
-import { isLowOnStock } from './domain/stockDisplay';
+import { hasRunOut, isLowOnStock } from './domain/stockDisplay';
 
 // A pantry's counts, derived on the device from the stacks it holds: the API
 // serves them to no one but an admin. They follow the API's
@@ -14,9 +16,8 @@ import { isLowOnStock } from './domain/stockDisplay';
 // past its date, which counts as expiring, as its row reads.
 
 /** What the counts read of a stack. */
-export interface CountedStack {
+export interface CountedStack extends FoodRow {
   quantity: number;
-  heldQuantity: number;
   minQuantity: number | null;
   expiresOn: string | null;
   expiryKind: ExpiryKind | null;
@@ -25,7 +26,7 @@ export interface CountedStack {
 }
 
 /** A guessed long shelf life raises no alarm: only a stated or perishable date does. */
-const alerts = (stack: CountedStack) =>
+const alerts = (stack: Pick<CountedStack, 'expiryKind'>) =>
   stack.expiryKind !== ExpiryKind.LongLifeEstimate;
 
 /**
@@ -33,7 +34,7 @@ const alerts = (stack: CountedStack) =>
  * with no lower bound, so the expired come too; you still have some.
  */
 export const isDueBy = (
-  stack: CountedStack,
+  stack: Pick<CountedStack, 'quantity' | 'expiresOn' | 'expiryKind'>,
   today: string,
   days: number = EXPIRING_SOON_DAYS,
 ): boolean =>
@@ -49,17 +50,20 @@ export interface LocationNaming {
 }
 
 /**
- * A pantry's counts: every stack it holds, those expiring and expired, those
- * low on stock, and every stack by storage state and by location.
+ * A pantry's counts: every stack it lists, the foods it is out of, those
+ * expiring and expired, those low on stock, and the stacks with something
+ * left, in all, by storage state and by location.
  */
 export function pantryCountsOf(
   stacks: readonly CountedStack[],
   today: string,
   locations: readonly LocationNaming[],
+  matching: Pick<FoodMatching, 'byName'>,
 ) {
+  const inStock = stacks.filter(stack => !hasRunOut(stack));
   const byState = { refrigerated: 0, frozen: 0, ambient: 0, none: 0 };
   const byLocation = new Map<string, number>();
-  for (const stack of stacks) {
+  for (const stack of inStock) {
     switch (stack.storageState) {
       case StorageState.Refrigerated:
         byState.refrigerated += 1;
@@ -82,6 +86,8 @@ export function pantryCountsOf(
   }
   return {
     totalItems: stacks.length,
+    inStockCount: inStock.length,
+    foodsOutCount: foodsOutIn(stacks, matching).length,
     expiringCount: stacks.filter(stack => isExpiringSoon(stack, today)).length,
     expiredCount: stacks.filter(stack => isExpired(stack, today)).length,
     lowStockCount: stacks.filter(isLowOnStock).length,

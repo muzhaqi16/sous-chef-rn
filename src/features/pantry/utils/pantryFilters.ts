@@ -2,6 +2,7 @@ import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 
 export type BuiltInLocationFilter =
   | 'all'
+  | 'outOfStock'
   | 'fridge'
   | 'freezer'
   | 'pantry'
@@ -10,7 +11,7 @@ export type BuiltInLocationFilter =
 /** A built-in filter or a custom storage location ID. */
 export type LocationFilter = BuiltInLocationFilter | string;
 
-/** The stacks a location tab shows; the tab's badge counts the same. */
+/** The stacks of the place a tab names; the foods that are out are in no one place. */
 export function filterByLocation<
   T extends {
     storageState?: StorageState | null;

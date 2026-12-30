@@ -51,7 +51,7 @@ import {
 } from './domain/stackAmount';
 import { isInFreezer } from './domain/pantryItem';
 import { dateWhileSealed } from './domain/stackExpiry';
-import { packagesStarted, snapStock } from './domain/stockDisplay';
+import { hasRunOut, packagesStarted, snapStock } from './domain/stockDisplay';
 import {
   PANTRY_ITEM_BATCH_DEFAULTS,
   PANTRY_ITEM_BATCH_TABLE,
@@ -949,6 +949,26 @@ export function drawStock(
     : left && afterChange(packages, left);
   const fields = drawnStockFields(held, draw, left && after, now);
   if (fields) edit.patch(PANTRY_ITEM_TABLE, stackId, fields);
+  endPackages(edit, stackId, now);
+}
+
+/**
+ * Marks a stack's packages used up once a write leaves none of it, where the
+ * server owns them: the day it ran out reads the same before its answer.
+ */
+export function endPackages(edit: RowEdit, stackId: string, now: string): void {
+  const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
+  if (!stack || !hasRunOut({ heldQuantity: stack.heldQuantity.value })) return;
+  const units = stackUnitsIn(edit, stack);
+  for (const batch of activePackagesOf(edit, stackId)) {
+    edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+      ...leftIn(packageOf(stack, batch, units), 0),
+      status: BatchStatus.Depleted,
+      depletedAt: now,
+      updatedAt: now,
+    });
+  }
+  edit.patch(PANTRY_ITEM_TABLE, stackId, { activeBatchCount: 0 });
 }
 
 /** What a count states of a stack: an amount of it, or its packages. */

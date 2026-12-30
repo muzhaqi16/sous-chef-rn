@@ -1,5 +1,8 @@
+/** How many rows each chip of the pantry's filter shows. */
 export interface LocationCounts {
   all: number;
+  /** Foods there is none of. */
+  outOfStock: number;
   fridge: number;
   freezer: number;
   pantry: number;

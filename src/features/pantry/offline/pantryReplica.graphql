@@ -183,6 +183,8 @@ fragment pantryReplica_pantryItem on PantryItem {
     id
     # The foods it stands in for, by root: whole milk of any brand is milk.
     coveredRootIds
+    # The food it is, whatever its brand: itself where it is placed under none.
+    rootId
     ...localStackRow_item
   }
   itemId

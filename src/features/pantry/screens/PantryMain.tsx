@@ -61,6 +61,8 @@ import { Screen } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
+import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
+import { useToday } from '#hooks/app/useToday';
 import { useSoonestDatedItem } from '#features/pantry/hooks/useSoonestDatedItem';
 import { sortOptionLabelKey } from '#features/pantry/components/PantrySortModal';
 import { IconButton } from '#components/atoms/IconButton';
@@ -540,6 +542,7 @@ const PantryMainFallback: React.FC = () => {
   const { t } = useTranslation('pantry');
   const { pantry } = useCurrentPantry();
   const { option: pantrySortOption } = usePantrySort();
+  const { counts } = useHeldPantryCounts(pantry?.id ?? null, useToday());
   return (
     // The loaded screen's header, controls and list inset, with the same
     // title, so nothing moves when it mounts.
@@ -571,7 +574,9 @@ const PantryMainFallback: React.FC = () => {
               }}
             />
             <ChipScrollRow<LocationFilter>
-              options={getDefaultPantryTabs(t)}
+              options={getDefaultPantryTabs(t, {
+                outOfStock: !!counts && counts.foodsOutCount > 0,
+              })}
               selected="all"
               onSelect={noop}
               edgeFadeColor="background"

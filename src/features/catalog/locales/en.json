@@ -8,6 +8,8 @@
     "cantDeleteDefaultMessage": "Set another location as default first.",
     "cantDeleteTitle": "Cannot delete location",
     "cantDeleteWithItems": "\"{{name}}\" has {{description}}. Move or remove them first.",
+    "runOutCount_one": "{{count}} item that has run out",
+    "runOutCount_other": "{{count}} items that have run out",
     "subLocationSingular": "{{count}} sub-location",
     "subLocationPlural": "{{count}} sub-locations",
     "gotIt": "Got it",

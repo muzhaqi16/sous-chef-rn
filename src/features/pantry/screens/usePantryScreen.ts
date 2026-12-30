@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from '#i18n';
+import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
@@ -54,6 +55,7 @@ export function usePantryScreen() {
   const {
     state: {
       items: rawPantryItems,
+      foodsOut,
       pantryStorageLocations,
       loading,
       hasResult,
@@ -63,14 +65,27 @@ export function usePantryScreen() {
     actions: { removeItem, refetch },
   } = usePantryManagement(pantry?.id);
 
+  // Food that has run out is left out until a search looks for it by name.
+  const isSearching = searchQuery.trim() !== '';
+  const inStock = rawPantryItems.filter(stack => !hasRunOut(stack));
   const matches = useLocalSearch(rawPantryItems, searchQuery, ['name']);
-  const pantryItems = filterByLocation(matches, locationFilter);
+  const outMatches = useLocalSearch(foodsOut, searchQuery, ['name']);
+  const pantryItems =
+    locationFilter === 'outOfStock'
+      ? outMatches
+      : filterByLocation(isSearching ? matches : inStock, locationFilter);
 
   // 5. Create storage location + tab construction + count merging
   const { createLocation, creating: creatingLocation } =
     useCreateStorageLocation(selectedHomeId ?? undefined);
 
-  const defaultTabs = getDefaultPantryTabs(t);
+  // A chip somebody is on stays when its last row goes, for them to leave.
+  const isOffered = (filter: 'outOfStock' | 'unassigned') =>
+    locationCounts[filter] > 0 || locationFilter === filter;
+
+  const defaultTabs = getDefaultPantryTabs(t, {
+    outOfStock: isOffered('outOfStock'),
+  });
 
   // One line each: a location names its parent only when another shares its name.
   const sharedNames = new Set(
@@ -98,10 +113,9 @@ export function usePantryScreen() {
   // Only when something is in it. The API counts a DELIBERATE shelf-stable
   // choice as ambient, so an unassigned item has no other tab to appear
   // under — but most pantries have none, and an always-empty tab is noise.
-  const unassignedTabs: ChipOption<LocationFilter>[] =
-    locationCounts.unassigned > 0
-      ? [{ key: 'unassigned', label: t('pantryScreen.tabUnassigned') }]
-      : [];
+  const unassignedTabs: ChipOption<LocationFilter>[] = isOffered('unassigned')
+    ? [{ key: 'unassigned', label: t('pantryScreen.tabUnassigned') }]
+    : [];
 
   const combinedTabs: ChipOption<LocationFilter>[] = [
     ...defaultTabs,
@@ -200,7 +214,7 @@ export function usePantryScreen() {
     // Pantry data
     pantryItems,
     /** How many a search finds outside the filter it runs in. */
-    matchesElsewhere: matches.length - pantryItems.length,
+    matchesElsewhere: isSearching ? matches.length - pantryItems.length : 0,
     itemsFailure,
 
     // Loading states

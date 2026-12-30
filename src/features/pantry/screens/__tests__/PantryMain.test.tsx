@@ -11,6 +11,7 @@ import { aHome, noHomes, type HomeSeed } from '#/test-utils/builders/home';
 import {
   aPantry,
   aPantryItem,
+  type PantryItemSeed,
   type PantrySeed,
 } from '#/test-utils/builders/pantry';
 import type { LaidOut } from '#/test-utils/builders/layout';
@@ -38,6 +39,10 @@ import { todayKey } from '#utils/dateUtils';
 import { PantrySortOption } from '#features/pantry/domain/pantrySort';
 import type { PantryItemOrder } from '#entities/account/domain/account';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
+import {
+  CreatePantryItemUsageDocument,
+  RestockPantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
 import {
   startTutorialSession,
   tutorialSession,
@@ -96,6 +101,30 @@ const pickPlace = (place: string) =>
         kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, place),
       ),
     );
+
+/** The number on a place's chip; none where the chip isn't there. */
+const countOn = (place: string) => {
+  const chip = screen.queryByTestId(
+    kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, place),
+  );
+  return chip ? /\d+$/.exec(String(chip.props.accessibilityLabel))?.[0] : null;
+};
+
+/** The names of `foods` that show, in the order they show. */
+const shownOf = (...foods: string[]) =>
+  screen
+    .queryAllByText(new RegExp(`^(${foods.join('|')})$`))
+    .map(node => String(node.props.children));
+
+const search = (query: string) =>
+  fireEvent.changeText(
+    screen.getByPlaceholderText(t('pantryScreen.searchPlaceholder')),
+    query,
+  );
+
+/** Confirms the open sheet of a use or a purchase. */
+const save = () =>
+  userEvent.setup().press(screen.getByLabelText(t('labels.save')));
 
 /** Resolves when the tour shows the step, the signal the spotlight is up. */
 const stepViewed = (featureId: string) =>
@@ -194,15 +223,25 @@ function renderPantryTab({
   );
 }
 
-/** The swipe actions a row offers, by the name assistive tech reads them by. */
-function rowActions(itemName: string) {
+/** The row naming `itemName`, which carries its swipe actions. */
+function rowOf(itemName: string) {
   const label = screen.getByText(itemName);
   let node: typeof label | null = label;
   while (node && !node.props.accessibilityActions) node = node.parent;
-  return (node?.props.accessibilityActions ?? []).map(
+  return node ?? label;
+}
+
+/** The swipe actions a row offers, by the name assistive tech reads them by. */
+const rowActions = (itemName: string) =>
+  (rowOf(itemName).props.accessibilityActions ?? []).map(
     (action: { name: string }) => action.name,
   );
-}
+
+/** Takes a swipe action of a row, as assistive tech does. */
+const takeAction = (itemName: string, actionName: string) =>
+  fireEvent(rowOf(itemName), 'accessibilityAction', {
+    nativeEvent: { actionName },
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -511,10 +550,7 @@ describe('the list', () => {
   it('narrows the held stacks to a search as it is typed', async () => {
     renderPantryTab();
 
-    fireEvent.changeText(
-      screen.getByPlaceholderText(t('pantryScreen.searchPlaceholder')),
-      'ri',
-    );
+    search('ri');
 
     expect(screen.getByText('Rice')).toBeTruthy();
     expect(screen.queryByText('Beans')).toBeNull();
@@ -537,11 +573,6 @@ describe('the list', () => {
         },
       ],
     });
-    const search = (query: string) =>
-      fireEvent.changeText(
-        screen.getByPlaceholderText(t('pantryScreen.searchPlaceholder')),
-        query,
-      );
     await pickPlace('freezer');
 
     search('saffron');
@@ -553,6 +584,130 @@ describe('the list', () => {
     expect(screen.queryByText('Eggs')).toBeNull();
     await user.press(screen.getByText(t('pantryScreen.searchAll')));
     expect(screen.getByText('Eggs')).toBeVisible();
+  });
+});
+
+describe('food that has run out', () => {
+  /** A stack with none left, whose one package was used up `daysAgo`. */
+  const ranOut = (
+    stack: Omit<PantryItemSeed, 'quantity' | 'batches'>,
+    daysAgo: number,
+  ) =>
+    aPantryItem({
+      ...stack,
+      quantity: 0,
+      batches: [
+        {
+          id: `batch-${stack.id}`,
+          quantity: 0,
+          status: 'DEPLETED',
+          depletedAt: `${addDaysToKey(todayKey(), -daysAgo)}T08:00:00.000Z`,
+        },
+      ],
+    });
+  // The server counts a product among the foods it is some of.
+  const milk: PantryItemSeed = {
+    id: 'milk',
+    name: 'Milk',
+    foodId: 'food-milk',
+    coveredFoodIds: ['food-milk'],
+  };
+  const stocked: PantrySeed = {
+    ...kitchen,
+    items: [
+      aPantryItem({ ...milk, storageState: 'REFRIGERATED' }),
+      aPantryItem({ id: 'eggs', name: 'Eggs', storageState: 'REFRIGERATED' }),
+      ranOut({ id: 'rice', name: 'Rice' }, 7),
+      ranOut({ id: 'oat-1', name: 'Oat drink', foodId: 'food-oat' }, 5),
+      ranOut({ id: 'oat-2', name: 'Oat milk', foodId: 'food-oat' }, 2),
+    ],
+  };
+
+  it('leaves the list for a filter of its own, the last to run out first and each food once', async () => {
+    const server = new EdgeServer();
+    renderPantryTab({
+      pantries: [stocked],
+      writesTo: server,
+      sort: { field: 'ITEM_NAME', direction: 'DESC' },
+    });
+    const foods = ['Milk', 'Eggs', 'Rice', 'Oat drink', 'Oat milk'];
+    expect(shownOf(...foods).sort()).toEqual(['Eggs', 'Milk']);
+    expect(countOn('all')).toBe('2');
+    expect(countOn('fridge')).toBe('2');
+    expect(countOn('outOfStock')).toBe('2');
+
+    takeAction('Milk', 'consume');
+    fireEvent.press(
+      screen.getByRole('button', { name: t('consumeItem.useAll') }),
+    );
+    await save();
+    await server.receives(CreatePantryItemUsageDocument);
+
+    expect(shownOf(...foods)).toEqual(['Eggs']);
+    expect(countOn('fridge')).toBe('1');
+    expect(countOn('outOfStock')).toBe('3');
+    await pickPlace('outOfStock');
+    expect(shownOf(...foods)).toEqual(['Milk', 'Oat milk', 'Rice']);
+    expect(screen.queryByTestId(pantryTestIDs.sortButton)).toBeNull();
+  });
+
+  it('keeps the filter for who is on it when the last of it is bought again', async () => {
+    const user = userEvent.setup();
+    const server = new EdgeServer();
+    renderPantryTab({
+      pantries: [{ ...kitchen, items: [ranOut(milk, 1)] }],
+      writesTo: server,
+    });
+    expect(screen.getByText(t('pantryScreen.allOutTitle'))).toBeVisible();
+    await user.press(screen.getByText(t('pantryScreen.showOutOfStock')));
+
+    takeAction('Milk', 'restock');
+    await save();
+    await server.receives(RestockPantryItemDocument);
+    expect(screen.getByText(t('pantryScreen.nothingOutTitle'))).toBeVisible();
+    expect(countOn('outOfStock')).toBe('0');
+
+    await user.press(screen.getByText(t('pantryScreen.showAll')));
+    expect(screen.getByText('Milk')).toBeVisible();
+    expect(countOn('outOfStock')).toBeNull();
+  });
+
+  it('is found by name below what is there, a finished brand of a food held in another too', async () => {
+    renderPantryTab({
+      pantries: [
+        {
+          ...kitchen,
+          items: [
+            ranOut({ ...milk, name: 'Dairy milk' }, 1),
+            ranOut({ ...milk, id: 'milk-2', name: 'Farm milk' }, 1),
+            aPantryItem({ ...milk, id: 'milk-3', name: 'Store milk' }),
+            aPantryItem({ id: 'almond', name: 'Almond milk' }),
+            ranOut({ id: 'salt', name: 'Salt' }, 1),
+          ],
+        },
+      ],
+      sort: { field: 'ITEM_NAME', direction: 'ASC' },
+    });
+    const milks = ['Dairy milk', 'Farm milk', 'Store milk', 'Almond milk'];
+    expect(countOn('outOfStock')).toBe('1');
+
+    search('milk');
+    expect(shownOf(...milks)).toEqual([
+      'Almond milk',
+      'Store milk',
+      'Dairy milk',
+      'Farm milk',
+    ]);
+    // The filter's chip, and the two rows.
+    expect(screen.getAllByText(t('pantryScreen.outOfStock'))).toHaveLength(3);
+
+    await pickPlace('outOfStock');
+    expect(shownOf(...milks)).toEqual([]);
+    expect(
+      screen.getByText(t('pantryScreen.searchFoundElsewhere', { count: 4 })),
+    ).toBeVisible();
+    search('salt');
+    expect(screen.getByText('Salt')).toBeVisible();
   });
 });
 
