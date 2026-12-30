@@ -3,6 +3,7 @@ import { heldIn, heldUnder } from '#replica/heldRows';
 import { ACCOUNT_ROW_TABLES } from '#entities/account/accountRows.generated';
 import { SAVED_RECIPE_ROW_TABLES } from '#entities/recipe/savedRecipeRows.generated';
 import { DISMISSAL_ROW_TABLES } from '#entities/dismissedSuggestion/dismissalRows.generated';
+import { DISLIKED_FOOD_ROW_TABLES } from '#entities/dislikedFood/dislikedFoodRows.generated';
 import {
   STORE_ROW_TABLES,
   STORE_TABLE,
@@ -15,11 +16,12 @@ import {
   UserFeedSnapshotDocument,
 } from './userFeed.generated';
 
-/** The tables only the account's scope fills: the account, its saves and votes, its dismissals. */
+/** The tables only the account's scope fills: the account, its saves and votes, its dismissals and dislikes. */
 const ACCOUNT_ONLY_TABLES = [
   ...ACCOUNT_ROW_TABLES,
   ...SAVED_RECIPE_ROW_TABLES,
   ...DISMISSAL_ROW_TABLES,
+  ...DISLIKED_FOOD_ROW_TABLES,
 ];
 
 /**

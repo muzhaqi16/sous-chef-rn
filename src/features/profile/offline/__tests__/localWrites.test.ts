@@ -7,6 +7,7 @@ import { rowDb } from '#replica/rowDb';
 import { completeSeed, landListSeed } from '#/test-utils/scopeRowSeed';
 import {
   dropReplicaForSeeds,
+  landListRows,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 import {
@@ -16,6 +17,13 @@ import {
   type BrandListEntryFields,
   type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
+import { newDislikedFoodRow } from '#entities/dislikedFood/dislikedFoodRow';
+import {
+  DISLIKED_FOOD_TABLE,
+  dislikedFoodRows,
+  type DislikedFoodFields,
+} from '#entities/dislikedFood/dislikedFoodRows.generated';
+import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
 import {
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,
@@ -287,5 +295,91 @@ describe('a dietary restriction', () => {
     });
 
     expect(restrictionIds()).toEqual([]);
+  });
+});
+
+describe('a disliked food', () => {
+  const ME = 'user-1';
+  const food = (id: string, name: string): DislikedFoodFields['food'] => ({
+    __typename: 'Item',
+    id,
+    name,
+    displayNames: [],
+    version: 1,
+  });
+  const mushrooms = newDislikedFoodRow(ME, food('mushrooms', 'Mushrooms'));
+  const held = (row: DislikedFoodFields) =>
+    landListRows([{ table: DISLIKED_FOOD_TABLE.name, row }]);
+  const dislike = () =>
+    begun(
+      UpdateFoodDislikeDocument,
+      { itemId: 'mushrooms', isDisliked: true },
+      { userId: ME, row: mushrooms, fields: { itemName: 'Mushrooms' } },
+    );
+  const takeOff = () =>
+    begun(
+      UpdateFoodDislikeDocument,
+      { itemId: 'mushrooms', isDisliked: false },
+      { userId: ME, fields: { itemName: 'Mushrooms' } },
+    );
+  const answeredAs = (
+    write: PendingWrite,
+    itemId: string,
+    isDisliked: boolean,
+  ) =>
+    answered(write, {
+      updateFoodDislike: {
+        __typename: 'UpdateFoodDislikePayload',
+        itemId,
+        isDisliked,
+      },
+    });
+  const listed = () =>
+    db()
+      .select()
+      .from(dislikedFoodRows)
+      .all()
+      .map(({ id, food: { name } }) => [id, name]);
+
+  it('shows an added one at once, and keeps it once answered', () => {
+    const write = dislike();
+    expect(listed()).toEqual([['user:user-1:mushrooms', 'Mushrooms']]);
+
+    answeredAs(write, 'mushrooms', true);
+
+    expect(listed()).toEqual([['user:user-1:mushrooms', 'Mushrooms']]);
+  });
+
+  it('takes one off, puts it back when refused, and keeps it gone once answered', () => {
+    held(mushrooms);
+    const refused = takeOff();
+    expect(listed()).toEqual([]);
+
+    writes().refuse(refused.id);
+    expect(listed()).toEqual([['user:user-1:mushrooms', 'Mushrooms']]);
+
+    answeredAs(takeOff(), 'mushrooms', false);
+    expect(listed()).toEqual([]);
+  });
+
+  it('holds a food answered under another id once, by that id and its own name', () => {
+    answeredAs(dislike(), 'fungi', true);
+    expect(listed()).toEqual([['user:user-1:fungi', 'Mushrooms']]);
+
+    held(newDislikedFoodRow(ME, food('fungi', 'Edible fungi')));
+    answeredAs(dislike(), 'fungi', true);
+    expect(listed()).toEqual([['user:user-1:fungi', 'Edible fungi']]);
+
+    answeredAs(takeOff(), 'fungi', false);
+    expect(listed()).toEqual([]);
+  });
+
+  it('follows the list as it stands when a change is sent twice', () => {
+    answeredAs(dislike(), 'mushrooms', false);
+    expect(listed()).toEqual([]);
+
+    held(mushrooms);
+    answeredAs(takeOff(), 'mushrooms', true);
+    expect(listed()).toEqual([['user:user-1:mushrooms', 'Mushrooms']]);
   });
 });

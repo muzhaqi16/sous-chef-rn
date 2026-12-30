@@ -3,6 +3,7 @@
  * lands its own rows, and the suggestions a restriction screens follow the
  * server's copy (`useScreenedAnswersFollowServer`).
  */
+import type { OperationVariables } from '@apollo/client';
 import { eq } from 'drizzle-orm';
 import {
   defineRowWrite,
@@ -12,6 +13,7 @@ import {
   deleteRow,
   deleteWithChildren,
 } from '#apollo/pendingWrites/rowRemovals';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import {
   accountPartMutator,
   accountRowOrder,
@@ -25,12 +27,18 @@ import {
   type BrandListFields,
   type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
+import { dislikeIdOf } from '#entities/dislikedFood/dislikedFoodRow';
+import {
+  DISLIKED_FOOD_TABLE,
+  type DislikedFoodFields,
+} from '#entities/dislikedFood/dislikedFoodRows.generated';
 import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
 import type { DietaryProfileChanges } from '#entities/account/domain/account';
 import type { UpdateDietaryProfileInput } from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
-import type { RowMutator } from '#replica/rowWrites';
+import type { RowKey, RowMutator } from '#replica/rowWrites';
 import type { RowTable } from '#replica/rowTables';
+import { isRecord } from '#utils/isRecord';
 import {
   AddBrandToListDocument,
   CreateBrandListDocument,
@@ -38,6 +46,7 @@ import {
   RemoveBrandFromListDocument,
   UpdateBrandListDocument,
 } from '#features/profile/hooks/useBrandLists.generated';
+import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
 import { UpdateDietarySharingDocument } from '#features/profile/hooks/useDietarySharing.generated';
 import {
   AddDietaryRestrictionDocument,
@@ -91,6 +100,75 @@ export const removeDietaryRestrictionWrite = defineRowWrite(
   },
 );
 
+export type FoodDislikeInputs = {
+  userId: string;
+  /** None for a food taken off, or one the device cannot name: the feed brings it. */
+  row?: DislikedFoodFields;
+  /** The food's name, for the list of changes not saved. */
+  fields: { itemName: string };
+};
+
+/** The food a dislike's input or its answer names, and whether it is disliked. */
+const dislikeIn = (value: unknown) =>
+  isRecord(value) &&
+  typeof value.itemId === 'string' &&
+  typeof value.isDisliked === 'boolean'
+    ? { itemId: value.itemId, isDisliked: value.isDisliked }
+    : null;
+
+const askedDislike = ({ input }: OperationVariables) => dislikeIn(input);
+
+const answeredDislike = (data: unknown) => dislikeIn(appliedPayload(data));
+
+const dislikeKey = (userId: string, itemId: string): RowKey => ({
+  table: DISLIKED_FOOD_TABLE.name,
+  id: dislikeIdOf(userId, itemId),
+});
+
+/**
+ * The answer decides what is held: it names the food the catalog joined the
+ * one sent into, and a change sent twice answers the list as it stands, which
+ * another device may have changed since.
+ */
+const foodDislikeRows: RowMutator<FoodDislikeInputs> = {
+  apply: (edit, { variables, inputs: { userId, row } }) => {
+    const asked = askedDislike(variables);
+    if (!asked) return;
+    if (!asked.isDisliked) {
+      edit.remove(DISLIKED_FOOD_TABLE, dislikeIdOf(userId, asked.itemId));
+    } else if (row && !edit.read(DISLIKED_FOOD_TABLE, row.id)) {
+      edit.put(DISLIKED_FOOD_TABLE, row);
+    }
+  },
+  commit: (server, { inputs: { userId, row } }, data) => {
+    const answer = answeredDislike(data);
+    if (!row || !answer?.isDisliked) return [];
+    const { itemId } = answer;
+    const id = dislikeIdOf(userId, itemId);
+    if (server.read(DISLIKED_FOOD_TABLE, id)) return [];
+    const food = { ...row.food, id: itemId };
+    return [
+      { table: DISLIKED_FOOD_TABLE.name, row: { ...row, id, itemId, food } },
+    ];
+  },
+  leftOut: (_read, { inputs: { userId } }, data) => {
+    const answer = answeredDislike(data);
+    return answer && !answer.isDisliked
+      ? [dislikeKey(userId, answer.itemId)]
+      : [];
+  },
+  keeps: ({ inputs: { userId } }, data) => {
+    const answer = answeredDislike(data);
+    return answer?.isDisliked ? [dislikeKey(userId, answer.itemId)] : [];
+  },
+};
+
+/** Known to the queue by its food, so taking it off never passes adding it. */
+export const updateFoodDislikeWrite = defineRowWrite(
+  UpdateFoodDislikeDocument,
+  { subject: { key: 'itemId' }, rows: foodDislikeRows },
+);
+
 /** A home's sharing switch is the viewer's own membership row. */
 export const updateDietarySharingWrite = defineRowWrite(
   UpdateDietarySharingDocument,
@@ -132,6 +210,7 @@ export const PROFILE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updateDietaryProfileWrite,
   addDietaryRestrictionWrite,
   removeDietaryRestrictionWrite,
+  updateFoodDislikeWrite,
   updateDietarySharingWrite,
   createBrandListWrite,
   updateBrandListWrite,

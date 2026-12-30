@@ -303,6 +303,24 @@ export const REPLICA_SCOPES = [
     ],
   },
   {
+    name: 'account',
+    // An entity's: profile writes dislikes, the account feed lands them and the
+    // week planner reads them.
+    out: ['src', 'entities', 'dislikedFood', 'dislikedFoodRows.generated.ts'],
+    operations: ['UserFeedChanges', 'UserFeedSnapshot'],
+    tablesConstant: 'DISLIKED_FOOD_ROW_TABLES',
+    tables: [
+      {
+        table: 'disliked_food',
+        typename: 'DislikedFood',
+        constant: 'DISLIKED_FOOD_TABLE',
+        rowType: 'DislikedFoodRow',
+        lifted: [],
+        indexes: [],
+      },
+    ],
+  },
+  {
     name: 'account and home',
     // An entity's: catalog and receipts write them, the account feed lands the
     // person's and each home's feed its own.

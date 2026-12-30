@@ -221,4 +221,5 @@ export const PROFILE_DEVICE_UPLOADS = {
   }),
   brand_list: leftOut('Brand lists need an account'),
   brand_list_entry: leftOut('Brand lists need an account'),
+  disliked_food: leftOut('Finding a food to dislike needs an account'),
 } satisfies DeviceUploads;
