@@ -13,7 +13,6 @@ import type { CaptureContext, LocalInputs } from '#replica/pendingWrite';
 import {
   BatchStatus,
   type ExpiryKind,
-  ItemCondition,
   type WasteReason,
 } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
@@ -87,7 +86,7 @@ import { settleGone } from '#apollo/pendingWrites/rowRemovals';
 import { rowsOfPantry, rowsOfStack } from './pantryRowFeed';
 import {
   bumpStockFields,
-  heldStockFields,
+  type heldStockFields,
   readingOf,
   stackUnitsIn,
   storageOf,
@@ -239,8 +238,6 @@ export type AddStockInputs = StockDeltaInputs & {
 };
 
 export type DiscardExpiredInputs = PackageInputs & {
-  /** A batchless stack goes whole; a batched one on the server's recompute. */
-  whole: boolean;
   /** The day the person saw, which a date before has passed. */
   today: string;
   now: string;
@@ -899,22 +896,9 @@ const addStockRows: RowMutator<AddStockInputs> = {
 
 const discardExpiredRows: RowMutator<DiscardExpiredInputs> = {
   capture: capturePackages,
-  apply: (edit, { variables, inputs: { whole, today, now, ownsRows } }) => {
+  apply: (edit, { variables, inputs: { today, now, ownsRows } }) => {
     const id = stackIdOf(variables);
-    const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
-    if (id && ownsRows) {
-      discardExpiredPackages(edit, id, today, now);
-      return;
-    }
-    // A batched stack moves on the server's recompute, which its answer states.
-    if (!id || !stack || !whole) return;
-    edit.patch(PANTRY_ITEM_TABLE, id, {
-      quantity: { __typename: 'Quantity', value: 0 },
-      condition: ItemCondition.Spoiled,
-      updatedAt: now,
-      ...heldStockFields(stack, 0, stackUnitsIn(edit, stack)),
-    });
-    endPackages(edit, id, now);
+    if (id) discardExpiredPackages(edit, id, today, { now, ownsRows });
   },
 };
 

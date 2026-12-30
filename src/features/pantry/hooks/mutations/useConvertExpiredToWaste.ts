@@ -1,7 +1,6 @@
 /**
- * One WASTE record for a stack's expired stock: a batchless stack shows wasted
- * whole (SPOILED, `quantity` 0) until the server answers, a batched one on the
- * server's recompute.
+ * One WASTE record for a stack's expired stock: the packages past their date
+ * show thrown out until the server answers, or the whole of a stack held in none.
  */
 
 import { useStockMessage } from '#features/catalog/hooks/useStockMessage';
@@ -21,12 +20,10 @@ export function useConvertExpiredToWaste() {
 
   const convertExpiredPantryItemToWaste = async (
     pantryItemId: string,
-    { hasBatches }: { hasBatches: boolean },
   ): Promise<void> => {
     // Captured at the tap, so a replay judges the day the user saw.
     const today = todayKey();
     const inputs: DiscardExpiredInputs = {
-      whole: !hasBatches,
       today,
       now: new Date().toISOString(),
     };

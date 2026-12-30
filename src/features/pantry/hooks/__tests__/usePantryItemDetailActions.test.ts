@@ -1,6 +1,11 @@
 import { act } from '@testing-library/react-native';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -54,8 +59,14 @@ const milk = {
 };
 
 /** Milk in its pantry, jam in another, and the list things are added to. */
-const stocked = (owner = 'pantry-1'): Seed[] => [
-  aPantry({ id: owner, items: [aPantryItem({ id: 'item-1', name: 'Milk' })] }),
+const stocked = (
+  owner = 'pantry-1',
+  held: Partial<PantryItemSeed> = {},
+): Seed[] => [
+  aPantry({
+    id: owner,
+    items: [aPantryItem({ id: 'item-1', name: 'Milk', ...held })],
+  }),
   aPantry({
     id: 'pantry-other',
     items: [aPantryItem({ id: 'item-9', name: 'Jam' })],
@@ -476,20 +487,33 @@ describe('discarding what expired', () => {
   it.each([
     {
       held: 'in batches',
-      activeBatchCount: 2,
+      batches: [
+        aPantryItemBatch({
+          id: 'old',
+          expiresOn: addDaysToKey(todayKey(), -1),
+        }),
+        aPantryItemBatch({
+          id: 'fresh',
+          expiresOn: addDaysToKey(todayKey(), 7),
+        }),
+      ],
       says: 'Milk: 1 pc | Threw out what had expired',
     },
     {
       held: 'whole',
-      activeBatchCount: 0,
+      batches: [],
       says: 'Milk: none left | Threw out what had expired · Now under Out of stock',
     },
   ])(
     'discards a stack held $held once confirmed, and says so',
-    async ({ activeBatchCount, says }) => {
+    async ({ batches, says }) => {
       const { result, server } = renderActions(
-        { item: { ...milk, activeBatchCount } },
+        { item: { ...milk, activeBatchCount: batches.length } },
         {
+          seed: stocked('pantry-1', {
+            quantity: batches.length || 1,
+            batches,
+          }),
           server: new EdgeServer().answers(
             ConvertExpiredPantryItemToWasteDocument,
             {

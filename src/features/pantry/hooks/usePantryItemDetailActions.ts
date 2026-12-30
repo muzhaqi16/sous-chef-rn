@@ -240,7 +240,7 @@ export function usePantryItemDetailActions({
       title,
       body,
       destructiveConfirm(t('jobs.throwOut'), () => {
-        void convertExpiredPantryItemToWaste(item.id, { hasBatches });
+        void convertExpiredPantryItemToWaste(item.id);
       }),
     );
   };

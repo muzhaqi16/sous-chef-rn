@@ -1409,22 +1409,76 @@ describe('what packages hold, as a write moves the stack', () => {
 });
 
 describe('ConvertExpiredToWaste', () => {
-  const discard = () =>
+  const discard = (id = 's-1') =>
     writeOf(
       ConvertExpiredPantryItemToWasteDocument,
-      { input: { id: 's-1' } },
-      { whole: true, now: NOW },
+      { input: { id } },
+      { today: '2026-12-01', now: NOW },
     );
 
-  it('empties a batchless stack as spoiled at once, and after a reopen', () => {
+  it('throws out the package past its date at once, and after a reopen', () => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'pantry_item_batch',
+          row: serverBatch('b-1', {
+            quantity: amount(3),
+            expiresOn: '2026-11-30',
+          }),
+        },
+        {
+          table: 'pantry_item_batch',
+          row: serverBatch('b-2', { quantity: amount(1) }),
+        },
+        {
+          table: 'pantry_item',
+          row: serverStack('s-1', {
+            activeBatchCount: 2,
+            expiresOn: '2026-11-30',
+            earliestBatchExpiresOn: '2026-11-30',
+          }),
+        },
+      ],
+    });
+
     showsAndHolds(discard(), () => {
+      expect(batch('b-1')).toMatchObject({
+        status: BatchStatus.Wasted,
+        quantity: amount(0),
+        depletedAt: NOW,
+      });
       expect(stack('s-1')).toMatchObject({
-        quantity: { value: 0 },
-        heldQuantity: amount(0),
-        condition: ItemCondition.Spoiled,
+        heldQuantity: amount(1),
+        activeBatchCount: 1,
+        expiresOn: '2026-12-05',
+        earliestBatchExpiresOn: '2026-12-05',
       });
     });
   });
+
+  it.each([
+    { packages: 'several packages', activeBatchCount: 2, left: 4 },
+    { packages: 'one package past its date', activeBatchCount: 1, left: 0 },
+  ])(
+    'leaves $left of a stack of $packages the phone holds no row of',
+    ({ activeBatchCount, left }) => {
+      rows.applyServer({
+        rows: [
+          {
+            table: 'pantry_item',
+            row: serverStack('s-9', {
+              activeBatchCount,
+              expiresOn: '2026-11-30',
+            }),
+          },
+        ],
+      });
+
+      showsAndHolds(discard('s-9'), () => {
+        expect(stack('s-9')).toMatchObject({ heldQuantity: amount(left) });
+      });
+    },
+  );
 
   it("settles on the server's stack and its restated batches", () => {
     const write = discard();
