@@ -12,8 +12,11 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { DeleteNotificationDocument } from '#features/notifications/graphql/notificationMutations.generated';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
 import { RecommendedRecipeDocument } from '#features/recipes/offline/recommendedRecipe.generated';
+import { DeclineHomeInviteDocument } from '#operations/home/home.generated';
+import { alertService } from '#services/alertService';
 import { notificationScreens } from '../registration';
 
 const t = translateIn('notifications');
@@ -25,6 +28,8 @@ jest.mock('date-fns/format', () => ({
 interface Opening {
   seed?: NotificationSeed[];
   server?: EdgeServer;
+  /** A reminder's push opened it. */
+  checksStock?: boolean;
 }
 
 /**
@@ -33,13 +38,13 @@ interface Opening {
  */
 const openOn = (
   id: string,
-  { seed = [], server = new EdgeServer() }: Opening = {},
+  { seed = [], server = new EdgeServer(), checksStock }: Opening = {},
 ) => {
   renderScreenOnDevice(
     notificationScreens.NotificationDetail,
-    { name: 'NotificationDetail', params: { id } },
+    { name: 'NotificationDetail', params: { id, checksStock } },
     {
-      screens: { RecipeDetail: standIn },
+      screens: { Home: standIn, RecipeDetail: standIn },
       seed: seed.map(aNotification),
       link: server.link,
     },
@@ -170,6 +175,66 @@ describe('NotificationDetailScreen', () => {
 
       expect(screen.queryByText(takeAction)).toBeNull();
       expect(screen.getByText('Milk: Expires tomorrow')).toBeTruthy();
+    });
+  });
+
+  describe('a notification that asks for a decision', () => {
+    const invite: NotificationSeed = {
+      id: 'n-1',
+      type: 'HOME_INVITATION',
+      category: 'HOME',
+      data: {
+        kind: 'homeInvitation',
+        homeName: 'Beach house',
+        inviterName: 'Sam',
+        inviteId: 'invite-1',
+        token: 'token-1',
+      },
+    };
+
+    it('answers an invite over itself, and leaves once it is declined', async () => {
+      const edge = openOn('n-1', {
+        seed: [invite],
+        server: new EdgeServer()
+          .answers(DeclineHomeInviteDocument, {
+            declineHomeInvite: {
+              __typename: 'DeclineHomeInvitePayload',
+              homeInvite: { __typename: 'HomeInvite', id: 'invite-1' },
+            },
+          })
+          .answers(DeleteNotificationDocument, { deleteNotification: null }),
+      });
+
+      const user = userEvent.setup();
+      await user.press(
+        screen.getByText(t('notifications.acceptHomeInvitation')),
+      );
+      await user.press(screen.getByText(t('labels.reject')));
+      const [, , buttons] = jest.mocked(alertService.alert).mock.lastCall ?? [];
+      await act(async () => {
+        buttons?.find(({ style }) => style === 'destructive')?.onPress?.();
+      });
+      await edge.answered(DeclineHomeInviteDocument);
+
+      expect(screen.getByText('Home')).toBeVisible();
+    });
+
+    it('opens on the stock check of the stack a pushed reminder names', () => {
+      openOn('n-1', {
+        seed: [
+          {
+            id: 'n-1',
+            type: 'EXPIRY_REMINDER',
+            data: milkExpiring,
+            pantryItemId: 'milk',
+          },
+        ],
+        checksStock: true,
+      });
+
+      expect(
+        screen.getByText(translateIn('pantry')('pantryScreen.stockCheckTitle')),
+      ).toBeTruthy();
     });
   });
 

@@ -76,6 +76,39 @@ describe('routeNotificationTap', () => {
     expect(detailShown('n1')).toBeVisible();
   });
 
+  // No feature's screen answers an invite: its own detail does.
+  it.each([
+    ['HOME_INVITATION', 'HOME'],
+    ['COLLABORATION_INVITE', 'SHOPPING'],
+  ])('opens a %s itself, to be answered', (type, category) => {
+    tap({ type, category, notificationId: 'n1' });
+
+    expect(detailShown('n1')).toBeVisible();
+  });
+
+  it('opens an expiry reminder on the stock check of its stacks', () => {
+    tap({ type: 'EXPIRY_REMINDER', category: 'PANTRY', notificationId: 'n1' });
+
+    expect(
+      screen.getByText(
+        standInText('Notifications', {
+          screen: 'NotificationDetail',
+          params: { id: 'n1', checksStock: true },
+        }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('opens the pantry for a held reminder that names no stack to ask about', () => {
+    act(() => {
+      seedDevice(aNotification({ id: 'n1', type: 'EXPIRY_REMINDER' }));
+    });
+
+    tap({ type: 'EXPIRY_REMINDER', category: 'PANTRY', notificationId: 'n1' });
+
+    expect(tabShown('Pantry')).toBeVisible();
+  });
+
   // Marked read once the signed-in app is there, as a tap in the list is.
   it('leaves the notification a push names to be marked read', () => {
     tap({ category: 'PANTRY', notificationId: 'n2' });

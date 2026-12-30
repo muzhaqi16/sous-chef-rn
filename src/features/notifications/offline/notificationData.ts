@@ -224,10 +224,10 @@ const toNotification = (
     sourceId: row.sourceId,
     pantryItemId: row.pantryItemId,
     isRead: !UNREAD_STATUSES.includes(row.status),
-    action: notificationAction(
-      row.type,
-      reminderStackIds({ data, pantryItemId: row.pantryItemId }),
-    ),
+    action: notificationAction(row.type, {
+      namesStack:
+        reminderStackIds({ data, pantryItemId: row.pantryItemId }).length > 0,
+    }),
   };
 };
 

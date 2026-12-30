@@ -270,12 +270,12 @@ export const reminderStackIds = ({
 };
 
 /**
- * What a notification of `type` asks the person to do. An expiry reminder
- * naming no stack (`stackIds` empty) has nothing to act on.
+ * What a notification of `type` asks the person to do. An expiry reminder that
+ * names no stack has nothing to act on.
  */
 export const notificationAction = (
   type: NotificationType,
-  stackIds: readonly string[],
+  { namesStack }: { namesStack: boolean },
 ): NotificationAction | null => {
   switch (type) {
     case 'HOME_INVITATION':
@@ -284,7 +284,7 @@ export const notificationAction = (
     case 'COLLABORATION_INVITE':
       return 'ACCEPT_SHOPPING_LIST_INVITE';
     case 'EXPIRY_REMINDER':
-      return stackIds.length === 0 ? null : 'VIEW_EXPIRING_ITEMS';
+      return namesStack ? 'VIEW_EXPIRING_ITEMS' : null;
     case 'ACCOUNT_WARNING':
     case 'COLLABORATION_ACCEPTED':
     case 'COLLABORATION_DECLINED':

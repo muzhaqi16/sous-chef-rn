@@ -1,5 +1,6 @@
 import React from 'react';
 import { useToday } from '#hooks/app/useToday';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { Button } from '#components/molecules/Button';
@@ -15,7 +16,10 @@ import { RecommendedRecipeList } from '#features/recipes/ui/RecommendedRecipeLis
 
 import type { StaticScreenProps } from '@react-navigation/native';
 import { formatDateTimeLong } from '#utils/formatters/date';
-import type { NotificationAction } from '#features/notifications/domain/notification';
+import {
+  reminderStackIds,
+  type NotificationAction,
+} from '#features/notifications/domain/notification';
 import type { TranslationKey } from '#i18n';
 
 const ACTION_LABEL: Record<
@@ -28,10 +32,12 @@ const ACTION_LABEL: Record<
 };
 
 export const NotificationDetailScreen: React.FC<
-  // A push, the list and `notifications/:id` all open it with the id alone.
-  StaticScreenProps<{ id: string }>
+  // A reminder's push opens it on its stock check, as the list's row does;
+  // everything else opens it with the id alone.
+  StaticScreenProps<{ id: string; checksStock?: boolean }>
 > = ({ route }) => {
   const { t } = useTranslation('notifications');
+  const { goBack } = useAppNavigation();
   const today = useToday();
   const { notification, state, retry } = useNotificationDetail(route.params.id);
 
@@ -56,7 +62,11 @@ export const NotificationDetailScreen: React.FC<
   const message = <Text role="body">{copy.message}</Text>;
 
   return (
-    <NotificationActionHandler>
+    <NotificationActionHandler
+      key={notification.id}
+      checking={route.params.checksStock ? reminderStackIds(notification) : []}
+      onDeclined={goBack}
+    >
       {({ handleNotificationAction }) => (
         <SubScreen title={t('labels.notifications')}>
           <View style={styles.header}>

@@ -27,6 +27,10 @@ const readInvite = (data: NotificationData) => {
 };
 
 interface NotificationActionHandlerProps {
+  /** The stacks a stock check is open on from the start. */
+  checking?: readonly string[];
+  /** The person declined the invite, whose notification is gone with it. */
+  onDeclined?: () => void;
   children: (props: {
     handleNotificationAction: (notification: Notification) => void;
   }) => React.ReactElement;
@@ -34,7 +38,7 @@ interface NotificationActionHandlerProps {
 
 export const NotificationActionHandler: React.FC<
   NotificationActionHandlerProps
-> = ({ children }) => {
+> = ({ checking = [], onDeclined, children }) => {
   const { t } = useTranslation('notifications');
   const [invitationModalVisible, setInvitationModalVisible] = useState(false);
   const [currentInvitation, setCurrentInvitation] =
@@ -44,7 +48,7 @@ export const NotificationActionHandler: React.FC<
   >(null);
   const { toPantryMain, toPantryItemDetail, toShoppingListMain } =
     useAppNavigation();
-  const stockCheck = useReminderStockCheck();
+  const stockCheck = useReminderStockCheck(checking);
   const setHomeAndPantry = useSetHomeAndPantry();
   const { removeNotification } = useNotificationActionData();
   const showInvitationModal = (notification: Notification) => {
@@ -137,6 +141,7 @@ export const NotificationActionHandler: React.FC<
     if (currentNotificationId) {
       removeNotification(currentNotificationId);
     }
+    onDeclined?.();
   };
 
   const closeInvitationModal = () => {

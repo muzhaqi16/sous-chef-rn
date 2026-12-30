@@ -9,7 +9,13 @@ import { addDaysToKey, type DaySpan } from '#domain/dateKey';
 import { isDateKey } from '#utils/dateUtils';
 import NavigationService from '#services/NavigationService';
 import { noteOpenedFromPush } from '#features/notifications/store/notificationAccessors';
+import {
+  notificationAction,
+  type NotificationAction,
+} from '#features/notifications/domain/notification';
+import { heldNotificationNow } from '#features/notifications/offline/notificationData';
 import { heldNotificationRecipesNow } from '#features/notifications/offline/notificationRecipes';
+import { readNotificationType } from '#features/notifications/pushCopy';
 import {
   notificationDestination,
   notificationDestinationActions,
@@ -55,6 +61,20 @@ const readTapData = (
       }
     : {};
 
+/**
+ * What the notification a push names asks the person to do: its row says, else
+ * its type does, as a push names no stack a reminder is about.
+ */
+const actionAskedBy = ({
+  type,
+  notificationId,
+}: NotificationTapData): NotificationAction | null => {
+  const held = notificationId ? heldNotificationNow(notificationId) : null;
+  if (held) return held.action;
+  const known = readNotificationType(type);
+  return known && notificationAction(known, { namesStack: true });
+};
+
 export const routeNotificationTap = (
   data: NotificationTapData | Record<string, unknown> | null | undefined,
 ): void => {
@@ -72,6 +92,7 @@ export const routeNotificationTap = (
         type,
         category,
         id: notificationId,
+        action: actionAskedBy(tapped),
         week: weekOf(tapped),
         recipeIds: heldNotificationRecipesNow(notificationId, {
           type: tapped.sourceType,

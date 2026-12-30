@@ -85,6 +85,7 @@ const NotificationFeed: React.FC<{
         type: notification.type,
         category: notification.notificationCategory,
         id: notification.id,
+        action: notification.action,
         week:
           notification.data.kind === 'pantryWeeklyDigest'
             ? notification.data.week
