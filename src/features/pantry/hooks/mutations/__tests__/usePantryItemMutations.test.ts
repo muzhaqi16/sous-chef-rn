@@ -1,5 +1,9 @@
 import { act } from '@testing-library/react-native';
-import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -14,19 +18,21 @@ beforeEach(() => {
 });
 
 /** Two stacks in the pantry, the ids the device shows, and the removal. */
-const removalOver = (server: EdgeServer, pantryId?: string) =>
+const removalOver = (
+  server: EdgeServer,
+  pantryId?: string,
+  items: PantryItemSeed[] = [
+    aPantryItem({ id: 'item-1' }),
+    aPantryItem({ id: 'item-2' }),
+  ],
+) =>
   renderHookOnDevice(
     () => ({
       shown: usePantryItemsIn('pantry-1')?.map(({ id }) => id),
       write: usePantryItemMutations({ pantryId }),
     }),
     {
-      seed: [
-        aPantry({
-          id: 'pantry-1',
-          items: [aPantryItem({ id: 'item-1' }), aPantryItem({ id: 'item-2' })],
-        }),
-      ],
+      seed: [aPantry({ id: 'pantry-1', items })],
       link: server.link,
     },
   );
@@ -67,6 +73,47 @@ describe('usePantryItemMutations', () => {
       { input: expect.objectContaining({ id: 'item-1' }) },
     ]);
     expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  /** A brand of oat milk. */
+  const oats = (id: string, quantity: number) =>
+    aPantryItem({
+      id,
+      quantity,
+      foodId: 'food-oat',
+      coveredFoodIds: ['food-oat'],
+    });
+  it.each([
+    [
+      'every brand of a finished food, the one asked for last',
+      [oats('item-1', 0), oats('item-2', 0), oats('item-3', 0)],
+      ['item-2', 'item-3', 'item-1'],
+    ],
+    [
+      'only a finished brand of a food another still holds',
+      [oats('item-1', 0), oats('item-2', 0), oats('item-3', 1)],
+      ['item-1'],
+    ],
+    [
+      'only the brand asked for while it holds some',
+      [oats('item-1', 1), oats('item-2', 0)],
+      ['item-1'],
+    ],
+  ])('takes away %s', async (_, items, deleted) => {
+    const server = new EdgeServer();
+    const { result } = removalOver(server, 'pantry-1', items);
+
+    act(() => {
+      void result.current.write.removeItem('item-1');
+    });
+    await server.receives(DeletePantryItemDocument, deleted.length);
+
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual(
+      deleted.map(id => ({ input: { id } })),
+    );
+    expect(result.current.shown).toEqual(
+      items.map(({ id }) => id).filter(id => !deleted.includes(id)),
+    );
   });
 
   it('counts a stack the server no longer has as removed, saying nothing', async () => {

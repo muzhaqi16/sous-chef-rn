@@ -22,12 +22,15 @@ const TWO_PERCENT = {
   coveredFoodIds: ['milk', 'two-percent'],
 };
 
+const idsOut = (stacks: Row[], byName: boolean) =>
+  foodsOutIn(stacks, { byName }).map(food => food.map(({ id }) => id));
+
 describe('the foods a pantry is out of', () => {
-  it.each<[string, Row[], string[]]>([
+  it.each<[string, Row[], string[][]]>([
     [
       'one with nothing left, and no other',
       [empty('salt'), row('eggs')],
-      ['salt'],
+      [['salt']],
     ],
     [
       'not one another brand is held of',
@@ -35,9 +38,13 @@ describe('the foods a pantry is out of', () => {
       [],
     ],
     [
-      'one whose every brand is finished once, as the first listed',
-      [empty('farmhouse', TWO_PERCENT), empty('dairyland', TWO_PERCENT)],
-      ['farmhouse'],
+      'one whose every brand is finished once, with each of them',
+      [
+        empty('farmhouse', TWO_PERCENT),
+        empty('salt'),
+        empty('dairyland', TWO_PERCENT),
+      ],
+      [['farmhouse', 'dairyland'], ['salt']],
     ],
     [
       'not the general food while a kind of it is held',
@@ -56,7 +63,7 @@ describe('the foods a pantry is out of', () => {
         }),
         row('farmhouse', TWO_PERCENT),
       ],
-      ['whole'],
+      [['whole']],
     ],
     [
       'not one held in another unit',
@@ -69,23 +76,34 @@ describe('the foods a pantry is out of', () => {
     [
       'every food the catalog has not placed on its own',
       [empty('cereal'), empty('granola'), row('muesli')],
-      ['cereal', 'granola'],
+      [['cereal'], ['granola']],
     ],
   ])('lists %s', (_case, stacks, out) => {
-    expect(foodsOutIn(stacks, { byName: false }).map(({ id }) => id)).toEqual(
-      out,
-    );
+    expect(idsOut(stacks, false)).toEqual(out);
   });
 
   it.each([
     ['is one food without an account', true, []],
-    ['is not with one, whose server says which foods are one', false, ['a']],
+    ['is not with one, whose server says which foods are one', false, [['a']]],
   ])('a name written another way %s', (_case, byName, out) => {
     const stacks = [
       empty('a', { name: 'Oat Milk' }),
       row('b', { name: 'oat  milk' }),
     ];
 
-    expect(foodsOutIn(stacks, { byName }).map(({ id }) => id)).toEqual(out);
+    expect(idsOut(stacks, byName)).toEqual(out);
+  });
+
+  it('are the same whatever order the stacks come in, one joining two others too', () => {
+    const typed = empty('typed', { name: 'Oat milk' });
+    const picked = empty('picked', { name: 'Oatly', foodId: 'oat-milk' });
+    const both = empty('both', { name: 'oat milk', foodId: 'oat-milk' });
+
+    expect(idsOut([typed, picked, both], true)).toEqual([
+      ['typed', 'picked', 'both'],
+    ]);
+    expect(idsOut([both, picked, typed], true)).toEqual([
+      ['both', 'picked', 'typed'],
+    ]);
   });
 });

@@ -86,8 +86,7 @@ function buildModeConfig(
       title: t('filteredPantry.lowStockTitle'),
       emptyMessage: t('filteredPantry.lowStockEmpty'),
       emptyIcon: 'cube-outline',
-      // `lowStock` is what `PantryStats.lowStockCount` counts and
-      // `PantryItem.isLowStock` reports, so badge and list cannot disagree. NOT
+      // At or under its minimum: what Today counts, so tile and list agree. NOT
       // the `isLowStockAlertEnabled` opt-in, which is only a notification preference.
       serverFilters: { lowStock: true },
       filter: item => item.isLowStock,

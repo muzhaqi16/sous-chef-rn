@@ -147,10 +147,12 @@ beforeEach(() => {
         expiresOn: '2026-11-28',
         expiryKind: ExpiryKind.Label,
         storageNotes: 'Greek, top shelf',
+        minQuantity: { __typename: 'Quantity', value: 2, unitId: 'unit-pc' },
         createdAt: '2026-11-02T00:00:00.000Z',
       }),
       stack('s-rice', 'Rice', {
         ...NONE_LEFT,
+        // The server calls every empty stack low.
         isLowStock: true,
         storageState: StorageState.Ambient,
         storageLocation: null,
@@ -308,7 +310,7 @@ describe('the day a food came, and went', () => {
 });
 
 it.each([
-  ['low stock', { lowStock: true }, ['Rice']],
+  ['low stock, which a minimum sets', { lowStock: true }, ['Yogurt']],
   [
     'expiring, the expired with it',
     { expiringSoon: true },

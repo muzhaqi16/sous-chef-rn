@@ -91,7 +91,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   const rightSecondary = location ?? undefined;
 
   // ONE status per row, shown by its status line alone. An empty stack has
-  // nothing left to expire, so it reads as low stock whatever its date;
+  // nothing left to expire, so it reads as out of stock whatever its date;
   // otherwise an alerting date outranks stock, and stock outranks a check.
   const isStockStatus = isOutOfStock || (!alert && pantryItem.isLowStock);
 

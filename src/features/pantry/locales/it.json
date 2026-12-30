@@ -3,6 +3,13 @@
     "stillHeld": "Nella dispensa ne risulta ancora.",
     "done": "Segnato che non hai più {{name}}"
   },
+  "deleteItem": {
+    "done": "Eliminato: {{name}}",
+    "withIt": "Con posizione, scorta minima e cronologia",
+    "withOthers": "E anche {{names}}, con posizione, scorta minima e cronologia",
+    "takes": "Si perdono anche posizione, scorta minima e cronologia.",
+    "takesOthers": "Viene eliminato anche {{names}}, che è lo stesso alimento. Si perdono posizione, scorta minima e cronologia."
+  },
   "pantryCheck": {
     "title": "Quanto corrisponde la tua dispensa a quello che hai in cucina?",
     "SPOT_ON": "Del tutto",

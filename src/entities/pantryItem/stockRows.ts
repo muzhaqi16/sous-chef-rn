@@ -18,7 +18,6 @@ import {
   amountLeftOf,
   fullPackagesAfter,
   heldAfterDraw,
-  isLowOnStock,
   packagesStarted,
   settledStock,
   shownStock,
@@ -159,10 +158,6 @@ export function heldStockFields(
   });
   return {
     heldQuantity: figureIn(heldQuantity, row.trackingUnit.id),
-    isLowStock: isLowOnStock({
-      heldQuantity,
-      minQuantity: row.minQuantity?.value ?? null,
-    }),
     displayAmount,
     ...(fullPackages != null && {
       stockBreakdown: { __typename: 'StockBreakdown', fullPackages },

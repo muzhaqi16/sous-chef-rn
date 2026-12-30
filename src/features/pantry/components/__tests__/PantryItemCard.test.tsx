@@ -71,6 +71,9 @@ const MILK: Stack = {
   unit: { symbol: 'gal', type: 'VOLUME' },
 };
 
+/** At its minimum. */
+const LOW: Stack = { quantity: 2, minQuantity: 2 };
+
 /** Stack `pantry-1` in a pantry the device holds. */
 const held = (stack: Stack = {}) =>
   aPantry({
@@ -455,13 +458,13 @@ describe('PantryItemCard', () => {
     });
 
     it('marks a low item and says so', () => {
-      renderCard({ isLowStock: true });
+      renderCard({ ...LOW });
       readsIn('info');
       expect(screen.getByText('Running low')).toBeTruthy();
     });
 
     it('lets expiry outrank low stock', () => {
-      renderCard({ isLowStock: true, expiresOn: inDays(2) });
+      renderCard({ ...LOW, expiresOn: inDays(2) });
       readsIn('warning');
       expect(screen.queryByText('Running low')).toBeNull();
     });
@@ -495,15 +498,15 @@ describe('PantryItemCard', () => {
 
     it('says running low over a check, never over an alerting date', () => {
       renderCard({
-        isLowStock: true,
+        ...LOW,
         expiresOn: inDays(-21),
         expiryKind: 'LONG_LIFE_ESTIMATE',
       });
       expect(screen.getByText('Running low')).toBeTruthy();
     });
 
-    it('reads an empty stack as low stock whatever its date', () => {
-      renderCard({ quantity: 0, isLowStock: true, expiresOn: inDays(-3) });
+    it('reads an empty stack as out of stock whatever its date or minimum', () => {
+      renderCard({ quantity: 0, minQuantity: 2, expiresOn: inDays(-3) });
       readsIn('info');
       expect(screen.getByText('Out of stock')).toBeTruthy();
     });

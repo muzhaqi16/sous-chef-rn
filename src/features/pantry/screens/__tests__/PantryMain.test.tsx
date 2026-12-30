@@ -45,6 +45,7 @@ import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet'
 import {
   AdjustPantryItemQuantityDocument,
   CreatePantryItemUsageDocument,
+  DeletePantryItemDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -668,6 +669,30 @@ describe('food that has run out', () => {
     await pickPlace('outOfStock');
     expect(shownOf(...foods)).toEqual(['Milk', 'Oat milk', 'Rice']);
     expect(screen.queryByTestId(pantryTestIDs.sortButton)).toBeNull();
+  });
+
+  it('is deleted whole from its row, saying what went', async () => {
+    const server = new EdgeServer();
+    renderPantryTab({ pantries: [stocked], writesTo: server });
+    await pickPlace('outOfStock');
+    const foods = ['Rice', 'Oat drink', 'Oat milk'];
+
+    takeAction('Oat milk', 'delete');
+    await server.receives(DeletePantryItemDocument, 2);
+
+    expect(shownOf(...foods)).toEqual(['Rice']);
+    expect(countOn('outOfStock')).toBe('1');
+    takeAction('Rice', 'delete');
+    await server.receives(DeletePantryItemDocument, 3);
+    expect(saidRecorded()).toEqual([
+      'Deleted Oat milk | And Oat drink, with their place, minimum and history',
+      'Deleted Rice | With its place, minimum and history',
+    ]);
+
+    await pickPlace('all');
+    takeAction('Eggs', 'delete');
+    await server.receives(DeletePantryItemDocument, 4);
+    expect(saidRecorded()).toHaveLength(2);
   });
 
   it('is said to have gone to the filter, unless another row holds the food', async () => {

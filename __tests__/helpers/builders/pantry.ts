@@ -160,7 +160,6 @@ export interface PantryItemSeed {
   createdAt?: string;
   /** What it holds now; its quantity unless said. */
   heldQuantity?: number;
-  isLowStock?: boolean;
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
   /** The date a move to the freezer sets; none unless said. */
@@ -597,7 +596,7 @@ const stackFields = (item: PantryItemSeed) => {
       }),
     ),
     restockUnits: (item.restockUnits ?? []).map(rankedRow),
-    isLowStock: item.isLowStock ?? false,
+    isLowStock: false,
     expiresOn: item.expiresOn ?? null,
     expiryKind: item.expiryKind ?? null,
     ifFrozenExpiresOn: item.ifFrozenExpiresOn ?? null,

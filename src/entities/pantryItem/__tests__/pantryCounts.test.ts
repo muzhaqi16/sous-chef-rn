@@ -8,7 +8,7 @@ import { pantryCountsOf, type CountedStack } from '../pantryCounts';
 /**
  * A pantry's counts: expiring is a date from today to a week on, or a guess a
  * day past, expired any earlier one, both only for stock you still have and
- * never for a long-life guess; low stock is empty or at or under the minimum.
+ * never for a long-life guess; low stock is at or under the minimum set.
  */
 
 const TODAY = '2026-12-01';
@@ -71,10 +71,11 @@ it('counts a guess as expired from its second day past, as its row reads', () =>
   expect(counted('2026-11-29')).toEqual([0, 1]);
 });
 
-it('counts low stock as empty or at or under the minimum', () => {
+it('counts low stock as at or under the minimum, an empty stack too only with one', () => {
   const counts = pantryCountsOf(
     [
       stack({ heldQuantity: 0 }),
+      stack({ heldQuantity: 0, minQuantity: 2 }),
       stack({ heldQuantity: 2, minQuantity: 2 }),
       stack({ heldQuantity: 3, minQuantity: 2 }),
       stack({ heldQuantity: 1, minQuantity: null }),

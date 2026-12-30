@@ -134,8 +134,34 @@ describe('deleting the stack', () => {
 
     act(() => result.current.actions.handleDelete());
 
-    expect(lastAlert().title).toBe(t('labels.deleteNamed', { name: 'Milk' }));
+    expect(lastAlert()).toMatchObject({
+      title: t('labels.deleteNamed', { name: 'Milk' }),
+      body: t('deleteItem.takes'),
+    });
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
+  });
+
+  it('names the other brands that go with a finished food', () => {
+    const brand = (id: string, name: string) =>
+      aPantryItem({ id, name, quantity: 0, foodId: 'food-milk' });
+    const names = ['Milk', 'Oatly', 'Milk', 'Alpro', 'Rude', 'Minor'];
+    const { result } = renderActions(
+      {},
+      {
+        seed: [
+          aPantry({
+            id: 'pantry-1',
+            items: names.map((name, at) => brand(`item-${at + 1}`, name)),
+          }),
+        ],
+      },
+    );
+
+    act(() => result.current.actions.handleDelete());
+
+    expect(lastAlert().body).toBe(
+      t('deleteItem.takesOthers', { names: 'Oatly, Alpro, Rude +1' }),
+    );
   });
 
   // A deep link or a notification can open a stack outside the selected pantry.

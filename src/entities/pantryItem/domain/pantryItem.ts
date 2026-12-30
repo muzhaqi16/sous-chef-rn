@@ -96,6 +96,7 @@ export interface PantryItem {
   readonly image: ImageSet;
   /** What the stack holds now, in its own unit; 0 once it is used up. */
   readonly heldQuantity: number;
+  /** At or under the minimum set for it; never with none set. */
   readonly isLowStock: boolean;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;

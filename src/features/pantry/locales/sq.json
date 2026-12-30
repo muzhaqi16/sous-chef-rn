@@ -3,6 +3,13 @@
     "stillHeld": "Qilari tregon se ke ende.",
     "done": "U shënua se nuk ke më {{name}}"
   },
+  "deleteItem": {
+    "done": "U fshi: {{name}}",
+    "withIt": "Bashkë me vendndodhjen, minimumin dhe historikun",
+    "withOthers": "Edhe {{names}}, bashkë me vendndodhjen, minimumin dhe historikun",
+    "takes": "Fshihen edhe vendndodhja, minimumi dhe historiku.",
+    "takesOthers": "Fshihet edhe {{names}}, që është i njëjti ushqim. Fshihen edhe vendndodhja, minimumi dhe historiku."
+  },
   "pantryCheck": {
     "title": "Sa përputhet qilari yt me atë që ke në kuzhinë?",
     "SPOT_ON": "Plotësisht",

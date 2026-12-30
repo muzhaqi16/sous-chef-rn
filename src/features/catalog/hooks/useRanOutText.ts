@@ -10,7 +10,7 @@ export function useRanOutText() {
   const { t } = useTranslation('catalog');
   const byName = useUsesWithoutAccount();
   return (pantryItemIds: readonly string[]): string | null => {
-    const count = foodsOutNow(pantryItemIds, { byName });
+    const count = foodsOutNow(pantryItemIds, { byName }).length;
     return count > 0 ? t('stockChange.ranOut', { count }) : null;
   };
 }

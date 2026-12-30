@@ -12,39 +12,59 @@ export type FoodRow = Pick<
 /** By its name too, where no server says which foods are one. */
 type Matching = Pick<FoodMatching, 'byName'>;
 
+/** What a stack's food goes by: two stacks sharing one are of one food. */
+const foodKeysOf = (
+  { foodId, itemId, name }: FoodRow,
+  { byName }: Matching,
+): string[] => [
+  foodId,
+  ...(itemId ? [itemId] : []),
+  ...(byName ? [`name:${foodNameKey(name)}`] : []),
+];
+
 /**
- * The foods a pantry is out of, each as the first of its stacks in `stacks`:
- * nothing with some left stands in for it, whatever its brand, package or unit.
+ * The foods a pantry is out of, each with all its stacks, in the order of
+ * `stacks`: nothing with some left stands in for one, whatever its brand,
+ * package or unit.
  */
 export function foodsOutIn<S extends FoodRow>(
   stacks: readonly S[],
-  { byName }: Matching,
-): S[] {
+  matching: Matching,
+): S[][] {
   const held = stacks.filter(stack => !hasRunOut(stack));
   const heldNames = new Set(
-    byName ? held.map(({ name }) => foodNameKey(name)) : [],
+    matching.byName ? held.map(({ name }) => foodNameKey(name)) : [],
   );
-  const listed = new Set<string>();
-  return stacks.filter(stack => {
-    if (!hasRunOut(stack)) return false;
-    const { itemId, foodId } = stack;
-    const name = byName ? foodNameKey(stack.name) : null;
-    const isHeld =
-      (name !== null && heldNames.has(name)) ||
-      held.some(
-        other =>
-          standsInFor(other, foodId) ||
-          (itemId !== '' && standsInFor(other, itemId)),
-      );
-    const food = [
-      foodId,
-      ...(itemId ? [itemId] : []),
-      ...(name ? [`name:${name}`] : []),
-    ];
-    if (isHeld || food.some(key => listed.has(key))) return false;
-    food.forEach(key => listed.add(key));
-    return true;
-  });
+  const isHeld = ({ itemId, foodId, name }: S) =>
+    heldNames.has(foodNameKey(name)) ||
+    held.some(
+      other =>
+        standsInFor(other, foodId) ||
+        (itemId !== '' && standsInFor(other, itemId)),
+    );
+  const out = stacks.filter(stack => hasRunOut(stack) && !isHeld(stack));
+
+  // A key leads to the one its food is filed under, so a stack that shares one
+  // key with each of two others makes the three one food, in any order.
+  const filedUnder = new Map<string, string>();
+  const fileOf = (key: string): string => {
+    const next = filedUnder.get(key);
+    return next === undefined ? key : fileOf(next);
+  };
+  for (const stack of out) {
+    const file = fileOf(stack.foodId);
+    for (const other of foodKeysOf(stack, matching).map(fileOf)) {
+      if (other !== file) filedUnder.set(other, file);
+    }
+  }
+  const foods = new Map<string, S[]>();
+  for (const stack of out) {
+    const file = fileOf(stack.foodId);
+    const food = foods.get(file);
+    if (food) food.push(stack);
+    else foods.set(file, [stack]);
+  }
+  return [...foods.values()];
 }
 
 /** When a stack's stock came, and went. */

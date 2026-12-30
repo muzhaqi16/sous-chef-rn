@@ -3,6 +3,13 @@
     "stillHeld": "Your pantry still lists some.",
     "done": "Marked {{name}} as gone"
   },
+  "deleteItem": {
+    "done": "Deleted {{name}}",
+    "withIt": "With its place, minimum and history",
+    "withOthers": "And {{names}}, with their place, minimum and history",
+    "takes": "Its place, minimum and history go with it.",
+    "takesOthers": "This also deletes {{names}}, the same food. Their place, minimum and history go too."
+  },
   "pantryCheck": {
     "title": "How close is your pantry to your kitchen?",
     "SPOT_ON": "Spot on",

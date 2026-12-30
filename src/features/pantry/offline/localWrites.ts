@@ -134,7 +134,6 @@ import {
   soonestDated,
 } from '#entities/pantryItem/domain/packages';
 import { isInFreezer } from '#entities/pantryItem/domain/pantryItem';
-import { isLowOnStock } from '#entities/pantryItem/domain/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import { takingDefault } from '#replica/oneDefault';
 import { columnFieldsOf } from '#replica/rowTables';
@@ -626,13 +625,6 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
     }
     const stack = edit.read(PANTRY_ITEM_TABLE, entity.id);
     if (!stack) return;
-    // A new minimum moves what reads as low, by the API's one rule.
-    edit.patch(PANTRY_ITEM_TABLE, entity.id, {
-      isLowStock: isLowOnStock({
-        heldQuantity: stack.heldQuantity.value,
-        minQuantity: stack.minQuantity?.value ?? null,
-      }),
-    });
     if (datesBefore) {
       edit.patch(PANTRY_ITEM_TABLE, entity.id, datesBefore.stack);
       for (const { id, ...dates } of datesBefore.batches) {

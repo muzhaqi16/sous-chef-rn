@@ -66,7 +66,7 @@ function matchesSearch(stack: PantryItem, search: string): boolean {
   return words(search).every(word => heldText.includes(word));
 }
 
-/** The filters as the API applies them, on the stacks held. */
+/** The filters on the stacks held, as the API applies them but for low stock. */
 function filtered<S extends PantryItem>(
   stacks: readonly S[],
   filters: PantryItemFilters | null | undefined,
@@ -145,7 +145,9 @@ function readPantry(
     description: pantry.description,
     stats: pantryCountsOf(stacks, today, storageLocations, matching),
     items: newestAddedFirst(filtered(stacks, filters, today)),
-    foodsOut: foodsOutIn(lastOutFirst(stacks), matching),
+    foodsOut: foodsOutIn(lastOutFirst(stacks), matching).flatMap(
+      ([last]) => last ?? [],
+    ),
     storageLocations,
   };
 }

@@ -311,9 +311,8 @@ describe('UpdatePantryItem', () => {
       expect(stack('s-1')).toMatchObject({
         expiresOn: '2026-12-20',
         storageNotes: 'Door',
+        minQuantity: amount(5),
         earliestBatchExpiresOn: '2026-12-20',
-        // 4 held, at or under the new minimum of 5.
-        isLowStock: true,
       });
       expect(batch('b-1')).toMatchObject({
         expiresOn: '2026-12-20',
@@ -1423,7 +1422,6 @@ describe('ConvertExpiredToWaste', () => {
         quantity: { value: 0 },
         heldQuantity: amount(0),
         condition: ItemCondition.Spoiled,
-        isLowStock: true,
       });
     });
   });

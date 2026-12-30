@@ -12,8 +12,9 @@ import { hasRunOut, isLowOnStock } from './domain/stockDisplay';
 
 // A pantry's counts, derived on the device from the stacks it holds: the API
 // serves them to no one but an admin. They follow the API's
-// (`PantryItemAggregationRepository`, `pantryStatsBatch`) but for a guess a day
-// past its date, which counts as expiring, as its row reads.
+// (`PantryItemAggregationRepository`, `pantryStatsBatch`) but as the rows read: a
+// guess a day past its date is expiring, and an empty stack with no minimum is
+// out of stock, not low.
 
 /** What the counts read of a stack. */
 export interface CountedStack extends FoodRow {

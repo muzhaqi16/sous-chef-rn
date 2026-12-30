@@ -28,6 +28,7 @@ import {
   unitLabel,
 } from '#utils/formatQuantity';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { useFinishedFood } from '#features/pantry/hooks/useFinishedFood';
 import { useBatchOpening } from '#features/pantry/hooks/useBatchOpening';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import type {
@@ -136,6 +137,8 @@ export function usePantryItemDetailActions({
     pantryId: resolvedPantryId ?? '',
   });
 
+  const { otherNamesOf } = useFinishedFood();
+
   const { addToList } = useAddPantryItemToShoppingList();
 
   const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste();
@@ -171,10 +174,13 @@ export function usePantryItemDetailActions({
 
   const handleDelete = () => {
     const name = item?.name;
+    const others = otherNamesOf(itemId);
     alertService.alert(
       // Names what goes, so the confirmation can't be read against another item.
       name ? t('labels.deleteNamed', { name }) : t('labels.delete'),
-      t('labels.areYouSureYouWantToDeleteThisItem'),
+      others
+        ? t('deleteItem.takesOthers', { names: others })
+        : t('deleteItem.takes'),
       destructiveConfirm(t('labels.delete'), confirmDelete),
     );
   };

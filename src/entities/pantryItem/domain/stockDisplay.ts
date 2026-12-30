@@ -261,9 +261,9 @@ export const hasRunOut = ({
 }): boolean => heldQuantity <= 0;
 
 /**
- * The API's one "low on stock" rule (`isLowOnStock`, behind `isLowStock`, the
- * low-stock count and filter): empty, or at or under its minimum, exactly; a
- * null minimum never matches.
+ * Whether a stack is at or under the minimum set for it, exactly, an empty one
+ * too; with no minimum it never is. The API's `isLowStock` also takes every
+ * empty stack, which the pantry keeps under Out of stock.
  */
 export const isLowOnStock = ({
   heldQuantity,
@@ -271,6 +271,4 @@ export const isLowOnStock = ({
 }: {
   heldQuantity: number;
   minQuantity: number | null;
-}): boolean =>
-  hasRunOut({ heldQuantity }) ||
-  (minQuantity !== null && heldQuantity <= minQuantity);
+}): boolean => minQuantity !== null && heldQuantity <= minQuantity;

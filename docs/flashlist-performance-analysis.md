@@ -167,7 +167,8 @@ the sampled sessions. Instrumenting them would cost more than it tells you.
 
 ## Filtered modes
 
-The filtered pantry modes narrow on the server (`ModeConfig.serverFilters`,
-non-nullable so a new mode cannot ship without it). A client-only filter sees only
-the pages loaded. Their filters match `PantryStats` and `PantryItem.isLowStock`, and
-the `isLowStock` filter is not the `isLowStockAlertEnabled` opt-in.
+The filtered pantry modes narrow the pantry's stacks the device holds
+(`ModeConfig.serverFilters`, non-nullable so a new mode cannot ship without it), by
+the rules Today counts by. Low stock is a stack at or under its minimum: the API's
+`isLowStock` also takes every empty stack, and `isLowStockAlertEnabled` is only the
+notification opt-in.

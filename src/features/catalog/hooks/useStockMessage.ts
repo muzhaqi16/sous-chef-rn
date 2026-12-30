@@ -110,7 +110,8 @@ export function useStockMessage() {
       : name;
     const isEmpty = isKnown && hasRunOut(stack);
     const holds = isEmpty ? t('stockChange.noneLeft', { name }) : now;
-    const isOut = isEmpty && foodsOutNow([id], { byName: withoutAccount }) > 0;
+    const isOut =
+      isEmpty && foodsOutNow([id], { byName: withoutAccount }).length > 0;
     const whereNow = isOut ? t('stockChange.nowOutOfStock') : null;
     toastService.success(isKnown ? holds : name, {
       detail: [...details, whereNow].filter(Boolean).join(' · ') || undefined,
