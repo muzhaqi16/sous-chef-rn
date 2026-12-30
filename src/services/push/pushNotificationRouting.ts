@@ -62,19 +62,18 @@ export const routeNotificationTap = (
   const { type, category, notificationId } = tapped;
   // A push naming its row marks that row read once the signed-in app is there;
   // a summary push names no row and leaves its rows as they are.
-  if (category && notificationId) {
+  if (notificationId) {
     noteOpenedFromPush(notificationId);
   }
 
-  const id = category ? notificationId : undefined;
   NavigationService.dispatch(
     ...notificationDestinationActions(
       notificationDestination({
         type,
         category,
-        id,
+        id: notificationId,
         week: weekOf(tapped),
-        recipeIds: heldNotificationRecipesNow(id, {
+        recipeIds: heldNotificationRecipesNow(notificationId, {
           type: tapped.sourceType,
           id: tapped.sourceId,
         }),

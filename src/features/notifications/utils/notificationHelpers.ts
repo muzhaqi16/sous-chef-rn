@@ -13,7 +13,7 @@ import {
   isEstimateKind,
 } from '#domain/expiry';
 import type { TranslationKey } from '#i18n';
-import { formatQuantityForDisplay } from '#utils/formatQuantity';
+import { formatReading } from '#utils/formatQuantity';
 import { formatMonthDay, formatTimeOfDay } from '#utils/formatters/date';
 import { cappedNames } from '#utils/cappedNames';
 
@@ -311,13 +311,12 @@ const buildLowStockMessage = (
   const alert = memberOf(data, 'lowStock');
   const itemName = shownText(alert?.itemName);
   if (!itemName) return t('notifications.copy.message.lowStockGeneric');
-  const currentQuantity = alert?.currentQuantity;
-  return currentQuantity === undefined
+  const { value, symbol = '', ...notation } = alert?.left ?? {};
+  const quantity =
+    value === undefined ? null : formatReading({ value, symbol, ...notation });
+  return quantity === null
     ? t('notifications.copy.message.lowStockNoQuantity', { itemName })
-    : t('notifications.copy.message.lowStock', {
-        itemName,
-        quantity: formatQuantityForDisplay(currentQuantity),
-      });
+    : t('notifications.copy.message.lowStock', { itemName, quantity });
 };
 
 /**

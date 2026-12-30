@@ -81,8 +81,11 @@ describe('a notification arriving while the app is away', () => {
     expect(drawn()).toEqual([]);
   });
 
-  it('is not drawn when its toggle is off', async () => {
-    drawingFor({ isLowStockAlertsEnabled: false });
+  it.each([
+    ['its toggle', { isLowStockAlertsEnabled: false }],
+    ['push', { isPushEnabled: false }],
+  ])('is not drawn when %s is off', async (_, choices) => {
+    drawingFor(choices);
 
     await lowStockArrives();
 

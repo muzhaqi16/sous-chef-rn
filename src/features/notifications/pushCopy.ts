@@ -153,7 +153,10 @@ const readCopyData = (
       return {
         kind: 'lowStock',
         itemName: data.itemName,
-        currentQuantity: readCount(data.currentQuantity),
+        left: {
+          value: readCount(data.currentQuantity),
+          symbol: data.unitSymbol,
+        },
       };
     case NotificationType.ExpiryReminder:
       // One item names it; the weekly digest names several.

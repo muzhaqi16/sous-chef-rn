@@ -1,5 +1,6 @@
 import type { DaySpan } from '#domain/dateKey';
 import type { ExpiryKind } from '#domain/expiry';
+import type { MeasureReadingShape } from '#domain/measure';
 import type { NotificationCategory } from './notificationCategory';
 
 /** What a notification is about. */
@@ -133,9 +134,9 @@ export type NotificationData =
     }
   | {
       readonly kind: 'lowStock';
-      /** Absent when the server cannot name the unit it is in. */
-      readonly currentQuantity?: number;
       readonly itemName: string;
+      /** Absent when the server cannot name the unit it is in. */
+      readonly left?: MeasureReadingShape;
     }
   | {
       readonly kind: 'mealPlanReminder';

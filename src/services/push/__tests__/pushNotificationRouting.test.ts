@@ -81,10 +81,14 @@ describe('routeNotificationTap', () => {
     tap({ category: 'PANTRY', notificationId: 'n2' });
 
     expect(useNotificationStore.getState().openedFromPush).toBe('n2');
+
+    tap({ type: 'ACCOUNT_WARNING', notificationId: 'n3' });
+
+    expect(useNotificationStore.getState().openedFromPush).toBe('n3');
   });
 
   it('marks nothing for a summary push, which names no one notification', () => {
-    tap({ notificationId: 'summary-1' });
+    tap({ coalescedCount: '3' });
 
     expect(useNotificationStore.getState().openedFromPush).toBeNull();
   });
@@ -286,10 +290,10 @@ describe('routeNotificationTap', () => {
     expect(feedShown()).toBeVisible();
   });
 
-  it('opens the feed when no category is present', () => {
+  it('opens the detail of a notification that has no category', () => {
     tap({ notificationId: 'n1' });
 
-    expect(feedShown()).toBeVisible();
+    expect(detailShown('n1')).toBeVisible();
   });
 
   it('opens the feed for null/undefined data instead of crashing', () => {

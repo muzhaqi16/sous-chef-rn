@@ -10,9 +10,9 @@ import { showLocalNotification } from '#services/notifications/localNotification
 import { todayKey } from '#utils/dateUtils';
 
 /**
- * Draws a notification that arrives while the app is away, outside quiet hours
- * and where its toggle is on. Android only: on iOS the OS already draws the
- * APNs alert for it, so a draw here would double the tray entry.
+ * Draws a notification that arrives while the app is away: with push and its
+ * own toggle on, outside quiet hours. Android only: on iOS the OS already draws
+ * the APNs alert for it, so a draw here would double the tray entry.
  */
 export function useDrawArrivalsWhileAway(signedIn: boolean): void {
   const { settings, isQuietTime } = useNotificationSettings();
@@ -22,7 +22,7 @@ export function useDrawArrivalsWhileAway(signedIn: boolean): void {
     if (!signedIn || Platform.OS !== 'android') return undefined;
     return onNotificationsArrived(arrived => {
       if (requirePlatform('appLifecycle').current() === 'active') return;
-      if (isQuietTime()) return;
+      if (!settings.isPushEnabled || isQuietTime()) return;
       for (const notification of arrived) {
         if (!typeIsEnabled(notification.type, settings)) continue;
         const copy = getNotificationCopy(notification, t, todayKey());

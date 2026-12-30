@@ -8,6 +8,7 @@ import {
   aNotification,
   type NotificationSeed,
 } from '#/test-utils/builders/notification';
+import { theKitchenUnits, unitIdOf } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -57,7 +58,7 @@ const lowStock = (more: More = {}) =>
     data: {
       kind: 'lowStock',
       itemName: 'Milk',
-      currentQuantity: 1,
+      currentAmount: { value: 1.5, unitId: unitIdOf('cup') },
     },
     sentAt: new Date().toISOString(),
     ...more,
@@ -270,14 +271,14 @@ describe('a category', () => {
 });
 
 describe('a low-stock alert', () => {
-  it('says how much the stack has left', () => {
-    openList([lowStock()]);
+  it('says how much the stack has left, in its unit', () => {
+    openList([theKitchenUnits(), lowStock()]);
 
     expect(
       screen.getByText(
         t('notifications.copy.message.lowStock', {
           itemName: 'Milk',
-          quantity: '1',
+          quantity: '1.5 cups',
         }),
       ),
     ).toBeTruthy();

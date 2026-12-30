@@ -65,7 +65,7 @@ interface Figure {
  * One system's reading of a figure, its unit's symbol and notation the held
  * unit's: an empty symbol until the device holds it.
  */
-const readingIn = (
+export const readingIn = (
   units: UnitIndex,
   { value, unitId }: Figure,
 ): MeasureReadingShape & { unitId: string } => {
