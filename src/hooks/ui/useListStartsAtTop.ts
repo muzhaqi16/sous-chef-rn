@@ -7,14 +7,9 @@ type RestartableList<T> = Pick<
 >;
 
 /**
- * Starts a mounted FlashList again at its top when `rowsKey` changes: a key
- * names which rows it shows and in what order, so under another one the kept
- * offset would land on an arbitrary slice.
- *
- * `scrollToIndex` draws the first rows before it scrolls to them, and a layout
- * effect does it before the new rows paint, so they replace the old ones in one
- * frame. After `scrollToOffset` FlashList draws them only once the scroll is
- * reported, and the page is blank until then (`docs/ui-layer.md` § Lists).
+ * Starts a mounted FlashList again at its top when `rowsKey`, which names its
+ * rows and their order, changes. By `scrollToIndex`: after `scrollToOffset` the
+ * page is blank until the scroll is reported (`docs/ui-layer.md` § Lists).
  */
 export function useListStartsAtTop<T>(
   listRef: RefObject<RestartableList<T> | null>,

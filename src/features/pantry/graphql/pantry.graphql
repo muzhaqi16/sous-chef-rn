@@ -2,14 +2,8 @@
 # QUERIES
 # ============================================
 
-# One call returns every section: the server places an item only in the first
-# section that offers it, which separate per-section calls cannot do. `first`
-# is per section, generous enough to back the drill-down. Rows select only what
-# the sheet reads, a section's own context included.
-#
-# Fields are inlined per section rather than shared via a named fragment: data
-# masking is enabled globally, so a `...Fragment` spread would hide these fields
-# from the hook's direct reads (the rows render plain props, not useFragment).
+# One call: the server places an item only in the first section that offers it.
+# Fields are written out per section, since a fragment would be masked here.
 # Only the sections the catalog names ask for its names: the rest carry the
 # household's own.
 query GetPantryItemSuggestions(
