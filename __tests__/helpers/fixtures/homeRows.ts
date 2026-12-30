@@ -19,6 +19,7 @@ import {
   type RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
 import { heldReplicaWrites } from '#replica/heldReplica';
+import { type ItemNames, displayNames } from '../builders/itemNames';
 import { holdScopes } from '../listRowSeed';
 
 export interface HeldHome {
@@ -57,7 +58,7 @@ export interface HeldRestriction {
   diet?: Diet;
   intolerance?: Intolerance;
   healthGoal?: HealthGoal;
-  item?: { id: string; name: string };
+  item?: { id: string; name: string; names?: ItemNames };
   /** A preference unless stated. */
   severity?: RestrictionSeverity;
 }
@@ -132,7 +133,9 @@ const dietaryNeedsOf = (
                 item: restriction.item
                   ? {
                       __typename: 'Item',
-                      ...restriction.item,
+                      id: restriction.item.id,
+                      name: restriction.item.name,
+                      displayNames: displayNames(restriction.item.names),
                       version: 1,
                     }
                   : null,

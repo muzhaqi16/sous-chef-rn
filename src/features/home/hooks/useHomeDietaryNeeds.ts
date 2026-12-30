@@ -3,6 +3,7 @@ import type { MembershipRole } from '#entities/home/domain/home';
 import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { restrictionLabel } from '#domain/dietary';
 import { useDataState } from '#hooks/app/useDataState';
+import { useCatalogName } from '#hooks/data/useCatalogName';
 import { useHomeDietaryNeedsRead } from './useHomeDietaryNeedsRead';
 
 /**
@@ -66,6 +67,7 @@ function groupOf(restriction: {
  */
 export function useHomeDietaryNeeds(homeId: string) {
   const { t } = useTranslation('home');
+  const nameOf = useCatalogName();
   const { needs: shared, loading, refetch } = useHomeDietaryNeedsRead(homeId);
 
   // A member shows once their row lands, with the name it holds now.
@@ -82,10 +84,13 @@ export function useHomeDietaryNeeds(homeId: string) {
                 group,
                 needs: restrictions
                   .filter(restriction => groupOf(restriction) === group)
-                  .map(restriction => ({
-                    id: restriction.id,
-                    label: restrictionLabel(restriction, t),
-                    severity: restriction.severity,
+                  .map(({ id, severity, item, ...kind }) => ({
+                    id,
+                    label: restrictionLabel(
+                      { ...kind, item: item && { name: nameOf(item) } },
+                      t,
+                    ),
+                    severity,
                   })),
               })).filter(({ needs }) => needs.length > 0),
             },

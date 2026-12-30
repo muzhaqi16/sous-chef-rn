@@ -19,8 +19,9 @@
  * or named, adds no level. Cost is the objects a document can return, read
  * with the request's variables (`utils/graphql/queryCost.ts`): an object
  * counts once per element of every list above it, so `me` multiplies nothing;
- * a page counts its size, literal or variable, an unsized list one default
- * page, a union its costliest branch.
+ * a page counts its size, literal or variable, else the default its field
+ * declares, any other list one default page, a union its costliest branch, and
+ * a sync page the scope's own row once.
  *
  * Two caps bound the document itself: the parser refuses one over 2000 tokens
  * (400), over HTTP and on the WebSocket subscribe alike, and the request guard
@@ -77,12 +78,14 @@ import {
   type FieldNode,
   type FragmentDefinitionNode,
   type GraphQLCompositeType,
+  type GraphQLField,
   type GraphQLNamedType,
   type OperationDefinitionNode,
   type SelectionNode,
 } from 'graphql';
 import { addTypenameToDocument } from '@apollo/client/utilities';
 import { OPERATION_ROOT_DIRS } from '#/test-utils/sourceRoots';
+import type { SyncEntity } from '#graphql/generated/schemaTypes';
 
 const SRC = resolve(__dirname, '..', '..', 'src');
 
@@ -100,8 +103,21 @@ const MAX_NESTED_PAGINATION_PRODUCT = 100000;
 const MAX_ALIASES = 15;
 /** The largest page a request may ask for (`MAX_PAGINATION_LIMIT`). */
 const MAX_PAGE_SIZE = 100;
-/** What an unsized list or connection counts (`DEFAULT_PAGE_SIZE`). */
+/** What a list counts whose field declares no default page (`DEFAULT_PAGE_SIZE`). */
 const DEFAULT_PAGE_SIZE = 20;
+/** A scope's own row, which a page of its rows holds once (the API's `SCOPE_OWN_ROW_TYPES`). */
+const SCOPE_OWN_ROW_TYPES: ReadonlySet<string> = new Set<
+  NonNullable<SyncEntity['__typename']>
+>([
+  'Home',
+  'MealPlan',
+  'MealTemplate',
+  'OfflineLimits',
+  'Pantry',
+  'Recipe',
+  'ShoppingList',
+  'User',
+]);
 
 const schema = buildSchema(
   readFileSync(resolve(SRC, 'graphql', 'generated', 'schema.graphql'), 'utf8'),
@@ -238,7 +254,11 @@ function countObjects(
   pageOf: (variable: string) => number | undefined = () => MAX_PAGE_SIZE,
 ): number {
   const open = new Set<string>();
-  const sizeOf = (field: FieldNode) => {
+  /** The page asked for, else the one the field declares, else a default one. */
+  const sizeOf = (
+    field: FieldNode,
+    declared: GraphQLField<unknown, unknown>,
+  ): number => {
     let page: number | undefined;
     for (const argument of field.arguments ?? []) {
       if (!COST_PAGE_ARGUMENTS.has(argument.name.value)) continue;
@@ -250,12 +270,22 @@ function countObjects(
           : undefined;
       if (size !== undefined) page = Math.max(page ?? 0, size, 0);
     }
-    return page;
+    const fallback = declared.args.find(({ name }) =>
+      COST_PAGE_ARGUMENTS.has(name),
+    )?.default?.literal;
+    return (
+      page ??
+      (fallback?.kind === Kind.INT
+        ? parseInt(fallback.value)
+        : DEFAULT_PAGE_SIZE)
+    );
   };
+  /** What a list of `parents` objects returns through `selections`. */
   const under = (
     selections: readonly SelectionNode[],
     parent: GraphQLCompositeType,
     connectionPage: number | undefined,
+    parents = 1,
   ): number => {
     let common = 0;
     const branches = new Map<string, number>();
@@ -264,20 +294,21 @@ function countObjects(
         const field = fieldOf(parent, selection.name.value);
         const type = field ? getNamedType(field.type) : undefined;
         if (!field || !isCompositeType(type)) continue;
-        const page = sizeOf(selection);
+        const page = sizeOf(selection, field);
         const perParent = !isListType(getNullableType(field.type))
           ? 1
           : connectionPage !== undefined && isConnection(parent)
           ? connectionPage
-          : page ?? DEFAULT_PAGE_SIZE;
+          : page;
         const inner = selection.selectionSet
           ? under(
               selection.selectionSet.selections,
               type,
-              isConnection(type) ? page ?? DEFAULT_PAGE_SIZE : undefined,
+              isConnection(type) ? page : undefined,
+              perParent,
             )
           : 0;
-        common += perParent * (1 + inner);
+        common += perParent + inner;
         continue;
       }
       const name =
@@ -308,7 +339,14 @@ function countObjects(
         );
       }
     }
-    return common + Math.max(0, ...branches.values());
+    let ownRow = 0;
+    let costliest = 0;
+    for (const [name, objects] of branches) {
+      if (parent.name === 'SyncEntity' && SCOPE_OWN_ROW_TYPES.has(name)) {
+        ownRow = Math.max(ownRow, objects);
+      } else costliest = Math.max(costliest, objects);
+    }
+    return parents * (common + costliest) + ownRow;
   };
   const root = schema.getRootType(def.operation);
   return root ? under(def.selectionSet.selections, root, undefined) : 0;

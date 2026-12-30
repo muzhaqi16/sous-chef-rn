@@ -40,6 +40,10 @@ query HomeReplicaChanges($input: SyncChangesInput!) {
               version
               id
               name
+              displayNames {
+                language
+                text
+              }
             }
             severity
           }
@@ -144,6 +148,10 @@ query HomeReplicaSnapshot($input: SyncSnapshotsInput!) {
                 version
                 id
                 name
+                displayNames {
+                  language
+                  text
+                }
               }
               severity
             }

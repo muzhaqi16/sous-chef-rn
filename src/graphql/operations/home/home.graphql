@@ -47,6 +47,10 @@ mutation CreateHome($input: CreateHomeInput!) {
               version
               id
               name
+              displayNames {
+                language
+                text
+              }
             }
             severity
           }
@@ -89,6 +93,10 @@ mutation UpdateHome($input: UpdateHomeInput!) {
               version
               id
               name
+              displayNames {
+                language
+                text
+              }
             }
             severity
           }

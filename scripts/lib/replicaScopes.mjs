@@ -74,6 +74,7 @@ export const REPLICA_SCOPES = [
         rowType: 'HomeRow',
         lifted: [],
         indexes: [],
+        records: ['dietaryNeeds.restrictions.item'],
       },
       {
         table: 'home_membership',
