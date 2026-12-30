@@ -5,10 +5,9 @@ import {
 } from '#features/mealPlan/utils/duplicatePlan';
 
 /**
- * The copy rules are the server's, read out of `MealPlanService.duplicateMealPlan`:
- * the same span or nothing, every meal shifted by the same offset, and the plan's
- * own settings carried over. Every day is a `LocalDate` key, counted as a
- * calendar day.
+ * A copy lasts as long as its source, with every meal shifted by the same
+ * offset and the plan's own settings carried over. Every day is a `LocalDate`
+ * key, counted as a calendar day.
  */
 
 let next = 0;
@@ -45,23 +44,12 @@ const [dinner, lunch] = source.meals;
 const nextWeek = {
   newName: 'Week Two',
   newStartDate: '2026-01-12',
-  newEndDate: '2026-01-18',
   mintId,
 };
 
 describe('duplicating a meal plan the device holds', () => {
-  it('refuses a range of a different length, as the server does', () => {
-    expect(
-      duplicatePlan(source, {
-        ...nextWeek,
-        newEndDate: '2026-01-19',
-      }),
-    ).toBe('duration-differs');
-  });
-
   it('carries the plan settings over under the new name and dates', () => {
     const result = duplicatePlan(source, nextWeek);
-    if (typeof result === 'string') throw new Error(result);
 
     expect(result.plan).toEqual({
       id: 'minted-1',
@@ -76,12 +64,6 @@ describe('duplicating a meal plan the device holds', () => {
     });
   });
 
-  it('refuses a range one day shorter too', () => {
-    expect(
-      duplicatePlan(source, { ...nextWeek, newEndDate: '2026-01-17' }),
-    ).toBe('duration-differs');
-  });
-
   it('copies a one-day plan onto one day', () => {
     const result = duplicatePlan(
       {
@@ -92,9 +74,8 @@ describe('duplicating a meal plan the device holds', () => {
         },
         meals: [dinner!],
       },
-      { ...nextWeek, newStartDate: '2026-02-01', newEndDate: '2026-02-01' },
+      { ...nextWeek, newStartDate: '2026-02-01' },
     );
-    if (typeof result === 'string') throw new Error(result);
 
     expect(result.plan.startsOn).toBe('2026-02-01');
     expect(result.plan.endsOn).toBe('2026-02-01');
@@ -103,7 +84,6 @@ describe('duplicating a meal plan the device holds', () => {
 
   it('shifts every meal by the same offset', () => {
     const result = duplicatePlan(source, nextWeek);
-    if (typeof result === 'string') throw new Error(result);
 
     expect(result.meals.map(i => i.plannedOn)).toEqual([
       '2026-01-12',
@@ -115,10 +95,9 @@ describe('duplicating a meal plan the device holds', () => {
     const result = duplicatePlan(source, {
       ...nextWeek,
       newStartDate: '2026-01-28',
-      newEndDate: '2026-02-03',
     });
-    if (typeof result === 'string') throw new Error(result);
 
+    expect(result.plan.endsOn).toBe('2026-02-03');
     // The first day and the third: the 28th and, past the 31st, the 30th.
     expect(result.meals.map(i => i.plannedOn)).toEqual([
       '2026-01-28',
@@ -139,10 +118,9 @@ describe('duplicating a meal plan the device holds', () => {
     const result = duplicatePlan(springWeek, {
       ...nextWeek,
       newStartDate: '2026-03-23',
-      newEndDate: '2026-03-29',
     });
-    if (typeof result === 'string') throw new Error(result);
 
+    expect(result.plan.endsOn).toBe('2026-03-29');
     expect(result.meals.map(i => i.plannedOn)).toEqual([
       '2026-03-23',
       '2026-03-29',
@@ -153,10 +131,9 @@ describe('duplicating a meal plan the device holds', () => {
     const result = duplicatePlan(source, {
       ...nextWeek,
       newStartDate: '2025-12-29',
-      newEndDate: '2026-01-04',
     });
-    if (typeof result === 'string') throw new Error(result);
 
+    expect(result.plan.endsOn).toBe('2026-01-04');
     expect(result.meals.map(i => i.plannedOn)).toEqual([
       '2025-12-29',
       '2025-12-31',
@@ -165,7 +142,6 @@ describe('duplicating a meal plan the device holds', () => {
 
   it('names every meal by its recipe or its own name', () => {
     const result = duplicatePlan(source, nextWeek);
-    if (typeof result === 'string') throw new Error(result);
 
     expect(result.meals.map(i => i.meal)).toEqual([
       { recipeId: 'recipe-1' },
@@ -175,7 +151,6 @@ describe('duplicating a meal plan the device holds', () => {
 
   it('parents every meal to the minted plan and mints its own id', () => {
     const result = duplicatePlan(source, nextWeek);
-    if (typeof result === 'string') throw new Error(result);
 
     expect(result.meals.map(i => i.mealPlanId)).toEqual([
       'minted-1',
@@ -192,7 +167,6 @@ describe('duplicating a meal plan the device holds', () => {
       },
       nextWeek,
     );
-    if (typeof result === 'string') throw new Error(result);
 
     // A meal is sent naming one or the other: there is nothing to send.
     expect(result.meals).toHaveLength(1);
@@ -203,7 +177,6 @@ describe('duplicating a meal plan the device holds', () => {
 
   it('leaves an absent servings or note unstated', () => {
     const result = duplicatePlan(source, nextWeek);
-    if (typeof result === 'string') throw new Error(result);
 
     expect(result.meals[1]).not.toHaveProperty('servings');
     expect(result.meals[1]).not.toHaveProperty('notes');

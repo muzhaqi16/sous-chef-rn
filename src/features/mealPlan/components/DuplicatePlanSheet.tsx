@@ -53,7 +53,6 @@ interface DuplicatePlanSheetProps {
     mealPlanId: string;
     newName: string;
     newStartDate: string;
-    newEndDate: string;
   }) => void;
   loading: boolean;
 }
@@ -89,12 +88,10 @@ const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
   const { start, end } = copyRange(mealPlan, offset.value);
 
   const duplicate = handleSubmit(({ name, startDateOffset }) => {
-    const range = copyRange(mealPlan, startDateOffset);
     onDuplicate({
       mealPlanId: mealPlan.id,
       newName: name,
-      newStartDate: toDateKey(range.start),
-      newEndDate: toDateKey(range.end),
+      newStartDate: toDateKey(copyRange(mealPlan, startDateOffset).start),
     });
   }, reportValidationErrors);
 

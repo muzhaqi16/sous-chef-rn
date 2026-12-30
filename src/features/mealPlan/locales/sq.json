@@ -91,7 +91,6 @@
     "newNamePlaceholder": "Fut emrin e planit",
     "infoText": "Të gjitha vaktet do të kopjohen në intervalin e ri të datave me të njëjtën strukturë.",
     "endDateSubtext": "deri më {{date}}",
-    "durationDiffers": "Zgjidh një interval me të njëjtën kohëzgjatje si origjinali.",
     "someSkipped_one": "{{count}} vakt u la jashtë sepse nuk emërton as recetë as veten.",
     "someSkipped_other": "{{count}} vakte u lanë jashtë sepse nuk emërtojnë as recetë as veten."
   },

@@ -53,7 +53,6 @@ const nextWeek = {
   mealPlanId: 'plan-1',
   newName: 'Week Two',
   newStartDate: '2026-01-12',
-  newEndDate: '2026-01-18',
 };
 
 /** The duplicate, and the plan `show` names with its meals. */
@@ -120,25 +119,6 @@ describe('duplicating a meal plan', () => {
     expect(copy).toBeNull();
     expect(server.requestsFor(CreateMealPlanDocument)).toEqual([]);
     expect(toastService.error).toHaveBeenCalledWith(t('mealPlan.needsThePlan'));
-  });
-
-  it('refuses a range of a different length, saying so and sending nothing', async () => {
-    const server = queueing();
-    const plans = onPlans(server, [thisWeek]);
-
-    let copy: unknown;
-    await act(async () => {
-      copy = await plans.current.duplicatePlan({
-        ...nextWeek,
-        newEndDate: '2026-01-19',
-      });
-    });
-
-    expect(copy).toBeNull();
-    expect(server.requestsFor(CreateMealPlanDocument)).toEqual([]);
-    expect(toastService.error).toHaveBeenCalledWith(
-      t('duplicatePlan.durationDiffers'),
-    );
   });
 
   it('holds the copied plan offline and sends it with every meal', async () => {

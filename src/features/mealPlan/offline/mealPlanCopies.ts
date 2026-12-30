@@ -70,14 +70,6 @@ export type WeekAdded =
   | ({ readonly status: 'added' } & SentMeals)
   | { readonly status: 'failed' };
 
-/** What a plan's copy onto new dates states beside it. */
-export interface PlanDates {
-  readonly name: string;
-  /** The copy's first and last day, as `LocalDate` keys. */
-  readonly startsOn: string;
-  readonly endsOn: string;
-}
-
 const UNHELD: NotMade = { status: 'unheld' };
 
 export function useMealPlanCopies() {
@@ -133,20 +125,16 @@ export function useMealPlanCopies() {
     };
   };
 
-  /** A plan onto new dates of the same length, as the server copies one. */
+  /** A plan of the same length from `startsOn`, a `LocalDate` key. */
   const copyPlan = async (
     planId: string,
-    dates: PlanDates,
-  ): Promise<PlanCopy | { readonly status: 'duration-differs' }> => {
+    { name, startsOn }: { readonly name: string; readonly startsOn: string },
+  ): Promise<PlanCopy> => {
     const source = heldPlanNow(planId);
     if (!source) return UNHELD;
-    const derived = duplicatePlan(source, {
-      newName: dates.name,
-      newStartDate: dates.startsOn,
-      newEndDate: dates.endsOn,
-    });
-    if (derived === 'duration-differs') return { status: derived };
-    return sendPlan(derived);
+    return sendPlan(
+      duplicatePlan(source, { newName: name, newStartDate: startsOn }),
+    );
   };
 
   /** A week's plan with the template's meals from `startsOn`. */
