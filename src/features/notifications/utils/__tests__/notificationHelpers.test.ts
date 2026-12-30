@@ -479,6 +479,16 @@ describe('notificationHelpers', () => {
           actorNames: ['Ana', 'Ben'],
         }),
       ).toBe('Ana and Ben removed 4 items from Kitchen');
+      // Nobody who made the change has given a name.
+      expect(
+        messageOf(NotificationType.NewItemAdded, {
+          kind: 'pantryChange',
+          pantryName: 'Kitchen',
+          itemCount: 1,
+          items: pantryItems('Milk'),
+          actorNames: [],
+        }),
+      ).toBe('Someone added Milk to Kitchen');
     });
 
     it('counts the actors a summary cannot name', () => {
@@ -492,14 +502,17 @@ describe('notificationHelpers', () => {
     });
 
     it('says who changed a shared list and how much', () => {
-      const messageFor = (changeCount: number) =>
+      const messageFor = (changeCount: number, actorNames = ['Ana']) =>
         messageOf(NotificationType.SharedListChanged, {
           kind: 'sharedListChanged',
           listName: 'Weekly Groceries',
-          actorNames: ['Ana'],
+          actorNames,
           changeCount,
         });
       expect(messageFor(4)).toBe('Ana made 4 changes to "Weekly Groceries"');
+      expect(messageFor(4, [])).toBe(
+        'Someone made 4 changes to "Weekly Groceries"',
+      );
       expect(messageFor(1)).toBe('Ana made 1 change to "Weekly Groceries"');
       expect(
         getPushTrayCopy({
