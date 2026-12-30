@@ -37,6 +37,7 @@ import {
 } from '../fixtures/shoppingListFixtures';
 import { landListSeed } from '../scopeRowSeed';
 import { money, statedMoney } from '../fixtures/money';
+import { type ItemNames, displayNames } from './itemNames';
 import type { FigureSeed, MeasureSeed } from './pantry';
 import type { Seed } from './seed';
 
@@ -114,7 +115,13 @@ export interface CatalogItemSeed {
   /** People may suggest a change to it: a public catalog item. */
   suggestable?: boolean;
   /** Its nutrition: typical of the food `typicalOf` names, if stated. */
-  nutrition?: { calories: number; protein: number; typicalOf?: string };
+  nutrition?: {
+    calories: number;
+    protein: number;
+    typicalOf?: string;
+    /** That food's names in other languages. */
+    typicalNames?: ItemNames;
+  };
 }
 
 /** Someone a list names, by the name it shows. */
@@ -334,6 +341,7 @@ const catalogItemRow = (
               __typename: 'Item',
               id: `concept-${nutrition.typicalOf}`,
               name: nutrition.typicalOf,
+              displayNames: displayNames(nutrition.typicalNames),
             }
           : null,
       }

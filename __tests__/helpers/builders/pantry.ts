@@ -22,6 +22,7 @@ import { useStore } from '#store';
 import { landListSeed } from '../scopeRowSeed';
 import { landPantry } from '../fixtures/pantryFixtures';
 import { statedMoney } from '../fixtures/money';
+import { type ItemNames, displayNames } from './itemNames';
 import type { Seed } from './seed';
 
 /** A unit as a test names it (its id is `unit-<symbol>`); a count unless said. */
@@ -222,6 +223,8 @@ export interface NutritionSeed {
   calories: number;
   /** The concept whose typical values these are, by name. */
   typicalOf?: string;
+  /** That concept's names in other languages. */
+  typicalNames?: ItemNames;
 }
 
 export interface PantrySeed {
@@ -393,7 +396,7 @@ const rankedRow = (
 /** The catalog item it is a stack of, and the entry's own image. */
 const shownNutrition = (
   itemId: string,
-  { calories, typicalOf }: NutritionSeed,
+  { calories, typicalOf, typicalNames }: NutritionSeed,
 ) => ({
   __typename: 'ShownNutrition',
   facts: {
@@ -422,6 +425,7 @@ const shownNutrition = (
         __typename: 'Item',
         id: `item-${typicalOf}`,
         name: typicalOf,
+        displayNames: displayNames(typicalNames),
         version: 1,
       }
     : null,

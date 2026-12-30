@@ -46,7 +46,7 @@ export const REPLICA_SCOPES = [
           { name: 'isPurchased', path: ['purchaseInfo', 'isPurchased'] },
         ],
         indexes: [['listId', 'isPurchased', 'positionKey']],
-        records: ['item', 'quantity'],
+        records: ['item', 'quantity', 'item.shownNutrition.typicalOf'],
       },
       {
         table: 'shopping_list_collaborator',
@@ -119,7 +119,13 @@ export const REPLICA_SCOPES = [
         ],
         indexes: [['pantryId', 'storageLocationId']],
         raises: [],
-        records: ['brand', 'packageSize', 'portionUnit', 'storageLocation'],
+        records: [
+          'brand',
+          'packageSize',
+          'portionUnit',
+          'storageLocation',
+          'item.shownNutrition.typicalOf',
+        ],
       },
       {
         table: 'pantry_item_batch',
@@ -207,6 +213,7 @@ export const REPLICA_SCOPES = [
         rowType: 'DietaryRestrictionRow',
         lifted: [],
         indexes: [],
+        records: ['item'],
       },
       {
         table: 'brand_list',

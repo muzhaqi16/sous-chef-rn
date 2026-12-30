@@ -252,7 +252,11 @@ const toRestriction = (row: DietaryRestrictionRow): DietaryRestriction => ({
   intolerance: row.intolerance,
   healthGoal: row.healthGoal,
   religiousDiet: row.religiousDiet,
-  item: row.item && { id: row.item.id, name: row.item.name },
+  item: row.item && {
+    id: row.item.id,
+    name: row.item.name,
+    displayNames: row.item.displayNames,
+  },
   severity: row.severity,
   notes: row.notes,
 });

@@ -7,6 +7,7 @@ import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEna
 import { useTranslation } from '#i18n';
 import { formatNetWeightDisplay, unitLabel } from '#utils/formatQuantity';
 import { useShoppingListItemDetail } from './useShoppingListItemDetail';
+import { useTypicalForLabel } from '#hooks/settings/useTypicalForLabel';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { Icon } from '#components/atoms/Icon';
 import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail';
@@ -106,6 +107,7 @@ const ShoppingListItemDetailContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
   const { t } = useTranslation('shoppingList');
+  const typicalForLabel = useTypicalForLabel();
   const money = useMoney();
   const decimalsOf = useCurrencyDecimals();
   // Off, the line reads with no estimate or amount paid.
@@ -427,7 +429,7 @@ const ShoppingListItemDetailContent: React.FC<
           <DetailSection
             title={
               typicalOf
-                ? t('labels.typicalFor', { concept: typicalOf })
+                ? typicalForLabel(typicalOf)
                 : t('dietary.nutritionGoals')
             }
           >

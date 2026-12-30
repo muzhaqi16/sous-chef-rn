@@ -28,15 +28,21 @@ import {
   newRestrictionRow,
   restrictionKindInputOf,
 } from '#features/profile/offline/restrictionRow';
+import { useCatalogName } from '#hooks/data/useCatalogName';
 import {
   heldReadLoading,
   readFeedAgain,
   useFeedStalled,
 } from '#hooks/data/feedState';
 
+/** A restriction as a screen lists it: a food by its name in the app's language. */
+export type ShownRestriction = Omit<DietaryRestriction, 'item'> & {
+  readonly item: { readonly id: string; readonly name: string } | null;
+};
+
 /** The person's dietary profile with their own restrictions, oldest first. */
 type DietaryProfileWithRestrictions = DietaryProfile & {
-  readonly restrictions: readonly DietaryRestriction[];
+  readonly restrictions: readonly ShownRestriction[];
 };
 
 /** What the server creates a profile with (`DietaryProfileRepository`). */
@@ -61,6 +67,7 @@ export const useDietaryProfile = () => {
   const client = useApolloClient();
   const part = useAccount().account?.dietaryProfile ?? null;
   const { restrictions, held } = useDietaryRestrictions();
+  const nameOf = useCatalogName();
   const offline = useIsApiUnavailable();
   const stalled = useFeedStalled();
   const loading = heldReadLoading({ held, offline, stalled });
@@ -91,7 +98,13 @@ export const useDietaryProfile = () => {
   });
 
   const dietaryProfile: DietaryProfileWithRestrictions | null = part
-    ? { ...part, restrictions }
+    ? {
+        ...part,
+        restrictions: restrictions.map(({ item, ...restriction }) => ({
+          ...restriction,
+          item: item && { id: item.id, name: nameOf(item) },
+        })),
+      }
     : null;
 
   const updateDietaryProfile = async (updates: DietaryProfileChanges) => {

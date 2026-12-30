@@ -20,6 +20,7 @@ import {
   type PantryItemOrderRow,
   type ProfileRowSeed,
 } from '../fixtures/userSettingsFixtures';
+import { type ItemNames, displayNames } from './itemNames';
 import type { Seed } from './seed';
 
 /** What the person says about themselves; each field unstated is blank. */
@@ -98,7 +99,7 @@ export interface RestrictionSeed {
   healthGoal?: HealthGoal;
   religiousDiet?: ReligiousDiet;
   /** A food avoided, by its catalog item. */
-  item?: { id: string; name: string };
+  item?: { id: string; name: string; names?: ItemNames };
   severity?: RestrictionSeverity;
   notes?: string | null;
 }
@@ -236,7 +237,14 @@ const restrictionRow = (
   intolerance: kind.intolerance ?? null,
   healthGoal: kind.healthGoal ?? null,
   religiousDiet: kind.religiousDiet ?? null,
-  item: item ? { __typename: 'Item', ...item } : null,
+  item: item
+    ? {
+        __typename: 'Item',
+        id: item.id,
+        name: item.name,
+        displayNames: displayNames(item.names),
+      }
+    : null,
   severity,
   notes,
 });

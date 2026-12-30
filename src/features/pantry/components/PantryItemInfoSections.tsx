@@ -19,6 +19,7 @@ import {
   ownPackageSizeText,
   packageSizeText,
 } from '#features/pantry/utils/packageSizeText';
+import { useTypicalForLabel } from '#hooks/settings/useTypicalForLabel';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 
@@ -44,6 +45,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   canEdit,
 }) => {
   const { t } = useTranslation('pantry');
+  const typicalForLabel = useTypicalForLabel();
   const { toNutritionScreen, toPantryBatchHistory, toPantryUsageHistory } =
     useAppNavigation();
   const readingSystem = useReadingSystem();
@@ -60,7 +62,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
         <DetailSection
           title={
             typicalOf
-              ? t('labels.typicalFor', { concept: typicalOf })
+              ? typicalForLabel(typicalOf)
               : t('pantryItemDetail.nutrition')
           }
         >

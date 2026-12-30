@@ -125,7 +125,18 @@
       { "name": "diet", "kind": "text" },
       { "name": "healthGoal", "kind": "text" },
       { "name": "intolerance", "kind": "text" },
-      { "name": "item", "kind": "json", "nested": ["id", "name", "version"] },
+      {
+        "name": "item",
+        "kind": "json",
+        "nested": [
+          "displayNames",
+          "displayNames[].language",
+          "displayNames[].text",
+          "id",
+          "name",
+          "version"
+        ]
+      },
       { "name": "notes", "kind": "text" },
       { "name": "religiousDiet", "kind": "text" },
       { "name": "severity", "kind": "text" }
@@ -432,6 +443,9 @@
           "shownNutrition.facts.transFatGrams",
           "shownNutrition.facts.vitaminDMcg",
           "shownNutrition.typicalOf",
+          "shownNutrition.typicalOf.displayNames",
+          "shownNutrition.typicalOf.displayNames[].language",
+          "shownNutrition.typicalOf.displayNames[].text",
           "shownNutrition.typicalOf.id",
           "shownNutrition.typicalOf.name",
           "shownNutrition.typicalOf.version",
@@ -1065,6 +1079,9 @@
           "shownNutrition.facts.transFatGrams",
           "shownNutrition.facts.vitaminDMcg",
           "shownNutrition.typicalOf",
+          "shownNutrition.typicalOf.displayNames",
+          "shownNutrition.typicalOf.displayNames[].language",
+          "shownNutrition.typicalOf.displayNames[].text",
           "shownNutrition.typicalOf.id",
           "shownNutrition.typicalOf.name",
           "shownNutrition.typicalOf.version",

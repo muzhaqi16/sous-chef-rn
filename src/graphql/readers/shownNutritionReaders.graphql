@@ -24,6 +24,10 @@ fragment ShownNutritionReaders on ShownNutrition {
   }
   typicalOf {
     id
+    displayNames {
+      language
+      text
+    }
     name
     version
   }

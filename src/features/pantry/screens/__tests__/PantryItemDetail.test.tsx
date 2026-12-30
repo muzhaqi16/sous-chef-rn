@@ -22,6 +22,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { inLanguage } from '#/test-utils/inLanguage';
 import {
   beforeTheReference,
   theReference,
@@ -1195,13 +1196,23 @@ describe('nutrition', () => {
     expect(shown('64')).toBe(true);
   });
 
-  it("titles a concept's values as typical", async () => {
+  it("titles a concept's values as typical, in the app's language", async () => {
     await openDetail({
-      stack: { ...MILK, nutrition: { calories: 64, typicalOf: 'milk' } },
+      stack: {
+        ...MILK,
+        nutrition: {
+          calories: 64,
+          typicalOf: 'milk',
+          typicalNames: { es: 'leche' },
+        },
+      },
     });
 
     expect(shown(t('labels.typicalFor', { concept: 'milk' }))).toBe(true);
     expect(shown(t('pantryItemDetail.nutrition'))).toBe(false);
+    await inLanguage('es', () => {
+      expect(shown(t('labels.typicalFor', { concept: 'leche' }))).toBe(true);
+    });
   });
 });
 

@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
@@ -98,8 +99,21 @@ beforeEach(() => {
 });
 
 describe('useDietaryProfile', () => {
-  it('reads the profile and its restrictions as the device holds them', () => {
-    const result = open();
+  it('reads the profile and its restrictions as the device holds them, a food by its name in the app’s language', async () => {
+    const result = open(
+      undefined,
+      anAccount({
+        id: 'user-1',
+        dietaryProfile: PROFILE,
+        restrictions: [
+          { id: 'r1', diet: 'VEGAN', severity: 'ALLERGY', notes: 'test' },
+          {
+            id: 'r2',
+            item: { id: 'bacon', name: 'Bacon', names: { es: 'Tocino' } },
+          },
+        ],
+      }),
+    );
 
     expect(result.current.loading).toBe(false);
     expect(result.current.profile).toMatchObject({
@@ -108,7 +122,14 @@ describe('useDietaryProfile', () => {
       maxCookTimeMinutes: 60,
       restrictions: [
         { id: 'r1', diet: 'VEGAN', severity: 'ALLERGY', notes: 'test' },
+        { id: 'r2', item: { id: 'bacon', name: 'Bacon' } },
       ],
+    });
+    await inLanguage('es', () => {
+      expect(result.current.profile?.restrictions[1]?.item).toEqual({
+        id: 'bacon',
+        name: 'Tocino',
+      });
     });
   });
 
