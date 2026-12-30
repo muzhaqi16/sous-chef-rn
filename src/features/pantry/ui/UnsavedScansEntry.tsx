@@ -1,5 +1,4 @@
 import React from 'react';
-import { Icon } from '#components/atoms/Icon';
 import { RowGroup } from '#components/atoms/RowGroup';
 import { ItemCard } from '#components/organisms/ItemCard';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -26,9 +25,6 @@ export const UnsavedScansEntry: React.FC<{ packages: number }> = ({
         onPress={() => {
           if (pantryId) toScanReview({ pantryId });
         }}
-        rightElement={
-          <Icon name="chevron-forward" size="sm" tone="textSecondary" />
-        }
         testID={pantryTestIDs.unsavedScansEntry}
       />
     </RowGroup>

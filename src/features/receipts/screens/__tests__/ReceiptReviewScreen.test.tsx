@@ -6,6 +6,12 @@ import {
   ReceiptMatchConfidence,
   ReceiptMatchMethod,
 } from '#graphql/generated/schemaTypes';
+import { addDaysToKey } from '#domain/dateKey';
+import {
+  RecordPantryStockCheckDocument,
+  StockCheckOfStacksDocument,
+} from '#features/pantry/hooks/useStockCheck.generated';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { toastService } from '#services/toastService';
 import { translateIn } from '#i18n';
 import { useStore } from '#store';
@@ -13,9 +19,15 @@ import { TOUCH_TARGET_MIN } from '#theme/touchTarget';
 import { CreateStoreFromPlaceDocument } from '#features/catalog/hooks/useCreateStoreFromPlace.generated';
 import { RemoveUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
+import { todayKey } from '#utils/dateUtils';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
-import { aPantry } from '#/test-utils/builders/pantry';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
 import { aReceipt, checkInAnswer } from '#/test-utils/builders/receipt';
 import { counted } from '#/test-utils/countedEvents';
 import {
@@ -157,6 +169,10 @@ interface Options {
   matched?: boolean;
   /** Units the device holds beside those its rows name. */
   units?: ReferenceSeed['units'];
+  /** What the pantry already holds. */
+  stock?: readonly PantryItemSeed[];
+  /** Whether the build checks stock at all. */
+  stockChecks?: boolean;
 }
 
 /**
@@ -172,6 +188,8 @@ async function openReview(
     listsHeld = true,
     matched = true,
     units,
+    stock = [],
+    stockChecks = true,
   }: Options = {},
 ) {
   const review = <ReceiptReviewScreen />;
@@ -195,12 +213,14 @@ async function openReview(
           name: 'Kitchen Pantry',
           homeId: 'home-1',
           selected: true,
+          items: stock,
         }),
         ...(listsHeld ? [noShoppingLists] : []),
         ...(heldStore ? [aUsualStore({ store: heldStore })] : []),
         ...(units ? [theReference({ units })] : []),
         scanned,
       ],
+      buildFlags: { pantryTrackingFoundation: stockChecks },
       link: api.link,
     },
   );
@@ -857,5 +877,274 @@ describe('ReceiptReviewScreen store', () => {
 
     expect(screen.queryByTestId(receiptsTestIDs.reviewStoreOffer)).toBeNull();
     expect(screen.queryByText("Adds this receipt's address")).toBeNull();
+  });
+});
+
+describe('ReceiptReviewScreen, the old food', () => {
+  const daysAgo = (days: number) => addDaysToKey(todayKey(), -days);
+  const noonOf = (day: string) => `${day}T12:00:00.000Z`;
+
+  /** Food the pantry holds, of another product than the receipt's. */
+  interface OldFood {
+    /** How many days ago it was bought, and last touched. */
+    bought: number;
+    /** How many days ago its date passed; undated unless said. */
+    passed?: number;
+    /** How many days ago somebody last checked it; never unless said. */
+    checked?: number;
+  }
+  type Pantry = Readonly<Record<string, OldFood>>;
+
+  const stackOf = (food: string) => `old-${food}`;
+  const stockOf = (pantry: Pantry) =>
+    Object.entries(pantry).map(([food, { bought, passed }]) => {
+      const arrivedAt = noonOf(daysAgo(bought));
+      return aPantryItem({
+        id: stackOf(food),
+        name: `Old ${food}`,
+        coveredFoodIds: [`food-${food}`],
+        createdAt: arrivedAt,
+        ...(passed !== undefined && { expiresOn: daysAgo(passed) }),
+        batches: [
+          aPantryItemBatch({
+            id: `batch-${food}`,
+            purchasedOn: arrivedAt,
+            createdAt: arrivedAt,
+          }),
+        ],
+      });
+    });
+
+  /** A check recorded, `left` of each food it answered for. */
+  const recorded = (
+    left: Readonly<Record<string, number>>,
+  ): AnswerOf<typeof RecordPantryStockCheckDocument> => ({
+    recordPantryStockCheck: {
+      __typename: 'RecordPantryStockCheckPayload',
+      pantry: {
+        id: 'p1',
+        homeId: 'home-1',
+        name: 'Kitchen Pantry',
+        stockToConfirm: [],
+      },
+      results: Object.entries(left).map(([food, value]) => ({
+        pantryItemId: stackOf(food),
+        didSucceed: true,
+        failure: null,
+        pantryItem: {
+          id: stackOf(food),
+          version: 2,
+          itemName: `Old ${food}`,
+          quantity: { value },
+          heldQuantity: { value, unitId: 'unit-pc' },
+        },
+      })),
+    },
+  });
+
+  /** The API, which knows what food each line is and doubts what `pantry` holds. */
+  const anApiOf = (foods: readonly string[], pantry: Pantry) =>
+    anApi(
+      atGiantEagle({
+        lines: foods.map((food, index) => ({
+          clientId: `${index}`,
+          matchConfidence: ReceiptMatchConfidence.High,
+          best: {
+            method: ReceiptMatchMethod.Search,
+            item: { id: `new-${food}`, name: food, rootId: `food-${food}` },
+          },
+          candidates: [],
+        })),
+      }),
+    ).answersFrom(StockCheckOfStacksDocument, ({ ids }) => ({
+      pantryItemsByIds: Object.entries(pantry)
+        .filter(([food]) => [ids].flat().includes(stackOf(food)))
+        .map(([food, { bought, passed, checked = bought }]) => ({
+          id: stackOf(food),
+          version: 1,
+          stockConfidence: {
+            level: 'LOW' as const,
+            reasons:
+              passed !== undefined && checked > passed
+                ? ['PAST_EXPIRY' as const]
+                : [],
+            lastConfirmedAt: noonOf(daysAgo(checked)),
+          },
+        })),
+    }));
+
+  /** The review of a receipt of `foods`, the pantry holding `pantry`. */
+  const buyAgain = async (
+    foods: readonly string[],
+    pantry: Pantry,
+    {
+      choices = {},
+      purchasedOn = todayKey(),
+      ...options
+    }: Options & Pick<Partial<ReceiptDraft>, 'choices' | 'purchasedOn'> = {},
+  ) => {
+    const api = anApiOf(foods, pantry);
+    const view = await openReview(
+      receipt(
+        foods.map(food => item(food, 1)),
+        {
+          purchasedOn,
+          choices: {
+            ...foods.map(food =>
+              lineChoice({ itemId: `new-${food}`, itemName: food, price: 1 }),
+            ),
+            ...choices,
+          },
+        },
+      ),
+      { api, stock: stockOf(pantry), ...options },
+    );
+    return { api, view, user: userEvent.setup() };
+  };
+
+  const card = () => screen.queryByTestId(pantryTestIDs.stockCheckEntry);
+  const answer = (food: string, given: 'STILL_HAVE' | 'USED_UP') =>
+    screen.getByTestId(pantryTestIDs.stockCheckAnswer(stackOf(food), given));
+  const MILK_PAST_DATE = { milk: { bought: 20, passed: 3 } };
+
+  it('asks about what a line buys again, whatever its brand, once it is past its date or long untouched', async () => {
+    const { api } = await buyAgain(
+      ['milk', 'flour', 'eggs', 'butter', 'beans', 'rice', 'yogurt'],
+      {
+        milk: { bought: 40, passed: 3 },
+        flour: { bought: 60 },
+        // In date, and lately bought.
+        eggs: { bought: 12, passed: -5 },
+        // Found since its date passed.
+        butter: { bought: 40, passed: 9, checked: 2 },
+        beans: { bought: 60, checked: 2 },
+        rice: { bought: 60 },
+        // Newer than the receipt.
+        yogurt: { bought: 5, passed: 1 },
+        // On no line.
+        salt: { bought: 90 },
+      },
+      {
+        purchasedOn: daysAgo(8),
+        choices: { 5: lineChoice({ itemId: 'new-rice', notStocked: true }) },
+      },
+    );
+    await api.answered(StockCheckOfStacksDocument);
+
+    expect(card()).toHaveTextContent(
+      'Are the old ones gone?Old milk, Old flour',
+    );
+  });
+
+  it('takes one row for any number of foods, and asks about five at a time', async () => {
+    const foods = ['milk', 'eggs', 'spinach', 'cream', 'ham', 'rice', 'flour'];
+    const pantry = Object.fromEntries(
+      foods.map((food, index) => [
+        food,
+        index < 5 ? { bought: 50 - index, passed: 3 } : { bought: 60 - index },
+      ]),
+    );
+    const { api, user } = await buyAgain(foods, pantry);
+    api.answers(
+      RecordPantryStockCheckDocument,
+      recorded({ milk: 0, eggs: 1, spinach: 1, cream: 1, ham: 1 }),
+    );
+    await api.answered(StockCheckOfStacksDocument);
+    expect(card()).toHaveTextContent(
+      'Are the old ones gone?Old milk and 6 more',
+    );
+
+    await user.press(screen.getByText(/Old milk/));
+    expect(
+      foods.filter(food =>
+        screen.queryByTestId(pantryTestIDs.stockCheckRow(stackOf(food))),
+      ),
+    ).toEqual(foods.slice(0, 5));
+    await user.press(answer('milk', 'USED_UP'));
+    for (const food of foods.slice(1, 5)) {
+      await user.press(answer(food, 'STILL_HAVE'));
+    }
+    await user.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
+    await api.answered(RecordPantryStockCheckDocument);
+
+    expect(card()).toHaveTextContent(
+      'Are the old ones gone?Old rice, Old flour',
+    );
+    expect(screen.getByText('Add 7 items to the pantry')).toBeVisible();
+    expect(counted('receipt_stock_check_shown')).toEqual([{ foods: 7 }]);
+    expect(counted('receipt_stock_check_saved')).toEqual([
+      { foods_checked: 5, foods_gone: 1 },
+    ]);
+  });
+
+  it('records an answer about the old food alone, before the receipt is added', async () => {
+    const { api, user } = await buyAgain(['milk'], MILK_PAST_DATE);
+    api.answers(RecordPantryStockCheckDocument, recorded({ milk: 0 }));
+    await api.answered(StockCheckOfStacksDocument);
+
+    await user.press(screen.getByText(/Old milk/));
+    await user.press(answer('milk', 'USED_UP'));
+    await user.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
+    await api.answered(RecordPantryStockCheckDocument);
+    expect(card()).toBeNull();
+    expect(api.requestsFor(CreateReceiptCheckInDocument)).toEqual([]);
+
+    await pressAdd();
+    await api.answered(CreateReceiptCheckInDocument);
+
+    expect(api.requestsFor(RecordPantryStockCheckDocument)).toMatchObject([
+      {
+        input: {
+          entries: [{ pantryItemId: stackOf('milk'), answer: 'USED_UP' }],
+        },
+      },
+    ]);
+    expect(toastService.success).toHaveBeenLastCalledWith(
+      'Added 1 item to Kitchen Pantry',
+    );
+  });
+
+  it('adds the receipt and leaves the old food as it was when nobody opens it', async () => {
+    const { api } = await buyAgain(['milk'], MILK_PAST_DATE);
+    expect(card()).toHaveTextContent('Is the old one gone?Old milk');
+
+    await pressAdd();
+    await api.answered(CreateReceiptCheckInDocument);
+
+    expect(api.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
+    expect(screen.getByText(PANTRY)).toBeVisible();
+  });
+
+  it('stays away from a receipt it was closed on, opened again', async () => {
+    const { api, view, user } = await buyAgain(['milk'], MILK_PAST_DATE);
+
+    await user.press(screen.getByTestId(pantryTestIDs.stockCheckNotNow));
+    expect(card()).toBeNull();
+    view.unmount();
+    const { draft } = useReceiptDraftStore.getState();
+    await openReview(aReceipt(draft ?? {}), {
+      api,
+      stock: stockOf(MILK_PAST_DATE),
+    });
+
+    expect(screen.getByText('Add 1 item to the pantry')).toBeVisible();
+    expect(card()).toBeNull();
+    expect(api.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
+  });
+
+  it('asks nothing where stock checks are off or the API is out of reach', async () => {
+    const { view } = await buyAgain(['milk'], MILK_PAST_DATE, {
+      stockChecks: false,
+    });
+    expect(card()).toBeNull();
+    view.unmount();
+
+    await buyAgain(['milk'], MILK_PAST_DATE);
+    expect(card()).toBeVisible();
+    act(() => {
+      useStore.setState({ apiReachable: false, isOnline: false });
+    });
+    expect(card()).toBeNull();
+    expect(screen.getByText('Add 1 item to the pantry')).toBeVisible();
   });
 });

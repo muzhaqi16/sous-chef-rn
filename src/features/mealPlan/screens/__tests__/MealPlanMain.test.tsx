@@ -605,11 +605,7 @@ describe('the meal plan tab', () => {
       expect(screen.getByText(offerOf(1))).toBeVisible();
       expect(screen.queryByTestId(shoppingListTestIDs.shareOffer)).toBeNull();
 
-      fireEvent(
-        screen.getByLabelText(new RegExp(offerOf(1))),
-        'accessibilityAction',
-        { nativeEvent: { actionName: 'notNow' } },
-      );
+      fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckNotNow));
 
       expect(
         await screen.findByTestId(shoppingListTestIDs.shareOffer),

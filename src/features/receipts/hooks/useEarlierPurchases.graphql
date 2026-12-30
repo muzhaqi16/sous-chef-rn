@@ -1,6 +1,7 @@
 # The household's purchases of a receipt line's product in the days before the
 # receipt's: one of them the line may be the receipt for, whichever pantry it
-# stocked, or none. Paged by `$after` until the API filters by buyer.
+# stocked, or none. Paged by `$after` until the API filters by buyer. Which food
+# the product is comes with it: a search result doesn't say.
 query EarlierPurchasesOfItem(
   $homeId: ID!
   $itemId: ID!
@@ -8,6 +9,11 @@ query EarlierPurchasesOfItem(
   $purchasedAtOrBefore: DateTime!
   $after: String
 ) {
+  item(id: $itemId) {
+    version
+    id
+    ...useReceiptOldFood_item
+  }
   home(id: $homeId) {
     id
     version

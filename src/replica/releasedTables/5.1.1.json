@@ -380,6 +380,7 @@
           "categories[].category.version",
           "categories[].id",
           "categories[].isPrimary",
+          "coveredRootIds",
           "id",
           "imageUrl",
           "images",

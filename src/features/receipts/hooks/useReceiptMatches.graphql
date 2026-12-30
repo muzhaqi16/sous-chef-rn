@@ -45,6 +45,7 @@ query ReceiptResolution($input: ReceiptResolutionInput!) {
           version
           id
           name
+          ...useReceiptOldFood_item
           brands {
             id
             brand {
@@ -66,6 +67,7 @@ query ReceiptResolution($input: ReceiptResolutionInput!) {
           version
           id
           name
+          ...useReceiptOldFood_item
           # What tells two candidates of one name apart: a single brand, else
           # the pack size (useReceiptMatches' candidateDetail).
           brands {

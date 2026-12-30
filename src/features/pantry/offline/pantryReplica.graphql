@@ -181,6 +181,8 @@ fragment pantryReplica_pantryItem on PantryItem {
   isLowStock
   item {
     id
+    # The foods it stands in for, by root: whole milk of any brand is milk.
+    coveredRootIds
     ...localStackRow_item
   }
   itemId

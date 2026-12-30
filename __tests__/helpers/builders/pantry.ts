@@ -113,6 +113,8 @@ export interface PantryItemSeed {
   version?: number;
   /** The catalog item it is a stack of; `item-<its id>` unless said. */
   item?: { id: string };
+  /** The foods it is some of, by id, as the server says; unsaid unless said. */
+  coveredFoodIds?: readonly string[];
   name?: string;
   /** The catalog's name for it, where the household typed its own. */
   catalogName?: string;
@@ -478,6 +480,7 @@ const itemFields = (stack: PantryItemSeed) => {
       id: itemId,
       version: 1,
       name: stack.catalogName ?? stack.name ?? `Item ${id}`,
+      coveredRootIds: [...(stack.coveredFoodIds ?? [])],
       imageUrl: originalUrl,
       images: renditions.map((rendition, index) => ({
         __typename: 'ItemImage',

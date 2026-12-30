@@ -30,17 +30,22 @@ import { LocalStackRow_ItemFragmentDoc } from './localStackRow.generated';
 
 const { fields, records } = PANTRY_ITEM_DEFAULTS;
 
-/** Catalog item `id`, as the online tier holds it whole, else named `name` only. */
+/**
+ * Catalog item `id`, as the online tier holds it whole, else named `name` only.
+ * The foods it covers are the server's to say.
+ */
 export const cachedStackItem = (
   cache: ApolloCache,
   id: string,
   name: string,
-): PantryItemFields['item'] =>
-  cachedRecord(cache, LocalStackRow_ItemFragmentDoc, {
+): PantryItemFields['item'] => ({
+  ...fields.item,
+  ...cachedRecord(cache, LocalStackRow_ItemFragmentDoc, {
     ...fields.item,
     id,
     name,
-  });
+  }),
+});
 
 /** The `Item` a free-text row points at until the server answers with one. */
 const localItemIdFor = (pantryItemId: string): string =>

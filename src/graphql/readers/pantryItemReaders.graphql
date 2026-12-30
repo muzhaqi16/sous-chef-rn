@@ -87,6 +87,7 @@ fragment PantryItemReaders on PantryItem {
       }
       isPrimary
     }
+    coveredRootIds
     images {
       id
       kind

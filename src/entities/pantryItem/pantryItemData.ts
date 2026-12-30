@@ -86,6 +86,7 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   id: row.id,
   pantryId: row.pantryId,
   itemId: row.itemId,
+  coveredFoodIds: row.item.coveredRootIds,
   name: row.itemName,
   quantity: row.quantity.value,
   unitId: row.trackingUnit.id,

@@ -26,6 +26,7 @@ fragment ItemReaders on Item {
     }
     isPrimary
   }
+  coveredRootIds
   description
   imageCredit {
     license

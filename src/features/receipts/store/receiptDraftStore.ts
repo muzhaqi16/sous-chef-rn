@@ -157,6 +157,16 @@ export interface ReceiptDraft {
   failedOn?: Partial<Record<number, string>>;
   /** Lines sent whose answer has not come: added on the device, not yet by the server. */
   unconfirmed?: number[];
+  /** What became of the question about the old food its lines may replace. */
+  oldFood?: OldFoodQuestion;
+}
+
+/** The review's question about old food: asked once, and closed for good. */
+export interface OldFoodQuestion {
+  isShown?: boolean;
+  isClosed?: boolean;
+  /** The stacks answered for, which are not asked about again. */
+  answeredIds?: readonly string[];
 }
 
 interface ReceiptDraftState {
@@ -194,6 +204,8 @@ interface ReceiptDraftState {
     id: string,
     outcome: ServerParseOutcome | { retryAt: string },
   ) => void;
+  /** Merges what became of the question about old food; answers add up. */
+  noteOldFood: (change: OldFoodQuestion) => void;
   clearDraft: () => void;
 }
 
@@ -416,6 +428,19 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
                 : { id, via, state: 'limited', retryAt: outcome.retryAt };
             return { draft: { ...draft, serverParse } };
           }),
+        noteOldFood: ({ answeredIds, ...change }) =>
+          patchDraft(({ oldFood }) => ({
+            oldFood: {
+              ...oldFood,
+              ...change,
+              answeredIds: [
+                ...new Set([
+                  ...(oldFood?.answeredIds ?? []),
+                  ...(answeredIds ?? []),
+                ]),
+              ],
+            },
+          })),
         clearDraft: () => set({ draft: null }),
       };
     },
