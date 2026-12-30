@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { unitIdOf } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -14,7 +15,11 @@ import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { ErrorCode, ListStatus } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  ListStatus,
+  Priority,
+} from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -63,6 +68,7 @@ function useCopying() {
     ...template,
     lists,
     lines: unpurchased.items.map(line => line.itemName),
+    shown: unpurchased.items,
   };
 }
 
@@ -132,7 +138,7 @@ describe('a list made from a template', () => {
     expect(result.current.lines).toEqual(['Tomatoes', 'Milk', 'Bread']);
   });
 
-  it('keeps each line’s category and unit label', async () => {
+  it('keeps each line’s details, in the request and as shown', async () => {
     const { result, server } = holding([
       aShoppingList({
         ...STAPLES,
@@ -143,15 +149,48 @@ describe('a list made from a template', () => {
             itemId: 'item-1',
             category: 'Herbs',
             unitName: 'bunch',
+            brand: { id: 'brand-1', name: 'Simple Truth' },
+            packageSize: { weight: 2, unit: 'oz' },
+            priority: Priority.High,
+            estimate: { amount: 1.5, currencyCode: 'USD' },
+            store: { id: 'store-1', name: 'Corner Shop' },
+            movedTo: 'PRODUCE',
           }),
         ],
       }),
     ]);
 
     await copy(result, 'Groceries');
+    openSent(server);
 
     expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
-      { input: { items: [{ categoryName: 'Herbs', unitLabel: 'bunch' }] } },
+      {
+        input: {
+          items: [
+            {
+              categoryName: 'Herbs',
+              unitLabel: 'bunch',
+              brand: { name: 'Simple Truth' },
+              packageSize: { value: 2, unit: { id: unitIdOf('oz') } },
+              priority: Priority.High,
+              pricing: {
+                unitPrice: { money: { amount: '1.5', currencyCode: 'USD' } },
+              },
+              storePrefs: {
+                preferredStoreId: 'store-1',
+                storeDepartmentOverride: 'PRODUCE',
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    expect(result.current.shown).toMatchObject([
+      {
+        priceEstimate: { estimated: { amount: 1.5, currencyCode: 'USD' } },
+        storeDepartment: 'PRODUCE',
+        storeDepartmentOverride: 'PRODUCE',
+      },
     ]);
   });
 

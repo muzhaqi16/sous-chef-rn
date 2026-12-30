@@ -37,17 +37,8 @@ export function useCopyShoppingList(fallbackErrorMessage: string) {
    * The new list's id, or null when the create could not be made. A refused
    * line batch is reported here and taken back; the list stands without it.
    */
-  const copyList = async (
-    derived: DerivedList,
-    overrides: { homeId?: string | null } = {},
-  ): Promise<string | null> => {
-    const created = await createShoppingList(
-      {
-        ...derived.list,
-        ...(overrides.homeId !== undefined && { homeId: overrides.homeId }),
-      },
-      derived.lines,
-    );
+  const copyList = async (derived: DerivedList): Promise<string | null> => {
+    const created = await createShoppingList(derived.list, derived.lines);
     if (created.status === 'failed') {
       toastService.error(created.body);
       return null;

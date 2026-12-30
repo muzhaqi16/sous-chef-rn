@@ -3,18 +3,9 @@ import type { Money } from '#domain/money';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
 import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
 
-/** One line of the list being copied, as `copySource_shoppingList` caches it. */
-export interface CopyableLine {
-  id: string;
-  itemName?: string | null;
-  quantity?: number | null;
-  quantityInput?: string | null;
-  categoryName?: string | null;
-  notes?: string | null;
-  unitLabel?: string | null;
-  unitId?: string | null;
-  itemId?: string | null;
-  positionKey?: string | null;
+/** One line of the list being copied, as the device holds it. */
+export interface CopyableLine extends Omit<NewListLine, 'name' | 'source'> {
+  readonly itemName?: string | null;
 }
 
 /** The list being copied, settings and lines together. */
@@ -42,13 +33,16 @@ interface CopyOptions {
   name: string;
   /** The new list's currency: its creator's preferred. */
   currency: string;
+  /** The new list's home; left out, the source's. */
+  homeId?: string | null;
   mintId?: () => string;
 }
 
 /**
- * A cached list as the create-plus-lines it implies, mirroring the server's copy:
- * settings and every line, purchased included, landing unpurchased. The server
- * fills `shareCount`, line `priority` and price estimates.
+ * A held list as the create-plus-lines it implies: its settings and every line
+ * with its details, purchased included, landing unpurchased. The API refuses a
+ * line naming a store its list's home can't see, so stores stay behind when the
+ * copy goes to another home.
  */
 export function listFromTemplate(
   source: CopyableList,
@@ -57,6 +51,12 @@ export function listFromTemplate(
   const mint = options.mintId ?? generateEntityId;
   const skipped: DerivedList['skipped'] = [];
   const lines: NewListLine[] = [];
+  const homeId = options.homeId === undefined ? source.homeId : options.homeId;
+  const keepsHome = (homeId ?? null) === (source.homeId ?? null);
+  // An amount in another currency is not the new list's: it is left out.
+  const inNewCurrency = (money: Money | null | undefined) =>
+    money?.currencyCode === options.currency ? money : null;
+  const budget = inNewCurrency(source.budgetAmount);
 
   for (const line of source.lines) {
     // One naming neither a catalog item nor a typed name is reported rather
@@ -76,6 +76,13 @@ export function listFromTemplate(
       categoryName: line.categoryName,
       notes: line.notes,
       positionKey: line.positionKey,
+      brandName: line.brandName,
+      netWeight: line.netWeight,
+      netWeightUnitId: line.netWeightUnitId,
+      priority: line.priority,
+      estimatedPrice: inNewCurrency(line.estimatedPrice),
+      preferredStore: keepsHome ? line.preferredStore : null,
+      movedToAisle: line.movedToAisle,
     });
   }
 
@@ -83,12 +90,9 @@ export function listFromTemplate(
     list: {
       name: options.name,
       ...(source.description != null && { description: source.description }),
-      // A budget in another currency is not the new list's: it is left out.
-      ...(source.budgetAmount?.currencyCode === options.currency && {
-        budget: source.budgetAmount,
-      }),
+      ...(budget && { budget }),
       ...(source.tags != null && { tags: source.tags }),
-      ...(source.homeId != null && { homeId: source.homeId }),
+      ...(homeId != null && { homeId }),
     },
     lines,
     skipped,

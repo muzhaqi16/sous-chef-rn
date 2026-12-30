@@ -46,8 +46,6 @@ export function useRecurringShoppingList() {
       toastService.error(t('shoppingListScreens.copySourceNotLoaded'));
       return null;
     }
-    // The same refusal the server raises on `id`, made before anything is
-    // written rather than after a round trip.
     if (!recurrence.isRecurring) {
       toastService.error(t('shoppingListScreens.notRecurring'));
       return null;
@@ -65,9 +63,8 @@ export function useRecurringShoppingList() {
       }),
     });
 
-    // Copy FIRST, advance the pointer after. The server claims the pointer
-    // first so a lost race creates nothing; here there is no race to lose, and
-    // a create that never happened must not move the schedule past it.
+    // Copy FIRST, advance the pointer after: a create that never happened must
+    // not move the schedule past it.
     const listId = await copyList(derived);
     if (!listId) return null;
 
@@ -88,8 +85,7 @@ export function useRecurringShoppingList() {
   /**
    * Moves the source list's `nextRecurrenceOn` on. Both schedule fields are
    * nullable and the input's are not, so a list recurring without them keeps
-   * its pointer rather than having one guessed for it. The server also stamps
-   * `lastRecurredAt` here, which no client input reaches.
+   * its pointer rather than having one guessed for it.
    */
   async function advancePointer(
     id: string,

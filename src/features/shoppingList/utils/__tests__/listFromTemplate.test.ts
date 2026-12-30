@@ -5,9 +5,8 @@ import {
 } from '../listFromTemplate';
 
 /**
- * The copy mirrors the server's `createFromTemplate`, read out of
- * `ShoppingListRepository.createFromTemplate`: settings plus every line,
- * whatever its purchase state, each landing unpurchased under a fresh id.
+ * A copy is the source's settings plus every line with its details, whatever
+ * its purchase state, each landing unpurchased under a fresh id.
  */
 
 let minted = 0;
@@ -24,6 +23,13 @@ const line = (over: Partial<CopyableLine> = {}): CopyableLine => ({
   unitId: 'unit-1',
   itemId: 'item-1',
   positionKey: 'a0',
+  brandName: 'Mutti',
+  netWeight: 14,
+  netWeightUnitId: 'unit-oz',
+  priority: 2,
+  estimatedPrice: { amount: 1.5, currencyCode: 'USD' },
+  preferredStore: { id: 'store-1', name: 'Corner Shop' },
+  movedToAisle: 'PANTRY',
   ...over,
 });
 
@@ -60,15 +66,36 @@ describe('listFromTemplate', () => {
   });
 
   // The new list is in its creator's currency, which refuses another's amount.
-  it("leaves out a budget in another currency than the new list's", () => {
-    const { list } = listFromTemplate(source(), {
+  it("leaves out the budget and prices in another currency than the new list's", () => {
+    const { list, lines } = listFromTemplate(source(), {
       name: 'Groceries',
       currency: 'EUR',
       mintId,
     });
 
     expect(list).not.toHaveProperty('budget');
+    expect(lines).toMatchObject([{ brandName: 'Mutti', estimatedPrice: null }]);
   });
+
+  // The API refuses a line whose store its list's home can't see.
+  it.each([
+    ['the same home', undefined, 'home-1', { id: 'store-1' }],
+    ['another home', 'home-2', 'home-2', null],
+    ['no home', null, undefined, null],
+  ])(
+    "keeps each line's store only within its home: %s",
+    (_where, homeId, copiedTo, preferredStore) => {
+      const { list, lines } = listFromTemplate(source(), {
+        name: 'Groceries',
+        currency: 'USD',
+        homeId,
+        mintId,
+      });
+
+      expect(list.homeId).toBe(copiedTo);
+      expect(lines).toMatchObject([{ preferredStore, movedToAisle: 'PANTRY' }]);
+    },
+  );
 
   it('omits a setting the source does not carry rather than holding null', () => {
     const { list } = listFromTemplate(
@@ -93,7 +120,7 @@ describe('listFromTemplate', () => {
     expect(lines.map(l => l.id)).toEqual(['line-1', 'line-2']);
   });
 
-  it('carries each line as it shows: item, name, unit, amount, aisle, notes and place', () => {
+  it('carries each line as it shows, with every detail the person gave it', () => {
     const { lines } = listFromTemplate(source(), {
       name: 'G',
       currency: 'USD',
@@ -112,6 +139,13 @@ describe('listFromTemplate', () => {
         categoryName: 'Produce',
         notes: 'ripe',
         positionKey: 'a0',
+        brandName: 'Mutti',
+        netWeight: 14,
+        netWeightUnitId: 'unit-oz',
+        priority: 2,
+        estimatedPrice: { amount: 1.5, currencyCode: 'USD' },
+        preferredStore: { id: 'store-1', name: 'Corner Shop' },
+        movedToAisle: 'PANTRY',
       },
     ]);
   });
