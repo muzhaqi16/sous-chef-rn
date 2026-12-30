@@ -208,14 +208,12 @@ export const quantityRule = (
     })
     .test('quantity-cap', quantityCapMessage, withinQuantityCap);
 
-// An amount paid: null when blank (unstated), undefined when unusable. Only
-// digits and separators pass: `parseFloat` reads `4,99x` as 4.99, and a sign
-// makes it no price.
+// An amount paid: null when blank (unstated), undefined when unusable, as a
+// negative one is.
 export const parseMoneyInput = (value: string): number | null | undefined => {
   if (!value.trim()) return null;
-  if (!/^[\d.,\s]+$/.test(value)) return undefined;
   const parsed = parseDecimalInput(value);
-  return Number.isNaN(parsed) ? undefined : parsed;
+  return parsed >= 0 ? parsed : undefined;
 };
 
 export const optionalMoneyRule = (refusal: () => string) =>
