@@ -12,9 +12,6 @@ fragment PurchaseReaders on Purchase {
     }
   }
   quantity {
-    unit {
-      id
-    }
     value
   }
   storeName
