@@ -790,6 +790,33 @@ describe('accepting the week', () => {
     });
   });
 
+  /** Whether it says no plan to add to covers the days `from` to `to` ahead. */
+  const saysNewPlan = (from: number, to: number) =>
+    screen.queryByText(
+      t('weekPlanner.newPlanFor', {
+        dates: formatDateRange(
+          fromDateKey(inDays(from)),
+          fromDateKey(inDays(to)),
+        ),
+      }),
+    );
+
+  it('says a new plan is made beside one the person may not add to', async () => {
+    openPlanner({
+      home: aHome({ id: 'h1', role: 'GUEST' }),
+      plans: aMealPlan({
+        id: 'plan-1',
+        startsOn: TODAY,
+        endsOn: inDays(6),
+        homeId: 'h1',
+        ownerId: 'user-2',
+      }),
+    });
+    await chooseNights(userEvent.setup(), 1);
+
+    expect(saysNewPlan(0, 6)).toBeOnTheScreen();
+  });
+
   it('adds to the plan that covers the day, and to a new one from where it ends to the end of the week', async () => {
     const server = openPlanner({
       plans: aMealPlan({
@@ -800,19 +827,10 @@ describe('accepting the week', () => {
       }),
     });
     const user = userEvent.setup();
-    const saysNewPlan = () =>
-      screen.queryByText(
-        t('weekPlanner.newPlanFor', {
-          dates: formatDateRange(
-            fromDateKey(inDays(3)),
-            fromDateKey(inDays(6)),
-          ),
-        }),
-      );
     await chooseNights(user, 1);
-    expect(saysNewPlan()).not.toBeOnTheScreen();
+    expect(saysNewPlan(3, 6)).not.toBeOnTheScreen();
     await chooseNights(user, 1, 4);
-    expect(saysNewPlan()).toBeOnTheScreen();
+    expect(saysNewPlan(3, 6)).toBeOnTheScreen();
     await propose(user);
 
     await acceptWithList(user);

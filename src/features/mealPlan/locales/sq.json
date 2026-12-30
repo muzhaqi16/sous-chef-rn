@@ -234,7 +234,7 @@
     "menuDescription": "Zgjidh darkat e javës dhe bëj listën",
     "nights": "Cilat net?",
     "nightsPlanned": "Tashmë të planifikuara: {{days}}",
-    "newPlanFor": "Asnjë plan nuk e mbulon ende {{dates}}, prandaj do të krijohet një i ri.",
+    "newPlanFor": "Nuk ka plan ku mund të shtohen vakte për {{dates}}, prandaj do të krijohet një i ri.",
     "nightsRequired": "Zgjidh të paktën një natë.",
     "people": "Për sa veta?",
     "time": "Sa kohë?",

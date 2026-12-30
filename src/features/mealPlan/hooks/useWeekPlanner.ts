@@ -306,7 +306,7 @@ export function useWeekPlanner(weekOf?: string) {
     startingAnswers,
     /** The plans accepting dinners on `nights` makes beside those there are. */
     plansAddedFor: (nights: readonly string[]) =>
-      plansToFill.length > 0 ? plansToMake(nights, plansToFill, today) : [],
+      plans.length > 0 ? plansToMake(nights, plansToFill, today) : [],
     times: [
       ...new Set([...TIMES, ...(maxMinutes === null ? [] : [maxMinutes])]),
     ].sort((a, b) => a - b),
