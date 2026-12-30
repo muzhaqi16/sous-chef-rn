@@ -37,7 +37,6 @@ type Line = {
   __typename: 'MovePurchasedLineOutcome';
   shoppingListItemId: string;
   didSucceed: boolean;
-  itemName: string;
   failure: {
     __typename: 'BatchElementFailure';
     code: ErrorCode;
@@ -49,18 +48,16 @@ const stocked = (id: string): Line => ({
   __typename: 'MovePurchasedLineOutcome',
   shoppingListItemId: id,
   didSucceed: true,
-  itemName: id,
   failure: null,
 });
 const failedLine = (
-  itemName: string,
+  id: string,
   code: ErrorCode,
   errorId: string | null = null,
 ): Line => ({
   __typename: 'MovePurchasedLineOutcome',
-  shoppingListItemId: `failed-${itemName}`,
+  shoppingListItemId: id,
   didSucceed: false,
-  itemName,
   failure: { __typename: 'BatchElementFailure', code, errorId },
 });
 
@@ -90,8 +87,9 @@ interface Move {
   answer?: ReturnType<typeof answered>;
   /** How it answers instead: a refusal, or the queue holding the move. */
   respond?: (server: EdgeServer) => EdgeServer;
-  /** The bought lines on screen. */
+  /** The bought lines on screen, and what the phone calls each. */
   onScreen?: string[];
+  names?: Record<string, string>;
   /** Whether the person may take lines off the list. */
   canRemoveItems?: boolean;
   listId?: string;
@@ -108,6 +106,7 @@ async function moveAll({
       },
     }),
   onScreen = ['line-1'],
+  names = {},
   canRemoveItems = true,
   listId = 'list-1',
 }: Move = {}) {
@@ -121,7 +120,18 @@ async function moveAll({
         canRemoveItems,
         onSuccess,
       }),
-    { seed: [anAccount({ id: 'user-1' })], link: server.link },
+    {
+      seed: [
+        anAccount({ id: 'user-1' }),
+        aShoppingList({
+          id: 'list-1',
+          lines: Object.entries(names).map(([id, name]) =>
+            aListLine({ id, name, bought: true }),
+          ),
+        }),
+      ],
+      link: server.link,
+    },
   );
   await act(async () => {
     await result.current.batchMoveToPantry();
@@ -221,18 +231,20 @@ describe('moving every bought line to the pantry', () => {
     expect(toastService[tone]).toHaveBeenCalledWith(said);
   });
 
-  it('names up to three lines that failed, and never why', async () => {
+  it('names up to three lines that failed as the list does, and never why', async () => {
+    const names = { bread: 'Bread', unnamed: ' ', eggs: 'Eggs', jam: 'Jam' };
+    const failed = Object.keys(names);
     await moveAll({
+      onScreen: ['line-1', ...failed],
+      names,
       answer: answered({
         moved: ['line-1'],
-        failed: ['bread', 'milk', 'eggs', 'jam'].map(name =>
-          failedLine(name, ErrorCode.ValidationFailed),
-        ),
+        failed: failed.map(id => failedLine(id, ErrorCode.ValidationFailed)),
       }),
     });
 
     expect(toastService.error).toHaveBeenCalledWith(
-      t('moveToPantry.failedItems', { count: 4, names: 'bread, milk, eggs' }),
+      t('moveToPantry.failedItems', { count: 4, names: 'Bread, Item, Eggs' }),
     );
   });
 
@@ -378,7 +390,6 @@ describe('the lines and the pantry, as the move shows them', () => {
               __typename: 'MovePurchasedLineOutcome',
               shoppingListItemId: 'line-1',
               didSucceed: true,
-              itemName: 'Milk',
               failure: null,
               pantryItem: {
                 __typename: 'PantryItem',
@@ -467,10 +478,7 @@ describe('the lines and the pantry, as the move shows them', () => {
 
   it('keeps on the list a line the server failed to move', async () => {
     const server = movesMilk(new EdgeServer(), undefined, [
-      {
-        ...failedLine('Bread', ErrorCode.ValidationFailed),
-        shoppingListItemId: 'line-3',
-      },
+      failedLine('line-3', ErrorCode.ValidationFailed),
     ]);
     const { result } = renderHookOnDevice(
       () => ({
