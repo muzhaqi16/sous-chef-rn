@@ -22,22 +22,27 @@ const toDislikedFood = ({ food }: DislikedFoodRow): DislikedFood => ({
   displayNames: food.displayNames,
 });
 
+/** The rows held, oldest first. */
+const readRows = (store: RowStore): DislikedFoodRow[] =>
+  rowDb(store)
+    .select()
+    .from(dislikedFoodRows)
+    .orderBy(asc(dislikedFoodRows.createdAt), asc(dislikedFoodRows.id))
+    .all();
+
+/** The foods the person doesn't like, oldest first, read once with no watcher. */
+export function dislikedFoodsNow(): readonly DislikedFood[] {
+  const store = heldReplica();
+  return store ? readRows(store).map(toDislikedFood) : [];
+}
+
 /** The foods the person doesn't like, oldest first, live. */
 export function useDislikedFoods(): readonly DislikedFood[] {
   return useTableRead<MappedRows<DislikedFood>>(
     heldReplica(),
     DISLIKED_FOOD_TABLE.name,
     'disliked-foods',
-    (store, previous) =>
-      mapRows(
-        rowDb(store)
-          .select()
-          .from(dislikedFoodRows)
-          .orderBy(asc(dislikedFoodRows.createdAt), asc(dislikedFoodRows.id))
-          .all(),
-        previous,
-        toDislikedFood,
-      ),
+    (store, previous) => mapRows(readRows(store), previous, toDislikedFood),
     NO_MAPPED_ROWS,
   ).values;
 }

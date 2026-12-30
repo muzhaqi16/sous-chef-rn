@@ -19,6 +19,7 @@ import type {
   PickedDinner,
   WeekNight,
 } from '#features/mealPlan/domain/dinnerWeek';
+import { useDislikedNames } from '#features/mealPlan/hooks/useDislikedNames';
 import { usePlannedRecipe } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useTranslation } from '#i18n';
@@ -90,6 +91,11 @@ const ProposedDinner: React.FC<
     : null;
   const rating = averageRating === null ? null : formatRating(averageRating);
   const reason = reasonText(dinnerReason(dinner), t);
+  const dislikedNames = useDislikedNames(dinner);
+  const disliked =
+    dislikedNames.length > 0
+      ? t('labels.needsDisliked', { names: dislikedNames.join(', ') })
+      : null;
   return (
     <ListItem
       title={recipe.name}
@@ -114,6 +120,9 @@ const ProposedDinner: React.FC<
             </View>
           ) : null}
           <StatusLine tone="neutral">{reason}</StatusLine>
+          {disliked !== null && (
+            <StatusLine tone="neutral">{disliked}</StatusLine>
+          )}
           {unchecked ? (
             <StatusLine tone="warning">
               {t('weekPlanner.notChecked')}
@@ -127,6 +136,7 @@ const ProposedDinner: React.FC<
         time,
         rating && t('weekPlanner.rated', { rating }),
         reason,
+        disliked,
         unchecked && t('weekPlanner.notChecked'),
       )}
       trailingActions={

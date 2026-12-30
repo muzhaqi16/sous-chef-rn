@@ -1,3 +1,4 @@
+import type { DislikedFood } from '#entities/dislikedFood/domain/dislikedFood';
 import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 import type { RecipeCategory } from '#entities/recipe/domain/recipeCategories';
 
@@ -22,6 +23,8 @@ export interface DinnerCandidate {
   readonly lastPlannedOn: string | null;
   /** The held food it uses that is about to expire. */
   readonly expiringItemNames: readonly string[];
+  /** The foods it needs that the person doesn't like, each once. */
+  readonly dislikedFoods: readonly DislikedFood[];
   /** The share of its required ingredients the pantry holds, 0 to 1. */
   readonly coverage: number;
   /** The kind of its meat or fish, as `mainKindIdOf` reads it; null with none. */

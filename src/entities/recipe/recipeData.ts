@@ -217,8 +217,7 @@ export const dishLineOf = ({
   isOptional,
   item: item && {
     id: item.id,
-    // Nearest first, so the last is the broadest.
-    kindId: item.ancestors[item.ancestors.length - 1]?.id ?? item.id,
+    broaderFoodIds: item.ancestors.map(({ id }) => id),
     // Frozen shrimp is a kind of shrimp, whichever department sells it.
     isMeatOrFish: [item, ...item.ancestors].some(
       ({ storeDepartment }) => storeDepartment === StoreDepartment.MeatSeafood,

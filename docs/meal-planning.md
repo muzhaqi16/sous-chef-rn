@@ -235,6 +235,13 @@ recipe once, one meat or fish on at most two nights and never two in a row
 nothing else fits. A night nothing fits is left open, to be picked by hand from
 `AddMealSheet`. Each card says why its dinner was chosen (`dinnerReason`).
 
+A dinner that needs a food the person doesn't like comes later and is never left out
+(`domain/dislikedInDinner.ts`). Each such food lowers its score, for two at most, unless
+the person's own rating is 4 or 5 (`outweighsDislikes`). The device finds them in a saved
+recipe's lines: an optional line never counts, and a food and a kind of it are one. For a
+suggested dinner the server names them (`dislikedFoods`). A dinner lowered this way is
+not credited for using up disliked stock, and its card names the food under its reason.
+
 A recipe is never proposed, here or in the recipe suggestions, when the person
 dismissed it or rated it 1 or 2 stars, on the save or in a review (`isBadlyRated`,
 `readNeverSuggested` in `src/entities/recipe/heldRecipes.ts`).

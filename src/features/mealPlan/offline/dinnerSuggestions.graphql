@@ -16,11 +16,23 @@ query DinnerSuggestions(
     ranking: QUALITY
   ) {
     coveragePercent
-    # The stacks expiring within three days of `today` that it would use,
-    # named from the pantry's rows.
+    # The stacks expiring within three days of `today` that it would use, each
+    # read from the pantry's rows.
     expiringStacks {
       version
       id
+    }
+    # The foods the person doesn't like that it needs, as the server judges.
+    dislikedFoods {
+      item {
+        version
+        id
+        name
+        displayNames {
+          language
+          text
+        }
+      }
     }
     recipe {
       version

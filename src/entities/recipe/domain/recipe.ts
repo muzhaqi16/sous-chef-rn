@@ -179,8 +179,8 @@ export interface DishLine {
   /** The catalog item it names; null for a line matched to none. */
   readonly item: {
     readonly id: string;
-    /** The broadest item it is a kind of, chicken for a chicken thigh, else itself. */
-    readonly kindId: string;
+    /** The foods it is a kind of, nearest first: chicken for a chicken thigh. */
+    readonly broaderFoodIds: readonly string[];
     readonly isMeatOrFish: boolean;
   } | null;
 }

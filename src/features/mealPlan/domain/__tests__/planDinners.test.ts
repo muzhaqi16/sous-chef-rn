@@ -43,10 +43,16 @@ const dish = (
   lastCookedOn: null,
   lastPlannedOn: null,
   expiringItemNames: [],
+  dislikedFoods: [],
   coverage: 0,
   mainKindId: null,
   ...fields,
 });
+
+const food = (id: string) => ({ id, name: id, displayNames: [] });
+const MUSHROOMS = food('mushrooms');
+const OLIVES = food('olives');
+const CAPERS = food('capers');
 
 const POPULAR = { catalogScore: 95, likes: 1200 };
 const UNPOPULAR = { catalogScore: 40, likes: 0 };
@@ -128,8 +134,51 @@ describe('the order dinners are proposed in', () => {
         expiringItemNames: ['Spinach'],
       }),
     ],
+    [
+      'a dinner with no disliked food above its equal with one',
+      dish('plain'),
+      dish('a-one', { dislikedFoods: [MUSHROOMS] }),
+    ],
+    [
+      'a dinner with one disliked food above its equal with two',
+      dish('one', { dislikedFoods: [MUSHROOMS] }),
+      dish('a-two', { dislikedFoods: [MUSHROOMS, OLIVES] }),
+    ],
+    [
+      'a poor dinner with two disliked foods above a favourite cooked last week',
+      dish('poor', {
+        catalogScore: 0,
+        likes: 0,
+        dislikedFoods: [MUSHROOMS, OLIVES],
+      }),
+      dish('a-favourite', {
+        catalogScore: 100,
+        likes: 10_000,
+        personalRating: 5,
+        isSaved: true,
+        coverage: 1,
+        expiringItemNames: ['Spinach'],
+        lastCookedOn: '2026-12-10',
+      }),
+    ],
   ])('puts %s', (_, first, second) => {
     expect(ranked(second, first)).toEqual([first.recipe.id, second.recipe.id]);
+  });
+
+  // Of two scored alike, the first by id is proposed first.
+  it.each<[string, DinnerCandidate, DinnerCandidate]>([
+    [
+      'a third disliked food',
+      dish('a', { dislikedFoods: [MUSHROOMS, OLIVES, CAPERS] }),
+      dish('b', { dislikedFoods: [MUSHROOMS, OLIVES] }),
+    ],
+    [
+      'a disliked food in a dinner the person gave 5 stars',
+      dish('a', { personalRating: 5, dislikedFoods: [MUSHROOMS] }),
+      dish('b', { personalRating: 5 }),
+    ],
+  ])('takes nothing off for %s', (_, first, second) => {
+    expect(ranked(second, first)).toEqual(['a', 'b']);
   });
 
   it('gives the same week whatever order equal recipes arrive in', () => {
