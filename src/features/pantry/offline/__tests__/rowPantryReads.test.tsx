@@ -345,7 +345,7 @@ describe('over whole feed rows', () => {
     });
   });
 
-  it('marks the catalog items the pantry holds', () => {
+  it('marks the catalog items the pantry holds some of, not the rice that ran out', () => {
     const { result } = renderHookWithApollo(
       () => usePantryItemSelection('pantry-1'),
       { operationMocks: [] },
@@ -353,7 +353,6 @@ describe('over whole feed rows', () => {
 
     expect([...result.current.existingCatalogIds].sort()).toEqual([
       'item-milk',
-      'item-s-rice',
       'item-yogurt',
     ]);
     expect(result.current.hasLoaded).toBe(true);
