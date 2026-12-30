@@ -151,7 +151,7 @@ const inLineUnit = (
   line: ShoppingListItemRow,
   update: LineUpdate,
 ): LineUpdate =>
-  lineUnitIdOf(line.quantity) === null
+  lineUnitIdOf(line) === null
     ? { ...update, inputs: { ...update.inputs, inLineUnit: true } }
     : update;
 
@@ -356,7 +356,7 @@ export function useEditListLine() {
         const parsed = parseFractionalInput(typed);
         // A unit that leaves the line's price behind waits for the server.
         const converts = unitId === null || convertsTo(line, unitId, false);
-        const relabels = unitId !== null && unitId !== line.quantity?.unitId;
+        const relabels = unitId !== null && unitId !== lineUnitIdOf(line);
         const update: LineUpdate = {
           input: {
             quantity: {
@@ -377,7 +377,7 @@ export function useEditListLine() {
                     quantity: localLineQuantity(
                       line.quantity,
                       parsed,
-                      unitId ?? line.quantity?.unitId ?? '',
+                      unitId ?? lineUnitIdOf(line) ?? '',
                     ),
                   }),
                 }

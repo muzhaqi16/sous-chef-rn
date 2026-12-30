@@ -557,44 +557,53 @@ describe('a recorded purchase', () => {
   const GALLON = { id: unitIdOf('gal') };
   const byTheGallon = () => [milk({ quantity: 1, unit: 'gal' })];
 
-  it("sends the amounts and the product, priced in the list's currency, showing the line bought while it is sent", async () => {
-    const server = new EdgeServer();
-    const list = onList(server, byTheGallon());
+  it.each([
+    ['an amount', { quantity: 1 }],
+    [
+      'only a price',
+      { quantity: null, estimate: { amount: 4, currencyCode: 'EUR' } },
+    ],
+  ])(
+    "of a line holding %s sends the amounts and the product, priced in the list's currency, showing the line bought while it is sent",
+    async (_, holds) => {
+      const server = new EdgeServer();
+      const list = onList(server, [milk({ unit: 'gal', ...holds })]);
 
-    act(() => {
-      void list.current.write.recordPurchase(
-        'line-1',
-        { purchasedQuantity: 2, purchasedPrice: 4.5 },
-        { variationId: 'var-1' },
-      );
-    });
-    await server.receives(UpdateShoppingListItemDocument);
+      act(() => {
+        void list.current.write.recordPurchase(
+          'line-1',
+          { purchasedQuantity: 2, purchasedPrice: 4.5 },
+          { variationId: 'var-1' },
+        );
+      });
+      await server.receives(UpdateShoppingListItemDocument);
 
-    expect(sent(server)).toEqual([
-      {
-        id: 'line-1',
-        version: 3,
-        purchaseTracking: {
-          isPurchased: true,
-          purchasedQuantity: { value: 2, unit: GALLON },
-          unitPrice: {
-            money: { amount: '4.5', currencyCode: 'EUR' },
-            per: { value: 1, unit: GALLON },
+      expect(sent(server)).toEqual([
+        {
+          id: 'line-1',
+          version: 3,
+          purchaseTracking: {
+            isPurchased: true,
+            purchasedQuantity: { value: 2, unit: GALLON },
+            unitPrice: {
+              money: { amount: '4.5', currencyCode: 'EUR' },
+              per: { value: 1, unit: GALLON },
+            },
+            purchasedItem: { variationId: 'var-1' },
           },
-          purchasedItem: { variationId: 'var-1' },
         },
-      },
-    ]);
-    expect(list.current.bought).toMatchObject([
-      {
-        id: 'line-1',
-        purchaseInfo: {
-          purchasedQuantity: 2,
-          purchasedPrice: { amount: 4.5, currencyCode: 'EUR' },
+      ]);
+      expect(list.current.bought).toMatchObject([
+        {
+          id: 'line-1',
+          purchaseInfo: {
+            purchasedQuantity: 2,
+            purchasedPrice: { amount: 4.5, currencyCode: 'EUR' },
+          },
         },
-      },
-    ]);
-  });
+      ]);
+    },
+  );
 
   it('puts a list priced in no currency yet in the price paid’s', async () => {
     const server = queuing();

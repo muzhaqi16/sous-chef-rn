@@ -863,7 +863,7 @@ const movePurchasedMutator: RowMutator<
               item: { itemName: line.itemName, item: line.item, unit: null },
               pantryId,
               amount: {
-                measured: { quantity, unitId: lineUnitIdOf(line.quantity) },
+                measured: { quantity, unitId: lineUnitIdOf(line) },
               },
             }),
             // Its price is for one of the line's own unit, as the amount is.

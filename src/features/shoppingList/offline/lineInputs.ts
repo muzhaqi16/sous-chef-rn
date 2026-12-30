@@ -11,6 +11,7 @@ import {
   stockAmountInputOf,
 } from '#entities/pantryItem/stockAmountInput';
 import { priorityOfRank } from '#entities/shoppingList/linePriority';
+import { lineUnitIdOf } from '#entities/shoppingList/lineQuantity';
 import type { ShoppingListItemRow } from '#entities/shoppingList/listRows.generated';
 import type { Money } from '#domain/money';
 import {
@@ -45,12 +46,9 @@ const itemRefInputOf = (item: LineItemRef): ItemRefInput => {
   return { variationId: item.variation };
 };
 
-/**
- * The unit the line holds its amount in; else a piece, as an add sends a word
- * no unit has (`lineUnitFields`).
- */
+/** The unit the line is in; else a piece, as an add sends a word no unit has (`lineUnitFields`). */
 export const lineUnitOf = (line: ShoppingListItemRow): UnitRefInput =>
-  (line.quantity && unitRefInputOf({ id: line.quantity.unitId })) ?? PIECE_REF;
+  unitRefInputOf({ id: lineUnitIdOf(line) ?? '' }) ?? PIECE_REF;
 
 /** An estimate as sent, per one of `unit`: null clears the line's pricing. */
 function pricingInputOf(

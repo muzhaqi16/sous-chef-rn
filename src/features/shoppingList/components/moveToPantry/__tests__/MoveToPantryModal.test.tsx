@@ -23,7 +23,6 @@ import {
 import { labelledField } from '#/test-utils/labelledField';
 import { AUTOCOMPLETE_QUIET_MS } from '#features/catalog/hooks/useAutocompleteSearch';
 import { MoveToPantryModal } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal';
-import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { PIECE_REF } from '#entities/unit/domain/unit';
@@ -445,40 +444,16 @@ describe('MoveToPantryModal', () => {
   });
 
   describe('seeding from the recorded purchase', () => {
-    const LB = { symbol: 'lb', type: UnitType.Weight };
-
-    /** The unit a purchase was recorded in, which only the server holds. */
-    const purchaseOf = (unit: {
-      id?: string;
-      symbol: string;
-      type: UnitType;
-    }) => ({
-      shoppingListItem: {
-        id: LINE_ID,
-        version: 1,
-        purchasesConnection: {
-          pageInfo: { hasNextPage: false, endCursor: null },
-          edges: [
-            {
-              node: {
-                id: 'pu1',
-                version: 1,
-                unitLabel: unit.symbol,
-                quantity: {
-                  unit: { id: unit.id ?? 'u-purchase', type: unit.type },
-                },
-              },
-            },
-          ],
-        },
-      },
-    });
+    const LB = {
+      id: 'unit-lb',
+      name: 'pound',
+      symbol: 'lb',
+      type: UnitType.Weight,
+    };
 
     const NEEDS_COUNT =
       'A package size goes with a whole number of packages in a counted unit, like 2 jars. Leave it empty for an amount like 500 g.';
     const JAR_LINE = { unit: 'jar', unitType: UnitType.Count, unitName: 'jar' };
-    // A line with an amount always has a unit; only one with none lacks it.
-    const NO_UNIT_LINE = { quantity: null, unit: undefined };
 
     interface OpenWithPurchase {
       /** Overrides on the line being moved. */
@@ -487,10 +462,6 @@ describe('MoveToPantryModal', () => {
       quantity?: number | null;
       /** The price of one; none recorded when null. */
       price?: number | null;
-      /** The unit the purchase was recorded in. */
-      unit?: { symbol: string; type: UnitType };
-      /** The purchase is already read when the sheet opens. */
-      warm?: boolean;
       onConfirm?: jest.Mock;
       onClose?: jest.Mock;
       /** What the sheet's header reads once it is seeded. */
@@ -504,14 +475,11 @@ describe('MoveToPantryModal', () => {
 
     // A line requested as 2 but BOUGHT as 5 for $0.59 each. Mounted closed,
     // then opened: the seed runs on the closed -> open transition, which is
-    // the lifecycle the sheet actually sees. Warm is an opening after one that
-    // read the purchase.
+    // the lifecycle the sheet actually sees.
     async function openWithPurchase({
       line,
       quantity: bought = 5,
       price = 0.59,
-      unit = LB,
-      warm = false,
       onConfirm = jest.fn().mockResolvedValue(true),
       onClose = jest.fn(),
       header = 'Purchased: 5 gal',
@@ -542,10 +510,7 @@ describe('MoveToPantryModal', () => {
               ],
             }),
           ],
-          link: server.answers(
-            MoveToPantryPurchaseInfoDocument,
-            purchaseOf(unit),
-          ).link,
+          link: server.link,
         },
       );
       const reopen = () => {
@@ -553,12 +518,7 @@ describe('MoveToPantryModal', () => {
         view.rerender(<MoveToPantryModal {...props} />);
       };
       view.rerender(<MoveToPantryModal {...props} />);
-      await server.answered(MoveToPantryPurchaseInfoDocument);
-      if (warm) {
-        // Read once, the purchase opens from the cache.
-        reopen();
-        await settled();
-      }
+      await settled();
       expect(screen.getByText(header)).toBeTruthy();
       return { onConfirm, onClose, reopen };
     }
@@ -570,7 +530,6 @@ describe('MoveToPantryModal', () => {
         line: { unit: 'can', unitType: UnitType.Count, unitName: 'can' },
         quantity: 6,
         price: 0.5,
-        unit: { symbol: 'can', type: UnitType.Count },
         header: 'Purchased: 6 cans',
       });
 
@@ -966,38 +925,6 @@ describe('MoveToPantryModal', () => {
       expect(screen.queryByText(NEEDS_COUNT)).toBeNull();
     });
 
-    // A line with no unit of its own counts in the purchase's, so the
-    // purchase's kind decides whether a size can go with it, on its first
-    // read and on one already made alike.
-    it.each(['cold', 'warm'])(
-      'takes a size beside a count the purchase was recorded in (%s cache)',
-      async warmth => {
-        jest.useFakeTimers();
-        const { onConfirm } = await openWithPurchase({
-          unit: { symbol: 'jar', type: UnitType.Count },
-          line: NO_UNIT_LINE,
-          warm: warmth === 'warm',
-          header: 'Purchased: 5 jars',
-        });
-
-        await typeSize('22', 'kg');
-        await confirm();
-
-        expect(onConfirm).toHaveBeenCalledWith(
-          expect.objectContaining({
-            amount: {
-              packages: {
-                count: 5,
-                size: { netWeight: 22, netWeightUnitId: 'unit-kg' },
-                unitId: 'u-purchase',
-              },
-            },
-          }),
-        );
-        expect(screen.queryByText(NEEDS_COUNT)).toBeNull();
-      },
-    );
-
     it('asks for the unit of a size given without one', async () => {
       const { onConfirm } = await openWithPurchase();
 
@@ -1008,95 +935,55 @@ describe('MoveToPantryModal', () => {
       expect(onConfirm).not.toHaveBeenCalled();
     });
 
-    it('takes the unit from the purchase when the line carries none', async () => {
-      // A line's own unit is nullable and `Purchase.unit` is not, so the
-      // header names the unit the fields resolved to, the one the move sends.
+    it('counts a line holding no amount in the unit it was bought in', async () => {
       const { onConfirm } = await openWithPurchase({
-        line: NO_UNIT_LINE,
+        line: { quantity: null, unit: 'lb' },
+        held: [LB],
         header: 'Purchased: 5 lb',
       });
+      typeQuantity('3');
+      expect(totalPaidInput()).toHaveDisplayValue('1.77');
 
       await confirm();
 
-      expect(onConfirm).toHaveBeenCalled();
-      expect(onConfirm.mock.calls[0][0].amount.measured.unitId).toBe(
-        'u-purchase',
-      );
-    });
-
-    it('keeps a unit picked before the purchase landed', async () => {
-      server.answers(MoveToPantryPurchaseInfoDocument, purchaseOf(LB));
-      const onConfirm = jest.fn().mockResolvedValue(true);
-      renderSheet(
-        { onConfirm },
-        milk({ ...NO_UNIT_LINE, purchase: { quantity: 5 } }),
-      );
-      fireEvent.changeText(lineUnitField(), 'liter');
-
-      await server.answered(MoveToPantryPurchaseInfoDocument);
-      await confirm();
-
-      expect(onConfirm.mock.calls[0][0].amount.measured.unitId).toBe('unit-l');
-    });
-
-    it('keeps the price of one in the unit bought, whatever unit was typed first', async () => {
-      server.answers(
-        MoveToPantryPurchaseInfoDocument,
-        purchaseOf({ id: 'unit-gal', symbol: 'gal', type: UnitType.Volume }),
-      );
-      renderSheet(
-        {},
-        milk({
-          ...NO_UNIT_LINE,
-          purchase: {
-            quantity: 5,
-            price: { amount: 0.59, currencyCode: 'USD' },
-          },
+      expect(onConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: { measured: { quantity: 3, unitId: 'unit-lb' } },
         }),
       );
-      fireEvent.changeText(lineUnitField(), 'liter');
-      await server.answered(MoveToPantryPurchaseInfoDocument);
-
-      // In another unit the purchase cost what it cost.
-      typeQuantity('3');
-      expect(totalPaidInput()).toHaveDisplayValue('2.95');
-      fireEvent.changeText(lineUnitField(), 'gal');
-      expect(totalPaidInput()).toHaveDisplayValue('1.77');
-      await finished();
     });
 
-    it('asks for the unit of a bought line while the one it was bought in is unknown', async () => {
-      server.fails(MoveToPantryPurchaseInfoDocument, new Error('down'));
-      const onConfirm = jest.fn();
-      renderSheet(
-        { onConfirm },
-        milk({ ...NO_UNIT_LINE, purchase: { quantity: 5 } }),
-      );
-      expect(lineUnitField()).toHaveDisplayValue('');
-      await server.answered(MoveToPantryPurchaseInfoDocument);
+    it('takes what another member corrects while it is open, until something is typed', async () => {
+      await openWithPurchase();
+      const corrected = (quantity: number, unit: string) =>
+        act(() =>
+          seedDevice(
+            aShoppingList({
+              id: 'list-1',
+              lines: [
+                milk({
+                  unit,
+                  version: quantity,
+                  purchase: {
+                    quantity,
+                    price: { amount: 0.5, currencyCode: 'USD' },
+                  },
+                }),
+              ],
+            }),
+          ),
+        );
 
-      await confirm();
+      corrected(20, 'can');
+      expect(quantityInput()).toHaveDisplayValue('20');
+      expect(lineUnitField()).toHaveDisplayValue('can');
+      expect(totalPaidInput()).toHaveDisplayValue('10');
 
-      expect(screen.getByText(t('moveToPantry.selectUnitError'))).toBeTruthy();
-      expect(onConfirm).not.toHaveBeenCalled();
-    });
-
-    it('counts a bought line in pieces once the server holds no purchase of it', async () => {
-      server.answers(MoveToPantryPurchaseInfoDocument, {
-        shoppingListItem: {
-          id: LINE_ID,
-          version: 1,
-          purchasesConnection: {
-            pageInfo: { hasNextPage: false, endCursor: null },
-            edges: [],
-          },
-        },
-      });
-      renderSheet({}, milk({ ...NO_UNIT_LINE, purchase: { quantity: 5 } }));
-
-      await server.answered(MoveToPantryPurchaseInfoDocument);
-
-      expect(lineUnitField()).toHaveDisplayValue('pc');
+      typeQuantity('8');
+      expect(totalPaidInput()).toHaveDisplayValue('4');
+      corrected(30, 'gal');
+      expect(quantityInput()).toHaveDisplayValue('8');
+      expect(lineUnitField()).toHaveDisplayValue('can');
     });
 
     it('prices one in the unit the field shows', async () => {
@@ -1112,21 +999,6 @@ describe('MoveToPantryModal', () => {
 
       expect(priceOfOne('liter')).toBeTruthy();
       expect(priceOfOne('gal')).toBeNull();
-    });
-
-    it("keeps the line's own unit when a purchase names a different one", async () => {
-      // Warm: the normal path after Mark Purchased, where the reset and the
-      // seed run in the same render pass and the purchase's unit must not
-      // win over the one the line and the header show.
-      const { onConfirm } = await openWithPurchase({ warm: true });
-
-      await confirm();
-      expect(onConfirm).toHaveBeenCalled();
-
-      // The line's unit, not `u-purchase`.
-      expect(onConfirm.mock.calls[0][0].amount.measured.unitId).toBe(
-        'unit-gal',
-      );
     });
 
     it('falls back to the requested quantity when nothing was recorded', async () => {

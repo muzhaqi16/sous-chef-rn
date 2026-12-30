@@ -305,7 +305,7 @@ export const MoveToPantryModal: React.FC<MoveToPantryModalProps> = ({
   shoppingListItemId,
   ...form
 }) => {
-  const moveItem = useMoveToPantryItem({ shoppingListItemId, skip: !visible });
+  const moveItem = useMoveToPantryItem(shoppingListItemId);
   const { shoppingListItem } = moveItem;
   const open = visible && !!shoppingListItem;
   const opening = useOpening(open);

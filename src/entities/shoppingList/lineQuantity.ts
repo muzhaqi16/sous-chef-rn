@@ -7,6 +7,12 @@ import {
 
 export type LineQuantity = NonNullable<ShoppingListItemFields['quantity']>;
 
+/** What a line's row states in the line's unit. */
+export type LineFigures = Pick<
+  ShoppingListItemFields,
+  'quantity' | 'priceEstimate' | 'purchaseInfo'
+>;
+
 /**
  * The amount a write on the device shows: `held` while it states the same
  * figure, else `value` in `unitId` ('' for one not named by id) with its
@@ -37,6 +43,17 @@ export const measureOf = (
 ): Measure | null =>
   hasReadings(quantity) ? measureIn(units, quantity) : null;
 
-/** The unit a line's amount is in, by id; null for none, or one named only by name here. */
-export const lineUnitIdOf = (quantity: LineQuantity | null): string | null =>
-  quantity && quantity.unitId !== '' ? quantity.unitId : null;
+/**
+ * The unit a line is in, by id: its amount's, else the one what was bought or a
+ * price is stated in, which is the line's too. Null for none, or one named only
+ * by name here.
+ */
+export const lineUnitIdOf = ({
+  quantity,
+  purchaseInfo: { purchasedQuantity, unitPrice: paid },
+  priceEstimate: { unitPrice: estimate },
+}: LineFigures): string | null => {
+  const stated =
+    quantity ?? purchasedQuantity ?? paid?.per ?? estimate?.per ?? null;
+  return stated && stated.unitId !== '' ? stated.unitId : null;
+};

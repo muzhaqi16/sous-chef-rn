@@ -71,7 +71,7 @@ export function readCopyableList(id: string): CopySource {
           categoryName: line.categoryName,
           notes: line.notes,
           unitLabel: line.unitLabel,
-          unitId: lineUnitIdOf(line.quantity),
+          unitId: lineUnitIdOf(line),
           itemId: line.item?.id,
           positionKey: line.positionKey,
           brandName: line.brand?.name,

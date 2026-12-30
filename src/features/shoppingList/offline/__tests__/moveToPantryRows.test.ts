@@ -133,6 +133,7 @@ const serverLine = (over: Record<string, unknown> = {}) => ({
     positionKey: 'a1',
     shoppingList: { id: 'list-1' },
     purchaseInfo: { isPurchased: false, movedToPantryAt: null },
+    priceEstimate: { unitPrice: null },
     ...over,
   },
 });
