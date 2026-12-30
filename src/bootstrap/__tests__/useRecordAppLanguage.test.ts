@@ -34,14 +34,22 @@ afterEach(async () => {
 });
 
 describe('useRecordAppLanguage', () => {
-  it("records the app's language for an account that holds another", async () => {
-    const server = saving();
-    renderSession(server, 'it');
+  it.each([
+    ['it', 'en'],
+    ['es-US', 'en-US'],
+    ['zh-Hant-TW', 'en-TW'],
+    ['es-US-u-ms-metric', 'en-US-u-ms-metric'],
+  ])(
+    "records the app's language on an account that holds %s as %s, its region kept",
+    async (held, locale) => {
+      const server = saving();
+      renderSession(server, held);
 
-    await server.receives(UpdateUserPreferencesDocument);
+      await server.receives(UpdateUserPreferencesDocument);
 
-    expect(recorded(server)).toEqual([{ regional: { locale: 'en' } }]);
-  });
+      expect(recorded(server)).toEqual([{ regional: { locale } }]);
+    },
+  );
 
   it("records the app's language as a tag whenever it changes", async () => {
     const server = saving();

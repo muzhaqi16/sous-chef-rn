@@ -32,7 +32,7 @@ import {
 } from '#store/accessors';
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { snapshotFields } from '#utils/snapshotFields';
-import type { Account } from './domain/account';
+import { localeInLanguage, type Account } from './domain/account';
 import type { AccountPartInputs } from './accountWrites';
 import type { BrandList } from './domain/brandList';
 import type { DietaryRestriction } from './domain/dietaryRestriction';
@@ -216,9 +216,10 @@ export async function applyAccountSettings(
 }
 
 /**
- * Records the language the app shows on the account, which the server writes
- * the person's emails in, unless the account's tag already names it (`en-US`
- * names `en`). A refusal is left unsaid: the device keeps its language.
+ * Records the language the app shows on the account, unless the account's tag
+ * already names it (`en-US` names `en`). The server reads only the tag's
+ * region, for a device that named none, so that is kept. A refusal is left
+ * unsaid: the device keeps its language.
  */
 export function recordAppLanguage(client: ApolloClient, userId: string): void {
   const language = getResolvedLanguage();
@@ -226,7 +227,7 @@ export function recordAppLanguage(client: ApolloClient, userId: string): void {
   if (held?.split('-')[0] === language) return;
   void applyAccountSettings(
     client,
-    { locale: language },
+    { locale: localeInLanguage(held, language) },
     { fallback: translate('settings.updateFailed'), present: 'none' },
   );
 }

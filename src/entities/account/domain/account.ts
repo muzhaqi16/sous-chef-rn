@@ -1,6 +1,20 @@
 /** How a person reads weights and volumes; SYSTEM follows the device's region. */
 export type UnitSystem = 'IMPERIAL' | 'METRIC' | 'SYSTEM';
 
+/**
+ * An account's locale in another language, its region and preferences kept:
+ * `es-US` in `en` is `en-US`, as amounts are read by the region. A script
+ * (`zh-Hant`) goes with the language it writes.
+ */
+export const localeInLanguage = (
+  locale: string | null | undefined,
+  language: string,
+): string => {
+  const [, kept = ''] =
+    /^[a-z]{2,3}(?:-[a-z]{4}(?=-|$))?(-.+)?$/i.exec(locale ?? '') ?? [];
+  return `${language}${kept}`;
+};
+
 /** Who may read a person's profile; PRIVATE is the person and admins only. */
 export type ProfileVisibility = 'FRIENDS' | 'PRIVATE' | 'PUBLIC';
 
