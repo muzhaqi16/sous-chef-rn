@@ -23,6 +23,7 @@ import { useToday } from '#hooks/app/useToday';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
+import { useCatalogName, type CatalogNameOf } from '#hooks/data/useCatalogName';
 import { useSelectedHomeId, useUserId } from '#store/useAppStore';
 import {
   apiDiets,
@@ -42,6 +43,7 @@ const suggestionOf = (
   answer: RankedAnswer,
   recipe: RecipeSummary,
   nameOf: ReadonlyMap<string, string>,
+  catalogNameOf: CatalogNameOf,
 ): RecipeSuggestion => {
   return {
     recipe,
@@ -49,6 +51,9 @@ const suggestionOf = (
     usedIngredientCount: answer.usedIngredients.length,
     expiringItemNames: answer.expiringStacks.flatMap(
       stack => nameOf.get(stack.id) ?? [],
+    ),
+    dislikedFoodNames: answer.dislikedFoods.map(({ item }) =>
+      catalogNameOf(item),
     ),
     averageRating: answer.recipe.averageRating,
     likes: answer.recipe.likes,
@@ -107,6 +112,7 @@ export function useSuggestionsRead(
     ),
   );
   const nameOf = new Map(stacks.map(stack => [stack.id, stack.name]));
+  const catalogNameOf = useCatalogName();
   // The server's next answer leaves these out; the one shown may predate them.
   const neverSuggested = useRecipesNeverSuggested(useUserId());
   // A recipe the device holds shows as its row; one it removed, nowhere.
@@ -121,7 +127,7 @@ export function useSuggestionsRead(
     suggestions: (ranked ?? []).flatMap(answer => {
       const recipe = recipes.get(answer.recipe.id);
       return recipe && !neverSuggested.has(recipe.id)
-        ? [suggestionOf(answer, recipe, nameOf)]
+        ? [suggestionOf(answer, recipe, nameOf, catalogNameOf)]
         : [];
     }),
     loading: enabled && loading && !data,

@@ -24,7 +24,7 @@ export interface DisplayItem {
   id: string;
   title: string;
   subtitle: string;
-  /** The stock about to expire that it uses. */
+  /** A disliked food it needs, else the stock about to expire that it uses. */
   status?: RowStatus;
   badge?: BadgeContent;
   imageUrl?: string;
@@ -108,7 +108,33 @@ function namedOnce(names: readonly string[]): string[] {
   return [...byKey.values()];
 }
 
-/** A suggestion as its card: what is held and to buy, and the stock it uses up. */
+/**
+ * A suggestion's one line. A disliked food comes before stock about to expire,
+ * since it decides whether the person wants the recipe at all.
+ */
+function suggestionStatus(
+  { dislikedFoodNames, expiringItemNames }: RecipeSuggestion,
+  translate: Translate<'recipes'>,
+): RowStatus | undefined {
+  const disliked = namedOnce(dislikedFoodNames);
+  if (disliked.length > 0) {
+    return {
+      text: translate('labels.needsDisliked', { names: disliked.join(', ') }),
+      tone: 'neutral',
+    };
+  }
+  const expiring = namedOnce(expiringItemNames);
+  if (expiring.length === 0) return undefined;
+  return {
+    text: translate('labels.usesExpiringSoon', {
+      names: expiring.join(', '),
+      count: expiring.length,
+    }),
+    tone: 'warning',
+  };
+}
+
+/** A suggestion as its card: what is held and to buy, and its one line. */
 function suggestionDisplayItem(
   suggestion: RecipeSuggestion,
   translate: Translate<'recipes'>,
@@ -118,20 +144,10 @@ function suggestionDisplayItem(
     missingIngredientCount: need,
     usedIngredientCount: have,
   } = suggestion;
-  const expiring = namedOnce(suggestion.expiringItemNames);
   const basics = recipeCardBasics(recipe, translate, ratingText(suggestion));
   return {
     ...basics,
-    status:
-      expiring.length > 0
-        ? {
-            text: translate('labels.usesExpiringSoon', {
-              names: expiring.join(', '),
-              count: expiring.length,
-            }),
-            tone: 'warning',
-          }
-        : undefined,
+    status: suggestionStatus(suggestion, translate),
     badge: pantryCountBadge(
       { have, need },
       translate('recipes.pantryCounts', {

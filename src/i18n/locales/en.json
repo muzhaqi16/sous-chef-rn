@@ -537,6 +537,7 @@
     "peopleCount_other": "{{count}} people",
     "usesExpiringSoon_one": "Uses {{names}} before it expires",
     "usesExpiringSoon_other": "Uses {{names}} before they expire",
+    "needsDisliked": "You don't like: {{names}}",
     "weekly": "Weekly",
     "monthly": "Monthly",
     "all": "All",

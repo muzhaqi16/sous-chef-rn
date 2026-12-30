@@ -242,6 +242,7 @@ function serving(
         missingIngredientCount: 6,
         usedIngredients: [{ id: `line-${index + 1}` }],
         expiringStacks: [],
+        dislikedFoods: [],
         recipe: {
           id: `s${index + 1}`,
           name: `Recipe ${index + 1}`,

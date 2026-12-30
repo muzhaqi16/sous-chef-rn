@@ -22,11 +22,12 @@ const suggestion = (
   used: string[],
   expiringItemNames: string[] = [],
   {
+    dislikedFoodNames = [],
     averageRating = null,
     likes = null,
     totalTimeMinutes = null,
   }: Partial<
-    Pick<RecipeSuggestion, 'averageRating' | 'likes'> &
+    Pick<RecipeSuggestion, 'dislikedFoodNames' | 'averageRating' | 'likes'> &
       Pick<RecipeSummary, 'totalTimeMinutes'>
   > = {},
 ): RecipeResult => ({
@@ -36,6 +37,7 @@ const suggestion = (
     missingIngredientCount,
     usedIngredientCount: used.length,
     expiringItemNames,
+    dislikedFoodNames,
     averageRating,
     likes,
   },
@@ -97,13 +99,35 @@ describe('a suggestion card', () => {
     {
       name: 'names the stock about to expire that it uses',
       row: suggestion(4, ['spinach'], ['Spinach']),
-      status: 'Uses Spinach before it expires',
+      status: { text: 'Uses Spinach before it expires', tone: 'warning' },
       facts: '2 servings',
     },
     {
       name: 'names an item once however many of its stacks are expiring',
       row: suggestion(4, ['milk'], ['milk', 'Milk ', 'eggs']),
-      status: 'Uses milk, eggs before they expire',
+      status: { text: 'Uses milk, eggs before they expire', tone: 'warning' },
+      facts: '2 servings',
+    },
+    {
+      name: "names a food the person doesn't like, as their taste",
+      row: suggestion(4, ['rice'], [], { dislikedFoodNames: ['Mushrooms'] }),
+      status: { text: "You don't like: Mushrooms", tone: 'neutral' },
+      facts: '2 servings',
+    },
+    {
+      name: "names every food the person doesn't like",
+      row: suggestion(4, ['rice'], [], {
+        dislikedFoodNames: ['Mushrooms', 'Olives'],
+      }),
+      status: { text: "You don't like: Mushrooms, Olives", tone: 'neutral' },
+      facts: '2 servings',
+    },
+    {
+      name: 'names the disliked food rather than the stock about to expire',
+      row: suggestion(4, ['cream'], ['Cream'], {
+        dislikedFoodNames: ['Mushrooms'],
+      }),
+      status: { text: "You don't like: Mushrooms", tone: 'neutral' },
       facts: '2 servings',
     },
     {
@@ -124,7 +148,7 @@ describe('a suggestion card', () => {
   ])('$name', ({ row, status, facts }) => {
     const item = card(row);
 
-    expect(item?.status?.text).toBe(status);
+    expect(item?.status).toEqual(status);
     expect(item?.subtitle).toBe(facts);
     expect(item?.target).toMatchObject({ recipeId: 'r1' });
   });

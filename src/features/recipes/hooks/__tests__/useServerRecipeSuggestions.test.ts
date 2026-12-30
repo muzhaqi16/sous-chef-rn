@@ -13,11 +13,13 @@ import { useServerRecipeSuggestions } from '../useServerRecipeSuggestions';
 import { RecipeSuggestionsDocument } from '../useServerRecipeSuggestions.generated';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 
-// `expiringStacks` and `usedIngredients` are stated even when empty: left out,
-// the SDL fills entries.
+// `expiringStacks`, `dislikedFoods` and `usedIngredients` are stated even when
+// empty: left out, the SDL fills entries.
 interface SuggestionSeed {
   /** The stacks about to expire that it uses, by id. */
   expiring?: string[];
+  /** The foods the person doesn't like that it needs, by name. */
+  disliked?: string[];
   /** The items its held ingredients name. */
   uses?: string[];
   missing?: number;
@@ -30,6 +32,7 @@ const suggestion = (
   coverage: number,
   {
     expiring = [],
+    disliked = [],
     uses = [],
     missing = 0,
     averageRating = null,
@@ -42,6 +45,9 @@ const suggestion = (
     id: `line-${id}-${name}-${index}`,
   })),
   expiringStacks: expiring.map(stackId => ({ id: stackId })),
+  dislikedFoods: disliked.map(name => ({
+    item: { id: `food-${name}`, name, displayNames: [] },
+  })),
   recipe: { id, name: `Recipe ${id}`, averageRating, likes },
 });
 
@@ -81,6 +87,7 @@ describe('useServerRecipeSuggestions', () => {
     const server = ranking(
       suggestion('r-own', 80, {
         uses: ['Rice', 'Beans'],
+        disliked: ['Mushrooms'],
         missing: 2,
         averageRating: 4.5,
         likes: 900,
@@ -105,6 +112,7 @@ describe('useServerRecipeSuggestions', () => {
       missingIngredientCount: 2,
       usedIngredientCount: 2,
       expiringItemNames: [],
+      dislikedFoodNames: ['Mushrooms'],
       averageRating: 4.5,
       likes: 900,
     });
