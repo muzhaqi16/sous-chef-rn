@@ -280,7 +280,8 @@ describe('rows that are the only copy, when an update changes their table', () =
 
   /**
    * As the update makes it: `remark` is renamed, `state` holds another kind,
-   * `unit` is new, as are `item.brand`, `item.pack.size` and an owner's `role`.
+   * `unit` is new, as are `item.brand`, `item.pack.size`, an owner's `role`, and
+   * the `city` of the item's maker and of each shop.
    */
   const LATER: RowTable<unknown> = {
     name: 'stock',
@@ -310,8 +311,18 @@ describe('rows that are the only copy, when an update changes their table', () =
         unit: 'pc',
       },
       records: {
-        item: { id: '', brand: 'none', pack: { size: 1, count: 0 } },
+        item: {
+          id: '',
+          brand: 'none',
+          pack: { size: 1, count: 0 },
+          maker: null,
+          shops: [],
+        },
         owners: { id: '', role: 'MEMBER' },
+      },
+      nested: {
+        'item.maker': { name: '', city: 'unknown' },
+        'item.shops': { name: '', city: 'unknown' },
       },
     },
   };
@@ -325,7 +336,12 @@ describe('rows that are the only copy, when an update changes their table', () =
   const MILK = {
     id: 'milk',
     isOpen: 1,
-    item: JSON.stringify({ id: 'item-1', pack: { count: 6 } }),
+    item: JSON.stringify({
+      id: 'item-1',
+      pack: { count: 6 },
+      maker: { name: 'Ana' },
+      shops: [{ name: 'Corner' }],
+    }),
     owners: JSON.stringify([{ id: 'user-1' }]),
     quantity: 2.5,
     remark: 'for the cake',
@@ -380,6 +396,8 @@ describe('rows that are the only copy, when an update changes their table', () =
       id: 'item-1',
       brand: 'none',
       pack: { size: 1, count: 6 },
+      maker: { name: 'Ana', city: 'unknown' },
+      shops: [{ name: 'Corner', city: 'unknown' }],
     });
     expect(JSON.parse(String(milk?.owners))).toEqual([
       { id: 'user-1', role: 'MEMBER' },
