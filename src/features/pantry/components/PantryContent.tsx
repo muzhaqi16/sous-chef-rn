@@ -1,5 +1,5 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { useEffect, useRef, useState, useImperativeHandle } from 'react';
+import { useRef, useState, useImperativeHandle } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
@@ -32,6 +32,7 @@ import {
   useRowPresence,
 } from '#hooks/animations/useRowPresence';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
+import { useListStartsAtTop } from '#hooks/ui/useListStartsAtTop';
 
 import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { DRAW_DISTANCE, getDefaultPantryTabs } from './pantryDisplay/constants';
@@ -128,14 +129,10 @@ export const PantryContent = ({
   const isOutOfStock = locationFilter === 'outOfStock';
   const sortedItems = isOutOfStock ? items : sortItems(items);
 
-  // A new tab or sort shows other rows or another order, so a kept offset
-  // would land on an arbitrary slice: the list starts again at its top.
-  useEffect(() => {
-    const handle = requestAnimationFrame(() => {
-      flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
-    });
-    return () => cancelAnimationFrame(handle);
-  }, [locationFilter, sortOption, sortDirection]);
+  useListStartsAtTop(
+    flashListRef,
+    `${locationFilter}-${sortOption}-${sortDirection}`,
+  );
 
   // Gated on the UN-SMOOTHED loading signal: items reach FlashList the moment
   // they exist, and the anti-flash minimum lives on the overlay instead, so a

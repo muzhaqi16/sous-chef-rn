@@ -704,6 +704,12 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   starved behind the row-mount storm it exists to hide. That is why the
   pantry's cover renders in the same pass as its list, as an absolute earlier
   sibling the cells paint over (`PantryListSkeletonOverlay.tsx`).
+- **Other rows in the same list start at its top** through
+  `useListStartsAtTop` (the pantry's tabs and sort, the recipe list's search
+  and ideas). It goes by `scrollToIndex`, which draws the first rows before it
+  scrolls; after `scrollToOffset` they come only once the scroll is reported.
+  From a scrolled pantry, that left the page half blank for 1 to 3 frames on
+  each of 5 tab changes (iOS release build, simulator), against none.
 - **An empty list's release.** For data that goes empty to empty, FlashList
   commits once. That commit lands while the skeletons are still up, and the
   placeholder guard discards it — so a list waiting on a commit, with no rows

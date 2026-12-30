@@ -18,8 +18,10 @@ jest.mock('@shopify/flash-list', () => {
   // without it, anything gated on first-content-layout (skeleton overlays)
   // never releases in tests.
   // The ref offers FlashList's own API over FlatList's: every FlatList member
-  // as it is, plus what FlashList has and FlatList lacks: `scrollToTop`, and
-  // `prepareForLayoutAnimationRender`, a no-op where nothing recycles.
+  // as it is, plus what FlashList has and FlatList lacks: `scrollToTop`,
+  // `getFirstItemOffset`, and `prepareForLayoutAnimationRender`, a no-op where
+  // nothing recycles. FlatList's `scrollToIndex` throws for a row it has not
+  // measured, and no row is measured here, so each counts as standing at 0.
   const FlashListMock = ({
     renderScrollComponent,
     onCommitLayoutEffect,
@@ -44,6 +46,11 @@ jest.mock('@shopify/flash-list', () => {
                     offset: 0,
                     animated: params.animated,
                   });
+              }
+              if (key === 'getFirstItemOffset') return () => 0;
+              if (key === 'scrollToIndex') {
+                return async ({ animated, viewOffset = 0 }) =>
+                  list?.scrollToOffset({ offset: viewOffset, animated });
               }
               const member = list?.[key];
               return typeof member === 'function' ? member.bind(list) : member;
