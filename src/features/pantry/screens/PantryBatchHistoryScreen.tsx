@@ -3,6 +3,7 @@ import { useTranslation } from '#i18n';
 import type { StaticScreenProps } from '@react-navigation/native';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { usePantryBatchHistory } from '#features/pantry/hooks/usePantryBatchHistory';
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
 import { Text } from '#components/atoms/Text';
@@ -35,7 +36,8 @@ const PantryBatchHistoryScreenContent: React.FC<
     useBatchOpening(pantryItemId);
   const { wastingBatchId, setWastingBatchId, confirmBatchWaste } =
     useBatchWaste();
-  const permissions = usePantryPermissions();
+  const stack = usePantryItem(pantryItemId);
+  const permissions = usePantryPermissions(stack?.pantryId);
   const { batches, activeCount } = usePantryBatchHistory(pantryItemId);
 
   const renderItem = ({ item }: ListRenderItemInfo<PantryItemBatch>) => (

@@ -23,6 +23,12 @@
     "action": "Freeze",
     "stated": "I froze it",
     "suggestion": "Freeze to keep about {{duration}}",
+    "beforeDate": "Frozen before its date",
+    "afterDate": "Frozen after its date",
+    "askWhen": "Was it frozen before its date?",
+    "countedBefore": "Counted as frozen before its date.",
+    "staysPast": "Food frozen after its date stays marked as past it.",
+    "undo": "Undo freezing",
     "done": "{{name}} moved to the freezer",
     "thawed": "{{name}} is out of the freezer",
     "thawedTip": "Thaw it in the fridge and use it soon"

@@ -23,6 +23,12 @@
     "action": "Congela",
     "stated": "L'ho congelato",
     "suggestion": "Congela per conservare circa {{duration}}",
+    "beforeDate": "Congelato prima della data",
+    "afterDate": "Congelato dopo la data",
+    "askWhen": "È stato congelato prima della data?",
+    "countedBefore": "Conta come congelato prima della data.",
+    "staysPast": "Un alimento congelato dopo la data resta segnato come scaduto.",
+    "undo": "Annulla congelamento",
     "done": "{{name}} è nel congelatore",
     "thawed": "{{name}} non è più nel congelatore",
     "thawedTip": "Scongelare in frigorifero e consumare presto"

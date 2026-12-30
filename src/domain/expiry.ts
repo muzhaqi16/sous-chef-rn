@@ -124,6 +124,15 @@ export const hasPassed = (
   daysUntilExpiry(expiresOn, today) <
   (isEstimateKind(kind) ? -ESTIMATE_GRACE_DAYS : 0);
 
+/** Whether food is past its date, which freezing it then leaves as it is. */
+export const isPastDate = (
+  {
+    expiresOn,
+    expiryKind,
+  }: { expiresOn: string | null; expiryKind: ExpiryKind | null },
+  today: string,
+): boolean => expiresOn !== null && hasPassed(expiresOn, expiryKind, today);
+
 /** A guess that has only just passed, or a long-life one that has at all. */
 export const isDueCheck = ({ state, estimate, days }: ExpiryReading): boolean =>
   state === 'check' ||

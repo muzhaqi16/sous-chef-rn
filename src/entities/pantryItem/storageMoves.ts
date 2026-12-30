@@ -1,5 +1,5 @@
 import { addDaysToKey } from '#domain/dateKey';
-import { daysUntilExpiry, estimateKindOf, hasPassed } from '#domain/expiry';
+import { daysUntilExpiry, estimateKindOf, isPastDate } from '#domain/expiry';
 import { ItemCondition } from '#graphql/generated/schemaTypes';
 import { absentFieldsOf } from '#replica/rowTables';
 import type { RowEdit } from '#replica/rowWrites';
@@ -77,8 +77,8 @@ function datesOnceFrozen(
   row: RowDates,
   today: string | undefined,
 ): Partial<RowDates> | null {
-  const { expiresOn, expiryKind, ifFrozenExpiresOn, ifFrozenExpiryKind } = row;
-  if (expiresOn && today && hasPassed(expiresOn, expiryKind, today)) {
+  const { expiresOn, ifFrozenExpiresOn, ifFrozenExpiryKind } = row;
+  if (today && isPastDate(row, today)) {
     return { wasPastDateWhenFrozen: true };
   }
   if (!ifFrozenExpiresOn && !row.willLoseDateIfFrozen) return null;

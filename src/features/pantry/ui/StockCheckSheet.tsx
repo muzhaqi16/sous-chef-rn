@@ -19,7 +19,6 @@ import {
   useStockCheckOf,
   type StockCheckRow,
 } from '../hooks/useStockCheck';
-import { usePantryPermissions } from '../hooks/usePantryPermissions';
 import { pantryTestIDs } from '../testIDs';
 import { StockCheckItem } from '../components/StockCheckItem';
 import {
@@ -133,7 +132,6 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   });
   useSheetUnsavedInput(isDirty);
   const answers = useWatch({ control, name: 'rows' });
-  const { canEditItems } = usePantryPermissions();
   // One row is answered at a time: opening another folds it.
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -184,7 +182,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       });
       return;
     }
-    const { refused, unsent, frozen: inFreezer } = await answer(answered);
+    const { refused, unsent, frozen: moved } = await answer(answered);
     if (unsent.length === answered.length) return;
     const failed = new Set([
       ...unsent,
@@ -207,12 +205,12 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
         });
       }
     }
+    // A move to the freezer that failed has said so, and is no find.
     const { right, changed, gone, frozen } = checkFound(
-      recorded.map(({ row, choice, bought }) => ({
-        choice,
-        bought,
-        isFrozen: inFreezer.includes(row.id),
-      })),
+      recorded.filter(
+        ({ row, isFrozen }) =>
+          !isFrozen || moved.some(({ id }) => id === row.id),
+      ),
     );
     const found = [
       right > 0 && t('pantryScreen.stockCheckRight', { count: right }),
@@ -220,7 +218,19 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       gone > 0 && t('pantryScreen.stockCheckAreGone', { count: gone }),
       frozen > 0 && t('pantryScreen.stockCheckAreFrozen', { count: frozen }),
     ].filter(Boolean);
-    if (found.length > 0) toastService.success(found.join(', '));
+    if (found.length > 0) {
+      toastService.success(
+        found.join(', '),
+        frozen > 0
+          ? {
+              action: {
+                label: t('freeze.undo'),
+                onPress: () => moved.forEach(({ undo }) => undo()),
+              },
+            }
+          : undefined,
+      );
+    }
     onSaved?.(recorded.map(({ row }) => row.id));
     if (refused.length === 0 && unsent.length === 0) {
       onDismiss();
@@ -302,7 +312,6 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
           onReason={reason =>
             setValue(`rows.${row.id}.reason`, reason, { shouldDirty: true })
           }
-          offersFreezer={row.mayBeFrozen ? canEditItems : false}
           error={errors.rows?.[row.id]?.answer?.message}
           countErrors={errors.rows?.[row.id]?.count}
         />

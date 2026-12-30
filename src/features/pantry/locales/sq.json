@@ -23,6 +23,12 @@
     "action": "Ngrije",
     "stated": "E ngriva",
     "suggestion": "Ngrije që të ruhet rreth {{duration}}",
+    "beforeDate": "U ngri para datës",
+    "afterDate": "U ngri pas datës",
+    "askWhen": "A u ngri para datës?",
+    "countedBefore": "Llogaritet si i ngrirë para datës.",
+    "staysPast": "Ushqimi i ngrirë pas datës mbetet i shënuar si i skaduar.",
+    "undo": "Zhbëj ngrirjen",
     "done": "{{name}} kaloi në ngrirje",
     "thawed": "{{name}} doli nga ngrirja",
     "thawedTip": "Shkrijeni në frigorifer dhe përdoreni së shpejti"

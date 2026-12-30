@@ -34,6 +34,7 @@ import { saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { todayKey } from '#utils/dateUtils';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { addDaysToKey } from '#domain/dateKey';
@@ -189,9 +190,15 @@ it('answers a row near or past its date as frozen: recorded as held, then moved'
       .filter(({ id }) => answerOf(id, 'FROZE_IT') !== null)
       .map(({ id }) => id),
   ).toEqual(['beef', 'yogurt']);
+  const suggestion = t('freeze.suggestion', { duration: '3 months' });
+  expect(rowOf('beef').getByText(suggestion)).toBeVisible();
 
   pick('beef', 'FROZE_IT');
+  expect(rowOf('beef').queryByText(suggestion)).toBeNull();
   pick('yogurt', 'FROZE_IT');
+  expect(
+    rowOf('yogurt').getByText(t('freeze.countedBefore'), { exact: false }),
+  ).toBeVisible();
   save();
   await server.answered(UpdatePantryItemDocument, 2);
 
@@ -210,6 +217,50 @@ it('answers a row near or past its date as frozen: recorded as held, then moved'
     { input: { id: 'yogurt', storage: { storageState: 'FROZEN' } } },
   ]);
   expect(saidRecorded()).toEqual(['2 are in the freezer']);
+
+  const [, options] = jest.mocked(toastService.success).mock.lastCall ?? [];
+  expect(options?.action?.label).toBe(t('freeze.undo'));
+  act(() => options?.action?.onPress());
+  await server.answered(UpdatePantryItemDocument, 4);
+  expect(server.requestsFor(UpdatePantryItemDocument).slice(2)).toMatchObject([
+    { input: { id: 'beef', storage: { storageState: 'AMBIENT' } } },
+    { input: { id: 'yogurt', storage: { storageState: 'AMBIENT' } } },
+  ]);
+});
+
+it('records food frozen after its date as held, never as still good', async () => {
+  const server = naming(doubted(yogurt))
+    .answers(RecordPantryStockCheckDocument, refusing())
+    .answers(UpdatePantryItemDocument, { updatePantryItem: null });
+  await openCheck(server, [yogurt]);
+
+  pick('yogurt', 'FROZE_IT');
+  pick('yogurt', 'FROZE_LATE');
+  expect(answerOf('yogurt', 'FROZE_IT')).toBeSelected();
+  expect(rowOf('yogurt').getByText(t('freeze.staysPast'))).toBeVisible();
+  save();
+  await server.answered(UpdatePantryItemDocument);
+
+  expect(server.requestsFor(RecordPantryStockCheckDocument)).toMatchObject([
+    { input: { entries: [{ pantryItemId: 'yogurt', answer: 'STILL_HAVE' }] } },
+  ]);
+  expect(saidRecorded()).toEqual(['1 is in the freezer']);
+});
+
+it('counts a row whose move to the freezer was refused as nothing found', async () => {
+  const server = naming(doubted(yogurt), doubted(eggs))
+    .answers(RecordPantryStockCheckDocument, refusing())
+    .fails(UpdatePantryItemDocument, aRefusal('FORBIDDEN'));
+  await openCheck(server, [yogurt, eggs]);
+
+  pick('yogurt', 'FROZE_IT');
+  pick('eggs', 'STILL_HAVE');
+  save();
+  await server.answered(UpdatePantryItemDocument);
+
+  expect(saidRecorded()).toEqual([
+    t('pantryScreen.stockCheckRight', { count: 1 }),
+  ]);
 });
 
 it('records Threw out with the reason picked', async () => {

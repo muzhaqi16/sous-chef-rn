@@ -16,6 +16,7 @@ import {
   usePantryItemBatch,
 } from '#entities/pantryItem/pantryItemData';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
@@ -186,5 +187,15 @@ it('puts the stack back and confirms nothing on a refusal', async () => {
     storageState: 'REFRIGERATED',
     expiresOn: SOON,
   });
+  expect(toastService.success).not.toHaveBeenCalled();
+});
+
+it('says a stack the device does not hold was not moved', async () => {
+  const alert = jest.spyOn(alertService, 'alert').mockImplementation();
+  const device = onDevice(new EdgeServer());
+
+  await act(() => device.current.freeze('gone'));
+
+  expect(alert).toHaveBeenCalledTimes(1);
   expect(toastService.success).not.toHaveBeenCalled();
 });
