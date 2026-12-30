@@ -26,7 +26,7 @@ import { SearchStoresDocument } from '#operations/store/store.generated';
 import { anAccount } from '#/test-utils/builders/account';
 import { theReference } from '#/test-utils/builders/reference';
 import { aHome } from '#/test-utils/builders/home';
-import { namesConnection } from '#/test-utils/builders/itemNames';
+import { displayNames } from '#/test-utils/builders/itemNames';
 import {
   aPantry,
   aPantryItemBatch,
@@ -168,7 +168,7 @@ const RESOLVED = {
             item: {
               id: 'cat-plantains',
               name: 'Plantains',
-              displayNamesConnection: namesConnection({ es: 'Plátanos macho' }),
+              displayNames: displayNames({ es: 'Plátanos macho' }),
             },
           },
         ],

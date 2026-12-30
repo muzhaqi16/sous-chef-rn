@@ -91,16 +91,9 @@ fragment useStoreShelfPrices_item on Item {
       version
       id
       name
-      displayNamesConnection {
-        edges {
-          node {
-            language
-            text
-          }
-        }
-        pageInfo {
-          hasNextPage
-        }
+      displayNames {
+        language
+        text
       }
     }
     price {

@@ -101,6 +101,8 @@ import {
   completeLocalStacks,
   knownStackItem,
 } from '#entities/pantryItem/localStackRow';
+import { cachedItemNames } from '#entities/item/cachedItemNames';
+import { nameAfterMove } from '#domain/items/itemNames';
 import {
   activePackagesOf,
   addPackage,
@@ -266,11 +268,13 @@ export type UnitChangeInputs = PackageInputs & {
   willDropPortions: boolean;
 };
 
-/** A stack moved onto another catalog item: the item it shows until answered. */
+/** A stack moved onto another catalog item: what it shows until answered. */
 export type RelinkInputs = {
   /** The new item's name, as it was picked. */
   itemName: string;
   item?: PantryItemFields['item'];
+  /** The stack's name as it was moved, and what the move makes of it. */
+  renamed?: { from: string; to: string };
 };
 
 export type RemovePantryInputs = {
@@ -408,13 +412,35 @@ const relinkRows: RowMutator<RelinkInputs> = {
   captures: ['item'],
   capture: (read, variables, { given: { itemName }, cache }) => {
     const input: unknown = variables.input;
-    return isRecord(input) &&
-      typeof input.itemId === 'string' &&
-      itemName !== undefined
-      ? { item: knownStackItem(read, cache, input.itemId, itemName) }
-      : {};
+    if (
+      !isRecord(input) ||
+      typeof input.itemId !== 'string' ||
+      itemName === undefined
+    ) {
+      return {};
+    }
+    const picked = cachedItemNames(cache, { id: input.itemId, name: itemName });
+    const item = knownStackItem(read, cache, input.itemId, picked.name);
+    const id = stackIdOf(variables);
+    const stack = id ? read.read(PANTRY_ITEM_TABLE, id) : null;
+    return {
+      item,
+      ...(stack && {
+        renamed: {
+          from: stack.itemName,
+          to: nameAfterMove(
+            stack.itemName,
+            {
+              ...cachedItemNames(cache, stack.item),
+              name: stack.item.name,
+            },
+            { ...picked, name: item.name },
+          ),
+        },
+      }),
+    };
   },
-  apply: (edit, { variables, inputs: { item } }) => {
+  apply: (edit, { variables, inputs: { item, renamed } }) => {
     const id = stackIdOf(variables);
     const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
     if (!id || !stack || !item) return;
@@ -429,8 +455,7 @@ const relinkRows: RowMutator<RelinkInputs> = {
     edit.patch(PANTRY_ITEM_TABLE, id, {
       item: sibling?.item ?? item,
       itemId: item.id,
-      // A name the household typed stays; one still the old item's follows.
-      ...(stack.itemName === stack.item.name && { itemName: item.name }),
+      ...(stack.itemName === renamed?.from && { itemName: renamed.to }),
       image: sibling?.image ?? null,
     });
   },

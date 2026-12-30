@@ -9,6 +9,7 @@ import { resolveImageUrl } from '#utils/imageUtils';
 import { requirePlatform } from '#platform/install';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/app/useDataState';
+import { useCatalogName } from '#hooks/data/useCatalogName';
 import { errorService } from '#services/errorService';
 import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionVisit } from '#features/catalog/hooks/useSuggestionVisit';
@@ -31,9 +32,11 @@ interface UseShoppingListSuggestionsOptions {
   skip?: boolean;
 }
 
-type SuggestionRow = NonNullable<
+type Sections = NonNullable<
   GetShoppingListSuggestionsQuery['shoppingList']
->['suggestions']['recentlyDeleted'][number];
+>['suggestions'];
+/** A row under its own name: a removed line's is the household's. */
+type SuggestionRow = Sections['recentlyDeleted'][number];
 
 const listSuggestionOf = ({
   id,
@@ -78,6 +81,10 @@ export function useShoppingListSuggestions({
     actedOn,
   };
 
+  const nameOf = useCatalogName();
+  const catalogSuggestionOf = (row: Sections['popular'][number]) =>
+    listSuggestionOf({ ...row, name: nameOf(row) });
+
   const sections = data?.shoppingList?.suggestions;
 
   const grouped = {
@@ -88,9 +95,9 @@ export function useShoppingListSuggestions({
     frequentlyAdded: visibleInCatalog(
       sections?.frequentlyAdded ?? [],
       leftOut,
-    ).map(listSuggestionOf),
+    ).map(catalogSuggestionOf),
     popular: visibleInCatalog(sections?.popular ?? [], leftOut).map(
-      listSuggestionOf,
+      catalogSuggestionOf,
     ),
   };
 

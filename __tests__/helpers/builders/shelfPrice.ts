@@ -8,7 +8,7 @@ import type { Unmasked } from '@apollo/client/masking';
 import { type PriceBasis, UnitType } from '#graphql/generated/schemaTypes';
 import type { StoreShelfPricesQuery } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import type { MockPart } from '../apolloMockProvider';
-import { type ItemNames, namesConnection } from './itemNames';
+import { type ItemNames, displayNames } from './itemNames';
 import { namedUnit, theReference, unitIdOf } from './reference';
 import type { Seed } from './seed';
 
@@ -105,7 +105,7 @@ const similarPriceOf = (seed: SimilarPriceSeed) => {
     product: {
       id: seed.product.id,
       name: seed.product.name,
-      displayNamesConnection: namesConnection(seed.product.names),
+      displayNames: displayNames(seed.product.names),
     },
     price: price(seed.price, seed.per ?? 'pc'),
     packageSize: seed.size

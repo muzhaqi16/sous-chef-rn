@@ -2,6 +2,7 @@ import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome, type HomeMemberSeed } from '#/test-utils/builders/home';
+import { displayNames } from '#/test-utils/builders/itemNames';
 import { aPantry } from '#/test-utils/builders/pantry';
 import { aRecipeAnswer } from '#/test-utils/builders/recipe';
 import {
@@ -9,6 +10,7 @@ import {
   renderHookOnDevice,
   settled,
 } from '#/test-utils/builders/renderOnDevice';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   DietaryAlertState,
@@ -50,7 +52,11 @@ const BACON = {
   intolerance: null,
   healthGoal: null,
   religiousDiet: null,
-  item: { id: 'bacon', name: 'bacon' },
+  item: {
+    id: 'bacon',
+    name: 'bacon',
+    displayNames: displayNames({ es: 'panceta' }),
+  },
   severity: RestrictionSeverity.Preference,
 };
 
@@ -150,6 +156,17 @@ describe('useRecipeDietaryAlerts', () => {
     ]);
     expect(result.current.alertsFor('rice-row')).toEqual([]);
     expect(result.current.breaksDiet).toBe(false);
+  });
+
+  it("names the food avoided in the app's language", async () => {
+    const { result } = await renderAlerts();
+    const what = () =>
+      result.current.alertsFor('bacon-row').map(alert => alert.what);
+
+    expect(what()).toEqual(['bacon']);
+    await inLanguage('es', () => {
+      expect(what()).toEqual(['panceta']);
+    });
   });
 
   it('says the recipe breaks a restriction where no row is flagged', async () => {

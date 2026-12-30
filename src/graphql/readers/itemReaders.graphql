@@ -28,6 +28,10 @@ fragment ItemReaders on Item {
   }
   coveredRootIds
   description
+  displayNames {
+    language
+    text
+  }
   imageCredit {
     license
     licenseUrl

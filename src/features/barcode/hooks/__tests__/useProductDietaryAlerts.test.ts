@@ -5,7 +5,7 @@ import {
   noHomes,
   type HomeMemberSeed,
 } from '#/test-utils/builders/home';
-import { namesConnection } from '#/test-utils/builders/itemNames';
+import { displayNames } from '#/test-utils/builders/itemNames';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -85,7 +85,7 @@ const alerting = () =>
         {
           id: 'oat-granola',
           name: 'Oat Granola',
-          displayNamesConnection: namesConnection({ es: 'Granola de avena' }),
+          displayNames: displayNames({ es: 'Granola de avena' }),
           imageUrl: null,
           primaryUpc: '012345678905',
         },

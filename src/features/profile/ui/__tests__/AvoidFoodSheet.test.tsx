@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { namesConnection } from '#/test-utils/builders/itemNames';
+import { displayNames } from '#/test-utils/builders/itemNames';
 import {
   EdgeServer,
   renderOnDevice,
@@ -26,7 +26,7 @@ const findingBacon = () =>
           node: {
             id: 'bacon',
             name: 'Bacon',
-            displayNamesConnection: namesConnection({ es: 'Tocino' }),
+            displayNames: displayNames({ es: 'Tocino' }),
           },
         },
         { node: { id: 'turkey-bacon', name: 'Turkey Bacon' } },

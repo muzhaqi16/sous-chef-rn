@@ -5,7 +5,7 @@ import { act, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
-import { namesConnection } from '#/test-utils/builders/itemNames';
+import { displayNames } from '#/test-utils/builders/itemNames';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
@@ -38,7 +38,7 @@ const CATALOG = [
   {
     id: 'milk',
     name: 'Milk',
-    displayNamesConnection: namesConnection({ es: 'Leche', it: 'Latte' }),
+    displayNames: displayNames({ es: 'Leche', it: 'Latte' }),
     imageUrl: null,
     defaultUnit: LITRE,
     brands: [{ id: 'b1', name: 'Dairyland' }],
@@ -57,7 +57,7 @@ const CATALOG = [
 const CHICKEN_BREAST = {
   id: 'chicken',
   name: 'Chicken Breast',
-  displayNamesConnection: namesConnection({ es: 'Pechuga de pollo' }),
+  displayNames: displayNames({ es: 'Pechuga de pollo' }),
   imageUrl: null,
   quickAddUnit: PIECE,
   brands: [{ id: 'ib1', brand: { id: 'b2', name: 'Farmhouse' } }],

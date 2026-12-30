@@ -1,10 +1,7 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
-import {
-  type ItemNames,
-  namesConnection,
-} from '#/test-utils/builders/itemNames';
+import { type ItemNames, displayNames } from '#/test-utils/builders/itemNames';
 import {
   aPantry,
   aPantryItem,
@@ -42,7 +39,7 @@ const staple = (
 ) => ({
   id,
   name,
-  displayNamesConnection: namesConnection(names),
+  displayNames: displayNames(names),
   storageState,
   imageUrl: null,
   dietaryAlerts: alerts.map(([state, membershipId]) => ({

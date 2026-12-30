@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
+import { displayNames, type ItemNames } from '#/test-utils/builders/itemNames';
 import { aPantry } from '#/test-utils/builders/pantry';
 import { aRecipeAnswer } from '#/test-utils/builders/recipe';
 import { namedUnit, theUnits } from '#/test-utils/builders/reference';
@@ -9,6 +10,7 @@ import {
   renderHookOnDevice,
   settled,
 } from '#/test-utils/builders/renderOnDevice';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   DietaryAlertState,
@@ -30,7 +32,12 @@ const part = (
   value: number,
   unit: typeof CUP,
   isInPantry: boolean,
-) => ({ quantity: { value, unit }, isInPantry, item: { id, name } });
+  names: ItemNames = {},
+) => ({
+  quantity: { value, unit },
+  isInPantry,
+  item: { id, name, displayNames: displayNames(names) },
+});
 
 // The person's own membership of the home, as `aHome` names it.
 const DAIRY_NOTE = {
@@ -42,7 +49,11 @@ const DAIRY_NOTE = {
     intolerance: null,
     healthGoal: null,
     religiousDiet: null,
-    item: { id: 'yogurt', name: 'yogurt' },
+    item: {
+      id: 'yogurt',
+      name: 'yogurt',
+      displayNames: displayNames({ es: 'yogur' }),
+    },
     severity: RestrictionSeverity.Preference,
   },
 };
@@ -67,14 +78,14 @@ const option = (
 });
 
 const MILK_LEMON = option('s-milk-lemon', [
-  part('milk', 'milk', 1, CUP, true),
+  part('milk', 'milk', 1, CUP, true, { es: 'leche' }),
   part('lemon', 'lemon juice', 1, TBSP, true),
 ]);
 const YOGURT_MILK = option(
   's-yogurt',
   [
-    part('yogurt', 'plain yogurt', 0.75, CUP, false),
-    part('milk', 'milk', 0.25, CUP, true),
+    part('plain-yogurt', 'plain yogurt', 0.75, CUP, false),
+    part('milk', 'milk', 0.25, CUP, true, { es: 'leche' }),
   ],
   {
     scaled: false,
@@ -168,6 +179,20 @@ describe('useRecipeSubstitutes', () => {
       alerts: [expect.objectContaining({ id: 'r-dairy', memberName: 'You' })],
     });
     expect(result.current.substitutesFor('flour')).toEqual([]);
+  });
+
+  it("names a swap's foods, and one avoided, in the app's language", async () => {
+    const { result, server } = renderSwaps();
+    await server.answered(RecipeSubstitutesDocument);
+
+    await inLanguage('es', () => {
+      const [milkLemon, yogurt] = result.current.substitutesFor('buttermilk');
+      expect(milkLemon?.parts.map(({ text }) => text)).toEqual([
+        expect.stringMatching(/leche$/),
+        expect.stringMatching(/lemon juice$/),
+      ]);
+      expect(yogurt?.alerts.map(({ what }) => what)).toEqual(['yogur']);
+    });
   });
 
   it('asks for nothing while no row is flagged', () => {

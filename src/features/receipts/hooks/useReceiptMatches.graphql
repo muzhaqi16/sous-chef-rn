@@ -45,16 +45,9 @@ query ReceiptResolution($input: ReceiptResolutionInput!) {
           version
           id
           name
-          displayNamesConnection {
-            edges {
-              node {
-                language
-                text
-              }
-            }
-            pageInfo {
-              hasNextPage
-            }
+          displayNames {
+            language
+            text
           }
           ...useReceiptOldFood_item
           brands {
@@ -78,16 +71,9 @@ query ReceiptResolution($input: ReceiptResolutionInput!) {
           version
           id
           name
-          displayNamesConnection {
-            edges {
-              node {
-                language
-                text
-              }
-            }
-            pageInfo {
-              hasNextPage
-            }
+          displayNames {
+            language
+            text
           }
           ...useReceiptOldFood_item
           # What tells two candidates of one name apart: a single brand, else

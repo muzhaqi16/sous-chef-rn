@@ -31,16 +31,9 @@ query MyReviewSubmissions($first: Int!, $after: String) {
               version
               id
               name
-              displayNamesConnection {
-                edges {
-                  node {
-                    language
-                    text
-                  }
-                }
-                pageInfo {
-                  hasNextPage
-                }
+              displayNames {
+                language
+                text
               }
             }
             photo {
@@ -58,16 +51,9 @@ query MyReviewSubmissions($first: Int!, $after: String) {
               version
               id
               name
-              displayNamesConnection {
-                edges {
-                  node {
-                    language
-                    text
-                  }
-                }
-                pageInfo {
-                  hasNextPage
-                }
+              displayNames {
+                language
+                text
               }
             }
           }
@@ -76,16 +62,9 @@ query MyReviewSubmissions($first: Int!, $after: String) {
               version
               id
               name
-              displayNamesConnection {
-                edges {
-                  node {
-                    language
-                    text
-                  }
-                }
-                pageInfo {
-                  hasNextPage
-                }
+              displayNames {
+                language
+                text
               }
             }
             photo {

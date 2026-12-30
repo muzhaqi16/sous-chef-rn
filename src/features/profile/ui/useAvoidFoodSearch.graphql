@@ -11,16 +11,9 @@ query SearchAvoidableFoods($query: String!, $first: Int!) {
         version
         id
         name
-        displayNamesConnection {
-          edges {
-            node {
-              language
-              text
-            }
-          }
-          pageInfo {
-            hasNextPage
-          }
+        displayNames {
+          language
+          text
         }
         imageUrl
         categories {
@@ -51,16 +44,9 @@ query CommonlyAvoidedFoods($first: Int!) {
         version
         id
         name
-        displayNamesConnection {
-          edges {
-            node {
-              language
-              text
-            }
-          }
-          pageInfo {
-            hasNextPage
-          }
+        displayNames {
+          language
+          text
         }
         imageUrl
         categories {

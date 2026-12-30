@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { displayNames } from '#/test-utils/builders/itemNames';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
@@ -7,6 +8,8 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
+import { Text } from '#components/atoms/Text';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { RelinkItemSheet } from '#features/pantry/components/RelinkItemSheet';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -24,28 +27,33 @@ const STACK = { id: 'stack-1', itemId: 'baby-food', itemName: 'Bananas' };
 const BABY_FOOD = {
   id: 'baby-food',
   name: 'Banana baby food',
+  displayNames: displayNames({ es: 'Papilla de plátano' }),
   imageUrl: null,
   category: null,
 };
 const PRODUCE = {
   id: 'produce-bananas',
   name: 'Bananas',
+  displayNames: displayNames({ es: 'Plátanos' }),
   imageUrl: null,
   category: null,
 };
 
 const onConflictRefresh = jest.fn();
 
-/** The stack's "Not this item?" sheet, open until it dismisses itself. */
+/** The entry's name, and its "Not this item?" sheet, open until it dismisses itself. */
 function Relink() {
   const [open, setOpen] = useState(true);
   return (
-    <RelinkItemSheet
-      visible={open}
-      onDismiss={() => setOpen(false)}
-      stack={STACK}
-      onConflictRefresh={onConflictRefresh}
-    />
+    <>
+      <Text testID="entry-name">{usePantryItem(STACK.id)?.name}</Text>
+      <RelinkItemSheet
+        visible={open}
+        onDismiss={() => setOpen(false)}
+        stack={STACK}
+        onConflictRefresh={onConflictRefresh}
+      />
+    </>
   );
 }
 
@@ -53,11 +61,24 @@ function Relink() {
 async function openSheet(
   server = new EdgeServer(),
   suggestions = [BABY_FOOD, PRODUCE],
+  entryName = STACK.itemName,
 ) {
   server.answers(ItemSuggestionsDocument, { itemSuggestions: suggestions });
   renderOnDevice(<Relink />, {
     screens: { PantryItemDetail: standIn },
-    seed: [aPantry({ id: 'p1', items: [aPantryItem({ id: 'stack-1' })] })],
+    seed: [
+      aPantry({
+        id: 'p1',
+        items: [
+          aPantryItem({
+            id: STACK.id,
+            item: { id: BABY_FOOD.id },
+            name: entryName,
+            catalogName: BABY_FOOD.name,
+          }),
+        ],
+      }),
+    ],
     link: server.link,
   });
   // The opening search is debounced: it is sent after the render.
@@ -66,11 +87,14 @@ async function openSheet(
   return server;
 }
 
-/** Picks the produce, and waits for the server's answer to the move. */
-async function moveToProduce(server: EdgeServer) {
+const pickProduce = () =>
   fireEvent.press(
     screen.getByLabelText(t('relinkItem.moveTo', { name: 'Bananas' })),
   );
+
+/** Picks the produce, and waits for the server's answer to the move. */
+async function moveToProduce(server: EdgeServer) {
+  pickProduce();
   await server.answered(ChangePantryItemItemDocument);
 }
 
@@ -150,6 +174,22 @@ describe('RelinkItemSheet', () => {
       ]);
       expect(sheet()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith(said());
+    },
+  );
+
+  it.each([
+    { entryName: 'Banana baby food', moved: 'Bananas' },
+    { entryName: 'Papilla de plátano', moved: 'Plátanos' },
+    { entryName: 'Sam’s snack', moved: 'Sam’s snack' },
+  ])(
+    'shows an entry named $entryName as $moved while the move is sent',
+    async ({ entryName, moved }) => {
+      const server = await openSheet(new EdgeServer(), undefined, entryName);
+
+      pickProduce();
+      await server.receives(ChangePantryItemItemDocument);
+
+      expect(screen.getByTestId('entry-name')).toHaveTextContent(moved);
     },
   );
 

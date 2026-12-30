@@ -1,6 +1,6 @@
 import React from 'react';
 import { screen, userEvent, within } from '@testing-library/react-native';
-import { namesConnection } from '#/test-utils/builders/itemNames';
+import { displayNames } from '#/test-utils/builders/itemNames';
 import { aRecipe, aRemovedRecipe } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
@@ -94,7 +94,7 @@ describe('MyReportsScreen', () => {
                   reviewNote: 'The label we hold says 10 oz',
                   item: {
                     name: 'Roasted Garlic Hummus',
-                    displayNamesConnection: namesConnection({
+                    displayNames: displayNames({
                       es: 'Hummus de ajo asado',
                     }),
                   },
@@ -110,7 +110,7 @@ describe('MyReportsScreen', () => {
                   reviewNote: null,
                   item: {
                     name: 'Deviled Egg Sandwich',
-                    displayNamesConnection: namesConnection({
+                    displayNames: displayNames({
                       es: 'Sándwich de huevo',
                     }),
                   },
@@ -127,7 +127,7 @@ describe('MyReportsScreen', () => {
                   reviewNote: null,
                   item: {
                     name: 'Whole Milk',
-                    displayNamesConnection: namesConnection({
+                    displayNames: displayNames({
                       es: 'Leche entera',
                     }),
                   },

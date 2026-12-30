@@ -50,16 +50,9 @@ query ListSavings($listId: ID!) {
           version
           id
           name
-          displayNamesConnection {
-            edges {
-              node {
-                language
-                text
-              }
-            }
-            pageInfo {
-              hasNextPage
-            }
+          displayNames {
+            language
+            text
           }
         }
         totalPrice {

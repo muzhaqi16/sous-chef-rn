@@ -4,16 +4,9 @@
 fragment ItemAutocomplete_itemSuggestion on ItemSuggestion {
   id
   name
-  displayNamesConnection {
-    edges {
-      node {
-        language
-        text
-      }
-    }
-    pageInfo {
-      hasNextPage
-    }
+  displayNames {
+    language
+    text
   }
   imageUrl
   defaultUnit {
@@ -33,16 +26,9 @@ fragment ItemAutocomplete_item on Item {
   version
   id
   name
-  displayNamesConnection {
-    edges {
-      node {
-        language
-        text
-      }
-    }
-    pageInfo {
-      hasNextPage
-    }
+  displayNames {
+    language
+    text
   }
   imageUrl
   # The household's one-tap unit, as a suggestion's defaultUnit.

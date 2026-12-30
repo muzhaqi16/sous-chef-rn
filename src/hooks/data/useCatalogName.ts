@@ -1,14 +1,5 @@
+import type { NamedItem } from '#domain/items/itemNames';
 import { useResolvedLanguage } from '#i18n';
-
-/** A catalog item's names: its own, and one in each other language it has one in. */
-interface NamedItem {
-  readonly name: string;
-  readonly displayNamesConnection: {
-    readonly edges: ReadonlyArray<{
-      readonly node: { readonly language: string; readonly text: string };
-    }>;
-  };
-}
 
 export type CatalogNameOf = (item: NamedItem) => string;
 
@@ -18,7 +9,6 @@ export type CatalogNameOf = (item: NamedItem) => string;
  */
 export function useCatalogName(): CatalogNameOf {
   const language = useResolvedLanguage();
-  return ({ name, displayNamesConnection }) =>
-    displayNamesConnection.edges.find(({ node }) => node.language === language)
-      ?.node.text ?? name;
+  return ({ name, displayNames }) =>
+    displayNames.find(entry => entry.language === language)?.text ?? name;
 }

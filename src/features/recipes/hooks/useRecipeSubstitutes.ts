@@ -1,5 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { useCatalogName } from '#hooks/data/useCatalogName';
 import { useTranslation } from '#i18n';
 import type { HouseholdAlert } from '#domain/dietary';
 import { useHouseholdCheck } from '#features/profile/hooks/useHouseholdCheck';
@@ -54,6 +55,7 @@ export function useRecipeSubstitutes(
   );
   useApolloErrorLogger(RecipeSubstitutesDocument, error);
   const units = useUnitIndex();
+  const nameOf = useCatalogName();
 
   // `skipToken` keeps the last answer: the home just left, or rows unflagged.
   const recipe = recipeId && homeId && wanted ? data?.recipe : undefined;
@@ -73,7 +75,7 @@ export function useRecipeSubstitutes(
                 part.quantity.value,
                 heldEntry(units, part.quantity.unit),
               ),
-              name: part.item.name,
+              name: nameOf(part.item),
             }),
             isInPantry: part.isInPantry,
           })),

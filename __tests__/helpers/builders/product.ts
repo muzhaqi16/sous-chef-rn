@@ -17,7 +17,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { PhotoCreditValue } from '#types/attribution';
 import type { MockPart } from '../apolloMockProvider';
-import { type ItemNames, namesConnection } from './itemNames';
+import { type ItemNames, displayNames } from './itemNames';
 import { namedUnit, theReference, unitIdOf } from './reference';
 import type { Seed } from './seed';
 import type { FigureSeed, MeasureSeed, UnitSeed } from './pantry';
@@ -126,7 +126,7 @@ const nodeOf = ({
   __typename: 'Item',
   id,
   name,
-  displayNamesConnection: namesConnection(names),
+  displayNames: displayNames(names),
   ancestors: conceptIds.map(concept => ({
     __typename: 'Item',
     id: concept,

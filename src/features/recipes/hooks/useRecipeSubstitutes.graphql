@@ -47,6 +47,10 @@ query RecipeSubstitutes(
                 version
                 id
                 name
+                displayNames {
+                  language
+                  text
+                }
               }
               pantryItem {
                 version
@@ -70,6 +74,10 @@ query RecipeSubstitutes(
                   version
                   id
                   name
+                  displayNames {
+                    language
+                    text
+                  }
                 }
                 severity
               }

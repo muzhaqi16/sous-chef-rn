@@ -10,6 +10,8 @@
 # Fields are inlined per section rather than shared via a named fragment: data
 # masking is enabled globally, so a `...Fragment` spread would hide these fields
 # from the hook's direct reads (the rows render plain props, not useFragment).
+# Only the sections the catalog names ask for its names: the rest carry the
+# household's own.
 query GetPantryItemSuggestions(
   $pantryId: ID!
   $first: Int = 20
@@ -61,6 +63,10 @@ query GetPantryItemSuggestions(
         id
         itemId
         name
+        displayNames {
+          language
+          text
+        }
         source
         categoryName
         imageUrl
@@ -71,6 +77,10 @@ query GetPantryItemSuggestions(
         id
         itemId
         name
+        displayNames {
+          language
+          text
+        }
         source
         categoryName
         imageUrl

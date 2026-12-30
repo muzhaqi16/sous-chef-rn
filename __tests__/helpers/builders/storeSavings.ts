@@ -8,7 +8,7 @@ import type { Money } from '#domain/money';
 import { money } from '../fixtures/money';
 import type { ListSavingsQuery } from '#features/shoppingList/hooks/useListSavings.generated';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
-import { type ItemNames, namesConnection } from './itemNames';
+import { type ItemNames, displayNames } from './itemNames';
 import { namedUnit, theReference, unitIdOf } from './reference';
 import type { Seed } from './seed';
 import type { ShoppingListLineSeed } from './shoppingList';
@@ -102,7 +102,7 @@ const cellOf = ({
         version: 1,
         id: product.id,
         name: product.name,
-        displayNamesConnection: namesConnection(product.names),
+        displayNames: displayNames(product.names),
       }
     : null,
   packageSize: product?.size

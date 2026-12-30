@@ -66,6 +66,8 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
 # Fields are inlined per section rather than shared via a named fragment: data
 # masking is enabled globally, so a `...Fragment` spread would hide these fields
 # from the hook's direct reads (the rows render plain props, not useFragment).
+# Only the sections the catalog names ask for its names: a removed line carries
+# its own.
 query GetShoppingListSuggestions($id: ID!, $first: Int = 20) {
   shoppingList(id: $id) {
     version
@@ -83,6 +85,10 @@ query GetShoppingListSuggestions($id: ID!, $first: Int = 20) {
         id
         itemId
         name
+        displayNames {
+          language
+          text
+        }
         categoryName
         imageUrl
         defaultUnitId
@@ -91,6 +97,10 @@ query GetShoppingListSuggestions($id: ID!, $first: Int = 20) {
         id
         itemId
         name
+        displayNames {
+          language
+          text
+        }
         categoryName
         imageUrl
         defaultUnitId

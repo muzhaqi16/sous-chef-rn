@@ -31,6 +31,10 @@ fragment useProductDietaryAlerts_item on Item {
         version
         id
         name
+        displayNames {
+          language
+          text
+        }
       }
       severity
     }
@@ -39,16 +43,9 @@ fragment useProductDietaryAlerts_item on Item {
     version
     id
     name
-    displayNamesConnection {
-      edges {
-        node {
-          language
-          text
-        }
-      }
-      pageInfo {
-        hasNextPage
-      }
+    displayNames {
+      language
+      text
     }
     imageUrl
     primaryUpc
