@@ -16,7 +16,7 @@ export function filterByLocation<
     storageState?: StorageState | null;
     storageLocationId: string | null;
   },
->(items: T[], locationFilter: LocationFilter): T[] {
+>(items: readonly T[], locationFilter: LocationFilter): readonly T[] {
   if (locationFilter === 'all') return items;
 
   return items.filter(item => {

@@ -60,6 +60,7 @@ export const PantryContent = ({
   onAddLocation,
   searchQuery,
   onSearchChange,
+  matchesElsewhere,
   sortOption = DEFAULT_PANTRY_SORT.option,
   sortDirection = DEFAULT_PANTRY_SORT.direction,
   onSortChange,
@@ -352,6 +353,8 @@ export const PantryContent = ({
                         onSelectHome={onSelectHome}
                         onCreatePantry={onCreatePantry}
                         overallItemCount={locationCounts.all ?? 0}
+                        matchesElsewhere={matchesElsewhere}
+                        onSearchAll={() => onLocationFilterChange('all')}
                         failure={itemsFailure}
                       />
                     ) : null

@@ -37,12 +37,17 @@ function EmptyReason({
   onSelectHome,
   onCreatePantry,
   overallItemCount,
+  matchesElsewhere = 0,
+  onSearchAll,
   failure,
 }: Omit<PantryEmptyStateProps, 'showSkeletons'>) {
   const { t } = useTranslation('pantry');
   const displayQuery =
     searchQuery.length > 30 ? searchQuery.slice(0, 30) + '...' : searchQuery;
   const noMatch = useNoMatchCopy(displayQuery, true);
+  const tabName =
+    tabs.find(tab => tab.key === locationFilter)?.label ??
+    t('pantryScreen.tabEmptyFallbackName');
 
   if (noHomes) {
     return (
@@ -116,6 +121,24 @@ function EmptyReason({
     return <DataStateView state={failure.state} onRetry={failure.onRetry} />;
   }
 
+  // Adding what another place holds would enter it twice.
+  if (searchQuery && matchesElsewhere > 0 && onSearchAll) {
+    return (
+      <EmptyState
+        testID={pantryTestIDs.emptyState}
+        icon="search-outline"
+        title={t('pantryScreen.searchNoneInTab', {
+          query: displayQuery,
+          tabName,
+        })}
+        description={t('pantryScreen.searchFoundElsewhere', {
+          count: matchesElsewhere,
+        })}
+        action={{ label: t('pantryScreen.searchAll'), onPress: onSearchAll }}
+      />
+    );
+  }
+
   if (searchQuery) {
     return (
       <EmptyState
@@ -139,8 +162,6 @@ function EmptyReason({
   }
 
   if (locationFilter !== 'all' && itemCount === 0 && overallItemCount > 0) {
-    const activeTab = tabs.find(tab => tab.key === locationFilter);
-    const tabName = activeTab?.label ?? t('pantryScreen.tabEmptyFallbackName');
     return (
       <EmptyState
         testID={pantryTestIDs.emptyState}

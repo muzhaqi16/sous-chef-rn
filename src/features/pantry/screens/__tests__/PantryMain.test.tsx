@@ -87,6 +87,16 @@ const reached = {
 /** The pantry screen, apart from the tab bar beneath it. */
 const pantryScreen = () => within(screen.getByTestId(pantryTestIDs.screen));
 
+/** Shows the food of one place, as its chip does. */
+const pickPlace = (place: string) =>
+  userEvent
+    .setup()
+    .press(
+      screen.getByTestId(
+        kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, place),
+      ),
+    );
+
 /** Resolves when the tour shows the step, the signal the spotlight is up. */
 const stepViewed = (featureId: string) =>
   new Promise<void>(resolve => {
@@ -508,6 +518,41 @@ describe('the list', () => {
 
     expect(screen.getByText('Rice')).toBeTruthy();
     expect(screen.queryByText('Beans')).toBeNull();
+  });
+
+  it('looks in the whole pantry for what a place has none of, before it offers to add it', async () => {
+    const user = userEvent.setup();
+    renderPantryTab({
+      pantries: [
+        {
+          ...kitchen,
+          items: [
+            aPantryItem({
+              id: 'i4',
+              name: 'Eggs',
+              storageState: 'REFRIGERATED',
+            }),
+            aPantryItem({ id: 'i5', name: 'Peas', storageState: 'FROZEN' }),
+          ],
+        },
+      ],
+    });
+    const search = (query: string) =>
+      fireEvent.changeText(
+        screen.getByPlaceholderText(t('pantryScreen.searchPlaceholder')),
+        query,
+      );
+    await pickPlace('freezer');
+
+    search('saffron');
+    expect(
+      screen.getByText(t('pantryScreen.searchNoResultsDescription')),
+    ).toBeVisible();
+
+    search('eggs');
+    expect(screen.queryByText('Eggs')).toBeNull();
+    await user.press(screen.getByText(t('pantryScreen.searchAll')));
+    expect(screen.getByText('Eggs')).toBeVisible();
   });
 });
 

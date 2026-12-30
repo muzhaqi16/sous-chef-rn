@@ -464,6 +464,7 @@ function PantryMainContent({
         onAddLocation={handleAddLocationPress}
         searchQuery={screen.searchQuery}
         onSearchChange={screen.setSearchQuery}
+        matchesElsewhere={screen.matchesElsewhere}
         sortOption={screen.pantrySortOption}
         sortDirection={screen.pantrySortDirection}
         onSortChange={screen.handleSortChange}

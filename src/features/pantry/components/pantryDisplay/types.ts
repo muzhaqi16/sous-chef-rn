@@ -40,6 +40,8 @@ export interface PantryContentProps {
 
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  /** How many a search finds outside the filter it runs in. */
+  matchesElsewhere?: number;
 
   sortOption?: SortOption;
   sortDirection?: SortDirection;
@@ -99,5 +101,9 @@ export interface PantryEmptyStateProps {
   onSelectHome?: () => void;
   onCreatePantry?: () => void;
   overallItemCount: number;
+  /** How many a search finds outside the filter it runs in. */
+  matchesElsewhere?: number;
+  /** Runs the search over the whole pantry. */
+  onSearchAll?: () => void;
   failure?: PantryItemsFailure | null;
 }

@@ -63,11 +63,8 @@ export function usePantryScreen() {
     actions: { removeItem, refetch },
   } = usePantryManagement(pantry?.id);
 
-  const pantryItems = useLocalSearch(
-    filterByLocation(rawPantryItems, locationFilter),
-    searchQuery,
-    ['name'],
-  );
+  const matches = useLocalSearch(rawPantryItems, searchQuery, ['name']);
+  const pantryItems = filterByLocation(matches, locationFilter);
 
   // 5. Create storage location + tab construction + count merging
   const { createLocation, creating: creatingLocation } =
@@ -202,6 +199,8 @@ export function usePantryScreen() {
 
     // Pantry data
     pantryItems,
+    /** How many a search finds outside the filter it runs in. */
+    matchesElsewhere: matches.length - pantryItems.length,
     itemsFailure,
 
     // Loading states
