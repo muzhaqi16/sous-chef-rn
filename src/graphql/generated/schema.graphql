@@ -16074,8 +16074,6 @@ type Recipe {
   rating4Count: Int!
   """Number of 5-star reviews."""
   rating5Count: Int!
-  """statedCategory, with MAIN_COURSE in place of null."""
-  recipeCategory: RecipeCategory! @deprecated(reason: "Use statedCategory, which is null when nobody stated one")
   """
   The note an admin left with the last moderation decision. A rejection
   always carries one. Null for anyone but the author and admins.
@@ -16435,8 +16433,6 @@ type RecipeContent {
   originalAuthor: String
   """Preparation time in minutes; null when not stated"""
   prepTimeMinutes: Int
-  """statedCategory, with MAIN_COURSE in place of null"""
-  recipeCategory: RecipeCategory! @deprecated(reason: "Use statedCategory, which is null when nobody stated one")
   """Number of servings the recipe makes"""
   servings: Int!
   """Where the recipe came from, in free text; null when not stated"""
@@ -16796,62 +16792,19 @@ type RecipeIngredientLine {
 One recipe ingredient matched against a pantry's stacks, at the servings asked for.
 """
 type RecipeIngredientMatch {
-  """
-  Up to 3 other stacks that could serve the ingredient: stacks holding stock first, each group in the order a cook draws them
-  """
-  alternativeMatches: [PantryItem!]! @deprecated(reason: "Use stock.stacks, which lists every stack")
-  """
-  What the matched stack holds, in suggestedQuantity's unit; 0 with no match
-  or an empty stack. Null when the stack holds stock that unit cannot express
-  (a loaf against a pound): unknown, not none.
-  """
-  availableQuantity: Quantity @deprecated(reason: "Use heldQuantity on stock.stacks for one stack, or stock.availableQuantity for all of them")
   """The recipe's ingredient line"""
   ingredient: RecipeIngredient!
-  """
-  Whether the stack covers the amount; for an ingredient stating none, whether it holds any stock.
-  """
-  isAvailable: Boolean! @deprecated(reason: "Use stock.state, which counts every stack")
-  """
-  How matchedPantryItem was found: by ITEM or CONCEPT, its
-  alternativeMatches included. A line with neither a catalog item nor a food
-  the household chose for it matches nothing
-  and answers NONE.
-  """
-  matchKind: RecipeIngredientMatchKind! @deprecated(reason: "Use stock.stacks, and compare a stack's item with the ingredient's")
-  """
-  The first stack in draw order whose stock the unit can express without an assumption, else the first with availableQuantity null
-  """
-  matchedPantryItem: PantryItem @deprecated(reason: "Use stock.stacks: a cook draws the first holding stock whose heldQuantity is not null")
-  """
-  How much more the ingredient needs, in suggestedQuantity's unit. Null when it
-  is available, when `availableQuantity` is unknown, or when the recipe states
-  no amount.
-  """
-  shortfall: Quantity @deprecated(reason: "Use stock.shortfall, which counts every stack")
   """
   What the pantry has for the ingredient, every stack that serves it counted
   """
   stock: RecipeIngredientStock!
   """
   The ingredient's amount scaled to the servings asked for, in its own unit; a
-  line naming no unit counts in the matched stack's unit, else in the item's
-  count unit. Null when the recipe states none: a shopping list carries such a
-  line without a quantity, and only while it is not available.
+  line naming no unit counts in the item's count unit. Null when the recipe
+  states none: a shopping list carries such a line without a quantity, and
+  only while stock.state is SHORT.
   """
   suggestedQuantity: Quantity
-}
-
-"""How a recipe ingredient's pantry stack was found."""
-enum RecipeIngredientMatchKind {
-  """
-  A stack of another item that serves the ingredient: a brand of it, a narrower concept, or the food the household chose for it.
-  """
-  CONCEPT
-  """A stack of the ingredient's own catalog item."""
-  ITEM
-  """No stack serves the ingredient."""
-  NONE
 }
 
 """An ingredient line's record at one external recipe source."""
