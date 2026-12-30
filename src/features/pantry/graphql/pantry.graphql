@@ -3,10 +3,9 @@
 # ============================================
 
 # One call returns every section: the server places an item only in the first
-# section that offers it, which separate per-section calls cannot do. `limit`
+# section that offers it, which separate per-section calls cannot do. `first`
 # is per section, generous enough to back the drill-down. Rows select only what
-# the sheet reads, a section's own context included; `SuggestionItem.imageUrl`
-# is always null, so `item` is not selected.
+# the sheet reads, a section's own context included.
 #
 # Fields are inlined per section rather than shared via a named fragment: data
 # masking is enabled globally, so a `...Fragment` spread would hide these fields

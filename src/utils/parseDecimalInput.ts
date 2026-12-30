@@ -23,10 +23,10 @@ export function parseDecimalInput(value: string | null | undefined): number {
 }
 
 /**
- * Separators only, for values travelling to the API AS TEXT (`quantity: String!`
- * stores the display form, fractions included). Raw keystrokes send `4,99`,
- * which the server rejects after the cache showed it applied; the parsed number
- * would turn `1 1/2` into `1.5`. Each run is read alone, so a space never groups.
+ * Separators only, for values travelling to the API AS TEXT (a line's amount,
+ * kept as typed, fractions included). Raw keystrokes send `4,99`, which the
+ * server rejects after the cache showed it applied; the parsed number would
+ * turn `1 1/2` into `1.5`. Each run is read alone, so a space never groups.
  */
 export function normalizeNumericTextForApi(value: string): string {
   return value.replace(/[\d.,]+/g, interpretNumericRun);
