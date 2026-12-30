@@ -53,6 +53,7 @@ export interface PantryContentProps {
   onItemConsume?: (id: string) => void;
   onItemWaste?: (id: string) => void;
   onItemRestock?: (id: string) => void;
+  onItemFixCount?: (id: string) => void;
   onItemFreeze?: (id: string) => void;
   onItemStillGood?: (id: string) => void;
 

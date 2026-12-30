@@ -1,5 +1,4 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { IconButton } from '#components/atoms/IconButton';
 import { PantryItemCard } from '#features/pantry/components/PantryItemCard';
 import { PantryActionsProvider } from '#features/pantry/components/PantryActionsContext';
 import { PantryItemSkeleton } from '#features/pantry/components/skeletons/PantryItemSkeleton';
@@ -7,11 +6,8 @@ import React, { useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useTranslation } from '#i18n';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
-// RNGH's Pressable for the cart button: nested in the row's RNGH Swipeable, its
-// native button captures the tap so the row's onPress does not also fire.
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useFocusEffect } from '@react-navigation/native';
-import { alertService } from '#services/alertService';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
@@ -19,26 +15,20 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
-import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
+import {
+  SpotlightCoachMark,
+  type TargetRect,
+} from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { useStillGood } from '#features/pantry/hooks/useStillGood';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
 import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { ShoppingListPickerSheet } from '#features/shoppingList/ui/ShoppingListPickerSheet';
-import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
-import { useLowStockListPicker } from '#features/pantry/hooks/useLowStockListPicker';
-import { useSelectedShoppingListId, useUser } from '#store/useAppStore';
-import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
-import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
+import { useStockCart } from '#features/pantry/hooks/useStockCart';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
-import {
-  useAddPantryItemToShoppingList,
-  type StackToRestock,
-} from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import {
   useTutorialSequence,
   type TutorialStep,
@@ -47,10 +37,6 @@ import {
 import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
-import {
-  FilteredItemsActionsProvider,
-  useFilteredItemsActions,
-} from '#features/pantry/context/FilteredItemsActionsContext';
 import type { Translate } from '#i18n/types';
 import { compareExpiry } from '#domain/expiry';
 import {
@@ -151,54 +137,6 @@ function buildModeConfig(
 const keyExtractor = (item: { id: string }) => item.id;
 const getItemType = () => 'item';
 
-type LayoutRect = { x: number; y: number; width: number; height: number };
-
-interface FilteredRenderItemProps {
-  item: FilteredItem;
-  showCart: boolean;
-  onCartMeasure?: (rect: LayoutRect) => void;
-}
-
-/** The pantry row itself, with this screen's cart after the quantity. */
-const FilteredRenderItemComponent: React.FC<FilteredRenderItemProps> = ({
-  item,
-  showCart,
-  onCartMeasure,
-}) => {
-  const { t } = useTranslation('pantry');
-  const { handleAddToList } = useFilteredItemsActions();
-  const { ref: cartRef, measure: measureCart } = useMeasuredRect(onCartMeasure);
-
-  const cartButton =
-    showCart && handleAddToList ? (
-      <IconButton
-        name="cart-outline"
-        size="sm"
-        tone="primary"
-        onPress={() => handleAddToList(item)}
-        accessibilityLabel={t('labels.addToShoppingList')}
-        pulled
-      />
-    ) : null;
-
-  return (
-    <PantryItemCard
-      pantryItemId={item.id}
-      accessory={
-        cartButton && onCartMeasure ? (
-          <View ref={cartRef} collapsable={false} onLayout={measureCart}>
-            {cartButton}
-          </View>
-        ) : (
-          cartButton
-        )
-      }
-    />
-  );
-};
-
-const FilteredRenderItem = FilteredRenderItemComponent;
-
 /**
  * A screenful of the pantry row's skeleton. The count is arithmetic over the
  * theme, which the density and text-size preferences scale, so it reads `theme`
@@ -266,22 +204,7 @@ const FilteredPantryItemsContent: React.FC<
   useFocusEffect(onScreenFocus);
 
   // Use cache-only hook for pantry resolution (no network requests)
-  const { pantry, selectedHomeId } = useCurrentPantry();
-
-  const selectedShoppingListId = useSelectedShoppingListId();
-  // The cart writes to a SHOPPING LIST, so the list's permission decides
-  // whether to offer it — the pantry's says only what may be done here. A
-  // viewer of the selected list was offered a control the server always
-  // refused.
-  const user = useUser();
-  const { shoppingList: selectedListDetails } = useShoppingListDetails(
-    selectedShoppingListId ?? undefined,
-  );
-  const listPermissions = useShoppingListPermissions(
-    selectedListDetails,
-    user?.id,
-  );
-  const { addToList } = useAddPantryItemToShoppingList();
+  const { pantry } = useCurrentPantry();
 
   const {
     state: { items: allItems, loading, hasResult, skipped },
@@ -304,18 +227,9 @@ const FilteredPantryItemsContent: React.FC<
     }
     return filtered;
   })();
-  const {
-    lists: pickerLists,
-    state: pickerListsState,
-    refetch: refetchPickerLists,
-  } = useShoppingListsLite();
-  const picker = useLowStockListPicker({
-    addToList,
-    // The rows on screen: the button adds what the person is looking at, not a
-    // set the server picks and the client cannot see.
-    rows: () => filteredItems,
-    homeId: selectedHomeId ?? undefined,
-  });
+  // The rows on screen: the header's cart adds what the person is looking at,
+  // not a set the server picks and the client cannot see.
+  const cart = useStockCart({ rows: () => filteredItems });
 
   // Full screen, so the per-cell wrapper's cost is worth the blank-cell
   // instrumentation (per-session sampled, 5% in release).
@@ -331,8 +245,8 @@ const FilteredPantryItemsContent: React.FC<
     perfCallbacks.onDataReferenceChange,
   );
 
-  const [itemCartRect, setItemCartRect] = useState<LayoutRect | null>(null);
-  const [headerCartRect, setHeaderCartRect] = useState<LayoutRect | null>(null);
+  const [itemCartRect, setItemCartRect] = useState<TargetRect | null>(null);
+  const [headerCartRect, setHeaderCartRect] = useState<TargetRect | null>(null);
 
   const tutorial = useTutorialSequence({
     // The low-stock list's, the one with steps.
@@ -348,34 +262,10 @@ const FilteredPantryItemsContent: React.FC<
 
   const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
 
-  const handleAddToList = async (stack: StackToRestock) => {
-    if (!selectedShoppingListId) {
-      picker.openForRow(stack);
-      return;
-    }
-    const { outcome } = await addToList(selectedShoppingListId, stack);
-    if (outcome === 'reverted') {
-      alertService.alert(
-        t('labels.error'),
-        t('filteredPantry.addToShoppingFailed'),
-      );
-    }
-  };
-
-  // Every mode lists items someone might re-buy, so the only reason to withhold
-  // the cart is a KNOWN permission refusal — never a list still loading or
-  // unchosen, which is what the cart itself exists to ask about. No per-mode
-  // flag: one true in every case only waits to hide a cart a screen wants.
-  const listRefusesAdds =
-    listPermissions.resolved && !listPermissions.canAddItems;
-  const showCart = !listRefusesAdds;
   const freezeStack = useFreezeStack();
   const askStillGood = useStillGood();
   const { canEditItems } = usePantryPermissions();
 
-  const actions = {
-    ...(showCart && { handleAddToList }),
-  };
   const rowActions = {
     onItemPress: (id: string) => toPantryItemDetail({ itemId: id }),
     ...(canEditItems && {
@@ -384,15 +274,16 @@ const FilteredPantryItemsContent: React.FC<
       },
       onItemStillGood: askStillGood,
     }),
+    ...(cart.isOffered && { onItemAddToList: cart.add }),
   };
 
-  const headerRightActions: HeaderAction[] | undefined = showCart
+  const headerRightActions: HeaderAction[] | undefined = cart.isOffered
     ? [
         {
           icon: 'cart-outline',
           accessibilityLabel: t('labels.addToShoppingList'),
-          onPress: picker.openForAll,
-          loading: picker.busy,
+          onPress: cart.addAll,
+          loading: cart.busy,
           testID: pantryTestIDs.addAllLowStockButton,
           onMeasure: setHeaderCartRect,
         },
@@ -408,51 +299,48 @@ const FilteredPantryItemsContent: React.FC<
       // The list starts the page; its content takes the lead-in.
       leadIn={false}
     >
-      <FilteredItemsActionsProvider actions={actions}>
-        <PantryActionsProvider actions={rowActions}>
-          <FlashList
-            ref={flashListRef}
-            CellRendererComponent={perfCallbacks.CellRendererComponent}
-            onLoad={perfCallbacks.onLoad}
-            onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
-            onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
-            renderScrollComponent={SwipeAwareScrollComponent}
-            style={styles.scrollView}
-            contentContainerStyle={[styles.scrollContent, listInset]}
-            data={filteredItems}
-            keyExtractor={keyExtractor}
-            {...FLASHLIST_DEFAULTS.fullScreen}
-            getItemType={getItemType}
-            refreshControl={
-              <ThemedRefreshControl
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-              />
-            }
-            ListEmptyComponent={
-              <FilteredEmpty
-                state={dataState}
-                onRetry={handleRefresh}
-                icon={config.emptyIcon}
-                message={config.emptyMessage}
-              />
-            }
-            renderItem={({
-              item,
-              index,
-            }: {
-              item: FilteredItem;
-              index: number;
-            }) => (
-              <FilteredRenderItem
-                item={item}
-                showCart={showCart}
-                onCartMeasure={index === 0 ? setItemCartRect : undefined}
-              />
-            )}
-          />
-        </PantryActionsProvider>
-      </FilteredItemsActionsProvider>
+      <PantryActionsProvider actions={rowActions}>
+        <FlashList
+          ref={flashListRef}
+          CellRendererComponent={perfCallbacks.CellRendererComponent}
+          onLoad={perfCallbacks.onLoad}
+          onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
+          onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
+          renderScrollComponent={SwipeAwareScrollComponent}
+          style={styles.scrollView}
+          contentContainerStyle={[styles.scrollContent, listInset]}
+          data={filteredItems}
+          keyExtractor={keyExtractor}
+          {...FLASHLIST_DEFAULTS.fullScreen}
+          getItemType={getItemType}
+          refreshControl={
+            <ThemedRefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+            />
+          }
+          ListEmptyComponent={
+            <FilteredEmpty
+              state={dataState}
+              onRetry={handleRefresh}
+              icon={config.emptyIcon}
+              message={config.emptyMessage}
+            />
+          }
+          renderItem={({
+            item,
+            index,
+          }: {
+            item: FilteredItem;
+            index: number;
+          }) => (
+            <PantryItemCard
+              pantryItemId={item.id}
+              onCartMeasure={index === 0 ? setItemCartRect : undefined}
+            />
+          )}
+        />
+      </PantryActionsProvider>
 
       {tutorial.currentStep ? (
         <SpotlightCoachMark
@@ -471,17 +359,8 @@ const FilteredPantryItemsContent: React.FC<
       ) : null}
 
       <ShoppingListPickerSheet
-        visible={picker.pickerVisible}
-        shoppingLists={pickerLists}
-        listsState={pickerListsState}
-        onRetryLists={() => {
-          void refetchPickerLists();
-        }}
+        {...cart.sheet}
         defaultNewListName={config.title}
-        creatingList={picker.busy}
-        onListSelected={picker.handleListSelected}
-        onCreateListAndAdd={picker.handleCreateListAndAdd}
-        onDismiss={picker.dismissPicker}
       />
     </SubScreen>
   );

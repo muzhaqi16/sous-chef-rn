@@ -34,7 +34,7 @@ import {
 } from '#hooks/settings/useFeatureHint';
 import { GUIDE_TOURS } from '#domain/guides';
 import { Telemetry } from '#services/telemetry';
-import { takePantryScrollToTop } from '#store/accessors';
+import { openFixCount, takePantryScrollToTop } from '#store/accessors';
 import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
 import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { useStillGood } from '#features/pantry/hooks/useStillGood';
@@ -476,6 +476,7 @@ function PantryMainContent({
         onItemConsume={permissions.canEditItems ? handleConsumeItem : undefined}
         onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
         onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
+        onItemFixCount={permissions.canEditItems ? openFixCount : undefined}
         onItemFreeze={permissions.canEditItems ? handleFreezeItem : undefined}
         onItemStillGood={permissions.canEditItems ? askStillGood : undefined}
         noHomeSelected={screen.noHomeSelected}

@@ -24,6 +24,7 @@ import { standIn, standInText } from '#/test-utils/builders/renderOnDevice';
 import { saidRecorded } from '#/test-utils/stockMessages';
 import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
   answerReachAgain,
   reachRead,
@@ -40,10 +41,13 @@ import { todayKey } from '#utils/dateUtils';
 import { PantrySortOption } from '#features/pantry/domain/pantrySort';
 import type { PantryItemOrder } from '#entities/account/domain/account';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
+import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
 import {
+  AdjustPantryItemQuantityDocument,
   CreatePantryItemUsageDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   startTutorialSession,
   tutorialSession,
@@ -219,8 +223,14 @@ function renderPantryTab({
             ...(pantriesUnread ? [] : pantries).map(pantry =>
               aPantry({ ...pantry, homeId: 'h1' }),
             ),
+            aShoppingList({
+              id: 'list-1',
+              name: 'Groceries',
+              home: { id: 'h1', name: 'Smith Home' },
+            }),
           ],
       layout,
+      above: <FixCountSheet />,
       ...(server && { link: server.link, feed: true }),
       ...(writesTo && { link: writesTo.link, realLinks }),
     },
@@ -698,6 +708,64 @@ describe('food that has run out', () => {
     await user.press(screen.getByText(t('pantryScreen.showAll')));
     expect(screen.getByText('Milk')).toBeVisible();
     expect(countOn('outOfStock')).toBeNull();
+  });
+
+  it('comes back by its count, with no purchase, for who put it right', async () => {
+    const server = new EdgeServer();
+    renderPantryTab({
+      pantries: [{ ...kitchen, items: [ranOut(milk, 1)] }],
+      writesTo: server,
+    });
+    await pickPlace('outOfStock');
+    expect(rowActions('Milk')).toEqual([
+      'restock',
+      'fixCount',
+      'edit',
+      'delete',
+    ]);
+
+    takeAction('Milk', 'fixCount');
+    fireEvent.changeText(screen.getByTestId(pantryTestIDs.countAmount), '2');
+    fireEvent.press(screen.getByTestId(pantryTestIDs.countAlreadyHere));
+    await userEvent.setup().press(screen.getByTestId(pantryTestIDs.countSave));
+    await server.receives(AdjustPantryItemQuantityDocument);
+
+    expect(countOn('all')).toBe('1');
+    expect(countOn('outOfStock')).toBe('0');
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
+  });
+
+  it('goes on the chosen shopping list by its cart, or on one picked then', async () => {
+    const carts = () =>
+      screen.queryAllByLabelText(t('labels.addToShoppingList'));
+    useStore.setState({ selectedShoppingListId: null });
+    const server = new EdgeServer();
+    renderPantryTab({ pantries: [stocked], writesTo: server });
+    expect(carts()).toEqual([]);
+    await pickPlace('outOfStock');
+    expect(carts()).toHaveLength(2);
+
+    fireEvent.press(carts()[0]!);
+    fireEvent.press(screen.getByText('Groceries'));
+    await server.receives(AddItemToShoppingListDocument);
+
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          shoppingListId: 'list-1',
+          items: [expect.objectContaining({ item: { itemId: 'item-oat-2' } })],
+        }),
+      },
+    ]);
+  });
+
+  it('has no cart for a member who may not add to the chosen list', async () => {
+    useStore.setState({ selectedShoppingListId: 'list-1' });
+    renderPantryTab({ pantries: [stocked], role: 'GUEST' });
+    await pickPlace('outOfStock');
+
+    expect(screen.getByText('Rice')).toBeVisible();
+    expect(screen.queryByLabelText(t('labels.addToShoppingList'))).toBeNull();
   });
 
   it('counts as newly added once it is bought again, with no connection too', async () => {

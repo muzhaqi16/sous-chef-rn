@@ -1,6 +1,8 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { pantrySwipeActions } from './pantrySwipeActions';
 import React from 'react';
+import { PantryRowCart } from './PantryRowCart';
+import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useTranslation } from '#i18n';
 import { BaseItemCard } from '#features/pantry/components/BaseItemCard/BaseItemCard';
 import { CardLeftSlot } from '#features/pantry/components/BaseItemCard/CardLeftSlot';
@@ -31,8 +33,8 @@ import { usePreservedPantryItem } from '#entities/pantryItem/pantryItemData';
 
 interface PantryItemCardProps {
   pantryItemId: string;
-  /** A screen's own action for the row, after its quantity. */
-  accessory?: React.ReactNode;
+  /** Where the row's cart is, for a tour that points at it. */
+  onCartMeasure?: (rect: TargetRect) => void;
 }
 
 /**
@@ -42,7 +44,7 @@ interface PantryItemCardProps {
  */
 export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   pantryItemId,
-  accessory,
+  onCartMeasure,
 }) => {
   const { t } = useTranslation('pantry');
   const pantryItem = usePreservedPantryItem(pantryItemId);
@@ -88,15 +90,6 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   // breakdowns belong to the detail screen.
   const rightSecondary = location ?? undefined;
 
-  const { onItemEdit, onItemConsume, onItemWaste, onItemRestock } = actions;
-  const itemActions = {
-    onPress: () => actions.onItemPress(id),
-    onEdit: onItemEdit ? () => onItemEdit(id) : undefined,
-    onConsume: onItemConsume ? () => onItemConsume(id) : undefined,
-    onWaste: onItemWaste ? () => onItemWaste(id) : undefined,
-    onRestock: onItemRestock ? () => onItemRestock(id) : undefined,
-  };
-
   // ONE status per row, shown by its status line alone. An empty stack has
   // nothing left to expire, so it reads as low stock whatever its date;
   // otherwise an alerting date outranks stock, and stock outranks a check.
@@ -130,7 +123,17 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     ? t('freeze.suggestion', { duration: frozenDuration(freeze, today, t) })
     : null;
 
-  const { onItemDelete, onItemFreeze, onItemStillGood } = actions;
+  const {
+    onItemEdit,
+    onItemDelete,
+    onItemConsume,
+    onItemWaste,
+    onItemRestock,
+    onItemFixCount,
+    onItemFreeze,
+    onItemStillGood,
+    onItemAddToList,
+  } = actions;
   const canVouch =
     !isOutOfStock &&
     !!expiry &&
@@ -140,10 +143,13 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     onFreeze: freeze && onItemFreeze ? () => onItemFreeze(id) : undefined,
     onStillGood:
       canVouch && onItemStillGood ? () => onItemStillGood(id) : undefined,
-    onConsume: itemActions.onConsume,
-    onWaste: itemActions.onWaste,
-    onRestock: itemActions.onRestock,
-    onEdit: itemActions.onEdit,
+    onConsume:
+      !isOutOfStock && onItemConsume ? () => onItemConsume(id) : undefined,
+    onWaste: !isOutOfStock && onItemWaste ? () => onItemWaste(id) : undefined,
+    onRestock: onItemRestock ? () => onItemRestock(id) : undefined,
+    onFixCount:
+      isOutOfStock && onItemFixCount ? () => onItemFixCount(id) : undefined,
+    onEdit: onItemEdit ? () => onItemEdit(id) : undefined,
     onDelete: onItemDelete ? () => onItemDelete(id) : undefined,
     t,
   });
@@ -158,7 +164,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
         quantity,
         rightSecondary,
       )}
-      onPress={itemActions.onPress}
+      onPress={() => actions.onItemPress(id)}
       leftActions={swipe.left}
       rightActions={swipe.right}
       onSwipeableWillOpen={swipeable.onSwipeableWillOpen}
@@ -175,7 +181,14 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
           secondary={rightSecondary}
         />
       }
-      trailingActions={accessory}
+      trailingActions={
+        onItemAddToList ? (
+          <PantryRowCart
+            onPress={() => onItemAddToList(pantryItem)}
+            onMeasure={onCartMeasure}
+          />
+        ) : undefined
+      }
     >
       <CardContent
         title={name}

@@ -18,7 +18,7 @@ interface Options {
 }
 
 /**
- * Adds low-stock rows to a shopping list the person picks, one local-first
+ * Adds rows of the pantry to a shopping list the person picks, one local-first
  * `addToList` per row, so it works offline.
  */
 export function useLowStockListPicker({ addToList, rows, homeId }: Options) {

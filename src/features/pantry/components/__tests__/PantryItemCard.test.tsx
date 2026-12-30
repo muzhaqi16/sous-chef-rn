@@ -13,7 +13,6 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
-import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import {
   CreatePantryItemUsageDocument,
@@ -84,18 +83,16 @@ function renderCard(
   {
     actions = defaultActions,
     account,
-    accessory,
     server = new EdgeServer(),
   }: {
     actions?: PantryItemActions;
     account?: AccountSeed;
-    accessory?: React.ReactNode;
     server?: EdgeServer;
   } = {},
 ) {
   return renderOnDevice(
     <PantryActionsProvider actions={actions}>
-      <PantryItemCard pantryItemId="pantry-1" accessory={accessory} />
+      <PantryItemCard pantryItemId="pantry-1" />
     </PantryActionsProvider>,
     {
       seed: account ? [anAccount(account), held(stack)] : [held(stack)],
@@ -277,23 +274,40 @@ describe('PantryItemCard', () => {
     expect(defaultActions.onItemPress).toHaveBeenCalledWith('pantry-1');
   });
 
+  const EVERY_ACTION = {
+    onItemEdit: jest.fn(),
+    onItemConsume: jest.fn(),
+    onItemWaste: jest.fn(),
+    onItemRestock: jest.fn(),
+    onItemFixCount: jest.fn(),
+    onItemFreeze: jest.fn(),
+    onItemStillGood: jest.fn(),
+    onItemDelete: jest.fn(),
+  };
+  /** Held, a day past its date asks whether it is still good. */
+  const DUE: Stack = {
+    expiresOn: inDays(-1),
+    expiryKind: 'LABEL',
+    stillGoodStepDays: 4,
+    stillGoodKind: 'PERISHABLE_ESTIMATE',
+  };
   it.each([
-    { offered: 'none', actions: {}, names: [] },
+    { offers: 'nothing the screen does not allow', actions: {}, names: [] },
     {
-      offered: 'every one the screen allows',
-      actions: {
-        onItemEdit: jest.fn(),
-        onItemConsume: jest.fn(),
-        onItemWaste: jest.fn(),
-        onItemRestock: jest.fn(),
-        onItemDelete: jest.fn(),
-      },
+      offers: 'all the screen allows',
+      actions: EVERY_ACTION,
       names: ['consume', 'waste', 'restock', 'edit', 'delete'],
     },
-  ])('offers $offered of the row actions', ({ actions, names }) => {
-    renderCard({}, { actions: { onItemPress: jest.fn(), ...actions } });
+    {
+      offers: 'no use of food that has run out, and its count to put right',
+      stack: { ...DUE, quantity: 0 },
+      actions: EVERY_ACTION,
+      names: ['restock', 'fixCount', 'edit', 'delete'],
+    },
+  ])('offers $offers', ({ stack, actions, names }) => {
+    renderCard(stack, { actions: { onItemPress: jest.fn(), ...actions } });
 
-    expect(rowActions().sort()).toEqual([...names].sort());
+    expect(rowActions()).toEqual(names);
   });
 
   it('runs a row action on this stack', () => {
@@ -307,10 +321,15 @@ describe('PantryItemCard', () => {
     expect(onItemRestock).toHaveBeenCalledWith('pantry-1');
   });
 
-  it("shows a screen's own action beside the amount", () => {
-    renderCard({}, { accessory: <Text>Add to cart</Text> });
+  it('puts its food on a shopping list, where the screen offers it', () => {
+    const onItemAddToList = jest.fn();
+    renderCard({}, { actions: { onItemPress: jest.fn(), onItemAddToList } });
 
-    expect(screen.getByText('Add to cart')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(t('labels.addToShoppingList')));
+
+    expect(onItemAddToList).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'pantry-1', name: 'Milk' }),
+    );
   });
 
   it('says a row with a write waiting to reach the server is syncing', async () => {

@@ -47,6 +47,8 @@ import { useStockCheckEntry } from './useStockCheckEntry';
 import { StockCheckSheet } from '../ui/StockCheckSheet';
 import { UnsavedScansEntry } from '../ui/UnsavedScansEntry';
 import { useScanList } from '#features/pantry/hooks/useScanList';
+import { useStockCart } from '#features/pantry/hooks/useStockCart';
+import { ShoppingListPickerSheet } from '#features/shoppingList/ui/ShoppingListPickerSheet';
 import { useSelectedPantryId } from '#store/useAppStore';
 import type { PantryContentProps } from './pantryDisplay/types';
 
@@ -70,6 +72,7 @@ export const PantryContent = ({
   onItemConsume,
   onItemWaste,
   onItemRestock,
+  onItemFixCount,
   onItemFreeze,
   onItemStillGood,
   onAddItem,
@@ -158,6 +161,8 @@ export const PantryContent = ({
   const listData = overlayCoversRows ? heldListData : bodyItems;
   const presence = useRowPresence(listData, pantryListKeyExtractor, reflow);
 
+  // What is out is what to buy next.
+  const cart = useStockCart({ rows: () => items, skip: !isOutOfStock });
   const itemActions: PantryItemActions = {
     onItemPress,
     onItemEdit,
@@ -171,8 +176,10 @@ export const PantryContent = ({
     onItemConsume,
     onItemWaste,
     onItemRestock,
+    onItemFixCount,
     onItemFreeze,
     onItemStillGood,
+    onItemAddToList: cart.isOffered ? cart.add : undefined,
   };
 
   // `hasRealContent` latches `app_fully_drawn_ms` and reads raw
@@ -380,6 +387,10 @@ export const PantryContent = ({
         </ListWithControls>
 
         {stockCheck.sheet ? <StockCheckSheet {...stockCheck.sheet} /> : null}
+        <ShoppingListPickerSheet
+          {...cart.sheet}
+          defaultNewListName={t('pantryScreen.outOfStock')}
+        />
         <PantrySortModal
           visible={sortModalVisible}
           sortOption={sortOption}
