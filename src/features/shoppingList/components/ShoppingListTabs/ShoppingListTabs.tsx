@@ -197,6 +197,13 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     setIndex(newIndex);
   };
 
+  // Another list opens on what there is to buy, whichever tab the last one was on.
+  const [lastListId, setLastListId] = useState(listId);
+  if (listId !== lastListId) {
+    setLastListId(listId);
+    setIndex(0);
+  }
+
   // The guide's next tip may point into the other tab, so the list goes there
   // as it comes up, at mount too when the rows are already held (adjusting
   // state during render, not an effect).

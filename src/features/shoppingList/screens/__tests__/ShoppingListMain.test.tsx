@@ -395,9 +395,11 @@ describe('a list', () => {
     expect(screen.getByLabelText('Eggs')).toBeTruthy();
   });
 
-  it('is switched from the header', async () => {
+  it('is switched from the header, the other opening on what there is to buy', async () => {
     await openListTab();
     const user = userEvent.setup();
+    await user.press(purchasedTab());
+    expect(purchasedTab()).toBeSelected();
 
     await user.press(
       screen.getByTestId(shoppingListTestIDs.listSelectorButton),
@@ -405,6 +407,7 @@ describe('a list', () => {
     await user.press(screen.getByText('Weekend'));
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
+    expect(purchasedTab()).not.toBeSelected();
   });
 
   // The device remembers which list it showed, so its lines can come first.
