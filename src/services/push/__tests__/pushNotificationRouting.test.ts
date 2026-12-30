@@ -141,15 +141,18 @@ describe('routeNotificationTap', () => {
   });
 
   describe('a notification about one list or pantry', () => {
-    /** The tab, on the list or the pantry `place` names; on neither for none. */
-    const tabShownOn = (
-      tab: 'Pantry' | 'ShoppingList',
-      place?: { listId: string } | { pantryId: string },
-    ) =>
+    const listTabOn = (listId: string) =>
       screen.getByText(
         standInText('Home', {
-          screen: tab,
-          params: { screen: `${tab}Main`, ...(place && { params: place }) },
+          screen: 'ShoppingList',
+          params: { screen: 'ShoppingListMain', params: { listId } },
+        }),
+      );
+    const pantryTabOn = (pantryId: string) =>
+      screen.getByText(
+        standInText('Home', {
+          screen: 'Pantry',
+          params: { screen: 'PantryMain', params: { pantryId } },
         }),
       );
 
@@ -185,7 +188,7 @@ describe('routeNotificationTap', () => {
         sourceId,
       });
 
-      expect(tabShownOn('ShoppingList', { listId })).toBeVisible();
+      expect(listTabOn(listId)).toBeVisible();
     });
 
     it.each([
@@ -200,7 +203,7 @@ describe('routeNotificationTap', () => {
         sourceId,
       });
 
-      expect(tabShownOn('Pantry', { pantryId: 'p2' })).toBeVisible();
+      expect(pantryTabOn('p2')).toBeVisible();
     });
 
     it('opens the lists as they are for one about a list that is gone', () => {
@@ -218,7 +221,7 @@ describe('routeNotificationTap', () => {
 
       tap({ category: 'SHOPPING', notificationId: 'n1' });
 
-      expect(tabShownOn('ShoppingList')).toBeVisible();
+      expect(tabShown('ShoppingList')).toBeVisible();
     });
   });
 
