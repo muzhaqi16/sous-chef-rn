@@ -15,7 +15,7 @@ import { getNotificationCopy } from '#features/notifications/utils/notificationH
 import { RecommendedRecipeList } from '#features/recipes/ui/RecommendedRecipeList';
 
 import type { StaticScreenProps } from '@react-navigation/native';
-import { formatDateTimeLong } from '#utils/formatters/date';
+import { formatDateTime } from '#utils/formatters/date';
 import {
   reminderStackIds,
   type NotificationAction,
@@ -77,7 +77,7 @@ export const NotificationDetailScreen: React.FC<
               {copy.title}
             </Text>
             <Text role="caption" tone="secondary">
-              {formatDateTimeLong(new Date(notification.sentAt))}
+              {formatDateTime(new Date(notification.sentAt))}
             </Text>
           </View>
 

@@ -1,6 +1,6 @@
 /**
  * The DEVICE's locale conventions, routinely not the interface language's:
- * separators follow the device keypad, words follow i18n (`getDateFnsLocale`).
+ * separators follow the device keypad, words follow i18n (`getDateLanguage`).
  * `Intl` may be absent, and a build without it must degrade.
  */
 

@@ -1,10 +1,12 @@
 import { changeLanguage } from '#i18n';
 import {
   formatDateRange,
+  formatDateTime,
   formatDayOfMonth,
   formatFullWeekdayMonthDay,
   formatMonthDay,
   formatMonthDayYear,
+  formatShortDate,
   formatWeekdayMonthDay,
   formatWeekdayShort,
 } from '../date';
@@ -24,26 +26,49 @@ describe('display date formatters', () => {
   beforeEach(() => speak('en'));
   afterAll(() => speak('en'));
 
-  it('formats in English by default', () => {
-    expect(formatMonthDay(date)).toBe('Nov 4');
-    expect(formatMonthDayYear(date)).toBe('Nov 4, 2026');
-    expect(formatWeekdayMonthDay(date)).toBe('Wed, Nov 4');
-    expect(formatFullWeekdayMonthDay(date)).toBe('Wednesday, November 4');
+  it('writes a weekday or a day of the month alone', async () => {
     expect(formatWeekdayShort(date)).toBe('Wed');
     expect(formatDayOfMonth(date)).toBe('4');
-  });
-
-  it('follows a language change, which is the whole point', async () => {
     await speak('es');
-    expect(formatFullWeekdayMonthDay(date)).toBe('miércoles, noviembre 4');
     expect(formatWeekdayShort(date)).toBe('mié');
-
-    await speak('it');
-    expect(formatFullWeekdayMonthDay(date)).toBe('mercoledì, novembre 4');
-
-    await speak('sq');
-    expect(formatFullWeekdayMonthDay(date)).not.toBe('Wednesday, November 4');
   });
+
+  it.each([
+    [
+      'en',
+      ['Nov 4', 'Nov 4, 2026', 'Wed, Nov 4', 'Wednesday, November 4'],
+      ['11/04/2026', 'Nov 4, 2026, 6:30 PM'],
+    ],
+    [
+      'es',
+      ['4 nov', '4 nov 2026', 'mié, 4 nov', 'miércoles, 4 de noviembre'],
+      ['04/11/2026', '4 nov 2026, 18:30'],
+    ],
+    [
+      'it',
+      ['4 nov', '4 nov 2026', 'mer 4 nov', 'mercoledì 4 novembre'],
+      ['04/11/2026', '4 nov 2026, 18:30'],
+    ],
+    [
+      'sq',
+      ['4 Nën', '4 Nën 2026', 'Mër, 4 Nën', 'Mërkurë, 4 Nëntor'],
+      ['04.11.2026', '4 Nën 2026, 6:30 MD'],
+    ],
+  ])(
+    "writes a date in the words and the order of '%s'",
+    async (language, worded, [figures, withTime]) => {
+      await speak(language);
+
+      expect([
+        formatMonthDay(date),
+        formatMonthDayYear(date),
+        formatWeekdayMonthDay(date),
+        formatFullWeekdayMonthDay(date),
+      ]).toEqual(worded);
+      expect(formatShortDate(date)).toBe(figures);
+      expect(formatDateTime(new Date(2026, 10, 4, 18, 30))).toBe(withTime);
+    },
+  );
 
   it('reads the language on EVERY call, not once at import', async () => {
     // A formatter that captured the locale at module scope would return the
@@ -51,7 +76,7 @@ describe('display date formatters', () => {
     // a locale constant would do.
     expect(formatFullWeekdayMonthDay(date)).toBe('Wednesday, November 4');
     await speak('es');
-    expect(formatFullWeekdayMonthDay(date)).toBe('miércoles, noviembre 4');
+    expect(formatFullWeekdayMonthDay(date)).toBe('miércoles, 4 de noviembre');
     await speak('en');
     expect(formatFullWeekdayMonthDay(date)).toBe('Wednesday, November 4');
   });
@@ -63,7 +88,7 @@ describe('display date formatters', () => {
 
   it('ignores a region suffix', async () => {
     await speak('es-MX');
-    expect(formatFullWeekdayMonthDay(date)).toBe('miércoles, noviembre 4');
+    expect(formatFullWeekdayMonthDay(date)).toBe('miércoles, 4 de noviembre');
   });
 
   it('joins a range with an en dash, and names one day alone once', () => {
