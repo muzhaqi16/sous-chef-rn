@@ -26,7 +26,7 @@ const SENT_AT = '2026-01-05T12:00:00.000Z';
 /** A payload the server states; an unknown one has no type in the SDL. */
 export type StatedNotificationData = Exclude<
   NotificationData,
-  { kind: 'unknown' }
+  { kind: 'unknown' | 'lowStock' }
 >;
 
 const TYPENAME_OF: Record<
@@ -48,7 +48,6 @@ const TYPENAME_OF: Record<
   homeInvitation: 'HomeInvitationNotificationData',
   listReminder: 'ListReminderNotificationData',
   listUpdated: 'ListUpdatedNotificationData',
-  lowStock: 'LowStockNotificationData',
   mealPlanReminder: 'MealPlanReminderNotificationData',
   monthlyReport: 'MonthlyReportNotificationData',
   pantryChange: 'PantryChangeNotificationData',
@@ -66,20 +65,29 @@ interface MealPlanReminderSeed {
   meals: readonly { name: string; mealPlanItemId: string }[];
 }
 
+/** A low-stock alert; one stating no amount is older than its unit. */
+interface LowStockSeed {
+  kind: 'lowStock';
+  itemName: string;
+  currentAmount?: { value: number; unitId: string };
+}
+
+type SeededNotificationData =
+  | StatedNotificationData
+  | MealPlanReminderSeed
+  | LowStockSeed;
+
 /**
- * The payload as the server states it: a low stock's amount in pieces, a
+ * The payload as the server states it: a low stock's amount by its unit's id, a
  * recommended recipe's share and a digest's days under the server's names.
  */
-const statedPayload = (data: StatedNotificationData | MealPlanReminderSeed) => {
+const statedPayload = (data: SeededNotificationData) => {
   if (data.kind === 'lowStock') {
-    const { kind, currentQuantity, ...fields } = data;
+    const { itemName, currentAmount = null } = data;
     return {
-      __typename: TYPENAME_OF[kind],
-      ...fields,
-      currentAmount:
-        currentQuantity === undefined
-          ? null
-          : { value: currentQuantity, unitId: 'unit-pc' },
+      __typename: 'LowStockNotificationData',
+      itemName,
+      currentAmount,
     };
   }
   if (data.kind === 'recipeRecommendations') {
@@ -111,7 +119,7 @@ export interface NotificationSeed {
   type?: NotificationType;
   category?: NotificationCategory;
   priority?: NotificationPriority;
-  data?: StatedNotificationData | MealPlanReminderSeed;
+  data?: SeededNotificationData;
   sentAt?: string;
   read?: boolean;
   /** The words a person wrote, shown as written. */
@@ -140,7 +148,7 @@ export const aNotification = ({
   data = {
     kind: 'lowStock',
     itemName: 'Rice',
-    currentQuantity: 2,
+    currentAmount: { value: 2, unitId: 'unit-pc' },
   },
   sentAt = SENT_AT,
   read = false,

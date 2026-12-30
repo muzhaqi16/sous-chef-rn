@@ -10,6 +10,13 @@ import {
   type NotificationRow,
 } from '#entities/account/accountRows.generated';
 import { onNotificationsArrived as onRowsArrived } from '#entities/account/notificationArrivals';
+import {
+  readingIn,
+  unitIndexIn,
+  useUnitIndex,
+  type UnitIndex,
+} from '#entities/unit/unitData';
+import { UNIT_TABLE } from '#entities/unit/unitRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
@@ -30,7 +37,10 @@ import { UNREAD_STATUSES } from './unreadStatuses';
 const names = (named: readonly { readonly name: string }[]) =>
   named.map(({ name }) => ({ name }));
 
-const dataOf = (data: NotificationRow['data']): NotificationData => {
+const dataOf = (
+  data: NotificationRow['data'],
+  units: UnitIndex,
+): NotificationData => {
   switch (data.__typename) {
     case 'AccountWarningNotificationData':
       return { kind: 'accountWarning' };
@@ -128,10 +138,10 @@ const dataOf = (data: NotificationRow['data']): NotificationData => {
     case 'LowStockNotificationData':
       return {
         kind: 'lowStock',
-        ...(data.currentAmount && {
-          currentQuantity: data.currentAmount.value,
-        }),
         itemName: data.itemName,
+        ...(data.currentAmount && {
+          left: readingIn(units, data.currentAmount),
+        }),
       };
     case 'MealPlanReminderNotificationData':
       return {
@@ -194,8 +204,11 @@ const dataOf = (data: NotificationRow['data']): NotificationData => {
   }
 };
 
-const toNotification = (row: NotificationRow): Notification => {
-  const data = dataOf(row.data);
+const toNotification = (
+  row: NotificationRow,
+  units: UnitIndex,
+): Notification => {
+  const data = dataOf(row.data, units);
   return {
     id: row.id,
     type: row.type,
@@ -211,12 +224,15 @@ const toNotification = (row: NotificationRow): Notification => {
     sourceId: row.sourceId,
     pantryItemId: row.pantryItemId,
     isRead: !UNREAD_STATUSES.includes(row.status),
-    action: notificationAction(
-      row.type,
-      reminderStackIds({ data, pantryItemId: row.pantryItemId }),
-    ),
+    action: notificationAction(row.type, {
+      namesStack:
+        reminderStackIds({ data, pantryItemId: row.pantryItemId }).length > 0,
+    }),
   };
 };
+
+/** A low-stock alert names its unit by id. */
+const FEED_TABLES = [NOTIFICATION_TABLE.name, UNIT_TABLE.name];
 
 const readFeed = (
   store: RowStore,
@@ -235,7 +251,8 @@ const readFeed = (
       .orderBy(desc(notificationRows.sentAt))
       .all(),
     previous,
-    toNotification,
+    row => toNotification(row, unitIndexIn(store)),
+    unitIndexIn(store),
   );
 
 /**
@@ -248,7 +265,7 @@ export function useNotificationFeed(category: NotificationCategory | null): {
 } {
   const feed = useTableRead<MappedRows<Notification>>(
     heldReplica(),
-    NOTIFICATION_TABLE.name,
+    FEED_TABLES,
     `feed:${category ?? 'all'}`,
     (store, previous) => readFeed(store, category, previous),
     NO_MAPPED_ROWS,
@@ -259,13 +276,14 @@ export function useNotificationFeed(category: NotificationCategory | null): {
 /** One notification the device holds, live; null when it holds none. */
 export function useHeldNotification(id: string): Notification | null {
   const row = useRow(NOTIFICATION_TABLE, id);
-  return row ? toNotification(row) : null;
+  const units = useUnitIndex();
+  return row ? toNotification(row, units) : null;
 }
 
 /** A notification as the device holds it now, outside React. */
 export const heldNotificationNow = (id: string): Notification | null => {
   const row = heldRow(NOTIFICATION_TABLE, id);
-  return row ? toNotification(row) : null;
+  return row ? toNotification(row, unitIndexIn(heldReplica())) : null;
 };
 
 /**
@@ -276,5 +294,6 @@ export const onNotificationsArrived = (
   listener: (arrived: readonly Notification[]) => void,
 ): (() => void) =>
   onRowsArrived(rows => {
-    listener(rows.map(toNotification));
+    const units = unitIndexIn(heldReplica());
+    listener(rows.map(row => toNotification(row, units)));
   });

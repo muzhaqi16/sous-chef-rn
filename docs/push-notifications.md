@@ -130,7 +130,7 @@ The mobile side is complete; pointers for future changes:
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Acquire token (per platform) | `iosPushProvider` (APNs) / `nativePushProvider` (FCM), injected in `App.tsx`; sent via `authService` → `registerDevice` |
 | iOS native forwarding        | `AppDelegate` → `PushNotificationForwarder` (+ `SousChef-Bridging-Header.h`) → `RNCPushNotificationIOS`                 |
-| Receive / tap → deep-link    | `iosPushMessaging` / `nativePushMessaging` → `routeNotificationTap` (routes on `data.type`, then `data.category`)       |
+| Receive / tap → deep-link    | `iosPushMessaging` / `nativePushMessaging` → `routeNotificationTap` (what it asks, then `data.type`, `data.category`)   |
 | OS app-icon badge            | `badgeSync` keeps it in sync with the unread count                                                                      |
 
 ## Payload contract
@@ -142,6 +142,11 @@ match the WebSocket notification id), `type` (the `NotificationType`, e.g.
 opens that feature's tab, and any other opens the notification's detail),
 `sourceId` / `sourceType` when set (which entity it is about), and the display
 parameters `pushCopy` words the tray entry from.
+
+One that asks for a decision opens itself whatever its category: an invite on
+its detail, which answers it, and an expiry reminder on its detail with the
+stock check of its stacks open. A reminder whose row names no stack opens the
+pantry.
 
 A reminder of planned meals opens the Meal Plan tab, and the recipe of the one
 meal it names over the plan when the device holds that meal and its recipe. A

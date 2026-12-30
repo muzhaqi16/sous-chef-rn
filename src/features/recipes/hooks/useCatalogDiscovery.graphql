@@ -31,8 +31,8 @@ query CatalogRecipesByIngredients(
   }
 }
 
-# Catalog recipes for an empty pantry, screened by the dietary profile. The API
-# draws once per tag set and serves every caller that draw while it caches it.
+# Catalog recipes for an empty pantry. The API draws once per tag set, caches the
+# draw for every caller, and leaves out what the caller's own profile refuses.
 query RandomCatalogRecipes(
   $diets: [Diet!]
   $intolerances: [Intolerance!]

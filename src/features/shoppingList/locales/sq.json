@@ -72,7 +72,6 @@
     "notRecurring": "Kjo listë nuk përsëritet, ndaj nuk ka një të radhës për t’u krijuar.",
     "recurringListName": "{{name}} - {{date}}",
     "templateSection": "Modele",
-    "basedOnTemplate": "Bazuar në",
     "createFromTemplate": "Krijo listë nga modeli",
     "copySourceNotLoaded": "Kjo listë nuk është ende e plotë në pajisje. Kopjoje kur të kesh lidhje.",
     "copyLinesSkipped_one": "{{count}} rresht u la jashtë sepse nuk emërton asnjë artikull.",

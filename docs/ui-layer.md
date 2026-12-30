@@ -110,6 +110,19 @@ because no check can tell them apart:
   it. That is why an
   action that must stay reachable while typing goes in the footer
   (`OnboardingStepScaffold`).
+- **An empty or failed page centres above the keyboard.** A full-size
+  `EmptyState` and a centred `ErrorState` sit in `PageCentre`,
+  react-native-keyboard-controller's `KeyboardAvoidingView` in its `height`
+  mode: its `padding` mode, inside a scroller, grows the height it measures.
+- **A tap works while the keyboard is up.** React Native spends the first tap
+  in a scroller on closing the keyboard. `Screen`, `Sheet`, `Dialog`,
+  `SwipeAwareScrollComponent` (a page's list), `BottomSheetScrollable` (a
+  sheet's list) and `BottomSheetFormScrollView` (a sheet's form) each spread
+  `KEYBOARD_TAPS` (`src/components/atoms/keyboardTaps.ts`), so no page or list
+  sets it. A tap on blank space closes the keyboard: iOS does it under
+  `handled`, and Android, which needs `always`, through the scroller's
+  `onTouchEnd`; `PageCentre` does it for an empty page. Dragging a page closes
+  the keyboard, and so does opening a sheet, whose own field focuses after.
 - **Presets.** `SubScreen` is a pushed screen whose back returns to the
   previous screen; `FormScreen` a full-screen form (close + save);
   `PaginatedHistoryScreen` a `SubScreen` over one paginated list; `AuthWrapper`
@@ -563,6 +576,13 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   into `modalProps.onChange`, and supplies the `animatedIndex` the backdrop's
   opacity follows. `dismiss()` on a modal that was never presented wedges it
   closed for the session; the hook guards that and a raw ref does not.
+- **A sheet is dragged up or down, never sideways.** gorhom's pan sets no
+  offsets of its own, so it starts on the first move in any direction. On
+  Android that cancels the touch of a native slider in the sheet before the
+  slider's own drag begins, and only a tap moves it. `SHEET_DRAG` gives gorhom
+  `activeOffsetY` and `failOffsetX`, its own props, so a sideways move fails the
+  sheet's pan and stays with what is under the finger. `failOffsetX` is twice
+  `activeOffsetY`, so a slanted swipe down still moves the sheet.
 - **What changes while a sheet is open is read under its portal.**
   `BottomSheetModal` sends its content through gorhom's portal, which hands
   the host new children in an effect, so a re-render of the owner that gives
@@ -637,12 +657,14 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   `KeyboardAwareScrollView` that also supplies the input context; the raw
   `BottomSheetKeyboardAwareScrollView` supplies the keyboard offset but not the
   input context, so its inputs would resolve to RN's.
-- **`bottomOffset`** defaults to the density-scaled `theme.spacing.md`, applied
-  as a `withUnistyles` mapping in `BottomSheetKeyboardAwareScrollView` (sheets)
-  and `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (scrolling
-  pages), so an explicit `undefined` overrides the mapping. It is the gap kept
-  between the keyboard and the caret, measured from the input's bottom edge
-  until a selection arrives.
+- **`bottomOffset`** defaults to `focusedFieldClearance`
+  (`src/theme/focusedFieldClearance.ts`): room for a field's error line plus the
+  usual gap, so a refused field shows why above the keyboard. It is a
+  `withUnistyles` mapping in `BottomSheetKeyboardAwareScrollView` (sheets) and
+  `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (scrolling pages),
+  so an explicit `undefined` overrides it. The gap is kept between the keyboard
+  and the caret, measured from the input's bottom edge until a selection
+  arrives.
 - **`BottomSheetView`** is absolutely positioned with no bottom or height, so a
   scrollable inside it is never height-bounded and cannot scroll; `Sheet`'s
   `list` mode is the plain `flex: 1` view a list needs.
@@ -707,6 +729,12 @@ The rules are in `ui.md` § Forms; the mechanisms:
   `zIndex` orders siblings only and Android view flattening prunes layout-only
   wrappers. A missed level in a hand-rolled chain paints the dropdown UNDER later
   inputs — on device only, invisible to typecheck, lint and Jest.
+- **An inline list shows above the keyboard.** A keyboard-aware scroller keeps
+  the field in view, not the list under it. The open list asks its page or sheet
+  to show both (`useScrollToView`), and takes the height left when they are
+  taller than the room, so its last row is always reached. A field at the end of
+  a page or of a sheet sized to its content sets `reserveDropdownSpace`, as a
+  page scrolls no further than its content.
 
 ## Row actions
 
@@ -772,7 +800,8 @@ The rules are in `ui.md` § Forms; the mechanisms:
   input takes it as `ref` (`FormInput`, `FormTextArea`, `AmountInput`,
   `BaseInput`), an inline autocomplete as `chaining.inputRef`; a `modal` autocomplete is a button and takes none. A
   section with no input gives it a `focus` that scrolls the page to itself
-  through `useScrollToView`, which `Screen` and `Sheet` provide
+  through `useScrollToView`, which `Screen`, `Sheet` and
+  `BottomSheetFormScrollView` provide
   (`RecipeFormSection`; a sheet scrolls no further than it takes): a
   tap in the iOS title bar, Save included, scrolls the page to its top.
 - **A cap in the resolver's `context`** (what a stack holds, what a batch can

@@ -42,6 +42,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A title that names a switchable thing switches it (`header.switchable`); no separate action opens the same picker.
 - One way in per action: a menu or sheet never repeats an action a visible control offers.
 - A control in a header's action row carries the header action box: `theme.sizes.touchTarget.min`, 48 dp on Android and 44 pt on iOS (`gutterTargetGeometry`).
+- A button in a bar is `BarPressable`, which `BarActions` draws: iOS takes a tap in the platform's bar that no native control answers for one on the status bar, and scrolls the page to its top. Its style holds no colour, as Unistyles doesn't restyle RNGH's button; one with a fill is `AppPressable`. (iOS 27; seen on a simulator)
 - `scroll` and `none` pad by the bottom inset plus `pageBottom`; a `list` child reads `useScreenListInset()`.
 - Every scrolling page keeps a focused field above the keyboard; an action that must stay reachable while typing goes in `footer`.
 - `leadIn={false}` only where the first child brings its own lead-in.
@@ -102,7 +103,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 ## Motion (`docs/reanimated.md`)
 
 - The motion scale stops at 300 ms; a loop's longer period stays a literal.
-- Never branch an animation on reduce motion: Reanimated applies it; `useMotionEnabled()` is the one read, for what a zero duration can't stop. (react-native-reanimated 4.8.1)
+- Never branch an animation on reduce motion: Reanimated applies it; `useMotionEnabled()` is the one read, for what a zero duration can't stop. (react-native-reanimated 4.9.0)
 - State moving one node is a Reanimated CSS transition and a self-running loop a CSS animation, both gated by `useMotionEnabled()` (CSS ignores reduce motion); shared values are for gestures, scroll, live values and orchestrated motion.
 - A view that shows or hides in the flow is `Reveal`, its spacing inside it and never in its parent's `gap`; a row that leaves a list goes through `useRowPresence` over `useRowReflow`. An in-flow `exiting` leaves layout at once and is drawn over what moves into its place (`docs/reanimated.md`).
 - `LayoutAnimation.configureNext` animates nothing on Android: React Native attaches its driver only under `enableLayoutAnimationsOnAndroid`, default `false`. (react-native 0.88.2; seen on a device)
@@ -111,6 +112,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 - The default `Pressable` comes from `#components/atoms/themedComponents`; inside a `Swipeable`, a `GestureDetector` chain or `RectButton`-style coordination, use `GesturePressable`, RNGH's with TalkBack's press; RNGH's `ScrollView` only with RNGH gestures inside it, or for a horizontal scroller in a sheet.
 - A horizontal scroller inside a gorhom sheet is RNGH's `ScrollView` (`ChipScrollRow`): RN's does not scroll there. (@gorhom/bottom-sheet 5.2.14, react-native-gesture-handler 3.5.1; seen on a device)
+- A sheet's own drag is up or down only (`SHEET_DRAG` in `useStandardBottomSheet`): gorhom's starts on a move in any direction, and on Android it takes a sideways drag from the slider under the finger. (@gorhom/bottom-sheet 5.2.14; read in its code)
 - An RN `Pressable` inside a gorhom sheet on Android may drop its first tap: reproduce the drop before switching to `GesturePressable`, with the themed row on an inner `View`. (@gorhom/bottom-sheet 5.2.14; not reproduced 2026-12-01)
 - `SwipeAwareScrollComponent`'s `nestedScrollEnabled={false}` stays until a real-finger A/B measures it. (probe `scrollViewNestedScroll.library.test.tsx`)
 - Never pass `minDistance` beside `activeOffsetX`, and keep `dragOffsetFromRight` non-positive: `validatePanConfig` throws in `__DEV__`. (react-native-gesture-handler 3.5.1)
@@ -128,7 +130,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Typed input is never dropped without asking: a form in a sheet reports `useSheetUnsavedInput(formState.isDirty)`; a full-screen form takes `unsavedChanges` from `useFormScreenExit`, and a landed save leaves through its `leave`, never a `goBack`.
 - A text input is only ever `ThemedTextInput`, which resolves to `SheetTextInput` inside a sheet (`useInBottomSheet`), the input gorhom's keyboard handling waits for. (@gorhom/bottom-sheet 5.2.14)
 - A form sheet names no stops: without `snapPoints` it sizes to its content and gorhom's `interactive` lift raises it above the keyboard; its scroll view is plain, never keyboard-aware; a sheet set to `extend` has one stop. (@gorhom/bottom-sheet 5.2.14)
-- Never hardcode `bottomOffset` or pass it `undefined` (it defaults to `theme.spacing.md`): it is the gap kept between the keyboard and the caret, the input's bottom edge until a selection arrives. (react-native-keyboard-controller 1.22.5)
+- Never hardcode `bottomOffset` or pass it `undefined` (it defaults to `focusedFieldClearance`, room for the field's error line): it is the gap kept between the keyboard and the caret, the input's bottom edge until a selection arrives. (react-native-keyboard-controller 1.25.1)
 - A `Dialog` stays mounted and is driven by `visible`, so on iOS its content stays live through the fade-out and `onDismiss` fires; content goes in `DialogBody`, actions in `DialogFooter`. (react-native 0.88.2 `Modal`)
 - A dialog's content mounts on open, so a form inside starts fresh with no `reset`. (react-native 0.88.2 `Modal`)
 - A dialog button whose action presents native UI sets `afterClose`: iOS would present it from the dialog's modal, which stops responding. (iOS)
@@ -152,6 +154,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Autocomplete hooks use `useAutocompleteSearch`: `localFirst: true` only for a complete reference set; offline a network picker answers from `fallbackItems` by itself; `InlineAutocomplete` caps at 6, else a modal picker; a stacked picker sets `stackBehavior="push"`.
 - `DynamicFormFields` renders a `component` name through the registry `FieldRendererProvider` supplies; callbacks travel in `props`; an entry rendering its own message sets `ownsErrorDisplay`.
 - Where the client lets the user give more than the API accepts, cap the input at its control; where a platform control can't be capped, say so and never send a part silently.
+- Never set `letterSpacing` on a text input: iOS keeps it on the native field it reuses, so the next screen's field comes out spaced. (react-native 0.88.2; seen on a simulator)
 - Setting a password uses `newPasswordRule`; signing in uses `passwordRule`, each mirroring the server (`auth.test.ts`).
 
 ## Quantities and money (§ Quantities; § Money)

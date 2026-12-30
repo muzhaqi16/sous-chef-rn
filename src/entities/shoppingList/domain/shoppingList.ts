@@ -74,11 +74,6 @@ export interface ListDetail extends ShoppingList {
   /** The link that opens the list for whoever is sent it. */
   readonly shareLink: string | null;
   readonly templateName: string | null;
-  /** The template this list was made from. */
-  readonly basedOnTemplate: {
-    readonly id: string;
-    readonly name: string;
-  } | null;
 }
 
 /** A list the person makes; the device mints its id. */

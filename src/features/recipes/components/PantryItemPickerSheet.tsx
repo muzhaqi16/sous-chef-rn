@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import { FlashList } from '@shopify/flash-list';
 import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { StyleSheet } from 'react-native-unistyles';
@@ -76,7 +76,6 @@ const PantryItemPicker: React.FC<
 > = ({ line, stacks, onPick, onClose }) => {
   const { t } = useTranslation('recipes');
   const system = useReadingSystem();
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const [query, setQuery] = useState('');
   const found = useLocalSearch(stacksToPick(stacks, line), query, ['name']);
   const pickedId = line.option?.stack.id;
@@ -140,7 +139,6 @@ const PantryItemPicker: React.FC<
           </Text>
         }
         contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />
     </ListWithControls>

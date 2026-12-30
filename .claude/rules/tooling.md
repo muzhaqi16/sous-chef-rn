@@ -25,6 +25,6 @@ Review rules. Quality gates and hooks: `docs/development.md` § Quality gates.
 - Probe a lint rule with `npx eslint --stdin --stdin-filename <an existing file>`, writing nothing to the checkout; the type-aware parser needs the file to exist.
 - Test an `.npmrc` change on the npm that `engines.node` (`package.json`) brings, with an empty cache.
 - Update `docs/flashlist-performance-analysis.md` rather than start a new FlashList performance doc.
-- A Worklets version-mismatch red screen after an upgrade is stale build state: restart Metro with `--reset-cache`, delete `android/app/.cxx` and `android/app/build`, then `run-android --no-packager`; one that survives a clean rebuild is the library. (react-native-worklets 0.14.1)
+- A Worklets version-mismatch red screen after an upgrade is stale build state: restart Metro with `--reset-cache`, delete `android/app/.cxx` and `android/app/build`, then `run-android --no-packager`; one that survives a clean rebuild is the library. (react-native-worklets 0.15.0)
 - Under R8 optimize, a `-keep class X` with no members does not keep a class built by reflection: check a release dex with `dexdump` and read the crash buffer on a `localRelease` launch. (R8, AGP 9)
 - `AppTheme` sets `android:useBoundsForWidth` to `false` and `<application>` applies `@style/AppTheme`: without it, on Android 15+ a multi-line `TextInput` can wrap to a line React Native didn't measure, and one scrolls out of view. `Text` opts out itself. (react-native 0.88.2; seen on an Android 16 emulator)

@@ -1,9 +1,11 @@
 import React from 'react';
+import { Keyboard, Platform } from 'react-native';
 import { Text } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getScrollClearancePadding, TAB_BAR_HEIGHT } from '#constants/layout';
+import { focusedFieldClearance } from '#theme/focusedFieldClearance';
 import { lightTheme } from '#theme/themes';
 import {
   TabBarActionsProvider,
@@ -31,6 +33,8 @@ const GrownBar = () => {
 };
 
 describe('Screen', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   // The floating tab bar and its + overlay a tab root: without the clearance
   // its last rows sit under them, and a short overflow cannot scroll at all.
   it("scrolls a tab root's content out from under the floating tab bar", () => {
@@ -48,6 +52,48 @@ describe('Screen', () => {
       getScrollClearancePadding(0, TAB_BAR_HEIGHT),
     );
   });
+
+  it.each([
+    { on: 'the page itself', platform: 'android', depth: 0, closes: 1 },
+    {
+      on: 'the space around its content',
+      platform: 'android',
+      depth: 1,
+      closes: 1,
+    },
+    {
+      on: 'something in its content',
+      platform: 'android',
+      depth: 2,
+      closes: 0,
+    },
+    // iOS closes it for the page. (react-native's ScrollView)
+    { on: 'the page itself', platform: 'ios', depth: 0, closes: 0 },
+  ] satisfies { platform: typeof Platform.OS; [key: string]: unknown }[])(
+    'closes the keyboard $closes times for a tap on $on, on $platform',
+    ({ platform, depth, closes }) => {
+      jest.replaceProperty(Platform, 'OS', platform);
+      const dismiss = jest.spyOn(Keyboard, 'dismiss').mockClear();
+      render(
+        <Screen
+          header={{ variant: 'tab', title: 'Today' }}
+          scroll="scroll"
+          scrollTestID={PAGE}
+        >
+          <Text>Shopping list</Text>
+        </Screen>,
+      );
+
+      const page = { parentElement: null };
+      const content = { parentElement: page };
+      fireEvent(screen.getByTestId(PAGE), 'touchEnd', {
+        currentTarget: page,
+        target: [page, content, { parentElement: content }][depth],
+      });
+
+      expect(dismiss).toHaveBeenCalledTimes(closes);
+    },
+  );
 
   it('clears a tab bar a wrapped label grew, by the height it reports', () => {
     render(
@@ -94,9 +140,13 @@ describe('Screen', () => {
 
     // The Unistyles mock hands `uniProps` to the host unapplied.
     const fieldClearance = (): unknown => {
-      const props: { uniProps?: (theme: typeof lightTheme) => unknown } =
-        screen.getByTestId(PAGE).props;
-      return props.uniProps?.(lightTheme);
+      const props: {
+        uniProps?: (
+          theme: typeof lightTheme,
+          rt: { fontScale: number },
+        ) => unknown;
+      } = screen.getByTestId(PAGE).props;
+      return props.uniProps?.(lightTheme, { fontScale: 1 });
     };
 
     afterEach(() => {
@@ -116,7 +166,7 @@ describe('Screen', () => {
       expect(sticky).toContainElement(screen.getByText('Continue'));
       layOutFooter(120);
       expect(fieldClearance()).toEqual({
-        bottomOffset: 120 + lightTheme.spacing.md,
+        bottomOffset: 120 + focusedFieldClearance(lightTheme, 1),
       });
     });
 
@@ -133,7 +183,7 @@ describe('Screen', () => {
 
       layOutFooter(120);
       expect(fieldClearance()).toEqual({
-        bottomOffset: 120 - 34 + lightTheme.spacing.md,
+        bottomOffset: 120 - 34 + focusedFieldClearance(lightTheme, 1),
       });
     });
 

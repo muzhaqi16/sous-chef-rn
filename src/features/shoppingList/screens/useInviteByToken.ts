@@ -90,7 +90,7 @@ export function useInviteByToken(token: string | undefined) {
     if (!requireVerifiedEmail()) return false;
     return answered(
       invitationType === 'home'
-        ? await acceptHomeInvite(inviteToken)
+        ? await acceptHomeInvite({ token: inviteToken })
         : await acceptListInvite({ token: inviteToken }),
     );
   };
@@ -99,7 +99,7 @@ export function useInviteByToken(token: string | undefined) {
     if (invitationType === 'unknown') return false;
     return answered(
       invitationType === 'home'
-        ? await declineHomeInvite(inviteToken)
+        ? await declineHomeInvite({ token: inviteToken })
         : await declineListInvite({ token: inviteToken }),
     );
   };

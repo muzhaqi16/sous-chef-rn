@@ -21,11 +21,19 @@ import {
   stockCountSchema,
 } from './stockCountFormConfig';
 
+/**
+ * What a row can be answered: the server's answers, and that it was frozen, in
+ * time or only once its date had passed.
+ */
+export type GivenAnswer = StockCheckAnswer | 'FROZE_IT' | 'FROZE_LATE';
+
 // A row nobody answered has no `answer`. `seen` is the row as it showed when
 // answered, so a change that lands while the sheet is open is refused, never
 // counted over.
 const rowSchema = object({
-  answer: mixed<StockCheckAnswer>().oneOf(STOCK_CHECK_ANSWERS).optional(),
+  answer: mixed<GivenAnswer>()
+    .oneOf([...STOCK_CHECK_ANSWERS, 'FROZE_IT', 'FROZE_LATE'])
+    .optional(),
   seen: mixed<Seen>().optional(),
   // What is there, while the answer is another amount.
   count: stockCountSchema.optional().default(undefined),
@@ -58,7 +66,7 @@ export function amountGivenBy(
 export function stockCheckChoice(
   row: StockCheckRow,
   values: StockCheckRowValues | undefined,
-): Pick<RowAnswer, 'choice' | 'bought'> | null {
+): Omit<RowAnswer, 'row'> | null {
   const held: StockCheckChoice = {
     answer: row.stillGood ? 'STILL_GOOD' : 'STILL_HAVE',
   };
@@ -69,6 +77,11 @@ export function stockCheckChoice(
     case 'STILL_GOOD':
     case 'USED_UP':
       return { choice: { answer: values.answer } };
+    case 'FROZE_IT':
+      return { choice: held, isFrozen: true };
+    // Held, never vouched for: freezing leaves a passed date as it is.
+    case 'FROZE_LATE':
+      return { choice: { answer: 'STILL_HAVE' }, isFrozen: true };
     case 'THREW_OUT':
       return {
         choice: {

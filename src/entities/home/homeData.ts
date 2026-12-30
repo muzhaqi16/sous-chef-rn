@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq } from 'drizzle-orm';
 import type { HomeStock } from '#domain/pantryCheck';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { readInRow } from '#apollo/feed/readInRow';
+import { readIn, readInRow } from '#apollo/feed/readInRow';
 import type { Pantry } from '#entities/pantryItem/domain/pantry';
 import {
   PANTRY_ITEM_TABLE,
@@ -12,12 +12,15 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
+import { heldIn } from '#replica/heldRows';
 import { holdsKind, reachOf } from '#replica/localReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { REACH_TABLE, type RowStore } from '#replica/rowStore';
+import { serverRowOf } from '#replica/serverState';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
+import { useServerChange } from '#replica/useServerChange';
 import {
   heldReadLoading,
   readFeedAgain,
@@ -310,6 +313,33 @@ export function useSharedNeedsAt(pantryId: string | null): string | null {
 }
 
 /**
+ * What members share with each home that shares anything, as the server holds
+ * it; null before any home is held.
+ */
+function sharedNeedsOf(store: RowStore): string | null {
+  const homes = heldIn(store, [HOME_TABLE]).map(({ id }) => id);
+  if (homes.length === 0) return null;
+  const shared = homes.sort().flatMap(id => {
+    const needs = serverRowOf(store, HOME_TABLE, id)?.dietaryNeeds ?? [];
+    const restrictions = needs.flatMap(need => need.restrictions);
+    return restrictions.length > 0 ? [[id, restrictions]] : [];
+  });
+  return JSON.stringify(shared);
+}
+
+/** Runs `onChange` once the restrictions shared in any held home change. */
+export function useSharedNeedsChange(onChange: () => void): void {
+  const shared = useTableRead(
+    heldReplica(),
+    HOME_TABLE.name,
+    'shared-needs',
+    sharedNeedsOf,
+    null,
+  );
+  useServerChange(shared, onChange);
+}
+
+/**
  * Whether `pantryId` is one of `homeId`'s pantries, as the replica holds
  * them: `unknown` while the pantry is not held and not every pantry is.
  */
@@ -345,6 +375,13 @@ export function heldDefaultPantryId(homeId: string): string | null {
     .get();
   return pantry?.id ?? null;
 }
+
+/**
+ * The pantry a home the person just joined opens on, once the feed has read it
+ * in; null when the pass ends without one, as for a home that shares none.
+ */
+export const readInDefaultPantryId = (homeId: string): Promise<string | null> =>
+  readIn([PANTRY_TABLE.name], () => heldDefaultPantryId(homeId));
 
 /** Whether `homeId` is the only home the device holds. */
 export function isOnlyHeldHome(homeId: string): boolean {

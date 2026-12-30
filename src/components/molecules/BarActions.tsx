@@ -109,6 +109,7 @@ const BarActionButton: React.FC<{
 
   const button = (
     <ActionTarget
+      inBar
       style={styles.target(placement, isText)}
       onPress={action.onPress}
       menu={isText ? undefined : action.menu}

@@ -75,7 +75,7 @@ const FixCountForm: React.FC<FixCountFormProps> = ({
   const { t } = useTranslation('pantry');
   const stack = useStackCount(pantryItemId);
   const recordCount = useRecordCount();
-  const { canEditItems } = usePantryPermissions();
+  const { canEditItems } = usePantryPermissions(stack?.pantryId);
   const {
     control,
     getValues,

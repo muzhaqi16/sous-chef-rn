@@ -93,57 +93,35 @@ export function useMarkListTemplate(settle: WriteSettle) {
   return { markTemplate, sending };
 }
 
-/** A list's schedule: set, or its next occurrence moved on to `nextRecurrenceOn`. */
+/**
+ * A list's schedule. Its next list is due on `nextRecurrenceOn` (`YYYY-MM-DD`),
+ * else one period from the device's today, which is sent: left out, the server
+ * counts from the day the write reaches it.
+ */
 export function useListSchedule(settle: WriteSettle) {
   const { send } = useHeldListWrite(createRecurringShoppingListWrite, settle);
-  const schedule = async (
+  return async (
     listId: string,
     recurringPattern: RepeatPattern,
     recurringInterval: number,
-  ) =>
-    stands(
+    nextRecurrenceOn?: string,
+  ) => {
+    const schedule = {
+      recurringPattern,
+      recurringInterval,
+      nextRecurrenceOn:
+        nextRecurrenceOn ??
+        toDateKey(
+          advanceRecurringDate(recurringPattern, recurringInterval, new Date()),
+        ),
+    };
+    return stands(
       await send(listId, list => ({
-        input: {
-          id: listId,
-          version: list.version,
-          recurringPattern,
-          recurringInterval,
-        },
-        fields: {
-          isRecurring: true,
-          recurringPattern,
-          recurringInterval,
-          // The day the server names when the write names none.
-          nextRecurrenceOn: toDateKey(
-            advanceRecurringDate(
-              recurringPattern,
-              recurringInterval,
-              new Date(),
-            ),
-          ),
-        },
+        input: { id: listId, version: list.version, ...schedule },
+        fields: { isRecurring: true, ...schedule },
       })),
     );
-  /** `nextRecurrenceOn` is a day, `YYYY-MM-DD`. */
-  const advance = async (
-    listId: string,
-    recurringPattern: RepeatPattern,
-    recurringInterval: number,
-    nextRecurrenceOn: string,
-  ) =>
-    stands(
-      await send(listId, list => ({
-        input: {
-          id: listId,
-          version: list.version,
-          recurringPattern,
-          recurringInterval,
-          nextRecurrenceOn,
-        },
-        fields: { nextRecurrenceOn },
-      })),
-    );
-  return { schedule, advance };
+  };
 }
 
 export function useCancelListSchedule(settle: WriteSettle) {

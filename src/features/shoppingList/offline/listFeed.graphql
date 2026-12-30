@@ -85,11 +85,6 @@ query ListFeedSnapshot($input: SyncSnapshotsInput!) {
 # whole: the list screens', the pickers' and a copy's reads.
 fragment listFeed_list on ShoppingList {
   id
-  basedOnTemplate {
-    id
-    name
-    version
-  }
   budgetAmount {
     amount
     currencyCode

@@ -119,10 +119,11 @@ Without an account no server holds a copy, so the open `RowStore` states
   shows at once with or without an account.
 - **An update that changes a table** carries its rows over: each value stays, a
   new column or a new field inside a JSON column takes the table's default, and
-  `src/replica/columnMoves.ts` names the columns that were renamed.
+  `src/replica/columnMoves.ts` names the columns that were renamed, and any
+  dropped because nothing ever filled it.
   `releasedTables.test.ts` holds this against the tables of every release
   (`src/replica/releasedTables/<version>.json`), since a phone can update from
-  any of them: a column gone with no move, a column of another kind, or a new
+  any of them: a column gone that no move names, a column of another kind, or a new
   nested field the defaults don't fill fails it.
 - **A file that cannot be opened** is left as it is, and nothing opens in its
   place. The screens say so and offer to try again; clearing it asks first.

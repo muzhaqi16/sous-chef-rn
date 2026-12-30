@@ -1,8 +1,7 @@
 {
   "onBoarding": {
     "pendingInvitesTitle": "¡Tienes invitaciones de hogar pendientes!",
-    "pendingInvitesSubtitle": "Abre una invitación desde tus notificaciones para unirte a un hogar existente, o crea el tuyo",
-    "inviteOpenFromNotifications": "Abre esta invitación desde tus notificaciones, o desde el correo que te enviamos, para aceptarla.",
+    "pendingInvitesSubtitle": "Acepta una invitación para unirte a un hogar existente, o crea el tuyo",
     "createOwnHome": "Crear mi propio hogar",
     "skipForNow": "Omitir por ahora",
     "finishSetupLater": "Puedes continuar. Terminaremos la configuración cuando tengas conexión.",

@@ -69,8 +69,6 @@ export const pantryTestIDs = {
   itemStopTrackingDateButton: 'pantry-item-stop-tracking-date-button',
   itemStillGoodButton: 'pantry-item-still-good-button',
   itemFreezeButton: 'pantry-item-freeze-button',
-  stockCheckFreeze: (pantryItemId: string) =>
-    `pantry-stock-check-${pantryItemId}-freeze`,
   itemAddToListButton: 'pantry-item-add-to-list-button',
   /** The four jobs under the amount on the detail. */
   itemBoughtMoreButton: 'pantry-item-bought-more-button',

@@ -4,11 +4,26 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Card } from '#components/atoms/Card';
 import { Text } from '#components/atoms/Text';
+import { Button } from '#components/molecules/Button';
 import { formatRole } from '#utils/formatters/roleFormatters';
 import type { PendingInvite } from '#features/onboarding/domain/pendingInvite';
+import { onboardingTestIDs } from '#features/onboarding/testIDs';
 
-/** A home invitation waiting for the new account, redeemed by its link. */
-export const InviteCard = ({ invite }: { invite: PendingInvite }) => {
+interface InviteCardProps {
+  invite: PendingInvite;
+  onAccept: () => void;
+  accepting: boolean;
+  /** An invitation is being accepted, this one or another. */
+  disabled: boolean;
+}
+
+/** A home invitation waiting for the new account, and its accept. */
+export const InviteCard = ({
+  invite,
+  onAccept,
+  accepting,
+  disabled,
+}: InviteCardProps) => {
   const { t } = useTranslation('onboarding');
 
   return (
@@ -34,9 +49,14 @@ export const InviteCard = ({ invite }: { invite: PendingInvite }) => {
           </Text>
         </Text>
       </View>
-      <Text role="caption" tone="secondary">
-        {t('onBoarding.inviteOpenFromNotifications')}
-      </Text>
+      <Button
+        title={t('labels.accept')}
+        onPress={onAccept}
+        loading={accepting}
+        disabled={disabled}
+        testID={onboardingTestIDs.setupAcceptInvite(invite.id)}
+        fullWidth
+      />
     </Card>
   );
 };

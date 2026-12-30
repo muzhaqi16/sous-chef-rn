@@ -12,8 +12,3 @@ export interface InviteDisplay {
   /** The list's description; a home has none. */
   readonly description: string | null;
 }
-
-/** An invite as the person reaches it: by its id in the pending list, or by a link's token. */
-export type InviteReference =
-  | { readonly id: string; readonly token?: never }
-  | { readonly token: string; readonly id?: never };

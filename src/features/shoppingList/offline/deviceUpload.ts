@@ -294,7 +294,6 @@ export const SHOPPING_LIST_DEVICE_UPLOADS = {
   shopping_list: uploadOf(SHOPPING_LIST_TABLE, {
     kindKey: 'shopping_list',
     leavesOut: {
-      basedOnTemplate: 'No create states it',
       canMoveToPantry: 'The server works it out',
       completedItems: 'The server works it out',
       completionPercent: 'The server works it out',

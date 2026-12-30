@@ -226,18 +226,21 @@ describe('useOpenPantryItemBatch', () => {
         void result.current.write.openBatch('b1', said);
       });
 
-      expect(
-        result.current.batches.map(part => [
-          part.quantity,
-          part.isOpened,
-          part.expiresOn,
-        ]),
-      ).toEqual(
-        left.map(([held, isOpened]) => [
-          held,
-          isOpened,
-          inDays(isOpened ? 5 : 30),
-        ]),
+      // Read in no particular order: the sealed part's id is the device's own.
+      const parts = result.current.batches.map(part => [
+        part.quantity,
+        part.isOpened,
+        part.expiresOn,
+      ]);
+      expect(parts).toHaveLength(left.length);
+      expect(parts).toEqual(
+        expect.arrayContaining(
+          left.map(([held, isOpened]) => [
+            held,
+            isOpened,
+            inDays(isOpened ? 5 : 30),
+          ]),
+        ),
       );
       expect(result.current.stack?.activeBatchCount).toBe(left.length);
     },

@@ -7,6 +7,7 @@ import {
   holdsHome,
   isOnlyHeldHome,
   pantryInHome,
+  readInDefaultPantryId,
   useHomeListings,
   useHomeMember,
   useMembersOf,
@@ -203,11 +204,12 @@ describe('a joined home', () => {
   it('is held once the feed reads its row in', async () => {
     seedDevice();
     const catchUp = jest.spyOn(feedEngine, 'catchUp').mockImplementation(() => {
-      seedDevice(aHome({ id: 'home-2' }));
+      seedDevice(aHome({ id: 'home-2', pantries: ['pantry-2'] }));
     });
 
     await expect(holdsHome('home-2')).resolves.toBe(true);
     expect(catchUp).toHaveBeenCalled();
+    await expect(readInDefaultPantryId('home-2')).resolves.toBe('pantry-2');
   });
 
   it('waits for the row of a read still running', async () => {
@@ -229,5 +231,6 @@ describe('a joined home', () => {
     jest.spyOn(feedEngine, 'whenSettled').mockResolvedValue({});
 
     await expect(holdsHome('home-2')).resolves.toBe(false);
+    await expect(readInDefaultPantryId('home-2')).resolves.toBeNull();
   });
 });

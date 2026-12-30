@@ -192,8 +192,6 @@ describe('InvitationAcceptanceModal', () => {
     expect(screen.queryByText('Home invitation')).toBeNull();
   });
 
-  // The API discloses the token once, to the inviter, so a surface without
-  // one can never redeem: it says where the invite lives instead.
   it('offers no answer for an invite whose token it does not hold', () => {
     openInvite({ invitation: { ...listInvitation, token: undefined } });
 

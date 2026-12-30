@@ -429,6 +429,9 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
                   onIndexChange={handleIndexChange}
                   initialLayout={{ width: layout.width }}
                   swipeEnabled={false}
+                  // `auto` closes the keyboard as the tabs mount, which a search
+                  // begun on an empty list does under the typing.
+                  keyboardDismissMode="on-drag"
                   lazy={true}
                   overScrollMode="never"
                 />

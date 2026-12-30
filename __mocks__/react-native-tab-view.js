@@ -1,7 +1,9 @@
 // A pager-backed tab view Jest cannot load (it ships untransformed ESM): each
 // tab of the bar jumps to its scene, and only the focused scene is mounted.
+// Like the library, it closes the keyboard on mount and on a tab change unless
+// `keyboardDismissMode` says otherwise.
 const React = require('react');
-const { Pressable, Text, View } = require('react-native');
+const { Keyboard, Pressable, Text, View } = require('react-native');
 
 const LAYOUT = { width: 390, height: 844 };
 
@@ -28,7 +30,12 @@ const TabView = ({
   renderScene,
   renderTabBar,
   onIndexChange,
+  keyboardDismissMode = 'auto',
 }) => {
+  React.useEffect(() => {
+    if (keyboardDismissMode === 'auto') Keyboard.dismiss();
+  }, [keyboardDismissMode, navigationState.index]);
+
   const jumpTo = key =>
     onIndexChange(navigationState.routes.findIndex(route => route.key === key));
   const sceneProps = { jumpTo, layout: LAYOUT };

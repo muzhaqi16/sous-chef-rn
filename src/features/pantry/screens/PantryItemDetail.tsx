@@ -91,7 +91,7 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
 
   const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refreshAll);
 
-  const permissions = usePantryPermissions();
+  const permissions = usePantryPermissions(item?.pantryId);
   const withoutAccount = useUsesWithoutAccount();
 
   const actions = usePantryItemDetailActions({

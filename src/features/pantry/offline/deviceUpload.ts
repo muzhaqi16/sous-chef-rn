@@ -368,6 +368,27 @@ function freezingSends(stack: StackRow, context: UploadContext): UploadSend[] {
   ];
 }
 
+/** Turns on the alert a minimum asks for, which no create states. */
+const alertSends = ({ id, minQuantity }: StackRow): UploadSend[] =>
+  minQuantity
+    ? [
+        sendAtHeldVersion(
+          stackState(id),
+          UpdatePantryItemDocument,
+          ({ pantryItem }) =>
+            pantryItem && !pantryItem.isLowStockAlertEnabled
+              ? {
+                  input: {
+                    id: pantryItem.id,
+                    version: pantryItem.version,
+                    isLowStockAlertEnabled: true,
+                  },
+                }
+              : null,
+        ),
+      ]
+    : [];
+
 const stackOf = (
   { pantryItemId }: PackageRow,
   { rowsOf }: UploadContext,
@@ -425,7 +446,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       willLoseDateIfFrozen: 'The server works it out',
       willLoseDateIfThawed: 'The server works it out',
       image: 'A photo needs an account',
-      isLowStockAlertEnabled: 'Notifications need an account',
+      isLowStockAlertEnabled: 'A minimum turns it on',
       purchase:
         'Its unit price and store state it, and no create dates a purchase',
       portionUnit: 'portionUnitId states it',
@@ -446,7 +467,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       create: sendOf(CreatePantryItemDocument, {
         input: stackInputOf(stack, context),
       }),
-      details: freezingSends(stack, context),
+      details: [...freezingSends(stack, context), ...alertSends(stack)],
     }),
     needs: ({ pantryId, storageLocation: location, store }) => [
       { table: 'pantry', id: pantryId },

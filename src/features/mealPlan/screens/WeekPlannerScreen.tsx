@@ -92,6 +92,7 @@ export const WeekPlannerScreen: React.FC<WeekPlannerProps> = ({ route }) => {
           control={control}
           days={planner.days}
           daysPlanned={planner.daysPlanned}
+          plansAddedFor={planner.plansAddedFor}
           times={planner.times}
         />
       </SubScreen>

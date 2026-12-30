@@ -83,7 +83,10 @@ filters, and never add a recipe that isn't saved.
 `useRecipeMatches` reads `Recipe.pantryMatch(pantryId, servingsToCook, today)`
 over every page of the list's connection, 100 recipes a page:
 `savedRecipesConnection`, or `recipesConnection` for the ones the person wrote. It
-judges the whole library, then `useSavedMatching` filters the saves on the device
+asks on every visit, and keeps each recipe's answer in Apollo's cache under its
+pantry, servings and the diets that screened it, without the day: the next visit
+opens with those answers and replaces them as the new ones land. It judges the
+whole library, then `useSavedMatching` filters the saves on the device
 (`domain/pantryMatch.ts`):
 
 - **Can make**: nothing left to buy.
@@ -121,7 +124,8 @@ failed, the note offers the same way back. A change to the pantry's stock judges
 the library again. Until the new answer arrives, the old results show as still
 checking, and they are dropped if the read fails. A change to the person's diets,
 or to those shared in the pantry's home, judges it again too, and drops the old
-results at once: they say nothing of the new diet.
+results at once, the kept ones included (`dropScreenedAnswers`): they say nothing
+of the new diet.
 
 Reading a match never changes stock: cooking deducts only through the cook
 review on the Meal Plan.

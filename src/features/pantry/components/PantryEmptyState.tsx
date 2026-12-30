@@ -12,6 +12,18 @@ import { StyleSheet } from 'react-native-unistyles';
 
 export function PantryEmptyState({
   showSkeletons,
+  ...reason
+}: PantryEmptyStateProps) {
+  if (showSkeletons) return <PantryScreenSkeleton />;
+
+  return (
+    <View style={styles.emptyState}>
+      <EmptyReason {...reason} />
+    </View>
+  );
+}
+
+function EmptyReason({
   searchQuery,
   itemCount,
   locationFilter,
@@ -26,13 +38,11 @@ export function PantryEmptyState({
   onCreatePantry,
   overallItemCount,
   failure,
-}: PantryEmptyStateProps) {
+}: Omit<PantryEmptyStateProps, 'showSkeletons'>) {
   const { t } = useTranslation('pantry');
   const displayQuery =
     searchQuery.length > 30 ? searchQuery.slice(0, 30) + '...' : searchQuery;
   const noMatch = useNoMatchCopy(displayQuery, true);
-
-  if (showSkeletons) return <PantryScreenSkeleton />;
 
   if (noHomes) {
     return (
@@ -41,7 +51,6 @@ export function PantryEmptyState({
         icon="home-outline"
         title={t('pantryScreen.noHomeTitle')}
         description={t('pantryScreen.noHomeDescription')}
-        style={styles.emptyState}
         action={
           onSelectHome
             ? {
@@ -61,7 +70,6 @@ export function PantryEmptyState({
         icon="home-outline"
         title={t('errors.noHomeSelected')}
         description={t('pantryScreen.noHomeSelectedDescription')}
-        style={styles.emptyState}
         action={
           onSelectHome
             ? {
@@ -81,7 +89,6 @@ export function PantryEmptyState({
         icon="eye-off-outline"
         title={t('pantryScreen.pantriesHiddenTitle')}
         description={t('pantryScreen.pantriesHiddenDescription')}
-        style={styles.emptyState}
       />
     );
   }
@@ -93,7 +100,6 @@ export function PantryEmptyState({
         icon="basket-outline"
         title={t('pantryScreen.noPantriesTitle')}
         description={t('pantryScreen.noPantriesDescription')}
-        style={styles.emptyState}
         action={
           onCreatePantry
             ? {
@@ -107,11 +113,7 @@ export function PantryEmptyState({
   }
 
   if (failure) {
-    return (
-      <View style={styles.emptyState}>
-        <DataStateView state={failure.state} onRetry={failure.onRetry} />
-      </View>
-    );
+    return <DataStateView state={failure.state} onRetry={failure.onRetry} />;
   }
 
   if (searchQuery) {
@@ -123,7 +125,6 @@ export function PantryEmptyState({
         description={
           noMatch.description ?? t('pantryScreen.searchNoResultsDescription')
         }
-        style={styles.emptyState}
         action={
           onAddItem
             ? {
@@ -146,7 +147,6 @@ export function PantryEmptyState({
         icon="basket-outline"
         title={t('pantryScreen.tabEmptyTitle', { tabName })}
         description={t('pantryScreen.tabEmptyDescription')}
-        style={styles.emptyState}
       />
     );
   }
@@ -157,7 +157,6 @@ export function PantryEmptyState({
       icon="basket-outline"
       title={t('empty.noPantryItems')}
       description={t('pantryScreen.emptySubtitle')}
-      style={styles.emptyState}
       action={
         onAddItem
           ? {

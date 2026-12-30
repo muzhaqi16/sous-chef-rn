@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from '#i18n';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { toastService } from '#services/toastService';
+import { unselectMealPlan } from '#store/accessors';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import { DuplicatePlanSheet } from '#features/mealPlan/components/DuplicatePlanSheet';
 import { GenerateShoppingListSheet } from '#features/mealPlan/components/GenerateShoppingListSheet';
@@ -19,7 +20,6 @@ import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPla
 import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
-import { useSetSelectedMealPlanId } from '#store/useAppStore';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 export type MealPlanSheet =
@@ -51,7 +51,6 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
 }) => {
   const { t } = useTranslation('mealPlan');
   const { toShoppingListMain } = useAppNavigation();
-  const setSelectedMealPlanId = useSetSelectedMealPlanId();
   const { activePlanId, mealPlan } = plan;
   const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
   const { createTemplateFromPlan, creatingTemplate } = useMealTemplateActions();
@@ -63,9 +62,8 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   const handleDeletePlan = async (id: string) => {
     if (!(await deleteMealPlan(id))) return;
     toastService.success(t('mealPlanMain.mealPlanDeleted'));
-    // The active plan gone: clear the selection so the screen falls back to
-    // the next plan, or the empty state if none remain.
-    if (id === activePlanId) setSelectedMealPlanId(null);
+    // Its scope stays in reach until the server answers, so nothing else does.
+    unselectMealPlan(id);
   };
 
   return (

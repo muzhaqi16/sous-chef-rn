@@ -5,6 +5,7 @@ import {
   type DocumentNode,
   type OperationVariables,
   type TypedDocumentNode,
+  type Unmasked,
 } from '@apollo/client';
 import { addTypenameToDocument } from '@apollo/client/utilities';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
@@ -26,9 +27,9 @@ export function rawQuery<
   client: ApolloClient,
   query: DocumentNode | TypedDocumentNode<TData, TVariables>,
   variables: NoInfer<TVariables>,
-): Promise<{ data?: TData; error?: unknown }> {
+): Promise<{ data?: Unmasked<TData>; error?: unknown }> {
   return new Promise(resolve => {
-    let data: TData | undefined;
+    let data: Unmasked<TData> | undefined;
     // Named by `__typename` throughout, as the client's own reads are.
     ApolloLink.execute(
       client.link,
@@ -45,7 +46,7 @@ export function rawQuery<
           resolve({ error: new CombinedGraphQLErrors(result) });
         } else if (isRecord(result.data)) {
           // The link types no answer: this is the one the document selects.
-          data = result.data as TData;
+          data = result.data as Unmasked<TData>;
         }
       },
       error: (error: unknown) => resolve({ error }),

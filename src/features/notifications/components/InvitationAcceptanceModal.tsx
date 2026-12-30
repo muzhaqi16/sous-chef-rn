@@ -226,10 +226,8 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
         </View>
       </DialogBody>
       <DialogFooter>
-        {/* Actions. The token rides in the notification that delivered this
-              invite and the API discloses it once, so a surface holding none
-              says where the invite can be opened rather than offering a
-              control that has nothing to send. */}
+        {/* Actions. A notification that carries no invite has nothing to send,
+              so it says where the invite can be opened. */}
         {!token ? (
           <Text role="caption" tone="secondary">
             {t('invitationAcceptance.unavailableHere')}

@@ -1,12 +1,14 @@
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
+import { aPantry } from '#/test-utils/builders/pantry';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { getPantryPermissions } from '#features/pantry/domain/pantryPermissions';
 import { usePantryPermissions } from '../usePantryPermissions';
 
-const permissionsOn = (seed: Seed[]) =>
-  renderHookOnDevice(() => usePantryPermissions(), { seed }).result.current;
+const permissionsOn = (seed: Seed[], pantryId?: string) =>
+  renderHookOnDevice(() => usePantryPermissions(pantryId), { seed }).result
+    .current;
 
 const EVERYTHING = {
   canAddItems: true,
@@ -42,6 +44,27 @@ describe('usePantryPermissions', () => {
       canCreatePantry: false,
       canDeletePantry: false,
     });
+  });
+});
+
+describe('usePantryPermissions of a pantry', () => {
+  it.each([
+    { pantry: 'the selected home', pantryId: 'mine', canEditItems: true },
+    { pantry: 'another home', pantryId: 'theirs', canEditItems: false },
+    { pantry: 'a home not held', pantryId: 'unheld', canEditItems: true },
+  ])('reads the membership of its own home: $pantry', row => {
+    expect(
+      permissionsOn(
+        [
+          anAccount({ id: 'user-1' }),
+          aHome({ id: 'h1', pantries: ['mine'] }),
+          aHome({ id: 'h2', pantries: ['theirs'], role: 'GUEST' }),
+          aPantry({ id: 'mine', homeId: 'h1', selected: true }),
+          aPantry({ id: 'theirs', homeId: 'h2' }),
+        ],
+        row.pantryId,
+      ).canEditItems,
+    ).toBe(row.canEditItems);
   });
 });
 

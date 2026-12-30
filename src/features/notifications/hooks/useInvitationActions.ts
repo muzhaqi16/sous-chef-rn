@@ -53,18 +53,14 @@ export function useInvitationActions(invitation: InvitationData) {
   const { acceptListInvite, declineListInvite } = useAnswerListInvite();
 
   return {
-    /**
-     * The bearer token rides only in the notification that delivered it: the
-     * API stores a digest, so no lookup can hand one back. Read at render so a
-     * surface holding none can decline to offer the action.
-     */
+    /** Read at render, so a notification that carries none offers no answer. */
     token: invitation.token,
     acceptHome: async (token: string) =>
-      resultOf(await acceptHomeInvite(token)),
+      resultOf(await acceptHomeInvite({ token })),
     acceptList: async (token: string) =>
       resultOf(await acceptListInvite({ token })),
     declineHome: async (token: string) =>
-      resultOf(await declineHomeInvite(token)),
+      resultOf(await declineHomeInvite({ token })),
     declineList: async (token: string) =>
       resultOf(await declineListInvite({ token })),
   };

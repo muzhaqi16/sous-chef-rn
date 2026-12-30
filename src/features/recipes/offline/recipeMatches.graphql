@@ -1,6 +1,47 @@
-# One page of the person's saves, each recipe judged against one pantry at
-# `servingsToCook`, or at its own servings when omitted. Never cached: stock
-# moves under it.
+# What a pantry covers of one recipe at `servingsToCook`, or at its own servings
+# when omitted. Kept for each recipe a page answers, for the list to open with.
+fragment useRecipeMatches_recipe on Recipe {
+  version
+  id
+  pantryMatch(
+    pantryId: $pantryId
+    servingsToCook: $servingsToCook
+    today: $today
+  ) {
+    servingsToCook
+    shortIngredients {
+      id
+      name
+      item {
+        version
+        id
+      }
+    }
+    uncertainIngredients {
+      id
+      name
+      item {
+        version
+        id
+      }
+    }
+    expiredIngredients {
+      id
+      name
+      item {
+        version
+        id
+      }
+    }
+    untrackedBasics {
+      id
+    }
+    hasDietaryConflict
+  }
+}
+
+# One page of the person's saves, each recipe judged against one pantry. Sent
+# raw, and asked again on each visit, since stock moves under it.
 query SavedRecipeMatches(
   $pantryId: ID!
   $servingsToCook: Float
@@ -17,41 +58,7 @@ query SavedRecipeMatches(
           recipe {
             version
             id
-            pantryMatch(
-              pantryId: $pantryId
-              servingsToCook: $servingsToCook
-              today: $today
-            ) {
-              servingsToCook
-              shortIngredients {
-                id
-                name
-                item {
-                  version
-                  id
-                }
-              }
-              uncertainIngredients {
-                id
-                name
-                item {
-                  version
-                  id
-                }
-              }
-              expiredIngredients {
-                id
-                name
-                item {
-                  version
-                  id
-                }
-              }
-              untrackedBasics {
-                id
-              }
-              hasDietaryConflict
-            }
+            ...useRecipeMatches_recipe
           }
         }
       }
@@ -64,7 +71,7 @@ query SavedRecipeMatches(
 }
 
 # The same of the recipes the person wrote, which the API lists with the ones
-# they saved. Inline, not a shared fragment, whose fields are typed masked.
+# they saved.
 query OwnRecipeMatches(
   $pantryId: ID!
   $servingsToCook: Float
@@ -79,41 +86,7 @@ query OwnRecipeMatches(
         node {
           version
           id
-          pantryMatch(
-            pantryId: $pantryId
-            servingsToCook: $servingsToCook
-            today: $today
-          ) {
-            servingsToCook
-            shortIngredients {
-              id
-              name
-              item {
-                version
-                id
-              }
-            }
-            uncertainIngredients {
-              id
-              name
-              item {
-                version
-                id
-              }
-            }
-            expiredIngredients {
-              id
-              name
-              item {
-                version
-                id
-              }
-            }
-            untrackedBasics {
-              id
-            }
-            hasDietaryConflict
-          }
+          ...useRecipeMatches_recipe
         }
       }
       pageInfo {

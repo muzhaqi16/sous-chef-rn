@@ -11,8 +11,11 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { withoutUnit } from '#/test-utils/builders/reference';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
+import { saidRecorded } from '#/test-utils/stockMessages';
 import { addDaysToKey } from '#domain/dateKey';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -28,9 +31,9 @@ function pastDate(
   over: Partial<PantryItemSeed> = {},
   lacks: readonly string[] = [],
 ) {
-  const server = new EdgeServer().answers(RecordPantryStockCheckDocument, {
-    recordPantryStockCheck: null,
-  });
+  const server = new EdgeServer()
+    .answers(RecordPantryStockCheckDocument, { recordPantryStockCheck: null })
+    .answers(UpdatePantryItemDocument, { updatePantryItem: null });
   const alert = jest.spyOn(alertService, 'alert').mockImplementation();
   const { result } = renderHookOnDevice(
     () => ({ ask: useStillGood(), stack: usePantryItem('yogurt') }),
@@ -67,17 +70,25 @@ function pastDate(
     act(() => result.current.ask?.('yogurt'));
     return alert.mock.lastCall?.[2] ?? [];
   };
+  /** Answers the question that shows. */
+  const choose = async (text: string) => {
+    const choice = alert.mock.lastCall?.[2]?.find(
+      button => button.text === text,
+    );
+    if (!choice) throw new Error(`no choice ${text}`);
+    await act(async () => {
+      choice.onPress?.();
+    });
+  };
   return {
     server,
     ask,
     alert,
+    choose,
     stack: () => result.current.stack,
-    pick: async (text: string) => {
-      const choice = ask().find(button => button.text === text);
-      if (!choice) throw new Error(`no choice ${text}`);
-      await act(async () => {
-        choice.onPress?.();
-      });
+    pick: (text: string) => {
+      ask();
+      return choose(text);
     },
   };
 }
@@ -89,19 +100,60 @@ beforeEach(() => {
   jest.spyOn(toastService, 'success').mockImplementation();
 });
 
-it.each([
-  { most: 4, others: [] },
-  { most: 365, others: [t('stillGood.confirm', { duration: '7 days' })] },
+const FROZE_IT = t('freeze.stated');
+
+it.each<{ food: string; over: Partial<PantryItemSeed>; choices: string[] }>([
+  {
+    food: 'food allowed 4 days',
+    over: { stillGoodMaxDays: 4 },
+    choices: [YES, FROZE_IT],
+  },
+  {
+    food: 'food allowed a year',
+    over: { stillGoodMaxDays: 365 },
+    choices: [YES, t('stillGood.confirm', { duration: '7 days' }), FROZE_IT],
+  },
+  {
+    food: 'food in the freezer already',
+    over: { stillGoodMaxDays: 4, storageState: 'FROZEN' },
+    choices: [YES],
+  },
 ])(
-  'asks whether it is still good for the step the server gives, and another week where it allows $most days',
-  ({ most, others }) => {
+  'asks for the step the server gives, another week where it allows one, or whether it was frozen: $food',
+  ({ over, choices }) => {
     expect(
-      pastDate({ stillGoodMaxDays: most })
+      pastDate(over)
         .ask()
         .map(({ text }) => text),
-    ).toEqual([YES, ...others, t('labels.cancel')]);
+    ).toEqual([...choices, t('labels.cancel')]);
   },
 );
+
+it.each<{ food: string; over: Partial<PantryItemSeed>; advice: string[] }>([
+  {
+    food: 'food that keeps, by a guessed date',
+    over: { stillGoodMaxDays: 365, expiryKind: 'PERISHABLE_ESTIMATE' },
+    advice: [t('stillGood.look')],
+  },
+  {
+    food: 'raw meat, by a guessed date',
+    over: { stillGoodMaxDays: 2, expiryKind: 'PERISHABLE_ESTIMATE' },
+    advice: [t('stillGood.look'), t('stillGood.unseen')],
+  },
+  {
+    food: "food that keeps, by its label's date",
+    over: { stillGoodMaxDays: 365, expiryKind: 'LABEL' },
+    advice: [t('stillGood.look'), t('stillGood.labelDate')],
+  },
+])('gives the advice that fits $food', ({ over, advice }) => {
+  const stack = pastDate(over);
+  stack.ask();
+  expect(stack.alert).toHaveBeenCalledWith(
+    t('stillGood.title'),
+    advice.join(' '),
+    expect.anything(),
+  );
+});
 
 it.each([
   { why: 'the date is ahead', over: { expiresOn: day(2) } },
@@ -178,6 +230,7 @@ it('offers a few days or another week too, and sends the days picked', async () 
     offered('3 days'),
     offered('7 days'),
     offered('11 days'),
+    FROZE_IT,
     t('labels.cancel'),
   ]);
 
@@ -189,4 +242,75 @@ it('offers a few days or another week too, and sends the days picked', async () 
   ).toMatchObject([
     { input: { entries: [{ answer: 'STILL_GOOD', stillGoodDays: 7 }] } },
   ]);
+});
+
+it.each<{
+  went: string;
+  over: Partial<PantryItemSeed>;
+  picks: string[];
+  answer: string;
+  isPastDate: boolean;
+}>([
+  {
+    went: 'on the day of its date',
+    over: { expiresOn: day(0) },
+    picks: [FROZE_IT],
+    answer: 'STILL_GOOD',
+    isPastDate: false,
+  },
+  {
+    went: 'before a date now past',
+    over: {},
+    picks: [FROZE_IT, t('freeze.beforeDate')],
+    answer: 'STILL_GOOD',
+    isPastDate: false,
+  },
+  {
+    went: 'after its date',
+    over: {},
+    picks: [FROZE_IT, t('freeze.afterDate')],
+    answer: 'STILL_HAVE',
+    isPastDate: true,
+  },
+])(
+  'moves food frozen $went to the freezer, vouched for only if it went in on time, with Undo',
+  async ({ over, picks, answer, isPastDate }) => {
+    const yogurt = pastDate({
+      storageState: 'REFRIGERATED',
+      stillGoodMaxDays: 4,
+      batches: [],
+      ...over,
+    });
+    yogurt.ask();
+    for (const text of picks) await yogurt.choose(text);
+    await yogurt.server.answered(UpdatePantryItemDocument);
+
+    expect(
+      yogurt.server.requestsFor(RecordPantryStockCheckDocument),
+    ).toMatchObject([
+      { input: { entries: [{ pantryItemId: 'yogurt', answer }] } },
+    ]);
+    expect(yogurt.stack()).toMatchObject({
+      storageState: 'FROZEN',
+      wasPastDateWhenFrozen: isPastDate,
+    });
+    expect(saidRecorded()).toEqual([t('freeze.done', { name: 'Yogurt' })]);
+
+    const [, options] = jest.mocked(toastService.success).mock.lastCall ?? [];
+    await act(async () => options?.action?.onPress());
+    expect(yogurt.stack()?.storageState).toBe('REFRIGERATED');
+  },
+);
+
+it('says nothing was done where the move to the freezer is refused', async () => {
+  const yogurt = pastDate({
+    expiresOn: day(0),
+    storageState: 'REFRIGERATED',
+  });
+  yogurt.server.fails(UpdatePantryItemDocument, aRefusal('FORBIDDEN'));
+  await yogurt.pick(FROZE_IT);
+  await yogurt.server.answered(UpdatePantryItemDocument);
+
+  expect(yogurt.stack()?.storageState).toBe('REFRIGERATED');
+  expect(toastService.success).not.toHaveBeenCalled();
 });

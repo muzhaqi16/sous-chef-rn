@@ -66,7 +66,6 @@
     "alreadyIn": "Fai già parte di",
     "alreadyInThisHome": "Fai già parte di questa casa",
     "openHome": "Apri la casa",
-    "joinConflict": "Potresti già far parte di questa casa, oppure al momento non accetta nuovi membri.",
     "enterDifferentCode": "Inserisci un altro codice",
     "joinFailed": "Impossibile unirsi alla casa. Il codice potrebbe non essere valido o scaduto.",
     "pantryCount_one": "{{count}} dispensa",

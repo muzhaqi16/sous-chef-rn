@@ -1,4 +1,5 @@
 import React from 'react';
+import { isSameMonth } from 'date-fns';
 import { View } from 'react-native';
 import { Controller, type Control } from 'react-hook-form';
 import { StyleSheet } from 'react-native-unistyles';
@@ -6,26 +7,36 @@ import { SectionHeader } from '#components/atoms/SectionHeader';
 import { Text } from '#components/atoms/Text';
 import { Chip } from '#components/molecules/Chip';
 import { PeopleStepper } from '#components/molecules/PeopleStepper';
-import { fromDateKey } from '#domain/dateKey';
+import { fromDateKey, type DaySpan } from '#domain/dateKey';
 import { COOKS_FOR_MAX } from '#domain/servings';
 import type { WeekPlannerFormValues } from '#features/mealPlan/screens/weekPlannerFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useTranslation } from '#i18n';
-import { formatDayOfMonth, formatWeekdayShort } from '#utils/formatters/date';
+import {
+  formatDateRange,
+  formatDayOfMonth,
+  formatMonthDay,
+  formatWeekdayShort,
+} from '#utils/formatters/date';
 
 interface PlannerAnswersFormProps {
   control: Control<WeekPlannerFormValues>;
   /** The days a dinner can be planned for, and those that have one already. */
   days: readonly string[];
   daysPlanned: readonly string[];
+  /** The new plans that dinners on `nights` would go on. */
+  plansAddedFor: (nights: readonly string[]) => readonly DaySpan[];
   /** The time limits offered, in minutes. */
   times: readonly number[];
 }
 
-/** "Thu 17", as short as a chip needs. */
-const nightLabel = (day: string): string => {
+/** "Thu 17", as short as a chip needs; "Fri Jan 1" once the month has turned. */
+const nightLabel = (day: string, firstDay = day): string => {
   const date = fromDateKey(day);
-  return `${formatWeekdayShort(date)} ${formatDayOfMonth(date)}`;
+  const dayShown = isSameMonth(date, fromDateKey(firstDay))
+    ? formatDayOfMonth(date)
+    : formatMonthDay(date);
+  return `${formatWeekdayShort(date)} ${dayShown}`;
 };
 
 /** The three questions a week of dinners starts from, each already answered. */
@@ -33,6 +44,7 @@ export const PlannerAnswersForm: React.FC<PlannerAnswersFormProps> = ({
   control,
   days,
   daysPlanned,
+  plansAddedFor,
   times,
 }) => {
   const { t } = useTranslation('mealPlan');
@@ -48,7 +60,7 @@ export const PlannerAnswersForm: React.FC<PlannerAnswersFormProps> = ({
               {days.map(day => (
                 <Chip
                   key={day}
-                  label={nightLabel(day)}
+                  label={nightLabel(day, days[0])}
                   selected={field.value.includes(day)}
                   onPress={() =>
                     field.onChange(
@@ -64,10 +76,22 @@ export const PlannerAnswersForm: React.FC<PlannerAnswersFormProps> = ({
             {daysPlanned.length > 0 && (
               <Text role="caption" tone="secondary">
                 {t('weekPlanner.nightsPlanned', {
-                  days: daysPlanned.map(nightLabel).join(', '),
+                  days: daysPlanned
+                    .map(day => nightLabel(day, days[0]))
+                    .join(', '),
                 })}
               </Text>
             )}
+            {plansAddedFor(field.value).map(({ startsOn, endsOn }) => (
+              <Text key={startsOn} role="caption" tone="secondary">
+                {t('weekPlanner.newPlanFor', {
+                  dates: formatDateRange(
+                    fromDateKey(startsOn),
+                    fromDateKey(endsOn),
+                  ),
+                })}
+              </Text>
+            ))}
             {!!fieldState.error?.message && (
               <Text role="error" tone="error">
                 {fieldState.error.message}

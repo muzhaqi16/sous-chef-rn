@@ -1,7 +1,7 @@
 /**
- * The server suppresses in the user's CONFIGURED IANA zone, so the client must
- * evaluate in that same zone rather than the device's — otherwise a traveller
- * sees local and server suppression disagree.
+ * The server holds a push until the window ends in the account's CONFIGURED
+ * IANA zone, so the client reads the window in that zone, not the device's:
+ * a traveller would otherwise see the two disagree.
  */
 
 interface QuietHoursConfig {

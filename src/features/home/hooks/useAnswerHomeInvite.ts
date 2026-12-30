@@ -15,6 +15,7 @@ import {
   type SettledFailure,
   type SettleOptions,
 } from '#apollo/utils/settleMutation';
+import type { InviteReference } from '#domain/inviteReference';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import {
@@ -59,9 +60,10 @@ const refusalOptions = (
 });
 
 /**
- * Accept or decline a home invite by its token. `inviteId` is the pending
- * record a notification names, dropped once the invite is answered or found
- * spent; a link names none.
+ * Accept or decline a home invite, by its token (a notification or a link) or
+ * by its id (the pending invites). `inviteId` is the pending record a
+ * notification's token stands for, dropped once the invite is answered or
+ * found spent; a link names none.
  */
 export function useAnswerHomeInvite(inviteId?: string) {
   const { t } = useTranslation('home');
@@ -75,16 +77,18 @@ export function useAnswerHomeInvite(inviteId?: string) {
 
   const [accept] = useMutation(AcceptHomeInviteDocument, {
     // Runs for a refusal too: any but a spent one leaves the invite pending.
-    update: (cache, { data }) => {
-      if (appliedPayload(data) || isSpent(data)) dropInvite(cache, inviteId);
+    update: (cache, { data }, { variables }) => {
+      if (appliedPayload(data) || isSpent(data)) {
+        dropInvite(cache, variables.input.id ?? inviteId);
+      }
     },
   });
 
   const [decline] = useMutation(DeclineHomeInviteDocument, {
-    update: (cache, { data }) => {
+    update: (cache, { data }, { variables }) => {
       const payload = appliedPayload(data);
       if (!payload) {
-        if (isSpent(data)) dropInvite(cache, inviteId);
+        if (isSpent(data)) dropInvite(cache, variables.input.id ?? inviteId);
         return;
       }
       const { id } = payload.homeInvite;
@@ -93,9 +97,11 @@ export function useAnswerHomeInvite(inviteId?: string) {
     },
   });
 
-  const acceptHomeInvite = async (token: string): Promise<HomeInviteAnswer> => {
+  const acceptHomeInvite = async (
+    reference: InviteReference,
+  ): Promise<HomeInviteAnswer> => {
     const settled = await settleMutation(
-      () => accept({ variables: { input: { token } } }),
+      () => accept({ variables: { input: reference } }),
       refusalOptions(
         AcceptHomeInviteDocument,
         t('invitationAcceptance.acceptFailed'),
@@ -108,10 +114,10 @@ export function useAnswerHomeInvite(inviteId?: string) {
   };
 
   const declineHomeInvite = async (
-    token: string,
+    reference: InviteReference,
   ): Promise<HomeInviteAnswer> => {
     const settled = await settleMutation(
-      () => decline({ variables: { input: { token } } }),
+      () => decline({ variables: { input: reference } }),
       refusalOptions(
         DeclineHomeInviteDocument,
         t('invitationAcceptance.declineFailed'),

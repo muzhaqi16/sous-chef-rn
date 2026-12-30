@@ -24,16 +24,15 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import type { BarAction } from '#components/molecules/BarActions';
 import type { DataState } from '#hooks/app/useDataState';
-import {
-  KEYBOARD_DISMISS_MODE,
-  KEYBOARD_PERSIST_TAPS,
-} from '#components/templates/keyboardTaps';
+import { PAGE_KEYBOARD_TAPS } from '#components/atoms/keyboardTaps';
 import { getScrollClearancePadding } from '#constants/layout';
 import {
   ScrollToViewProvider,
   type ScrollToView,
 } from '#context/ScrollToViewContext';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { bringIntoView } from '#hooks/ui/useFocusedFieldInView';
+import { focusedFieldClearance } from '#theme/focusedFieldClearance';
 import { kitTestIDs } from '#components/testIDs';
 import { ScreenHeader } from './ScreenHeader';
 
@@ -147,13 +146,27 @@ export const Screen: React.FC<ScreenProps> = props => {
   // The footer rides above the keyboard, so a focused field must clear it.
   const [footerHeight, setFooterHeight] = useState(0);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
-  const scrollToView: ScrollToView = view => {
+  // Open, the keyboard covers the footer's bottom inset.
+  const footerOverKeyboard = footer
+    ? Math.max(footerHeight - insets.bottom, 0)
+    : 0;
+  const scrollToView: ScrollToView = (view, list) => {
     const page = scrollRef.current;
-    if (!page) return;
-    const { pageTop } = UnistylesRuntime.getTheme().layout;
+    if (!page) return 0;
+    const { layout, spacing } = UnistylesRuntime.getTheme();
+    if (list) {
+      return bringIntoView(page, {
+        from: view,
+        through: list,
+        gap: spacing.md + footerOverKeyboard,
+        animated: true,
+      });
+    }
+    const { pageTop } = layout;
     const { top } = view.getBoundingClientRect();
     const y = page.scrollTop + top - page.getBoundingClientRect().top - pageTop;
     page.scrollTo({ y: Math.max(y, 0), animated: true });
+    return 0;
   };
   const variant = header?.variant ?? (header ? 'standard' : 'none');
   // With a footer the footer clears the home indicator, so the content only
@@ -223,17 +236,14 @@ export const Screen: React.FC<ScreenProps> = props => {
           // Stated, not inherited: KeyboardAwareScrollView supplies no default
           // and RN's is `never`, which spends the first tap on dismissing the
           // keyboard instead of on the control the person aimed at.
-          keyboardShouldPersistTaps={KEYBOARD_PERSIST_TAPS}
-          keyboardDismissMode={KEYBOARD_DISMISS_MODE}
+          {...PAGE_KEYBOARD_TAPS}
           refreshControl={plainRefresh}
           onScroll={onScroll}
           testID={scrollTestID}
-          // Open, the keyboard covers the footer's bottom inset; a focused
-          // field keeps the usual gap above the part that still shows.
-          uniProps={theme => ({
+          // A focused field keeps its clearance above the footer that shows.
+          uniProps={(theme, rt) => ({
             bottomOffset:
-              theme.spacing.md +
-              (footer ? Math.max(footerHeight - insets.bottom, 0) : 0),
+              focusedFieldClearance(theme, rt.fontScale) + footerOverKeyboard,
           })}
         >
           <ScrollToViewProvider value={scrollToView}>

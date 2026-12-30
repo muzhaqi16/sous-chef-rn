@@ -14,6 +14,7 @@ export const catalogTestIDs = {
   reportItemCancelButton: 'report-item-cancel-button',
   reportItemSubmitButton: 'report-item-submit-button',
   dropdownSpacer: 'dropdown-spacer',
+  dropdownList: 'dropdown-list',
   /** `ItemPhotoViewer`'s "report wrong photo" on a public item's photo. */
   photoViewerReportButton: 'photo-viewer-report-button',
   /** `ItemPhotoViewer`'s "use this photo" for a household's entries. */

@@ -110,6 +110,17 @@ type SnapPointType = Parameters<
 >[2];
 
 /**
+ * A sheet's drag is up or down. Without it gorhom's starts on a move in any
+ * direction, and on Android takes a sideways one from the slider beneath the
+ * finger before the slider can claim it (@gorhom/bottom-sheet 5.2.14). The
+ * wider offset sideways lets a slanted swipe still move the sheet.
+ */
+const SHEET_DRAG = {
+  activeOffsetY: [-10, 10],
+  failOffsetX: [-20, 20],
+} satisfies Partial<BottomSheetModalProps>;
+
+/**
  * BottomSheetModal boilerplate: ref, insets, configs, back handler,
  * present/dismiss reconciliation, common props. The dim is the app-level
  * `GlobalBackdrop`, claimed and released here, decoupling the slot from the
@@ -214,6 +225,9 @@ export function useStandardBottomSheet({
       // A rapid blur → refocus interrupts the close, so gorhom never fires
       // onDismiss and a stale flag would swallow the next genuine one.
       blurDismissRef.current = false;
+      // A field focused beneath would keep the keyboard over the sheet and take
+      // what is typed.
+      Keyboard.dismiss();
       ref.current?.present();
     } else if (!active && isPresentedRef.current) {
       isPresentedRef.current = false;
@@ -326,6 +340,7 @@ export function useStandardBottomSheet({
   // Theme-derived `backgroundStyle` / `handleIndicatorStyle` come from the
   // wrapped `BottomSheetModal` above — no theme reads here.
   const modalProps: Partial<BottomSheetModalProps> = {
+    ...SHEET_DRAG,
     snapPoints,
     enablePanDownToClose: true,
     enableDynamicSizing,

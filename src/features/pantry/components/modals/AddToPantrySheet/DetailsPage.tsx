@@ -74,7 +74,6 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
         { paddingBottom: insets.bottom + 20 },
       ]}
       showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
     >
       <DropdownStack>
         <AmountInput
@@ -102,6 +101,8 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
         {holdsContents ? (
           <PackageContentsFields
             variant="inline"
+            // The page ends here, with no room to scroll the list into.
+            reserveDropdownSpace
             size={sizeInput}
             onSizeChange={setSizeInput}
             sizeError={sizeError}

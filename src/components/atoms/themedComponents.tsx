@@ -18,6 +18,7 @@ import { SheetTextInput } from '#components/atoms/SheetTextInput';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { StyleSheet, withUnistyles } from 'react-native-unistyles';
 
+import { focusedFieldClearance } from '#theme/focusedFieldClearance';
 import type { Theme } from '#theme/themes';
 
 // Shared withUnistyles wrappers for third-party components taking theme-derived
@@ -139,12 +140,12 @@ export const ThemedTextInput = ({
   );
 
 /** Keyboard-aware scroller for full-screen forms; `bottomOffset` defaults to
- *  `theme.spacing.md` (the library's 0 lands an input flush against the
+ *  `focusedFieldClearance` (the library's 0 lands an input flush against the
  *  keyboard). Sheets use `BottomSheetFormScrollView`, same default. */
 export const ThemedKeyboardAwareScrollView = withUnistyles(
   KeyboardAwareScrollView,
-  theme => ({
-    bottomOffset: theme.spacing.md,
+  (theme, rt) => ({
+    bottomOffset: focusedFieldClearance(theme, rt.fontScale),
   }),
 );
 
@@ -181,9 +182,9 @@ export const MutedActivityIndicator = withUnistyles(
 );
 
 // Android draws the arc on a disc that defaults to white in every theme. No
-// `progressViewOffset`: the hidden circle rests at `offset - diameter`, and RN's
-// touch targeting takes a GONE view, so any offset parks a dead square on the
-// list's top (react-native 0.88.2; seen on a device).
+// `progressViewOffset` but under a bar: the hidden circle rests at `offset -
+// diameter`, and RN's touch targeting takes a GONE view, so an offset parks a
+// dead square there (react-native 0.88.2; seen on a device).
 const refreshTheme = (theme: Theme) => ({
   colors: [theme.colors.primary],
   tintColor: theme.colors.primaryText,

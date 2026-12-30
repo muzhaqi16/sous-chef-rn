@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
+  Keyboard,
   View,
   type LayoutChangeEvent,
   type ReturnKeyTypeOptions,
+  type ViewInstance,
 } from 'react-native';
 // The dropdown must own its scroll gesture inside a draggable bottom sheet.
 // RNGH's ScrollView prevents the sheet's pan handler from interrupting it.
@@ -14,16 +16,20 @@ import { StyleSheet } from 'react-native-unistyles';
 // `placeholderTextColor` and falls back to the OS default, ignoring the theme.
 import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { assignRef, type FocusableInputRef } from '#components/atoms/inputRef';
+import { KEYBOARD_TAPS } from '#components/atoms/keyboardTaps';
 import { Label } from '#components/atoms/Label';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { Text } from '#components/atoms/Text';
 import { Divider } from '#components/atoms/Divider';
+import { useScrollToView } from '#context/ScrollToViewContext';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 
-/** Tallest the suggestion list is allowed to get; mirrored in `suggestionsContainer`. */
+/** Tallest the suggestion list is allowed to get. */
 const DROPDOWN_MAX_HEIGHT = 220;
+/** Shortest it is cut to where the keyboard leaves less room: two rows and a bit. */
+const DROPDOWN_MIN_HEIGHT = 110;
 /** The list's offset below the input; mirrored from `suggestionsContainer.marginTop`. */
 const DROPDOWN_GAP = 4;
 
@@ -111,6 +117,7 @@ export function InlineAutocomplete<T>({
     DROPDOWN_MAX_HEIGHT + DROPDOWN_GAP,
   );
   const [hasMeasuredDropdown, setHasMeasuredDropdown] = useState(false);
+  const [maxHeight, setMaxHeight] = useState(DROPDOWN_MAX_HEIGHT);
 
   const slicedItems = items.slice(0, maxResults);
 
@@ -143,13 +150,38 @@ export function InlineAutocomplete<T>({
     if (!isReservingSpace) {
       setDropdownHeight(DROPDOWN_MAX_HEIGHT + DROPDOWN_GAP);
       setHasMeasuredDropdown(false);
+      setMaxHeight(DROPDOWN_MAX_HEIGHT);
     }
   }
+
+  const root = useRef<ViewInstance>(null);
+  const list = useRef<ViewInstance>(null);
+  const scrollToView = useScrollToView();
+  // The scroller keeps the field above the keyboard, not the list under it. A
+  // list taller than the room is cut to it, or its last rows are out of reach.
+  const showList = () => {
+    if (!scrollToView || !root.current || !list.current) return;
+    const excess = scrollToView(root.current, list.current);
+    if (excess === 0) return;
+    const { height } = list.current.getBoundingClientRect();
+    setMaxHeight(Math.max(height - excess, DROPDOWN_MIN_HEIGHT));
+  };
+  const keyboardShown = useEffectEvent(showList);
+  // A field that already names something opens its list before the keyboard.
+  useEffect(() => {
+    if (!isDropdownOpen) return undefined;
+    const shown = Keyboard.addListener('keyboardDidShow', () =>
+      keyboardShown(),
+    );
+    return () => shown.remove();
+  }, [isDropdownOpen]);
 
   // Within one session the reserve only GROWS: a result set that shrinks as the
   // term narrows must not shrink the host with it. The first measurement is the
   // exception — it replaces the deliberately-too-tall placeholder outright.
   const handleDropdownLayout = (event: LayoutChangeEvent) => {
+    showList();
+    if (!reserveDropdownSpace) return;
     const measured = event.nativeEvent.layout.height + DROPDOWN_GAP;
     setHasMeasuredDropdown(true);
     setDropdownHeight(prev =>
@@ -199,7 +231,7 @@ export function InlineAutocomplete<T>({
     <>
       {/* collapsable={false}: this view carries the dropdown's own zIndex; if
           Android view flattening pruned it, the overlay would lose its stacking. */}
-      <View style={variantStyles.container} collapsable={false}>
+      <View ref={root} style={variantStyles.container} collapsable={false}>
         <View style={variantStyles.labelled}>
           {label ? (
             <Label required={required} {...field.labelProps}>
@@ -246,12 +278,14 @@ export function InlineAutocomplete<T>({
         ) : null}
         {!!isDropdownOpen && (
           <View
-            style={variantStyles.suggestionsContainer}
-            onLayout={reserveDropdownSpace ? handleDropdownLayout : undefined}
+            ref={list}
+            testID={catalogTestIDs.dropdownList}
+            style={[variantStyles.suggestionsContainer, { maxHeight }]}
+            onLayout={handleDropdownLayout}
           >
             <ScrollView
               style={variantStyles.scrollView}
-              keyboardShouldPersistTaps="handled"
+              {...KEYBOARD_TAPS}
               nestedScrollEnabled={true}
               showsVerticalScrollIndicator={true}
             >
@@ -359,7 +393,6 @@ const styles = StyleSheet.create(theme => ({
     borderWidth: theme.borderWidth.hairline,
     borderColor: theme.colors.border,
     marginTop: DROPDOWN_GAP,
-    maxHeight: DROPDOWN_MAX_HEIGHT,
     zIndex: theme.zIndex.dropdown,
     overflow: 'hidden',
     ...theme.shadows.lg,

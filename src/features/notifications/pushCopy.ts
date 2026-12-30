@@ -28,7 +28,10 @@ const NOTIFICATION_TYPE_BY_VALUE = byValue(Object.values(NotificationType));
 const COLLABORATOR_ROLE_BY_VALUE = byValue(Object.values(CollaboratorRole));
 const EXPIRY_KIND_BY_VALUE = byValue(Object.values(ExpiryKind));
 
-const readType = (value: string | undefined): NotificationType | null =>
+/** The type a push spells; null for none, or one this build predates. */
+export const readNotificationType = (
+  value: string | undefined,
+): NotificationType | null =>
   (value === undefined ? undefined : NOTIFICATION_TYPE_BY_VALUE.get(value)) ??
   null;
 
@@ -153,7 +156,10 @@ const readCopyData = (
       return {
         kind: 'lowStock',
         itemName: data.itemName,
-        currentQuantity: readCount(data.currentQuantity),
+        left: {
+          value: readCount(data.currentQuantity),
+          symbol: data.unitSymbol,
+        },
       };
     case NotificationType.ExpiryReminder:
       // One item names it; the weekly digest names several.
@@ -271,7 +277,7 @@ export const getPushTrayCopy = (
     };
   }
 
-  const type = readType(data.type);
+  const type = readNotificationType(data.type);
   if (!type) return fallback;
 
   const copy = getNotificationCopy(

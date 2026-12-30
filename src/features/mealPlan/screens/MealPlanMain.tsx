@@ -154,12 +154,7 @@ const MealPlanMainInner: React.FC = () => {
     refetch: refetchPlans,
   } = useMealPlans();
 
-  // Resolves the active plan, and owns the fallback when the selected one
-  // turns out to be deleted or unshared.
-  const plan = useActiveMealPlan({
-    currentPlanId: currentPlan?.id ?? null,
-    planIds: mealPlans.map(held => held.id),
-  });
+  const plan = useActiveMealPlan(currentPlan?.id ?? null);
   const { activePlanId, mealPlan: activeMealPlan, meals, refetch } = plan;
   const figures = useMealPlanFigures(activePlanId);
   const setGoals = useSetNutritionGoals(

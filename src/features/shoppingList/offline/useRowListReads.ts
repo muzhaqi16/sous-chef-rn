@@ -100,7 +100,6 @@ const detailOf = (
   shareCode: list.shareCode,
   shareLink: list.shareLink?.universal ?? null,
   templateName: list.templateName,
-  basedOnTemplate: list.basedOnTemplate,
 });
 
 const collaboratorOf = (

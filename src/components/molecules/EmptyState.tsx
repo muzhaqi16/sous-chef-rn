@@ -6,6 +6,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Button } from '#components/molecules/Button';
 import type { IconName, IconSizeName } from '#components/atoms/Icon';
 import { Icon } from '#components/atoms/Icon';
+import { PageCentre } from '#components/atoms/PageCentre';
 import { Text } from '#components/atoms/Text';
 import { motion } from '#theme/motion';
 
@@ -61,9 +62,6 @@ export interface EmptyStateProps {
   /** Icon library (default: uses Icon component default) */
   iconLibrary?: string;
 
-  /** Container alignment */
-  alignment?: 'flex-start' | 'center';
-
   /**
    * `full` fills the screen a list would have occupied; `compact` sits inside
    * a card or a section, with the badge and the vertical rhythm scaled down.
@@ -88,7 +86,6 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   iconSize,
   iconColor,
   iconLibrary,
-  alignment = 'center',
   size = 'full',
   style,
   testID,
@@ -137,12 +134,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     );
   };
 
-  return (
+  const state = (
     <Animated.View
       entering={containerEntering}
       testID={testID}
       accessibilityRole="summary"
-      style={[variantStyles.container, { justifyContent: alignment }, style]}
+      style={[variantStyles.container, size === 'compact' && style]}
     >
       {renderIcon()}
       <Text
@@ -214,6 +211,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       )}
     </Animated.View>
   );
+
+  return size === 'compact' ? (
+    state
+  ) : (
+    <PageCentre style={style}>{state}</PageCentre>
+  );
 };
 
 const styles = StyleSheet.create(theme => ({
@@ -221,7 +224,7 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     variants: {
       size: {
-        full: { flex: 1, paddingHorizontal: theme.spacing['2xl'] },
+        full: { paddingHorizontal: theme.spacing['2xl'] },
         compact: {
           paddingHorizontal: theme.spacing.md,
           paddingVertical: theme.spacing.lg,

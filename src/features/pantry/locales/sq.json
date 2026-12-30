@@ -12,13 +12,23 @@
   },
   "stillGood": {
     "title": "A është ende i mirë?",
-    "body": "Kontrolloni pamjen dhe erën. Mishi dhe peshku i papjekur mund të mos jenë të sigurt edhe kur duken mirë. Mos e ndryshoni kurrë datën e qumështit për foshnja ose datën e fundit të sigurt të konsumit.",
+    "look": "Kontrolloni pamjen dhe erën.",
+    "unseen": "Mund të mos jetë i sigurt edhe kur duket mirë.",
+    "labelDate": "Mos e ndryshoni kurrë datën e qumështit për foshnja ose datën e fundit të sigurt të konsumit.",
+    "askAgain": "Mbahet edhe {{duration}}, pastaj do t’ju pyesim përsëri.",
     "confirm": "Po, edhe për {{duration}}",
     "done": "{{name}} mbahet edhe {{duration}}"
   },
   "freeze": {
     "action": "Ngrije",
+    "stated": "E ngriva",
     "suggestion": "Ngrije që të ruhet rreth {{duration}}",
+    "beforeDate": "U ngri para datës",
+    "afterDate": "U ngri pas datës",
+    "askWhen": "A u ngri para datës?",
+    "countedBefore": "Llogaritet si i ngrirë para datës.",
+    "staysPast": "Ushqimi i ngrirë pas datës mbetet i shënuar si i skaduar.",
+    "undo": "Zhbëj ngrirjen",
     "done": "{{name}} kaloi në ngrirje",
     "thawed": "{{name}} doli nga ngrirja",
     "thawedTip": "Shkrijeni në frigorifer dhe përdoreni së shpejti"
@@ -325,6 +335,8 @@
     "stockCheckChanged_other": "{{count}} ndryshuan",
     "stockCheckAreGone_one": "{{count}} mbaroi",
     "stockCheckAreGone_other": "{{count}} mbaruan",
+    "stockCheckAreFrozen_one": "{{count}} është në ngrirje",
+    "stockCheckAreFrozen_other": "{{count}} janë në ngrirje",
     "stockCheckAllGoneTitle": "Këta artikuj nuk janë më në qilarin tënd",
     "stockCheckAllGoneBody": "U përdorën ose u hoqën, ndoshta nga një pajisje tjetër.",
     "stockDoubtNotConfirmed": "Pa u kontrolluar prej kohësh",

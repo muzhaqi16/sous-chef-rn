@@ -19,6 +19,7 @@ import {
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import {
+  isInFreezer,
   isKeptFrozen,
   withItsUnit,
 } from '#entities/pantryItem/domain/pantryItem';
@@ -34,7 +35,11 @@ import type {
   StackAnswer,
   StackToCheck,
 } from '#features/pantry/domain/stockCheck';
-import { daysUntilExpiry, type StillGoodMove } from '#domain/expiry';
+import {
+  daysUntilExpiry,
+  MAX_STILL_GOOD_DAYS,
+  type StillGoodMove,
+} from '#domain/expiry';
 import type { RefusalKind } from '#domain/refusal';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
@@ -69,6 +74,7 @@ const datedStackOf = (stack: PantryItemRow): DatedStack => ({
     ...storageOf(stack),
     wasPastDateWhenFrozen: stack.wasPastDateWhenFrozen,
   }),
+  isInFreezer: isInFreezer(storageOf(stack)),
   seen: see(stack),
 });
 
@@ -118,9 +124,6 @@ function movesOnePackage(id: string, today: string): boolean {
   });
   return due.length === 1;
 }
-
-/** The most days the API lets one answer give. */
-const MAX_STILL_GOOD_DAYS = 365;
 
 /**
  * The days a Still good states, null for the API's own step. That doubles on

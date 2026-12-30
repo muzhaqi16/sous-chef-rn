@@ -8,6 +8,7 @@ import { OnboardingErrorBoundary } from '#components/providers/ScreenErrorBounda
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { OnboardingStepScaffold } from '#features/onboarding/components/OnboardingStepScaffold';
 import { InviteCard } from '#features/onboarding/components/InviteCard';
+import { useAcceptInvite } from '#features/onboarding/hooks/useAcceptInvite';
 import {
   startOnboardingSetup,
   useOnboardingSetup,
@@ -20,8 +21,17 @@ const OnboardingSetupScreenComponent = () => {
   const { t } = useTranslation('onboarding');
   useScreenTransition('OnboardingSetupScreen');
   const setup = useOnboardingSetup();
-  const { invites } = useOnboardingInvites();
+  const { invites, refetch } = useOnboardingInvites();
   const { navigateToNextStep } = useOnboardingNavigation();
+  const { accept, accepting } = useAcceptInvite({
+    onJoined: () => navigateToNextStep('OnboardingSetup'),
+    onRefused: refetch,
+  });
+  // An accepted invitation is not pending while its home is read in.
+  const shown =
+    accepting && !invites.some(invite => invite.id === accepting.id)
+      ? [accepting, ...invites]
+      : invites;
 
   // Setup runs on while the questions are answered.
   const choose = (createMissingHome: boolean) => {
@@ -36,22 +46,33 @@ const OnboardingSetupScreenComponent = () => {
       primary={{
         label: t('onBoarding.createOwnHome'),
         onPress: () => choose(true),
+        variant: 'secondary',
+        disabled: !!accepting,
         testID: onboardingTestIDs.setupCreateHome,
       }}
       testID={onboardingTestIDs.setupScreen}
     >
-      <View style={styles.invites}>
-        <Text role="bodyStrong" style={styles.invitesTitle}>
-          {t('labels.pendingInvitations')}
-        </Text>
-        {invites.map(invite => (
-          <InviteCard key={invite.id} invite={invite} />
-        ))}
-      </View>
+      {shown.length > 0 ? (
+        <View style={styles.invites}>
+          <Text role="bodyStrong">{t('labels.pendingInvitations')}</Text>
+          {shown.map(invite => (
+            <InviteCard
+              key={invite.id}
+              invite={invite}
+              onAccept={() => {
+                void accept(invite);
+              }}
+              accepting={accepting?.id === invite.id}
+              disabled={!!accepting}
+            />
+          ))}
+        </View>
+      ) : null}
       <Button
         title={t('onBoarding.skipForNow')}
         onPress={() => choose(false)}
         variant="ghost"
+        disabled={!!accepting}
         testID={onboardingTestIDs.setupSkipHome}
       />
     </OnboardingStepScaffold>
@@ -60,7 +81,7 @@ const OnboardingSetupScreenComponent = () => {
 
 /**
  * Opened by the setup runner when the account has no home and invitations
- * wait: a home of one's own, or none until an invitation is accepted.
+ * wait: join one, make a home of one's own, or neither for now.
  */
 export const OnboardingSetupScreen = () => (
   <OnboardingErrorBoundary>
@@ -71,8 +92,6 @@ export const OnboardingSetupScreen = () => (
 const styles = StyleSheet.create(theme => ({
   invites: {
     marginVertical: theme.spacing.lg,
-  },
-  invitesTitle: {
-    marginBottom: theme.spacing.md,
+    gap: theme.spacing.md,
   },
 }));

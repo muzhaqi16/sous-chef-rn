@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { TextLink } from '#components/atoms/TextLink';
 import { useTranslation } from '#i18n';
-import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import { Sheet } from '#components/templates/Sheet';
 import { FlashList } from '@shopify/flash-list';
 import { MVCP_DISABLED } from '#constants/flashListDefaults';
@@ -91,7 +91,6 @@ const IngredientSelector: React.FC<{
   screen: IngredientSelectorSheetProps['screen'];
 }> = ({ screen }) => {
   const { t } = useTranslation('recipes');
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const [query, setQuery] = useState('');
   const { results: shownPantryItems } = useDeferredSearch({
     items: screen.pantryItems,

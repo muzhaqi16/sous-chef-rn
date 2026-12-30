@@ -145,34 +145,16 @@ export const JoinHomeByCodeScreen: React.FC<
     // Manual-entry state — no code chosen yet.
     if (!code) {
       return (
-        <View style={styles.content}>
-          <View style={styles.iconContainer}>
-            <Icon name="home-outline" size="xl" tone="primary" />
-          </View>
-          <Text
-            role="heading"
-            accessibilityRole="header"
-            align="center"
-            style={styles.title}
-          >
-            {t('joinHome.enterCodeTitle')}
-          </Text>
-          <Text
-            role="body"
-            tone="secondary"
-            align="center"
-            style={styles.description}
-          >
-            {t('joinHome.enterCodeDescription')}
-          </Text>
-          <CodeEntryForm
-            defaultCode={lastCode}
-            placeholder={t('labels.enterJoinCode')}
-            submitLabel={t('joinHome.findHome')}
-            requiredMessage={() => t('labels.pleaseEnterAJoinCode')}
-            onSubmit={setCode}
-          />
-        </View>
+        <CodeEntryForm
+          icon="home-outline"
+          title={t('joinHome.enterCodeTitle')}
+          description={t('joinHome.enterCodeDescription')}
+          defaultCode={lastCode}
+          placeholder={t('labels.enterJoinCode')}
+          submitLabel={t('joinHome.findHome')}
+          requiredMessage={() => t('labels.pleaseEnterAJoinCode')}
+          onSubmit={setCode}
+        />
       );
     }
 
@@ -240,18 +222,14 @@ export const JoinHomeByCodeScreen: React.FC<
     );
   };
 
-  return (
-    <SubScreen title={t('labels.joinHome')} scroll="none">
-      {renderBody()}
-    </SubScreen>
-  );
+  return <SubScreen title={t('labels.joinHome')}>{renderBody()}</SubScreen>;
 };
 
 export default JoinHomeByCodeScreen;
 
 const styles = StyleSheet.create(theme => ({
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingVertical: theme.spacing.xl,
     alignItems: 'center',
     justifyContent: 'center',
@@ -261,9 +239,6 @@ const styles = StyleSheet.create(theme => ({
   },
   title: {
     marginBottom: theme.spacing.sm,
-  },
-  description: {
-    marginBottom: theme.spacing.xl,
   },
   previewCard: {
     width: '100%',

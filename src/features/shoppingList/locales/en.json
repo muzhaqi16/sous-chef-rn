@@ -72,7 +72,6 @@
     "notRecurring": "This list does not repeat, so there is no next one to make.",
     "recurringListName": "{{name}} - {{date}}",
     "templateSection": "Templates",
-    "basedOnTemplate": "Based on",
     "createFromTemplate": "Create list from template",
     "copySourceNotLoaded": "This list isn't fully on your device yet. Copy it once you're connected.",
     "copyLinesSkipped_one": "{{count}} line was left out because it names no item.",

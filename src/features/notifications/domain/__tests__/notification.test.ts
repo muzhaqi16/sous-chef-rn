@@ -32,16 +32,19 @@ describe('what an expiry reminder opens', () => {
 
 describe('what a notification asks the person to do', () => {
   it.each([
-    ['HOME_INVITATION', ['milk'], 'ACCEPT_HOME_INVITE'],
-    ['MEMBERSHIP_INVITE', [], 'ACCEPT_HOME_INVITE'],
-    ['COLLABORATION_INVITE', [], 'ACCEPT_SHOPPING_LIST_INVITE'],
-    ['EXPIRY_REMINDER', ['milk'], 'VIEW_EXPIRING_ITEMS'],
+    ['HOME_INVITATION', true, 'ACCEPT_HOME_INVITE'],
+    ['MEMBERSHIP_INVITE', false, 'ACCEPT_HOME_INVITE'],
+    ['COLLABORATION_INVITE', false, 'ACCEPT_SHOPPING_LIST_INVITE'],
+    ['EXPIRY_REMINDER', true, 'VIEW_EXPIRING_ITEMS'],
     // A reminder naming no stack has nothing for the action to act on.
-    ['EXPIRY_REMINDER', [], null],
-    ['LOW_STOCK', ['milk'], null],
-  ] as const)('a %s naming %j asks %s', (type, stacks, action) => {
-    expect(notificationAction(type, stacks)).toBe(action);
-  });
+    ['EXPIRY_REMINDER', false, null],
+    ['LOW_STOCK', true, null],
+  ] as const)(
+    'a %s (names a stack: %s) asks %s',
+    (type, namesStack, action) => {
+      expect(notificationAction(type, { namesStack })).toBe(action);
+    },
+  );
 });
 
 describe('what an authored notification attaches', () => {

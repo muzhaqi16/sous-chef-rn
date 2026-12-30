@@ -1,5 +1,6 @@
 import type { DaySpan } from '#domain/dateKey';
 import type { ExpiryKind } from '#domain/expiry';
+import type { MeasureReadingShape } from '#domain/measure';
 import type { NotificationCategory } from './notificationCategory';
 
 /** What a notification is about. */
@@ -133,9 +134,9 @@ export type NotificationData =
     }
   | {
       readonly kind: 'lowStock';
-      /** Absent when the server cannot name the unit it is in. */
-      readonly currentQuantity?: number;
       readonly itemName: string;
+      /** Absent when the server cannot name the unit it is in. */
+      readonly left?: MeasureReadingShape;
     }
   | {
       readonly kind: 'mealPlanReminder';
@@ -269,12 +270,12 @@ export const reminderStackIds = ({
 };
 
 /**
- * What a notification of `type` asks the person to do. An expiry reminder
- * naming no stack (`stackIds` empty) has nothing to act on.
+ * What a notification of `type` asks the person to do. An expiry reminder that
+ * names no stack has nothing to act on.
  */
 export const notificationAction = (
   type: NotificationType,
-  stackIds: readonly string[],
+  { namesStack }: { namesStack: boolean },
 ): NotificationAction | null => {
   switch (type) {
     case 'HOME_INVITATION':
@@ -283,7 +284,7 @@ export const notificationAction = (
     case 'COLLABORATION_INVITE':
       return 'ACCEPT_SHOPPING_LIST_INVITE';
     case 'EXPIRY_REMINDER':
-      return stackIds.length === 0 ? null : 'VIEW_EXPIRING_ITEMS';
+      return namesStack ? 'VIEW_EXPIRING_ITEMS' : null;
     case 'ACCOUNT_WARNING':
     case 'COLLABORATION_ACCEPTED':
     case 'COLLABORATION_DECLINED':

@@ -19,6 +19,7 @@ export const onboardingTestIDs = {
   setupScreen: 'onboarding-setup-screen',
   setupCreateHome: 'onboarding-setup-create-home',
   setupSkipHome: 'onboarding-setup-skip-home',
+  setupAcceptInvite: (id: string) => `onboarding-setup-accept-invite-${id}`,
   /** The household question: who the user cooks for. */
   householdScreen: 'onboarding-household-screen',
   householdChoice: (choice: string) => `onboarding-household-${choice}`,

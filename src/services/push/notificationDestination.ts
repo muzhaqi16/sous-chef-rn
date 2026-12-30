@@ -6,7 +6,10 @@ import {
 } from '@react-navigation/native';
 import type { DaySpan } from '#domain/dateKey';
 import { STATIC_FEATURE_REGISTRY } from '#features/registry.static';
-import type { NotificationType } from '#features/notifications/domain/notification';
+import type {
+  NotificationAction,
+  NotificationType,
+} from '#features/notifications/domain/notification';
 import { rootNavigate } from '#navigation/rootNavigate';
 
 /** Where tapping a notification leads: the same from a push as from the list. */
@@ -17,6 +20,8 @@ export type NotificationDestination =
   /** The Meal Plan, with the planned meal's recipe open over it when known. */
   | { kind: 'mealPlan'; recipeId: string | null }
   | { kind: 'detail'; id: string }
+  /** The notification itself, with the stock check of its stacks open over it. */
+  | { kind: 'stockCheck'; id: string }
   | { kind: 'feed' };
 
 /** A type as a push spells it: a server newer than this build can name another. */
@@ -26,25 +31,36 @@ const isType = (
 ): boolean => type === expected;
 
 /**
- * Where a notification leads. One of several recipes opens its own detail,
- * which lists them; a summary push stands for several notifications and names
+ * Where a notification leads. One that asks for a decision opens itself, as no
+ * feature's screen asks it; one of several recipes does too, as its detail
+ * lists them. A summary push stands for several notifications and names
  * none, so it opens the feed.
  */
 export function notificationDestination({
   type,
   category,
   id,
+  action,
   week,
   recipeIds,
 }: {
   type: string | null | undefined;
   category: string | null | undefined;
   id: string | null | undefined;
+  /** What it asks the person to do, when that is still to be shown. */
+  action: NotificationAction | null;
   /** The days a weekly digest sums up, when it states them. */
   week: DaySpan | null;
   /** The recipes it names that the device holds (`heldNotificationRecipesNow`). */
   recipeIds: readonly string[];
 }): NotificationDestination {
+  if (id && action) {
+    // An invite's dialog waits for its button: iOS refuses a Modal while
+    // another shows, and RN never presents it again.
+    return action === 'VIEW_EXPIRING_ITEMS'
+      ? { kind: 'stockCheck', id }
+      : { kind: 'detail', id };
+  }
   if (isType(type, 'WEEKLY_DIGEST')) return { kind: 'pantryWeek', week };
   const [recipeId, ...more] = recipeIds;
   const onlyRecipe = more.length === 0 ? recipeId : undefined;
@@ -114,6 +130,17 @@ export function notificationDestinationActions(
         rootNavigate(
           'Notifications',
           { screen: 'NotificationDetail', params: { id: destination.id } },
+          { pop: true },
+        ),
+      ];
+    case 'stockCheck':
+      return [
+        rootNavigate(
+          'Notifications',
+          {
+            screen: 'NotificationDetail',
+            params: { id: destination.id, checksStock: true },
+          },
           { pop: true },
         ),
       ];

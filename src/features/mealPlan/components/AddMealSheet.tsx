@@ -11,7 +11,7 @@ import {
 import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
 import { FlashList } from '@shopify/flash-list';
-import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import {
   FLASHLIST_DEFAULTS,
   MVCP_DISABLED,
@@ -116,7 +116,6 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   const [previewed, setPreviewed] = useState<Previewed | null>(null);
 
   const { openCatalogRecipe } = useOpenCatalogRecipe();
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
 
   const searchBarRef = useRef<SearchBarRef>(null);
 
@@ -275,7 +274,6 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
           />
         )}
         contentContainerStyle={styles.listContent}
-        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         drawDistance={FLASHLIST_DEFAULTS.bottomSheet.drawDistance}
         maxItemsInRecyclePool={

@@ -50,8 +50,7 @@ it('sends the list a join link names, and answers the home and list the server o
   });
 });
 
-// A code never undoes a removal, and one is refused to a member or while the
-// home takes nobody new.
+// A code never undoes a removal, and finds only a home that takes members by it.
 it.each<{
   who: string;
   refusal: AnswerOf<typeof JoinHomeByCodeDocument>['joinHomeByCode'];
@@ -67,13 +66,22 @@ it.each<{
     body: t('errors.codes.homeMembershipRemoved'),
   },
   {
-    who: 'someone the home does not take why it may not',
+    who: 'a member that they are in the home',
     refusal: {
       __typename: 'ConflictError',
       code: ErrorCode.Conflict,
-      message: 'This home is not accepting new members',
+      message: 'You are already a member of this home',
     },
-    body: t('joinHome.joinConflict'),
+    body: t('joinHome.alreadyInThisHome'),
+  },
+  {
+    who: 'someone whose code no home takes that it may be off',
+    refusal: {
+      __typename: 'NotFoundError',
+      code: ErrorCode.NotFound,
+      message: 'Home not found',
+    },
+    body: t('joinHome.notFoundDescription'),
   },
 ])('tells $who', async ({ refusal, body }) => {
   const server = new EdgeServer().answers(JoinHomeByCodeDocument, {

@@ -5,7 +5,10 @@ import type {
   MealReference,
   MealType,
 } from '#entities/mealPlan/domain/mealPlan';
-import { acceptedWeek } from '#features/mealPlan/domain/acceptedWeek';
+import {
+  acceptedWeek,
+  plansToMake,
+} from '#features/mealPlan/domain/acceptedWeek';
 import {
   pickDinner,
   proposeWeek,
@@ -209,6 +212,11 @@ export function useWeekPlanner(weekOf?: string) {
     if (Object.keys(changes).length > 0) void updateDietaryProfile(changes);
   };
 
+  /** The plans the person may add to; a day none covers gets a new one. */
+  const plansToFill = plans.filter(
+    plan => getMealPlanPermissions(plan, userId ?? undefined, homeRole).canEdit,
+  );
+
   const namedFor = ({ startsOn, endsOn }: DaySpan) =>
     t('weekPlanner.planName', {
       dates: formatDateRange(fromDateKey(startsOn), fromDateKey(endsOn)),
@@ -219,10 +227,7 @@ export function useWeekPlanner(weekOf?: string) {
     withList: boolean,
   ): Promise<'list' | 'plan' | null> => {
     const { newPlans, meals } = acceptedWeek(week.nights, {
-      plans: plans.filter(
-        plan =>
-          getMealPlanPermissions(plan, userId ?? undefined, homeRole).canEdit,
-      ),
+      plans: plansToFill,
       today: basis.today,
       servings: answers.people,
       homeId:
@@ -299,6 +304,9 @@ export function useWeekPlanner(weekOf?: string) {
     days,
     daysPlanned,
     startingAnswers,
+    /** The plans accepting dinners on `nights` makes beside those there are. */
+    plansAddedFor: (nights: readonly string[]) =>
+      plans.length > 0 ? plansToMake(nights, plansToFill, today) : [],
     times: [
       ...new Set([...TIMES, ...(maxMinutes === null ? [] : [maxMinutes])]),
     ].sort((a, b) => a - b),

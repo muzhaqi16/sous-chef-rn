@@ -171,6 +171,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
           filled: { size: 'md', tone: 'primary', shape: 'rounded' },
           style: variantStyles.stepper,
         };
+  const valueHint = value ? t('a11y.currentQuantity', { value }) : undefined;
   const counter = (
     <View style={variantStyles.container}>
       <IconButton
@@ -178,7 +179,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         {...stepperLook(!cannotStepDown)}
         onPress={stepBy(-step)}
         accessibilityLabel={t('amountInput.decrease')}
-        accessibilityHint={t('a11y.currentQuantity', { value })}
+        accessibilityHint={valueHint}
         accessibilityRole="button"
         disabled={cannotStepDown}
         testID={testID ? kitTestIDs.amountDecrease(testID) : undefined}
@@ -195,7 +196,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         {...stepperLook(!cannotStep)}
         onPress={stepBy(step)}
         accessibilityLabel={t('amountInput.increase')}
-        accessibilityHint={t('a11y.currentQuantity', { value })}
+        accessibilityHint={valueHint}
         accessibilityRole="button"
         disabled={cannotStep}
         testID={testID ? kitTestIDs.amountIncrease(testID) : undefined}

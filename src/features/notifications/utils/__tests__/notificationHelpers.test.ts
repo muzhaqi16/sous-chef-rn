@@ -269,14 +269,19 @@ describe('notificationHelpers', () => {
       });
     });
 
-    it('formats the remaining quantity of a low-stock alert', () => {
+    // A figure whose unit is not known would read as a count.
+    it.each([
+      [{ value: 0.5, symbol: 'cup' }, 'Rice is running low (1/2 cup left)'],
+      [{ value: 0.5, symbol: '' }, 'Rice is running low'],
+      [undefined, 'Rice is running low'],
+    ])('words a low-stock alert with %j left', (left, message) => {
       expect(
         messageOf(NotificationType.LowStock, {
           kind: 'lowStock',
           itemName: 'Rice',
-          currentQuantity: 0.5,
+          left,
         }),
-      ).toBe('Rice is running low (1/2 left)');
+      ).toBe(message);
     });
 
     it('summarises a weekly digest by name and count', () => {
@@ -624,6 +629,17 @@ describe('notificationHelpers', () => {
 
     // Push data is a flat string map: the lists arrive as JSON text.
     it('words the same notification from its push data', () => {
+      expect(
+        getPushTrayCopy({
+          type: NotificationType.LowStock,
+          itemName: 'Rice',
+          currentQuantity: '2',
+          unitSymbol: 'lb',
+        }),
+      ).toEqual({
+        title: 'Low stock',
+        body: 'Rice is running low (2 lb left)',
+      });
       expect(
         getPushTrayCopy({
           type: NotificationType.RecipeRecommendations,

@@ -124,6 +124,15 @@ export const hasPassed = (
   daysUntilExpiry(expiresOn, today) <
   (isEstimateKind(kind) ? -ESTIMATE_GRACE_DAYS : 0);
 
+/** Whether food is past its date, which freezing it then leaves as it is. */
+export const isPastDate = (
+  {
+    expiresOn,
+    expiryKind,
+  }: { expiresOn: string | null; expiryKind: ExpiryKind | null },
+  today: string,
+): boolean => expiresOn !== null && hasPassed(expiresOn, expiryKind, today);
+
 /** A guess that has only just passed, or a long-life one that has at all. */
 export const isDueCheck = ({ state, estimate, days }: ExpiryReading): boolean =>
   state === 'check' ||
@@ -242,6 +251,19 @@ interface VouchedStack {
   stillGoodStepDays?: number | null;
   stillGoodKind?: ExpiryKind | null;
 }
+
+/** The most days the API lets one Still good give any food. */
+export const MAX_STILL_GOOD_DAYS = 365;
+
+/**
+ * Whether food may be unsafe with no sign of it: the API gives fewer days to
+ * raw meat and fish, and to food that keeps four days or fewer.
+ */
+export const spoilsUnseen = ({
+  stillGoodMaxDays,
+}: {
+  stillGoodMaxDays: number;
+}): boolean => stillGoodMaxDays < MAX_STILL_GOOD_DAYS;
 
 /** Whether a Still good would move this stack's date: it has come, and has a step. */
 export const isStillGoodDue = (stack: VouchedStack, today: string): boolean =>

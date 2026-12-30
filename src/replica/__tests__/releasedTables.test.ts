@@ -31,20 +31,24 @@ const { version }: { version: string } = JSON.parse(
   readFileSync('package.json', 'utf8'),
 );
 
-/** The column of `shape` a released column's value is carried into, through the moves. */
+/**
+ * The column of `shape` a released column's value is carried into, through the
+ * moves; null when a move drops it by name.
+ */
 function landsIn(
   shape: TableShape,
   from: string,
   seen = new Set<string>(),
-): ShapedColumn | undefined {
+): ShapedColumn | null | undefined {
   const column = shape.columns.find(({ name }) => name === from);
   if (column) return column;
   seen.add(from);
   for (const move of COLUMN_MOVES) {
-    if (move.table !== shape.table || move.from !== from || seen.has(move.to))
-      continue;
+    if (move.table !== shape.table || move.from !== from) continue;
+    if (move.to === null) return null;
+    if (seen.has(move.to)) continue;
     const moved = landsIn(shape, move.to, seen);
-    if (moved) return moved;
+    if (moved !== undefined) return moved;
   }
   return undefined;
 }
@@ -110,6 +114,7 @@ describe.each(releases)(
         if (!now) return [];
         return shape.columns.flatMap(column => {
           const into = landsIn(now, column.name);
+          if (into === null) return [];
           if (!into)
             return [`${shape.table}.${column.name}: no column or move`];
           const kept =

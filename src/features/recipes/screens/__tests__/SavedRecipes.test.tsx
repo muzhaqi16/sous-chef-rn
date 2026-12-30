@@ -5,6 +5,7 @@ import {
   userEvent,
   within,
 } from '@testing-library/react-native';
+import { StackActions } from '@react-navigation/native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
@@ -29,6 +30,7 @@ import { RemoveRecipeFromFavoritesDocument } from '#features/recipes/graphql/rec
 import { SavedRecipeMatchesDocument } from '#features/recipes/offline/recipeMatches.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { translateIn, type TranslationKey } from '#i18n';
+import { navigationRef } from '#services/NavigationService';
 import { useStore } from '#store';
 import { recipeDetailScreens } from '../registration';
 
@@ -535,6 +537,47 @@ describe('the pantry filter', () => {
     ).toBeVisible();
     // Every mode reads the one answer.
     expect(server.requestsFor(SavedRecipeMatchesDocument)).toHaveLength(1);
+  });
+
+  it('opens on the next visit with what it was last told by the same diets, until it is told again', async () => {
+    let short = ['Eggs'];
+    const server = judges(new EdgeServer(), () => ({
+      'recipe-apple': { short },
+    }));
+    openWithPantry([APPLE], server);
+    await answered(server);
+
+    short = ['Milk'];
+    server.holds(SavedRecipeMatchesDocument);
+    const replaceWith = (name: 'RecipeDetail' | 'SavedRecipes') =>
+      act(async () =>
+        navigationRef.dispatch(
+          StackActions.replace(name, { recipeId: 'recipe-apple' }),
+        ),
+      );
+    await replaceWith('RecipeDetail');
+    expect(listed()).toEqual([]);
+    await replaceWith('SavedRecipes');
+    await server.receives(SavedRecipeMatchesDocument, 2);
+    expect(card('Apple pie')).toHaveAccessibleName(/To buy: Eggs/);
+
+    await server.release(SavedRecipeMatchesDocument);
+    await answered(server, 2);
+    expect(card('Apple pie')).toHaveAccessibleName(/To buy: Milk/);
+
+    await replaceWith('RecipeDetail');
+    await act(async () =>
+      seedDevice(
+        anAccount({
+          id: 'user-1',
+          restrictions: [{ id: 'diet-vegan', diet: Diet.Vegan }],
+        }),
+      ),
+    );
+    server.holds(SavedRecipeMatchesDocument);
+    await replaceWith('SavedRecipes');
+    await server.receives(SavedRecipeMatchesDocument, 3);
+    expect(card('Apple pie')).not.toHaveAccessibleName(/To buy/);
   });
 
   it('keeps the folder and the search when the mode is turned off', async () => {

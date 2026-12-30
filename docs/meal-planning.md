@@ -67,9 +67,8 @@ Screen  (title = active plan name, tap opens the plan selector;
 
 The active plan is resolved by `useActiveMealPlan`: the persisted
 `selectedMealPlanId`, then `useMealPlans`' `currentPlan` (active today → nearest
-upcoming → most recent), then the first held plan. A plan the person can no longer
-reach is taken off the device by the feed; its id is dropped and cleared from the
-store.
+upcoming → the first held). A plan the person can no longer reach is taken off the
+device by the feed, and a pick of it is cleared from the store.
 
 Edit controls (tab-bar add button, checkbox, swipe-delete, "+") render only when
 `useMealPlanPermissions(plan).canEdit` is true. Permissions follow the home-linked
@@ -83,7 +82,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealPlans`                                                    | The held plans, newest first, and `currentPlan`                                              |
 | `useMealPlan`                                                     | One held plan and its meals; loading while the feed can still bring it                       |
 | `useMealPlanFigures`                                              | `MealPlanFigures` online, re-read when the server changes the plan (`useScopeServerState`)   |
-| `useActiveMealPlan`                                               | Picks the plan the screen shows and retires dead ids (above)                                 |
+| `useActiveMealPlan`                                               | Picks the plan the screen shows and drops a pick that is gone (above)                        |
 | `useMealPlanCalendar`                                             | Selected date, week/month mode, week navigation clamped to the plan's range                  |
 | `useDailyMeals`                                                   | Filters items to the selected day, groups by `MealType`, sorts by name                       |
 | `useMealPlanItemActions`                                          | Local-first create / toggle-completed / delete of meals                                      |
@@ -220,7 +219,9 @@ sees either. Today never offers it.
 time. The nights are those of the week from today on, those with a dinner starting
 unselected; people and time start from the dietary profile (`cooksFor`,
 `maxCookTimeMinutes`); accepting a week keeps on the profile each one it does not
-state yet.
+state yet. A person with a plan is told the dates of any new one their nights will go on
+(`plansToMake`, which accepting uses too), and nights past the month the week starts in
+name theirs.
 
 **Choosing.** The candidates are read once, so the week does not move on screen: the
 saved recipes the device holds (`offline/savedDinners.ts`) and the server's dinner

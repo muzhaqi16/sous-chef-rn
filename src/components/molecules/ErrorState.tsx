@@ -6,6 +6,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Button } from '#components/molecules/Button';
 import type { IconName, IconTone, IconSizeName } from '#components/atoms/Icon';
 import { Icon } from '#components/atoms/Icon';
+import { PageCentre } from '#components/atoms/PageCentre';
 import { Text, type TextTone } from '#components/atoms/Text';
 
 export interface ErrorStateProps {
@@ -93,9 +94,10 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
     return <Icon name={icon} size={iconSize} tone={severityTone} />;
   };
 
-  return (
+  const centred = alignment === 'center';
+  const state = (
     <View
-      style={[styles.container, { justifyContent: alignment }, style]}
+      style={[styles.container, !centred && styles.fill, !centred && style]}
       testID={testID}
     >
       {renderIcon()}
@@ -148,11 +150,15 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
       )}
     </View>
   );
+
+  return centred ? <PageCentre style={style}>{state}</PageCentre> : state;
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
+  fill: {
     flex: 1,
+  },
+  container: {
     alignItems: 'center',
     paddingHorizontal: theme.spacing.lg,
     paddingTop: theme.spacing.xl,

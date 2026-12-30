@@ -2,10 +2,18 @@ import type {
   NewPantryItem,
   NewPantryItemPreview,
 } from '#entities/pantryItem/domain/newPantryItem';
-import { readHeldStackUnit } from '#entities/pantryItem/pantryItemData';
+import {
+  answeredStackNow,
+  readHeldStackUnit,
+} from '#entities/pantryItem/pantryItemData';
 import { useStockMessage } from '#features/catalog/hooks/useStockMessage';
-import { useSendPantryIntake } from '#features/pantry/offline/pantryIntake';
+import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
+import {
+  unitIdStatedIn,
+  useSendPantryIntake,
+} from '#features/pantry/offline/pantryIntake';
 import { useTranslation } from '#i18n';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { generateEntityId } from '#utils/generateEntityId';
 
 /**
@@ -42,11 +50,29 @@ interface AddItemOptions {
 export function usePantryIntake(pantryId: string | undefined) {
   const { t } = useTranslation('pantry');
 
+  const withoutAccount = useUsesWithoutAccount();
   const { tellAdded } = useStockMessage();
+  const { updatePantryItem } = useUpdatePantryItem();
   const create = useSendPantryIntake({
     fallback: t('errors.addItemFailedRetry'),
     present: 'none',
   });
+
+  /**
+   * A create turns no alert on, and a stack it joins takes none of its levels,
+   * so they follow as an edit of the stack the add landed on.
+   */
+  const setLevels = (
+    stackId: string,
+    { amount, thresholds }: NewPantryItem,
+  ) => {
+    if (withoutAccount || !thresholds) return;
+    void updatePantryItem(stackId, {
+      minQuantity: thresholds.minQuantity ?? undefined,
+      restockQuantity: thresholds.restockQuantity ?? undefined,
+      levelUnitId: unitIdStatedIn(amount) ?? undefined,
+    });
+  };
 
   /** Show the row, send the create, and report what became of it. */
   const addItem = async (
@@ -81,6 +107,8 @@ export function usePantryIntake(pantryId: string | undefined) {
         reason: settled.failure?.body ?? fallback,
         ...(field ? { field } : {}),
       };
+    } else {
+      setLevels(answeredStackNow(settled.data)?.id ?? id, stack);
     }
 
     return outcome;

@@ -167,7 +167,6 @@ export const ShoppingListDetailsStep: React.FC<
           { paddingBottom: insets.bottom + 16 },
         ]}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
       >
         {/* Plain field: the search step already showed the catalog matches. */}
         <Controller

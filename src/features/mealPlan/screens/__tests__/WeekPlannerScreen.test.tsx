@@ -21,7 +21,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
-import { formatWeekdayMonthDay } from '#utils/formatters/date';
+import { formatDateRange, formatWeekdayMonthDay } from '#utils/formatters/date';
 import { addDaysToKey, fromDateKey } from '#domain/dateKey';
 import {
   FeatureFlagName,
@@ -326,6 +326,13 @@ describe('the week it plans', () => {
 });
 
 describe('the three answers', () => {
+  it('name the month of a night once the week runs into the next one', () => {
+    openPlanner({ weekOf: '2026-12-29' });
+
+    expect(nightChip('2026-12-31')).toHaveTextContent('Thu 31');
+    expect(nightChip('2027-01-01')).toHaveTextContent('Fri Jan 1');
+  });
+
   it('start from the profile, and plan dinners for that many within that time', async () => {
     const server = openPlanner({
       recipes: [
@@ -783,6 +790,33 @@ describe('accepting the week', () => {
     });
   });
 
+  /** Whether it says no plan to add to covers the days `from` to `to` ahead. */
+  const saysNewPlan = (from: number, to: number) =>
+    screen.queryByText(
+      t('weekPlanner.newPlanFor', {
+        dates: formatDateRange(
+          fromDateKey(inDays(from)),
+          fromDateKey(inDays(to)),
+        ),
+      }),
+    );
+
+  it('says a new plan is made beside one the person may not add to', async () => {
+    openPlanner({
+      home: aHome({ id: 'h1', role: 'GUEST' }),
+      plans: aMealPlan({
+        id: 'plan-1',
+        startsOn: TODAY,
+        endsOn: inDays(6),
+        homeId: 'h1',
+        ownerId: 'user-2',
+      }),
+    });
+    await chooseNights(userEvent.setup(), 1);
+
+    expect(saysNewPlan(0, 6)).toBeOnTheScreen();
+  });
+
   it('adds to the plan that covers the day, and to a new one from where it ends to the end of the week', async () => {
     const server = openPlanner({
       plans: aMealPlan({
@@ -793,7 +827,10 @@ describe('accepting the week', () => {
       }),
     });
     const user = userEvent.setup();
+    await chooseNights(user, 1);
+    expect(saysNewPlan(3, 6)).not.toBeOnTheScreen();
     await chooseNights(user, 1, 4);
+    expect(saysNewPlan(3, 6)).toBeOnTheScreen();
     await propose(user);
 
     await acceptWithList(user);

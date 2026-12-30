@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { Icon } from '#components/atoms/Icon';
+import { Icon, type IconTone } from '#components/atoms/Icon';
 import { PressableScale } from '#components/atoms/PressableScale';
 import { Text } from '#components/atoms/Text';
 import {
@@ -12,9 +12,20 @@ import {
 import { toastService } from '#services/toastService';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline';
+
+/** An icon takes its label's colour (`styles.text`). */
+const ICON_TONE: Record<ButtonVariant, IconTone> = {
+  primary: 'onPrimary',
+  secondary: 'textPrimary',
+  danger: 'onError',
+  ghost: 'primary',
+  outline: 'primary',
+};
+
 interface ButtonProps {
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline';
+  variant?: ButtonVariant;
   size?: 'small' | 'medium' | 'large';
   disabled?: boolean;
   /** Why it can't run: it dims, is read with the name, and a tap says it. */
@@ -85,8 +96,7 @@ export const Button: React.FC<ButtonProps> = ({
     >
       <View style={variantStyles.button}>
         {loading ? (
-          // The same three-way split the icon's `tone` makes below; `danger`
-          // sits on `error`, not `primary`.
+          // `danger` sits on `error`, not `primary`.
           variant === 'primary' ? (
             <OnPrimaryActivityIndicator size="small" />
           ) : variant === 'danger' ? (
@@ -100,13 +110,7 @@ export const Button: React.FC<ButtonProps> = ({
               <Icon
                 name={icon}
                 size={size === 'small' ? 'xs' : size === 'large' ? 'md' : 'sm'}
-                tone={
-                  variant === 'primary'
-                    ? 'onPrimary'
-                    : variant === 'danger'
-                    ? 'onError'
-                    : undefined
-                }
+                tone={ICON_TONE[variant]}
               />
             )}
             <Text role="bodyStrong" style={variantStyles.text}>

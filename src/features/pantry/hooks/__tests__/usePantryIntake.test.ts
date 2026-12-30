@@ -15,7 +15,10 @@ import {
   usePantryItemBatches,
   usePantryItemsIn,
 } from '#entities/pantryItem/pantryItemData';
-import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import {
+  CreatePantryItemDocument,
+  UpdatePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -336,6 +339,34 @@ describe('the server’s answer', () => {
     expect(await add('Milk', MILK)).toEqual({ status: 'added' });
 
     expect(result.current.shown.map(({ id }) => id)).toContain(sentId(server));
+  });
+
+  // The server's create takes a minimum without its alert.
+  it.each([
+    { on: 'a new stack', joined: undefined },
+    { on: 'the stack it joins', joined: 'pi-1' },
+  ])('sets the levels given, with their alert, on $on', async ({ joined }) => {
+    const server = answering({ joined });
+    const { add } = renderIntake(server, {
+      items: [aPantryItem({ id: 'pi-1', item: { id: 'item-milk' } })],
+    });
+
+    await add('Milk', {
+      ...MILK,
+      amount: { measured: { quantity: 2, unitId: 'unit-can' } },
+      thresholds: { minQuantity: 1 },
+    });
+
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      {
+        input: {
+          id: joined ?? sentId(server),
+          version: 1,
+          thresholds: { minQuantity: { value: 1, unit: { id: 'unit-can' } } },
+          isLowStockAlertEnabled: true,
+        },
+      },
+    ]);
   });
 });
 

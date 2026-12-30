@@ -1,3 +1,4 @@
+import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import {
   getPantryPermissions,
@@ -18,17 +19,22 @@ const UNKNOWN_MEMBERSHIP_PERMISSIONS: PantryPermissions = {
 };
 
 /**
- * Reads `myMembership` via `useCurrentHome` rather than the heavier
- * `useCurrentPantry`, so no consumer re-runs pantry resolution.
+ * What the person may do in the home of `pantryId`, else in the selected home:
+ * a reminder or a link opens food of any home they are in. Reads through
+ * `useCurrentHome`, not `useCurrentPantry`, which would resolve the pantry again.
  */
-export function usePantryPermissions(): PantryPermissions {
+export function usePantryPermissions(pantryId?: string): PantryPermissions {
+  const { homes } = useHomesRead();
   const { currentHome } = useCurrentHome();
+  const home =
+    pantryId === undefined
+      ? currentHome
+      : homes?.find(({ pantries }) =>
+          pantries.some(({ id }) => id === pantryId),
+        );
+  const membership = home?.myMembership;
 
-  return (() => {
-    const membership = currentHome?.myMembership;
-    if (!membership) {
-      return UNKNOWN_MEMBERSHIP_PERMISSIONS;
-    }
-    return getPantryPermissions(membership);
-  })();
+  return membership
+    ? getPantryPermissions(membership)
+    : UNKNOWN_MEMBERSHIP_PERMISSIONS;
 }

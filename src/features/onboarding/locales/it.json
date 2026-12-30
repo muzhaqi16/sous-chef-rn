@@ -1,8 +1,7 @@
 {
   "onBoarding": {
     "pendingInvitesTitle": "Hai inviti casa in sospeso!",
-    "pendingInvitesSubtitle": "Apri un invito dalle tue notifiche per unirti a una casa esistente, oppure creane una tua",
-    "inviteOpenFromNotifications": "Apri questo invito dalle tue notifiche, o dall'email che ti abbiamo inviato, per accettarlo.",
+    "pendingInvitesSubtitle": "Accetta un invito per unirti a una casa esistente, oppure creane una tua",
     "createOwnHome": "Crea la mia casa",
     "skipForNow": "Salta per ora",
     "finishSetupLater": "Puoi continuare. Completeremo la configurazione appena ci sarà connessione.",

@@ -3,7 +3,7 @@ import { SearchBar } from '#components/molecules/SearchBar';
 import { View } from 'react-native';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { FlashList } from '@shopify/flash-list';
-import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { StyleSheet } from 'react-native-unistyles';
@@ -86,7 +86,6 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
   const { t } = useTranslation('mealPlan');
   const categories: ChipOption<TemplateCategory | undefined>[] =
     CATEGORY_KEYS.map(o => ({ key: o.key, label: t(o.labelKey) }));
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
 
   const {
     templates,
