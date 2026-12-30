@@ -27,7 +27,7 @@ const PROFILE: DietaryProfileSeed = { id: 'profile-1', cooksFor: 2 };
 
 interface Visit {
   profile?: DietaryProfileSeed;
-  /** Whether the device holds the account's row yet. */
+  /** False: a sign-in landed the account's row, its feed still unread. */
   accountHeld?: boolean;
   homes?: string[];
   server?: EdgeServer;
@@ -45,14 +45,11 @@ async function openDietary({
       ...(homes.length > 0
         ? homes.map(name => aHome({ id: `home-${name}`, name }))
         : [noHomes]),
-      ...(accountHeld
-        ? [
-            anAccount({
-              dietaryProfile: profile,
-              restrictions: [{ id: 'r-veg', diet: 'VEGETARIAN' }],
-            }),
-          ]
-        : []),
+      anAccount({
+        dietaryProfile: profile,
+        restrictions: accountHeld ? [{ id: 'r-veg', diet: 'VEGETARIAN' }] : [],
+        held: accountHeld,
+      }),
     ],
     link: server.link,
   });
@@ -164,10 +161,10 @@ describe('the dietary profile', () => {
     }
   });
 
-  it('says it is loading while it has nothing to show', async () => {
+  it('says it is loading, never that nothing is avoided, until its restrictions are read', async () => {
     await openDietary({ accountHeld: false });
 
-    expect(screen.getByText(t('dietary.loadingProfile'))).toBeTruthy();
+    expect(screen.getByText(t('dietary.loadingProfile'))).toBeVisible();
   });
 
   it('shows the cook time and targets set, and says when none are', async () => {
@@ -273,14 +270,6 @@ describe('a restriction', () => {
     expect(
       screen.getByRole('button', { name: t('labels.done') }),
     ).toBeVisible();
-  });
-});
-
-describe('before the profile is read', () => {
-  it('says it is loading', async () => {
-    await openDietary({ accountHeld: false });
-
-    expect(screen.getByText(t('dietary.loadingProfile'))).toBeVisible();
   });
 });
 

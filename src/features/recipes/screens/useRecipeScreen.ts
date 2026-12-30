@@ -70,17 +70,20 @@ export function useRecipeScreen() {
   const needsAccount = unavailable === 'needsAccount';
 
   // ── Dietary profile (for filter defaults + discovery tags) ──
-  const { profile: dietaryProfile, loading: profileLoading } =
-    useDietaryProfile();
+  const {
+    profile: dietaryProfile,
+    restrictions,
+    loading: profileLoading,
+  } = useDietaryProfile();
 
   // The profile's diets, one of each group. Discovery and the search filters'
   // seed share them, so the two agree.
   const reconciledDiets = oneDietPerGroup(
-    (dietaryProfile?.restrictions ?? []).flatMap(r => (r.diet ? [r.diet] : [])),
+    (restrictions ?? []).flatMap(r => (r.diet ? [r.diet] : [])),
   );
-  const profileIntolerances: Intolerance[] = (
-    dietaryProfile?.restrictions ?? []
-  ).flatMap(r => (r.intolerance ? [r.intolerance] : []));
+  const profileIntolerances: Intolerance[] = (restrictions ?? []).flatMap(r =>
+    r.intolerance ? [r.intolerance] : [],
+  );
 
   // ── Search ──
   const recipeSearch = useRecipeSearch();
@@ -105,13 +108,13 @@ export function useRecipeScreen() {
     presentSearchOutcome(await recipeSearch.rerun(nextFilters));
   };
 
-  // `useRecipeFilters` seeds itself from this the first time it carries data.
-  const profileFilters: RecipeFilters | null = dietaryProfile
+  // `useRecipeFilters` seeds itself from this once, so it waits for the diets.
+  const profileFilters: RecipeFilters | null = restrictions
     ? {
         diet: reconciledDiets,
         intolerances: profileIntolerances,
         mealType: null,
-        maxReadyTime: dietaryProfile.maxCookTimeMinutes ?? null,
+        maxReadyTime: dietaryProfile?.maxCookTimeMinutes ?? null,
       }
     : null;
 
@@ -131,7 +134,7 @@ export function useRecipeScreen() {
 
   // ── Discovery (includes pantry data), for the meal the filter names ──
   const discovery = useRecipeDiscovery(
-    profileLoading && !dietaryProfile
+    profileLoading
       ? null
       : { diets: reconciledDiets, intolerances: profileIntolerances },
     activeFilters.mealType,

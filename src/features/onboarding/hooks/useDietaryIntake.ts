@@ -61,7 +61,7 @@ const isAllergenSeverity = (
  */
 export function useDietaryIntake() {
   const {
-    profile,
+    restrictions: heldRestrictions,
     editableProfile,
     updateDietaryProfile,
     addDietaryRestriction,
@@ -76,7 +76,7 @@ export function useDietaryIntake() {
     new Map<string, { id: string; severity: RestrictionSeverity }>(),
   );
 
-  const restrictions = profile?.restrictions ?? [];
+  const restrictions = heldRestrictions ?? [];
   /** What the profile already holds that the step shows; null until read. */
   const held: DietarySelection | null = editableProfile
     ? {
