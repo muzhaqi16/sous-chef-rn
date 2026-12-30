@@ -25,6 +25,7 @@ export const FoodPickerRow: React.FC<FoodPickerRowProps> = ({
       leftElement={<RowThumbnail uri={food.photoUrl} />}
       onPress={() => onPress({ id: food.id, name: food.name })}
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint=""
     />
   </RowCard>
 );

@@ -39,7 +39,7 @@ export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
     <View>
       {/* Header with title and add button */}
       <View style={styles.header}>
-        <Text role="bodyStrong" tone="secondary">
+        <Text role="bodyStrong" tone="secondary" style={styles.title}>
           {title}
         </Text>
         <IconButton
@@ -90,7 +90,11 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
+  },
+  title: {
+    flexShrink: 1,
   },
   note: {
     marginBottom: theme.spacing.sm,
