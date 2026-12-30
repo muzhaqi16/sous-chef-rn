@@ -7,8 +7,9 @@ import {
 } from 'react-native';
 import { useTranslation } from '#i18n';
 import { useAnimatedReaction } from 'react-native-reanimated';
-import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useLinkedId } from '#hooks/navigation/useLinkedId';
 import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
@@ -37,6 +38,7 @@ import { takePantryScrollToTop } from '#store/accessors';
 import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
 import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { useStillGood } from '#features/pantry/hooks/useStillGood';
+import { showHeldPantry } from '#features/pantry/hooks/showHeldPantry';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -100,17 +102,9 @@ const PantryMainInner: React.FC = () => {
   } = useAppNavigation();
   const { setOverlayOpen, scrollTabBarHidden } = useTabBarSetters();
 
-  // Deep link `pantry?homeId=` switches the active home. Tab-route params type
-  // as `object` in RN's global param list, so read the query param directly.
-  const route = useRoute();
-  const deepLinkedHomeId = (route.params as { homeId?: string } | undefined)
-    ?.homeId;
-  const setSelectedHomeId = useSetSelectedHomeId();
-  useEffect(() => {
-    if (deepLinkedHomeId) {
-      setSelectedHomeId(deepLinkedHomeId);
-    }
-  }, [deepLinkedHomeId, setSelectedHomeId]);
+  // A link names a home (`pantry?homeId=`), a notification its pantry.
+  useLinkedId('homeId', useSetSelectedHomeId());
+  useLinkedId('pantryId', showHeldPantry);
 
   const {
     scrollBeginDragHandler,

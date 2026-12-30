@@ -7,7 +7,9 @@ import {
 import { routeNotificationTap } from '../pushNotificationRouting';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import { aNotification } from '#/test-utils/builders/notification';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { navigationRef } from '#services/NavigationService';
 import { useNotificationStore } from '#features/notifications/store/notificationStore';
 
@@ -136,6 +138,88 @@ describe('routeNotificationTap', () => {
     tap({ category: 'PANTRY' });
 
     expect(tabShown('Pantry')).toBeVisible();
+  });
+
+  describe('a notification about one list or pantry', () => {
+    /** The tab, on the list or the pantry `place` names; on neither for none. */
+    const tabShownOn = (
+      tab: 'Pantry' | 'ShoppingList',
+      place?: { listId: string } | { pantryId: string },
+    ) =>
+      screen.getByText(
+        standInText('Home', {
+          screen: tab,
+          params: { screen: `${tab}Main`, ...(place && { params: place }) },
+        }),
+      );
+
+    beforeEach(() => {
+      act(() => {
+        seedDevice(
+          aShoppingList({ id: 'list-2', collaborators: [{ personId: 'me' }] }),
+          aPantry({
+            id: 'p2',
+            homeId: 'h2',
+            items: [aPantryItem({ id: 'milk', name: 'Milk' })],
+          }),
+        );
+      });
+    });
+
+    it.each([
+      ['SHARED_LIST_CHANGED', 'SHOPPING_LIST', 'list-2', 'list-2'],
+      [
+        'COLLABORATOR_ROLE_CHANGED',
+        'SHOPPING_LIST_COLLABORATOR',
+        'c-me',
+        'list-2',
+      ],
+      // The feed has not brought the list yet.
+      ['LIST_REMINDER', 'SHOPPING_LIST', 'list-new', 'list-new'],
+    ])('opens a %s on its list', (type, sourceType, sourceId, listId) => {
+      tap({
+        category: 'SHOPPING',
+        type,
+        notificationId: 'n1',
+        sourceType,
+        sourceId,
+      });
+
+      expect(tabShownOn('ShoppingList', { listId })).toBeVisible();
+    });
+
+    it.each([
+      ['ITEM_UPDATED', 'PANTRY', 'p2'],
+      ['LOW_STOCK', 'PANTRY_ITEM', 'milk'],
+    ])('opens a %s on its pantry', (type, sourceType, sourceId) => {
+      tap({
+        category: 'PANTRY',
+        type,
+        notificationId: 'n1',
+        sourceType,
+        sourceId,
+      });
+
+      expect(tabShownOn('Pantry', { pantryId: 'p2' })).toBeVisible();
+    });
+
+    it('opens the lists as they are for one about a list that is gone', () => {
+      act(() => {
+        seedDevice(
+          aNotification({
+            id: 'n1',
+            type: 'SHARED_LIST_CHANGED',
+            category: 'SHOPPING',
+            sourceType: 'SHOPPING_LIST',
+            sourceId: 'list-gone',
+          }),
+        );
+      });
+
+      tap({ category: 'SHOPPING', notificationId: 'n1' });
+
+      expect(tabShownOn('ShoppingList')).toBeVisible();
+    });
   });
 
   it('opens the weekly digest on the week it sums up, over analytics already open', () => {

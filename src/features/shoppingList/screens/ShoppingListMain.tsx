@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useIsFocused, useRoute } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/native';
+import { useLinkedId } from '#hooks/navigation/useLinkedId';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { FilterTabBar } from '#features/shoppingList/components/ShoppingListTabs/FilterTabBar';
@@ -48,19 +49,9 @@ import { awaitsPantry } from '#entities/shoppingList/domain/listLine';
  * Only mounts after DeferredScreen gates rendering, so the skeleton paints instantly.
  */
 const ShoppingListMainInner: React.FC = () => {
-  // Deep link `shopping/:listId` selects that list; the selection store drives
-  // which list `useShoppingListScreen` resolves. RN's global param-list
-  // registration types tab-route params as `object`, so read the segment off
-  // the route directly.
-  const route = useRoute();
-  const deepLinkedListId = (route.params as { listId?: string } | undefined)
-    ?.listId;
-  const setSelectedShoppingListId = useSetSelectedShoppingListId();
-  useEffect(() => {
-    if (deepLinkedListId) {
-      setSelectedShoppingListId(deepLinkedListId);
-    }
-  }, [deepLinkedListId, setSelectedShoppingListId]);
+  // A link (`shopping/:listId`) or a notification selects its list; the
+  // selection store drives which one `useShoppingListScreen` resolves.
+  useLinkedId('listId', useSetSelectedShoppingListId());
 
   // --- Screen Data Hook ---
   const screenData = useShoppingListScreen();

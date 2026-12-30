@@ -8,6 +8,7 @@ import {
   aNotification,
   type NotificationSeed,
 } from '#/test-utils/builders/notification';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { theKitchenUnits, unitIdOf } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
@@ -308,8 +309,11 @@ describe('pressing a notification', () => {
   });
 
   // As tapping its push does: a feature's notification opens that feature.
-  it('opens the pantry for a pantry notification, not its detail', async () => {
-    openList([lowStock({ read: true })]);
+  it('opens the pantry a pantry notification is about, not its detail', async () => {
+    openList([
+      aPantry({ id: 'p2', homeId: 'h2', items: [aPantryItem({ id: 'milk' })] }),
+      lowStock({ read: true, sourceType: 'PANTRY_ITEM', sourceId: 'milk' }),
+    ]);
 
     fireEvent.press(screen.getByText(t('notifications.copy.title.LOW_STOCK')));
 
@@ -317,7 +321,7 @@ describe('pressing a notification', () => {
       screen.getByText(
         standInText('Home', {
           screen: 'Pantry',
-          params: { screen: 'PantryMain' },
+          params: { screen: 'PantryMain', params: { pantryId: 'p2' } },
         }),
       ),
     ).toBeVisible();

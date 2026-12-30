@@ -148,6 +148,13 @@ its detail, which answers it, and an expiry reminder on its detail with the
 stock check of its stacks open. A reminder whose row names no stack opens the
 pantry.
 
+A feature's tab opens on the list or the pantry the notification is about, its
+source (`heldNotificationPlaceNow`): a `SHOPPING_LIST` or a `PANTRY` itself, a
+`PANTRY_ITEM`'s pantry, a `SHOPPING_LIST_COLLABORATOR`'s list. A pantry in
+another home switches the app to that home; the account's default home stays. One
+that names neither, or one the device lacks, leaves the tab on what it showed,
+except a push the feed has not brought yet, whose list may still be on its way.
+
 A reminder of planned meals opens the Meal Plan tab, and the recipe of the one
 meal it names over the plan when the device holds that meal and its recipe. A
 `COOKING_REMINDER`'s source is its `MEAL_PLAN_ITEM`, so its push finds the meal

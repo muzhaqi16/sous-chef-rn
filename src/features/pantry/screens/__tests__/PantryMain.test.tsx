@@ -120,7 +120,7 @@ function renderPantryTab({
   pushOn,
 }: {
   /** What a link opened the tab with. */
-  params?: { homeId?: string };
+  params?: { homeId?: string; pantryId?: string };
   noHome?: boolean;
   /** The feed has not read the homes yet: none of them is held. */
   homesUnread?: boolean;
@@ -538,6 +538,23 @@ describe('arriving on the tab', () => {
     renderPantryTab({ params: { homeId: 'h2' } });
 
     expect(useStore.getState().selectedHomeId).toBe('h2');
+  });
+
+  it('shows the pantry a notification names, in the home it is in', async () => {
+    useStore.setState({ selectedHomeId: 'h2', selectedPantryId: 'p9' });
+    renderPantryTab({
+      params: { pantryId: 'p2' },
+      pantries: [
+        { id: 'p1', name: 'Cellar' },
+        { id: 'p2', name: 'Garage' },
+      ],
+    });
+
+    expect(useStore.getState()).toMatchObject({
+      selectedHomeId: 'h1',
+      selectedPantryId: 'p2',
+    });
+    expect(screen.getByText('Garage')).toBeVisible();
   });
 
   it("opens Select pantry from the pantry's name", async () => {

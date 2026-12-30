@@ -8,13 +8,20 @@ import type { DaySpan } from '#domain/dateKey';
 import { STATIC_FEATURE_REGISTRY } from '#features/registry.static';
 import type {
   NotificationAction,
+  NotificationPlace,
   NotificationType,
 } from '#features/notifications/domain/notification';
 import { rootNavigate } from '#navigation/rootNavigate';
 
 /** Where tapping a notification leads: the same from a push as from the list. */
 export type NotificationDestination =
-  | { kind: 'feature'; tab: string; screen: string }
+  /** A feature's tab, on the list or the pantry the notification is about. */
+  | {
+      kind: 'feature';
+      tab: string;
+      screen: string;
+      place: NotificationPlace | null;
+    }
   | { kind: 'pantryWeek'; week: DaySpan | null }
   | { kind: 'recipe'; recipeId: string }
   /** The Meal Plan, with the planned meal's recipe open over it when known. */
@@ -43,6 +50,7 @@ export function notificationDestination({
   action,
   week,
   recipeIds,
+  place,
 }: {
   type: string | null | undefined;
   category: string | null | undefined;
@@ -53,6 +61,8 @@ export function notificationDestination({
   week: DaySpan | null;
   /** The recipes it names that the device holds (`heldNotificationRecipesNow`). */
   recipeIds: readonly string[];
+  /** The list or the pantry it is about (`heldNotificationPlaceNow`). */
+  place: NotificationPlace | null;
 }): NotificationDestination {
   if (id && action) {
     // An invite's dialog waits for its button: iOS refuses a Modal while
@@ -75,7 +85,9 @@ export function notificationDestination({
   const route = STATIC_FEATURE_REGISTRY.find(
     feature => feature.pushRoute?.category === category?.toUpperCase(),
   )?.pushRoute;
-  if (route) return { kind: 'feature', tab: route.tab, screen: route.screen };
+  if (route) {
+    return { kind: 'feature', tab: route.tab, screen: route.screen, place };
+  }
   return id ? { kind: 'detail', id } : { kind: 'feed' };
 }
 
@@ -95,14 +107,19 @@ export function notificationDestinationActions(
   destination: NotificationDestination,
 ): NavigationAction[] {
   switch (destination.kind) {
-    case 'feature':
+    case 'feature': {
+      const { tab, screen, place } = destination;
       return [
         CommonActions.navigate(
           'Home',
-          { screen: destination.tab, params: { screen: destination.screen } },
+          {
+            screen: tab,
+            params: place ? { screen, params: place } : { screen },
+          },
           { pop: true },
         ),
       ];
+    }
     case 'pantryWeek':
       // Pushed: one already open may be on another pantry or range.
       return [

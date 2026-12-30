@@ -339,6 +339,18 @@ export function useSharedNeedsChange(onChange: () => void): void {
   useServerChange(shared, onChange);
 }
 
+/** The home a held pantry is in; null for one the device does not hold. */
+export function heldHomeOfPantry(pantryId: string): string | null {
+  const store = heldReplica();
+  if (!store) return null;
+  const pantry = rowDb(store)
+    .select({ homeId: pantryRows.homeId })
+    .from(pantryRows)
+    .where(eq(pantryRows.id, pantryId))
+    .get();
+  return pantry?.homeId ?? null;
+}
+
 /**
  * Whether `pantryId` is one of `homeId`'s pantries, as the replica holds
  * them: `unknown` while the pantry is not held and not every pantry is.
@@ -349,12 +361,8 @@ export function pantryInHome(
 ): 'valid' | 'invalid' | 'unknown' {
   const store = heldReplica();
   if (!store) return 'unknown';
-  const pantry = rowDb(store)
-    .select({ homeId: pantryRows.homeId })
-    .from(pantryRows)
-    .where(eq(pantryRows.id, pantryId))
-    .get();
-  if (pantry) return pantry.homeId === homeId ? 'valid' : 'invalid';
+  const heldHomeId = heldHomeOfPantry(pantryId);
+  if (heldHomeId) return heldHomeId === homeId ? 'valid' : 'invalid';
   return holdsKind(store, PANTRY_KIND) ? 'invalid' : 'unknown';
 }
 

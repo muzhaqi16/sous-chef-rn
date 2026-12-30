@@ -114,7 +114,7 @@ export const listCollaborator = (
   canRemoveItems: false,
   canMarkPurchased: false,
   canInviteOthers: false,
-  sentAt: null,
+  sentAt: '2026-11-02T09:00:00.000Z',
   collaborator: {
     __typename: 'User',
     id: userId,

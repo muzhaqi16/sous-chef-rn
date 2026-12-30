@@ -38,6 +38,7 @@ import {
   type ShoppingListLineSeed,
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
+import NavigationService from '#services/NavigationService';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { alertService } from '#services/alertService';
@@ -438,8 +439,21 @@ describe('a list', () => {
     await expect(addSheetOpened()).resolves.toBeUndefined();
   });
 
-  it('is opened on the list a link names', async () => {
-    await openListTab({ params: { listId: 'list-2' }, selected: null });
+  it('is opened on the list a link names, each time it is opened', async () => {
+    const link = { listId: 'list-2' };
+    await openListTab({ params: link, selected: null });
+    expect(useStore.getState().selectedShoppingListId).toBe('list-2');
+
+    act(() => {
+      useStore.getState().setSelectedShoppingListId('list-1');
+    });
+    expect(useStore.getState().selectedShoppingListId).toBe('list-1');
+    act(() => {
+      NavigationService.navigate('Home', {
+        screen: 'ShoppingList',
+        params: { screen: 'ShoppingListMain', params: link },
+      });
+    });
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
   });
