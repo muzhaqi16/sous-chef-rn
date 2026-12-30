@@ -18,10 +18,12 @@ import { dietGroup } from '#domain/dietary';
 import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
 import type { RestrictionSectionItem } from '#features/profile/components/RestrictionSection/RestrictionSection';
+import { DislikedFoodsSection } from '#features/profile/components/DislikedFoodsSection';
 import { DietarySharingSection } from '#features/profile/components/DietarySharingSection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import type { DietaryProfileSheet } from '#features/profile/components/dietaryProfileSheet';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
+import { useFoodDislikes } from '#features/profile/hooks/useFoodDislikes';
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
 import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
@@ -44,6 +46,7 @@ export const DietaryProfileScreen: React.FC = () => {
   } = useDietaryProfile();
   const sheets = useActiveSheet<DietaryProfileSheet>();
   const sharing = useDietarySharing();
+  const dislikes = useFoodDislikes();
   const withoutAccount = useUsesWithoutAccount();
 
   const handleRemoveRestriction = ({ id, label }: RestrictionSectionItem) => {
@@ -224,6 +227,15 @@ export const DietaryProfileScreen: React.FC = () => {
           </View>
         </Animated.View>
       )}
+      {/* Under "Shared with", so it doesn't read as one of the things shared */}
+      <Animated.View
+        entering={FadeIn.duration(motion.timing.SLOW).delay(50)}
+        layout={LinearTransition}
+      >
+        <View style={styles.sectionCard}>
+          <DislikedFoodsSection dislikes={dislikes} sheets={sheets} />
+        </View>
+      </Animated.View>
       {/* Cooking Preferences Section */}
       <Animated.View
         entering={FadeIn.duration(motion.timing.SLOW).delay(100)}

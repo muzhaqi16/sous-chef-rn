@@ -9,7 +9,7 @@ import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { Sheet } from '#components/templates/Sheet';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { commonStyles } from '#styles/commonStyles';
-import { AvoidFoodSearch } from '#features/profile/ui/AvoidFoodSearch';
+import { FoodPicker } from '#features/profile/ui/FoodPicker';
 import { useOpening } from '#hooks/ui/useOpening';
 
 /** Mildest first: avoiding a food is the common case, so it leads. */
@@ -23,7 +23,7 @@ interface AvoidFoodSheetProps {
   visible: boolean;
   onDismiss: () => void;
   /** Item ids already avoided, which the suggestions leave out. */
-  avoided?: ReadonlySet<string>;
+  avoided: ReadonlySet<string>;
   /** Resolves whether the food was added; the sheet closes only when it was. */
   onPick: (
     food: { id: string; name: string },
@@ -70,9 +70,10 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
         }}
         testID={profileTestIDs.avoidSeverity}
       />
-      <AvoidFoodSearch
+      <FoodPicker
         active={active}
-        avoided={avoided}
+        rowLabel={name => t('dietaryProfile.avoidNamed', { name })}
+        suggestedWithout={avoided}
         onPick={food => {
           void handlePick(food);
         }}

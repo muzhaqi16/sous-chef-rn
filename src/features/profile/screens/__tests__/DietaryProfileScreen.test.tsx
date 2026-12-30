@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import {
   anAccount,
+  theDislikedFoods,
   type DietaryProfileSeed,
   type RestrictionSeed,
 } from '#/test-utils/builders/account';
@@ -18,6 +19,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { kitTestIDs } from '#components/testIDs';
@@ -28,8 +30,12 @@ import {
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { SearchAvoidableFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
-import { SEARCH_QUIET_MS } from '#features/profile/ui/AvoidFoodSearch';
+import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
+import {
+  CommonlyAvoidedFoodsDocument,
+  SearchCatalogFoodsDocument,
+} from '#features/profile/ui/useFoodSearch.generated';
+import { SEARCH_QUIET_MS } from '#features/profile/ui/FoodPicker';
 import { DietaryProfileScreen } from '../DietaryProfileScreen';
 
 const t = translateIn('profile');
@@ -42,6 +48,8 @@ interface Visit {
   accountHeld?: boolean;
   homes?: string[];
   restrictions?: readonly RestrictionSeed[];
+  /** The foods the person doesn't like. */
+  disliked?: readonly { id: string; name: string }[];
   server?: EdgeServer;
 }
 
@@ -51,6 +59,7 @@ async function openDietary({
   accountHeld = true,
   homes = [],
   restrictions = [{ id: 'r-veg', diet: 'VEGETARIAN' }],
+  disliked = [],
   server = new EdgeServer(),
 }: Visit = {}) {
   renderOnDevice(<DietaryProfileScreen />, {
@@ -63,6 +72,7 @@ async function openDietary({
         restrictions: accountHeld ? restrictions : [],
         held: accountHeld,
       }),
+      theDislikedFoods('user-1', ...disliked),
     ],
     link: server.link,
   });
@@ -150,6 +160,10 @@ const SHEETS = [
   [
     t('labels.addNamed', { name: t('dietaryProfile.avoidTitle') }),
     'dietaryProfile.avoidSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('dislikedFoods.title') }),
+    'dislikedFoods.sheetTitle',
   ],
   [
     t('a11y.editNamed', { name: t('labels.cookingPreferences') }),
@@ -297,7 +311,7 @@ describe('an avoided food picked again', () => {
   /** Finds peanuts, and takes a restriction off; adding is each case's own. */
   const catalog = () =>
     new EdgeServer()
-      .answers(SearchAvoidableFoodsDocument, {
+      .answers(SearchCatalogFoodsDocument, {
         searchItemsConnection: { edges: [{ node: PEANUTS }] },
       })
       .answers(RemoveDietaryRestrictionDocument, {
@@ -339,13 +353,13 @@ describe('an avoided food picked again', () => {
       ),
     );
     fireEvent.changeText(
-      screen.getByTestId(profileTestIDs.avoidSearchInput),
+      screen.getByTestId(profileTestIDs.foodSearchInput),
       'peanuts',
     );
     await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
     await act(() => jest.advanceTimersByTimeAsync(0));
     jest.useRealTimers();
-    await server.answered(SearchAvoidableFoodsDocument);
+    await server.answered(SearchCatalogFoodsDocument);
     await press(t('dietaryProfile.avoidNamed', { name: PEANUTS.name }));
   };
 
@@ -407,6 +421,167 @@ describe('an avoided food picked again', () => {
       t('dietaryProfile.reasonLostFood', { name: PEANUTS.name }),
     );
     expect(listed()).toEqual([]);
+  });
+});
+
+describe("a food the person doesn't like", () => {
+  const MUSHROOMS = { id: 'mushrooms', name: 'Mushrooms' };
+  const OLIVES = { id: 'olives', name: 'Olives' };
+  const LIST = t('dislikedFoods.title');
+  const NOTE = t('dislikedFoods.note', {
+    list: t('dietaryProfile.avoidTitle'),
+  });
+  const ADD = t('labels.addNamed', { name: LIST });
+  const FULL = t('dislikedFoods.full', { max: 100 });
+
+  /** Finds mushrooms, and records what it is sent. */
+  const catalog = () =>
+    new EdgeServer()
+      .answers(SearchCatalogFoodsDocument, {
+        searchItemsConnection: { edges: [{ node: MUSHROOMS }] },
+      })
+      .answersFrom(UpdateFoodDislikeDocument, ({ input }) => ({
+        updateFoodDislike: {
+          __typename: 'UpdateFoodDislikePayload',
+          itemId: input.itemId,
+          isDisliked: input.isDisliked,
+        },
+      }));
+
+  /** Opens the list's sheet, finds mushrooms and picks them. */
+  const pickMushrooms = async (server: EdgeServer) => {
+    await press(ADD);
+    jest.useFakeTimers();
+    fireEvent.changeText(
+      screen.getByTestId(profileTestIDs.foodSearchInput),
+      'mushrooms',
+    );
+    await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    jest.useRealTimers();
+    await server.answered(SearchCatalogFoodsDocument);
+    await press(
+      t('dislikedFoods.pickNamed', { name: MUSHROOMS.name, list: LIST }),
+    );
+  };
+
+  const chips = (name: string) =>
+    screen.queryAllByRole('button', { name: t('a11y.removeNamed', { name }) });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('is found by a search, which offers nothing first and says where an allergy goes', async () => {
+    const server = await openDietary({ server: catalog() });
+
+    await press(ADD);
+
+    expect(
+      screen.getByText(
+        t('dislikedFoods.hint', { list: t('dietaryProfile.avoidTitle') }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(t('dietaryProfile.avoidSuggestionsTitle')),
+    ).not.toBeOnTheScreen();
+    expect(server.requestsFor(CommonlyAvoidedFoodsDocument)).toEqual([]);
+  });
+
+  it('is listed once picked, and stays avoided where it is avoided too', async () => {
+    const server = await openDietary({
+      restrictions: [{ id: 'r-mushrooms', item: MUSHROOMS }],
+      server: catalog(),
+    });
+    expect(chips(MUSHROOMS.name)).toHaveLength(1);
+
+    await pickMushrooms(server);
+    await server.answered(UpdateFoodDislikeDocument);
+
+    expect(chips(MUSHROOMS.name)).toHaveLength(2);
+    expect(server.requestsFor(UpdateFoodDislikeDocument)).toEqual([
+      { input: { itemId: MUSHROOMS.id, isDisliked: true } },
+    ]);
+  });
+
+  it('is taken off with no connection, once confirmed', async () => {
+    useStore.setState({ isOnline: false });
+    await openDietary({ disliked: [MUSHROOMS, OLIVES] });
+
+    await press(t('a11y.removeNamed', { name: MUSHROOMS.name }));
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.removeNamed', { name: MUSHROOMS.name }),
+      t('dislikedFoods.removeConfirm'),
+      expect.any(Array),
+    );
+    await answerAlert(t('labels.remove'));
+
+    expect(chips(MUSHROOMS.name)).toEqual([]);
+    expect(chips(OLIVES.name)).toHaveLength(1);
+  });
+
+  it.each([
+    ['none', []],
+    ['one', [MUSHROOMS]],
+  ])('comes with what the list does, with %s on it', async (_, disliked) => {
+    await openDietary({ disliked });
+
+    expect(screen.getByText(NOTE)).toBeVisible();
+  });
+
+  it('waits for one to be taken off a full list', async () => {
+    const foods = Array.from({ length: 100 }, (_, index) => ({
+      id: `food-${index}`,
+      name: `Food ${index}`,
+    }));
+    const server = await openDietary({ disliked: foods, server: catalog() });
+
+    expect(screen.getByText(FULL)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: `${ADD}, ${FULL}` }),
+    ).toBeDisabled();
+
+    await press(t('a11y.removeNamed', { name: 'Food 0' }));
+    await answerAlert(t('labels.remove'));
+    await server.answered(UpdateFoodDislikeDocument);
+
+    expect(screen.queryByText(FULL)).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: ADD })).toBeEnabled();
+  });
+
+  it("leaves the list when it is refused as full, told in the app's language", async () => {
+    const server = await openDietary({
+      server: catalog().answers(UpdateFoodDislikeDocument, {
+        updateFoodDislike: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          message: 'raw server English',
+          issues: [{ path: 'itemId' }],
+        },
+      }),
+    });
+
+    await pickMushrooms(server);
+    await server.answered(UpdateFoodDislikeDocument);
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      FULL,
+    );
+    expect(chips(MUSHROOMS.name)).toEqual([]);
+
+    await inLanguage('es', async () => {
+      await press(
+        t('dislikedFoods.pickNamed', {
+          name: MUSHROOMS.name,
+          list: t('dislikedFoods.title'),
+        }),
+      );
+      await server.answered(UpdateFoodDislikeDocument, 2);
+      expect(alertService.alert).toHaveBeenLastCalledWith(
+        t('labels.error'),
+        t('dislikedFoods.full', { max: 100 }),
+      );
+    });
   });
 });
 

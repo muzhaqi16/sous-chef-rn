@@ -7,12 +7,12 @@ import { type CatalogNameOf, useCatalogName } from '#hooks/data/useCatalogName';
 import { useUnavailableReason } from '#store/useAppStore';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
-import type { AvoidableFood } from '#features/profile/domain/avoidableFood';
+import type { CatalogFood } from '#features/profile/domain/catalogFood';
 import {
   CommonlyAvoidedFoodsDocument,
-  SearchAvoidableFoodsDocument,
-  type SearchAvoidableFoodsQuery,
-} from './useAvoidFoodSearch.generated';
+  SearchCatalogFoodsDocument,
+  type SearchCatalogFoodsQuery,
+} from './useFoodSearch.generated';
 import {
   type CategoryIndex,
   useCategoryIndex,
@@ -26,14 +26,14 @@ const PAGE_SIZE = 10;
 const SUGGESTION_COUNT = 12;
 
 type FoodNode =
-  SearchAvoidableFoodsQuery['searchItemsConnection']['edges'][number]['node'];
+  SearchCatalogFoodsQuery['searchItemsConnection']['edges'][number]['node'];
 
-/** A food as the avoid search lists it, filed under its primary category. */
+/** A food as the search lists it, filed under its primary category. */
 function foodOf(
   node: FoodNode,
   categories: CategoryIndex,
   nameOf: CatalogNameOf,
-): AvoidableFood {
+): CatalogFood {
   const [first] = node.categories;
   const filing = node.categories.find(entry => entry.isPrimary) ?? first;
   return {
@@ -45,17 +45,17 @@ function foodOf(
 }
 
 /**
- * The catalog foods (never products) the avoid sheet offers: for a typed term,
- * or with nothing typed, the foods people commonly avoid that are not `avoided`.
+ * The catalog foods (never products) a picker offers: for a typed term, or with
+ * nothing typed, the foods people commonly avoid less those in
+ * `suggestedWithout`; none where that is left out.
  */
-export function useAvoidFoodSearch({
+export function useFoodSearch({
   active,
-  avoided,
+  suggestedWithout,
 }: {
   /** The sheet is open: only then are the suggestions asked for. */
   active: boolean;
-  /** Item ids already avoided, left out of the suggestions. */
-  avoided: ReadonlySet<string>;
+  suggestedWithout?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation('profile');
   const unavailable = useUnavailableReason();
@@ -66,12 +66,12 @@ export function useAvoidFoodSearch({
   const [term, setTerm] = useState('');
 
   const { data, loading, error, variables } = useQuery(
-    SearchAvoidableFoodsDocument,
+    SearchCatalogFoodsDocument,
     term !== '' && !offline
       ? { variables: { query: term, first: PAGE_SIZE }, refetchOn: false }
       : skipToken,
   );
-  useApolloErrorLogger(SearchAvoidableFoodsDocument, error);
+  useApolloErrorLogger(SearchCatalogFoodsDocument, error);
 
   // `skipToken` keeps the last run's answer: it stands only for the term it was asked with.
   const answersTerm = !offline && term !== '' && variables.query === term;
@@ -81,7 +81,7 @@ export function useAvoidFoodSearch({
       )
     : [];
 
-  const autocomplete = useAutocompleteSearch<AvoidableFood>({
+  const autocomplete = useAutocompleteSearch<CatalogFood>({
     search: setTerm,
     getResults: () => results,
     loading,
@@ -96,17 +96,18 @@ export function useAvoidFoodSearch({
 
   // Asked while the sheet is open, not only while the field is empty, so
   // clearing it shows them again at once.
+  const leftOut = active && !offline ? suggestedWithout : undefined;
   const suggested = useQuery(
     CommonlyAvoidedFoodsDocument,
-    active && !offline
+    leftOut
       ? { variables: { first: SUGGESTION_COUNT }, refetchOn: false }
       : skipToken,
   );
   useApolloErrorLogger(CommonlyAvoidedFoodsDocument, suggested.error);
   const suggestions =
-    active && !offline && searchTerm === ''
+    leftOut && searchTerm === ''
       ? (suggested.data?.itemsConnection.edges ?? []).flatMap(({ node }) =>
-          avoided.has(node.id) ? [] : [foodOf(node, categories, nameOf)],
+          leftOut.has(node.id) ? [] : [foodOf(node, categories, nameOf)],
         )
       : [];
 

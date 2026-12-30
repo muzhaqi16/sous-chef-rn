@@ -14,11 +14,11 @@ import { useStore } from '#store';
 import { profileTestIDs } from '#features/profile/testIDs';
 import {
   CommonlyAvoidedFoodsDocument,
-  SearchAvoidableFoodsDocument,
-} from '#features/profile/ui/useAvoidFoodSearch.generated';
+  SearchCatalogFoodsDocument,
+} from '#features/profile/ui/useFoodSearch.generated';
 import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import { AvoidFoodSheet } from '../AvoidFoodSheet';
-import { SEARCH_QUIET_MS } from '../AvoidFoodSearch';
+import { SEARCH_QUIET_MS } from '../FoodPicker';
 
 const t = translateIn('profile');
 
@@ -27,7 +27,7 @@ const TURKEY_BACON = { id: 'turkey-bacon', name: 'Turkey Bacon' };
 
 /** A server whose search finds `foods`, for any term. */
 const finding = (foods: Array<{ id: string; name: string }>) =>
-  new EdgeServer().answers(SearchAvoidableFoodsDocument, {
+  new EdgeServer().answers(SearchCatalogFoodsDocument, {
     searchItemsConnection: { edges: foods.map(node => ({ node })) },
   });
 
@@ -44,15 +44,20 @@ const suggesting = (
   });
 
 const searches = (server: EdgeServer) =>
-  server.requestsFor(SearchAvoidableFoodsDocument);
+  server.requestsFor(SearchCatalogFoodsDocument);
 
 const sheet = (visible: boolean) => (
-  <AvoidFoodSheet visible={visible} onDismiss={jest.fn()} onPick={jest.fn()} />
+  <AvoidFoodSheet
+    visible={visible}
+    onDismiss={jest.fn()}
+    avoided={new Set()}
+    onPick={jest.fn()}
+  />
 );
 
 const type = (text: string) => {
   fireEvent.changeText(
-    screen.getByTestId(profileTestIDs.avoidSearchInput),
+    screen.getByTestId(profileTestIDs.foodSearchInput),
     text,
   );
 };
@@ -70,17 +75,17 @@ const typingPaused = async () => {
 const search = async (server: EdgeServer, text: string) => {
   type(text);
   await typingPaused();
-  await server.requested(SearchAvoidableFoodsDocument);
-  await server.answered(SearchAvoidableFoodsDocument);
+  await server.requested(SearchCatalogFoodsDocument);
+  await server.answered(SearchCatalogFoodsDocument);
 };
 
 const row = (id: string) =>
-  screen.queryByTestId(profileTestIDs.avoidCandidate(id));
+  screen.queryByTestId(profileTestIDs.foodCandidate(id));
 
 /** The `filters` the document sends `searchItemsConnection`, as plain values. */
 const searchFilters = () => {
   let filters: unknown;
-  visit(SearchAvoidableFoodsDocument, {
+  visit(SearchCatalogFoodsDocument, {
     Field(field) {
       if (field.name.value !== 'searchItemsConnection') return;
       const argument = field.arguments?.find(
@@ -185,7 +190,7 @@ describe('AvoidFoodSheet search', () => {
     renderOnDevice(sheet(true), { link: server.link });
 
     expect(
-      screen.getByText(t('dietaryProfile.avoidSearchNeedsConnection')),
+      screen.getByText(t('dietaryProfile.foodSearchNeedsConnection')),
     ).toBeTruthy();
 
     type('bacon');
@@ -193,7 +198,7 @@ describe('AvoidFoodSheet search', () => {
 
     expect(searches(server)).toEqual([]);
     expect(row(BACON.id)).toBeNull();
-    expect(screen.getByTestId(profileTestIDs.avoidSearchInput)).toBeTruthy();
+    expect(screen.getByTestId(profileTestIDs.foodSearchInput)).toBeTruthy();
   });
 
   describe('with nothing typed', () => {
@@ -201,7 +206,12 @@ describe('AvoidFoodSheet search', () => {
       const onPick = jest.fn(() => Promise.resolve(true));
       const server = suggesting([MILK, PEANUTS]);
       renderOnDevice(
-        <AvoidFoodSheet visible onDismiss={jest.fn()} onPick={onPick} />,
+        <AvoidFoodSheet
+          visible
+          onDismiss={jest.fn()}
+          avoided={new Set()}
+          onPick={onPick}
+        />,
         { link: server.link },
       );
       await server.answered(CommonlyAvoidedFoodsDocument);
@@ -277,7 +287,7 @@ describe('AvoidFoodSheet search', () => {
       expect(server.requestsFor(CommonlyAvoidedFoodsDocument)).toEqual([]);
       expect(row(MILK.id)).toBeNull();
       expect(
-        screen.getByText(t('dietaryProfile.avoidSearchNeedsConnection')),
+        screen.getByText(t('dietaryProfile.foodSearchNeedsConnection')),
       ).toBeTruthy();
     });
   });
@@ -286,14 +296,14 @@ describe('AvoidFoodSheet search', () => {
     renderOnDevice(sheet(true), { seed: [aDeviceProfile()] });
 
     expect(
-      screen.getByText(t('dietaryProfile.avoidSearchNeedsAccount')),
+      screen.getByText(t('dietaryProfile.foodSearchNeedsAccount')),
     ).toBeTruthy();
   });
 
   it('says why a search failed', async () => {
     jest.useFakeTimers();
     const server = new EdgeServer().fails(
-      SearchAvoidableFoodsDocument,
+      SearchCatalogFoodsDocument,
       aRefusal('OPERATION_RATE_LIMITED'),
     );
     renderOnDevice(sheet(true), { link: server.link });

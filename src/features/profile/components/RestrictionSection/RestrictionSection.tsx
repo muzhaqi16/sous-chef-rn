@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { Chip } from '#components/molecules/Chip';
 import { useTranslation } from '#i18n';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 export interface RestrictionSectionItem {
   id: string;
@@ -13,18 +14,24 @@ export interface RestrictionSectionItem {
 
 export interface RestrictionSectionProps {
   title: string;
+  /** What the list does, shown whether it holds anything or not. */
+  note?: string;
   existingItems: RestrictionSectionItem[];
   /** Gets the row as shown, so a confirmation can name it. */
   onRemove: (item: RestrictionSectionItem) => void;
   onAddPress: () => void;
+  /** Why nothing can be added: shown, and read with the add button's name. */
+  addDisabledReason?: string;
   emptyMessage?: string;
 }
 
 export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
   title,
+  note,
   existingItems,
   onRemove,
   onAddPress,
+  addDisabledReason,
   emptyMessage,
 }) => {
   const { t } = useTranslation('profile');
@@ -40,11 +47,22 @@ export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
           size="xsPlus"
           tone="primary"
           onPress={onAddPress}
-          accessibilityLabel={t('labels.addNamed', { name: title })}
+          disabled={addDisabledReason !== undefined}
+          accessibilityLabel={accessibilityLabelOf(
+            t('labels.addNamed', { name: title }),
+            addDisabledReason,
+          )}
           filled={{ size: 'sm', tone: 'primaryLight' }}
           pulled
         />
       </View>
+      {[note, addDisabledReason].map(line =>
+        line ? (
+          <Text key={line} role="caption" tone="secondary" style={styles.note}>
+            {line}
+          </Text>
+        ) : null,
+      )}
       {/* Chip grid showing existing items */}
       {existingItems.length > 0 ? (
         <View style={styles.chipContainer}>
@@ -72,6 +90,9 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: theme.spacing.sm,
+  },
+  note: {
     marginBottom: theme.spacing.sm,
   },
   chipContainer: {

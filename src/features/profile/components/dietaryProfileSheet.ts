@@ -5,5 +5,6 @@ export type DietaryProfileSheet =
   | { type: 'intolerance' }
   | { type: 'goal' }
   | { type: 'avoid' }
+  | { type: 'dislike' }
   | { type: 'cookingPreferences' }
   | { type: 'macroTargets' };

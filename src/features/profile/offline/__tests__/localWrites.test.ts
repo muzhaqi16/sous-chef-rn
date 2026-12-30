@@ -17,12 +17,12 @@ import {
   type BrandListEntryFields,
   type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
-import { newDislikedFoodRow } from '#entities/dislikedFood/dislikedFoodRow';
 import {
   DISLIKED_FOOD_TABLE,
   dislikedFoodRows,
   type DislikedFoodFields,
 } from '#entities/dislikedFood/dislikedFoodRows.generated';
+import { dislikeIdOf } from '#features/profile/offline/dislikedFoodRow';
 import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
 import {
   AddDietaryRestrictionDocument,
@@ -300,14 +300,19 @@ describe('a dietary restriction', () => {
 
 describe('a disliked food', () => {
   const ME = 'user-1';
-  const food = (id: string, name: string): DislikedFoodFields['food'] => ({
-    __typename: 'Item',
-    id,
-    name,
-    displayNames: [],
-    version: 1,
+  const rowOf = (itemId: string, name: string): DislikedFoodFields => ({
+    id: dislikeIdOf(ME, itemId),
+    itemId,
+    food: {
+      __typename: 'Item',
+      id: itemId,
+      name,
+      displayNames: [],
+      version: 1,
+    },
+    createdAt: '2026-11-10T00:00:00.000Z',
   });
-  const mushrooms = newDislikedFoodRow(ME, food('mushrooms', 'Mushrooms'));
+  const mushrooms = rowOf('mushrooms', 'Mushrooms');
   const held = (row: DislikedFoodFields) =>
     landListRows([{ table: DISLIKED_FOOD_TABLE.name, row }]);
   const dislike = () =>
@@ -366,7 +371,7 @@ describe('a disliked food', () => {
     answeredAs(dislike(), 'fungi', true);
     expect(listed()).toEqual([['user:user-1:fungi', 'Mushrooms']]);
 
-    held(newDislikedFoodRow(ME, food('fungi', 'Edible fungi')));
+    held(rowOf('fungi', 'Edible fungi'));
     answeredAs(dislike(), 'fungi', true);
     expect(listed()).toEqual([['user:user-1:fungi', 'Edible fungi']]);
 

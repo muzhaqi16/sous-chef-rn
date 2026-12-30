@@ -174,7 +174,7 @@ export const DietaryRestrictionSelector: React.FC<
         t('labels.error'),
         held
           ? t('dietaryProfile.reasonLostFood', { name: food.name })
-          : t('dietaryProfile.addAvoidFailed'),
+          : t('dietaryProfile.addFoodFailed'),
       );
     }
     return success;

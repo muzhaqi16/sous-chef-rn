@@ -7,6 +7,14 @@ import type {
 } from '#entities/account/domain/dietaryRestriction';
 import { UseDietaryProfile_HeldItemFragmentDoc } from '#features/profile/hooks/useDietaryProfile.generated';
 
+/** A food as the cache holds it, to show a row before its answer; null for one never read. */
+export const heldFoodIn = (cache: ApolloCache, itemId: string) =>
+  cache.readFragment({
+    from: { __typename: 'Item', id: itemId },
+    fragment: UseDietaryProfile_HeldItemFragmentDoc,
+    fragmentName: 'useDietaryProfile_heldItem',
+  });
+
 /**
  * The restriction's row as it shows before its answer; none for a food the
  * cache has never read, whose name only the answer can give.
@@ -19,13 +27,7 @@ export function newRestrictionRow(
   notes: string | undefined,
 ): DietaryRestrictionFields | undefined {
   const itemId = kind.item;
-  const item = itemId
-    ? cache.readFragment({
-        from: { __typename: 'Item', id: itemId },
-        fragment: UseDietaryProfile_HeldItemFragmentDoc,
-        fragmentName: 'useDietaryProfile_heldItem',
-      })
-    : null;
+  const item = itemId ? heldFoodIn(cache, itemId) : null;
   if (itemId && !item) return undefined;
   return {
     id,

@@ -2,6 +2,7 @@
 import type { Diet, Intolerance } from '#domain/diet';
 import type { ReadingSystem } from '#domain/measure';
 import { mirroredFrom } from '#domain/serverSettings';
+import { DISLIKED_FOOD_TABLE } from '#entities/dislikedFood/dislikedFoodRows.generated';
 import type { PantryItemOrder } from '#entities/account/domain/account';
 import type {
   ExpirationFrequency,
@@ -12,6 +13,7 @@ import type {
   UnitSystem,
 } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
+import { landListRows } from '../listRowSeed';
 import { landListSeed } from '../scopeRowSeed';
 import {
   writeUserSettings,
@@ -268,6 +270,32 @@ const brandListRow = ({
     version: 1,
     brand: { __typename: 'Brand', id: brand.brandId, name: brand.name },
   })),
+});
+
+/** The foods `userId` doesn't like, oldest first, as their account feed lands them. */
+export const theDislikedFoods = (
+  userId: string,
+  ...foods: readonly { id: string; name: string; names?: ItemNames }[]
+): Seed => ({
+  land() {
+    landListRows(
+      foods.map(({ id, name, names }, index) => ({
+        table: DISLIKED_FOOD_TABLE.name,
+        row: {
+          id: `user:${userId}:${id}`,
+          itemId: id,
+          food: {
+            __typename: 'Item',
+            id,
+            name,
+            displayNames: displayNames(names),
+            version: 1,
+          },
+          createdAt: new Date(ADDED_FROM + index * 1000).toISOString(),
+        },
+      })),
+    );
+  },
 });
 
 /**

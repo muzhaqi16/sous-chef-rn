@@ -27,7 +27,6 @@ import {
   type BrandListFields,
   type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
-import { dislikeIdOf } from '#entities/dislikedFood/dislikedFoodRow';
 import {
   DISLIKED_FOOD_TABLE,
   type DislikedFoodFields,
@@ -47,6 +46,7 @@ import {
   UpdateBrandListDocument,
 } from '#features/profile/hooks/useBrandLists.generated';
 import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
+import { dislikeIdOf } from '#features/profile/offline/dislikedFoodRow';
 import { UpdateDietarySharingDocument } from '#features/profile/hooks/useDietarySharing.generated';
 import {
   AddDietaryRestrictionDocument,

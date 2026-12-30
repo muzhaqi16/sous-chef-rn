@@ -5,3 +5,6 @@ import type { NamedItem } from '#domain/items/itemNames';
  * or any kind of it, are suggested later and never left out.
  */
 export type DislikedFood = { readonly id: string } & NamedItem;
+
+/** How many a person may hold, which the API enforces. */
+export const MAX_DISLIKED_FOODS = 100;
