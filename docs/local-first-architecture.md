@@ -906,7 +906,7 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
   A conflict rolls the claim back, so a merge resends under the same key. An entry an older build
   queued has no key and settles through § 5's re-read. Every write's document reads `converged`
   (`@graphql-eslint/require-selections`).
-- **Shopping catalog-merge.** `addItemToShoppingList` is `@@unique([shoppingListId, itemId])` — if a
+- **Shopping catalog-merge.** `addItemsToShoppingList` is `@@unique([shoppingListId, itemId])` — if a
   client-created item resolves to a catalog item already on the list, the server keeps the **canonical
   row's PK** and increments quantity, so the returned `serverId` may differ from the client cuid. The
   minted row was only ever the write's, and `addRows.commit` lists the row the answer names, so a merged
@@ -1090,7 +1090,6 @@ replay only after their parent has landed — the drain reads the parent referen
   Format: cuid2 (`DATABASE_ID_REGEX` also accepts legacy cuid v1 and 24-char hex); omitted → Prisma `@default(cuid(2))`. Note `createShoppingList`
   (like `createHome` & co.) answers a duplicate replay with its row and `converged: true`, and adds
   only the lines its first send missed that carry their own id or key.
-- **NOT id-capable by design:** `createNotification` (system/cross-user generated).
 - **Every canonical mutation is safe to re-send** (§ 5): creates by id, updates by version, deletes
   converge, deltas by their key. A create that lands on a held row reports `outcome: MERGED`
   and returns the surviving row; later writes naming the minted id are refused.

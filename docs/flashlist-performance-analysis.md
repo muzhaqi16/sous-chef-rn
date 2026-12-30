@@ -57,7 +57,7 @@ tree mounted, watchers included, so each write in the tab in front would run the
 
 ## Reading the instrumentation
 
-- **`useCommitTracking`** (formerly `useRenderTime`) (`render discarded: exceeded
+- **`useCommitTracking`** (`render discarded: exceeded
 1000ms cap`) measures wall time **between commits**. It includes network
   round-trips and idle time; it is not render cost. The "discarded" lines are noise.
 - **Blank cells are counted from mounted cells** (since 2026-08-20).
