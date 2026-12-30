@@ -729,6 +729,12 @@ The rules are in `ui.md` § Forms; the mechanisms:
   `zIndex` orders siblings only and Android view flattening prunes layout-only
   wrappers. A missed level in a hand-rolled chain paints the dropdown UNDER later
   inputs — on device only, invisible to typecheck, lint and Jest.
+- **An inline list shows above the keyboard.** A keyboard-aware scroller keeps
+  the field in view, not the list under it. The open list asks its page or sheet
+  to show both (`useScrollToView`), and takes the height left when they are
+  taller than the room, so its last row is always reached. A field at the end of
+  a page or of a sheet sized to its content sets `reserveDropdownSpace`, as a
+  page scrolls no further than its content.
 
 ## Row actions
 
@@ -794,7 +800,8 @@ The rules are in `ui.md` § Forms; the mechanisms:
   input takes it as `ref` (`FormInput`, `FormTextArea`, `AmountInput`,
   `BaseInput`), an inline autocomplete as `chaining.inputRef`; a `modal` autocomplete is a button and takes none. A
   section with no input gives it a `focus` that scrolls the page to itself
-  through `useScrollToView`, which `Screen` and `Sheet` provide
+  through `useScrollToView`, which `Screen`, `Sheet` and
+  `BottomSheetFormScrollView` provide
   (`RecipeFormSection`; a sheet scrolls no further than it takes): a
   tap in the iOS title bar, Save included, scrolls the page to its top.
 - **A cap in the resolver's `context`** (what a stack holds, what a batch can

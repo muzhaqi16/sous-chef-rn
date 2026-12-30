@@ -31,6 +31,7 @@ import {
   type ScrollToView,
 } from '#context/ScrollToViewContext';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { bringIntoView } from '#hooks/ui/useFocusedFieldInView';
 import { focusedFieldClearance } from '#theme/focusedFieldClearance';
 import { kitTestIDs } from '#components/testIDs';
 import { ScreenHeader } from './ScreenHeader';
@@ -145,13 +146,27 @@ export const Screen: React.FC<ScreenProps> = props => {
   // The footer rides above the keyboard, so a focused field must clear it.
   const [footerHeight, setFooterHeight] = useState(0);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
-  const scrollToView: ScrollToView = view => {
+  // Open, the keyboard covers the footer's bottom inset.
+  const footerOverKeyboard = footer
+    ? Math.max(footerHeight - insets.bottom, 0)
+    : 0;
+  const scrollToView: ScrollToView = (view, list) => {
     const page = scrollRef.current;
-    if (!page) return;
-    const { pageTop } = UnistylesRuntime.getTheme().layout;
+    if (!page) return 0;
+    const { layout, spacing } = UnistylesRuntime.getTheme();
+    if (list) {
+      return bringIntoView(page, {
+        from: view,
+        through: list,
+        gap: spacing.md + footerOverKeyboard,
+        animated: true,
+      });
+    }
+    const { pageTop } = layout;
     const { top } = view.getBoundingClientRect();
     const y = page.scrollTop + top - page.getBoundingClientRect().top - pageTop;
     page.scrollTo({ y: Math.max(y, 0), animated: true });
+    return 0;
   };
   const variant = header?.variant ?? (header ? 'standard' : 'none');
   // With a footer the footer clears the home indicator, so the content only
@@ -225,12 +240,10 @@ export const Screen: React.FC<ScreenProps> = props => {
           refreshControl={plainRefresh}
           onScroll={onScroll}
           testID={scrollTestID}
-          // Open, the keyboard covers the footer's bottom inset; a focused
-          // field keeps its clearance above the part that still shows.
+          // A focused field keeps its clearance above the footer that shows.
           uniProps={(theme, rt) => ({
             bottomOffset:
-              focusedFieldClearance(theme, rt.fontScale) +
-              (footer ? Math.max(footerHeight - insets.bottom, 0) : 0),
+              focusedFieldClearance(theme, rt.fontScale) + footerOverKeyboard,
           })}
         >
           <ScrollToViewProvider value={scrollToView}>

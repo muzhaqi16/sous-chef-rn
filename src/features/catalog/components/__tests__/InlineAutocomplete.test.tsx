@@ -3,7 +3,10 @@ import React, { useState } from 'react';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import { measuresAt } from '#/test-utils/builders/layout';
+import { ScrollToViewProvider } from '#context/ScrollToViewContext';
 import { InlineAutocomplete } from '#features/catalog/components/InlineAutocomplete';
+import { catalogTestIDs } from '#features/catalog/testIDs';
 import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { sizes } from '#theme/foundations/sizes';
@@ -171,6 +174,25 @@ describe('InlineAutocomplete', () => {
     expect(screen.getByRole('button', { name: 'kg' })).toHaveStyle({
       minHeight: sizes.touchTarget.min,
     });
+  });
+
+  // The page keeps the field above the keyboard, not the list below it.
+  it('asks its page to show its list, and fits the list to the room', () => {
+    const layout = { x: 0, y: 400, width: 358, height: 220 };
+    measuresAt(layout);
+    const showOnPage = jest.fn(() => 60);
+    render(
+      <ScrollToViewProvider value={showOnPage}>
+        <InlineAutocomplete {...field} items={['kg']} testID="unit" />
+      </ScrollToViewProvider>,
+    );
+    fireEvent.changeText(screen.getByTestId('unit'), 'k');
+    const list = screen.getByTestId(catalogTestIDs.dropdownList);
+
+    fireEvent(list, 'layout', { nativeEvent: { layout } });
+
+    expect(showOnPage).toHaveBeenCalledTimes(1);
+    expect(list).toHaveStyle({ maxHeight: 220 - 60 });
   });
 
   describe('reserveDropdownSpace', () => {

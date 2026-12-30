@@ -1,6 +1,9 @@
-import type { FC, PropsWithChildren } from 'react';
+import type { FC, PropsWithChildren, Ref } from 'react';
 import type { ScrollViewProps } from 'react-native';
-import type { KeyboardAwareScrollViewProps } from 'react-native-keyboard-controller';
+import type {
+  KeyboardAwareScrollViewProps,
+  KeyboardAwareScrollViewRef,
+} from 'react-native-keyboard-controller';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import {
   SCROLLABLE_TYPE,
@@ -18,7 +21,11 @@ const BottomSheetKeyboardAwareScrollViewBase =
   createBottomSheetScrollableComponent(
     SCROLLABLE_TYPE.SCROLLVIEW,
     AnimatedScrollView,
-  ) as FC<PropsWithChildren<ScrollViewProps & KeyboardAwareScrollViewProps>>;
+  ) as FC<
+    PropsWithChildren<ScrollViewProps & KeyboardAwareScrollViewProps> & {
+      ref?: Ref<KeyboardAwareScrollViewRef>;
+    }
+  >;
 
 // `bottomOffset` defaults to `focusedFieldClearance`; the library's own default
 // of 0 lands a focused input flush against the keyboard. A call-site value wins,

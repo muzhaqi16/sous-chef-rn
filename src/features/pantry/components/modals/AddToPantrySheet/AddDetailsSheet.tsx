@@ -290,7 +290,6 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
         testIDFor={pantryTestIDs.addDetailsPage}
       />
 
-      {/* Swipeable Pages */}
       <PagerView
         ref={pagerRef}
         style={styles.pager}
