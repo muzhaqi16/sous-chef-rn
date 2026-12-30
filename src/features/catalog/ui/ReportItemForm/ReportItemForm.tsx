@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { BottomSheetFormScrollView } from '#components/atoms/BottomSheetFormScrollView';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
@@ -153,8 +153,9 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
               <Text role="label" {...labelProps}>
                 {t('reportItem.reasonLabel')}
               </Text>
-              <ThemedTextInput
+              <BoxedTextInput
                 {...inputProps}
+                invalid={false}
                 style={styles.reasonInput}
                 value={reason}
                 onChangeText={setReason}
@@ -228,10 +229,6 @@ const styles = StyleSheet.create(theme => ({
     minHeight: 96,
     textAlignVertical: 'top',
     ...theme.type.body,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
     padding: theme.spacing.md,
   },
 }));

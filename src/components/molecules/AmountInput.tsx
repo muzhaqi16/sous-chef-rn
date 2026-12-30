@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { IconButton, type IconButtonProps } from '#components/atoms/IconButton';
 import { useTranslation } from '#i18n';
 import {
@@ -16,6 +16,7 @@ import {
 } from '#utils/formatQuantity';
 import { Label } from '#components/atoms/Label';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
+import { useFieldBox } from '#hooks/ui/useFieldBox';
 import { useLastOne } from '#hooks/ui/useLastOne';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { Text } from '#components/atoms/Text';
@@ -121,15 +122,12 @@ export const AmountInput: React.FC<AmountInputProps> = ({
       : t('a11y.quantityValue'),
     accessibilityHint: t('amountInput.hint'),
   });
-  const [isFocused, setIsFocused] = useState(false);
-  // `error` last so an invalid value stays visibly invalid while focused —
-  // the focus ring would otherwise paint over the thing being reported.
-  const variantStyles = styles.useVariants({
-    focused: isFocused,
+  const { box, focusProps } = useFieldBox({
+    invalid: !!error,
     disabled,
-    error: !!error,
-    numberAlone,
+    onBlur,
   });
+  const variantStyles = styles.useVariants({ disabled, numberAlone });
 
   // Blank steps from none. Text that reads as no amount is not stepped over: it
   // would be lost with no undo.
@@ -148,11 +146,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     style: variantStyles.input,
     value,
     onChangeText,
-    onFocus: () => setIsFocused(true),
-    onBlur: () => {
-      setIsFocused(false);
-      onBlur?.();
-    },
+    ...focusProps,
     placeholder,
     editable: !disabled,
     selectTextOnFocus: true,
@@ -179,7 +173,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         };
   const valueHint = value ? t('a11y.currentQuantity', { value }) : undefined;
   const counter = (
-    <View style={variantStyles.container}>
+    <View style={[box, variantStyles.container]}>
       <IconButton
         name="remove-outline"
         {...stepperLook(!cannotStepDown)}
@@ -290,22 +284,8 @@ const styles = StyleSheet.create(theme => ({
     justifyContent: 'space-between',
     alignItems: 'center',
     height: theme.sizes.input.md,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    backgroundColor: theme.colors.inputBackground,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.xs,
     variants: {
-      focused: {
-        true: { borderColor: theme.colors.primary },
-      },
-      disabled: {
-        true: { borderColor: theme.colors.border },
-      },
-      error: {
-        true: { borderColor: theme.colors.error },
-      },
       numberAlone: {
         true: {
           flex: 0,

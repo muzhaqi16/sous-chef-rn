@@ -10,6 +10,7 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useOpening } from '#hooks/ui/useOpening';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
+import { useFieldBox } from '#hooks/ui/useFieldBox';
 import {
   ThemedTextInput,
   type ThemedTextInputRef,
@@ -128,23 +129,26 @@ const PriceField: React.FC<PriceFieldProps> = ({
   placeholder,
 }) => {
   const field = useLabelledField({ label, error });
-  const variantStyles = styles.useVariants({ error: !!error });
+  const { box, focusProps } = useFieldBox({
+    invalid: !!error,
+    onBlur,
+  });
 
   return (
-    <View style={variantStyles.labelled}>
+    <View style={styles.labelled}>
       <Label {...field.labelProps}>{label}</Label>
-      <View style={variantStyles.inputRow}>
+      <View style={[box, styles.inputRow]}>
         {prefix ? (
-          <Text role="body" tone="secondary" style={variantStyles.prefix}>
+          <Text role="body" tone="secondary" style={styles.prefix}>
             {prefix}
           </Text>
         ) : null}
         <ThemedTextInput
           ref={ref}
-          style={variantStyles.input}
+          style={styles.input}
           value={value}
           onChangeText={onChangeText}
-          onBlur={onBlur}
+          {...focusProps}
           keyboardType="decimal-pad"
           selectTextOnFocus
           maxLength={16}
@@ -376,17 +380,7 @@ const styles = StyleSheet.create(theme => ({
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: theme.borderWidth.hairline,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    borderColor: theme.colors.controlBorder,
-    backgroundColor: theme.colors.surface,
     paddingHorizontal: theme.spacing.md,
-    variants: {
-      error: {
-        true: { borderColor: theme.colors.error },
-      },
-    },
   },
   input: {
     ...singleLineInputStyle(theme),

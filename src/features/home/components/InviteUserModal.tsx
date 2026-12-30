@@ -5,7 +5,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { Button } from '#components/molecules/Button';
 import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { Dialog, DialogBody, DialogFooter } from '#components/templates/Dialog';
 import type { MembershipRole } from '#entities/home/domain/home';
 import { Icon } from '#components/atoms/Icon';
@@ -186,8 +186,6 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
 
   const isOffline = useIsApiUnavailable();
 
-  const variantStyles2 = styles.useVariants({ hasError: !!error });
-
   // Reaching here means the schema passed, so only the submission can fail.
   const onValid = (values: InviteUserFormValues) => {
     if (isOffline) {
@@ -221,23 +219,24 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
   return (
     <>
       <DialogBody>
-        <Text role="bodyStrong" style={variantStyles2.title}>
+        <Text role="bodyStrong" style={styles.title}>
           {resolvedTitle}
         </Text>
 
         {/* Email Input */}
         <View>
-          <Text role="bodyStrong" style={variantStyles2.label} {...labelProps}>
+          <Text role="bodyStrong" style={styles.label} {...labelProps}>
             {t('inviteUser.emailLabel')}
           </Text>
           <Controller
             control={control}
             name="email"
             render={({ field: { value, onChange, onBlur, ref } }) => (
-              <ThemedTextInput
+              <BoxedTextInput
                 {...inputProps}
                 ref={ref}
-                style={variantStyles2.input}
+                invalid={!!errors.email}
+                style={styles.input}
                 placeholder={t('inviteUser.emailPlaceholder')}
                 value={value}
                 onChangeText={text => {
@@ -255,7 +254,7 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
           {/* On the field, not in the submission banner: this is the one the
               user can correct without dismissing anything. */}
           {errors.email ? (
-            <Text role="error" tone="error" style={variantStyles2.errorText}>
+            <Text role="error" tone="error" style={styles.errorText}>
               {errors.email.message}
             </Text>
           ) : null}
@@ -263,10 +262,10 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
 
         {/* Role Selection */}
         <View>
-          <Text role="bodyStrong" style={variantStyles2.label}>
+          <Text role="bodyStrong" style={styles.label}>
             {t('labels.selectRole')}
           </Text>
-          <View style={variantStyles2.roleOptions}>
+          <View style={styles.roleOptions}>
             {availableRoleOptions.map(role => (
               <Controller
                 key={role.value}
@@ -294,7 +293,7 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
         ) : null}
       </DialogBody>
       <DialogFooter>
-        <View style={variantStyles2.buttonContainer}>
+        <View style={styles.buttonContainer}>
           <Button
             variant="secondary"
             title={resolvedCancelText}
@@ -327,19 +326,9 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.base,
   },
   input: {
-    borderWidth: theme.borderWidth.hairline,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
     padding: theme.spacing.base,
     ...theme.type.body,
     color: theme.colors.textPrimary,
-    backgroundColor: theme.colors.inputBackground,
-    variants: {
-      hasError: {
-        true: { borderColor: theme.colors.error },
-        false: { borderColor: theme.colors.border },
-      },
-    },
   },
   roleOption: {
     borderWidth: theme.borderWidth.medium,

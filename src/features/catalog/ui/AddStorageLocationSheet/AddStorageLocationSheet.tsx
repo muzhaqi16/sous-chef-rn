@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useController, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import { Text } from '#components/atoms/Text';
 import { Sheet } from '#components/templates/Sheet';
@@ -90,7 +90,6 @@ const AddStorageLocationForm: React.FC<AddStorageLocationFormProps> = ({
     label: t('addStorageLocation.locationName'),
     error: fieldState.error?.message,
   });
-  const variantStyles = styles.useVariants({ error: !!fieldState.error });
 
   return (
     <>
@@ -112,16 +111,17 @@ const AddStorageLocationForm: React.FC<AddStorageLocationFormProps> = ({
         <Text
           role="label"
           tone="secondary"
-          style={variantStyles.label}
+          style={styles.label}
           {...labelProps}
         >
           {t('addStorageLocation.locationName')}
         </Text>
 
-        <ThemedTextInput
+        <BoxedTextInput
           {...inputProps}
+          invalid={!!fieldState.error}
           ref={ref}
-          style={variantStyles.input}
+          style={styles.input}
           defaultValue={field.value}
           onChangeText={field.onChange}
           onBlur={field.onBlur}
@@ -134,12 +134,12 @@ const AddStorageLocationForm: React.FC<AddStorageLocationFormProps> = ({
           }}
         />
         {fieldState.error ? (
-          <Text role="error" tone="error" style={variantStyles.errorText}>
+          <Text role="error" tone="error" style={styles.errorText}>
             {fieldState.error.message}
           </Text>
         ) : null}
 
-        <Text role="caption" tone="tertiary" style={variantStyles.hint}>
+        <Text role="caption" tone="tertiary" style={styles.hint}>
           {t('addStorageLocation.hintText')}
         </Text>
       </View>
@@ -173,17 +173,7 @@ const styles = StyleSheet.create(theme => ({
     ...theme.type.body,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.md,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    borderWidth: theme.borderWidth.hairline,
     color: theme.colors.textPrimary,
-    backgroundColor: theme.colors.surfaceVariant,
-    borderColor: theme.colors.controlBorder,
-    variants: {
-      error: {
-        true: { borderColor: theme.colors.error },
-      },
-    },
   },
   errorText: {
     marginTop: theme.spacing.xs,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from '#i18n';
 import { View, Keyboard } from 'react-native';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
@@ -7,6 +7,7 @@ import { Text } from '#components/atoms/Text';
 import { filterByTerm, identity } from '#hooks/search/useLocalSearch';
 import { MAX_TAG_LENGTH, MAX_TAGS } from '#domain/entryLimits';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
+import { useFieldBox } from '#hooks/ui/useFieldBox';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { Chip } from '#components/molecules/Chip';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
@@ -37,7 +38,6 @@ export const TagInput: React.FC<TagInputProps> = ({
 }) => {
   const { t } = useTranslation('recipes');
   const field = useLabelledField({ label });
-  const [isFocused, setIsFocused] = useState(false);
 
   // An empty input shows nothing here, unlike a list filter: these are
   // type-ahead suggestions, and every tag is not a suggestion.
@@ -62,6 +62,13 @@ export const TagInput: React.FC<TagInputProps> = ({
 
   const handleSubmit = () => handleAddTag(draft);
 
+  const isFull = tags.length >= maxTags;
+  const { box, isFocused, focusProps } = useFieldBox({
+    invalid: false,
+    disabled: isFull,
+    onBlur: handleSubmit,
+  });
+
   const handleKeyPress = (e: { nativeEvent: { key: string } }) => {
     // Handle backspace to remove last tag when input is empty
     const lastTag = tags[tags.length - 1];
@@ -76,7 +83,7 @@ export const TagInput: React.FC<TagInputProps> = ({
         {label}
       </SectionHeader>
       {/* Tags display */}
-      <View style={styles.tagsContainer}>
+      <View style={[box, styles.tagsContainer]}>
         {tags.map((tag, index) => (
           <Chip
             key={`${tag}-${index}`}
@@ -88,7 +95,7 @@ export const TagInput: React.FC<TagInputProps> = ({
         ))}
 
         {/* Input field */}
-        {tags.length < maxTags && (
+        {!isFull && (
           <ThemedTextInput
             {...field.inputProps}
             style={styles.input}
@@ -100,11 +107,7 @@ export const TagInput: React.FC<TagInputProps> = ({
               tags.length === 0 ? placeholder ?? t('tagInput.placeholder') : ''
             }
             onSubmitEditing={handleSubmit}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => {
-              setIsFocused(false);
-              handleSubmit();
-            }}
+            {...focusProps}
             onKeyPress={handleKeyPress}
             autoCapitalize="none"
             autoCorrect={false}
@@ -113,11 +116,11 @@ export const TagInput: React.FC<TagInputProps> = ({
         )}
       </View>
       {/* Tag limit indicator */}
-      {tags.length >= maxTags && (
+      {isFull ? (
         <Text role="caption" tone="secondary" align="right">
           {t('tagInput.maxTagsReached', { count: maxTags })}
         </Text>
-      )}
+      ) : null}
       {/* Suggestions dropdown */}
       {!!isFocused && filteredSuggestions.length > 0 && (
         <View style={styles.suggestionsContainer}>
@@ -144,11 +147,6 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     gap: theme.spacing.sm,
     padding: theme.spacing.base,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.surface,
     minHeight: 48,
   },
   input: {

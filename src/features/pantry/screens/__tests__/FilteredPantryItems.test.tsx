@@ -28,6 +28,7 @@ import { toastService } from '#services/toastService';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { Text as AppText } from '#components/atoms/Text';
+import { lightTheme } from '#theme/themes';
 import {
   FilteredPantryItems,
   type FilteredPantryItemsMode,
@@ -361,6 +362,9 @@ describe('the cart', () => {
     );
 
     expect(screen.getByText(t('errors.listNameEmpty'))).toBeOnTheScreen();
+    const name = tShoppingList('shoppingListPicker.newListNamePlaceholder');
+    const field = screen.getByLabelText(new RegExp(`^${name}.*Error: `));
+    expect(field).toHaveStyle({ borderColor: lightTheme.colors.error });
     expect(jest.mocked(toastService.error)).not.toHaveBeenCalled();
   });
 

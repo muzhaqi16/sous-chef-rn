@@ -7,7 +7,7 @@ import { useTranslation } from '#i18n';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -80,8 +80,9 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
             {label}
           </SectionHeader>
           <View style={styles.row}>
-            <ThemedTextInput
+            <BoxedTextInput
               ref={field.ref}
+              invalid={!!fieldState.error}
               {...labelled.inputProps}
               style={styles.input}
               placeholder={placeholder ?? t('labels.enterFolderName')}
@@ -130,14 +131,9 @@ const styles = StyleSheet.create(theme => ({
   },
   input: {
     flex: 1,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.base,
     ...theme.type.body,
     color: theme.colors.textPrimary,
-    backgroundColor: theme.colors.surface,
   },
 }));

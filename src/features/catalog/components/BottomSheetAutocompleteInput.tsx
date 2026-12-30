@@ -9,7 +9,7 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { FlashList } from '@shopify/flash-list';
 import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { StyleSheet } from 'react-native-unistyles';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
@@ -301,8 +301,9 @@ export function BottomSheetAutocompleteInput<T>({
       required={required}
       labelProps={field.labelProps}
     >
-      <ThemedTextInput
-        style={[styles.fieldInput, error && styles.fieldInputError]}
+      <BoxedTextInput
+        invalid={!!error}
+        style={styles.fieldInput}
         value={value}
         onChangeText={handleTextChange}
         onFocus={opensOnFocus ? handleFocus : undefined}
@@ -332,7 +333,8 @@ export function BottomSheetAutocompleteInput<T>({
       >
         <View style={styles.sheetBody}>
           <View style={styles.headerSection}>
-            <ThemedTextInput
+            <BoxedTextInput
+              invalid={false}
               style={styles.bottomSheetInput}
               defaultValue={searchTerm}
               onChangeText={handleBottomSheetTextChange}
@@ -387,15 +389,7 @@ export function BottomSheetAutocompleteInput<T>({
 const styles = StyleSheet.create(theme => ({
   fieldInput: {
     ...singleLineInputStyle(theme),
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.surface,
     color: theme.colors.textPrimary,
-  },
-  fieldInputError: {
-    borderColor: theme.colors.error,
   },
   sheetBody: {
     flex: 1,
@@ -410,11 +404,6 @@ const styles = StyleSheet.create(theme => ({
   },
   bottomSheetInput: {
     ...singleLineInputStyle(theme),
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.inputBackground,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
     color: theme.colors.inputText,
   },
   // Under the rows' text, which sits on the gutter (`AutocompleteRow`).

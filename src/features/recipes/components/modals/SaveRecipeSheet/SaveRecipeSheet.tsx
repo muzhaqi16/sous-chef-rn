@@ -4,7 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { TagInput } from '#features/recipes/components/TagInput';
 import { Text } from '#components/atoms/Text';
 import { InlineFolderChooser } from '#features/recipes/components/InlineFolderChooser';
@@ -141,8 +141,9 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
           control={control}
           name="notes"
           render={({ field }) => (
-            <ThemedTextInput
+            <BoxedTextInput
               ref={field.ref}
+              invalid={false}
               style={styles.notesInput}
               placeholder={t('labels.addAnyNotesAboutThisRecipe')}
               maxLength={MAX_SAVED_RECIPE_NOTE_LENGTH}
@@ -194,15 +195,10 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.sm,
   },
   notesInput: {
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
     ...theme.type.body,
     color: theme.colors.textPrimary,
-    backgroundColor: theme.colors.surface,
     minHeight: 60,
   },
 }));

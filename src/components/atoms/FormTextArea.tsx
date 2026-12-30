@@ -2,7 +2,7 @@ import React from 'react';
 import type { TextInputProps, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { assignRef, type FocusableInputRef } from './inputRef';
 
@@ -12,7 +12,6 @@ interface FormTextAreaProps
   error?: string;
   required?: boolean;
   containerStyle?: ViewStyle;
-  inputStyle?: ViewStyle;
   numberOfLines?: number;
   /** The input, for a host that only focuses it (react-hook-form). */
   ref?: React.Ref<FocusableInputRef>;
@@ -23,7 +22,6 @@ export const FormTextArea: React.FC<FormTextAreaProps> = ({
   error,
   required = false,
   containerStyle,
-  inputStyle,
   numberOfLines = 4,
   ref,
   accessibilityLabel,
@@ -37,7 +35,6 @@ export const FormTextArea: React.FC<FormTextAreaProps> = ({
     accessibilityLabel,
     accessibilityHint,
   });
-  const variantStyles = styles.useVariants({ error: !!error });
 
   // Calculate height based on number of lines
   const inputHeight = numberOfLines * 24 + 24;
@@ -50,9 +47,10 @@ export const FormTextArea: React.FC<FormTextAreaProps> = ({
       containerStyle={containerStyle}
       labelProps={field.labelProps}
     >
-      <ThemedTextInput
+      <BoxedTextInput
         ref={node => assignRef(ref, node)}
-        style={[variantStyles.input, { height: inputHeight }, inputStyle]}
+        invalid={!!error}
+        style={[styles.input, { height: inputHeight }]}
         multiline
         numberOfLines={numberOfLines}
         textAlignVertical="top"
@@ -65,20 +63,10 @@ export const FormTextArea: React.FC<FormTextAreaProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   input: {
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.base,
     ...theme.type.body,
-    backgroundColor: theme.colors.surface,
     color: theme.colors.textPrimary,
     textAlignVertical: 'top',
-    variants: {
-      error: {
-        true: { borderColor: theme.colors.error },
-      },
-    },
   },
 }));

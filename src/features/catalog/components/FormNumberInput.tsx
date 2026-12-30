@@ -2,7 +2,7 @@ import React from 'react';
 import type { TextInputProps, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 
 interface FormNumberInputProps
@@ -11,7 +11,6 @@ interface FormNumberInputProps
   error?: string;
   required?: boolean;
   containerStyle?: ViewStyle;
-  inputStyle?: ViewStyle;
   keyboardType?: 'numeric' | 'decimal-pad' | 'number-pad';
 }
 
@@ -20,7 +19,6 @@ export const FormNumberInput: React.FC<FormNumberInputProps> = ({
   error,
   required = false,
   containerStyle,
-  inputStyle,
   keyboardType = 'numeric',
   onChangeText,
   accessibilityLabel,
@@ -34,7 +32,6 @@ export const FormNumberInput: React.FC<FormNumberInputProps> = ({
     accessibilityLabel,
     accessibilityHint,
   });
-  const variantStyles = styles.useVariants({ error: !!error });
 
   const handleChangeText = (text: string) => {
     if (keyboardType === 'decimal-pad') {
@@ -63,8 +60,9 @@ export const FormNumberInput: React.FC<FormNumberInputProps> = ({
       containerStyle={containerStyle}
       labelProps={field.labelProps}
     >
-      <ThemedTextInput
-        style={[variantStyles.input, inputStyle]}
+      <BoxedTextInput
+        invalid={!!error}
+        style={styles.input}
         keyboardType={keyboardType}
         onChangeText={handleChangeText}
         {...field.inputProps}
@@ -76,19 +74,9 @@ export const FormNumberInput: React.FC<FormNumberInputProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   input: {
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.base,
     ...theme.type.body,
-    backgroundColor: theme.colors.surface,
     color: theme.colors.textPrimary,
-    variants: {
-      error: {
-        true: { borderColor: theme.colors.error },
-      },
-    },
   },
 }));

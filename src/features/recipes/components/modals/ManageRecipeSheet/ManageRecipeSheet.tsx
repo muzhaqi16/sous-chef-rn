@@ -3,10 +3,8 @@ import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import {
-  ThemedActivityIndicator,
-  ThemedTextInput,
-} from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
+import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { TagInput } from '#features/recipes/components/TagInput';
 import { Text } from '#components/atoms/Text';
 import { InlineFolderChooser } from '#features/recipes/components/InlineFolderChooser';
@@ -182,7 +180,8 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
         <SectionHeader variant="overline" {...notesField.labelProps}>
           {t('manageRecipe.notes')}
         </SectionHeader>
-        <ThemedTextInput
+        <BoxedTextInput
+          invalid={false}
           style={styles.notesInput}
           placeholder={t('labels.addAnyNotesAboutThisRecipe')}
           value={notes}
@@ -262,15 +261,10 @@ const styles = StyleSheet.create(theme => ({
     marginLeft: theme.spacing.sm,
   },
   notesInput: {
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.md,
     ...theme.type.body,
     color: theme.colors.textPrimary,
-    backgroundColor: theme.colors.surface,
     minHeight: 80,
   },
 }));

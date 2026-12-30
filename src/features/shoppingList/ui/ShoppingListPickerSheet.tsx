@@ -3,7 +3,9 @@ import { View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { Pressable, ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
+import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
+import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
@@ -11,6 +13,7 @@ import { IconButton } from '#components/atoms/IconButton';
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { DataState } from '#hooks/app/useDataState';
+import { useFieldAccessibility } from '#hooks/ui/useFieldAccessibility';
 import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/types';
 import { MAX_LIST_NAME_LENGTH } from '#entities/shoppingList/domain/shoppingList';
 import { reportValidationErrors } from '#utils/validation/common';
@@ -40,12 +43,16 @@ const NewListForm: React.FC<NewListFormProps> = ({
   const {
     control,
     handleSubmit,
-    formState: { isDirty },
+    formState: { isDirty, errors },
   } = useForm<NewListFormValues>({
     resolver: yupResolver(newListSchema),
     defaultValues: { name: defaultName },
   });
   useSheetUnsavedInput(isDirty);
+  const nameProps = useFieldAccessibility({
+    accessibilityLabel: t('shoppingListPicker.newListNamePlaceholder'),
+    error: errors.name?.message,
+  });
   const create = handleSubmit(({ name }) => {
     onCreate(name);
   }, reportValidationErrors);
@@ -57,8 +64,10 @@ const NewListForm: React.FC<NewListFormProps> = ({
       render={({ field, fieldState }) => (
         <View style={styles.createList}>
           <View style={styles.createListRow}>
-            <ThemedTextInput
+            <BoxedTextInput
+              {...nameProps}
               ref={field.ref}
+              invalid={!!fieldState.error}
               style={styles.createListInput}
               value={field.value}
               onChangeText={field.onChange}
@@ -235,7 +244,9 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.sm,
   },
   createListInput: {
+    ...singleLineInputStyle(theme),
     flex: 1,
+    color: theme.colors.textPrimary,
   },
   createListError: {
     marginTop: theme.spacing.xs,
