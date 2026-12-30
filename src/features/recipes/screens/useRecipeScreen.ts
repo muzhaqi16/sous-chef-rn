@@ -70,11 +70,7 @@ export function useRecipeScreen() {
   const needsAccount = unavailable === 'needsAccount';
 
   // ── Dietary profile (for filter defaults + discovery tags) ──
-  const {
-    profile: dietaryProfile,
-    restrictions,
-    loading: profileLoading,
-  } = useDietaryProfile();
+  const { profile: dietaryProfile, restrictions } = useDietaryProfile();
 
   // The profile's diets, one of each group. Discovery and the search filters'
   // seed share them, so the two agree.
@@ -134,9 +130,10 @@ export function useRecipeScreen() {
 
   // ── Discovery (includes pantry data), for the meal the filter names ──
   const discovery = useRecipeDiscovery(
-    profileLoading
-      ? null
-      : { diets: reconciledDiets, intolerances: profileIntolerances },
+    restrictions && {
+      diets: reconciledDiets,
+      intolerances: profileIntolerances,
+    },
     activeFilters.mealType,
   );
 

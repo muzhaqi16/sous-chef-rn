@@ -15,6 +15,7 @@ import {
   ExternalSource,
   Intolerance,
 } from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
 import { useCatalogDiscovery } from '../useCatalogDiscovery';
 import {
   CatalogRecipesByIngredientsDocument,
@@ -133,11 +134,25 @@ describe('useCatalogDiscovery', () => {
     },
   );
 
-  it('waits for the profile before it asks for ideas for an empty pantry', () => {
+  it('waits for the profile before it asks for ideas for an empty pantry, and says it has none while it cannot be read', () => {
     const server = new EdgeServer();
     const { result } = renderDiscovery(server, { diet: null });
 
-    expect(result.current).toMatchObject({ mode: 'none', loading: true });
+    expect(result.current).toMatchObject({
+      mode: 'none',
+      loading: true,
+      failed: false,
+    });
+
+    act(() => {
+      useStore.setState({ apiReachable: false });
+    });
+
+    expect(result.current).toMatchObject({
+      mode: 'none',
+      loading: false,
+      failed: true,
+    });
     expect(server.received).toEqual([]);
   });
 

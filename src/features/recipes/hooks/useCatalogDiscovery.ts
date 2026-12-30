@@ -14,6 +14,11 @@ import {
   useCatalogIdeas,
   type CatalogIdeasMode,
 } from '#features/recipes/offline/discoveryData';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 const DISCOVERY_PAGE_SIZE = 15;
@@ -26,7 +31,7 @@ export interface CatalogDiscoveryResult {
   /** Any discovery's rows, so another source can stand in for these. */
   rows: readonly RecipeResult[];
   loading: boolean;
-  /** Nothing to show because the API failed or could not ask the catalog. */
+  /** Nothing to show: the API or the catalog failed, or the diet can't be read. */
   failed: boolean;
   /** Null when it reshuffles what it holds, or there is nothing to ask. */
   refresh: () => Promise<RefreshOutcome | null>;
@@ -89,19 +94,22 @@ export function useDiscoveryPantry() {
  * time. Not `enabled`, only the ingredient picker's pantry watch runs.
  */
 export function useCatalogDiscovery(
-  /** Null until the person's dietary profile has answered. */
+  /** Null until the device holds the person's own restrictions. */
   diet: DiscoveryDiet | null,
   { enabled = true }: { enabled?: boolean } = {},
 ): CatalogDiscoveryResult {
   const { pantryId, held, pantryItems, ingredients } = useDiscoveryPantry();
   const apiUnavailable = useIsApiUnavailable();
-  // Only a pantry not yet held holds discovery back, while the API can answer.
-  const pantryPending = !!pantryId && held === undefined && !apiUnavailable;
-  // Random ideas are screened by the person's diet, so they wait for it: read
-  // before the profile answers, they would be recipes the person avoids.
-  const dietPending = diet === null && ingredients.length === 0;
+  const stalled = useFeedStalled();
+  /** Discovery waits for what is not held only while the feed can bring it. */
+  const isAwaited = (isHeld: boolean) =>
+    heldReadLoading({ held: isHeld, offline: apiUnavailable, stalled });
+  const pantryPending = !!pantryId && isAwaited(held !== undefined);
+  // Random ideas are screened by the person's diet: without it they could be
+  // recipes the person avoids, so none is read.
+  const dietMissing = diet === null && ingredients.length === 0;
   const mode = modeOf(
-    enabled && !pantryPending && !dietPending,
+    enabled && !pantryPending && !dietMissing,
     ingredients.length,
   );
 
@@ -142,14 +150,14 @@ export function useCatalogDiscovery(
     }));
   };
 
-  const loading = enabled && (pantryPending || dietPending || ideas.waiting);
-  const failed =
-    mode !== 'none' &&
-    !loading &&
-    found.length === 0 &&
-    (page ? isDegraded(page) : ideas.failed);
+  const loading =
+    enabled &&
+    (pantryPending || (dietMissing && isAwaited(false)) || ideas.waiting);
+  const isUnanswered = dietMissing || (page ? isDegraded(page) : ideas.failed);
+  const failed = enabled && !loading && found.length === 0 && isUnanswered;
 
   const refresh = async () => {
+    if (enabled && dietMissing) return readFeedAgain();
     if (mode === 'none') return null;
     if (mode === 'random' && page && !isDegraded(page)) {
       setShuffle({ of: page, order: shuffledIndices(answered.length) });
