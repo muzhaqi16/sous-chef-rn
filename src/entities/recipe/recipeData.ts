@@ -15,12 +15,14 @@ import type {
   RecipeSummaryReading,
   SavedDish,
 } from './domain/recipe';
+import type { NeverSuggestedReason } from './domain/ratings';
 import {
   readAuthored,
   readItemLines,
   readNeverSuggested,
   readSavedWhole,
   readSaves,
+  readWhyNeverSuggested,
   rowFirst,
   rowFirstNow,
   useRecipeStandings,
@@ -70,6 +72,19 @@ export const useRecipesNeverSuggested = (
     `never-suggested:${userId ?? ''}`,
     open => readNeverSuggested(open, userId ?? ''),
     NONE,
+  );
+
+/** Why a recipe is one of `useRecipesNeverSuggested`; null when it is not. */
+export const useWhyNeverSuggested = (
+  userId: string | undefined,
+  recipeId: string | undefined,
+): NeverSuggestedReason | null =>
+  useTableRead(
+    userId && recipeId ? heldReplica() : null,
+    NEVER_SUGGESTED_TABLES,
+    `why-never-suggested:${userId ?? ''}:${recipeId ?? ''}`,
+    open => readWhyNeverSuggested(open, userId ?? '', recipeId ?? ''),
+    null,
   );
 
 /** `useRecipesNeverSuggested`, read once outside React. */

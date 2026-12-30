@@ -2021,6 +2021,13 @@
       "scanAnother": "Scansiona un altro scontrino"
     }
   },
+  "suggestions": {
+    "dismissed": "Non suggeriremo più {{name}}",
+    "dismissFailed": "Impossibile smettere di suggerirla",
+    "undoFailed": "Impossibile annullare",
+    "allowed": "Potremo suggerire di nuovo {{name}}",
+    "allowFailed": "Impossibile riportarla tra i suggerimenti"
+  },
   "recipes": {
     "dairyFree": "Senza lattosio",
     "difficultyLabel": {

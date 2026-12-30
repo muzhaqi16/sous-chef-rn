@@ -94,7 +94,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealTemplateUsage` / `usePlannedRecipe`                       | A template's usage counters, read online, and a planned meal's recipe card, row first        |
 | `useMealTemplateActions`                                          | Plan from template, template from plan, delete template, duplicate template                  |
 | `useMealTemplateEditor`                                           | Builder writes: create/update template, add/update/remove template items                     |
-| `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Not for me", and accepting it              |
+| `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Don't suggest", and accepting it           |
 | `useWeekPlannerOffer`                                             | Whether the Plan tab offers the planner for the week in view                                 |
 | `useMealPlanPermissions`                                          | `canEdit`, `canDelete`, `canDuplicate`, `canGenerateShoppingList`, `canSaveAsTemplate`       |
 | `useMealPlanSelectorConfig`                                       | Config for the plan selector (rows, create / from template / new template actions)           |
@@ -245,9 +245,10 @@ tags break one is left out, and the server reads the ingredients of each one cho
 whose ingredients could not be read says so.
 
 **Changing it.** Swap replaces one night's dinner and keeps the recipe out of the rest
-of this plan. "Not for me" dismisses the recipe (`UpdateRecipeDismissal`, through
-`useDismissRecipe`), swaps it and offers Undo; the dismissal reaches every device of the
-account.
+of this plan. "Don't suggest" dismisses the recipe, swaps it and offers Undo. The recipe's
+own page dismisses it too, and takes a dismissal back. Both write through
+`useRecipeDismissal` (`UpdateRecipeDismissal`), and the dismissal reaches every device of
+the account.
 
 **Accepting.** Nothing is written until then. `acceptedWeek` puts each dinner on the
 latest-starting plan covering its day that the person may edit, else on a new plan

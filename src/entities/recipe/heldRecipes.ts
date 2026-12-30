@@ -21,7 +21,7 @@ import {
   savedRecipeRows,
   type SavedRecipeRow,
 } from './savedRecipeRows.generated';
-import { isBadlyRated } from './domain/ratings';
+import { isBadlyRated, type NeverSuggestedReason } from './domain/ratings';
 import { savedCardOf } from './savedRecipeCard';
 import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import { mealPlanItemRows } from '#entities/mealPlan/mealPlanRows.generated';
@@ -103,16 +103,17 @@ export const readListedSaves = (store: RowStore): SavedRecipeRow[] => {
   });
 };
 
-/**
- * The recipes the server never suggests the person, as the device holds them:
- * those they dismissed, and those they rate badly on their save or in their review.
- */
-export const readNeverSuggested = (
-  store: RowStore,
-  userId: string,
-): Set<string> => {
+const readDismissed = (store: RowStore): string[] =>
+  rowDb(store)
+    .select({ recipeId: dismissedRecipeRows.recipeId })
+    .from(dismissedRecipeRows)
+    .all()
+    .map(({ recipeId }) => recipeId);
+
+/** The recipes the person rates badly, on their save or in their review. */
+const readBadlyRated = (store: RowStore, userId: string): string[] => {
   const db = rowDb(store);
-  const rated = [
+  return [
     ...db
       .select({
         recipeId: savedRecipeRows.recipeId,
@@ -128,17 +129,27 @@ export const readNeverSuggested = (
       .from(recipeReviewRows)
       .where(eq(recipeReviewRows.userId, userId))
       .all(),
-  ];
-  return new Set([
-    ...db
-      .select({ recipeId: dismissedRecipeRows.recipeId })
-      .from(dismissedRecipeRows)
-      .all()
-      .map(({ recipeId }) => recipeId),
-    ...rated.flatMap(({ recipeId, stars }) =>
-      isBadlyRated(stars) ? [recipeId] : [],
-    ),
-  ]);
+  ].flatMap(({ recipeId, stars }) => (isBadlyRated(stars) ? [recipeId] : []));
+};
+
+/**
+ * The recipes the server never suggests the person, as the device holds them:
+ * those they dismissed, and those they rate badly.
+ */
+export const readNeverSuggested = (
+  store: RowStore,
+  userId: string,
+): Set<string> =>
+  new Set([...readDismissed(store), ...readBadlyRated(store, userId)]);
+
+/** Why the server never suggests the person a recipe; a bad rating holds over a dismissal. */
+export const readWhyNeverSuggested = (
+  store: RowStore,
+  userId: string,
+  recipeId: string,
+): NeverSuggestedReason | null => {
+  if (readBadlyRated(store, userId).includes(recipeId)) return 'rated';
+  return readDismissed(store).includes(recipeId) ? 'dismissed' : null;
 };
 
 /** A save with its recipe's row, its lines in order, and the person's review of it. */

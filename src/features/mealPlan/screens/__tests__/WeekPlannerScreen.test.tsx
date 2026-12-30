@@ -499,7 +499,7 @@ describe('the proposed week', () => {
       { recipeId: marked, isDismissed: true },
     ]);
     expect(toastService.success).toHaveBeenCalledWith(
-      t('weekPlanner.notForMeDone', { name: `Dinner ${marked ?? ''}` }),
+      t('suggestions.dismissed', { name: `Dinner ${marked ?? ''}` }),
       expect.anything(),
     );
 

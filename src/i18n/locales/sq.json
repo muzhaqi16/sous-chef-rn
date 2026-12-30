@@ -2021,6 +2021,13 @@
       "scanAnother": "Skano një faturë tjetër"
     }
   },
+  "suggestions": {
+    "dismissed": "{{name}} nuk do të sugjerohet më",
+    "dismissFailed": "Nuk u ndal sugjerimi i saj",
+    "undoFailed": "Nuk u zhbë",
+    "allowed": "{{name}} mund të sugjerohet përsëri",
+    "allowFailed": "Nuk u kthye dot te sugjerimet"
+  },
   "recipes": {
     "dairyFree": "Pa bulmet",
     "difficultyLabel": {

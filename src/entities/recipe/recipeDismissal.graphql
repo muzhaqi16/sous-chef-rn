@@ -1,5 +1,5 @@
-# Keeps a recipe out of the person's suggestions ("Not for me"), or lets it be
-# suggested again: `isDismissed` says which. The answer states no row.
+# Keeps a recipe out of the person's suggestions, or lets it be suggested
+# again: `isDismissed` says which. The answer states no row.
 mutation UpdateRecipeDismissal($input: UpdateRecipeDismissalInput!) {
   updateRecipeDismissal(input: $input) {
     __typename

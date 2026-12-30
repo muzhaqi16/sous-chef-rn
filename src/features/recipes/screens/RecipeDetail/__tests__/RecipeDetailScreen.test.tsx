@@ -53,6 +53,7 @@ import {
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
 import { RecipeDietaryAlertsDocument } from '#features/recipes/hooks/useRecipeDietaryAlerts.generated';
+import { UpdateRecipeDismissalDocument } from '#entities/recipe/recipeDismissal.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
 import { isRecord } from '#utils/isRecord';
@@ -517,6 +518,59 @@ describe('saving it', () => {
       .press(screen.getByLabelText(t('recipes.unfavoriteA11y')));
 
     expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([]);
+  });
+});
+
+describe('whether it is suggested', () => {
+  /** The suggestion choice, in the header's open "more" menu. */
+  const choice = () => {
+    expect(headerOffers(recipesTestIDs.suggestButton)).toBe(true);
+    return screen.getByTestId(recipesTestIDs.suggestButton);
+  };
+
+  it('is turned down offline from its menu, and suggested again by Undo or from there', async () => {
+    useStore.setState({ apiReachable: false });
+    const success = jest.spyOn(toastService, 'success').mockImplementation();
+    await openRecipe(
+      {
+        seed: [anAccount(), aRecipe(LASAGNA)],
+        awaitRead: false,
+        realLinks: true,
+      },
+      new EdgeServer().fails(
+        UpdateRecipeDismissalDocument,
+        new NetworkRequestError('Network request failed'),
+      ),
+    );
+    expect(choice()).toHaveTextContent(t('recipes.dontSuggestA11y'));
+
+    await pressHeaderAction(recipesTestIDs.suggestButton);
+    expect(choice()).toHaveTextContent(t('recipes.suggestAgainA11y'));
+
+    await act(async () => success.mock.lastCall?.[1]?.action?.onPress());
+    expect(choice()).toHaveTextContent(t('recipes.dontSuggestA11y'));
+
+    await pressHeaderAction(recipesTestIDs.suggestButton);
+    await pressHeaderAction(recipesTestIDs.suggestButton);
+    expect(choice()).toHaveTextContent(t('recipes.dontSuggestA11y'));
+  });
+
+  it('is kept out by a rating of 1 or 2, which the menu names as the reason', async () => {
+    const info = jest.spyOn(toastService, 'info').mockImplementation();
+    const server = await openRecipe({ saved: { personalRating: 1 } });
+    expect(choice()).toHaveTextContent(t('recipes.suggestAgainA11y'));
+
+    await pressHeaderAction(recipesTestIDs.suggestButton);
+
+    expect(info).toHaveBeenCalledWith(t('recipes.ratedOutOfSuggestions'));
+    expect(server.requestsFor(UpdateRecipeDismissalDocument)).toEqual([]);
+  });
+
+  it('is not asked without an account', async () => {
+    await openRecipe();
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(headerOffers(recipesTestIDs.suggestButton)).toBe(false);
   });
 });
 

@@ -2021,6 +2021,13 @@
       "scanAnother": "Scan another receipt"
     }
   },
+  "suggestions": {
+    "dismissed": "{{name}} won't be suggested again",
+    "dismissFailed": "Couldn't stop suggesting it",
+    "undoFailed": "Couldn't undo",
+    "allowed": "{{name}} can be suggested again",
+    "allowFailed": "Couldn't bring it back to your suggestions"
+  },
   "recipes": {
     "dairyFree": "Dairy free",
     "difficultyLabel": {

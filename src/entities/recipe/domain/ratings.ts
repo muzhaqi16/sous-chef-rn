@@ -8,3 +8,6 @@ export const isBadlyRated = (stars: number | null): boolean =>
 /** Whether a rating sent for a recipe lets it be suggested again once dismissed. */
 export const liftsDismissal = (stars: number | null | undefined): boolean =>
   stars !== null && stars !== undefined && stars > BADLY_RATED_MAX;
+
+/** Why a recipe is never suggested to the person: they turned it down, or rated it badly. */
+export type NeverSuggestedReason = 'dismissed' | 'rated';

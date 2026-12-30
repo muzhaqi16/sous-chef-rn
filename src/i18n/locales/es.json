@@ -2021,6 +2021,13 @@
       "scanAnother": "Escanear otro recibo"
     }
   },
+  "suggestions": {
+    "dismissed": "No se volverá a sugerir {{name}}",
+    "dismissFailed": "No se pudo dejar de sugerirla",
+    "undoFailed": "No se pudo deshacer",
+    "allowed": "Se puede volver a sugerir {{name}}",
+    "allowFailed": "No se pudo recuperar para tus sugerencias"
+  },
   "recipes": {
     "dairyFree": "Sin lácteos",
     "difficultyLabel": {
