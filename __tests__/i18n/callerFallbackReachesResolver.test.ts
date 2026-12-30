@@ -15,11 +15,13 @@
  * || t(…)` — is `no-restricted-syntax`'s `callerFallbackAfterResolver`, since a
  * dead operand is a syntax question rather than a runtime one.
  */
+import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { localizedErrorMessage } from '#services/errorService';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 
 describe('localizedErrorMessage receives the caller’s copy', () => {
   it('prefers the caller’s copy over the read-oriented transport sentence', () => {
-    const offline = { networkError: new Error('Network request failed') };
+    const offline = new NetworkRequestError('Network request failed');
 
     const withFallback = localizedErrorMessage(offline, 'Could not save.');
     const withoutFallback = localizedErrorMessage(offline);
@@ -33,8 +35,10 @@ describe('localizedErrorMessage receives the caller’s copy', () => {
     for (const error of [
       undefined,
       new Error('boom'),
-      { networkError: new Error('offline') },
-      { graphQLErrors: [{ message: 'x', extensions: { code: 'FORBIDDEN' } }] },
+      new NetworkRequestError('offline'),
+      new CombinedGraphQLErrors({
+        errors: [{ message: 'x', extensions: { code: 'FORBIDDEN' } }],
+      }),
     ]) {
       expect(localizedErrorMessage(error)).not.toBe('');
       expect(localizedErrorMessage(error, 'caller copy')).not.toBe('');

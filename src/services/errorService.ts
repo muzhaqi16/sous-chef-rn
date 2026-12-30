@@ -22,11 +22,6 @@ import {
   ServerError,
   ServerParseError,
 } from '@apollo/client/errors';
-import {
-  isQueryComplexityError,
-  describeQueryComplexity,
-} from '#utils/errors/queryComplexity';
-import { isVersionConflictError } from '#apollo/utils/versionConflict';
 import { isOfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
 import {
   isNeedsAccountError,
@@ -323,37 +318,22 @@ export class ErrorService {
   }
 
   /**
-   * What a failure is: its code, the text to log for it, and the fields a
-   * refusal named. It builds no copy, so it can be read while rendering. A
-   * null `diagnostic` is the version conflict's, whose only text is copy.
+   * What a failure is: its code, and the fields a refusal named. It builds no
+   * copy, so it can be read while rendering.
    */
   private classify(raised: unknown): {
     errorCode: string;
-    diagnostic: string | null;
     validationErrors: Record<string, string> | undefined;
   } {
     const error = failureOf(raised);
     let errorCode = 'UNKNOWN_ERROR';
-    let diagnostic: string | null = 'An unexpected error occurred';
     let validationErrors: Record<string, string> | undefined;
 
-    // Check for query complexity errors first
-    if (isQueryComplexityError(error)) {
-      errorCode = TopLevelErrorCode.PaginationLimitExceeded;
-      diagnostic = describeQueryComplexity(error);
-    }
-    // Check for version conflict errors
-    else if (isVersionConflictError(error)) {
-      errorCode = ErrorCode.VersionConflict;
-      diagnostic = null;
-    }
-    // Apollo error types
-    else if (CombinedGraphQLErrors.is(error)) {
+    if (CombinedGraphQLErrors.is(error)) {
       const graphQLError = error.errors[0];
       if (graphQLError) {
         errorCode =
           (graphQLError.extensions?.code as string) || 'GRAPHQL_ERROR';
-        diagnostic = graphQLError.message;
 
         if (
           errorCode === ErrorService.VALIDATION_FAILED &&
@@ -382,35 +362,22 @@ export class ErrorService {
       else if (statusCode >= 500)
         errorCode = TopLevelErrorCode.ServiceUnavailable;
       else errorCode = 'NETWORK_ERROR';
-
-      diagnostic = error.message || `Unable to connect (${statusCode}).`;
     } else if (ServerParseError.is(error)) {
       errorCode = TopLevelErrorCode.ServiceUnavailable;
-      diagnostic = 'Server response could not be parsed';
-    } else if (CombinedProtocolErrors.is(error)) {
+    } else if (
+      CombinedProtocolErrors.is(error) ||
+      error instanceof GraphQLNetworkError
+    ) {
       errorCode = 'NETWORK_ERROR';
-      diagnostic = error.message || 'Unable to connect.';
-    } else if (error instanceof GraphQLNetworkError) {
-      errorCode = 'NETWORK_ERROR';
-      diagnostic = error.message;
     } else if (isNeedsAccountError(error)) {
       errorCode = NEEDS_ACCOUNT;
-      diagnostic = error instanceof Error ? error.message : null;
     } else if (isOfflineRejectedError(error)) {
       errorCode = 'NEEDS_CONNECTION';
-      diagnostic = error instanceof Error ? error.message : null;
     } else if (error instanceof Error && isNetworkError(error)) {
-      // Before the plain `instanceof Error` arm, which a fetch failure also
-      // satisfies: read there it is UNKNOWN_ERROR, "an unexpected error".
       errorCode = 'NETWORK_ERROR';
-      diagnostic = error.message;
-    } else if (error instanceof Error) {
-      diagnostic = error.message;
-    } else if (typeof error === 'string') {
-      diagnostic = error;
     }
 
-    return { errorCode, diagnostic, validationErrors };
+    return { errorCode, validationErrors };
   }
 
   /** The code a failure carries, with nothing logged and no copy built. */

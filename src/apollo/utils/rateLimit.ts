@@ -33,15 +33,9 @@ interface GraphQLErrorLike {
 }
 
 interface ApolloErrorLike {
-  graphQLErrors?: GraphQLErrorLike[];
-  // Apollo Client 4 surfaces top-level GraphQL errors as `CombinedGraphQLErrors.errors`.
   errors?: GraphQLErrorLike[];
   extensions?: GraphQLErrorLike['extensions'];
   message?: string;
-}
-
-function graphQLErrorsOf(err: ApolloErrorLike): GraphQLErrorLike[] | undefined {
-  return err.graphQLErrors ?? err.errors;
 }
 
 function toErrorObject(error: unknown): ApolloErrorLike | null {
@@ -83,7 +77,7 @@ function refusalNamed(
   const err = toErrorObject(error);
   if (!err) return null;
 
-  const refusal = (graphQLErrorsOf(err) ?? [err]).find(({ extensions }) =>
+  const refusal = (err.errors ?? [err]).find(({ extensions }) =>
     codes.includes(extensions?.code ?? ''),
   )?.extensions;
   if (refusal?.code === undefined) return null;
