@@ -24,7 +24,9 @@ interface BarPressableProps
 /**
  * A button in a bar. iOS takes a tap in the platform's bar that no native
  * control answers for one on the status bar, and scrolls the page to its top;
- * RNGH's button is a native control. (iOS 27; seen on a simulator)
+ * RNGH's button is a native control. (iOS 27; seen on a simulator) Unistyles
+ * doesn't restyle RNGH's, so `style` holds no colour: it would keep the old
+ * theme's when the appearance changes.
  */
 export const BarPressable: React.FC<BarPressableProps> = ({
   style,

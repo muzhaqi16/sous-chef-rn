@@ -42,7 +42,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A title that names a switchable thing switches it (`header.switchable`); no separate action opens the same picker.
 - One way in per action: a menu or sheet never repeats an action a visible control offers.
 - A control in a header's action row carries the header action box: `theme.sizes.touchTarget.min`, 48 dp on Android and 44 pt on iOS (`gutterTargetGeometry`).
-- A button in a bar is `BarPressable`, which `ActionTarget` and `BarActions` draw: iOS takes a tap in the platform's bar that no native control answers for one on the status bar, and scrolls the page to its top. (iOS 27; seen on a simulator)
+- A button in a bar is `BarPressable`, which `BarActions` draws: iOS takes a tap in the platform's bar that no native control answers for one on the status bar, and scrolls the page to its top. Its style holds no colour, as Unistyles doesn't restyle RNGH's button; one with a fill is `AppPressable`. (iOS 27; seen on a simulator)
 - `scroll` and `none` pad by the bottom inset plus `pageBottom`; a `list` child reads `useScreenListInset()`.
 - Every scrolling page keeps a focused field above the keyboard; an action that must stay reachable while typing goes in `footer`.
 - `leadIn={false}` only where the first child brings its own lead-in.
