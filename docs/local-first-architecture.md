@@ -71,10 +71,10 @@ server lists and pokes only a kind it is asked for.
   position held, or naming only this device's own write, pulls nothing: a row write's answer
   states every row it moved.
 - **A pass.** `syncScopesConnection` read to its last page, then each kind's pulls of what moved (at most 25
-  scopes a request until `offlineLimits` reaches production) and its full reads. Kinds run four at a
+  scopes a request) and its full reads. Kinds run four at a
   time in `FEED_ADAPTERS` order: home, pantry, lists, plans, account, templates, reference data,
   recipes, so Today's gate goes first. Four, as Android's OkHttp sends at most five requests a host and
-  the start-up queries need one, and the API takes four a device. Each kind sends its own documents:
+  the start-up queries need one. Each kind sends its own documents:
   one naming several kinds fails the API's validation and its query-size caps, and the API refuses
   HTTP batching; production serves HTTP/2, so the four share a connection. A kind that fails leaves
   its scopes owed while the others go on. `RESYNC_REQUIRED` reads the scope in full and pulls from the

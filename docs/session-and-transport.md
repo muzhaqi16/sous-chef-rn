@@ -246,9 +246,9 @@ SETTING one (register, reset, change) is 8–72 characters with a lowercase
 letter, an uppercase letter and a digit — checked locally because a doomed round
 trip spends the rate budget and comes back as an unlocalizable English
 `message`. SIGNING IN reads back a password the account ALREADY has, and the
-server's login schema asserts only non-empty plus the 72 cap (bcrypt's limit,
-not a policy), so `passwordRule` asserts only that too: any extra rule refuses a
-real password, and the reset flow needs the account it cannot reach.
+server's login schema asserts only non-empty plus the 72-character cap, so
+`passwordRule` asserts only that too: any extra rule refuses a real password, and
+the reset flow needs the account it cannot reach.
 `src/utils/validation/__tests__/auth.test.ts` § "the password policy for a
 password being SET" pins both halves.
 

@@ -146,10 +146,10 @@ mealType: MealType!
 meal: MealRefInput!    # @oneOf: exactly one of { recipeId: ID } | { customMealName: String }
 servings: Int
 notes: String
-calories: Float        # manual nutrition override; protein, carbs, fat likewise
-protein: Float
-carbs: Float
-fat: Float
+calories: Float        # manual nutrition override, as are the three below
+proteinGrams: Float
+carbsGrams: Float
+fatGrams: Float
 ```
 
 `UpdateMealPlanItemInput` adds `isCompleted`, `completedAt` and

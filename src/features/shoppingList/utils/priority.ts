@@ -1,6 +1,5 @@
-// Priority is an API `Int` validated server-side as 0 (low) / 1 (medium) /
-// 2 (high). The option list is the single source: an option's index IS its
-// API value, so the add screen, the in-sheet step and the detail cannot drift.
+// An option's index IS its rank (`linePriority.ts` maps a rank to the API's
+// value), so the add screen, the in-sheet step and the detail cannot drift.
 
 import type { TranslationKey } from '#i18n';
 

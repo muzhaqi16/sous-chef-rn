@@ -37,14 +37,11 @@ import {
 import { STOPPED_TO_WAIT } from './readWholeScopes';
 import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
 
-/**
- * The API refuses a pull or a full read naming more; `offlineLimits` states it
- * once on production.
- */
+/** The API refuses a pull or a full read naming more. */
 const MAX_SCOPES_PER_CALL = 25;
 /**
  * Kinds read at once. Android's OkHttp runs at most 5 requests per host and the
- * start-up queries need one; the API accepts 4 per device.
+ * start-up queries need one.
  */
 const CONCURRENT_KINDS = 4;
 const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };

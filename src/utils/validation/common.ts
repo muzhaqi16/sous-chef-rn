@@ -131,8 +131,8 @@ export const emailRule = string()
   .required(lazyMessage('commonValidation.emailRequired'));
 
 // Sign-in reads back a password the user ALREADY has, so no policy rule: like
-// the server's login schema, only non-empty plus bcrypt's 72 cap, which no
-// stored password can exceed.
+// the server's login schema, only non-empty plus the 72 cap, which no stored
+// password can exceed.
 const PASSWORD_MAX = 72;
 const NEW_PASSWORD_MIN = 8;
 
@@ -158,8 +158,8 @@ function utf8ByteLength(value: string): number {
 }
 
 // The server's policy for a password being SET, checked here so the user is
-// told which rule they missed instead of a generic refusal. bcrypt reads only
-// the first 72 UTF-8 bytes, so the server also refuses past 72 bytes.
+// told which rule they missed instead of a generic refusal. The 72 cap holds
+// in characters and in UTF-8 bytes.
 export const newPasswordRule = string()
   .required(lazyMessage('commonValidation.passwordRequired'))
   .min(NEW_PASSWORD_MIN, lazyMessage('commonValidation.passwordMin'))

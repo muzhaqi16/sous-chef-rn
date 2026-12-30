@@ -44,7 +44,7 @@ export type ShoppingItemFormData = {
   notes: string;
   category: string;
   estimatedPrice: string;
-  /** Priority Int (0 low, 1 medium, 2 high); see shoppingList/utils/priority. */
+  /** Its rank (0 low, 1 medium, 2 high); see shoppingList/utils/priority. */
   priority: number;
   /** Preferred store (storePrefs.preferredStoreId). */
   storeId: string | null;

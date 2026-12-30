@@ -297,10 +297,10 @@ describe('isLibraryFatalCloseCode matches the installed graphql-ws', () => {
   //
   // graphql-ws resets `retries` to 0 on every `connection_ack`, and skips
   // `retryWait` altogether for a close of 1000 (`shouldRetryConnectOrThrow`
-  // returns `locks > 0` before `retrying` is set). A server that accepts the
-  // handshake and immediately closes therefore gets no backoff at all — which
-  // is exactly how this server refuses a subscription over the per-user cap.
-  describe('a server that accepts then immediately closes', () => {
+  // returns `locks > 0` before `retrying` is set). A socket that opens and at
+  // once closes therefore gets no backoff at all, as when its one subscription
+  // is refused over the per-user cap and graphql-ws closes it idle.
+  describe('a handshake accepted, then a close at once', () => {
     it('runs retryWait not once, so pacing put there would not apply', async () => {
       let retryWaits = 0;
       await observeClose(1000, {

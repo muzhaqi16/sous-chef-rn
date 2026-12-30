@@ -156,9 +156,9 @@ let onlineWaiters: Array<() => void> = [];
 // API's 10 s replay window, so a token a lost ack spent still ends no session.
 const HANDSHAKE_ACK_TIMEOUT_MS = 5_000;
 
-// Over its concurrent-subscription cap the server closes the socket (1000)
-// right after the handshake, so resetting the backoff on `connected` would
-// loop connect→close→reconnect at the base delay forever.
+// A subscription refused over the person's cap ends alone, and graphql-ws closes
+// the socket it leaves idle (1000) right after the handshake: resetting the
+// backoff on `connected` would then re-dial at the base delay forever.
 const CONNECTION_STABLE_MS = 10_000;
 
 // One-shot guard for 4403: set when a close already triggered a token refresh,
@@ -319,8 +319,8 @@ const abandonOnlineWaiters = () => {
 
 /**
  * Hold every dial until allowed, then count it. Pacing lives in `url()` because
- * `retryWait` is skipped entirely for a close of 1000 — exactly how the server
- * refuses a subscription over the per-user cap.
+ * `retryWait` is skipped entirely for a close of 1000, which is how a socket
+ * closes once its one subscription is refused over the per-user cap.
  */
 const awaitDialPermission = async (): Promise<void> => {
   // A re-dial asked for since the last dial is no failure, so it is not paced.
@@ -435,9 +435,8 @@ const createWsClient = () => {
       }
       dialRefreshToken = params.refreshToken;
 
-      // Double duty: echoed back as originatorClientId so we skip our own
-      // mutations' pushes, and it keys supersession — a new socket with the
-      // same id terminates its predecessor and frees those subscriptions.
+      // Keys supersession: a new socket with the same id terminates its
+      // predecessor and frees those subscriptions.
       if (deviceId) {
         params.deviceId = deviceId;
       }

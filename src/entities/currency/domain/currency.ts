@@ -1,6 +1,2 @@
-/**
- * Most money in the app carries no currency of its own — only a shopping list
- * has a `currency` field — and those amounts mean US dollars. One place to
- * change when the API exposes a per-user currency.
- */
+/** The currency of a person who prefers none, as the API reads one. */
 export const DEFAULT_CURRENCY = 'USD';

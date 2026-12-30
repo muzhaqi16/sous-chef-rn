@@ -379,9 +379,9 @@ describe('wsLink', () => {
     });
   });
 
-  // Regression: a server that closes the socket immediately after the
-  // handshake (concurrent-subscription cap exceeded → code 1000) must keep
-  // escalating the backoff, not loop at the 1s base delay forever.
+  // A socket that closes right after the handshake (1000, once its one
+  // subscription is refused over the per-user cap) keeps escalating the
+  // backoff, never looping at the 1s base delay.
   describe('reconnect backoff stability window', () => {
     beforeEach(() => {
       jest.useFakeTimers();
@@ -406,8 +406,8 @@ describe('wsLink', () => {
     };
 
     it('does NOT reset the backoff counter when the socket closes before the stability window', async () => {
-      // A handshake the server accepts and then immediately closes — how this
-      // server refuses a subscription over the per-user cap.
+      // An accepted handshake whose socket closes at once, as one does when its
+      // only subscription is refused.
       await dial();
       onHandlers.connected({}, undefined);
       onHandlers.closed({ code: 1000, reason: '', wasClean: true });
