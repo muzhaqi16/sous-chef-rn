@@ -486,8 +486,7 @@ restocked beside a 16 oz one adds 24 oz and restates neither (IN-05). A use in a
 convert changes nothing until the server answers, and the row shows the amount entered, "4 oz waiting to
 sync" (`usePendingUses`); a use the device can prove is never held behind it (USE-05). The figures are the example catalog's
 (`__tests__/helpers/fixtures/pantryTrackingFixtures.ts`), asserted in `usePantryItemActions.test.ts`
-and the pantry `localWrites.test.ts`. The API contracts behind this work are tracked in
-`docs/pantry-tracking-api-alignment.md`.
+and the pantry `localWrites.test.ts`.
 
 **From one batch.** The use and waste sheets take the batch they were opened on: what it holds is their
 cap and their "all", and a use from it shows no hint of the order packages are drawn in. A use (`targetBatchId`) moves that
