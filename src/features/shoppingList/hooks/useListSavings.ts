@@ -1,5 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
+import { type CatalogNameOf, useCatalogName } from '#hooks/data/useCatalogName';
 import type { Translate } from '#i18n/types';
 import type { ReadingSystem } from '#domain/measure';
 import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
@@ -91,7 +92,11 @@ function toListSavings(
   t: Translate<'shoppingList'>,
   readingSystem: ReadingSystem,
   decimalsOf: DecimalsOf,
-  { units, chains }: { units: UnitIndex; chains: ChainIndex },
+  {
+    units,
+    chains,
+    nameOf,
+  }: { units: UnitIndex; chains: ChainIndex; nameOf: CatalogNameOf },
 ): ListSavings {
   const placesOf = (code: string) => decimalsOf(code) ?? 2;
   const money = ({ amount, currencyCode }: Money) =>
@@ -145,7 +150,7 @@ function toListSavings(
       price: amount === null ? null : money(amount),
       product:
         kind === 'similar' && line.product
-          ? [line.product.name, size].filter(Boolean).join(' · ')
+          ? [nameOf(line.product), size].filter(Boolean).join(' · ')
           : null,
       lastSeen:
         !line.isCurrent && line.observedAt
@@ -232,6 +237,7 @@ export function useListSavings(
   const decimalsOf = useCurrencyDecimals();
   const units = useUnitIndex();
   const chains = useChainIndex();
+  const nameOf = useCatalogName();
   const pricesShown = useBudgetAndPricesEnabled();
   const unavailable = useIsApiUnavailable();
   const withoutAccount = useUsesWithoutAccount();
@@ -267,6 +273,7 @@ export function useListSavings(
       ? toListSavings(answer, lineNamed, t, readingSystem, decimalsOf, {
           units,
           chains,
+          nameOf,
         })
       : null,
     loading: loading && !answer,

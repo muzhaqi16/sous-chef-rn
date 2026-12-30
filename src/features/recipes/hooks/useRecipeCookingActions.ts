@@ -7,6 +7,7 @@ import {
   type CookContext,
   type CookEntry,
 } from '#features/recipes/hooks/useRecipeIngredientMatching';
+import { useRanOutText } from '#features/catalog/hooks/useRanOutText';
 import { toastService } from '#services/toastService';
 import { errorService } from '#services/errorService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -65,6 +66,7 @@ export function useRecipeCookingActions({
       onMealChanged,
     });
   const { pantryId } = pantry;
+  const ranOutText = useRanOutText();
 
   const markCooked = useLocalWrite(markRecipeAsCookedWrite, {
     fallback: t('recipes.markCookedFailed'),
@@ -133,12 +135,12 @@ export function useRecipeCookingActions({
 
     // The stacks it recorded a draw on: a draw stops at what a stack holds,
     // and an ingredient no stack serves draws nothing and is not skipped.
-    const drawn = new Set(
+    const drawnOn = new Set(
       (payload?.cookingLog.pantryItemsUsedConnection.edges ?? []).map(
         // A stack deleted since still counts as drawn on.
         ({ node }) => node.pantryItem?.id ?? node.id,
       ),
-    ).size;
+    );
     const queued = awaitsServer(settled);
 
     if (settled.status !== 'failed') {
@@ -150,12 +152,12 @@ export function useRecipeCookingActions({
         state: queued ? 'queued' : 'recorded',
         // Queued, a deducting cook has yet to say what it took.
         ...(!(queued && vars.shouldDeductFromPantry) && {
-          consumed_count: drawn,
+          consumed_count: drawnOn.size,
           failed_count: skipped.count,
         }),
       });
     }
-    return { failure: settled.failure, queued, skipped, drawn };
+    return { failure: settled.failure, queued, skipped, drawnOn };
   };
 
   /** A queued cook is not taken yet: it says so, never that it deducted. */
@@ -166,19 +168,25 @@ export function useRecipeCookingActions({
 
   /**
    * What a deducting cook recorded, never what it asked for: the lines it
-   * skipped, else how many stacks it drew on, or that it drew on none.
+   * skipped, else how many stacks it drew on, or that it drew on none; and how
+   * many foods ran out with it.
    */
-  const deductionToast = (skipped: SkippedDeductions, drawn: number) => {
+  const deductionToast = (
+    skipped: SkippedDeductions,
+    drawnOn: ReadonlySet<string>,
+  ) => {
+    const ranOut = ranOutText([...drawnOn]);
     if (skipped.count > 0) {
       toastService.warning(t('recipes.markedCooked'), {
-        detail: skippedCopy(t, skipped),
+        detail: [skippedCopy(t, skipped), ranOut].filter(Boolean).join(' '),
       });
       return;
     }
     toastService.success(
-      drawn > 0
-        ? t('recipes.markedCookedDeducted', { count: drawn })
+      drawnOn.size > 0
+        ? t('recipes.markedCookedDeducted', { count: drawnOn.size })
         : t('recipes.markedCookedNotDeducted'),
+      ranOut ? { detail: ranOut } : undefined,
     );
   };
 
@@ -186,7 +194,7 @@ export function useRecipeCookingActions({
   const cookAsWritten = async (
     entry: CookEntry,
   ): Promise<CookConfirmOutcome> => {
-    const { failure, queued, skipped, drawn } = await fireMarkCooked({
+    const { failure, queued, skipped, drawnOn } = await fireMarkCooked({
       ...entry,
       shouldDeductFromPantry: true,
     });
@@ -194,7 +202,7 @@ export function useRecipeCookingActions({
     if (failure)
       return refusalEndsCook(failure, plannedMeal) ? 'done' : 'retry';
     if (queued) queuedToast(true);
-    else deductionToast(skipped, drawn);
+    else deductionToast(skipped, drawnOn);
     return 'done';
   };
 

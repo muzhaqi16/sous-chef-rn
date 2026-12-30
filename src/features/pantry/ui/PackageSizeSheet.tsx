@@ -72,12 +72,11 @@ const PackageSizeForm: React.FC<
   const {
     control,
     handleSubmit,
-    getFieldState,
     getValues,
     setValue,
     setError,
     trigger,
-    formState: { isDirty, isSubmitting },
+    formState: { isDirty, isSubmitted, isSubmitting },
   } = useForm<PackageSizeFormValues>({
     resolver: yupResolver(packageSizeSchema),
     defaultValues: { size: '', unit: '', unitId: null, unitType: null },
@@ -97,8 +96,8 @@ const PackageSizeForm: React.FC<
     const named = pickedOrHeld(unitId, unitType, getValues('unit'));
     takeUnit(named.id, named.type);
     if (unitName) setValue('unit', unitName, { shouldDirty: true });
-    // The unit's rule reads its type; `setValue` re-runs only what it writes.
-    if (getFieldState('unit').invalid) void trigger('unit');
+    // The unit's rule reads its type.
+    if (isSubmitted) void trigger('unit');
   };
 
   /** A unit only the API names is known as it saves, so its rule can read it. */

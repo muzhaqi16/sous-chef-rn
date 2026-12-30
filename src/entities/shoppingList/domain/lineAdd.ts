@@ -1,4 +1,5 @@
 import type { Money } from '#domain/money';
+import type { Aisle } from './aisle';
 import type { LineOrigin } from './listLine';
 
 /** What a line added on the device shows until the server answers. */
@@ -71,7 +72,11 @@ export interface LineRequest {
   readonly priority?: number | null;
   readonly positionKey?: string | null;
   readonly pricing?: { readonly estimatedPrice?: Money | null } | null;
-  readonly storePrefs?: { readonly preferredStoreId?: string | null } | null;
+  readonly storePrefs?: {
+    readonly preferredStoreId?: string | null;
+    /** The aisle it is moved to, over its item's. */
+    readonly storeDepartmentOverride?: Aisle | null;
+  } | null;
   /** The flow, recipe and planned meal the line was added for. */
   readonly recipeContext?: {
     readonly addedContext?: LineOrigin | null;

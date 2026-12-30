@@ -718,6 +718,11 @@ export function useReceiptReview() {
 
   return {
     rows,
+    /** The products still to add whose food goes into the pantry as new stock. */
+    toStockItemIds: pending.flatMap(({ index, choice }) => {
+      if (choice.notStocked || choice.existingPurchase) return [];
+      return choice.itemId ?? links.get(index)?.item?.id ?? [];
+    }),
     merchant: draft?.parsed?.merchant ?? null,
     /** The receipt's store: the user's pick, else the one its header names. */
     store,

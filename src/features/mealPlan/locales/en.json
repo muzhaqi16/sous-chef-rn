@@ -91,7 +91,6 @@
     "newNamePlaceholder": "Enter plan name",
     "infoText": "All meals will be copied to the new date range with the same structure.",
     "endDateSubtext": "to {{date}}",
-    "durationDiffers": "Pick a range the same length as the original.",
     "someSkipped_one": "{{count}} meal was left out because it names neither a recipe nor itself.",
     "someSkipped_other": "{{count}} meals were left out because they name neither a recipe nor themselves."
   },
@@ -196,6 +195,7 @@
     "mealName": "Meal",
     "mealNamePlaceholder": "e.g. Spaghetti Bolognese",
     "dayNumber": "Day",
+    "dayRange": "Enter a day from 1 to {{max}}.",
     "addMeal": "Add meal",
     "updateMeal": "Update meal",
     "itemSummary": "Day {{day}} · {{meal}} · {{servings}} servings",

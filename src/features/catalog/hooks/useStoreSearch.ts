@@ -204,7 +204,7 @@ export function useStoreSearch({
   const options: FoundOption[] = deviceAnswers
     ? [...usualHeld, ...stores.filter(option => !usualKeys.has(option.key))]
     : [...chainsNamed.values(), ...stores];
-  const pending = place ? nearby.loading : byName.searchPending;
+  const pending = place ? nearby.loading : byName.isLoading;
   const refusal = place?.zip ? getTopLevelGraphQLError(nearby.error) : null;
 
   return {

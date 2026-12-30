@@ -71,6 +71,8 @@ describe('DuplicatePlanSheet', () => {
   const nameInput = () => screen.getByDisplayValue('Weekly Plan (copy)');
   const weekStep = (label: 'a11y.previousWeek' | 'a11y.nextWeek') =>
     screen.getByRole('button', { name: t(label) });
+  const lastDay = (date: string) =>
+    screen.getByText(t('duplicatePlan.endDateSubtext', { date }));
 
   it('holds the duplicate while one is in flight', () => {
     render(<DuplicatePlanSheet {...defaultProps} loading={true} />);
@@ -98,7 +100,6 @@ describe('DuplicatePlanSheet', () => {
       mealPlanId: 'mp-1',
       newName: 'Weekly Plan (copy)',
       newStartDate: '2025-03-08',
-      newEndDate: '2025-03-14',
     });
   });
 
@@ -151,13 +152,13 @@ describe('DuplicatePlanSheet', () => {
 
   // The copy starts the day after the source ends and covers as many days.
   // 9 March 2025 is a 23-hour day in the US: the last day is still the 14th.
-  it('sends the copy first and last day as day keys, the same number of days long', async () => {
+  it('sends the copy first day as a day key, and shows the last as many days on', async () => {
     const user = confirmWith(mockMealPlan);
+    expect(lastDay('Fri, Mar 14')).toBeOnTheScreen();
     await user.press(duplicateButton());
 
     const [[sent]] = defaultProps.onDuplicate.mock.calls;
     expect(sent.newStartDate).toBe('2025-03-08');
-    expect(sent.newEndDate).toBe('2025-03-14');
   });
 
   it('steps the copy a week at a time, across a month boundary', async () => {
@@ -167,11 +168,11 @@ describe('DuplicatePlanSheet', () => {
       endsOn: '2025-03-28',
     });
     await user.press(weekStep('a11y.nextWeek'));
+    expect(lastDay('Fri, Apr 11')).toBeOnTheScreen();
     await user.press(duplicateButton());
 
     const [[sent]] = defaultProps.onDuplicate.mock.calls;
     expect(sent.newStartDate).toBe('2025-04-05');
-    expect(sent.newEndDate).toBe('2025-04-11');
   });
 
   it('copies a one-day plan onto one day', async () => {
@@ -180,11 +181,11 @@ describe('DuplicatePlanSheet', () => {
       startsOn: '2025-03-07',
       endsOn: '2025-03-07',
     });
+    expect(lastDay('Sat, Mar 8')).toBeOnTheScreen();
     await user.press(duplicateButton());
 
     const [[sent]] = defaultProps.onDuplicate.mock.calls;
     expect(sent.newStartDate).toBe('2025-03-08');
-    expect(sent.newEndDate).toBe('2025-03-08');
   });
 
   it('offers a step to the week before and the week after', () => {

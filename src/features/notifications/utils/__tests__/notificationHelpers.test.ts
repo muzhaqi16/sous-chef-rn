@@ -468,6 +468,7 @@ describe('notificationHelpers', () => {
           itemCount: 1,
           items: pantryItems('Milk'),
           actorNames: ['Ana'],
+          actorCount: 1,
         }),
       ).toBe('Ana added Milk to Kitchen');
       expect(
@@ -477,19 +478,44 @@ describe('notificationHelpers', () => {
           itemCount: 4,
           items: pantryItems('Milk', 'Eggs'),
           actorNames: ['Ana', 'Ben'],
+          actorCount: 2,
         }),
       ).toBe('Ana and Ben removed 4 items from Kitchen');
     });
 
-    it('counts the actors a summary cannot name', () => {
-      expect(
-        messageOf(NotificationType.SharedListChanged, {
-          kind: 'sharedListChanged',
-          listName: 'Groceries',
-          actorNames: ['Ana', 'Ben', 'Cleo', 'Dan', 'Eve'],
-        }),
-      ).toBe('Ana, Ben, Cleo and 2 others made changes to "Groceries"');
-    });
+    it.each<[string, string[], number | undefined]>([
+      ['Ana, Ben, Cleo and 2 others', ['Ana', 'Ben', 'Cleo', 'Dan', 'Eve'], 5],
+      // A person who gave no name is counted, never named.
+      ['Ana and 1 other', ['Ana'], 2],
+      ['3 people', [], 3],
+      ['Someone', [], 1],
+      // One stored before the server counted people answers its names' number.
+      ['Someone', [], 0],
+      // A push from a server that does not count them.
+      ['Ana', ['Ana'], undefined],
+    ])(
+      'says "%s" of the people it names and counts',
+      (who, actorNames, actorCount) => {
+        expect(
+          messageOf(NotificationType.SharedListChanged, {
+            kind: 'sharedListChanged',
+            listName: 'Groceries',
+            actorNames,
+            actorCount,
+          }),
+        ).toBe(`${who} made changes to "Groceries"`);
+        expect(
+          messageOf(NotificationType.NewItemAdded, {
+            kind: 'pantryChange',
+            pantryName: 'Kitchen',
+            itemCount: 1,
+            items: pantryItems('Milk'),
+            actorNames,
+            actorCount,
+          }),
+        ).toBe(`${who} added Milk to Kitchen`);
+      },
+    );
 
     it('says who changed a shared list and how much', () => {
       const messageFor = (changeCount: number) =>
@@ -497,6 +523,7 @@ describe('notificationHelpers', () => {
           kind: 'sharedListChanged',
           listName: 'Weekly Groceries',
           actorNames: ['Ana'],
+          actorCount: 1,
           changeCount,
         });
       expect(messageFor(4)).toBe('Ana made 4 changes to "Weekly Groceries"');
@@ -506,11 +533,12 @@ describe('notificationHelpers', () => {
           type: NotificationType.SharedListChanged,
           listName: 'Weekly Groceries',
           actorNames: JSON.stringify(['Ana']),
+          actorCount: '2',
           changeCount: '4',
         }),
       ).toEqual({
         title: 'Shopping list updated',
-        body: 'Ana made 4 changes to "Weekly Groceries"',
+        body: 'Ana and 1 other made 4 changes to "Weekly Groceries"',
       });
     });
 

@@ -1,15 +1,23 @@
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { categoryRows } from '#entities/category/categoryRows.generated';
-import { ExpiryKind, StorageType } from '#graphql/generated/schemaTypes';
+import {
+  ExpiryKind,
+  StorageState,
+  StorageType,
+} from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import { decodeRow } from '#replica/rowTables';
 import type { RowRead } from '#replica/rowWrites';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import { aRecipe } from '#/test-utils/builders/recipe';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { completeLocalStack } from '../localStackRow';
+import { completeLocalStacks } from '../localStackRow';
 import type { LocalPantryItem } from '../writeLocalPantryItem';
 
 /**
@@ -35,18 +43,22 @@ const held: RowRead = {
 };
 
 /** A stack a write makes, over what the online tier caches in `cache`. */
-const stackOf = (row: Omit<LocalPantryItem, 'pantryId'>, cache = makeCache()) =>
-  completeLocalStack(
+const stackOf = (
+  row: Omit<LocalPantryItem, 'pantryId'>,
+  cache = makeCache(),
+) => {
+  const [stack] = completeLocalStacks(
     held,
     { cache, ownsRows: false },
-    'row-1',
-    { pantryId: 'pantry-1', ...row },
+    [{ id: 'row-1', row: { pantryId: 'pantry-1', ...row } }],
     NOW,
   );
+  return stack!;
+};
 
 holdListsInReplica();
 
-describe('completeLocalStack', () => {
+describe('completeLocalStacks', () => {
   it('keeps the catalog fields a narrower query cached', () => {
     const cache = makeCache();
     seedFragment(cache, {
@@ -77,6 +89,92 @@ describe('completeLocalStack', () => {
       imageUrl: 'https://cdn.example.com/milk.jpg',
       shelfLifeDays: 14,
       shelfLifeOpenedDays: 5,
+    });
+  });
+
+  it('adds to what the cache holds of its item what the device’s rows do, the newer copy winning', () => {
+    const cache = makeCache();
+    seedFragment(cache, {
+      fragment: gql`
+        fragment SearchedItem on Item {
+          id
+          version
+          name
+          shelfLifeDays
+        }
+      `,
+      data: {
+        __typename: 'Item',
+        id: 'peas',
+        version: 2,
+        name: 'Garden Peas',
+        shelfLifeDays: 30,
+      },
+    });
+    const searched = { version: 2, name: 'Garden Peas', shelfLifeDays: 30 };
+    const pictured = (photo: string) => `https://cdn.example.com/${photo}.jpg`;
+    const item = () =>
+      stackOf({ itemName: 'my peas', itemId: 'peas' }, cache).item;
+
+    seedDevice(
+      aRecipe({
+        id: 'risotto',
+        lines: [
+          {
+            id: 'ingredient-1',
+            name: 'Peas',
+            item: { id: 'peas', photo: pictured('recipe') },
+          },
+        ],
+      }),
+    );
+    expect(item()).toMatchObject({ ...searched, imageUrl: pictured('recipe') });
+
+    seedDevice(
+      aShoppingList({
+        id: 'list-1',
+        lines: [
+          aListLine({
+            id: 'line-1',
+            itemId: 'peas',
+            catalogItem: { photo: pictured('line'), suggestable: true },
+          }),
+        ],
+      }),
+    );
+    expect(item()).toMatchObject({
+      ...searched,
+      imageUrl: pictured('line'),
+      canSuggest: true,
+    });
+
+    seedDevice(
+      aPantry({
+        id: 'cellar',
+        items: [
+          aPantryItem({ id: 'stack-1', item: { id: 'peas' }, photos: ['p1'] }),
+        ],
+      }),
+    );
+    expect(item()).toMatchObject({ ...searched, photos: [{ id: 'p1' }] });
+
+    landListSeed([
+      {
+        __typename: 'PantryItem',
+        id: 'stack-1',
+        item: {
+          __typename: 'Item',
+          id: 'peas',
+          version: 3,
+          name: 'Petits Pois',
+          shelfLifeDays: 10,
+        },
+      },
+    ]);
+    expect(item()).toMatchObject({
+      version: 3,
+      name: 'Petits Pois',
+      shelfLifeDays: 10,
     });
   });
 
@@ -144,6 +242,34 @@ describe('completeLocalStack', () => {
       shelfLifeDays: null,
       shelfLifeOpenedDays: 9,
     });
+  });
+
+  it('is kept where it was said to be, else where its item is', () => {
+    const cache = makeCache();
+    seedFragment(cache, {
+      fragment: gql`
+        fragment KeptItem on Item {
+          id
+          storageState
+        }
+      `,
+      data: {
+        __typename: 'Item',
+        id: 'item-4',
+        storageState: StorageState.Frozen,
+      },
+    });
+    const peas = { itemName: 'Peas', itemId: 'item-4' };
+
+    expect(
+      stackOf({ ...peas, storageState: StorageState.Refrigerated }, cache)
+        .storageState,
+    ).toBe(StorageState.Refrigerated);
+    expect(stackOf(peas, cache).storageState).toBe(StorageState.Frozen);
+    // An item the device knows nothing of.
+    expect(stackOf({ itemName: 'Loose tea' }).storageState).toBe(
+      StorageState.Ambient,
+    );
   });
 
   it('names a free-text row with what was typed', () => {

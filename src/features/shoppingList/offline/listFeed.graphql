@@ -324,6 +324,10 @@ fragment listFeed_lineItem on Item {
       id
       name
       version
+      displayNames {
+        language
+        text
+      }
     }
   }
   storeDepartment

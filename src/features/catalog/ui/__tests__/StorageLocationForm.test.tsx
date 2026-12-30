@@ -158,19 +158,25 @@ describe('StorageLocationForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('says on the field that a capacity it cannot read is refused', async () => {
+  it('opens its section on a capacity it cannot read, and stays open as that is fixed', async () => {
+    const user = userEvent.setup();
+    const capacity = () =>
+      screen.getByPlaceholderText(t('storageLocationForm.capacityPlaceholder'));
+    const advanced = () =>
+      screen.getByText(t('storageLocationForm.advancedSettings'));
     renderSheet({ initialData: cellar() });
-    await userEvent
-      .setup()
-      .press(screen.getByText(t('storageLocationForm.advancedSettings')));
-    fireEvent.changeText(
-      screen.getByPlaceholderText(t('storageLocationForm.capacityPlaceholder')),
-      'lots',
-    );
+    await user.press(advanced());
+    fireEvent.changeText(capacity(), 'lots');
+    await user.press(advanced());
     await confirm(t('labels.update'));
 
     expect(screen.getByText(t('errors.invalidQuantity'))).toBeTruthy();
     expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.clear(capacity());
+    await user.type(capacity(), '12');
+    expect(screen.queryByText(t('errors.invalidQuantity'))).toBeNull();
+    expect(capacity()).toHaveDisplayValue('12');
   });
 
   it('keeps the sheet open when the save is refused', async () => {

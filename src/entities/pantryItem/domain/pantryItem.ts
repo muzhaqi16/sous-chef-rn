@@ -73,6 +73,16 @@ export interface PantryItem {
   readonly pantryId: string;
   /** The catalog item it is a stack of. */
   readonly itemId: string;
+  /** The food it is, whatever its brand; its own item until the server says. */
+  readonly foodId: string;
+  /** The foods it is a kind of: whole milk is milk. None until the server says. */
+  readonly broaderFoodIds: readonly string[];
+  /**
+   * The foods it counts towards in a recipe: its own, the broader ones, and what
+   * a cook makes from any of them (lemon juice from lemons). None until the
+   * server says.
+   */
+  readonly coveredFoodIds: readonly string[];
   readonly name: string;
   readonly quantity: number;
   /** The unit it is held in, by id: named before the device holds the unit. */
@@ -92,6 +102,7 @@ export interface PantryItem {
   readonly image: ImageSet;
   /** What the stack holds now, in its own unit; 0 once it is used up. */
   readonly heldQuantity: number;
+  /** At or under the minimum set for it; never with none set. */
   readonly isLowStock: boolean;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
@@ -116,6 +127,8 @@ export interface PantryItem {
   readonly consumeUnitId: string | null;
   readonly portionUnit: Unit | null;
   readonly portionsPerTrackingUnit: number | null;
+  /** The unit it is never split below: an egg's piece. Null where a part of one is an amount. */
+  readonly wholeOnlyUnitId: string | null;
   readonly remainingPortions: number | null;
   readonly brandName: string | null;
   readonly storageState: StorageState;

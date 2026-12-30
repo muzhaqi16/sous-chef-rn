@@ -22,6 +22,7 @@ import { useStore } from '#store';
 import { landListSeed } from '../scopeRowSeed';
 import { landPantry } from '../fixtures/pantryFixtures';
 import { statedMoney } from '../fixtures/money';
+import { type ItemNames, displayNames } from './itemNames';
 import type { Seed } from './seed';
 
 /** A unit as a test names it (its id is `unit-<symbol>`); a count unless said. */
@@ -113,6 +114,12 @@ export interface PantryItemSeed {
   version?: number;
   /** The catalog item it is a stack of; `item-<its id>` unless said. */
   item?: { id: string };
+  /** The food it is, by id, as the server says; its own item unless said. */
+  foodId?: string;
+  /** The foods it is a kind of, by id: whole milk is milk. */
+  broaderFoodIds?: readonly string[];
+  /** The foods a cook makes from it, by id: lemon juice from lemons. */
+  madeFoodIds?: readonly string[];
   name?: string;
   /** The catalog's name for it, where the household typed its own. */
   catalogName?: string;
@@ -123,6 +130,8 @@ export interface PantryItemSeed {
   /** The count unit one portion is, by its symbol. */
   portionUnit?: string | null;
   portionsPerTrackingUnit?: number | null;
+  /** It is only counted whole, by its portion unit where it has one: eggs. */
+  isWholePortionsOnly?: boolean;
   remainingPortions?: number | null;
   /** What one package holds, in its net weight unit. */
   netWeight?: number | null;
@@ -152,9 +161,10 @@ export interface PantryItemSeed {
   lastUsedAt?: string | null;
   /** When it was added; the server's default unless said. */
   createdAt?: string;
+  /** When it last changed; the server's default unless said. */
+  updatedAt?: string;
   /** What it holds now; its quantity unless said. */
   heldQuantity?: number;
-  isLowStock?: boolean;
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
   /** The date a move to the freezer sets; none unless said. */
@@ -215,6 +225,8 @@ export interface NutritionSeed {
   calories: number;
   /** The concept whose typical values these are, by name. */
   typicalOf?: string;
+  /** That concept's names in other languages. */
+  typicalNames?: ItemNames;
 }
 
 export interface PantrySeed {
@@ -386,7 +398,7 @@ const rankedRow = (
 /** The catalog item it is a stack of, and the entry's own image. */
 const shownNutrition = (
   itemId: string,
-  { calories, typicalOf }: NutritionSeed,
+  { calories, typicalOf, typicalNames }: NutritionSeed,
 ) => ({
   __typename: 'ShownNutrition',
   facts: {
@@ -415,6 +427,7 @@ const shownNutrition = (
         __typename: 'Item',
         id: `item-${typicalOf}`,
         name: typicalOf,
+        displayNames: displayNames(typicalNames),
         version: 1,
       }
     : null,
@@ -464,6 +477,7 @@ const itemFields = (stack: PantryItemSeed) => {
   const { id, item, image = {}, entryPhotoId = null } = stack;
   const { entryImage, renditions = [], originalUrl = null } = image;
   const itemId = item?.id ?? `item-${id}`;
+  const { foodId = itemId, broaderFoodIds = [], madeFoodIds = [] } = stack;
   return {
     itemId,
     image: entryImage
@@ -478,6 +492,13 @@ const itemFields = (stack: PantryItemSeed) => {
       id: itemId,
       version: 1,
       name: stack.catalogName ?? stack.name ?? `Item ${id}`,
+      rootId: foodId,
+      ancestors: broaderFoodIds.map(broaderId => ({
+        __typename: 'Item',
+        id: broaderId,
+        version: 1,
+      })),
+      coveredRootIds: [foodId, ...broaderFoodIds, ...madeFoodIds],
       imageUrl: originalUrl,
       images: renditions.map((rendition, index) => ({
         __typename: 'ItemImage',
@@ -556,11 +577,13 @@ const stackFields = (item: PantryItemSeed) => {
     ),
     lastUsedAt: item.lastUsedAt ?? null,
     ...(item.createdAt === undefined ? {} : { createdAt: item.createdAt }),
+    ...(item.updatedAt === undefined ? {} : { updatedAt: item.updatedAt }),
     portionUnitId: item.portionUnit ? unitId(item.portionUnit) : null,
     portionUnit: item.portionUnit
       ? unitRow({ symbol: item.portionUnit })
       : null,
     portionsPerTrackingUnit: item.portionsPerTrackingUnit ?? null,
+    isWholePortionsOnly: item.isWholePortionsOnly ?? false,
     remainingPortions:
       figureOrNull(item.remainingPortions, item.portionUnit ?? unit.symbol) ??
       null,
@@ -588,7 +611,7 @@ const stackFields = (item: PantryItemSeed) => {
       }),
     ),
     restockUnits: (item.restockUnits ?? []).map(rankedRow),
-    isLowStock: item.isLowStock ?? false,
+    isLowStock: false,
     expiresOn: item.expiresOn ?? null,
     expiryKind: item.expiryKind ?? null,
     ifFrozenExpiresOn: item.ifFrozenExpiresOn ?? null,

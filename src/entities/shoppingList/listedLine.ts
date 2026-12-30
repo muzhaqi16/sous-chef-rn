@@ -1,9 +1,8 @@
 import type { Money } from '#domain/money';
 import { moneyOf } from '#entities/currency/moneyData';
 import type { UnitIndex } from '#entities/unit/unitData';
-import { heldEntry } from '#utils/heldEntry';
 import type { LinePurchase, ListedLine } from './domain/listLine';
-import { measureOf } from './lineQuantity';
+import { lineUnitIdOf, measureOf } from './lineQuantity';
 import type { ShoppingListItemRow } from './listRows.generated';
 
 /** Whether a line is bought, by whom, where, and what it cost. */
@@ -49,7 +48,7 @@ export const toListedLine = (
   storeDepartmentOverride: line.storeDepartmentOverride,
   shoppingList: line.shoppingList,
   purchaseInfo: linePurchaseOf(line.purchaseInfo),
-  unit: heldEntry(units, line.quantity?.unit),
+  unit: units.get(lineUnitIdOf(line) ?? '') ?? null,
   amount: line.quantity && measureOf(line.quantity, units),
   image: line.image,
   priceEstimate: { estimated: estimatedPriceOf(line.priceEstimate) },

@@ -65,6 +65,10 @@ mutation CreateItem($input: CreateItemInput!) {
         id
         ...ItemReaders
         name
+        displayNames {
+          language
+          text
+        }
         description
         canEdit
         canSuggest

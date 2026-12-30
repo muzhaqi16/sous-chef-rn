@@ -132,6 +132,29 @@ describe('judgeDeduction', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it.each<[string, 'pc' | 'doz', number, number | null]>([
+    ['2', 'pc', 12, 2],
+    ['1/2', 'pc', 12, null],
+    ['1/4', 'doz', 12, 3 / 12],
+    ['0.333', 'doz', 12, 4 / 12],
+    ['1/8', 'doz', 12, null],
+    // All there is goes as held, the part left of a broken one with it.
+    ['2.5', 'pc', 2.5, 2.5],
+    ['1.5', 'pc', 2.5, null],
+  ])('takes %s %s of %d eggs as %s', (typed, unit, held, taken) => {
+    expect(
+      validateDeductionQuantity(
+        typed,
+        eggsShared(held, unit),
+        'consume',
+        onError,
+      ),
+    ).toBe(taken);
+    expect(onError.mock.calls).toEqual(
+      taken === null ? [['This is only counted in whole ones.']] : [],
+    );
+  });
+
   it('checks a dozen amount against the pieces held', () => {
     expect(
       validateDeductionQuantity('3', eggsShared(36, 'doz'), 'consume', onError),

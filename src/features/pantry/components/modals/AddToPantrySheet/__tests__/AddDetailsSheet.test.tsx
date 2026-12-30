@@ -8,7 +8,7 @@ import {
   userEvent,
   waitFor,
 } from '@testing-library/react-native';
-import { isRecord } from '#utils/isRecord';
+import { anAccount } from '#/test-utils/builders/account';
 import { aPantry } from '#/test-utils/builders/pantry';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
@@ -36,6 +36,7 @@ import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLo
 import { AUTOCOMPLETE_QUIET_MS } from '#features/catalog/hooks/useAutocompleteSearch';
 import { Sheet } from '#components/templates/Sheet';
 import type { AddPantryItemFormData } from '#features/pantry/types';
+import { focusedInputs } from '#/test-utils/focusedInputs';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import { AddDetailsSheet } from '../AddDetailsSheet';
 import {
@@ -195,17 +196,6 @@ describe('the sheet', () => {
   });
 });
 
-/**
- * The input a focus call was made on (the spy's `this`), by what tells the
- * inputs apart: a failed match prints these, never the whole input.
- */
-const fieldOf = (input: unknown) => {
-  const props: unknown = isRecord(input) ? input.props : undefined;
-  return isRecord(props)
-    ? { testID: props.testID, placeholder: props.placeholder }
-    : null;
-};
-
 describe('the return key', () => {
   /**
    * Presses return on `field`, resolved once another input takes focus:
@@ -220,7 +210,7 @@ describe('the return key', () => {
     await waitFor(() =>
       expect(focus.mock.calls.length).toBeGreaterThan(before),
     );
-    return fieldOf(focus.mock.contexts.at(-1));
+    return focusedInputs().at(-1);
   };
 
   it('moves from Item Name to Brand, then to Category', async () => {
@@ -241,15 +231,13 @@ describe('the return key', () => {
 
 describe('adding', () => {
   it('focuses Item Name when the add is refused for it', async () => {
-    const focus = jest.spyOn(TextInput.prototype, 'focus');
     renderSheet();
 
     await submit();
 
-    expect(focus.mock.contexts.map(fieldOf)).toContainEqual(
+    expect(focusedInputs()).toContainEqual(
       expect.objectContaining({ testID: pantryTestIDs.addDetailsNameInput }),
     );
-    focus.mockRestore();
   });
 
   it('refuses an unnamed item on its field, from any page, and says so aloud', async () => {
@@ -318,8 +306,8 @@ describe('without an account', () => {
   });
 });
 
-describe('as it is typed', () => {
-  it('reports a quantity that is no amount', async () => {
+describe('a quantity that is no amount', () => {
+  it('is reported on Add, until it reads as one', async () => {
     renderSheet({ prefilledItemName: 'Oats' });
     fireEvent.press(tab(t('labels.details')));
     const user = userEvent.setup();
@@ -327,8 +315,14 @@ describe('as it is typed', () => {
 
     await user.clear(quantity);
     await user.type(quantity, 'abc');
+    expect(screen.queryByText(t('errors.invalidQuantity'))).toBeNull();
 
+    await user.press(screen.getByTestId(pantryTestIDs.addDetailsSubmitButton));
     expect(screen.getByText(t('errors.invalidQuantity'))).toBeTruthy();
+
+    await user.clear(quantity);
+    await user.type(quantity, '2');
+    expect(screen.queryByText(t('errors.invalidQuantity'))).toBeNull();
   });
 });
 
@@ -568,11 +562,10 @@ describe('units typed, not picked', () => {
 });
 
 describe('where it is kept', () => {
+  const chosen = (name: string) =>
+    screen.getByRole('radio', { name, checked: true });
   const stateChosen = (state: StorageState) =>
-    screen.getByRole('radio', {
-      name: t(`storageState.${state}`),
-      checked: true,
-    });
+    chosen(t(`storageState.${state}`));
 
   /** Types a location and picks it from the pantry's. */
   const pickLocation = (typed: string, name: string) => {
@@ -584,9 +577,11 @@ describe('where it is kept', () => {
     fireEvent.press(screen.getByText(name));
   };
 
-  it("takes a picked location's temperature", () => {
+  it("is the food's usual place until a location with its own temperature is picked", () => {
     renderSheet();
-    expect(stateChosen(StorageState.Ambient)).toBeTruthy();
+    expect(
+      chosen(translateIn('catalog')('storageStateControl.usual')),
+    ).toBeTruthy();
 
     pickLocation('Chest', 'Chest freezer');
 
@@ -674,6 +669,17 @@ describe('each entry the schema refuses', () => {
       },
     ],
     [
+      'a cost that is no amount',
+      { itemName: 'Milk', costPerUnit: '4.99.' },
+      () => {
+        name('Milk');
+        fireEvent.changeText(
+          screen.getByPlaceholderText(t('addToPantry.costPlaceholder')),
+          '4.99.',
+        );
+      },
+    ],
+    [
       'part of a package that states its size',
       {
         itemName: 'Milk',
@@ -700,7 +706,7 @@ describe('each entry the schema refuses', () => {
         ...entered,
       });
       expect(messages).not.toEqual([]);
-      renderSheet();
+      renderSheet({}, [anAccount({ pricesOn: true })]);
 
       await enter();
       await submit();

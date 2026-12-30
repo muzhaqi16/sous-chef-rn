@@ -60,6 +60,7 @@ const NotificationFeed: React.FC<{
     handleRemoveNotification,
     handleClearRead,
     recipesNamedBy,
+    placeNamedBy,
   } = useNotifications();
 
   const {
@@ -91,6 +92,7 @@ const NotificationFeed: React.FC<{
             ? notification.data.week
             : null,
         recipeIds: recipesNamedBy(notification),
+        place: placeNamedBy(notification),
       }),
     );
   };

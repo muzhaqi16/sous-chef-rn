@@ -100,14 +100,14 @@ function toPantryMatch(recipeId: string, answer: MatchAnswer): PantryMatch {
       () => undefined,
     ) ?? [];
   const names = new Map(lines.map(line => [line.id, line.name]));
+  const notHeld = new Set(
+    [...needed, ...answer.untrackedBasics].map(({ id }) => id),
+  );
   // The answer judges no optional line.
-  const held =
-    lines.filter(line => !line.isOptional).length -
-    needed.length -
-    answer.untrackedBasics.length;
+  const held = lines.filter(line => !line.isOptional && !notHeld.has(line.id));
   return {
     servings: answer.servingsToCook,
-    held: lines.length > 0 ? Math.max(0, held) : null,
+    held: lines.length > 0 ? held.length : null,
     toBuy: namesOf(needed, names),
     unsure: namesOf(
       uncertain.filter(line => line.item),

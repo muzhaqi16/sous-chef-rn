@@ -8,6 +8,7 @@ import { useReceiptFlowExits } from './receiptFlowExits';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { ReceiptLineSheet } from '../components/ReceiptLineSheet';
+import { ReceiptOldFood } from '../components/ReceiptOldFood';
 import { ReceiptReviewHeader } from '../components/ReceiptReviewHeader';
 import { useReceiptReviewItems } from '../components/useReceiptReviewItems';
 import { useReceiptReview } from '../hooks/useReceiptReview';
@@ -204,27 +205,32 @@ export const ReceiptReviewScreen: React.FC = () => {
       footer={footer}
       testID={receiptsTestIDs.reviewScreen}
     >
-      <ItemList
-        items={items}
-        onItemPress={openLine}
-        testIDPrefix={receiptsTestIDs.reviewLine}
-        ListHeaderComponent={
-          rows.length > 0 ? (
-            <ReceiptReviewHeader
-              review={review}
-              storeOpen={showStore}
-              onToggleStore={toggleStore}
-              storeText={storeText}
-              onStoreTextChange={setStoreText}
-            />
-          ) : null
-        }
-        emptyState={{
-          icon: 'receipt-outline',
-          title: t('receipts.review.emptyTitle'),
-          description: t('receipts.review.emptyBody'),
-        }}
-      />
+      <ReceiptOldFood review={review}>
+        {oldFood => (
+          <ItemList
+            items={items}
+            onItemPress={openLine}
+            testIDPrefix={receiptsTestIDs.reviewLine}
+            ListHeaderComponent={
+              rows.length > 0 ? (
+                <ReceiptReviewHeader
+                  review={review}
+                  storeOpen={showStore}
+                  onToggleStore={toggleStore}
+                  storeText={storeText}
+                  onStoreTextChange={setStoreText}
+                  oldFood={oldFood}
+                />
+              ) : null
+            }
+            emptyState={{
+              icon: 'receipt-outline',
+              title: t('receipts.review.emptyTitle'),
+              description: t('receipts.review.emptyBody'),
+            }}
+          />
+        )}
+      </ReceiptOldFood>
       <ReceiptLineSheet
         visible={sheetVisible}
         line={editing ?? null}

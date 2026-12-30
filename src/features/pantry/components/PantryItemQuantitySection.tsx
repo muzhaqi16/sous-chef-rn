@@ -66,9 +66,10 @@ interface PantryItemQuantitySectionProps {
     | 'stillGoodStepDays'
     | 'stillGoodKind'
     | 'heldQuantity'
-    | 'createdAt'
     | 'catalogItem'
   >;
+  /** The day it was added, or added again after it had run out. */
+  stockedAt: string | null;
   quantityText: string | null;
   /** How opened the one part it is in is; null for several, which each say. */
   opened: string | null;
@@ -83,7 +84,15 @@ interface PantryItemQuantitySectionProps {
 /** The item's name and amount, its jobs, where it is kept, and how long it has left. */
 export const PantryItemQuantitySection: React.FC<
   PantryItemQuantitySectionProps
-> = ({ item, quantityText, opened, jobs, onFreeze, onStillGood }) => {
+> = ({
+  item,
+  stockedAt,
+  quantityText,
+  opened,
+  jobs,
+  onFreeze,
+  onStillGood,
+}) => {
   const { t } = useTranslation('pantry');
   const today = useToday();
   const reading = readExpiry(
@@ -141,7 +150,7 @@ export const PantryItemQuantitySection: React.FC<
               {t('pantryItemDetail.inThePantry')}
             </Text>
             <Text role="label" style={styles.columnValue}>
-              {formatDaysInPantry(daysInPantry(item.createdAt, today), t)}
+              {formatDaysInPantry(daysInPantry(stockedAt, today), t)}
             </Text>
           </View>
           <View style={styles.column}>

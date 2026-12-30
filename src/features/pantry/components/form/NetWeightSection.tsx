@@ -13,8 +13,6 @@ import { SectionHeader } from '#components/atoms/SectionHeader';
 
 interface NetWeightSectionProps {
   control: Control<PantryItemFormValues>;
-  /** Re-runs the all-or-nothing rule, which reports on the unit field. */
-  onNetWeightChanged: () => void;
   onNetWeightUnitSelected: (unitId: string | null) => void;
 }
 
@@ -24,7 +22,6 @@ interface NetWeightSectionProps {
  */
 export const NetWeightSection: React.FC<NetWeightSectionProps> = ({
   control,
-  onNetWeightChanged,
   onNetWeightUnitSelected,
 }) => {
   const { t } = useTranslation('pantry');
@@ -40,15 +37,14 @@ export const NetWeightSection: React.FC<NetWeightSectionProps> = ({
         <Controller
           control={control}
           name="netWeight"
+          // The all-or-nothing rule reports on the unit too.
+          rules={{ deps: ['netWeightUnit'] }}
           render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
             <FormInput
               ref={ref}
               label={t('labels.netWeight')}
               value={value ?? ''}
-              onChangeText={text => {
-                onChange(text);
-                onNetWeightChanged();
-              }}
+              onChangeText={onChange}
               onBlur={onBlur}
               placeholder={localizeNumericHint(t('labels.eG145'))}
               keyboardType="decimal-pad"

@@ -5,7 +5,7 @@
  * {@link isLibraryFatalCloseCode}.
  */
 
-/** A clean close. Ours when we dispose; the server's over the per-user cap. */
+/** A clean close: ours when we dispose, graphql-ws's once no subscription is left. */
 export const WS_CLOSE_NORMAL = 1000;
 /** graphql-ws's own code for `terminate()` — a close we asked for. */
 export const WS_CLOSE_TERMINATED = 4499;

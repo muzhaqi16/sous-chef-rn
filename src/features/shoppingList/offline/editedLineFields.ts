@@ -114,6 +114,10 @@ export const addedLineFields = (
   labels: Partial<ShownLabels> = {},
 ): LocalItemFields => ({
   ...lineDetailFields(cache, input, labels),
+  ...(input.storePrefs?.storeDepartmentOverride && {
+    storeDepartment: input.storePrefs.storeDepartmentOverride,
+    storeDepartmentOverride: input.storePrefs.storeDepartmentOverride,
+  }),
   ...(input.recipeContext && {
     sourceInfo: {
       __typename: 'ShoppingListItemSource',

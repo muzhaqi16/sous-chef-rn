@@ -28,6 +28,7 @@ import { toastService } from '#services/toastService';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { Text as AppText } from '#components/atoms/Text';
+import { lightTheme } from '#theme/themes';
 import {
   FilteredPantryItems,
   type FilteredPantryItemsMode,
@@ -53,12 +54,11 @@ const row = (
     name,
     item: { id: `catalog-${id}` },
     quantity: 1,
-    isLowStock: false,
     expiresOn: null,
     ...state,
   });
 
-const eggs = row('eggs', 'Eggs', { isLowStock: true, restockQuantity: 6 });
+const eggs = row('eggs', 'Eggs', { minQuantity: 1, restockQuantity: 6 });
 const rice = row('rice', 'Rice');
 const soup = row('soup', 'Soup', { expiresOn: day(0) });
 const milk = row('milk', 'Milk', { expiresOn: day(1) });
@@ -156,8 +156,8 @@ describe('which rows each view lists', () => {
     expect(names()).toEqual(['Eggs']);
   });
 
-  // What the badge counts, not the `isLowStockAlertEnabled` notification opt-in.
-  it('lists low stock as the badge counts it', async () => {
+  // Not the `isLowStockAlertEnabled` notification opt-in.
+  it('lists as low only what is at or under its minimum, never all that ran out', async () => {
     openScreen({ mode: 'lowStock' });
 
     expect(names()).toEqual(['Eggs']);
@@ -362,6 +362,9 @@ describe('the cart', () => {
     );
 
     expect(screen.getByText(t('errors.listNameEmpty'))).toBeOnTheScreen();
+    const name = tShoppingList('shoppingListPicker.newListNamePlaceholder');
+    const field = screen.getByLabelText(new RegExp(`^${name}.*Error: `));
+    expect(field).toHaveStyle({ borderColor: lightTheme.colors.error });
     expect(jest.mocked(toastService.error)).not.toHaveBeenCalled();
   });
 

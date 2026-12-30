@@ -12,6 +12,7 @@ import type { PartSliderProps } from '#components/molecules/PartSlider';
 import { RadioRow } from '#components/molecules/RadioRow';
 import { fromDateKey, toDateKey } from '#domain/dateKey';
 import { EMPTY_LEVEL, FULL_LEVEL, partLevelOf } from '#domain/partLevels';
+import { toWholeOnes } from '#domain/wholeOnes';
 import type {
   CountEntered,
   CountOpening,
@@ -81,6 +82,7 @@ export const StockCountFields: React.FC<StockCountFieldsProps> = ({
               each={counted.each}
               recorded={counted.left}
               unit={opening.insideUnit}
+              wholeOne={opening.wholeOne}
               value={values.left}
               onChange={left => onChange({ left })}
               error={errors?.left?.message}
@@ -116,6 +118,18 @@ function heldInLast(
   return { held: (count.packages.part || 1) * size, unit: insideUnit };
 }
 
+/** What a package or a stock holds at a level of its slider, as its field reads it. */
+const heldAtLevel = (
+  held: { value: number; step: number },
+  level: number,
+  wholeOne: number | null,
+): string => {
+  const contents = contentsAtLevel(sealed(held), level) ?? 0;
+  return formatQuantityForInput(
+    wholeOne === null ? contents : toWholeOnes(contents, wholeOne),
+  );
+};
+
 /** How many there are, a part-used one as its part, or the one amount there is. */
 const AmountField: React.FC<
   Pick<StockCountFieldsProps, 'opening' | 'values' | 'onChange'> & {
@@ -125,6 +139,7 @@ const AmountField: React.FC<
 > = ({ opening, values, entered, onChange, error }) => {
   const { t } = useTranslation('pantry');
   const { counted, recorded, unit, isPackaged } = opening;
+  const wholeOne = counted.by === 'portions' ? 1 : opening.wholeOne;
   const unitInfo = useUnitIndex().get(unit.id) ?? null;
   const seed = formatQuantityForInput(recorded);
   const value = values.amount ?? seed;
@@ -132,7 +147,7 @@ const AmountField: React.FC<
     onChange(
       text === seed ? { amount: null, by: 'preset' } : { amount: text, by },
     );
-  const last = useLastOne(value, text => give(text, 'level'));
+  const last = useLastOne(value, text => give(text, 'level'), wholeOne);
   const inLast = heldInLast(opening, entered, last);
   const says =
     inLast &&
@@ -145,6 +160,7 @@ const AmountField: React.FC<
     const testID = pantryTestIDs.packageLevel;
     if (counted.by === 'portions') return null;
     if (counted.by === 'ones') {
+      if (wholeOne === 1) return null;
       return {
         label: t(last.others > 0 ? 'partSlider.leftInOpen' : 'partSlider.left'),
         isLabelShown: last.others > 0 && says === null,
@@ -156,13 +172,12 @@ const AmountField: React.FC<
     }
     // One amount has no last one: the slider is over what is recorded.
     if (recorded <= 0) return null;
-    const all = sealed({ value: recorded, step: unitInfo?.step ?? 0 });
+    const all = { value: recorded, step: unitInfo?.step ?? 0 };
     return {
       label: t('partSlider.left'),
       level: partLevelOf((parseFractionalInput(value) ?? 0) / recorded),
       of: 'all',
-      onChange: level =>
-        give(formatQuantityForInput(contentsAtLevel(all, level)), 'level'),
+      onChange: level => give(heldAtLevel(all, level, wholeOne), 'level'),
       testID,
     };
   };
@@ -182,8 +197,9 @@ const AmountField: React.FC<
       }
       value={value}
       onChangeText={text => give(isWhole ? digitsOf(text) : text, 'typed')}
-      notation={isWhole ? 'decimal' : 'mixed'}
+      notation={wholeOne === 1 ? 'decimal' : 'mixed'}
       unit={unitInfo}
+      wholeOne={wholeOne}
       error={error}
       says={error ? null : says}
       slider={sliderOf()}
@@ -197,10 +213,11 @@ const OpenPiecesField: React.FC<{
   each: number;
   recorded: number;
   unit: CountUnit | null;
+  wholeOne: number | null;
   value: string | null;
   onChange: (value: string | null) => void;
   error: string | undefined;
-}> = ({ each, recorded, unit, value, onChange, error }) => {
+}> = ({ each, recorded, unit, wholeOne, value, onChange, error }) => {
   const { t } = useTranslation('pantry');
   const seed = formatQuantityForInput(recorded);
   const shown = value ?? seed;
@@ -220,16 +237,13 @@ const OpenPiecesField: React.FC<{
         )
       }
       error={error}
+      wholeOne={wholeOne}
       slider={{
         label: t('partSlider.left'),
         level: partLevelOf(pieces / each),
         of: 'package',
         onChange: level =>
-          give(
-            formatQuantityForInput(
-              contentsAtLevel(sealed({ value: each, step: 1 }), level),
-            ),
-          ),
+          give(heldAtLevel({ value: each, step: 1 }, level, wholeOne)),
         testID: pantryTestIDs.packageLevel,
       }}
       testID={pantryTestIDs.countLeft}

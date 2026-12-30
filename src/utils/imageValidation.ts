@@ -1,8 +1,7 @@
 import { firstNonBlank } from '#domain/firstNonBlank';
 
-// 'image/jpg' is accepted from pickers (some Android providers report it) but
-// is NOT a valid upload mime — the API accepts only jpeg/png/webp. Normalize
-// via normalizeImageMimeType before sending to createImageUploadUrl.
+// 'image/jpg' is what some Android providers report for a JPEG; an upload names
+// it by its registered type (`normalizeImageMimeType`).
 export const ALLOWED_IMAGE_TYPES = [
   'image/jpeg',
   'image/jpg',
@@ -10,12 +9,7 @@ export const ALLOWED_IMAGE_TYPES = [
   'image/webp',
 ];
 
-/**
- * Map a picker-reported mime to the API's accepted set (`image/jpeg`,
- * `image/png`, `image/webp`). The server validates `createImageUploadUrl.mime`
- * against exactly that set, so the non-standard `image/jpg` must become
- * `image/jpeg` before the mutation.
- */
+/** The registered type for what a picker reported, which the upload is stored under. */
 export const normalizeImageMimeType = (mimeType: string): string =>
   mimeType === 'image/jpg' ? 'image/jpeg' : mimeType;
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB

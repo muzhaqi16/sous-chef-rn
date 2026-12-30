@@ -5,12 +5,6 @@ import { useTranslation } from '#i18n';
 import type { TextInputProps, StyleProp, ViewStyle } from 'react-native';
 import { View } from 'react-native';
 import { Text } from '#components/atoms/Text';
-
-/** The event passed to TextInput's onFocus/onBlur, derived from RN's own prop type. */
-type TextInputFocusEvent = Parameters<
-  NonNullable<TextInputProps['onFocus']>
->[0];
-
 import styles from '#components/molecules/BaseInput/BaseInput.styles';
 import {
   ThemedActivityIndicator,
@@ -20,6 +14,7 @@ import {
 import { Reveal } from '#components/atoms/Reveal';
 import { kitTestIDs } from '#components/testIDs';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
+import { useFieldBox } from '#hooks/ui/useFieldBox';
 
 export interface BaseInputProps extends TextInputProps {
   label?: string;
@@ -76,27 +71,17 @@ export const BaseInput: React.FC<BaseInputProps> = ({
     accessibilityLabel,
     accessibilityHint,
   });
-  const [isFocused, setIsFocused] = useState(false);
+  const { box, focusProps } = useFieldBox({
+    invalid: Boolean(fieldError),
+    onFocus,
+    onBlur,
+  });
   // The last message stays through the close, so it shrinks away with it.
   const [shownError, setShownError] = useState(errorMessage);
   if (errorMessage && errorMessage !== shownError) setShownError(errorMessage);
   const showClear = showClearIcon && (value === undefined || value.length > 0);
 
-  const variantStyles = styles.useVariants({
-    focused: isFocused,
-    error: Boolean(fieldError),
-    rightIcon: rightIcon != null,
-  });
-
-  const handleFocus = (e: TextInputFocusEvent) => {
-    setIsFocused(true);
-    onFocus?.(e);
-  };
-
-  const handleBlur = (e: TextInputFocusEvent) => {
-    setIsFocused(false);
-    onBlur?.(e);
-  };
+  const variantStyles = styles.useVariants({ rightIcon: rightIcon != null });
 
   return (
     <View style={[variantStyles.container, containerStyle]}>
@@ -108,7 +93,7 @@ export const BaseInput: React.FC<BaseInputProps> = ({
       {/* The error carries its own spacing, out of the container's gap: a
           gap would pop in as it opens. */}
       <View>
-        <View style={variantStyles.inputContainer}>
+        <View style={[box, variantStyles.inputContainer]}>
           {leftIcon != null && (
             <View style={variantStyles.leftIconWrapper}>{leftIcon}</View>
           )}
@@ -120,8 +105,7 @@ export const BaseInput: React.FC<BaseInputProps> = ({
               rightIcon != null && variantStyles.inputWithRightIcon,
               style,
             ]}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
+            {...focusProps}
             value={value}
             multiline={multiline}
             {...field.inputProps}

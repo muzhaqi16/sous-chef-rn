@@ -45,17 +45,16 @@ describe('ChangePasswordScreen — submitting', () => {
 });
 
 describe('ChangePasswordScreen — cross-field rules', () => {
-  it('shows nothing under fields the user has not reached', async () => {
-    // The sibling rules re-run on every keystroke; a "required" under a field
-    // the user has not typed in yet is feedback on nothing they did.
+  it('says nothing about any field before the first save', async () => {
     const user = userEvent.setup();
     renderOnDevice(<ChangePasswordScreen />);
 
-    await user.type(field('Current password'), 'O');
-    expect(field('Current password')).toHaveDisplayValue('O');
+    await user.type(field('New password'), 'NewPass123');
+    await user.type(field('Confirm new password'), 'N');
+    expect(field('Confirm new password')).toHaveDisplayValue('N');
 
-    expect(fieldWith(t('commonValidation.passwordRequired'))).toBeNull();
-    expect(fieldWith(t('auth.newPasswordConfirmRequired'))).toBeNull();
+    expect(fieldWith(t('auth.currentPasswordRequired'))).toBeNull();
+    expect(fieldWith('Passwords must match')).toBeNull();
   });
 
   it('clears the mismatch once the new password is edited to match', async () => {
@@ -65,6 +64,7 @@ describe('ChangePasswordScreen — cross-field rules', () => {
     await user.type(field('Current password'), 'OldPass123');
     await user.type(field('New password'), 'NewPass123');
     await user.type(field('Confirm new password'), 'NewPass1234');
+    await user.press(screen.getByRole('button', { name: 'Save' }));
 
     expect(fieldWith('Passwords must match')).toBe(
       field('Confirm new password'),
@@ -82,6 +82,8 @@ describe('ChangePasswordScreen — cross-field rules', () => {
     const user = userEvent.setup();
     renderOnDevice(<ChangePasswordScreen />);
 
+    // Refused blank, so each field is checked again as it changes.
+    await user.press(screen.getByRole('button', { name: 'Save' }));
     await user.type(field('Current password'), 'OldPass123');
     await user.type(field('New password'), 'NewPass123');
     await user.type(field('Confirm new password'), 'NewPass123');

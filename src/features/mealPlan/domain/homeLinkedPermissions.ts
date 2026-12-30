@@ -1,6 +1,6 @@
 import type { MembershipRole } from '#entities/home/domain/home';
 
-/** Mirrors the API's PermissionLevel from HomeLinkedResourceAccessControl */
+/** What a person may do with something a home shares, as the API judges it. */
 export type PermissionLevel = 'owner' | 'admin' | 'editor' | 'viewer' | 'none';
 
 /** Minimal shape for any home-linked resource (MealPlan, MealTemplate, etc.) */

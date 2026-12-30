@@ -55,8 +55,7 @@ interface RollOptions {
 
 /**
  * The next occurrence of a recurring list: a copy of it, plus where the
- * recurrence pointer moves to. The API also stamps `lastRecurredAt`, which no
- * client input reaches.
+ * recurrence pointer moves to.
  */
 export function nextRecurringList(
   source: CopyableList,

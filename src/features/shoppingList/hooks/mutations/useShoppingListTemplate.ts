@@ -1,8 +1,7 @@
 /**
  * Both are local-first. markAsTemplate is an absolute flag set keyed by the list
- * id. createFromTemplate copies the template on the device — one create plus one
- * batch add, every row under a client-minted id — rather than asking the server
- * to fan out.
+ * id. createFromTemplate copies the template on the device, every row under a
+ * client-minted id.
  */
 
 import { listNameOf } from '#entities/shoppingList/domain/shoppingList';
@@ -26,10 +25,7 @@ export function useShoppingListTemplate() {
     copying: creating,
   } = useCopyShoppingList(t('shoppingListScreens.failedToCreateFromTemplate'));
 
-  /**
-   * `homeId` overrides the template's own link; leaving it out keeps the
-   * template's home, which the server's fan-out could not carry at all.
-   */
+  /** `homeId` overrides the template's own link; left out, the copy keeps it. */
   const createFromTemplate = async (
     templateId: string,
     name?: string,
@@ -43,9 +39,10 @@ export function useShoppingListTemplate() {
         firstNonBlank(name)?.trim() ??
         listNameOf(t('labels.copyOfName', { name: source.name })),
       currency,
+      homeId,
     });
 
-    const listId = await copyList(derived, { homeId });
+    const listId = await copyList(derived);
     if (!listId) return null;
     if (derived.skipped.length > 0) {
       toastService.info(

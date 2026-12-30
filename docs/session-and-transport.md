@@ -246,9 +246,9 @@ SETTING one (register, reset, change) is 8–72 characters with a lowercase
 letter, an uppercase letter and a digit — checked locally because a doomed round
 trip spends the rate budget and comes back as an unlocalizable English
 `message`. SIGNING IN reads back a password the account ALREADY has, and the
-server's login schema asserts only non-empty plus the 72 cap (bcrypt's limit,
-not a policy), so `passwordRule` asserts only that too: any extra rule refuses a
-real password, and the reset flow needs the account it cannot reach.
+server's login schema asserts only non-empty plus the 72-character cap, so
+`passwordRule` asserts only that too: any extra rule refuses a real password, and
+the reset flow needs the account it cannot reach.
 `src/utils/validation/__tests__/auth.test.ts` § "the password policy for a
 password being SET" pins both halves.
 
@@ -275,8 +275,8 @@ skips `retryWait` for close 1000 — pacing lives in `url()`, which every dial
 passes through. Asserted by the "server that accepts then immediately closes"
 cases in the library test.)
 
-**A re-dial the app asks for** (`reconnectWebSocket`: a token stored, the
-language switched) terminates an acked socket at once. Asked while a dial is in
+**A re-dial the app asks for** (`reconnectWebSocket`: a token stored)
+terminates an acked socket at once. Asked while a dial is in
 flight, it leaves that dial to re-dial itself: `url()` records the request
 generation it dials at, and `connected` terminates again if it moved. A burst
 costs one extra dial and drops none, and a requested re-dial skips the backoff.

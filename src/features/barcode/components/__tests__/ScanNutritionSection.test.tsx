@@ -1,5 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { displayNames } from '#/test-utils/builders/itemNames';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { translateIn } from '#i18n';
 import type { NutritionFactsValues } from '#domain/nutrition';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
@@ -104,12 +106,15 @@ describe('ScanNutritionSection', () => {
 
   // A product whose record states none reads its concept's values, titled as
   // typical and never as the product's own.
-  it('titles a concept’s values as typical of it', () => {
+  it('titles a concept’s values as typical of it, in the app’s language', async () => {
     render(
       <ScanNutritionSection
         nutrition={{
           facts: TUNA,
-          typicalOf: 'chipotle peppers in adobo sauce',
+          typicalOf: {
+            name: 'chipotle peppers in adobo sauce',
+            displayNames: displayNames({ es: 'chipotles en adobo' }),
+          },
         }}
       />,
     );
@@ -120,5 +125,12 @@ describe('ScanNutritionSection', () => {
     ).toBeTruthy();
     expect(screen.queryByText(t('barcode.nutrition.title'))).toBeNull();
     expect(screen.getByText('71 kcal')).toBeTruthy();
+    await inLanguage('es', () => {
+      expect(
+        screen.getByText(
+          t('labels.typicalFor', { concept: 'chipotles en adobo' }),
+        ),
+      ).toBeTruthy();
+    });
   });
 });

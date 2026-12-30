@@ -22,25 +22,10 @@ export default StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     overflow: 'hidden',
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.inputBackground,
     minHeight: {
       xs: 44,
       sm: 48,
       md: 52,
-    },
-    // Groups merge in the order written, so `error` after `focused` keeps a
-    // field in error red while it has focus.
-    variants: {
-      focused: {
-        true: { borderColor: theme.colors.primary },
-      },
-      error: {
-        true: { borderColor: theme.colors.error },
-      },
     },
   },
 

@@ -1,4 +1,5 @@
 import { useQuery } from '@apollo/client/react';
+import { type CatalogNameOf, useCatalogName } from '#hooks/data/useCatalogName';
 import { useConnectionData } from '#hooks/utils/useConnectionData';
 import { useDataState } from '#hooks/app/useDataState';
 import { useRecipeSummaries } from '#entities/recipe/recipeData';
@@ -19,6 +20,7 @@ type SubmissionNode = NonNullable<
 function submissionOf(
   node: SubmissionNode,
   names: ReadonlyMap<string, string>,
+  nameOf: CatalogNameOf,
 ): Submission {
   const sent = {
     id: node.id,
@@ -42,21 +44,21 @@ function submissionOf(
       return {
         ...sent,
         kind: 'itemReport',
-        subject: node.item.name,
+        subject: nameOf(node.item),
         photoUrl: node.photo ? photoDisplayUrl(node.photo, 'small') : null,
       };
     case 'ItemEditSuggestionSubmission':
       return {
         ...sent,
         kind: 'suggestion',
-        subject: node.item.name,
+        subject: nameOf(node.item),
         photoUrl: null,
       };
     case 'ItemPhotoSubmission':
       return {
         ...sent,
         kind: 'photo',
-        subject: node.item.name,
+        subject: nameOf(node.item),
         photoUrl: node.photo ? photoDisplayUrl(node.photo, 'small') : null,
       };
   }
@@ -72,6 +74,7 @@ export function useMyReports() {
     { variables: { first: PAGE_SIZE } },
   );
 
+  const nameOf = useCatalogName();
   const connection = useConnectionData({
     data,
     selector: result => result.me?.reviewSubmissionsConnection,
@@ -103,7 +106,7 @@ export function useMyReports() {
   });
 
   return {
-    reports: connection.items.map(node => submissionOf(node, names)),
+    reports: connection.items.map(node => submissionOf(node, names, nameOf)),
     state,
     hasMore: connection.hasMore,
     isLoadingMore: connection.isLoadingMore,

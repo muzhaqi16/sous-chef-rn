@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import type { SqlRow, SqlValue } from '#platform/ports';
 import { isRecord } from '#utils/isRecord';
 import { COLUMN_MOVES } from '../columnMoves';
+import { schemaOf } from '../rowTables';
 import {
   TABLE_SHAPES,
   type ShapedColumn,
@@ -53,31 +55,44 @@ function landsIn(
   return undefined;
 }
 
-/**
- * Whether carrying a stored value fills `path`, as `carriedRow` completes it:
- * from the column's resting value, or its record where that rests at null and
- * for a list's entries; a nested list's entries stay as stored.
- */
-function filled(
-  resting: unknown,
-  record: unknown,
-  path: string,
-  isNew: (prefix: string) => boolean,
-): boolean {
-  const [head = '', ...rest] = path.split('.');
-  const keys = head === '[]' ? rest : [head, ...rest];
-  let at: unknown = head === '[]' || !isRecord(resting) ? record : resting;
-  const walked: string[] = head === '[]' ? ['[]'] : [];
-  for (const [index, key] of keys.entries()) {
-    const name = key.endsWith('[]') ? key.slice(0, -2) : key;
-    if (!isRecord(at) || !(name in at)) return false;
-    if (key.endsWith('[]') && index < keys.length - 1) return false;
-    walked.push(name);
-    at = at[name];
-    // A value new in this release rests at null: no stored row holds it.
-    if (at === null) return isNew(walked.join('.'));
+/** A nested path's steps, `[]` for a list's entry: `a[].b` is `a`, `[]`, `b`. */
+const stepsOf = (path: string): string[] =>
+  path.split('.').flatMap(key => {
+    const name = key.replace('[]', '');
+    return key.endsWith('[]') ? [...(name ? [name] : []), '[]'] : [name];
+  });
+
+/** A value stating each of `paths`, with one entry in every list. */
+function stating(paths: readonly string[][]): unknown {
+  const heads = new Set(paths.flatMap(([head]) => (head ? [head] : [])));
+  if (heads.size === 0) return 'stated';
+  const under = (head: string) =>
+    stating(paths.flatMap(([at, ...rest]) => (at === head ? [rest] : [])));
+  if (heads.has('[]')) return [under('[]')];
+  return Object.fromEntries([...heads].map(head => [head, under(head)]));
+}
+
+function storedValue({ kind, nested = [] }: ShapedColumn): SqlValue {
+  if (kind === 'json') return JSON.stringify(stating(nested.map(stepsOf)));
+  return kind === 'text' ? 'stated' : 1;
+}
+
+/** A row a release stored, stating everything its columns could. */
+const storedRow = ({ columns }: ReleasedTable): SqlRow => ({
+  ...Object.fromEntries(
+    columns.map(column => [column.name, storedValue(column)]),
+  ),
+  id: 'row-1',
+});
+
+/** Whether `value` leaves the field at `steps` out of a record that is there. */
+function lacks(value: unknown, [step, ...rest]: string[]): boolean {
+  if (value === undefined) return true;
+  if (step === undefined || value === null) return false;
+  if (step === '[]') {
+    return !Array.isArray(value) || value.some(each => lacks(each, rest));
   }
-  return true;
+  return !isRecord(value) || lacks(value[step], rest);
 }
 
 it('records the tables this version ships', () => {
@@ -129,25 +144,19 @@ describe.each(releases)(
       expect(lost).toEqual([]);
     });
 
-    it('fills each field newly nested in a released column from the table’s defaults', () => {
+    it('states every field each row now holds, once an update has carried it', () => {
       const unfilled = phoneMade.flatMap(shape => {
         const now = current.get(shape.table);
         const table = heldTables.get(shape.table);
         if (!now || !table) return [];
-        const { fields, records }: { fields?: unknown; records?: object } =
-          table.defaults ?? {};
-        return shape.columns.flatMap(column => {
-          const into = landsIn(now, column.name);
-          if (!into?.nested) return [];
-          const before = new Set(column.nested);
-          const isNew = (path: string) => !before.has(path);
-          const resting = isRecord(fields) ? fields[into.name] : undefined;
-          const record: unknown = records && Reflect.get(records, into.name);
-          return into.nested
-            .filter(
-              path => isNew(path) && !filled(resting, record, path, isNew),
-            )
-            .map(path => `${shape.table}.${into.name}.${path}`);
+        const [schema] = schemaOf([table], COLUMN_MOVES).tables;
+        const carried = schema!.carry(storedRow(shape));
+        return now.columns.flatMap(({ name, nested }) => {
+          if (!nested) return [];
+          const value: unknown = JSON.parse(String(carried[name] ?? null));
+          return nested
+            .filter(path => lacks(value, stepsOf(path)))
+            .map(path => `${shape.table}.${name}.${path}`);
         });
       });
 

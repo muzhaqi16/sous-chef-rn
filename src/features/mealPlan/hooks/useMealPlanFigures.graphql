@@ -1,5 +1,5 @@
 # What the server computes over a plan, beside the plan's rows: read online and
-# never held (`docs/data-tiers-decision.md`). `$mealsFirst` is the server's
+# never held (`docs/data-tiers.md`). `$mealsFirst` is the server's
 # largest page, so a plan of up to 100 meals is one request.
 query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
   mealPlan(id: $id) {

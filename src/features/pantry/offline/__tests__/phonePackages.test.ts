@@ -599,9 +599,7 @@ describe('one package of a stack', () => {
 describe('discarding what has expired', () => {
   const discard = (phone: Phone) =>
     act(async () => {
-      await phone.current.convertExpiredPantryItemToWaste('eggs', {
-        hasBatches: true,
-      });
+      await phone.current.convertExpiredPantryItemToWaste('eggs');
     });
 
   it('takes the packages past their date, and leaves the rest good', async () => {

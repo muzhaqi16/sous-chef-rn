@@ -37,6 +37,7 @@ import { Text } from '#components/atoms/Text';
 import type { Translate } from '#i18n/types';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
+  DEFAULT_PLAN_SERVINGS,
   createMealPlanDefaults,
   createMealPlanSchema,
   newMealPlan,
@@ -88,7 +89,6 @@ export const CreateMealPlanScreen: React.FC<
   } = useForm<CreateMealPlanFormValues>({
     resolver: yupResolver(createMealPlanSchema),
     defaultValues: createMealPlanDefaults(selectedHomeId, cooksFor),
-    mode: 'onTouched',
   });
   const { unsavedChanges, leave } = useFormScreenExit(isDirty);
   const thenAddMeal = route?.params?.thenAddMeal === true;
@@ -257,12 +257,14 @@ export const CreateMealPlanScreen: React.FC<
       <Controller
         control={control}
         name="servings"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <AmountInput
             ref={field.ref}
             label={t('labels.defaultServings')}
             value={field.value}
             onChangeText={field.onChange}
+            error={fieldState.error?.message}
+            placeholder={String(DEFAULT_PLAN_SERVINGS)}
             min={1}
             step={1}
             notation="decimal"

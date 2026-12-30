@@ -444,7 +444,7 @@ function Subject() {
 
 /**
  * The subject at `route` in a native stack, as the app's stacks hold a
- * screen: `ui`, or the registered `subject`.
+ * screen: `ui`, or the registered `subject`, with `ui` above the stack.
  */
 function stackAround(
   { name, params }: Route,
@@ -470,6 +470,7 @@ function stackAround(
   return ({ children }) => (
     <SubjectContext.Provider value={children}>
       <Navigation ref={navigationRef} initialState={initialState} />
+      {subject === Subject ? null : children}
     </SubjectContext.Provider>
   );
 }
@@ -638,13 +639,19 @@ function renderOnDeviceWith(
 /**
  * `renderOnDevice` for a registered screen: its navigator's registration
  * renders at `route`, with the `route` prop and initial params it gives.
+ * `above` is what the app mounts once over every screen, as a sheet any opens.
  */
 export function renderScreenOnDevice(
   subject: Screen,
   route: Route,
-  options: Omit<DeviceOptions, 'route' | 'ownNavigation'> = {},
+  {
+    above = <></>,
+    ...options
+  }: Omit<DeviceOptions, 'route' | 'ownNavigation'> & {
+    above?: ReactElement;
+  } = {},
 ) {
-  return renderOnDeviceWith(<></>, { ...options, route }, subject);
+  return renderOnDeviceWith(above, { ...options, route }, subject);
 }
 
 /**

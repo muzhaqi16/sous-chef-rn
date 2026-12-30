@@ -167,6 +167,21 @@ export function rowDefaultsRenderer(schema, fieldsOf) {
       : undefined;
   }
 
+  /** The record at a dotted path into a root field: `recordOf` its last field. */
+  function nestedRecordOf(parent, fields, path) {
+    const [key, ...rest] = path.split('.');
+    const entry = fields.get(key);
+    if (!entry || rest.length === 0) {
+      return entry && recordOf(parent, entry, path);
+    }
+    const type = getNamedType(parent.getFields()[entry.name].type);
+    return nestedRecordOf(
+      type,
+      merged(entry.selections, type.name),
+      rest.join('.'),
+    );
+  }
+
   /** One table's defaults, from its merged root fields, with `recordKeys`' records. */
   function defaultsOf(typeName, fields, recordKeys = []) {
     const type = schema.getType(typeName);
@@ -175,17 +190,18 @@ export function rowDefaultsRenderer(schema, fieldsOf) {
       row[key] = neutralOf(type, key, entry, `${typeName}.${key}`);
     }
     const records = {};
+    const nested = {};
     for (const key of recordKeys) {
-      const path = `${typeName}.${key}`;
-      const entry = fields.get(key);
-      const record = entry && recordOf(type, entry, path);
-      if (!record) throw new Error(`${path} holds no record that rests empty`);
-      records[key] = record;
+      const record = nestedRecordOf(type, fields, key);
+      if (!record) {
+        throw new Error(`${typeName}.${key} holds no record that rests empty`);
+      }
+      (key.includes('.') ? nested : records)[key] = record;
     }
     // A decision the SDL cannot state: the API creates every versioned row at
     // 1. A record names another row, whose version stays unknown at 0.
     if ('version' in row) row.version = { __expr: 'NEW_ROW_VERSION' };
-    return { row, records };
+    return { row, records, nested };
   }
 
   /** Fails the run while a non-null enum has no decided default. */
@@ -217,7 +233,10 @@ export function renderValue(value, indent = '') {
     const inner = entries
       .map(
         ([key, entry]) =>
-          `${indent}  ${key}: ${renderValue(entry, `${indent}  `)},`,
+          `${indent}  ${key.includes('.') ? `'${key}'` : key}: ${renderValue(
+            entry,
+            `${indent}  `,
+          )},`,
       )
       .join('\n');
     return `{\n${inner}\n${indent}}`;

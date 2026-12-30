@@ -17,8 +17,8 @@ import { countOf } from './domain/packages';
 import {
   amountLeftOf,
   fullPackagesAfter,
+  hasRunOut,
   heldAfterDraw,
-  isLowOnStock,
   packagesStarted,
   settledStock,
   shownStock,
@@ -159,10 +159,6 @@ export function heldStockFields(
   });
   return {
     heldQuantity: figureIn(heldQuantity, row.trackingUnit.id),
-    isLowStock: isLowOnStock({
-      heldQuantity,
-      minQuantity: row.minQuantity?.value ?? null,
-    }),
     displayAmount,
     ...(fullPackages != null && {
       stockBreakdown: { __typename: 'StockBreakdown', fullPackages },
@@ -219,6 +215,21 @@ function movedContents(
 }
 
 /**
+ * A stack's `updatedAt` once it holds `held`: it moves only as the stack runs
+ * out or comes back. Until the server makes the package of stock added here,
+ * it is the day that stock came (`stockDaysOf`).
+ */
+export const turnedAt = (
+  { heldQuantity }: Pick<StackRow, 'heldQuantity'>,
+  held: number,
+  now: string,
+): Pick<Partial<StackRow>, 'updatedAt'> =>
+  hasRunOut({ heldQuantity: heldQuantity.value }) ===
+  hasRunOut({ heldQuantity: held })
+    ? {}
+    : { updatedAt: now };
+
+/**
  * A stack's figures moved by `delta` tracking units, in packages of its default
  * size, or of `contents`: stock that arrives, or whose package is not known.
  */
@@ -256,7 +267,7 @@ export function bumpStockFields(
             ),
     },
     ...inside,
-    updatedAt: now,
+    ...turnedAt(row, held, now),
     ...(isDraw && { lastUsedAt: now }),
     ...heldStockFields({ ...row, ...inside }, held, units),
   };
@@ -307,7 +318,7 @@ export function drawInsideFields(
         }),
       }
     : { remaining: remainingAt(row, left) };
-  const moved = { ...inside, updatedAt: now, lastUsedAt: now };
+  const moved = { ...inside, lastUsedAt: now };
   // Packages that hold the same move every figure exactly, whichever is drawn;
   // of ones that differ, only the total is known until the server says which.
   const { quantity, heldQuantity, stockBreakdown } = row;
@@ -324,6 +335,7 @@ export function drawInsideFields(
         : packagesStarted(after);
     return {
       ...moved,
+      ...turnedAt(row, after, now),
       quantity: {
         __typename: 'Quantity',
         value: portionUnit ? after : started,

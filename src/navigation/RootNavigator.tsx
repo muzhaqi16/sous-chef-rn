@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { StaticParamList, Theme } from '@react-navigation/native';
 import {
@@ -59,6 +59,8 @@ import { PostLoginBiometricScreen } from '#features/auth/screens/PostLoginBiomet
 import { DeviceUploadScreen } from '#features/auth/screens/DeviceUploadScreen';
 import { useDeepLinkRouter } from '#hooks/deepLink/useDeepLinkRouter';
 import { useCurrentTheme } from '#hooks/ui/useCurrentTheme';
+import { useHoldsUnsavedInput } from '#hooks/ui/useUnsavedInput';
+import { useResolvedLanguage } from '#i18n';
 import {
   useIsAuth,
   useIsVerification,
@@ -240,6 +242,52 @@ declare module '@react-navigation/core' {
 const StaticNavigation = createStaticNavigation(RootStack);
 
 /**
+ * The app's screens, started afresh where they were when the language changes:
+ * a screen words dates and units outside React, so one left mounted, as
+ * Android leaves it, would keep those it wrote in the old language. A whole
+ * new container, since a navigator clears a remounted screen's header. A form
+ * holding input not yet saved keeps its screens until it is saved or dropped.
+ */
+function ScreensInLanguage({ theme }: { theme: Theme }) {
+  const language = useResolvedLanguage();
+  const holdsInput = useHoldsUnsavedInput();
+  const [started, setStarted] = useState<{
+    language: string;
+    from?: ReturnType<typeof navigationRef.getRootState>;
+  }>({ language });
+  if (started.language !== language && !holdsInput) {
+    setStarted({
+      language,
+      from: navigationRef.isReady() ? navigationRef.getRootState() : undefined,
+    });
+  }
+
+  // Each screen once: a gesture or a params-only change names no new one.
+  const reported = useRef<string>(undefined);
+  const reportScreen = () => {
+    const name = navigationRef.getCurrentRoute()?.name;
+    if (!name || name === reported.current) return;
+    reported.current = name;
+    Telemetry.trackScreen(name);
+  };
+
+  return (
+    <StaticNavigation
+      key={started.language}
+      ref={navigationRef}
+      theme={theme}
+      onReady={() => {
+        reportScreen();
+        NavigationService.flushPendingNavigation();
+      }}
+      onStateChange={reportScreen}
+      linking={rootLinking}
+      initialState={started.from}
+    />
+  );
+}
+
+/**
  * States that wait on the user, so `app_fully_drawn_ms` is suppressed for a launch
  * that hits one — the interval would otherwise include however long they took.
  */
@@ -261,21 +309,6 @@ export function Navigation() {
   const verificationSkipped = useVerificationSkipped();
   const withoutAccount = useUsesWithoutAccount();
   const uploading = useDeviceUpload() !== null;
-
-  // Emits only when the route NAME changes; animation, gesture and params-only
-  // state ticks are filtered out.
-  useEffect(() => {
-    let lastRouteName: string | undefined;
-    const unsubscribe = navigationRef.addListener('state', () => {
-      if (!navigationRef.isReady()) return;
-      const route = navigationRef.getCurrentRoute();
-      if (route && route.name !== lastRouteName) {
-        lastRouteName = route.name;
-        Telemetry.trackScreen(route.name);
-      }
-    });
-    return unsubscribe;
-  }, []);
 
   const hasInitialized = useRef(false);
 
@@ -369,12 +402,7 @@ export function Navigation() {
           </View>
         }
       >
-        <StaticNavigation
-          ref={navigationRef}
-          theme={navigationTheme}
-          onReady={NavigationService.flushPendingNavigation}
-          linking={rootLinking}
-        />
+        <ScreensInLanguage theme={navigationTheme} />
       </Suspense>
     </NavigationErrorBoundary>
   );

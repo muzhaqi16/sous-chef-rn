@@ -23,6 +23,7 @@ const FRIDGE: StorageLocation = {
   parentLocation: null,
   parentName: null,
   itemCount: 12,
+  runOutCount: 0,
 };
 
 const renderCard = (location: Partial<StorageLocation> = {}) =>

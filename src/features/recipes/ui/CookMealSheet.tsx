@@ -93,7 +93,6 @@ const CookMealForm: React.FC<
   } = useForm<CookMealFormValues>({
     resolver: yupResolver(cookMealSchema),
     defaultValues: { servings: String(meal.defaultServings), notes: '' },
-    mode: 'onTouched',
   });
   const typedServings = useWatch({ control, name: 'servings' });
   const {

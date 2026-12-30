@@ -406,6 +406,12 @@ What the events from list to pantry to meal mean, where the name does not say:
   either **receipt_checked_in** `{lines, state}`, once a receipt as its first
   lines go in, or **receipt_review_left** `{lines}`, the review closed with
   nothing added. A draft kept and opened again reaches the review again.
+- **receipt_stock_check_shown** / **receipt_stock_check_taken** `{foods}`: the
+  offer, above a receipt's lines, to check the old food they may replace. Shown
+  is counted once a receipt; taken counts each opening. `foods` is how many
+  foods the offer covers.
+- **receipt_stock_check_saved** `{foods_checked, foods_gone}`: a round of that
+  check with an answer recorded: the foods answered, and those with none left.
 - **barcode_scan_opened** `{source}` is a visit to the scanner;
   **barcode_scanned** `{source, result}` is each lookup: `matched`,
   `unmatched`, or `failed` when it gave no answer, offline included.

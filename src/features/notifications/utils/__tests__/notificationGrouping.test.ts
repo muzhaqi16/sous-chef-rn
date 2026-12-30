@@ -24,6 +24,7 @@ function makeNotification(overrides: Partial<Notification> = {}): Notification {
       kind: 'pantryChange',
       pantryName: 'Kitchen',
       actorNames: ['Sam'],
+      actorCount: 1,
       itemCount: 1,
       items: [{ name: 'Milk' }],
     },

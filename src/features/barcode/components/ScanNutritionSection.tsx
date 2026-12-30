@@ -16,6 +16,7 @@ import {
   extractMacroSummary,
 } from '#utils/formatters/nutrition';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
+import { useTypicalForLabel } from '#hooks/settings/useTypicalForLabel';
 
 interface ScanNutritionSectionProps {
   nutrition: ShownNutritionValues | undefined;
@@ -33,6 +34,7 @@ export const ScanNutritionSection: React.FC<ScanNutritionSectionProps> = ({
   onOpenDetails,
 }) => {
   const { t } = useTranslation('barcode');
+  const typicalForLabel = useTypicalForLabel();
   const facts = nutrition?.facts ?? null;
   if (!hasNutritionData(facts)) return null;
   const typicalOf = nutrition?.typicalOf;
@@ -77,7 +79,7 @@ export const ScanNutritionSection: React.FC<ScanNutritionSectionProps> = ({
         <View style={styles.summaryText}>
           <Text role="caption" tone="secondary">
             {typicalOf
-              ? t('labels.typicalFor', { concept: typicalOf })
+              ? typicalForLabel(typicalOf)
               : t('barcode.nutrition.title')}
           </Text>
           {calories ? <Text role="bodyStrong">{calories}</Text> : null}

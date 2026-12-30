@@ -484,6 +484,13 @@ const PRODUCTION_SYNTAX = [
       'A `Controller`\'s input takes the field\'s ref: `ref={field.ref}` on a text input, `chaining={{ inputRef: field.ref }}` on an inline autocomplete (a `variant="modal"` one is a button). react-hook-form focuses the first field in error through that ref, and the keyboard-aware scroller brings it into view; an input without it leaves the person under a message they may not see.',
   },
   {
+    id: 'formMessageTiming',
+    selector:
+      "CallExpression[callee.name='useForm'] > ObjectExpression > Property[key.name=/^(mode|reValidateMode)$/], Property[key.name='shouldValidate'][value.value=true]",
+    message:
+      'Every form shows its messages at the same moment: none before Save, then each field is checked again as it changes. That is react-hook-form’s default, so state no `mode`, and pass `shouldValidate: isSubmitted` where a value is written by hand. docs/ui-layer.md § Forms & validation.',
+  },
+  {
     id: 'devGatedMetric',
     selector: [
       devArm(`${BRANCH}:has(> ${DEV_ONLY}.test)`, 'consequent'),

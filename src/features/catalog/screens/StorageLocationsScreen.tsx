@@ -120,9 +120,9 @@ const StorageLocationsScreenContent: React.FC<
     const childCount = locations.filter(
       loc => loc.parentLocation?.id === location.id,
     ).length;
-    const { itemCount } = location;
+    const { itemCount, runOutCount } = location;
 
-    if (itemCount > 0 || childCount > 0) {
+    if (itemCount > 0 || runOutCount > 0 || childCount > 0) {
       const parts: string[] = [];
       if (itemCount > 0) {
         parts.push(
@@ -130,6 +130,9 @@ const StorageLocationsScreenContent: React.FC<
           // cannot, and is wrong in every locale with more than two forms.
           t('labels.itemCount', { count: itemCount }),
         );
+      }
+      if (runOutCount > 0) {
+        parts.push(t('storageLocations.runOutCount', { count: runOutCount }));
       }
       if (childCount > 0) {
         parts.push(

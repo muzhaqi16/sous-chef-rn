@@ -154,6 +154,8 @@ export type NotificationData =
   | {
       readonly kind: 'pantryChange';
       readonly actorNames: readonly string[];
+      /** Everyone who made a change, those who gave no name too. */
+      readonly actorCount: number;
       readonly itemCount: number;
       readonly items: readonly {
         readonly name: string;
@@ -188,6 +190,8 @@ export type NotificationData =
   | {
       readonly kind: 'sharedListChanged';
       readonly actorNames: readonly string[];
+      /** Everyone who made a change, those who gave no name too. */
+      readonly actorCount: number;
       /** How many of the list's items changed. */
       readonly changeCount: number;
       readonly listName: string;
@@ -216,6 +220,11 @@ type Shown<Value> = Value extends readonly (infer Item)[]
  * fit the provider's size limit, so any field may be missing.
  */
 export type NotificationCopyData = Shown<NotificationData>;
+
+/** The list or the pantry a notification is about. */
+export type NotificationPlace =
+  | { readonly listId: string }
+  | { readonly pantryId: string };
 
 /** What a notification asks the person to do. */
 export type NotificationAction =

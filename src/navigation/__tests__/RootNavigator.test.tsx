@@ -1,8 +1,12 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { inLanguage } from '#/test-utils/inLanguage';
 import type { User } from '#store/slices/authSlice';
 import type {
   NavigationState,
@@ -13,7 +17,7 @@ import { Telemetry } from '#services/telemetry';
 import NavigationService, { navigationRef } from '#services/NavigationService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
 import { kitTestIDs } from '#components/testIDs';
-import { t } from '#i18n';
+import { t, translateIn } from '#i18n';
 import { overrideBuildFlags } from '#hooks/settings/useFeatureFlag';
 import { Navigation } from '../RootNavigator';
 
@@ -60,10 +64,10 @@ const withoutAccount = (isOnboarded: boolean): User => ({
 const routedTo = () => useStore.getState().navigationState;
 
 /** The app's navigation opens from no link, and settles on its first route. */
-async function launch() {
+async function launch(...seed: Seed[]) {
   const handedOver = Promise.resolve(null);
   jest.mocked(Linking.getInitialURL).mockReturnValue(handedOver);
-  renderOnDevice(<Navigation />, { ownNavigation: true });
+  renderOnDevice(<Navigation />, { ownNavigation: true, seed });
   await act(() => handedOver);
 }
 
@@ -210,11 +214,81 @@ describe('Navigation (RootNavigator)', () => {
     });
     changeParams();
     changeParams();
+    await inLanguage('es', () => {
+      act(() => navigationRef.goBack());
+    });
 
     expect(jest.mocked(Telemetry.trackScreen).mock.calls).toEqual([
       ['LandingAuth'],
       ['NotFound'],
+      ['LandingAuth'],
     ]);
+  });
+
+  const recipeName = () =>
+    screen.getByPlaceholderText(
+      translateIn('recipes')('recipes.namePlaceholder'),
+    );
+
+  /** The app open on a pantry item added on October 24. */
+  const launchOnMilk = async () => {
+    given({ user: account(true, true) });
+    await launch(
+      anAccount({ id: '1' }),
+      aPantry({
+        id: 'pantry-1',
+        selected: true,
+        items: [
+          aPantryItem({
+            id: 'milk',
+            name: 'Milk',
+            createdAt: '2026-10-24T12:00:00.000Z',
+            tags: [],
+            photos: [],
+            nutrition: null,
+          }),
+        ],
+      }),
+    );
+    act(() => {
+      NavigationService.navigate('PantryItemDetail', { itemId: 'milk' });
+    });
+  };
+
+  it('keeps the person where they are when the language changes, its dates in the new one', async () => {
+    const heard = jest.fn();
+    const stopHearing = navigationRef.addListener('state', heard);
+    await launchOnMilk();
+    expect(screen.getByText('Oct 24, 2026')).toBeVisible();
+
+    await inLanguage('es', () => {
+      expect(screen.getByText('24 oct 2026')).toBeVisible();
+
+      heard.mockClear();
+      act(() => navigationRef.goBack());
+      expect(screen.queryByText('24 oct 2026')).toBeNull();
+      expect(screen.getByLabelText('Hoy')).toBeVisible();
+      // What was listening before the app's screens started hears them still.
+      expect(heard).toHaveBeenCalled();
+    });
+    stopHearing();
+  });
+
+  it('keeps what is typed in a form when the language changes, the dates behind it new once it is dropped', async () => {
+    await launchOnMilk();
+    act(() => {
+      NavigationService.navigate('RecipeCreate');
+    });
+    const typed = 'Oat pancakes';
+    fireEvent.changeText(recipeName(), typed);
+
+    await inLanguage('es', () => {
+      expect(recipeName()).toHaveDisplayValue(typed);
+
+      fireEvent.changeText(recipeName(), '');
+      act(() => navigationRef.goBack());
+      expect(screen.getByText('24 oct 2026')).toBeVisible();
+    });
   });
 
   describe('the app_fully_drawn_ms interactive gate', () => {

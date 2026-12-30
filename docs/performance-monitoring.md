@@ -66,7 +66,6 @@ This document describes the performance monitoring infrastructure added to the S
   - Low FPS detection (configurable threshold, default: 30)
   - Stats: current, min, max, avg FPS, low FPS count
   - Periodic logging (default: 5s intervals)
-  - `useSimpleFPS()` convenience export for simple FPS readout
 
 ### 5. Screen Telemetry
 
@@ -85,7 +84,6 @@ This document describes the performance monitoring infrastructure added to the S
     `useDeferredValue`, whose interruptible render breaks FlashList
   - `isStale` flag when query changed but results haven't caught up
   - Configurable minimum query length
-  - Extended variant `useDeferredSearchWithSort` for combined search + sort
 
 ### 7. Deferred Render
 
@@ -677,7 +675,7 @@ clock starts when navigation picks the main app, after the open.
 The same instrument, simulator, account and runs as above, on a Release build of
 `ee87c4dbd` plus a reach read that sends no `first`, against the local API at
 `d30b6f3ff`. There a snapshot page with no `first` fills the server's weight
-budget (at most 1,000 rows), and a `syncScopes` page holds 500.
+budget (at most 1,000 rows), and a `syncScopesConnection` page holds 500.
 
 | Run                                          | `today_ready_ms` | Requests before ready | Feed's first request |
 | -------------------------------------------- | ---------------- | --------------------- | -------------------- |
@@ -699,7 +697,7 @@ REFERENCE, the pantry and the lists in 2, and homes, plans and templates in 1
 (before: 5, 20, 6, 3, 2, 1 and 1). The recipes read after them take 5 pages (8
 before). A sign-in pass sends 26 feed requests without reference data and 23
 with it (56 and 35 before), and its last answer arrives at +1.57–1.64 s and
-+1.24–1.27 s (+2.02–2.16 s and +1.54–1.58 s before). Each `syncScopes` read was
++1.24–1.27 s (+2.02–2.16 s and +1.54–1.58 s before). Each `syncScopesConnection` read was
 already one page for this account: a session's first read names the first
 screen's kinds and a second names the recipes', and neither reaches 100.
 

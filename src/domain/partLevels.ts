@@ -1,4 +1,5 @@
 import { SAME_QUANTITY_TOLERANCE } from './quantityText';
+import { splitsOne, toWholeOnes } from './wholeOnes';
 
 /** The parts of one an amount is picked in and read as, least to most. */
 export const PART_FRACTIONS: readonly number[] = [
@@ -17,10 +18,19 @@ export const PART_LEVELS: readonly number[] = [0, ...PART_FRACTIONS, 1];
 export const EMPTY_LEVEL = 0;
 export const FULL_LEVEL = PART_LEVELS.length - 1;
 
-/** What − and + move an amount by: a quarter where its unit is read in fractions. */
-export const amountStepOf = (
+/**
+ * What − and + move an amount by: a quarter where its unit is read in
+ * fractions. Where that splits a `wholeOne`, about one of the unit.
+ */
+export function amountStepOf(
   unit: Pick<AmountUnit, 'isDisplayedAsFraction'> | null | undefined,
-): number => (unit?.isDisplayedAsFraction ? 1 / 4 : 1);
+  wholeOne: number | null = null,
+): number {
+  const step = unit?.isDisplayedAsFraction ? 1 / 4 : 1;
+  return wholeOne !== null && splitsOne(step, wholeOne)
+    ? Math.max(wholeOne, toWholeOnes(1, wholeOne))
+    : step;
+}
 
 /** How far an amount may sit from a whole one and read as it: no one sees a hundredth of a can. */
 export const SEEN_WINDOW = 0.01;

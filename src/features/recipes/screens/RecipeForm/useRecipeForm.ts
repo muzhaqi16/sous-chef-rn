@@ -24,7 +24,7 @@ import {
 import { parseCommaTags } from '#utils/validation/common';
 import { stripPriceFromName } from '#features/recipes/utils/stripPriceFromName';
 import { toPastedIngredient } from '#features/recipes/utils/pastedIngredients';
-import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { unitLabel } from '#utils/formatQuantity';
@@ -51,6 +51,12 @@ const lineContentOf = (ing: IngredientFormState): RecipeLineContent => ({
   isOptional: ing.isOptional,
 });
 
+/** Minutes of none are a time not stated, as the form shows them. */
+const minutesOf = (typed: string) => {
+  const minutes = parseFractionalInput(typed);
+  return minutes === 0 ? null : minutes;
+};
+
 /** What the form holds, in the app's values: a blank field is null. */
 const contentOf = (state: RecipeFormState): RecipeContent => ({
   name: state.name.trim(),
@@ -58,10 +64,10 @@ const contentOf = (state: RecipeFormState): RecipeContent => ({
   status: state.status,
   photo: state.photo,
   videoUrl: state.videoUrl.trim() || null,
-  servings: parseInt(state.servings) || null,
-  prepTimeMinutes: parseInt(state.prepTimeMinutes) || null,
-  cookTimeMinutes: parseInt(state.cookTimeMinutes) || null,
-  caloriesPerServing: parseDecimalInput(state.caloriesPerServing) || null,
+  servings: parseFractionalInput(state.servings),
+  prepTimeMinutes: minutesOf(state.prepTimeMinutes),
+  cookTimeMinutes: minutesOf(state.cookTimeMinutes),
+  caloriesPerServing: parseFractionalInput(state.caloriesPerServing),
   difficulty: state.difficulty,
   recipeCategory: state.category,
   cuisines: state.cuisines,
@@ -94,9 +100,9 @@ export function useRecipeForm() {
   const form = useForm<RecipeFormState>({
     resolver: yupResolver(recipeFormSchema),
     defaultValues: recipeFormDefaults(),
-    mode: 'onSubmit',
   });
   const { control, setValue, getValues, reset } = form;
+  const { isSubmitted } = form.formState;
 
   // The pickers and lists render against a value object rather than one
   // `Controller` each, so the whole form is watched. `useWatch`, never
@@ -116,11 +122,17 @@ export function useRecipeForm() {
   };
 
   const setIngredients = (next: IngredientFormState[]) => {
-    setValue('ingredients', next, { shouldDirty: true, shouldValidate: true });
+    setValue('ingredients', next, {
+      shouldDirty: true,
+      shouldValidate: isSubmitted,
+    });
   };
 
   const setSteps = (next: StepFormState[]) => {
-    setValue('steps', next, { shouldDirty: true, shouldValidate: true });
+    setValue('steps', next, {
+      shouldDirty: true,
+      shouldValidate: isSubmitted,
+    });
   };
 
   // Ingredient management
@@ -286,8 +298,7 @@ export function useRecipeForm() {
 
   /**
    * A new recipe filled with what a capture read, and the link this device sent
-   * it. Nothing is saved until the user saves; a section the capture found
-   * nothing for is marked as needed.
+   * it. Nothing is saved until the user saves.
    */
   const populateFromCapture = (
     draft: CaptureDraft,
@@ -318,12 +329,6 @@ export function useRecipeForm() {
       })),
       steps: stepsOf(draft.steps),
     });
-    if (draft.lines.length === 0) {
-      void form.trigger('ingredients');
-    }
-    if (draft.steps.length === 0) {
-      void form.trigger('steps');
-    }
   };
 
   return {

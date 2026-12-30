@@ -31,23 +31,30 @@ export const ScanAmountFields: React.FC<{
 }> = ({ form }) => {
   const { t } = useTranslation('barcode');
   const { control, getValues, setValue, trigger } = form;
+  const { isSubmitted } = form.formState;
   const { pickedOrHeld, unitNamedBy } = useHeldUnitResolver();
   const [unitDisplay, unitType, sizeInput, packageUnitId] = useWatch({
     control,
     name: ['unitDisplay', 'unitType', 'sizeInput', 'unitId'],
   });
   const holdsContents = takesContents(unitType);
-  const { fieldState: unitState } = useController({ control, name: 'unitId' });
-  const { fieldState: sizeUnitState } = useController({
-    control,
-    name: 'sizeUnitId',
-  });
+  // Each unit's rule reports on its id, whose input its text field is.
+  const {
+    field: { ref: unitRef },
+    fieldState: unitState,
+  } = useController({ control, name: 'unitId' });
+  const {
+    field: { ref: sizeUnitRef },
+    fieldState: sizeUnitState,
+  } = useController({ control, name: 'sizeUnitId' });
   const {
     field: { ref: sizeRef, ...sizeField },
     fieldState: sizeState,
   } = useController({
     control,
     name: 'sizeInput',
+    // Whole packages and the size's unit are asked for only with a size.
+    rules: { deps: ['quantityInput', 'sizeUnitId'] },
   });
   const { field: sizeUnitField } = useController({
     control,
@@ -71,7 +78,7 @@ export const ScanAmountFields: React.FC<{
               error={fieldState.error?.message}
               testID={barcodeTestIDs.scanAmountQuantity}
               unit={unitNamedBy(packageUnitId, unitDisplay) ?? null}
-              wholeOnly={statesContents({ unitType, sizeInput })}
+              wholeOne={statesContents({ unitType, sizeInput }) ? 1 : null}
               unitField={
                 <Controller
                   control={control}
@@ -79,7 +86,7 @@ export const ScanAmountFields: React.FC<{
                   render={({ field }) => (
                     <UnitAutocompleteField
                       variant="inline"
-                      chaining={{ inputRef: field.ref }}
+                      chaining={{ inputRef: unitRef }}
                       // The sheet sizes to its content, shorter than the list.
                       reserveDropdownSpace
                       label={t('labels.unit')}
@@ -92,9 +99,8 @@ export const ScanAmountFields: React.FC<{
                         pickedType,
                         unitSymbol,
                       ) => {
-                        // A keystroke drops the pick, leaving the held unit the text
-                        // names; only a unit is checked here, so the error waits for a
-                        // submit without one.
+                        // A keystroke drops the pick, leaving the held unit the
+                        // text names.
                         const unit = pickedOrHeld(
                           unitId,
                           pickedType,
@@ -102,12 +108,12 @@ export const ScanAmountFields: React.FC<{
                         );
                         setValue('unitType', unit.type);
                         setValue('unitId', unit.id, {
-                          shouldValidate: unit.id !== null,
+                          shouldValidate: isSubmitted,
                         });
                         const shown = unitSymbol ?? unitName;
                         if (shown) setValue('unitDisplay', shown);
                         // A measure holds nothing, which retires a contents message.
-                        if (form.formState.isSubmitted) {
+                        if (isSubmitted) {
                           void trigger(['quantityInput', 'sizeUnitId']);
                         }
                       }}
@@ -127,13 +133,9 @@ export const ScanAmountFields: React.FC<{
             variant="inline"
             reserveDropdownSpace
             sizeRef={sizeRef}
+            unitRef={sizeUnitRef}
             size={sizeField.value}
-            onSizeChange={text => {
-              sizeField.onChange(text);
-              // Only a size asks for its unit, so clearing it clears that error;
-              // re-checked only once shown, never mid-typing.
-              if (sizeUnitState.error) void trigger('sizeUnitId');
-            }}
+            onSizeChange={sizeField.onChange}
             sizeError={sizeState.error?.message}
             unit={sizeUnitField.value}
             onUnitChange={sizeUnitField.onChange}
@@ -146,7 +148,7 @@ export const ScanAmountFields: React.FC<{
               setValue('sizeUnitType', unit.type);
               setValue('sizeUnitId', unit.id, {
                 shouldDirty: true,
-                shouldValidate: unit.id !== null,
+                shouldValidate: isSubmitted,
               });
               const shown = unitSymbol ?? unitName;
               if (shown) setValue('sizeUnitDisplay', shown);

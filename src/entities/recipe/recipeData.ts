@@ -5,6 +5,7 @@ import { type UnitIndex, unitIndexIn } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 import { dedupeById } from '#utils/dedupeById';
 import type { HeldItem } from '#domain/items/itemSuggestion';
+import { isPantryBasic } from '#domain/pantryBasics';
 import { useTableRead } from '#replica/useLiveRows';
 import { StoreDepartment } from '#graphql/generated/schemaTypes';
 import type {
@@ -117,6 +118,7 @@ const linesOf = (
     quantity: line.quantity?.value ?? null,
     unit: heldEntry(units, line.quantity?.unit),
     isOptional: line.isOptional,
+    isBasic: isPantryBasic(line),
     item: line.item && { id: line.item.id },
   })),
 });
@@ -237,7 +239,10 @@ const savedDishOf = ({
   ownReviewRating: ownReview?.rating ?? null,
   cookedCount: save.cookedCount,
   lastCookedAt: save.lastCookedAt,
-  lines: lines.map(dishLineOf),
+  lines: lines.map(line => ({
+    ...dishLineOf(line),
+    isBasic: isPantryBasic(line),
+  })),
 });
 
 /**

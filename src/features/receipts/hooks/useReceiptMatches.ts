@@ -4,6 +4,7 @@ import {
   ReceiptMatchConfidence,
   ReceiptParser,
 } from '#graphql/generated/schemaTypes';
+import { type CatalogNameOf, useCatalogName } from '#hooks/data/useCatalogName';
 import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { formatNetWeightDisplay } from '#utils/formatQuantity';
@@ -86,10 +87,12 @@ const toCandidate = (
   candidate: ResolvedCandidate,
   among: readonly ResolvedCandidate[],
   units: UnitIndex,
+  nameOf: CatalogNameOf,
 ): ReceiptCandidate => {
-  const { id, name } = candidate.item;
+  const { id } = candidate.item;
+  const name = nameOf(candidate.item);
   const sharesItsName = among.some(
-    other => other.item.id !== id && other.item.name === name,
+    other => other.item.id !== id && nameOf(other.item) === name,
   );
   return {
     itemId: id,
@@ -127,6 +130,7 @@ export function useReceiptMatches(
   const { pantry, currentHome } = useCurrentPantry();
   const units = useUnitIndex();
   const chains = useChainIndex();
+  const nameOf = useCatalogName();
   const sent = lines.slice(0, MAX_LINES);
   // Asked once the pantry is known (or known to be none), never twice.
   const pantryKnown = !!pantry || !!currentHome;
@@ -171,7 +175,7 @@ export function useReceiptMatches(
   const matches = new Map<number, ReceiptLineMatch>();
   for (const line of resolved?.lines ?? []) {
     const best = line.best
-      ? toCandidate(line.best, line.candidates, units)
+      ? toCandidate(line.best, line.candidates, units, nameOf)
       : undefined;
     const sure = SURE.has(line.matchConfidence);
     matches.set(Number(line.clientId), {
@@ -179,7 +183,7 @@ export function useReceiptMatches(
       ...(best && !sure ? { guess: best } : {}),
       candidates: distinctChoices(
         line.candidates.map(candidate =>
-          toCandidate(candidate, line.candidates, units),
+          toCandidate(candidate, line.candidates, units, nameOf),
         ),
       ),
     });

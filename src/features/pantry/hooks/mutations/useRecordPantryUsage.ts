@@ -42,7 +42,7 @@ const DID_BY_PURPOSE: Partial<Record<UsagePurpose, StockChange['did']>> = {
 export interface PantryUsage {
   pantryItemId: string;
   quantity: number;
-  /** Everything the batch holds: the server takes what it holds, as held. */
+  /** Everything the batch, or the stack, holds: the server takes it as held. */
   all?: boolean;
   usageUnitId: string | undefined;
   /**
@@ -107,7 +107,7 @@ export function useRecordPantryUsage() {
     const amount = usageAmountInputOf(pantryItemId, {
       quantity,
       unitId: usageUnitId,
-      whole: all && !!batchId,
+      whole: all,
     });
     const { document } = createPantryItemUsageWrite;
     const refused = refusedAsUnconvertible(used !== null, { document });
@@ -116,7 +116,7 @@ export function useRecordPantryUsage() {
     const input: CreatePantryItemUsageInput = {
       pantryItemId,
       usageAmount: amount,
-      // Everything a batch holds is no estimate, and is refused with one.
+      // Everything held is no estimate, and is refused with one.
       ...(estimate && amount.measured
         ? {
             estimatedQuantity: {

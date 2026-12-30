@@ -131,8 +131,8 @@ export const emailRule = string()
   .required(lazyMessage('commonValidation.emailRequired'));
 
 // Sign-in reads back a password the user ALREADY has, so no policy rule: like
-// the server's login schema, only non-empty plus bcrypt's 72 cap, which no
-// stored password can exceed.
+// the server's login schema, only non-empty plus the 72 cap, which no stored
+// password can exceed.
 const PASSWORD_MAX = 72;
 const NEW_PASSWORD_MIN = 8;
 
@@ -158,8 +158,8 @@ function utf8ByteLength(value: string): number {
 }
 
 // The server's policy for a password being SET, checked here so the user is
-// told which rule they missed instead of a generic refusal. bcrypt reads only
-// the first 72 UTF-8 bytes, so the server also refuses past 72 bytes.
+// told which rule they missed instead of a generic refusal. The 72 cap holds
+// in characters and in UTF-8 bytes.
 export const newPasswordRule = string()
   .required(lazyMessage('commonValidation.passwordRequired'))
   .min(NEW_PASSWORD_MIN, lazyMessage('commonValidation.passwordMin'))
@@ -208,14 +208,44 @@ export const quantityRule = (
     })
     .test('quantity-cap', quantityCapMessage, withinQuantityCap);
 
-// An amount paid: null when blank (unstated), undefined when unusable. Only
-// digits and separators pass: `parseFloat` reads `4,99x` as 4.99, and a sign
-// makes it no price.
+/** An amount a form may leave blank; typed, it reads as one `accepts` takes. */
+export const optionalAmountRule = (
+  refusal: () => string,
+  accepts: (amount: number) => boolean,
+) =>
+  string()
+    .defined()
+    .test('amount', refusal, value => {
+      if (!value.trim()) return true;
+      const parsed = parseFractionalInput(value);
+      return parsed !== null && accepts(parsed);
+    });
+
+/** The most GraphQL's `Int` holds. */
+const MAX_INT = 2_147_483_647;
+
+/** A whole number within bounds, for a field the API takes as an `Int`; blank passes. */
+export const wholeNumberRule = (
+  refusal: () => string,
+  { min, max = MAX_INT }: { min: number; max?: number },
+) =>
+  optionalAmountRule(
+    refusal,
+    amount => Number.isInteger(amount) && amount >= min && amount <= max,
+  );
+
+/** Servings the API takes as an `Int`; blank takes what the form falls back to. */
+export const wholeServingsRule = wholeNumberRule(
+  lazyMessage('errors.field.servingsMade'),
+  { min: 1 },
+);
+
+// An amount paid: null when blank (unstated), undefined when unusable, as a
+// negative one is.
 export const parseMoneyInput = (value: string): number | null | undefined => {
   if (!value.trim()) return null;
-  if (!/^[\d.,\s]+$/.test(value)) return undefined;
   const parsed = parseDecimalInput(value);
-  return Number.isNaN(parsed) ? undefined : parsed;
+  return parsed >= 0 ? parsed : undefined;
 };
 
 export const optionalMoneyRule = (refusal: () => string) =>

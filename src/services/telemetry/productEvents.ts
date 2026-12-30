@@ -159,6 +159,9 @@ export const PRODUCT_EVENTS = {
     failed_codes: trace,
     failed_error_ids: trace,
   },
+  receipt_stock_check_shown: { foods: count },
+  receipt_stock_check_taken: { foods: count },
+  receipt_stock_check_saved: { foods_checked: count, foods_gone: count },
   barcode_scan_opened: { source: scanSource },
   /** Each lookup's result; `failed`: it gave no answer, offline included. */
   barcode_scanned: {

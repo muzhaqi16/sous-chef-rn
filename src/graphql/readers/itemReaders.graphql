@@ -26,7 +26,12 @@ fragment ItemReaders on Item {
     }
     isPrimary
   }
+  coveredRootIds
   description
+  displayNames {
+    language
+    text
+  }
   imageCredit {
     license
     licenseUrl

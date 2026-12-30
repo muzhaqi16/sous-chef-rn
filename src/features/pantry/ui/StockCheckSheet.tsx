@@ -25,6 +25,7 @@ import {
   countEvent,
   onlyAsked,
   stockCountDefaults,
+  type CountContext,
   type StockCountValues,
 } from '../components/stockCountFormConfig';
 import {
@@ -37,6 +38,7 @@ import {
 } from '../components/stockCheckFormConfig';
 import { checkFound } from '../domain/stockCheck';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { useRanOutText } from '#features/catalog/hooks/useRanOutText';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 
@@ -116,6 +118,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   empty,
 }) => {
   const { t } = useTranslation('pantry');
+  const ranOutText = useRanOutText();
   const {
     control,
     handleSubmit,
@@ -126,9 +129,13 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
     trigger,
     getValues,
     formState: { errors, isSubmitting, isSubmitted, isDirty },
-  } = useForm<StockCheckFormValues>({
+  } = useForm<StockCheckFormValues, CountContext>({
     resolver: yupResolver(stockCheckSchema),
     defaultValues: { rows: {} },
+    context: {
+      wholeOneOf: rowId =>
+        rows.find(({ id }) => id === rowId)?.opening.wholeOne,
+    },
   });
   useSheetUnsavedInput(isDirty);
   const answers = useWatch({ control, name: 'rows' });
@@ -219,17 +226,16 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       frozen > 0 && t('pantryScreen.stockCheckAreFrozen', { count: frozen }),
     ].filter(Boolean);
     if (found.length > 0) {
-      toastService.success(
-        found.join(', '),
-        frozen > 0
-          ? {
-              action: {
+      toastService.success(found.join(', '), {
+        detail: ranOutText(recorded.map(({ row }) => row.id)) ?? undefined,
+        action:
+          frozen > 0
+            ? {
                 label: t('freeze.undo'),
                 onPress: () => moved.forEach(({ undo }) => undo()),
-              },
-            }
-          : undefined,
-      );
+              }
+            : undefined,
+      });
     }
     onSaved?.(recorded.map(({ row }) => row.id));
     if (refused.length === 0 && unsent.length === 0) {

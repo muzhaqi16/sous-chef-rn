@@ -182,7 +182,6 @@
         "sharedListChangedOnce_other": "{{names}} hicieron 1 cambio en \"{{listName}}\"",
         "sharedListChangedMany_one": "{{names}} hizo {{changeCount}} cambios en \"{{listName}}\"",
         "sharedListChangedMany_other": "{{names}} hicieron {{changeCount}} cambios en \"{{listName}}\"",
-        "sharedListChangedNoActor": "\"{{listName}}\" tiene cambios nuevos",
         "mealPlanReminder": "Para hoy: {{names}}",
         "mealPlanReminderCount_one": "{{count}} comida planificada para hoy",
         "mealPlanReminderCount_other": "{{count}} comidas planificadas para hoy",

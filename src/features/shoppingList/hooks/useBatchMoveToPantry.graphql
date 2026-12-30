@@ -9,12 +9,11 @@ mutation MovePurchasedItemsToPantry($input: MovePurchasedItemsToPantryInput!) {
       }
       # One per purchased line this call attempted, in line-id order. A
       # successful line answers its stack and its stamped line, whole, so they
-      # land as rows. Of a failure only `itemName` reaches the user: `code` and
-      # `errorId` go to telemetry, and `reason` is a server string never shown.
+      # land as rows. A failure is named from the phone's own line: `itemName`
+      # can be an English placeholder. `code` and `errorId` go to telemetry.
       results {
         shoppingListItemId
         didSucceed
-        itemName
         failure {
           code
           disposition

@@ -2,8 +2,7 @@ import { object, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
 import { MAX_COOK_NOTE_LENGTH } from '#features/recipes/domain/recipeLimits';
 import { parseFractionalInput } from '#utils/fractionUtils';
-import { textUpTo } from '#utils/validation/common';
-import { servingsRule } from './markCookedFormConfig';
+import { optionalAmountRule, textUpTo } from '#utils/validation/common';
 
 const t = translateIn('recipes');
 
@@ -13,7 +12,7 @@ export interface CookMealFormValues {
 }
 
 export const cookMealSchema: ObjectSchema<CookMealFormValues> = object({
-  servings: servingsRule(
+  servings: optionalAmountRule(
     () => t('errors.field.servings'),
     servings => servings > 0,
   ),

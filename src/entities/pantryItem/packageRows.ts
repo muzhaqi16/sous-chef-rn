@@ -51,7 +51,7 @@ import {
 } from './domain/stackAmount';
 import { isInFreezer } from './domain/pantryItem';
 import { dateWhileSealed } from './domain/stackExpiry';
-import { packagesStarted, snapStock } from './domain/stockDisplay';
+import { hasRunOut, packagesStarted, snapStock } from './domain/stockDisplay';
 import {
   PANTRY_ITEM_BATCH_DEFAULTS,
   PANTRY_ITEM_BATCH_TABLE,
@@ -73,6 +73,7 @@ import {
   remainingAt,
   stackUnitsIn,
   storageOf,
+  turnedAt,
 } from './stockRows';
 
 type StackRow = PantryItemFields;
@@ -890,7 +891,7 @@ function drawnStockFields(
       after && {
         ...readOff(stack, after, units),
         activeBatchCount: inUse,
-        updatedAt: now,
+        ...turnedAt(stack, stackOf(after).held, now),
         lastUsedAt: now,
       }
     );
@@ -949,6 +950,26 @@ export function drawStock(
     : left && afterChange(packages, left);
   const fields = drawnStockFields(held, draw, left && after, now);
   if (fields) edit.patch(PANTRY_ITEM_TABLE, stackId, fields);
+  endPackages(edit, stackId, now);
+}
+
+/**
+ * Marks a stack's packages used up once a write leaves none of it, where the
+ * server owns them: the day it ran out reads the same before its answer.
+ */
+export function endPackages(edit: RowEdit, stackId: string, now: string): void {
+  const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
+  if (!stack || !hasRunOut({ heldQuantity: stack.heldQuantity.value })) return;
+  const units = stackUnitsIn(edit, stack);
+  for (const batch of activePackagesOf(edit, stackId)) {
+    edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+      ...leftIn(packageOf(stack, batch, units), 0),
+      status: BatchStatus.Depleted,
+      depletedAt: now,
+      updatedAt: now,
+    });
+  }
+  edit.patch(PANTRY_ITEM_TABLE, stackId, { activeBatchCount: 0 });
 }
 
 /** What a count states of a stack: an amount of it, or its packages. */
@@ -1152,6 +1173,7 @@ export function countedStockFields(
   read: Pick<RowRead, 'select'>,
   stack: StackRow,
   count: CountedStock,
+  now: string,
   shown?: StackRow['displayAmount'],
 ): Partial<StackRow> {
   const units = stackUnitsIn(read, stack);
@@ -1162,6 +1184,7 @@ export function countedStockFields(
   const fields = readOff(stack, after, units, shown);
   return {
     ...fields,
+    ...turnedAt(stack, fields.heldQuantity?.value ?? total, now),
     // One amount is the person's own count of the packages, a part-used one whole.
     ...(!count.packages && {
       quantity: { __typename: 'Quantity', value: count.held },
@@ -1241,32 +1264,97 @@ export function discardExpiredPackages(
   edit: RowEdit,
   stackId: string,
   today: string,
-  now: string,
+  { now, ownsRows }: { now: string; ownsRows: boolean | undefined },
 ): void {
-  const held = packaged(edit, stackId, now);
-  if (!held) return;
+  const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
+  if (!stack || hasRunOut({ heldQuantity: stack.heldQuantity.value })) return;
+  const isPast = ({ expiresOn }: Pick<StockPackage, 'expiresOn'>) =>
+    expiresOn !== null && isDiscardedOn(expiresOn, today);
+  const isDiscarded = ownsRows
+    ? discardOwned(edit, stack, isPast, now)
+    : discardShown(edit, stack, isPast, now);
+  const left = isDiscarded && edit.read(PANTRY_ITEM_TABLE, stackId);
+  if (!left) return;
+  edit.patch(PANTRY_ITEM_TABLE, stackId, {
+    lastUsedAt: now,
+    condition: hasRunOut({ heldQuantity: left.heldQuantity.value })
+      ? ItemCondition.Spoiled
+      : stack.condition === ItemCondition.Expired
+      ? ItemCondition.Good
+      : stack.condition,
+  });
+}
+
+type IsPast = (pack: Pick<StockPackage, 'expiresOn'>) => boolean;
+
+/** On a phone that owns its rows; whether anything went. */
+function discardOwned(
+  edit: RowEdit,
+  { id }: StackRow,
+  isPast: IsPast,
+  now: string,
+): boolean {
+  const held = packaged(edit, id, now);
+  if (!held) return false;
   const { stack, packages, units } = held;
   const expired =
-    stack.activeBatchCount === 0
-      ? packages
-      : packages.filter(
-          ({ batch }) =>
-            batch.expiresOn !== null && isDiscardedOn(batch.expiresOn, today),
-        );
-  if (expired.length === 0) return;
+    stack.activeBatchCount === 0 ? packages : packages.filter(isPast);
+  if (expired.length === 0) return false;
   for (const { batch } of expired) {
     throwOut(edit, batch, WasteReason.Expired, now);
   }
-  restack(edit, stackId, now, units);
-  edit.patch(PANTRY_ITEM_TABLE, stackId, {
-    lastUsedAt: now,
-    condition:
-      expired.length === packages.length
-        ? ItemCondition.Spoiled
-        : stack.condition === ItemCondition.Expired
-        ? ItemCondition.Good
-        : stack.condition,
+  restack(edit, id, now, units);
+  return true;
+}
+
+/**
+ * Until the server that owns the packages answers; whether anything went. What
+ * the rows hold beyond what the stack shows is used already, in their order.
+ * With no row held, a sole package is dated as its stack, and of several only
+ * the server knows which.
+ */
+function discardShown(
+  edit: RowEdit,
+  stack: StackRow,
+  isPast: IsPast,
+  now: string,
+): boolean {
+  const { id, activeBatchCount } = stack;
+  const units = stackUnitsIn(edit, stack);
+  const rows = packagesOf(stack, activePackagesOf(edit, id), units);
+  const total = stack.heldQuantity.value;
+  const take = (held: number, batchId: string | null) => {
+    drawStock(
+      edit,
+      id,
+      { delta: -held, batchId, opens: null },
+      { now, ownsRows: false },
+    );
+  };
+  if (rows.length === 0) {
+    const isWhole =
+      activeBatchCount === 0 || (activeBatchCount === 1 && isPast(stack));
+    if (isWhole) take(total, null);
+    return isWhole;
+  }
+  const used = drawFrom(rows, stackOf(rows).held - total);
+  leave(edit, { stack, units, packages: rows }, used, now, null);
+  const packages = afterChange(rows, used);
+  const expired = packages.filter(isPast);
+  if (expired.length === 0) return false;
+  for (const { batch, held } of expired) {
+    take(held, batch.id);
+    throwOut(edit, batch, WasteReason.Expired, now);
+  }
+  const { expiresOn, expiryKind } = stackOf(
+    packages.filter(pack => !isPast(pack)),
+  );
+  edit.patch(PANTRY_ITEM_TABLE, id, {
+    expiresOn,
+    expiryKind,
+    earliestBatchExpiresOn: expiresOn,
   });
+  return true;
 }
 
 /** The stack's stock put in packages, before a change that is read off them. */

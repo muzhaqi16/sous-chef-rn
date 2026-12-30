@@ -484,6 +484,19 @@ const PRODUCTION_FIXTURES: Fixture[] = [
     ],
   },
   {
+    id: 'formMessageTiming',
+    invalid: [
+      "const form = useForm({ resolver, mode: 'onChange' });",
+      "const form = useForm<Values>({ defaultValues, reValidateMode: 'onBlur' });",
+      "setValue('unitId', id, { shouldDirty: true, shouldValidate: true });",
+    ],
+    valid: [
+      'const form = useForm<Values>({ resolver, defaultValues: { mode } });',
+      "setValue('unitId', id, { shouldValidate: isSubmitted });",
+      "openForm({ mode: 'edit' });",
+    ],
+  },
+  {
     id: 'devGatedMetric',
     invalid: [
       "if (__DEV__) { Telemetry.histogram('render_ms', ms); }",

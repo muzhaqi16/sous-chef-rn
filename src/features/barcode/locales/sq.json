@@ -79,6 +79,7 @@
     "addedToday": "Shtuar sot",
     "youHave": "Ke {{held}}",
     "joinsIn": "Shton {{amount}} te {{held}} që ke ({{place}})",
+    "goesWhereKept": "Shkon aty ku mbahet ({{place}})",
     "takeOut": "Hiq {{name}}",
     "takenOut": "{{name}} u hoq",
     "products_one": "{{count}} produkt",

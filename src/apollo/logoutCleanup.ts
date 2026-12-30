@@ -10,7 +10,7 @@ import { isSessionEnding, resetSessionEndingGate } from '#store/sessionEnding';
 import { logger } from '#utils/environment';
 import { RefreshTokenDocument } from '#operations/auth/auth.generated';
 import { operationNameOf } from './utils/documentOperation';
-import { forgetAnswersSinceSwitch } from './answeredSinceSwitch';
+import { forgetAnswersSinceResync } from './answeredSinceResync';
 
 /**
  * The Apollo half of every session end: stops in-flight work and the socket,
@@ -46,9 +46,9 @@ export class LogoutCleanup {
       // session, and `stop()` ends its watched queries and resync for good.
       await LogoutCleanup.clearApolloCache();
 
-      // 5. Forget which queries were answered since a language switch: the
-      // keys carry the account's search terms and ids.
-      forgetAnswersSinceSwitch();
+      // 5. Forget which queries were answered since a resync: the keys carry
+      // the account's search terms and ids.
+      forgetAnswersSinceResync();
 
       logger.info('✅ Apollo logout cleanup completed');
     } catch (error) {
@@ -101,6 +101,7 @@ export class LogoutCleanup {
       // user choosing to discard unsynced work, so only `queueManager.onLogout()`
       // — which fires on a deliberate sign-out — may delete queued entries.
       storage.remove('apollo-cache');
+      storage.remove('apollo-cache-language');
       // Written by builds before pending layers: nothing reads it now.
       storage.remove('apollo-optimistic-data-v1');
       storage.remove('navigation_state');

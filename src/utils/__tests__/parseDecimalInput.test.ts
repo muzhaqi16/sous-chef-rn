@@ -61,6 +61,9 @@ describe('parseDecimalInput', () => {
     it.each([
       ['1.234.567', 1234567],
       ['1,234,567', 1234567],
+      // India groups by twos above the thousands.
+      ['1,00,000', 100000],
+      ['12,34,567.5', 1234567.5],
     ])('%s -> %p', (input, expected) => {
       expect(parseDecimalInput(input)).toBe(expected);
     });
@@ -122,6 +125,14 @@ describe('parseDecimalInput', () => {
       ['   ', 'whitespace'],
       ['abc', 'letters'],
       [',', 'bare separator'],
+      ['4,99x', 'a number and a letter'],
+      ['1 5', 'a space that groups nothing'],
+      ['4.99.', 'a separator too many at the end'],
+      ['4..99', 'two together'],
+      ['1.2.3', 'groups no locale writes'],
+      ['1.2,3', 'a group of one before the decimal'],
+      ['1.234,5.6', 'a decimal in two places'],
+      ['0,123,456', 'grouping after a zero'],
     ])('%s (%s) is NaN', input => {
       expect(parseDecimalInput(input)).toBeNaN();
     });
@@ -181,6 +192,11 @@ describe('normalizeNumericTextForApi', () => {
     onDeviceWithSeparator(',');
     expect(normalizeNumericTextForApi('1 1/2')).toBe('1 1/2');
     expect(normalizeNumericTextForApi('3/4')).toBe('3/4');
+  });
+
+  it('leaves what is no number as typed, for the server to refuse', () => {
+    expect(normalizeNumericTextForApi('4.99.')).toBe('4.99.');
+    expect(normalizeNumericTextForApi('1,2,3')).toBe('1,2,3');
   });
 
   it('strips grouping separators', () => {

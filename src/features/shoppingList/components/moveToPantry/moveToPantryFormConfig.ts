@@ -22,7 +22,8 @@ export interface MoveToPantryFormValues {
   unitId: string | null;
   /** The chosen unit's kind; null for a typed one the catalog has not named. */
   unitType: UnitType | null;
-  storageState: StorageState;
+  /** Null is where the food is usually kept, which the server knows. */
+  storageState: StorageState | null;
   expirationDate?: Date;
   shouldRemoveFromList: boolean;
   actualPriceInput: string;
@@ -86,7 +87,10 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
     }),
   unitId: string().nullable().defined(),
   unitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
-  storageState: mixed<StorageState>().oneOf(STORAGE_STATES).required(),
+  storageState: mixed<StorageState>()
+    .oneOf(STORAGE_STATES)
+    .nullable()
+    .defined(),
   expirationDate: date().optional(),
   shouldRemoveFromList: boolean().defined(),
   actualPriceInput: optionalMoneyRule(() => t('errors.invalidAmountPaid')),
@@ -137,15 +141,13 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
   packageSizeUnitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
 });
 
-export const moveToPantryDefaults = (
-  storageState: StorageState,
-): MoveToPantryFormValues => ({
+export const moveToPantryDefaults = (): MoveToPantryFormValues => ({
   pantryId: null,
   quantityInput: '',
   unitValue: '',
   unitId: null,
   unitType: null,
-  storageState,
+  storageState: null,
   expirationDate: undefined,
   shouldRemoveFromList: true,
   actualPriceInput: '',

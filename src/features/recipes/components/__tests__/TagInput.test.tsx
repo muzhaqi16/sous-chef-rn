@@ -9,6 +9,7 @@ import {
   TagInput,
   type TagInputProps,
 } from '#features/recipes/components/TagInput';
+import { lightTheme } from '#theme/themes';
 
 /** The draft held by its owner, as a sheet holds it. */
 function Tags(props: Omit<TagInputProps, 'draft' | 'onDraftChange'>) {
@@ -17,17 +18,26 @@ function Tags(props: Omit<TagInputProps, 'draft' | 'onDraftChange'>) {
 }
 
 /** The tags held by their owner too. */
-function HeldTags() {
+function HeldTags({ maxTags }: Pick<TagInputProps, 'maxTags'>) {
   const [tags, setTags] = useState<string[]>([]);
   return (
     <Tags
       label="Tags"
       tags={tags}
       onTagsChange={setTags}
+      maxTags={maxTags}
       placeholder="Add a tag..."
     />
   );
 }
+
+/** The box the field sits in with its tags: its nearest host view. */
+const boxOfField = () => {
+  let node = screen.getByPlaceholderText('Add a tag...').parent;
+  while (node && typeof node.type !== 'string') node = node.parent;
+  if (!node) throw new Error('no box around the field');
+  return node;
+};
 
 describe('TagInput', () => {
   const defaultProps = {
@@ -121,6 +131,21 @@ describe('TagInput', () => {
     expect(screen.getByText('walk')).toBeTruthy();
     expect(screen.getByText('check')).toBeTruthy();
     expect(input).toHaveDisplayValue('');
+  });
+
+  it('outlines its box while a tag is typed, and no more once the last one took the field away', async () => {
+    const { controlBorder, primary } = lightTheme.colors;
+    render(<HeldTags maxTags={1} />);
+    const user = userEvent.setup();
+    const input = screen.getByPlaceholderText('Add a tag...');
+    fireEvent(input, 'focus');
+    expect(boxOfField()).toHaveStyle({ borderColor: primary });
+
+    await user.type(input, 'walk', { submitEditing: true, skipBlur: true });
+    expect(screen.queryByLabelText('Tags')).toBeNull();
+    fireEvent.press(screen.getByText('walk'));
+
+    expect(boxOfField()).toHaveStyle({ borderColor: controlBorder });
   });
 
   it('adds a tapped suggestion alone, not the text typed toward it', () => {

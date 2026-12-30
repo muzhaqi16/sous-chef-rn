@@ -9,6 +9,7 @@ import type {
 } from '#types/nutrition';
 import type { Translate, TranslationKey } from '#i18n/types';
 import { isOwnKey } from '#domain/isOwnKey';
+import type { NamedItem } from '#domain/items/itemNames';
 
 /** A recipe's figures per serving, in `NutritionFacts`' names and units. */
 export type RecipeNutritionFacts = Pick<
@@ -66,7 +67,7 @@ export type NutritionFactsValues = Record<NutrientField, number | null> & {
 export interface ShownNutritionValues {
   facts: NutritionFactsValues;
   /** The concept these values are typical of ("chipotle peppers in adobo sauce"). */
-  typicalOf: string | null;
+  typicalOf: NamedItem | null;
 }
 
 /** A recipe's figures per serving as the API names them, each in its unit. */
@@ -128,7 +129,7 @@ export function toShownNutrition(
         facts: StatedNutrients & {
           servingSize: { value: number; unitText: string | null } | null;
         };
-        typicalOf?: { name: string } | null;
+        typicalOf?: NamedItem | null;
       }
     | null
     | undefined,
@@ -141,7 +142,7 @@ export function toShownNutrition(
       servingSize: servingSize?.value ?? null,
       servingUnitText: servingSize?.unitText ?? null,
     },
-    typicalOf: shown.typicalOf?.name ?? null,
+    typicalOf: shown.typicalOf ?? null,
   };
 }
 

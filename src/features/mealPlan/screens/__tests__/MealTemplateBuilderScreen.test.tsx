@@ -478,7 +478,20 @@ describe('an edited template', () => {
       screen.getByTestId(mealPlanTestIDs.templateItemNameInput),
       'Toast',
     );
+    // What was typed stays as typed, and is refused on its field.
+    setCounter(t('mealTemplateBuilder.dayNumber'), '0');
+    setCounter(t('labels.servings'), '1.5');
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
+    );
+    expect(
+      screen.getByText(t('mealTemplateBuilder.dayRange', { max: 366 })),
+    ).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.field.servingsMade'))).toBeOnTheScreen();
+    expect(counter(t('labels.servings')).props.value).toBe('1.5');
+
     setCounter(t('mealTemplateBuilder.dayNumber'), '3');
+    setCounter(t('labels.servings'), '2');
     await user.press(
       screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
     );

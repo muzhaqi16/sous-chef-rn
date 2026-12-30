@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { assignRef, type FocusableInputRef } from './inputRef';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 
@@ -13,7 +13,6 @@ interface FormInputProps extends Omit<TextInputProps, 'style'> {
   error?: string;
   required?: boolean;
   containerStyle?: ViewStyle;
-  inputStyle?: ViewStyle;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   /** Optional element rendered inside the input on the right (e.g. an icon button). */
@@ -30,7 +29,6 @@ export const FormInput: React.FC<FormInputProps> = ({
   error,
   required = false,
   containerStyle,
-  inputStyle,
   accessibilityLabel,
   accessibilityHint,
   trailing,
@@ -38,7 +36,6 @@ export const FormInput: React.FC<FormInputProps> = ({
   ...textInputProps
 }) => {
   const variantStyles = styles.useVariants({
-    error: !!error,
     hasTrailing: !!trailing,
     multiline: !!textInputProps.multiline,
   });
@@ -51,7 +48,7 @@ export const FormInput: React.FC<FormInputProps> = ({
     accessibilityHint,
   });
   const inputProps = {
-    style: [variantStyles.input, inputStyle],
+    style: variantStyles.input,
     accessible: true,
     ...field.inputProps,
     accessibilityState: { disabled: textInputProps.editable === false },
@@ -67,7 +64,11 @@ export const FormInput: React.FC<FormInputProps> = ({
       labelProps={field.labelProps}
     >
       <View style={variantStyles.inputContainer}>
-        <ThemedTextInput ref={node => assignRef(ref, node)} {...inputProps} />
+        <BoxedTextInput
+          ref={node => assignRef(ref, node)}
+          invalid={!!error}
+          {...inputProps}
+        />
         {!!trailing && <View style={variantStyles.trailing}>{trailing}</View>}
       </View>
     </FormFieldWrapper>
@@ -79,11 +80,6 @@ const styles = StyleSheet.create(theme => ({
     position: 'relative',
   },
   input: {
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.surface,
     color: theme.colors.textPrimary,
     variants: {
       multiline: {
@@ -94,9 +90,6 @@ const styles = StyleSheet.create(theme => ({
           paddingVertical: theme.spacing.base,
           textAlignVertical: 'top',
         },
-      },
-      error: {
-        true: { borderColor: theme.colors.error },
       },
       hasTrailing: {
         true: { paddingRight: theme.sizes.button.md + theme.spacing.sm },

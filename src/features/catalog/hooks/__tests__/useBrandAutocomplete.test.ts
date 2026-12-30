@@ -9,6 +9,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { SearchBrandsDocument } from '#operations/item/item.generated';
 import { useStore } from '#store';
+import { logger } from '#utils/environment';
 import { useBrandAutocomplete } from '#features/catalog/hooks/useBrandAutocomplete';
 
 const HEINZ = { id: 'b1', name: 'Heinz' };
@@ -63,8 +64,8 @@ const renderPicker = (
 afterEach(() => useStore.setState({ isOnline: true, apiReachable: null }));
 
 describe('useBrandAutocomplete', () => {
-  it('offers the suggested brands before a search, and searches the whole catalog for a term', async () => {
-    const server = api();
+  it('offers the suggested brands before a search, and searches the whole catalog for the last term typed', async () => {
+    const server = api().holds(SearchBrandsDocument);
     const picker = renderPicker(server, [HEINZ, KRAFT]);
 
     expect(picker.result.current.displayItems).toEqual([
@@ -74,14 +75,19 @@ describe('useBrandAutocomplete', () => {
 
     act(() => picker.result.current.handleSearchTermChange('he'));
     await server.requested(SearchBrandsDocument);
-    await server.answered(SearchBrandsDocument);
+    act(() => picker.result.current.handleSearchTermChange('hea'));
+    await server.requested(SearchBrandsDocument, 2);
+    await server.release(SearchBrandsDocument);
 
     expect(server.requestsFor(SearchBrandsDocument)).toEqual([
       { search: 'he', first: 20 },
+      { search: 'hea', first: 20 },
     ]);
     expect(picker.result.current.displayItems).toEqual([
       { id: 'b9', name: 'Hearty Harvest', isSuggested: false },
     ]);
+    // The search the next one replaced is no failure.
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -74,7 +74,7 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
 
   return {
     pantry: details,
-    pantryItemCount: pantry?.stats.totalItems ?? 0,
+    pantryItemCount: pantry?.stats.inStockCount ?? 0,
     loadingPantry,
     setDefault,
     createPantry,

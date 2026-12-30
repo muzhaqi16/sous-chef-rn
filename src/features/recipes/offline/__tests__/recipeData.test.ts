@@ -120,7 +120,6 @@ describe('the figures of a recipe the device holds', () => {
         kind: SyncScopeKind.Recipe,
         cursor,
         snapshotAt: 0,
-        language: 'en',
       });
     });
   };

@@ -8,9 +8,8 @@ const t = translateIn('mealPlan');
 export interface DuplicateMealPlanOptions {
   mealPlanId: string;
   newName: string;
-  /** The copy's first and last day, as `LocalDate` keys. */
+  /** The copy's first day, as a `LocalDate` key. */
   newStartDate: string;
-  newEndDate: string;
 }
 
 /** Copies a plan the device holds onto new dates, offline too, and says how it went. */
@@ -21,14 +20,9 @@ export function useDuplicateMealPlan() {
     const copy = await copyPlan(options.mealPlanId, {
       name: options.newName,
       startsOn: options.newStartDate,
-      endsOn: options.newEndDate,
     });
     if (copy.status === 'unheld') {
       toastService.error(t('mealPlan.needsThePlan'));
-      return null;
-    }
-    if (copy.status === 'duration-differs') {
-      toastService.error(t('duplicatePlan.durationDiffers'));
       return null;
     }
     // A refused create has already been reported.

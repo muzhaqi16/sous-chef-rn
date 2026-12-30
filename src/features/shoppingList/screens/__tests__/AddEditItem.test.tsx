@@ -507,16 +507,23 @@ describe('an add', () => {
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
   });
 
-  it('reports a weight with no unit on the unit', async () => {
-    renderForm();
+  it('reports a weight with no unit on the unit once saved, and takes one typed in full', async () => {
+    const server = renderForm({ server: addTaken() });
+    const needsUnit = () =>
+      screen.queryByText(t('labels.pleaseSelectAUnitForTheNetWeight'));
 
     fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Flour');
-    fireEvent.changeText(screen.getByTestId(ADD.netWeightInput), '500');
+    await userEvent.setup().type(screen.getByTestId(ADD.netWeightInput), '500');
+    expect(needsUnit()).toBeNull();
     await save(ADD);
+    expect(needsUnit()).toBeTruthy();
 
-    expect(
-      screen.getByText(t('labels.pleaseSelectAUnitForTheNetWeight')),
-    ).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId(ADD.netWeightUnitPicker), 'grams');
+    await save(ADD);
+    await server.answered(AddItemToShoppingListDocument);
+    expect(sentLine(server)).toMatchObject({
+      packageSize: { value: 500, unit: { id: 'unit-g' } },
+    });
   });
 
   it('reports a weight unit with no weight on the weight', async () => {

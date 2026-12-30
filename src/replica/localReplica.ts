@@ -170,7 +170,7 @@ export function holdKeptPositions(
 ): void {
   const kinds = new Set(scopes.map(scope => scope.kind));
   const kept = store.read(
-    'SELECT scope_id, kind, cursor, snapshot_at, language FROM sync_cursor',
+    'SELECT scope_id, kind, cursor, snapshot_at FROM sync_cursor',
   );
   const keptIds = new Set(kept.map(({ scope_id: scopeId }) => String(scopeId)));
   const unkept = [...heldScopes()].filter(
@@ -179,54 +179,32 @@ export function holdKeptPositions(
   unkept.forEach(([scopeId]) => {
     forgetPosition(scopeId);
   });
-  for (const {
-    scope_id: scopeId,
-    kind,
-    cursor,
-    snapshot_at: at,
-    language,
-  } of kept) {
+  for (const { scope_id: scopeId, kind, cursor, snapshot_at: at } of kept) {
     if (typeof cursor !== 'string' || typeof kind !== 'string') continue;
     holdPosition(String(scopeId), {
       kind,
       cursor,
       snapshotAt: typeof at === 'number' ? at : 0,
-      language: typeof language === 'string' ? language : null,
     });
   }
 }
 
-/** A read in full: when it was made, and the language it was asked in. */
-interface FullRead {
-  at: number;
-  language: string;
-}
-
 /**
  * Where a scope's read reached, written in the transaction that lands its
- * rows; a read in full also dates it and names its language.
+ * rows; a read in full also dates it.
  */
 export function writePosition(
   tx: RowWriter,
   kind: string,
   scopeId: string,
   cursor: string,
-  full?: FullRead,
+  readInFullAt?: number,
 ): void {
   tx.read(
-    'INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at, language) VALUES (?, ?, ?, ?, ?) ' +
+    'INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at) VALUES (?, ?, ?, ?) ' +
       'ON CONFLICT(scope_id) DO UPDATE SET cursor = excluded.cursor, ' +
-      'snapshot_at = COALESCE(?, sync_cursor.snapshot_at), ' +
-      'language = COALESCE(?, sync_cursor.language)',
-    [
-      scopeId,
-      kind,
-      cursor,
-      full?.at ?? 0,
-      full?.language ?? null,
-      full?.at ?? null,
-      full?.language ?? null,
-    ],
+      'snapshot_at = COALESCE(?, sync_cursor.snapshot_at)',
+    [scopeId, kind, cursor, readInFullAt ?? 0, readInFullAt ?? null],
   );
   forgetLapsed(tx, scopeId);
 }

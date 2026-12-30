@@ -81,12 +81,14 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
         <Controller
           control={control}
           name="servings"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <AmountInput
               ref={field.ref}
               label={t('labels.servings')}
               value={field.value}
               onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              placeholder=""
               min={1}
               step={1}
               notation="decimal"
@@ -96,12 +98,14 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
         <Controller
           control={control}
           name="caloriesPerServing"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <AmountInput
               ref={field.ref}
               label={t('recipes.caloriesPerServing')}
               value={field.value}
               onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              placeholder=""
               min={0}
               step={10}
               notation="decimal"
@@ -114,12 +118,14 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
         <Controller
           control={control}
           name="prepTimeMinutes"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <AmountInput
               ref={field.ref}
               label={t('recipes.prepTimeMin')}
               value={field.value}
               onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              placeholder=""
               min={0}
               step={5}
               notation="decimal"
@@ -129,12 +135,14 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
         <Controller
           control={control}
           name="cookTimeMinutes"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <AmountInput
               ref={field.ref}
               label={t('recipes.cookTimeMin')}
               value={field.value}
               onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              placeholder=""
               min={0}
               step={5}
               notation="decimal"

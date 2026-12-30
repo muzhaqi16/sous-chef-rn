@@ -1,7 +1,7 @@
-import { date, object, string, type ObjectSchema } from 'yup';
+import { date, object, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
 import { MAX_PLAN_NAME_LENGTH } from '#features/mealPlan/domain/planLimits';
-import { textUpTo } from '#utils/validation/common';
+import { textUpTo, wholeServingsRule } from '#utils/validation/common';
 
 const t = translateIn('mealPlan');
 
@@ -18,7 +18,7 @@ export const planFromTemplateSchema: ObjectSchema<PlanFromTemplateFormValues> =
     startsOn: date()
       .nullable()
       .required(() => t('mealPlan.startDateRequiredMessage')),
-    servings: string().defined(),
+    servings: wholeServingsRule,
   });
 
 export interface DuplicateTemplateFormValues {

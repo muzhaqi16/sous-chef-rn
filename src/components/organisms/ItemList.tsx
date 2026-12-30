@@ -27,6 +27,7 @@ import { preloadImages } from '#components/atoms/CachedImage';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { StyleSheet } from 'react-native-unistyles';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
+import { useListStartsAtTop } from '#hooks/ui/useListStartsAtTop';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
@@ -153,7 +154,7 @@ interface ItemListProps {
   onScrollEndDrag?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onMomentumScrollEnd?: () => void;
   scrollEventThrottle?: number;
-  /** When this key changes, scroll resets to top (prevents FlashList v2 blank-cell regression). */
+  /** Which rows these are: under another mode the list starts at its top. */
   dataMode?: string;
   /** What an empty list says, or the state drawn in its place. */
   emptyState?:
@@ -228,15 +229,7 @@ export const ItemList: React.FC<ItemListProps> = ({
     if (urls.length > 0) preloadImages(urls);
   }, [items]);
 
-  // Each data mode starts at the top, the first included, so a switch never
-  // shows FlashList v2's blank cells.
-  useEffect(() => {
-    if (dataMode === undefined) return;
-    const frame = requestAnimationFrame(() => {
-      flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [dataMode]);
+  useListStartsAtTop(flashListRef, dataMode);
 
   // Dynamic content style with proper bottom padding for tab bar
   const contentStyle = {

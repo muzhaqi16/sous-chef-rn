@@ -180,7 +180,13 @@ const usesPage = (
       quantityUsed: figure(use.quantity, use.unit),
       pantryItem: later
         ? { id: use.stack }
-        : { id: use.stack, quantity: { value: use.left ?? 3 } },
+        : {
+            id: use.stack,
+            quantity: { value: use.left ?? 3 },
+            ...(use.left !== undefined && {
+              heldQuantity: { value: use.left },
+            }),
+          },
     },
   })),
   pageInfo: { hasNextPage, endCursor: hasNextPage ? 'cursor-1' : null },
@@ -345,6 +351,8 @@ const proposed = (cooking: Cooking) =>
 const drawsSent = (server: EdgeServer) =>
   cooksSent(server).map(({ ingredientsUsed }) => ingredientsUsed);
 
+const RAN_OUT = '1 food ran out, now under Out of stock';
+
 const listen = () => {
   const heard: TutorialEvent[] = [];
   const stop = onTutorialEvent(event => heard.push(event));
@@ -383,6 +391,7 @@ describe('a cook whose ingredients cannot be shown', () => {
     expect(outcome).toBe('done');
     expect(success).toHaveBeenCalledWith(
       'Recipe marked as cooked. Deducted from 1 pantry item.',
+      undefined,
     );
     expect(heard).toEqual(['recipe.cooked']);
     expect(counted('recipe_consumption_confirmed')).toEqual([
@@ -421,6 +430,7 @@ describe('a cook whose ingredients cannot be shown', () => {
 
     expect(success).toHaveBeenCalledWith(
       "Recipe marked as cooked. Your pantry wasn't changed.",
+      undefined,
     );
   });
 
@@ -487,6 +497,7 @@ describe('a cook whose ingredients cannot be shown', () => {
 
     expect(success).toHaveBeenCalledWith(
       'Recipe marked as cooked. Deducted from 1 pantry item.',
+      undefined,
     );
     expect(warning).not.toHaveBeenCalled();
   });
@@ -737,7 +748,10 @@ describe('a cook of the lines shown', () => {
         },
       ],
     });
-    expect(success).toHaveBeenCalledWith('Deducted 2 ingredients from pantry');
+    expect(success).toHaveBeenCalledWith(
+      'Deducted 2 ingredients from pantry',
+      undefined,
+    );
     expect(heard).toEqual(['recipe.cooked']);
     expect(outcome).toBe('done');
     expect(counted('recipe_consumption_confirmed')).toMatchObject([
@@ -1084,7 +1098,7 @@ describe('a cook of the lines shown', () => {
     async (skipped, said) => {
       await cookWithSwap({ skipped });
 
-      expect(success).toHaveBeenCalledWith(said);
+      expect(success).toHaveBeenCalledWith(said, undefined);
     },
   );
 
@@ -1112,6 +1126,7 @@ describe('a cook of the lines shown', () => {
       expect(success).toHaveBeenCalledTimes(1);
       expect(success).toHaveBeenCalledWith(
         'Deducted 1 ingredient from pantry (1 not deducted)',
+        undefined,
       );
     },
   );
@@ -1137,7 +1152,7 @@ describe('a cook of the lines shown', () => {
       ]);
       await cook(cooking);
 
-      expect(success).toHaveBeenCalledWith(said);
+      expect(success).toHaveBeenCalledWith(said, undefined);
     },
   );
 
@@ -1225,7 +1240,7 @@ describe('what a cook recorded', () => {
 
     expect(success).not.toHaveBeenCalled();
     expect(warning).toHaveBeenCalledWith('Deducted 1 ingredient from pantry', {
-      detail: 'Only 3 pc Eggs was left.',
+      detail: `Only 3 pc Eggs was left. ${RAN_OUT}`,
     });
   });
 
@@ -1234,6 +1249,7 @@ describe('what a cook recorded', () => {
 
     expect(success).toHaveBeenCalledWith(
       'Deducted 0 ingredients from pantry (1 not deducted)',
+      undefined,
     );
   });
 
@@ -1271,7 +1287,10 @@ describe('what a cook recorded', () => {
     expect(server.requestsFor(RecipeCookUsesDocument)).toEqual([
       { recipeId: RECIPE, after: 'cursor-1', usesFirst: 100 },
     ]);
-    expect(success).toHaveBeenCalledWith('Deducted 1 ingredient from pantry');
+    expect(success).toHaveBeenCalledWith(
+      'Deducted 1 ingredient from pantry',
+      undefined,
+    );
   });
 
   // Recorded in a unit the ask has no figure in, a draw is short only where
@@ -1282,7 +1301,10 @@ describe('what a cook recorded', () => {
     );
 
     expect(warning).not.toHaveBeenCalled();
-    expect(success).toHaveBeenCalledWith('Deducted 1 ingredient from pantry');
+    expect(success).toHaveBeenCalledWith(
+      'Deducted 1 ingredient from pantry',
+      undefined,
+    );
   });
 
   it.each([
@@ -1547,7 +1569,7 @@ describe('without an account', () => {
         left: [['Rice', 0]],
         says: [
           'Deducted 1 ingredient from pantry',
-          { detail: 'Only 200 g Rice was left.' },
+          { detail: `Only 200 g Rice was left. ${RAN_OUT}` },
         ],
       },
     ],
@@ -1567,7 +1589,7 @@ describe('without an account', () => {
         left: [['Rice', 0]],
         says: [
           'Deducted 1 ingredient from pantry',
-          { detail: 'Only 250 g Rice was left.' },
+          { detail: `Only 250 g Rice was left. ${RAN_OUT}` },
         ],
       },
     ],
@@ -1579,7 +1601,36 @@ describe('without an account', () => {
         left: [['Rice', 0]],
         says: [
           'Deducted 1 ingredient from pantry',
-          { detail: 'Only 7/8 bag Rice was left.' },
+          { detail: `Only 7/8 bag Rice was left. ${RAN_OUT}` },
+        ],
+      },
+    ],
+    [
+      'says once how many foods it finished, but one held in another row',
+      {
+        lines: [
+          line('eggs', 3, 'pc'),
+          line('flour', 200, 'g'),
+          line('milk', 1, 'cup'),
+          RICE,
+        ],
+        stacks: [
+          kept('Eggs', 3, 'pc'),
+          kept('Flour', 200, 'g'),
+          kept('Milk', 1, 'cup'),
+          kept('Rice', 300, 'g'),
+          kept('milk', 2, 'bottle'),
+        ],
+        left: [
+          ['Eggs', 0],
+          ['Flour', 0],
+          ['Milk', 0],
+          ['Rice', 0],
+          ['milk', 2],
+        ],
+        says: [
+          'Deducted 4 ingredients from pantry',
+          { detail: '3 foods ran out, now under Out of stock' },
         ],
       },
     ],
@@ -1674,7 +1725,10 @@ describe('without an account', () => {
       ['Flour', 250],
       ['Rice', 0.7],
     ]);
-    expect(success).toHaveBeenCalledWith('Deducted 1 ingredient from pantry');
+    expect(success).toHaveBeenCalledWith(
+      'Deducted 1 ingredient from pantry',
+      undefined,
+    );
   });
 
   it('is recorded alone with the pantry left as it was', async () => {

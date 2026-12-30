@@ -88,12 +88,15 @@ describe('a field in error', () => {
     });
   });
 
-  it('draws the neutral border without one', () => {
+  it('draws the neutral border without one, the brand colour while typed in', () => {
     render(<BaseInput label="Email" testID="email" />);
+    const { controlBorder, primary } = lightTheme.colors;
 
-    expect(boxOf('email')).toHaveStyle({
-      borderColor: lightTheme.colors.controlBorder,
-    });
+    expect(boxOf('email')).toHaveStyle({ borderColor: controlBorder });
+    fireEvent(screen.getByTestId('email'), 'focus');
+    expect(boxOf('email')).toHaveStyle({ borderColor: primary });
+    fireEvent(screen.getByTestId('email'), 'blur');
+    expect(boxOf('email')).toHaveStyle({ borderColor: controlBorder });
   });
 
   it('reads its message out as it appears', () => {

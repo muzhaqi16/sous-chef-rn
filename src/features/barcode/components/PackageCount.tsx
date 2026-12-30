@@ -26,8 +26,7 @@ export const PackageCount: React.FC<PackageCountProps> = ({
       numberAlone
       label={label}
       min={1}
-      wholeOnly
-      notation="decimal"
+      wholeOne={1}
       value={draft ?? String(count)}
       onChangeText={text => {
         const typed = parseFractionalInput(text);

@@ -2,6 +2,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   act,
   fireEvent,
+  renderHook,
   screen,
   userEvent,
   within,
@@ -19,8 +20,9 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { counted } from '#/test-utils/countedEvents';
-import { saidRecorded } from '#/test-utils/stockMessages';
+import { holds, saidRecorded } from '#/test-utils/stockMessages';
 import { kitTestIDs } from '#components/testIDs';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.generated';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { addPackage } from '#features/pantry/domain/scanList';
@@ -452,6 +454,8 @@ describe('what the pantry holds already', () => {
     unit: { symbol: 'pc' },
     storageState: 'AMBIENT',
   };
+  const NOW = new Date().toISOString();
+  const LAST_YEAR = '2025-03-01T12:00:00.000Z';
 
   it('is said of a product the add joins, and in another place where', async () => {
     scanned(TOMATO_CODE);
@@ -471,6 +475,70 @@ describe('what the pantry holds already', () => {
         }),
       ),
     ).toBeVisible();
+  });
+
+  it.each([
+    ['today', [{ id: 'new', quantity: 2, createdAt: NOW }]],
+    [
+      'again today, after it had run out',
+      [
+        {
+          id: 'old',
+          quantity: 0,
+          status: 'DEPLETED' as const,
+          createdAt: LAST_YEAR,
+          depletedAt: LAST_YEAR,
+        },
+        { id: 'new', quantity: 2, createdAt: NOW },
+      ],
+    ],
+  ])('says so of food added %s', async (_when, batches) => {
+    scanned(TOMATO_CODE);
+    await openFound(1, {
+      seed: aKitchen({
+        items: [{ ...HELD, createdAt: batches[0]?.createdAt, batches }],
+      }),
+    });
+
+    expect(
+      screen.getByText(new RegExp(`${t('scanList.addedToday')}$`)),
+    ).toBeVisible();
+  });
+
+  it('is only where the food goes, once it has run out', async () => {
+    const server = anApiKnowing(SHELF).answers(CreatePantryItemDocument, {
+      createPantryItem: {
+        __typename: 'CreatePantryItemPayload',
+        // The server adds to the row the food had.
+        pantryItem: {
+          id: HELD.id,
+          version: 2,
+          pantryId: PANTRY_ID,
+          itemName: HELD.name,
+          ...holds(1, 'unit-pc'),
+        },
+      },
+    });
+    scanned(TOMATO_CODE);
+    await openFound(1, {
+      server,
+      seed: aKitchen({ items: [{ ...HELD, quantity: 0 }] }),
+    });
+    const place = t('storageState.AMBIENT');
+    expect(screen.queryByText(/0 pc/)).toBeNull();
+    expect(
+      screen.queryByText(t('scanList.goesWhereKept', { place })),
+    ).toBeNull();
+
+    await putIn(barcodeTestIDs.scanListPlace, t('storageState.REFRIGERATED'));
+    expect(
+      screen.getByText(t('scanList.goesWhereKept', { place })),
+    ).toBeVisible();
+    await save(server, 1);
+
+    expect(
+      renderHook(() => usePantryItemsIn(PANTRY_ID)).result.current,
+    ).toMatchObject([{ id: HELD.id, heldQuantity: 1 }]);
   });
 
   // Opened from a cold start, the pantry's rows land after the list.
@@ -727,8 +795,10 @@ describe('a product the server refuses', () => {
     expect(screen.queryByText('Beans')).toBeNull();
 
     await openProduct('Tomatoes');
-    expect(screen.getAllByText(REASON).length).toBeGreaterThan(1);
+    // On the list's row and on the sheet's field, which a change to it clears.
+    expect(screen.getAllByText(REASON)).toHaveLength(2);
     type(barcodeTestIDs.scanAmountSize, '500');
+    expect(screen.getAllByText(REASON)).toHaveLength(1);
     await keep();
     await save(server, 3);
 

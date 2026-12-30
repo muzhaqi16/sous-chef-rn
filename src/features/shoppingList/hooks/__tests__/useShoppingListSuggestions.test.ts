@@ -4,7 +4,9 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { displayNames, type ItemNames } from '#/test-utils/builders/itemNames';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { useStore } from '#store';
 import { GetShoppingListSuggestionsDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
@@ -22,12 +24,15 @@ type Section = 'recentlyDeleted' | 'frequentlyAdded' | 'popular';
 interface SuggestionSeed {
   id: string;
   section: Section;
+  names?: ItemNames;
 }
 
-const suggestionRow = ({ id }: SuggestionSeed) => ({
+const suggestionRow = ({ id, section, names }: SuggestionSeed) => ({
   id,
   itemId: `item-${id}`,
   name: `Item ${id}`,
+  // A removed line is read under its own name alone.
+  ...(section !== 'recentlyDeleted' && { displayNames: displayNames(names) }),
   category: null,
   imageUrl: null,
   defaultUnitId: null,
@@ -106,6 +111,26 @@ describe('useShoppingListSuggestions', () => {
     expect(suggestions.current.grouped.recentlyDeleted).toHaveLength(2);
     expect(suggestions.current.grouped.frequentlyAdded).toHaveLength(1);
     expect(suggestions.current.grouped.popular).toHaveLength(1);
+  });
+
+  it("names a catalog food in the app's language, and a removed line as it was", async () => {
+    const suggestions = await answeredOn(
+      suggesting([
+        { id: '1', section: 'recentlyDeleted' },
+        { id: '2', section: 'frequentlyAdded', names: { es: 'Leche' } },
+        { id: '3', section: 'popular', names: { es: 'Huevos' } },
+      ]),
+    );
+
+    await inLanguage('es', () => {
+      const { recentlyDeleted, frequentlyAdded, popular } =
+        suggestions.current.grouped;
+      expect(
+        [recentlyDeleted, frequentlyAdded, popular].map(
+          rows => rows?.[0]?.name,
+        ),
+      ).toEqual(['Item 1', 'Leche', 'Huevos']);
+    });
   });
 
   it('is an error, not empty, when the read fails online', async () => {

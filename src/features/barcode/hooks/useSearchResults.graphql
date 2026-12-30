@@ -55,6 +55,10 @@ query ItemByLookup(
           }
         }
         name
+        displayNames {
+          language
+          text
+        }
         description
         netWeight {
           value
@@ -138,6 +142,10 @@ query ItemByLookup(
             version
             id
             name
+            displayNames {
+              language
+              text
+            }
           }
         }
         # A count unit here is the add's package unit; a measure is not.
@@ -201,6 +209,10 @@ query ItemByLookup(
 fragment useSearchResults_item on Item {
   id
   name
+  displayNames {
+    language
+    text
+  }
   description
   imageUrl
   canEdit
@@ -252,6 +264,10 @@ fragment useSearchResults_item on Item {
     typicalOf {
       id
       name
+      displayNames {
+        language
+        text
+      }
     }
   }
   type

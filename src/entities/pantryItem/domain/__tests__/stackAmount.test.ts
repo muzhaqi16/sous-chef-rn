@@ -6,6 +6,7 @@ import {
   stackMeasure,
   type StackContents,
   type StackMeasure,
+  wholeOneIn,
 } from '../stackAmount';
 
 const FLOUR: StackMeasure = { unitId: 'kg', packageSize: null, portions: null };
@@ -43,6 +44,38 @@ describe('stackAmountIn', () => {
     expect(
       stackAmountIn({ quantity: 2, unitId: 'can' }, 'pc', cake, new Map()),
     ).toBe(0.25);
+  });
+});
+
+describe('wholeOneIn', () => {
+  const EGGS: StackMeasure = {
+    unitId: 'pc',
+    packageSize: { quantity: 50, unitId: 'g' },
+    portions: null,
+  };
+  const CARTON: StackMeasure = {
+    unitId: 'carton',
+    packageSize: null,
+    portions: { quantity: 18, unitId: 'pc' },
+  };
+  /** A head of garlic, ten cloves of it in 50 g. */
+  const GARLIC: StackMeasure = {
+    ...EGGS,
+    portions: { quantity: 10, unitId: 'clove' },
+  };
+
+  it.each<[string, string | null, string, StackMeasure, number | null]>([
+    ['an egg, in pieces', 'pc', 'pc', EGGS, 1],
+    ['an egg, in dozens', 'pc', 'doz', EGGS, 1 / 12],
+    ['an egg, in what it weighs', 'pc', 'g', EGGS, 50],
+    ['an egg, in cartons of 18', 'pc', 'carton', CARTON, 1 / 18],
+    ['a clove, in cloves', 'clove', 'clove', GARLIC, 1],
+    ['no clove in a weight of the head', 'clove', 'g', GARLIC, null],
+    ['no clove in weighed heads', 'clove', 'pc', GARLIC, null],
+    ['nothing of a food that is split', null, 'pc', EGGS, null],
+  ])('reads %s', (_case, wholeOnlyUnitId, unitId, stack, expected) => {
+    const one = wholeOneIn(wholeOnlyUnitId, unitId, stack, UNITS);
+    expect(one).toEqual(expected === null ? null : expect.closeTo(expected));
   });
 });
 

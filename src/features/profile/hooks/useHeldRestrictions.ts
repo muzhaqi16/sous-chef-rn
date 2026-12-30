@@ -12,7 +12,7 @@ export interface HeldRestriction {
   diet: Diet | null;
   religiousDiet: ReligiousDiet | null;
   intolerance: Intolerance | null;
-  item: { id: string; name: string } | null;
+  item: { id: string } | null;
 }
 
 const keyOf = ({
@@ -50,7 +50,7 @@ export function useHeldRestrictions(homeId: string | null | undefined): {
       diet: diet ?? null,
       religiousDiet: religiousDiet ?? null,
       intolerance: intolerance ?? null,
-      item: item ? { id: item.id, name: item.name } : null,
+      item: item ? { id: item.id } : null,
     }));
 
   const byKey = new Map<string, HeldRestriction>();

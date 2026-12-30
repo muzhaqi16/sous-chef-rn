@@ -113,9 +113,9 @@ export interface UnitLabelOptions {
 // an engine without `Intl.PluralRules`, which some Hermes builds are.
 const pluralRulesByLanguage = new Map<string, Intl.PluralRules | null>();
 
-// The API's own pick (PluralForms): one where the language reads the number as
-// one, and for a part of one written as a fraction. A number reads by its size
-// as written, to three places: -1 is one, 0.0001 is zero.
+// One where the language reads the number as one, and for a part of one written
+// as a fraction. A number reads by its size as written, to three places: -1 is
+// one, 0.0001 is zero.
 function readsAsOne(
   quantity: number | null | undefined,
   notation: QuantityNotation,

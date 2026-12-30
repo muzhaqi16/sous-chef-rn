@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
@@ -98,26 +99,57 @@ beforeEach(() => {
 });
 
 describe('useDietaryProfile', () => {
-  it('reads the profile and its restrictions as the device holds them', () => {
-    const result = open();
+  it('reads the profile and its restrictions as the device holds them, a food by its name in the app’s language', async () => {
+    const result = open(
+      undefined,
+      anAccount({
+        id: 'user-1',
+        dietaryProfile: PROFILE,
+        restrictions: [
+          { id: 'r1', diet: 'VEGAN', severity: 'ALLERGY', notes: 'test' },
+          {
+            id: 'r2',
+            item: { id: 'bacon', name: 'Bacon', names: { es: 'Tocino' } },
+          },
+        ],
+      }),
+    );
 
     expect(result.current.loading).toBe(false);
     expect(result.current.profile).toMatchObject({
       id: 'dp-1',
       proteinTarget: 50,
       maxCookTimeMinutes: 60,
-      restrictions: [
-        { id: 'r1', diet: 'VEGAN', severity: 'ALLERGY', notes: 'test' },
-      ],
+    });
+    expect(result.current.restrictions).toMatchObject([
+      { id: 'r1', diet: 'VEGAN', severity: 'ALLERGY', notes: 'test' },
+      { id: 'r2', item: { id: 'bacon', name: 'Bacon' } },
+    ]);
+    await inLanguage('es', () => {
+      expect(result.current.restrictions?.[1]?.item).toEqual({
+        id: 'bacon',
+        name: 'Tocino',
+      });
     });
   });
 
-  it('is loading, with nothing to edit, until the account is held', () => {
-    const result = open(new EdgeServer(), null);
+  // A sign-in lands the account's row before its feed reads the restrictions.
+  it.each([
+    ['nothing of the account', null],
+    [
+      'only its row',
+      anAccount({ id: 'user-1', dietaryProfile: PROFILE, held: false }),
+    ],
+  ])(
+    'is loading, its restrictions unknown, while the device holds %s',
+    (_label, account) => {
+      const result = open(new EdgeServer(), account);
 
-    expect(result.current.loading).toBe(true);
-    expect(result.current.editableProfile).toBeNull();
-  });
+      expect(result.current.loading).toBe(true);
+      expect(result.current.restrictions).toBeNull();
+      expect(result.current.editableProfile).toBeNull();
+    },
+  );
 
   it('offers the server defaults to edit when the user has no profile row', () => {
     const result = open(new EdgeServer(), holding(null));
@@ -148,9 +180,9 @@ describe('useDietaryProfile', () => {
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toHaveLength(1);
     expect(result.current.profile?.id).toBe('dp-new');
     expect(
-      result.current.profile?.restrictions.map(r => r.diet ?? r.intolerance),
+      result.current.restrictions?.map(r => r.diet ?? r.intolerance),
     ).toEqual(expect.arrayContaining(['VEGAN', 'GLUTEN']));
-    expect(result.current.profile?.restrictions).toHaveLength(2);
+    expect(result.current.restrictions).toHaveLength(2);
   });
 
   // The API reads null as "clear it": a removed limit or target must reach it.
@@ -277,7 +309,7 @@ describe('useDietaryProfile', () => {
         },
       },
     ]);
-    expect(result.current.profile?.restrictions.at(-1)).toMatchObject({
+    expect(result.current.restrictions?.at(-1)).toMatchObject({
       intolerance: 'PEANUT',
       severity: 'ALLERGY',
     });
@@ -317,7 +349,7 @@ describe('useDietaryProfile', () => {
       },
     ]);
     expect(
-      result.current.profile?.restrictions.find(r => r.id === 'r-bacon')?.item,
+      result.current.restrictions?.find(r => r.id === 'r-bacon')?.item,
     ).toMatchObject({ id: 'concept-bacon', name: 'Bacon' });
   });
 
@@ -352,7 +384,7 @@ describe('useDietaryProfile', () => {
   it.each(removals)('takes off a restriction %s', async (_label, server) => {
     const edge = server();
     const result = open(edge);
-    expect(result.current.profile?.restrictions).toHaveLength(1);
+    expect(result.current.restrictions).toHaveLength(1);
 
     const success = await act(() =>
       result.current.removeDietaryRestriction('r1'),
@@ -362,7 +394,7 @@ describe('useDietaryProfile', () => {
     expect(edge.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([
       { input: { id: 'r1' } },
     ]);
-    expect(result.current.profile?.restrictions).toHaveLength(0);
+    expect(result.current.restrictions).toHaveLength(0);
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 });

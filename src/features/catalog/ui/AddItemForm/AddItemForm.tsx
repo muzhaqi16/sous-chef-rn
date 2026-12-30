@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useEffectEvent, useState } from 'react';
 import type { AddItemFieldRefusal } from '#features/catalog/types';
 import { useTranslation } from '#i18n';
 import { errorService } from '#services/errorService';
@@ -225,7 +225,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
       imageUrl: '',
       tags: [],
       storageState: 'AMBIENT',
-      type: 'FOUNDATION',
+      type: 'FOOD',
       shelfLifeDays: undefined,
       shelfLifeOpenedDays: undefined,
       baseDimension: '',
@@ -282,14 +282,13 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
     handleSubmit,
     setValue,
     setError,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, isSubmitted },
   } = useForm<CreateItemFormData>({
     // Only the review path mandates a note — see `requiresEditNote`.
     resolver: yupResolver(
       requiresEditNote(mode) ? suggestItemEditSchema : createItemSchema,
     ) as Resolver<CreateItemFormData>,
     defaultValues: getInitialValues(),
-    mode: 'onChange',
   });
   useSheetUnsavedInput(isDirty);
 
@@ -305,11 +304,12 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
     return [...primary, ...advanced];
   };
 
+  const takeUpc = useEffectEvent((upc: string) =>
+    setValue('upc', upc, { shouldValidate: isSubmitted }),
+  );
   useEffect(() => {
-    if (initialData?.upc) {
-      setValue('upc', initialData.upc, { shouldValidate: true });
-    }
-  }, [initialData?.upc, setValue]);
+    if (initialData?.upc) takeUpc(initialData.upc);
+  }, [initialData?.upc]);
 
   // Once per incoming brand: a brand typed over it clears the id.
   useEffect(() => {
@@ -322,7 +322,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
   const handleNetWeightEntriesChanged = (entries: NetWeightEntry[]) => {
     setNetWeightEntries(entries);
     setValue('netWeights', toNetWeightInputs(entries), {
-      shouldValidate: true,
+      shouldValidate: isSubmitted,
       shouldDirty: true,
     });
   };
@@ -330,7 +330,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
   const handleUnitEntriesChanged = (entries: UnitEntry[]) => {
     setUnitEntries(entries);
     setValue('units', toUnitInputs(entries), {
-      shouldValidate: true,
+      shouldValidate: isSubmitted,
       shouldDirty: true,
     });
   };

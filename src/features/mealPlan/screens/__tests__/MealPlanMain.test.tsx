@@ -605,11 +605,7 @@ describe('the meal plan tab', () => {
       expect(screen.getByText(offerOf(1))).toBeVisible();
       expect(screen.queryByTestId(shoppingListTestIDs.shareOffer)).toBeNull();
 
-      fireEvent(
-        screen.getByLabelText(new RegExp(offerOf(1))),
-        'accessibilityAction',
-        { nativeEvent: { actionName: 'notNow' } },
-      );
+      fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckNotNow));
 
       expect(
         await screen.findByTestId(shoppingListTestIDs.shareOffer),
@@ -1247,6 +1243,7 @@ describe('a meal', () => {
     ).toBe(t('a11y.markIncomplete'));
     expect(toastService.success).toHaveBeenCalledWith(
       tRecipes('recipes.markedCookedNotDeducted'),
+      undefined,
     );
   });
 });
@@ -1302,6 +1299,7 @@ describe('a planned meal, without an account', () => {
     ).toBe(t('a11y.markIncomplete'));
     expect(toastService.success).toHaveBeenCalledWith(
       tRecipes('recipes.deductedFromPantry', { count: 1 }),
+      undefined,
     );
     expect(server.requestsFor(MarkRecipeAsCookedDocument)).toEqual([]);
 

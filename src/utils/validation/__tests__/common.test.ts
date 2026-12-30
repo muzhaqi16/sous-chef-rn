@@ -11,6 +11,7 @@ import {
   positiveDecimalRule,
   quantityRule,
   reportValidationErrors,
+  wholeNumberRule,
 } from '../common';
 import { requirePlatform } from '#platform/install';
 
@@ -204,6 +205,34 @@ describe('positiveDecimalRule', () => {
     );
     await expect(optional.validate(' ')).resolves.toBe(' ');
     await expect(optional.validate('0')).rejects.toThrow();
+  });
+});
+
+describe('wholeNumberRule', () => {
+  const rule = wholeNumberRule(lazyMessage('errors.field.servingsMade'), {
+    min: 1,
+  });
+
+  it.each(['', '1', '12', '1,200', '2147483647'])('accepts %p', async value => {
+    await expect(rule.validate(value)).resolves.toBe(value);
+  });
+
+  it.each(['0', '-1', '1.5', '1/2', 'two', '2147483648'])(
+    'refuses %p',
+    async value => {
+      await expect(rule.validate(value)).rejects.toThrow(
+        'Enter a whole number of servings greater than zero',
+      );
+    },
+  );
+
+  it('refuses past the most it is given', async () => {
+    const toTwelve = wholeNumberRule(lazyMessage('errors.field.servingsMade'), {
+      min: 1,
+      max: 12,
+    });
+    await expect(toTwelve.validate('12')).resolves.toBe('12');
+    await expect(toTwelve.validate('13')).rejects.toThrow();
   });
 });
 

@@ -57,7 +57,7 @@ tree mounted, watchers included, so each write in the tab in front would run the
 
 ## Reading the instrumentation
 
-- **`useCommitTracking`** (formerly `useRenderTime`) (`render discarded: exceeded
+- **`useCommitTracking`** (`render discarded: exceeded
 1000ms cap`) measures wall time **between commits**. It includes network
   round-trips and idle time; it is not render cost. The "discarded" lines are noise.
 - **Blank cells are counted from mounted cells** (since 2026-08-20).
@@ -167,7 +167,8 @@ the sampled sessions. Instrumenting them would cost more than it tells you.
 
 ## Filtered modes
 
-The filtered pantry modes narrow on the server (`ModeConfig.serverFilters`,
-non-nullable so a new mode cannot ship without it). A client-only filter sees only
-the pages loaded. Their filters match `PantryStats` and `PantryItem.isLowStock`, and
-the `isLowStock` filter is not the `isLowStockAlertEnabled` opt-in.
+The filtered pantry modes narrow the pantry's stacks the device holds
+(`ModeConfig.serverFilters`, non-nullable so a new mode cannot ship without it), by
+the rules Today counts by. Low stock is a stack at or under its minimum: the API's
+`isLowStock` also takes every empty stack, and `isLowStockAlertEnabled` is only the
+notification opt-in.

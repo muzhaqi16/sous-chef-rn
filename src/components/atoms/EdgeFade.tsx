@@ -62,7 +62,15 @@ export const EdgeFade: React.FC<EdgeFadeProps> = ({
         side === 'left' ? styles.left : styles.right,
       ]}
     >
-      <Svg width="100%" height="100%">
+      {/* Drawn in a unit box stretched over the band: RN-SVG keeps a shape sized
+          in percent as first drawn when its view resizes, as a chip row does
+          with the text size. (react-native-svg 15.16.1) */}
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 1 1"
+        preserveAspectRatio="none"
+      >
         <Defs>
           <LinearGradient
             id={`edgeFade-${side}-${colorKey}`}
@@ -82,8 +90,8 @@ export const EdgeFade: React.FC<EdgeFadeProps> = ({
           </LinearGradient>
         </Defs>
         <Rect
-          width="100%"
-          height="100%"
+          width={1}
+          height={1}
           fill={`url(#edgeFade-${side}-${colorKey})`}
         />
       </Svg>

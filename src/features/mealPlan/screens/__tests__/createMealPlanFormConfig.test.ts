@@ -39,6 +39,7 @@ describe('the create-meal-plan schema', () => {
     ['name', { name: 'n'.repeat(256) }],
     ['description', { description: 'd'.repeat(2001) }],
     ['budget', { budget: 'sixty' }],
+    ['servings', { servings: '1.5' }],
   ])('refuses a %s the API would, on its field', async (field, typed) => {
     const error = await createMealPlanSchema
       .validate({ ...valid, name: 'Week one', ...typed })
@@ -66,9 +67,9 @@ describe('the plan the form states', () => {
     expect(newMealPlan({ ...filled, startsOn: null }, beside)).toBeNull();
   });
 
-  it("is a week of the person's own, with a blank description and unread servings left to defaults", () => {
+  it("is a week of the person's own, with a blank description and servings left to defaults", () => {
     expect(
-      newMealPlan({ ...filled, description: '  ', servings: 'x' }, beside),
+      newMealPlan({ ...filled, description: '  ', servings: '' }, beside),
     ).toEqual({
       name: 'Week one',
       planType: 'WEEKLY',

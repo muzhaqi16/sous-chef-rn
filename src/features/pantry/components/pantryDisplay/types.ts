@@ -26,6 +26,8 @@ export interface PantryContentRef {
 
 export interface PantryContentProps {
   ref?: Ref<PantryContentRef>;
+  /** Whose rows `items` are. */
+  pantryId: string | undefined;
   // Opaque fragment refs, unmasked by the leaf card. Carries `id` so the
   // keyExtractor and sort comparators work without unmasking.
   items: readonly PantryListNode[];
@@ -40,6 +42,8 @@ export interface PantryContentProps {
 
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  /** How many a search finds outside the filter it runs in. */
+  matchesElsewhere?: number;
 
   sortOption?: SortOption;
   sortDirection?: SortDirection;
@@ -51,6 +55,7 @@ export interface PantryContentProps {
   onItemConsume?: (id: string) => void;
   onItemWaste?: (id: string) => void;
   onItemRestock?: (id: string) => void;
+  onItemFixCount?: (id: string) => void;
   onItemFreeze?: (id: string) => void;
   onItemStillGood?: (id: string) => void;
 
@@ -98,6 +103,14 @@ export interface PantryEmptyStateProps {
   pantriesHidden?: boolean;
   onSelectHome?: () => void;
   onCreatePantry?: () => void;
+  /** How many rows of the whole pantry have something left. */
   overallItemCount: number;
+  /** How many foods the pantry is out of. */
+  foodsOutCount: number;
+  /** How many a search finds outside the filter it runs in. */
+  matchesElsewhere?: number;
+  /** Leaves the filter for the whole pantry, keeping the search. */
+  onShowAll?: () => void;
+  onShowOutOfStock?: () => void;
   failure?: PantryItemsFailure | null;
 }

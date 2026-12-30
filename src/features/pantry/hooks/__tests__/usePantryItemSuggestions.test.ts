@@ -1,10 +1,12 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { displayNames } from '#/test-utils/builders/itemNames';
 import { aPantry } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { GetPantryItemSuggestionsDocument } from '#features/pantry/graphql/pantry.generated';
 import { requirePlatform } from '#platform/install';
 import { useStore } from '#store';
@@ -21,6 +23,7 @@ const TODAY = todayKey();
 interface Row {
   id: string;
   name?: string;
+  displayNames?: ReturnType<typeof displayNames>;
   imageUrl?: string | null;
   /** What a held stack holds, in its own unit. */
   currentAmount?: { value: number; unitId: string } | null;
@@ -162,6 +165,39 @@ describe('usePantryItemSuggestions', () => {
     expect(ids(result.current.grouped.popular)).toEqual(['4']);
     expect(ids(result.current.grouped.frequentlyAdded)).toEqual(['5']);
     expect(ids(result.current.grouped.recentlyDeleted)).toEqual(['6']);
+  });
+
+  it("names a catalog food in the app's language, and an entry as the pantry has it", async () => {
+    const result = await answered(
+      suggesting({
+        lowStock: [{ id: '1', name: 'Milk' }],
+        recentlyDeleted: [{ id: '2', name: 'Milk' }],
+        frequentlyAdded: [
+          {
+            id: '3',
+            name: 'Milk',
+            displayNames: displayNames({ es: 'Leche' }),
+          },
+        ],
+        popular: [
+          {
+            id: '4',
+            name: 'Eggs',
+            displayNames: displayNames({ es: 'Huevos' }),
+          },
+        ],
+      }),
+    );
+
+    await inLanguage('es', () => {
+      const { lowStock, recentlyDeleted, frequentlyAdded, popular } =
+        result.current.grouped;
+      expect(
+        [lowStock, recentlyDeleted, frequentlyAdded, popular].map(
+          rows => rows?.[0]?.name,
+        ),
+      ).toEqual(['Milk', 'Milk', 'Leche', 'Huevos']);
+    });
   });
 
   describe('the context a row shows in place of its category', () => {

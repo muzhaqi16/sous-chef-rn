@@ -1,0 +1,18 @@
+# A food's names as an earlier search answered them.
+fragment cachedItemNames_item on Item {
+  id
+  name
+  displayNames {
+    language
+    text
+  }
+}
+
+fragment cachedItemNames_itemSuggestion on ItemSuggestion {
+  id
+  name
+  displayNames {
+    language
+    text
+  }
+}

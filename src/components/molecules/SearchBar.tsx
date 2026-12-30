@@ -51,7 +51,6 @@ type SearchBarProps = Omit<
   /** Shows a spinner in the field while a search is in flight. */
   isLoading?: boolean;
   containerStyle?: StyleProp<ViewStyle>;
-  inputStyle?: StyleProp<ViewStyle>;
   listName?: string;
   itemCount?: number;
   completedCount?: number;
@@ -95,7 +94,6 @@ export const SearchBar = ({
   isLoading = false,
   placeholder,
   containerStyle,
-  inputStyle,
   accessory,
   onPress,
   onClear,
@@ -149,7 +147,6 @@ export const SearchBar = ({
       value={text}
       onChangeText={handleChangeText}
       placeholder={resolvedPlaceholder}
-      style={inputStyle}
       containerStyle={[styles.inputContainer, commonStyles.shadow]}
       // A picker's field takes no press of its own: the picker clears it.
       showClearIcon={!onPress && text.length > 0}

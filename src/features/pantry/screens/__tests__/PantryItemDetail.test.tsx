@@ -22,6 +22,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { inLanguage } from '#/test-utils/inLanguage';
 import {
   beforeTheReference,
   theReference,
@@ -419,6 +420,30 @@ describe('how long it has been in the pantry', () => {
 
     expect(shown(t('labels.today'))).toBe(true);
     expect(shown(t('labels.durationDays', { count: -1 }))).toBe(false);
+  });
+
+  it('starts again on the day it is bought after it had run out', async () => {
+    const at = (month: number, date: number) =>
+      new Date(2026, month - 1, date, 12, 0).toISOString();
+    clockAt(new Date(2026, 9, 8, 18, 0));
+
+    await openDetail({
+      stack: { ...MILK, createdAt: at(1, 5) },
+      batches: [
+        {
+          id: 'january',
+          quantity: 0,
+          status: 'DEPLETED',
+          createdAt: at(1, 5),
+          depletedAt: at(10, 1),
+        },
+        { id: 'october', quantity: 2, createdAt: at(10, 8) },
+      ],
+    });
+
+    expect(shown(t('labels.today'))).toBe(true);
+    expect(shown('Oct 8, 2026')).toBe(true);
+    expect(shown('Jan 5, 2026')).toBe(false);
   });
 });
 
@@ -1171,13 +1196,23 @@ describe('nutrition', () => {
     expect(shown('64')).toBe(true);
   });
 
-  it("titles a concept's values as typical", async () => {
+  it("titles a concept's values as typical, in the app's language", async () => {
     await openDetail({
-      stack: { ...MILK, nutrition: { calories: 64, typicalOf: 'milk' } },
+      stack: {
+        ...MILK,
+        nutrition: {
+          calories: 64,
+          typicalOf: 'milk',
+          typicalNames: { es: 'leche' },
+        },
+      },
     });
 
     expect(shown(t('labels.typicalFor', { concept: 'milk' }))).toBe(true);
     expect(shown(t('pantryItemDetail.nutrition'))).toBe(false);
+    await inLanguage('es', () => {
+      expect(shown(t('labels.typicalFor', { concept: 'leche' }))).toBe(true);
+    });
   });
 });
 

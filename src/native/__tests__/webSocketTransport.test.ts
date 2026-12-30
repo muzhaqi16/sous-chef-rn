@@ -1,12 +1,5 @@
 import { LaunchArguments } from 'react-native-launch-arguments';
-import { changeLanguage, getResolvedLanguage } from '#i18n';
 import { requirePlatform } from '#platform/install';
-import { anAccount } from '#/test-utils/builders/account';
-import { listensForPokes } from '#/test-utils/builders/feed';
-import {
-  EdgeServer,
-  renderHookOnDevice,
-} from '#/test-utils/builders/renderOnDevice';
 
 jest.mock('react-native-launch-arguments', () => ({
   LaunchArguments: { value: jest.fn(() => ({})) },
@@ -26,17 +19,15 @@ class RecordingWebSocket {
 }
 
 const realWebSocket = global.WebSocket;
-const startingLanguage = getResolvedLanguage();
 // The build's client key, as the host's environment carries it.
 const environment = requirePlatform('environment');
 beforeAll(() => {
   Object.assign(global, { WebSocket: RecordingWebSocket });
   environment.API_KEY = 'client-key';
 });
-afterAll(async () => {
+afterAll(() => {
   Object.assign(global, { WebSocket: realWebSocket });
   delete environment.API_KEY;
-  await changeLanguage(startingLanguage);
 });
 
 // Loaded once the runtime's WebSocket records, as the module reads it on load.
@@ -52,41 +43,14 @@ const dialsThrough = () => {
 };
 
 describe('createNativeWebSocketTransport', () => {
-  it('sends the client key and the language on the upgrade request', async () => {
-    await changeLanguage('es');
-
+  it('sends the client key on the upgrade request', () => {
     const socket = dialsThrough();
 
     expect(socket).toBeInstanceOf(RecordingWebSocket);
     expect(dialled.at(-1)).toEqual({
       url: 'wss://api.test/graphql',
-      options: {
-        headers: { 'x-api-key': 'client-key', 'accept-language': 'es' },
-      },
+      options: { headers: { 'x-api-key': 'client-key' } },
     });
-  });
-
-  // Events carry names in the socket's language, which only a dial sets.
-  it('re-dials on a language switch, and only on a real one', async () => {
-    await changeLanguage('es');
-    const server = new EdgeServer();
-    renderHookOnDevice(() => undefined, {
-      link: server.link,
-      seed: [anAccount({ id: 'user-1' })],
-      feed: true,
-    });
-    await listensForPokes(server);
-    dialsThrough();
-
-    await changeLanguage('es');
-    expect(server.sockets()).toEqual([expect.objectContaining({ open: true })]);
-
-    await changeLanguage('it');
-    await listensForPokes(server, 2);
-    expect(server.sockets()).toEqual([
-      expect.objectContaining({ open: false }),
-      expect.objectContaining({ open: true }),
-    ]);
   });
 
   it('pings every 5 minutes under Detox, and leaves the default otherwise', () => {

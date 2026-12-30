@@ -118,6 +118,10 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
             version
             id
             name
+            displayNames {
+              language
+              text
+            }
           }
           severity
           notes
@@ -157,6 +161,10 @@ mutation AddDietaryRestriction($input: AddRestrictionInput!) {
           version
           id
           name
+          displayNames {
+            language
+            text
+          }
         }
         severity
         notes

@@ -7156,15 +7156,17 @@ type Item {
   ): [Item!]!
   """
   The item's display name in each language it has one in, by language tag:
-  one per language, beside its own name (name). A client shows the one in
-  the language its user's locale names, else name.
+  one per language, at most 100, beside its own name (name). A client shows
+  the one in the language its user's locale names, else name.
   """
+  displayNames: [ItemDisplayName!]!
+  """displayNames, in pages."""
   displayNamesConnection(
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
     first: Int = 20
-  ): ItemDisplayNameConnection!
+  ): ItemDisplayNameConnection! @deprecated(reason: "Use displayNames: the same names, whole, with no page to follow.")
   """
   This item's records in external catalogs such as USDA or Open Food Facts, with each source's own data, oldest first. isPrimary marks the authoritative one.
   """
@@ -7237,8 +7239,8 @@ type Item {
   """
   matchedVariation: ProductVariation
   """
-  The item's own name, as the catalog stores it. displayNamesConnection
-  holds its names in other languages; the client picks among them.
+  The item's own name, as the catalog stores it. displayNames holds its
+  names in other languages; the client picks among them.
   """
   name: String!
   """
@@ -8072,14 +8074,16 @@ type ItemSuggestion {
   """The unit a one-tap add counts the item in, as Item.quickAddUnit"""
   defaultUnit: Unit
   """
-  The suggested item's display name in each language it has one in, as Item.displayNamesConnection.
+  The suggested item's display name in each language it has one in, as Item.displayNames.
   """
+  displayNames: [ItemDisplayName!]!
+  """displayNames, in pages."""
   displayNamesConnection(
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
     first: Int = 20
-  ): ItemDisplayNameConnection!
+  ): ItemDisplayNameConnection! @deprecated(reason: "Use displayNames: the same names, whole, with no page to follow.")
   """The item's unique identifier"""
   id: ID!
   """
@@ -8089,7 +8093,7 @@ type ItemSuggestion {
   """CONCEPT for what recipes name; PRODUCT for one brand and pack size"""
   level: ItemLevel!
   """
-  The item's own name, as Item.name; displayNamesConnection holds its names in other languages
+  The item's own name, as Item.name; displayNames holds its names in other languages
   """
   name: String!
   """
@@ -12617,7 +12621,11 @@ enum PantryAccuracy {
 Other members changed pantry items (NEW_ITEM_ADDED, ITEM_UPDATED, ITEM_DELETED; the type says which). While unread it is updated under its id, covering everything since the first change it reports.
 """
 type PantryChangeNotificationData {
-  """The display names of who made the changes."""
+  """How many people made the changes, those with no name included."""
+  actorCount: Int!
+  """
+  The display names of who made the changes. Someone with no name is left out, so it can be empty; actorCount counts them.
+  """
   actorNames: [String!]!
   """How many items changed."""
   itemCount: Int!
@@ -12823,7 +12831,8 @@ type PantryItem {
   itemId: ID!
   """
   The name shown for this stack: what the user typed when adding it, else the
-  catalog item's name. Editable, and replaced when the catalog item is renamed.
+  catalog item's name. Editable. A name that is the catalog item's own follows
+  a rename of it; any other stays.
   """
   itemName: String!
   """
@@ -13408,6 +13417,10 @@ type PantryItemSuggestion {
   tracking or retail unit, else a count.
   """
   defaultUnitId: ID
+  """
+  The catalog item's display name in each language it has one in, as Item.displayNames
+  """
+  displayNames: [ItemDisplayName!]!
   """Unique suggestion ID (itemId or pantryItemId depending on source)"""
   id: ID!
   """Primary image URL"""
@@ -13418,7 +13431,10 @@ type PantryItemSuggestion {
   What the removed stack held, in the unit it was tracked in (RECENTLY_DELETED source)
   """
   lastAmount: Quantity
-  """Item name for display"""
+  """
+  The stack's own name for LOW_STOCK, EXPIRING_SOON and RECENTLY_DELETED; the
+  catalog item's own name (Item.name) for the other sources
+  """
   name: String!
   """
   Pantry item ID - present for LOW_STOCK, EXPIRING_SOON and RECENTLY_DELETED, where it names the removed stack
@@ -18520,7 +18536,11 @@ type SharedDietaryRestriction {
 Other participants changed a shared list's items (SHARED_LIST_CHANGED). While unread it is updated under its id, covering everything since the first change it reports.
 """
 type SharedListChangedNotificationData {
-  """The display names of who made the changes."""
+  """How many people made the changes, those with no name included."""
+  actorCount: Int!
+  """
+  The display names of who made the changes. Someone with no name is left out, so it can be empty; actorCount counts them.
+  """
   actorNames: [String!]!
   """How many of the list's lines changed, each counted once."""
   changeCount: Int!
@@ -19038,7 +19058,7 @@ type ShoppingListItem {
   """
   item: Item
   """
-  The line's name as stored: the one the client gave it, else the catalog item's name when added; null when the add recorded none. The item's displayNamesConnection holds its names in other languages
+  The line's name as stored: the one the client gave it, else the catalog item's name when added; null when the add recorded none. A name that is the catalog item's own follows a rename of it; any other stays. The item's displayNames holds its names in other languages
   """
   itemName: String
   """
@@ -19385,6 +19405,10 @@ type ShoppingListSuggestion {
   """
   defaultUnitId: ID
   """
+  The catalog item's display name in each language it has one in, as Item.displayNames
+  """
+  displayNames: [ItemDisplayName!]!
+  """
   Unique suggestion ID (itemId or shoppingListItemId depending on source)
   """
   id: ID!
@@ -19398,7 +19422,10 @@ type ShoppingListSuggestion {
   sources, and for a removed line that named no unit
   """
   lastAmount: Quantity
-  """Item name for display"""
+  """
+  The removed line's own name for RECENTLY_DELETED; the catalog item's own
+  name (Item.name) for the other sources
+  """
   name: String!
   """
   When the household is predicted to run out, as a calendar day counted from

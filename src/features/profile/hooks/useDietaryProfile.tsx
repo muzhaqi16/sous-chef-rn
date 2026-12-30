@@ -28,20 +28,20 @@ import {
   newRestrictionRow,
   restrictionKindInputOf,
 } from '#features/profile/offline/restrictionRow';
+import { useCatalogName } from '#hooks/data/useCatalogName';
 import {
   heldReadLoading,
   readFeedAgain,
   useFeedStalled,
 } from '#hooks/data/feedState';
 
-/** The person's dietary profile with their own restrictions, oldest first. */
-type DietaryProfileWithRestrictions = DietaryProfile & {
-  readonly restrictions: readonly DietaryRestriction[];
+/** A restriction as a screen lists it: a food by its name in the app's language. */
+export type ShownRestriction = Omit<DietaryRestriction, 'item'> & {
+  readonly item: { readonly id: string; readonly name: string } | null;
 };
 
 /** What the server creates a profile with (`DietaryProfileRepository`). */
-const DIETARY_PROFILE_DEFAULTS: Omit<DietaryProfileWithRestrictions, 'id'> = {
-  restrictions: [],
+const DIETARY_PROFILE_DEFAULTS: Omit<DietaryProfile, 'id'> = {
   calorieTarget: null,
   proteinTarget: null,
   carbsTarget: null,
@@ -61,6 +61,7 @@ export const useDietaryProfile = () => {
   const client = useApolloClient();
   const part = useAccount().account?.dietaryProfile ?? null;
   const { restrictions, held } = useDietaryRestrictions();
+  const nameOf = useCatalogName();
   const offline = useIsApiUnavailable();
   const stalled = useFeedStalled();
   const loading = heldReadLoading({ held, offline, stalled });
@@ -90,8 +91,13 @@ export const useDietaryProfile = () => {
     present: 'none',
   });
 
-  const dietaryProfile: DietaryProfileWithRestrictions | null = part
-    ? { ...part, restrictions }
+  // Read as unknown, never as none: the account's row is there before its
+  // restrictions are, after a sign-in or an update.
+  const shownRestrictions: readonly ShownRestriction[] | null = held
+    ? restrictions.map(({ item, ...restriction }) => ({
+        ...restriction,
+        item: item && { id: item.id, name: nameOf(item) },
+      }))
     : null;
 
   const updateDietaryProfile = async (updates: DietaryProfileChanges) => {
@@ -147,10 +153,15 @@ export const useDietaryProfile = () => {
   };
 
   return {
-    profile: dietaryProfile,
+    profile: part,
+    /** The person's own, oldest first; null until the account is held. */
+    restrictions: shownRestrictions,
     // What an editor shows: the server's defaults until the first write
     // creates the profile. `null` only while the account is not held.
-    editableProfile: dietaryProfile ?? (held ? DIETARY_PROFILE_DEFAULTS : null),
+    editableProfile: shownRestrictions && {
+      ...(part ?? DIETARY_PROFILE_DEFAULTS),
+      restrictions: shownRestrictions,
+    },
     loading,
     state,
     refetch: readFeedAgain,

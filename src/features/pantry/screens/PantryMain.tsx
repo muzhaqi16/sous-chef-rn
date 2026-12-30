@@ -7,8 +7,9 @@ import {
 } from 'react-native';
 import { useTranslation } from '#i18n';
 import { useAnimatedReaction } from 'react-native-reanimated';
-import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useLinkedId } from '#hooks/navigation/useLinkedId';
 import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
@@ -33,10 +34,11 @@ import {
 } from '#hooks/settings/useFeatureHint';
 import { GUIDE_TOURS } from '#domain/guides';
 import { Telemetry } from '#services/telemetry';
-import { takePantryScrollToTop } from '#store/accessors';
+import { openFixCount, takePantryScrollToTop } from '#store/accessors';
 import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
 import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { useStillGood } from '#features/pantry/hooks/useStillGood';
+import { useLinkedPantry } from './useLinkedPantry';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -59,6 +61,9 @@ import { Screen } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
+import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
+import { locationCountsOf } from '#features/pantry/hooks/usePantryManagement';
+import { useToday } from '#hooks/app/useToday';
 import { useSoonestDatedItem } from '#features/pantry/hooks/useSoonestDatedItem';
 import { sortOptionLabelKey } from '#features/pantry/components/PantrySortModal';
 import { IconButton } from '#components/atoms/IconButton';
@@ -100,17 +105,9 @@ const PantryMainInner: React.FC = () => {
   } = useAppNavigation();
   const { setOverlayOpen, scrollTabBarHidden } = useTabBarSetters();
 
-  // Deep link `pantry?homeId=` switches the active home. Tab-route params type
-  // as `object` in RN's global param list, so read the query param directly.
-  const route = useRoute();
-  const deepLinkedHomeId = (route.params as { homeId?: string } | undefined)
-    ?.homeId;
-  const setSelectedHomeId = useSetSelectedHomeId();
-  useEffect(() => {
-    if (deepLinkedHomeId) {
-      setSelectedHomeId(deepLinkedHomeId);
-    }
-  }, [deepLinkedHomeId, setSelectedHomeId]);
+  // A link names a home (`pantry?homeId=`), a notification its pantry.
+  useLinkedId('homeId', useSetSelectedHomeId());
+  const dropLinkedPantry = useLinkedPantry();
 
   const {
     scrollBeginDragHandler,
@@ -175,7 +172,10 @@ const PantryMainInner: React.FC = () => {
     pantries: screen.pantries,
     selectedPantryId: screen.pantry?.id,
     loading: screen.loading,
-    setSelectedPantryId: screen.setSelectedPantryId,
+    setSelectedPantryId: id => {
+      dropLinkedPantry();
+      screen.setSelectedPantryId(id);
+    },
     closeSelector,
     toPantrySettings,
     toPantryAnalytics,
@@ -193,7 +193,7 @@ const PantryMainInner: React.FC = () => {
   return (
     <PantryModalsProvider
       pantryId={screen.pantry?.id}
-      removeItem={screen.handleRemoveItem}
+      removeItem={screen.removeItem}
       navigateTo={stableNavigateTo}
       createLocation={screen.createLocation}
       creatingLocation={screen.creatingLocation}
@@ -462,6 +462,7 @@ function PantryMainContent({
     >
       <PantryContent
         ref={pantryContentRef}
+        pantryId={screen.pantry?.id}
         items={screen.pantryItems}
         locationFilter={screen.locationFilter}
         onLocationFilterChange={screen.handleLocationFilterChange}
@@ -470,6 +471,7 @@ function PantryMainContent({
         onAddLocation={handleAddLocationPress}
         searchQuery={screen.searchQuery}
         onSearchChange={screen.setSearchQuery}
+        matchesElsewhere={screen.matchesElsewhere}
         sortOption={screen.pantrySortOption}
         sortDirection={screen.pantrySortDirection}
         onSortChange={screen.handleSortChange}
@@ -479,6 +481,7 @@ function PantryMainContent({
         onItemConsume={permissions.canEditItems ? handleConsumeItem : undefined}
         onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
         onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
+        onItemFixCount={permissions.canEditItems ? openFixCount : undefined}
         onItemFreeze={permissions.canEditItems ? handleFreezeItem : undefined}
         onItemStillGood={permissions.canEditItems ? askStillGood : undefined}
         noHomeSelected={screen.noHomeSelected}
@@ -545,6 +548,8 @@ const PantryMainFallback: React.FC = () => {
   const { t } = useTranslation('pantry');
   const { pantry } = useCurrentPantry();
   const { option: pantrySortOption } = usePantrySort();
+  const { counts } = useHeldPantryCounts(pantry?.id ?? null, useToday());
+  const locationCounts = counts && locationCountsOf(counts);
   return (
     // The loaded screen's header, controls and list inset, with the same
     // title, so nothing moves when it mounts.
@@ -576,7 +581,13 @@ const PantryMainFallback: React.FC = () => {
               }}
             />
             <ChipScrollRow<LocationFilter>
-              options={getDefaultPantryTabs(t)}
+              // A number widens its chip, so it is here from the first frame.
+              options={getDefaultPantryTabs(t, {
+                outOfStock: !!locationCounts && locationCounts.outOfStock > 0,
+              }).map(tab => ({
+                ...tab,
+                ...(locationCounts ? { count: locationCounts[tab.key] } : {}),
+              }))}
               selected="all"
               onSelect={noop}
               edgeFadeColor="background"

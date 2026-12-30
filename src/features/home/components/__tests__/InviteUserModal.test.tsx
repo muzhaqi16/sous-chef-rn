@@ -10,6 +10,7 @@ import { InviteUserModal } from '#features/home/components/InviteUserModal';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
+import { lightTheme } from '#theme/themes';
 
 beforeEach(() => {
   useStore.setState({ isOnline: true, apiReachable: true });
@@ -136,6 +137,7 @@ describe('InviteUserModal', () => {
     fireEvent.changeText(emailInput, 'not-an-email');
     await user.press(screen.getByText('Send invite'));
     expect(screen.getByText('Please enter a valid email address')).toBeTruthy();
+    expect(emailInput).toHaveStyle({ borderColor: lightTheme.colors.error });
   });
 
   it.each([

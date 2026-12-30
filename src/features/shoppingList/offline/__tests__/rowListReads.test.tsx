@@ -201,8 +201,7 @@ it.each([
 const reachRead = (listIds: readonly string[]) => {
   heldReplica()?.transaction(tx => {
     writeReach(tx, 'SHOPPING_LIST', listIds);
-    for (const id of listIds)
-      writePosition(tx, 'SHOPPING_LIST', id, 'c1', { at: 0, language: 'en' });
+    for (const id of listIds) writePosition(tx, 'SHOPPING_LIST', id, 'c1', 0);
   });
 };
 

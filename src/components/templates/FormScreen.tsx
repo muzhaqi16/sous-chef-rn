@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { UnsavedChanges } from '#hooks/navigation/useFormScreenExit';
+import { useUnsavedInput } from '#hooks/ui/useUnsavedInput';
 import { Screen } from './Screen';
 
 interface FormScreenProps {
@@ -45,6 +46,7 @@ export const FormScreen: React.FC<FormScreenProps> = ({
 }) => {
   const { t } = useTranslation('common');
   const { navigation } = useAppNavigation();
+  useUnsavedInput(unsavedChanges.hasInput);
   usePreventRemove(unsavedChanges.hasInput, ({ data }) => {
     unsavedChanges.confirm(() => navigation.dispatch(data.action));
   });

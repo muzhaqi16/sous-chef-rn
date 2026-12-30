@@ -8,7 +8,7 @@ import { useRecordOnboardingProgress } from '#features/onboarding/store/onboardi
  * profile, where recipes read it. A count outside 1–20 is never sent.
  */
 export function useHouseholdAnswer() {
-  const { editableProfile, updateDietaryProfile } = useDietaryProfile();
+  const { profile, updateDietaryProfile } = useDietaryProfile();
   const { recordCooksFor } = useRecordOnboardingProgress();
   const latest = useRef<number | null>(null);
 
@@ -28,6 +28,6 @@ export function useHouseholdAnswer() {
   return {
     answer,
     /** The count already saved, shown again on a return; null when none. */
-    saved: editableProfile?.cooksFor ?? null,
+    saved: profile?.cooksFor ?? null,
   };
 }

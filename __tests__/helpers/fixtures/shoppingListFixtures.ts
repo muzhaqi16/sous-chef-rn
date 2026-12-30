@@ -114,7 +114,7 @@ export const listCollaborator = (
   canRemoveItems: false,
   canMarkPurchased: false,
   canInviteOthers: false,
-  sentAt: null,
+  sentAt: '2026-11-02T09:00:00.000Z',
   collaborator: {
     __typename: 'User',
     id: userId,
@@ -204,8 +204,7 @@ export function landLists(
   }
   heldReplica()?.transaction(tx => {
     if (reached) writeReach(tx, LIST_KIND, reached);
-    for (const { id } of lists)
-      writePosition(tx, LIST_KIND, id, 'c1', { at: 0, language: 'en' });
+    for (const { id } of lists) writePosition(tx, LIST_KIND, id, 'c1', 0);
   });
 }
 

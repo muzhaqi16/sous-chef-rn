@@ -37,7 +37,6 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { reportValidationErrors } from '#utils/validation/common';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import {
-  dayOffsetOf,
   mealRefOf,
   newMealTemplate,
   templateChanges,
@@ -114,7 +113,6 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     // person changed keeps what they typed.
     values: readValues,
     resetOptions: { keepDirtyValues: true },
-    mode: 'onTouched',
   });
   const { dirtyFields: templateDirty, isDirty: templateEdited } =
     templateForm.formState;
@@ -125,9 +123,12 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
   const itemForm = useForm<TemplateItemFormValues>({
     resolver: yupResolver(templateItemSchema),
     defaultValues: templateItemDefaults('BREAKFAST', cooksFor),
-    mode: 'onTouched',
   });
-  const { dirtyFields: itemDirty, isDirty: itemEdited } = itemForm.formState;
+  const {
+    dirtyFields: itemDirty,
+    isDirty: itemEdited,
+    isSubmitted: itemSubmitted,
+  } = itemForm.formState;
   // A meal added to a new template is held here until the template saves.
   const { unsavedChanges, leave } = useFormScreenExit(
     templateEdited || itemEdited || draftItems.length > 0,
@@ -186,7 +187,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     }
     itemForm.reset({
       ...templateItemDefaults(next.mealType, cooksFor),
-      itemDay: String(next.dayOffset),
+      itemDay: String(next.dayOffset + 1),
     });
     setEditingKey(null);
     setEditingServerId(null);
@@ -194,7 +195,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
 
   const loadItemIntoForm = (item: DraftItem) => {
     itemForm.reset({
-      itemDay: String(item.dayOffset),
+      itemDay: String(item.dayOffset + 1),
       itemMealType: item.mealType,
       itemName: item.customMealName,
       itemRecipeId: item.recipeId ?? '',
@@ -205,12 +206,16 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     setEditingServerId(item.serverId ?? null);
   };
 
+  // The name's rule reads the recipe: a meal is a recipe or a name of its own.
+  const recheckItemName = () => {
+    if (itemSubmitted) void itemForm.trigger('itemName');
+  };
+
   const handlePickRecipe = (recipeId: string, mealType: MealType) => {
     itemForm.setValue('itemRecipeId', recipeId);
     itemForm.setValue('itemRecipeName', readRecipeName(recipeId));
     itemForm.setValue('itemMealType', mealType, { shouldDirty: true });
-    // The recipe satisfies the name rule, so re-run it to clear a stale error.
-    void itemForm.trigger('itemName');
+    recheckItemName();
   };
 
   const handlePickCustomMeal = (name: string, mealType: MealType) => {
@@ -218,11 +223,13 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     itemForm.setValue('itemRecipeName', '');
     itemForm.setValue('itemName', name);
     itemForm.setValue('itemMealType', mealType, { shouldDirty: true });
+    recheckItemName();
   };
 
   const clearRecipe = () => {
     itemForm.setValue('itemRecipeId', '');
     itemForm.setValue('itemRecipeName', '');
+    recheckItemName();
   };
 
   // Reaching here means the sub-form's schema passed, so the missing-name rule
@@ -379,12 +386,14 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
       <Controller
         control={templateForm.control}
         name="defaultServings"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <AmountInput
             ref={field.ref}
             label={t('labels.defaultServings')}
             value={field.value}
             onChangeText={field.onChange}
+            error={fieldState.error?.message}
+            placeholder={String(DEFAULT_PLAN_SERVINGS)}
             min={1}
             step={1}
             notation="decimal"
@@ -547,16 +556,16 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         <Controller
           control={itemForm.control}
           name="itemDay"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <AmountInput
               ref={field.ref}
               label={t('mealTemplateBuilder.dayNumber')}
-              // The field holds a zero-based offset; the control shows day 1.
-              value={String((parseInt(field.value) || 0) + 1)}
+              value={field.value}
               onChangeText={text => {
                 itemForm.clearErrors('itemMealType');
-                field.onChange(String(dayOffsetOf(text)));
+                field.onChange(text);
               }}
+              error={fieldState.error?.message}
               min={1}
               step={1}
               notation="decimal"
@@ -566,12 +575,14 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         <Controller
           control={itemForm.control}
           name="itemServings"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <AmountInput
               ref={field.ref}
               label={t('labels.servings')}
               value={field.value}
               onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              placeholder={String(DEFAULT_PLAN_SERVINGS)}
               min={1}
               step={1}
               notation="decimal"

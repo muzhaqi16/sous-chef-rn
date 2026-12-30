@@ -8,6 +8,7 @@ import {
   unitLabel,
 } from '#utils/formatQuantity';
 import type { Amount } from '#domain/measure';
+import { splitsOne, toWholeOnes } from '#domain/wholeOnes';
 import {
   estimatedDraw,
   inTwoFigures,
@@ -108,6 +109,22 @@ export function judgeDeduction(
   shared: PantryActionSharedState,
   actionVerb: DeductionVerb,
 ): DeductionJudgement {
+  const judged = withinStock(quantityInput, shared, actionVerb);
+  const { wholeOne } = shared;
+  // All there is goes as held, even with a part of one in it.
+  if (!judged.ok || wholeOne === null || judged.amount === allHeld(shared)) {
+    return judged;
+  }
+  return splitsOne(judged.amount, wholeOne)
+    ? { ok: false, message: t('errors.countedWhole') }
+    : { ok: true, amount: toWholeOnes(judged.amount, wholeOne) };
+}
+
+function withinStock(
+  quantityInput: string,
+  shared: PantryActionSharedState,
+  actionVerb: DeductionVerb,
+): DeductionJudgement {
   const value = parseFractionalInput(quantityInput);
   if (value === null || isNaN(value) || value <= 0) {
     return {
@@ -155,6 +172,19 @@ export const allHeld = (shared: PantryActionSharedState): number | null =>
     ? shared.trackingQuantity / shared.exactFactor
     : shared.availableInSelectedUnit;
 
+/**
+ * Whether a deduction is told as all there is, which the server takes as held:
+ * all of a batch, or of a stack left with a part of what is only counted whole.
+ */
+export const takesAllAsHeld = (
+  amount: number,
+  shared: PantryActionSharedState,
+  fromBatch: boolean,
+): boolean =>
+  amount === allHeld(shared) &&
+  (fromBatch ||
+    (shared.wholeOne !== null && splitsOne(amount, shared.wholeOne)));
+
 /** What a deduction schema reads beyond the form (`useForm`'s `context`). */
 interface DeductionFormContext {
   shared: PantryActionSharedState;
@@ -192,6 +222,7 @@ export const deductionCap = (shared: PantryActionSharedState): string =>
     shared.availableInSelectedUnit,
     shared.activeUnitId,
     shared.conversionUnavailable,
+    shared.wholeOne,
   ].join('|');
 
 /**

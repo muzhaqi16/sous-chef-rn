@@ -41,6 +41,7 @@ import {
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useTranslation, type TranslateFn } from '#i18n';
 import { errorService } from '#services/errorService';
+import { useRanOutText } from '#features/catalog/hooks/useRanOutText';
 import { toastService } from '#services/toastService';
 import { usesWithoutAccount } from '#store/accessors';
 import { useUsesWithoutAccount } from '#store/useAppStore';
@@ -190,6 +191,7 @@ export function useRecipeIngredientMatching(
   const readingSystem = useReadingSystem();
   const { pantryId } = pantry;
   const withoutAccount = useUsesWithoutAccount();
+  const ranOutText = useRanOutText();
   const client = useApolloClient();
   const cookSheet = useCookLines(recipeId, servings, pantry);
   const { lines } = cookSheet;
@@ -364,12 +366,13 @@ export function useRecipeIngredientMatching(
     const rest = page?.pageInfo.hasNextPage
       ? await remainingUses(cookingLogId, page.pageInfo.endCursor, drawnOn)
       : [];
-    const outcome = cookOutcome(
-      entries,
-      data?.skippedIngredients ?? [],
-      [...recordedUses(page?.edges ?? [], drawnOn, units), ...(rest ?? [])],
-      { complete: !!page && rest !== null },
-    );
+    const uses = [
+      ...recordedUses(page?.edges ?? [], drawnOn, units),
+      ...(rest ?? []),
+    ];
+    const outcome = cookOutcome(entries, data?.skippedIngredients ?? [], uses, {
+      complete: !!page && rest !== null,
+    });
     const failed = outcome.undeducted.size;
     const deductedCount = Math.max(
       0,
@@ -377,7 +380,7 @@ export function useRecipeIngredientMatching(
         failed -
         outcome.unconfirmed.size,
     );
-    reportCook(deductedCount, failed, outcome, drawnOn);
+    reportCook(deductedCount, failed, outcome, uses, drawnOn);
 
     countReviewed({ consumed_count: deductedCount, failed_count: failed });
     return 'done';
@@ -405,18 +408,28 @@ export function useRecipeIngredientMatching(
       failed_count: skipped.length,
     });
     if (skipped.length === 0) {
-      reportCook(asked.size, 0, outcome, drawnOn);
+      reportCook(asked.size, 0, outcome, uses, drawnOn);
       return;
     }
-    toastService.warning(t('recipes.markedCooked'), {
-      detail: skippedCopy(t, {
-        count: skipped.length,
-        names: skipped.map(({ ingredient }) => ingredient.name),
-        allUnitConversion: skipped.every(
-          ({ option }) => option !== null && !option.held,
-        ),
-      }),
+    const undrawn = skippedCopy(t, {
+      count: skipped.length,
+      names: skipped.map(({ ingredient }) => ingredient.name),
+      allUnitConversion: skipped.every(
+        ({ option }) => option !== null && !option.held,
+      ),
     });
+    toastService.warning(t('recipes.markedCooked'), withRanOut(undrawn, uses));
+  };
+
+  /** What a cook's message adds: its own detail, and what ran out with it. */
+  const withRanOut = (
+    detail: string | null,
+    uses: readonly RecordedUse[],
+  ): { detail: string } | undefined => {
+    const drawn = uses.filter(({ quantityUsed }) => quantityUsed > 0);
+    const ranOut = ranOutText(drawn.map(({ pantryItemId }) => pantryItemId));
+    const said = [detail, ranOut].filter(Boolean).join(' ');
+    return said ? { detail: said } : undefined;
   };
 
   /** What the cook drew, stated from what it recorded. */
@@ -424,6 +437,7 @@ export function useRecipeIngredientMatching(
     count: number,
     failed: number,
     { short, unconfirmed }: CookOutcome,
+    uses: readonly RecordedUse[],
     drawnOn: ReadonlyMap<string, PantryItem>,
   ) => {
     if (unconfirmed.size > 0) {
@@ -439,7 +453,7 @@ export function useRecipeIngredientMatching(
         ? t('recipes.deductedFromPantryFailed', { count, failed })
         : t('recipes.deductedFromPantry', { count });
     if (short.length === 0) {
-      toastService.success(drawn);
+      toastService.success(drawn, withRanOut(null, uses));
       return;
     }
     const { shown, remainder } = cappedNames(
@@ -460,12 +474,15 @@ export function useRecipeIngredientMatching(
         });
       }),
     );
-    toastService.warning(drawn, {
-      detail:
+    toastService.warning(
+      drawn,
+      withRanOut(
         remainder > 0
           ? t('recipes.onlyLeftMore', { left: shown, count: remainder })
           : t('recipes.onlyLeft', { left: shown, count: short.length }),
-    });
+        uses,
+      ),
+    );
   };
 
   return {

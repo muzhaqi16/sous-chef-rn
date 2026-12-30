@@ -9,8 +9,7 @@ query AccountDeletionEligibility {
       resourceId
       resourceName
       # The count the English `message` states, as a number the copy can
-      # pluralize. `message` is deliberately NOT selected: it was fetched and
-      # discarded, since BLOCKER_COPY builds the sentence from `type`.
+      # pluralize: BLOCKER_COPY builds the sentence from `type`.
       memberCount
       collaboratorCount
     }

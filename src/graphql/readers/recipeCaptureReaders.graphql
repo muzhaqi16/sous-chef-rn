@@ -11,6 +11,10 @@ fragment RecipeCaptureReaders on RecipeCapture {
       candidates {
         item {
           id
+          displayNames {
+            language
+            text
+          }
           name
           version
         }

@@ -50,6 +50,21 @@ export interface NewListLine {
   readonly notes?: string | null;
   /** Where it sits among the list's lines. */
   readonly positionKey?: string | null;
+  /** Its brand by name, which the server matches or makes. */
+  readonly brandName?: string | null;
+  /** One package's net content, in `netWeightUnitId`: both or neither. */
+  readonly netWeight?: number | null;
+  readonly netWeightUnitId?: string | null;
+  /** 0 low, 1 medium, 2 high. */
+  readonly priority?: number | null;
+  /** The price of one of its unit, in the list's currency. */
+  readonly estimatedPrice?: Money | null;
+  readonly preferredStore?: {
+    readonly id: string;
+    readonly name: string;
+  } | null;
+  /** The aisle a shopper moved it to, over its item's. */
+  readonly movedToAisle?: Aisle | null;
   readonly source?: PlannedSource;
 }
 
@@ -109,7 +124,7 @@ export interface ListedLine {
   readonly shoppingList: { readonly id: string };
   readonly itemName: string | null;
   readonly quantity: number | null;
-  /** The amount as typed; the API echoes it as a float string. */
+  /** The amount as text: as typed, or a merged line's total in kitchen fractions. */
   readonly quantityInput: string | null;
   readonly updatedAt: string;
   readonly categoryName: string | null;
@@ -155,7 +170,7 @@ export interface EditedLine {
   readonly id: string;
   readonly itemName: string | null;
   readonly quantity: number | null;
-  /** The amount as typed; the API echoes it as a float string. */
+  /** The amount as text: as typed, or a merged line's total in kitchen fractions. */
   readonly quantityInput: string | null;
   /** The unit as typed, for a line naming none of the catalog's. */
   readonly unitLabel: string | null;
@@ -192,7 +207,7 @@ export interface LineDetail {
   readonly id: string;
   readonly itemName: string | null;
   readonly quantity: number | null;
-  /** The amount as typed; the API echoes it as a float string. */
+  /** The amount as text: as typed, or a merged line's total in kitchen fractions. */
   readonly quantityInput: string | null;
   /** The unit as typed, for a line naming none of the catalog's. */
   readonly unitLabel: string | null;

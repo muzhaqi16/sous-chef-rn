@@ -68,6 +68,7 @@ export function usePantryJobs(pantryId: string | undefined) {
 
   const handleConfirmConsume = ({
     quantity,
+    all,
     purpose,
     notes,
     usageUnitId,
@@ -75,6 +76,7 @@ export function usePantryJobs(pantryId: string | undefined) {
   }: StatedUse) =>
     recordUsage('consume', {
       quantity,
+      all,
       usageUnitId,
       estimate,
       usage: { purpose, notes: notes || undefined },
@@ -83,6 +85,7 @@ export function usePantryJobs(pantryId: string | undefined) {
 
   const handleConfirmWaste = ({
     quantity,
+    all,
     wasteReason,
     isComposted,
     isRecycled,
@@ -92,6 +95,7 @@ export function usePantryJobs(pantryId: string | undefined) {
   }: StatedWaste) =>
     recordUsage('waste', {
       quantity,
+      all,
       usageUnitId,
       estimate,
       usage: {

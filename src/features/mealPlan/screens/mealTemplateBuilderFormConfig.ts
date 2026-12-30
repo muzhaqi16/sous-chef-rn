@@ -6,10 +6,13 @@ import {
   MAX_PLAN_TEXT_LENGTH,
   MAX_TEMPLATE_DAY_OFFSET,
 } from '#features/mealPlan/domain/planLimits';
+import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   commaTagsRule,
   parseCommaTags,
   textUpTo,
+  wholeNumberRule,
+  wholeServingsRule,
 } from '#utils/validation/common';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import { startingServings } from '#domain/servings';
@@ -47,6 +50,7 @@ type TemplateFormDirty = Partial<
 
 /** One meal added to the template — its own form, on the same screen. */
 export interface TemplateItemFormValues {
+  /** The day as it is shown, from 1; blank is the first. */
   itemDay: string;
   itemMealType: MealType;
   itemName: string;
@@ -72,13 +76,19 @@ export const templateSchema: ObjectSchema<TemplateFormValues> = object({
     t('mealTemplateBuilder.nameRequiredMessage'),
   ),
   category: mixed<TemplateCategory>().oneOf(TEMPLATE_CATEGORIES).required(),
-  defaultServings: string().defined(),
+  defaultServings: wholeServingsRule,
   description: textUpTo(MAX_PLAN_TEXT_LENGTH),
   tags: commaTagsRule(MAX_TEMPLATE_TAGS),
 });
 
+const dayRefusal = () =>
+  t('mealTemplateBuilder.dayRange', { max: MAX_TEMPLATE_DAY_OFFSET + 1 });
+
 export const templateItemSchema: ObjectSchema<TemplateItemFormValues> = object({
-  itemDay: string().defined(),
+  itemDay: wholeNumberRule(dayRefusal, {
+    min: 1,
+    max: MAX_TEMPLATE_DAY_OFFSET + 1,
+  }),
   itemMealType: mixed<MealType>().oneOf(MEAL_TYPE_ORDER).required(),
   // A recipe names the meal itself, so only a custom meal needs a name.
   itemName: string()
@@ -91,7 +101,7 @@ export const templateItemSchema: ObjectSchema<TemplateItemFormValues> = object({
     }),
   itemRecipeId: string().defined(),
   itemRecipeName: string().defined(),
-  itemServings: string().defined(),
+  itemServings: wholeServingsRule,
 });
 
 export const templateDefaults = (
@@ -109,7 +119,7 @@ export const templateItemDefaults = (
   mealType: MealType,
   cooksFor: number | null = null,
 ): TemplateItemFormValues => ({
-  itemDay: '0',
+  itemDay: '1',
   itemMealType: mealType,
   itemName: '',
   itemRecipeId: '',
@@ -128,12 +138,8 @@ export const templateFormValues = (
   tags: template.tags.join(', '),
 });
 
-/** The day typed as the control shows it, from 1, as the offset the field holds. */
-export const dayOffsetOf = (typed: string): number =>
-  Math.min(MAX_TEMPLATE_DAY_OFFSET, Math.max(1, parseInt(typed) || 1) - 1);
-
 const servingsOf = (typed: string): number =>
-  parseInt(typed) || DEFAULT_PLAN_SERVINGS;
+  parseFractionalInput(typed) ?? DEFAULT_PLAN_SERVINGS;
 
 /** A meal names a saved recipe, else the custom name. */
 export function mealRefOf(
@@ -194,7 +200,7 @@ export const templateChanges = (
 export const templateMealOf = (
   values: TemplateItemFormValues,
 ): NewTemplateMeal & { servings: number } => ({
-  dayOffset: parseInt(values.itemDay) || 0,
+  dayOffset: (parseFractionalInput(values.itemDay) ?? 1) - 1,
   mealType: values.itemMealType,
   meal: mealRefOf(values),
   servings: servingsOf(values.itemServings),

@@ -1,13 +1,14 @@
 import React from 'react';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { translateIn } from '#i18n';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { PantryEmptyState } from '../PantryEmptyState';
+import type { PantryEmptyStateProps } from '../pantryDisplay/types';
 
 const t = translateIn('pantry');
 
-const renderEmpty = (state: { noPantries: boolean; pantriesHidden: boolean }) =>
+const renderEmpty = (state: Partial<PantryEmptyStateProps>) =>
   renderOnDevice(
     <PantryEmptyState
       showSkeletons={false}
@@ -16,6 +17,7 @@ const renderEmpty = (state: { noPantries: boolean; pantriesHidden: boolean }) =>
       locationFilter="all"
       tabs={[]}
       overallItemCount={0}
+      foodsOutCount={0}
       onCreatePantry={jest.fn()}
       {...state}
     />,
@@ -40,6 +42,7 @@ describe('PantryEmptyState offline', () => {
         locationFilter="all"
         tabs={[]}
         overallItemCount={3}
+        foodsOutCount={0}
       />,
     );
 
@@ -66,5 +69,26 @@ describe('PantryEmptyState', () => {
       screen.getByText(t('pantryScreen.pantriesHiddenTitle')),
     ).toBeTruthy();
     expect(screen.queryByText(t('pantryScreen.noPantriesAction'))).toBeNull();
+  });
+
+  it('says how many foods have run out of a pantry with none left, and leads to them', () => {
+    const onShowOutOfStock = jest.fn();
+    renderEmpty({ foodsOutCount: 12, onShowOutOfStock });
+
+    expect(screen.getByText(t('pantryScreen.allOutTitle'))).toBeTruthy();
+    expect(
+      screen.getByText(t('pantryScreen.allOutDescription', { count: 12 })),
+    ).toBeTruthy();
+    expect(screen.queryByText(t('empty.noPantryItems'))).toBeNull();
+
+    fireEvent.press(screen.getByText(t('pantryScreen.showOutOfStock')));
+    expect(onShowOutOfStock).toHaveBeenCalled();
+  });
+
+  it('invites the first item to a pantry that never had any', () => {
+    renderEmpty({});
+
+    expect(screen.getByText(t('empty.noPantryItems'))).toBeTruthy();
+    expect(screen.queryByText(t('pantryScreen.allOutTitle'))).toBeNull();
   });
 });

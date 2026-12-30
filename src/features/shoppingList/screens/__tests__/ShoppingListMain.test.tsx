@@ -38,6 +38,7 @@ import {
   type ShoppingListLineSeed,
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
+import NavigationService from '#services/NavigationService';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { alertService } from '#services/alertService';
@@ -69,7 +70,6 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ListFeedSnapshotDocument } from '#features/shoppingList/offline/listFeed.generated';
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
-import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
 import {
   ItemSuggestionsDocument,
   SearchItemsSemanticDocument,
@@ -187,14 +187,12 @@ const correctionsSent = () =>
     .requestsFor(CorrectPurchasedItemsStoreDocument)
     .map(({ input }) => input);
 
-/**
- * A sheet asks for what only an open one reads, which the server leaves
- * unanswered: the add sheet its suggestions, the move sheet the line's purchase.
- */
+/** The add sheet asks for suggestions, which only an open one reads; the server leaves them unanswered. */
 const addSheetOpened = () =>
   server.requested(GetShoppingListSuggestionsDocument);
-const moveSheetOpened = () =>
-  server.requested(MoveToPantryPurchaseInfoDocument);
+/** The move sheet's amount, which only an open one shows. */
+const moveSheet = () =>
+  screen.queryByTestId(shoppingListTestIDs.moveToPantryQuantity);
 
 /** Resolves when a tour shows the step, the signal its spotlight is up. */
 const stepViewed = (featureId: string) =>
@@ -374,9 +372,7 @@ async function pickGiantEagle(opener: string, field: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   resetSessionScopedStores();
-  server = new EdgeServer()
-    .holds(GetShoppingListSuggestionsDocument)
-    .holds(MoveToPantryPurchaseInfoDocument);
+  server = new EdgeServer().holds(GetShoppingListSuggestionsDocument);
   useStore.setState({
     selectedShoppingListId: 'list-1',
     isOnline: true,
@@ -399,9 +395,11 @@ describe('a list', () => {
     expect(screen.getByLabelText('Eggs')).toBeTruthy();
   });
 
-  it('is switched from the header', async () => {
+  it('is switched from the header, the other opening on what there is to buy', async () => {
     await openListTab();
     const user = userEvent.setup();
+    await user.press(purchasedTab());
+    expect(purchasedTab()).toBeSelected();
 
     await user.press(
       screen.getByTestId(shoppingListTestIDs.listSelectorButton),
@@ -409,6 +407,7 @@ describe('a list', () => {
     await user.press(screen.getByText('Weekend'));
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
+    expect(purchasedTab()).not.toBeSelected();
   });
 
   // The device remembers which list it showed, so its lines can come first.
@@ -438,8 +437,21 @@ describe('a list', () => {
     await expect(addSheetOpened()).resolves.toBeUndefined();
   });
 
-  it('is opened on the list a link names', async () => {
-    await openListTab({ params: { listId: 'list-2' }, selected: null });
+  it('is opened on the list a link names, each time it is opened', async () => {
+    const link = { listId: 'list-2' };
+    await openListTab({ params: link, selected: null });
+    expect(useStore.getState().selectedShoppingListId).toBe('list-2');
+
+    act(() => {
+      useStore.getState().setSelectedShoppingListId('list-1');
+    });
+    expect(useStore.getState().selectedShoppingListId).toBe('list-1');
+    act(() => {
+      NavigationService.navigate('Home', {
+        screen: 'ShoppingList',
+        params: { screen: 'ShoppingListMain', params: link },
+      });
+    });
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
   });
@@ -611,29 +623,21 @@ describe('the bought lines', () => {
       screen.getByTestId(shoppingListTestIDs.itemMoveToPantry('line-9')),
     );
 
-    await expect(moveSheetOpened()).resolves.toBeUndefined();
+    expect(moveSheet()).toBeOnTheScreen();
   });
 
   it.each([
     ['moves with the store corrected on its form', false],
     ['stays when that store is refused, and moves at its own next', true],
   ])('%s', async (_, refused) => {
-    correcting(refused ? ['line-9'] : [])
-      .answers(MoveToPantryPurchaseInfoDocument, {
-        shoppingListItem: {
-          id: 'line-9',
-          version: 1,
-          purchasesConnection: { edges: [] },
-        },
-      })
-      .holds(MoveShoppingItemToPantryDocument);
-    await server.release(MoveToPantryPurchaseInfoDocument);
+    correcting(refused ? ['line-9'] : []).holds(
+      MoveShoppingItemToPantryDocument,
+    );
     await openListTab({ lines: [bought('line-9', 'Oats', ALDI)] });
     fireEvent.press(purchasedTab());
     fireEvent.press(
       screen.getByTestId(shoppingListTestIDs.itemMoveToPantry('line-9')),
     );
-    await server.answered(MoveToPantryPurchaseInfoDocument);
 
     await pickGiantEagle(
       shoppingListTestIDs.moveToPantryStore,
@@ -1492,7 +1496,7 @@ describe('the first-shop guide and the tips', () => {
 
     fireEvent.press(screen.getByTestId(kitTestIDs.spotlightTarget));
 
-    await expect(moveSheetOpened()).resolves.toBeUndefined();
+    expect(moveSheet()).toBeOnTheScreen();
   });
 
   // Each tip is asked for, so the session's rationing of unasked ones, which

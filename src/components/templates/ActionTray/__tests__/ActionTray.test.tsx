@@ -1,5 +1,6 @@
 'use no memo';
 import React from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   act,
   fireEvent,
@@ -23,12 +24,16 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { hardwareBack } from '#/test-utils/hardwareBack';
+import { modalsPresented } from '#/test-utils/gorhomEdge';
 import { ActionTray } from '../ActionTray';
 import type { ActionTrayProps } from '../types';
+
+const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
 
 describe('ActionTray', () => {
   afterEach(() => {
     jest.restoreAllMocks();
+    jest.mocked(useSafeAreaInsets).mockReturnValue(NO_INSETS);
   });
 
   const tray = (
@@ -80,6 +85,16 @@ describe('ActionTray', () => {
       minWidth: lightTheme.sizes.touchTarget.min,
       minHeight: lightTheme.sizes.touchTarget.min,
     });
+  });
+
+  // The keyboard lifts it to the top of the room it is given, and it would stay.
+  it('rises with the keyboard no higher than the status bar, and comes back down', () => {
+    jest.mocked(useSafeAreaInsets).mockReturnValue({ ...NO_INSETS, top: 47 });
+    openTray();
+
+    const [presented] = modalsPresented();
+    expect(presented?.topInset).toBe(47);
+    expect(presented?.keyboardBlurBehavior).toBe('restore');
   });
 
   it('takes the Android back press only while the tray is open', () => {

@@ -347,7 +347,6 @@ function shownFields(
   const minQuantity = levelIn(stack, changes.minQuantity, levelUnitId);
   const restockQuantity = levelIn(stack, changes.restockQuantity, levelUnitId);
   return {
-    updatedAt: new Date().toISOString(),
     ...(changes.name !== undefined && { itemName: changes.name }),
     ...(changes.storageState && { storageState: changes.storageState }),
     ...(changes.condition && { condition: changes.condition }),

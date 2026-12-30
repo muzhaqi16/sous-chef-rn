@@ -22,14 +22,13 @@ const isThePiece = (ref: UnitRef) =>
  */
 export const inTheLineUnit: ReplayPreparer = (mutation, context) => {
   const input: unknown = mutation.variables.input;
-  const unitId =
+  const line =
     mutation.pendingWrite?.inputs.inLineUnit === true &&
     isRecord(input) &&
     typeof input.id === 'string'
-      ? lineUnitIdOf(
-          heldRow(SHOPPING_LIST_ITEM_TABLE, input.id)?.quantity ?? null,
-        )
+      ? heldRow(SHOPPING_LIST_ITEM_TABLE, input.id)
       : null;
+  const unitId = line && lineUnitIdOf(line);
   if (unitId === null) return withCurrentUnits(mutation, context);
   const restated = restatingUnits(input, ref =>
     isThePiece(ref) ? { id: unitId } : ref,

@@ -10,6 +10,7 @@ import { awaitsServer } from '#apollo/utils/settleMutation';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
+import { cappedNames } from '#utils/cappedNames';
 import { chunked } from '#utils/chunked';
 
 /** The API's cap on the lines one move sends: more go in several. */
@@ -70,10 +71,13 @@ export function useBatchMoveToPantry({
     let movedCount = 0;
     let alreadyThereCount = 0;
     let failedCount = 0;
-    const failed: { name: string; code?: string; errorId?: string | null }[] =
-      [];
+    const failed: {
+      name: string | undefined;
+      code?: string;
+      errorId?: string | null;
+    }[] = [];
     for (const chunk of chunked(lines, LINES_PER_MOVE)) {
-      const outcomeOnPhone = movesOnPhone(
+      const { nameOf, outcome } = movesOnPhone(
         chunk.map(line => line.shoppingListItemId),
       );
       const settled = await move.send(
@@ -97,11 +101,11 @@ export function useBatchMoveToPantry({
       }
       // With no server to say what it did, the phone's own rows do.
       if (settled.status === 'queued') {
-        const { moved, alreadyThere, leftNames } = outcomeOnPhone();
+        const { moved, alreadyThere, left } = outcome();
         movedCount += moved;
         alreadyThereCount += alreadyThere;
-        failedCount += leftNames.length;
-        failed.push(...leftNames.map(name => ({ name })));
+        failedCount += left.length;
+        failed.push(...left.map(id => ({ name: nameOf(id) })));
         continue;
       }
       const payload = appliedPayload(settled.data);
@@ -114,7 +118,7 @@ export function useBatchMoveToPantry({
       for (const line of payload.results) {
         if (line.didSucceed) continue;
         failed.push({
-          name: line.itemName,
+          name: nameOf(line.shoppingListItemId),
           code: line.failure?.code,
           errorId: line.failure?.errorId,
         });
@@ -182,18 +186,15 @@ export function useBatchMoveToPantry({
       toastService.info(t('moveToPantry.noItemsMoved'));
     }
 
-    // Reported separately so a partial success still says what did not land; the
-    // names are the user's own words, and nothing else from the failure is shown.
+    // Reported separately so a partial success still says what did not land. A
+    // line is named as the list names it: the server's name for one it refused
+    // can be an English placeholder.
     if (failedCount > 0) {
-      const names = failed
-        .map(line => line.name)
-        .slice(0, 3)
-        .join(', ');
+      const { shown: names } = cappedNames(
+        failed.map(line => line.name ?? t('labels.item')),
+      );
       toastService.error(
-        t('moveToPantry.failedItems', {
-          count: failedCount,
-          names,
-        }),
+        t('moveToPantry.failedItems', { count: failedCount, names }),
       );
     }
 

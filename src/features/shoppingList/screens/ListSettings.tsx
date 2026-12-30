@@ -139,7 +139,6 @@ const ListSettingsContent: React.FC<
       // keeps what they typed.
       values: readValues,
       resetOptions: { keepDirtyValues: true },
-      mode: 'onTouched',
     });
   const [name, isDefault, homeId, templateId] = useWatch({
     control,

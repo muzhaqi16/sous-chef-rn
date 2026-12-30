@@ -1,4 +1,5 @@
 import type { Diet, Intolerance } from '#domain/diet';
+import type { NamedItem } from '#domain/items/itemNames';
 import type { ReligiousDiet } from './account';
 
 /** A way of eating a person aims at, by the API's names. */
@@ -40,8 +41,8 @@ export interface DietaryRestriction {
   readonly intolerance: Intolerance | null;
   readonly healthGoal: HealthGoal | null;
   readonly religiousDiet: ReligiousDiet | null;
-  /** The food avoided, as the server stored it. */
-  readonly item: { readonly id: string; readonly name: string } | null;
+  /** The food avoided, by the catalog's names for it. */
+  readonly item: ({ readonly id: string } & NamedItem) | null;
   readonly severity: RestrictionSeverity;
   readonly notes: string | null;
 }

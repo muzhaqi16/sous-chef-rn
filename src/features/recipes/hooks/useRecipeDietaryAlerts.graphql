@@ -43,6 +43,10 @@ query RecipeDietaryAlerts(
                 version
                 id
                 name
+                displayNames {
+                  language
+                  text
+                }
               }
               severity
             }

@@ -75,8 +75,13 @@ fragment PantryItemReaders on PantryItem {
   }
   isLowStock
   isLowStockAlertEnabled
+  isWholePortionsOnly
   item {
     id
+    ancestors {
+      id
+      version
+    }
     canEdit
     canSuggest
     categories {
@@ -87,6 +92,7 @@ fragment PantryItemReaders on PantryItem {
       }
       isPrimary
     }
+    coveredRootIds
     images {
       id
       kind
@@ -98,6 +104,7 @@ fragment PantryItemReaders on PantryItem {
       id
       ...ItemPhotoReaders
     }
+    rootId
     shelfLifeDays
     shelfLifeOpenedDays
     shownNutrition {

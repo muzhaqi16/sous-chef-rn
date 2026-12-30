@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -41,6 +41,7 @@ import {
 import { receiptsTestIDs } from '../testIDs';
 import { useEarlierPurchases } from '../hooks/useEarlierPurchases';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { useRefusedField } from '#hooks/ui/useRefusedField';
 import type { ReceiptLineFact } from '#features/receipts/domain/lineFact';
 
 // The picker's choice for a line that is a purchase of its own.
@@ -95,30 +96,18 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
   const { resolveUnitId } = useResolveUnit();
   const { heldUnitFor, unitNamedBy } = useHeldUnitResolver();
   const unitTypeOf = (unitText: string) => heldUnitFor(unitText)?.type ?? null;
-  const {
-    control,
-    handleSubmit,
-    getValues,
-    getFieldState,
-    setValue,
-    setError,
-    trigger,
-    formState: { isDirty },
-  } = useForm<ReceiptLineFormValues, ReceiptLineFormContext>({
+  const form = useForm<ReceiptLineFormValues, ReceiptLineFormContext>({
     resolver: yupResolver(receiptLineSchema),
     context: { free: line.price === 0 && (line.discount ?? 0) > 0 },
     defaultValues: receiptLineDefaults(line, choice, unitTypeOf, asked),
   });
+  const { control, handleSubmit, getValues, setValue, setError, trigger } =
+    form;
+  const { isDirty, isSubmitted } = form.formState;
   useSheetUnsavedInput(isDirty);
 
-  // Shown on the field it names as the sheet opens, until that field changes.
   const refusedOn = refusal?.on ? REFUSED_FIELDS[refusal.on] : null;
-  const refusedMessage = refusal?.message;
-  useEffect(() => {
-    if (refusedOn && refusedMessage) {
-      setError(refusedOn, { type: 'server', message: refusedMessage });
-    }
-  }, [refusedOn, refusedMessage, setError]);
+  useRefusedField(form, refusedOn, refusal?.message);
 
   // `useWatch`, not `watch`: the compiler cannot memoize the latter's function.
   const itemId = useWatch({ control, name: 'itemId' });
@@ -128,12 +117,9 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
   const sizeInput = useWatch({ control, name: 'sizeInput' });
   // A bare count, or one in a counted unit, can say what each package holds.
   const countsPackages = takesContents(unitType);
-  // The whole-packages and size-unit rules read the size and the unit's kind.
+  // The whole-packages and size-unit rules read the unit's kind.
   const recheckPackages = () => {
-    if (getFieldState('quantityInput').invalid) void trigger('quantityInput');
-    if (getFieldState('sizeUnitDisplay').invalid) {
-      void trigger('sizeUnitDisplay');
-    }
+    if (isSubmitted) void trigger(['quantityInput', 'sizeUnitDisplay']);
   };
   const existingPurchaseId = useWatch({ control, name: 'existingPurchaseId' });
   // The purchase picked as the person saw it: it follows the read while the
@@ -309,7 +295,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                   if (!picked) return;
                   if (picked.itemId !== itemId) dropEarlierPick();
                   setValue('itemName', picked.itemName, {
-                    shouldValidate: true,
+                    shouldValidate: isSubmitted,
                     shouldDirty: true,
                   });
                   setValue('itemId', picked.itemId);
@@ -398,7 +384,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                   // A purchase still names what was bought: what the receipt prints.
                   if (on && !getValues('itemName').trim()) {
                     setValue('itemName', line.printed, {
-                      shouldValidate: true,
+                      shouldValidate: isSubmitted,
                     });
                   }
                 }}
@@ -422,7 +408,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
               error={quantityState.error?.message}
               testID={receiptsTestIDs.lineQuantity}
               unit={unitNamedBy(unitId, unitText) ?? null}
-              wholeOnly={statesContents({ unitType, sizeInput })}
+              wholeOne={statesContents({ unitType, sizeInput }) ? 1 : null}
               unitField={
                 <Controller
                   control={control}
@@ -464,6 +450,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
           <Controller
             control={control}
             name="sizeInput"
+            rules={{ deps: ['quantityInput', 'sizeUnitDisplay'] }}
             render={({ field: size, fieldState: sizeState }) => (
               <Controller
                 control={control}
@@ -475,10 +462,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                     sizeRef={size.ref}
                     unitRef={unit.ref}
                     size={size.value}
-                    onSizeChange={text => {
-                      size.onChange(text);
-                      recheckPackages();
-                    }}
+                    onSizeChange={size.onChange}
                     sizeError={sizeState.error?.message}
                     unit={unit.value}
                     onUnitChange={text => {

@@ -11,6 +11,8 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import type { CountedStock } from '#entities/pantryItem/packageRows';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
+import { RECIPE_ROW_TABLES } from '#entities/recipe/recipeRows.generated';
+import { LIST_ROW_TABLES } from '#entities/shoppingList/listRows.generated';
 import { referenceRowTables } from '#/test-utils/listRowSeed';
 import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import {
@@ -29,6 +31,7 @@ import {
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
+import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import {
   BatchStatus,
@@ -57,6 +60,8 @@ const NOW = '2026-12-01T12:00:00.000Z';
 // reference data, held beside it.
 const TABLES = [
   ...PANTRY_ROW_TABLES,
+  ...LIST_ROW_TABLES,
+  ...RECIPE_ROW_TABLES,
   STORAGE_LOCATION_TABLE,
   ...referenceRowTables(),
 ];
@@ -307,9 +312,8 @@ describe('UpdatePantryItem', () => {
       expect(stack('s-1')).toMatchObject({
         expiresOn: '2026-12-20',
         storageNotes: 'Door',
+        minQuantity: amount(5),
         earliestBatchExpiresOn: '2026-12-20',
-        // 4 held, at or under the new minimum of 5.
-        isLowStock: true,
       });
       expect(batch('b-1')).toMatchObject({
         expiresOn: '2026-12-20',
@@ -853,6 +857,135 @@ describe('CreatePantryItemUsage', () => {
 
     expect(stack('s-1')).toMatchObject({ heldQuantity: amount(3), version: 2 });
   });
+});
+
+describe("a stack's last change", () => {
+  const CAME = '2026-11-28T09:00:00.000Z';
+  const draw = (delta: number) =>
+    writeOf(
+      CreatePantryItemUsageDocument,
+      { input: { pantryItemId: 's-1' } },
+      { delta, batchId: 'b-1', usedUnitId: PIECE.id, now: NOW },
+    );
+  const count = (held: number) =>
+    writeOf(
+      UpdatePantryItemQuantityDocument,
+      { input: { id: 's-1' } },
+      { held, now: NOW },
+    );
+  const stockCheck = (found: Record<string, unknown>) =>
+    writeOf(
+      RecordPantryStockCheckDocument,
+      { input: { pantryId: 'pantry-1' } },
+      {
+        pantryId: 'pantry-1',
+        rows: [{ pantryItemId: 's-1', itemName: 'Milk', ...found }],
+        now: NOW,
+      },
+    );
+  const stillGood = {
+    today: '2026-12-06',
+    expiresOn: '2026-12-09',
+    expiryKind: ExpiryKind.PerishableEstimate,
+  };
+
+  // Until the server makes its package, this is the day a restock came.
+  it.each([
+    { after: 'using some', held: 4, write: () => draw(-1), changed: CAME },
+    { after: 'counting fewer', held: 4, write: () => count(3), changed: CAME },
+    {
+      after: 'a check that finds it still good',
+      held: 4,
+      write: () => stockCheck({ stillGood }),
+      changed: CAME,
+    },
+    {
+      after: 'a check that finds fewer',
+      held: 4,
+      write: () => stockCheck({ held: 2 }),
+      changed: CAME,
+    },
+    { after: 'using it up', held: 4, write: () => draw(-4), changed: NOW },
+    { after: 'counting none', held: 4, write: () => count(0), changed: NOW },
+    {
+      after: 'a check that finds none',
+      held: 4,
+      write: () => stockCheck({ held: 0 }),
+      changed: NOW,
+    },
+    {
+      after: 'a restock once it is out',
+      held: 0,
+      write: () =>
+        writeOf(
+          RestockPantryItemDocument,
+          { input: { id: 's-1' } },
+          { delta: 2, now: NOW },
+        ),
+      changed: NOW,
+    },
+  ])('is $changed after $after', ({ held, write, changed }) => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'pantry_item',
+          row: serverStack('s-1', {
+            version: 2,
+            quantity: amount(held),
+            heldQuantity: amount(held),
+            updatedAt: CAME,
+          }),
+        },
+      ],
+    });
+
+    showsAndHolds(write(), () => {
+      expect(stack('s-1')).toMatchObject({ updatedAt: changed });
+    });
+  });
+});
+
+describe('ChangePantryItemItem', () => {
+  it.each([
+    { was: "the old item's name", itemName: 'Milk', shown: 'Oat drink' },
+    { was: "the household's own", itemName: 'For coffee', shown: 'For coffee' },
+  ])(
+    'names the stack by the item alone, where it had $was',
+    ({ itemName, shown }) => {
+      const item = {
+        __typename: 'Item',
+        id: 'item-oat',
+        version: 1,
+        name: 'Oat drink',
+        storageState: StorageState.Ambient,
+      };
+      rows.applyServer({
+        rows: [
+          {
+            table: 'pantry_item',
+            row: serverStack('s-1', {
+              version: 2,
+              itemName,
+              item: { ...item, id: 'item-milk', name: 'Milk' },
+            }),
+          },
+        ],
+      });
+      const move = {
+        ...writeOf(ChangePantryItemItemDocument, {
+          input: { id: 's-1', itemId: item.id },
+        }),
+        inputs: { itemName: item.name, item },
+      };
+
+      showsAndHolds(move, () => {
+        expect(stack('s-1')).toMatchObject({
+          itemId: item.id,
+          itemName: shown,
+        });
+      });
+    },
+  );
 });
 
 describe('RestockPantryItem', () => {
@@ -1406,23 +1539,76 @@ describe('what packages hold, as a write moves the stack', () => {
 });
 
 describe('ConvertExpiredToWaste', () => {
-  const discard = () =>
+  const discard = (id = 's-1') =>
     writeOf(
       ConvertExpiredPantryItemToWasteDocument,
-      { input: { id: 's-1' } },
-      { whole: true, now: NOW },
+      { input: { id } },
+      { today: '2026-12-01', now: NOW },
     );
 
-  it('empties a batchless stack as spoiled at once, and after a reopen', () => {
+  it('throws out the package past its date at once, and after a reopen', () => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'pantry_item_batch',
+          row: serverBatch('b-1', {
+            quantity: amount(3),
+            expiresOn: '2026-11-30',
+          }),
+        },
+        {
+          table: 'pantry_item_batch',
+          row: serverBatch('b-2', { quantity: amount(1) }),
+        },
+        {
+          table: 'pantry_item',
+          row: serverStack('s-1', {
+            activeBatchCount: 2,
+            expiresOn: '2026-11-30',
+            earliestBatchExpiresOn: '2026-11-30',
+          }),
+        },
+      ],
+    });
+
     showsAndHolds(discard(), () => {
+      expect(batch('b-1')).toMatchObject({
+        status: BatchStatus.Wasted,
+        quantity: amount(0),
+        depletedAt: NOW,
+      });
       expect(stack('s-1')).toMatchObject({
-        quantity: { value: 0 },
-        heldQuantity: amount(0),
-        condition: ItemCondition.Spoiled,
-        isLowStock: true,
+        heldQuantity: amount(1),
+        activeBatchCount: 1,
+        expiresOn: '2026-12-05',
+        earliestBatchExpiresOn: '2026-12-05',
       });
     });
   });
+
+  it.each([
+    { packages: 'several packages', activeBatchCount: 2, left: 4 },
+    { packages: 'one package past its date', activeBatchCount: 1, left: 0 },
+  ])(
+    'leaves $left of a stack of $packages the phone holds no row of',
+    ({ activeBatchCount, left }) => {
+      rows.applyServer({
+        rows: [
+          {
+            table: 'pantry_item',
+            row: serverStack('s-9', {
+              activeBatchCount,
+              expiresOn: '2026-11-30',
+            }),
+          },
+        ],
+      });
+
+      showsAndHolds(discard('s-9'), () => {
+        expect(stack('s-9')).toMatchObject({ heldQuantity: amount(left) });
+      });
+    },
+  );
 
   it("settles on the server's stack and its restated batches", () => {
     const write = discard();

@@ -261,6 +261,8 @@ function generateScope(scope) {
       .update(JSON.stringify([answer, lifted, drizzleColumns]))
       .digest('hex')
       .slice(0, 16);
+    // The ones a create names; one deeper in a field only completes a copy.
+    const recordKeys = (table.records ?? []).filter(key => !key.includes('.'));
     return `/** A \`${table.typename}\` row as the ${
       scope.name
     } feed answers it, and as a write puts it. */
@@ -285,12 +287,16 @@ ${
  * the neutral record of each field in \`records\`.
  */
 export const ${defaultsConstant}: RowDefaults<${fieldsType}${
-        table.records?.length
-          ? `, ${table.records.map(key => `'${key}'`).join(' | ')}`
+        recordKeys.length > 0
+          ? `, ${recordKeys.map(key => `'${key}'`).join(' | ')}`
           : ''
       }> = {
   fields: ${renderValue(table.defaults.row, '  ')},
-  records: ${renderValue(table.defaults.records, '  ')},
+  records: ${renderValue(table.defaults.records, '  ')},${
+        Object.keys(table.defaults.nested).length > 0
+          ? `\n  nested: ${renderValue(table.defaults.nested, '  ')},`
+          : ''
+      }
 };
 
 `

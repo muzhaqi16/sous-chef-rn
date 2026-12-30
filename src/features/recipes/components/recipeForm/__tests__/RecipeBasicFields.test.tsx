@@ -1,7 +1,7 @@
 import React from 'react';
-import { TextInput } from 'react-native';
 import { screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { focusedInputs } from '#/test-utils/focusedInputs';
 import { translateIn } from '#i18n';
 import { Button } from '#components/molecules/Button';
 import type { RecipeFormState } from '#features/recipes/types';
@@ -36,16 +36,6 @@ const save = () =>
 const nameInput = () =>
   screen.getByPlaceholderText(t('recipes.namePlaceholder'));
 
-// React Native's mock gives every TextInput one shared `focus`; the instance
-// it was called on names the input.
-const focusedPlaceholder = (): unknown => {
-  const focus = jest.mocked(TextInput.prototype.focus);
-  const [last] = focus.mock.contexts.slice(-1) as Array<
-    { props: { placeholder?: string } } | undefined
-  >;
-  return last?.props.placeholder;
-};
-
 beforeEach(() => {
   jest.clearAllMocks();
 });
@@ -66,7 +56,9 @@ describe('RecipeBasicFields', () => {
     await save();
 
     expect(screen.getByText(t('recipes.nameRequired'))).toBeOnTheScreen();
-    expect(focusedPlaceholder()).toBe(t('recipes.namePlaceholder'));
+    expect(focusedInputs().at(-1)).toMatchObject({
+      placeholder: t('recipes.namePlaceholder'),
+    });
     expect(onValid).not.toHaveBeenCalled();
   });
 

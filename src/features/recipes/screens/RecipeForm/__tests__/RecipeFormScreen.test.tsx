@@ -520,7 +520,7 @@ describe('a capture', () => {
     });
 
   // A caption that lists ingredients and no method ends INCOMPLETE.
-  it('opens filled with what an incomplete capture read, saving nothing', async () => {
+  it('opens filled with what an incomplete capture read, and asks for the rest on Save', async () => {
     const server = captured(
       serving().holds(CreateRecipeDocument),
       'capture-1',
@@ -537,6 +537,8 @@ describe('a capture', () => {
 
     expect(screen.getByDisplayValue('Miso salmon')).toBeTruthy();
     expect(screen.getByText('1 tbsp honey')).toBeTruthy();
+    expect(screen.queryByText(t('recipes.stepRequired'))).toBeNull();
+    await userEvent.setup().press(formSave());
     expect(screen.getByText(t('recipes.stepRequired'))).toBeTruthy();
     expect(server.requestsFor(CreateRecipeDocument)).toEqual([]);
   });
@@ -1013,6 +1015,25 @@ describe('each entry the schema refuses', () => {
           screen.getByPlaceholderText(t('labels.commaSeparated')),
           TAGS,
         );
+      },
+    ],
+    [
+      'part of a serving, half a minute and calories left unfinished',
+      {
+        servings: '1.5',
+        prepTimeMinutes: '1/2',
+        cookTimeMinutes: '7.5',
+        caloriesPerServing: '420/',
+      },
+      async user => {
+        const over = async (label: string, typed: string) => {
+          await user.clear(screen.getByLabelText(label));
+          await user.type(screen.getByLabelText(label), typed);
+        };
+        await over(t('labels.servings'), '1.5');
+        await over(t('recipes.prepTimeMin'), '1/2');
+        await over(t('recipes.cookTimeMin'), '7.5');
+        await over(t('recipes.caloriesPerServing'), '420/');
       },
     ],
   ];

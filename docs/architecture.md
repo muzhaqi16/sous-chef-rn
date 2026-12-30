@@ -854,7 +854,7 @@ those repos.
 | The barcode miss/result flow; the embedding model                                                                                                       | reaches the scan through a resolution step, never its own lookup                                                                                                                                                         |
 | `receipts` feature; the add sheet's receipt action; `usePantryIntake`; `ReceiptParser`                                                                  | implements `ReceiptParser`                                                                                                                                                                                               |
 | Stock writes: `stockAmountOf` / `boughtAmountOf` (`src/domain/stockAmount.ts`), the one create `usePantryIntake` and the one restock `usePantryRestock` | states what was bought through `stockAmount.ts` and writes through those two hooks, never its own mutation (a confirmed receipt alone goes as one check-in, below); a count naming no unit goes through `boughtAmountOf` |
-| Per-language names and search; the language header; the `languageChanged` resync event                                                                  | adds names as synonyms in their language                                                                                                                                                                                 |
+| Per-language names (`displayNames`, read through `useCatalogName`) and search                                                                           | adds names as synonyms in their language                                                                                                                                                                                 |
 
 **Receipt reading.** The phone reads a receipt first, by the rules the server reads with (`@muzhaqi16/receipt-rules`, pinned to an exact version), and the server reads only what they refuse. Every reading is in the API's shape, and `fromServerReceipt` copies its lines and adds none of its own.
 
@@ -915,11 +915,21 @@ Inside `MainApp`, `HomeTabs` is a bottom tab navigator built from `TAB_FEATURES`
 a per-feature native stack: `TodayStack`, `PantryStack`, `ShoppingListStack`,
 `RecipeStack`, `MealPlanStack`.
 
-Two structural decisions worth knowing:
+Three structural decisions worth knowing:
 
 - **Detail screens are root-level siblings of `HomeTabs`, not nested inside tab
   stacks.** This keeps the floating tab bar structurally off detail screens and
   avoids a stuck-hidden race.
+- **A language change starts the screens afresh, where they were**
+  (`ScreensInLanguage` in `RootNavigator.tsx`). Dates and unit names are worded
+  by plain functions that read the language, and the React Compiler keeps what
+  they returned until an argument changes, so a mounted screen would go on
+  showing the old language. iOS relaunches the app itself; Android keeps it
+  running. The container is replaced and started from the state the old one
+  held, and `navigationRef` carries over only the listeners added before the
+  first container mounted. While a form holds input not yet saved
+  (`useUnsavedInput`, which `FormScreen` and `useSheetUnsavedInput` report to),
+  the screens stay until it is saved or dropped.
 - **Navigators default to `inactiveBehavior: 'pause'`, except `HomeTabs` and the
   root `Home` screen, which use `'none'`.** `'pause'` (React 19 `Activity`)
   destroys every layout effect in a hidden subtree and re-runs them

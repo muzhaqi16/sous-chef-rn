@@ -102,8 +102,8 @@ export const authLink = new SetContextLink(
     // Always include the API key for all requests
     const apiKey = env.API_KEY;
 
-    // The server binds the session to this device on sign-in and echoes it on
-    // subscription payloads as `originatorClientId`. Null before storage opens;
+    // The server binds the session to this device on sign-in and names it on the
+    // pokes its writes raise (`originDeviceId`). Null before storage opens;
     // an absent header leaves the request unattributed, not refused.
     const deviceId = getDeviceId();
 

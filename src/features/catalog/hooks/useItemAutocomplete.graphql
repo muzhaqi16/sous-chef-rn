@@ -4,6 +4,10 @@
 fragment ItemAutocomplete_itemSuggestion on ItemSuggestion {
   id
   name
+  displayNames {
+    language
+    text
+  }
   imageUrl
   defaultUnit {
     id
@@ -22,6 +26,10 @@ fragment ItemAutocomplete_item on Item {
   version
   id
   name
+  displayNames {
+    language
+    text
+  }
   imageUrl
   # The household's one-tap unit, as a suggestion's defaultUnit.
   quickAddUnit {

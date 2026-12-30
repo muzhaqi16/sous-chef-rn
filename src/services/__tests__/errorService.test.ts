@@ -225,31 +225,6 @@ describe('errorService', () => {
       expect(behind).toEqual(alone);
     });
 
-    it('detects a page limit refusal first', () => {
-      const error = Object.assign(new Error('page limit'), {
-        extensions: {
-          code: 'PAGINATION_LIMIT_EXCEEDED',
-          maxPagination: 100,
-          requestedPagination: 500,
-        },
-      });
-
-      const result = errorService.classifyError(error);
-
-      expect(result.success).toBe(false);
-      expect(result.error?.code).toBe('PAGINATION_LIMIT_EXCEEDED');
-    });
-
-    it('detects version conflict errors', () => {
-      const error = Object.assign(new Error('conflict'), {
-        extensions: { code: 'VERSION_CONFLICT' },
-      });
-
-      const result = errorService.classifyError(error);
-
-      expect(result.error?.code).toBe('VERSION_CONFLICT');
-    });
-
     it('handles CombinedGraphQLErrors with extensions code', () => {
       const error = refused('Not authorized', { code: 'FORBIDDEN' });
 
@@ -375,7 +350,7 @@ describe('errorService', () => {
       // An error whose fields cannot be read.
       const unreadable = Object.defineProperty(
         new Error('anything'),
-        'extensions',
+        'errors',
         {
           get: () => {
             throw new Error('Internal failure');

@@ -19,4 +19,6 @@ type RecordIn<TValue> = NonNullable<
 export interface RowDefaults<TFields, TRecord extends keyof TFields = never> {
   fields: TFields;
   records: { [K in TRecord]: RecordIn<TFields[K]> };
+  /** The same for a record deeper in a field, by its path, for a copy kept before a field of it was. */
+  nested?: object;
 }

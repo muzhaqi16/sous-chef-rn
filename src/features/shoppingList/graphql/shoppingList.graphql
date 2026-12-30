@@ -58,15 +58,10 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
   }
 }
 
-# One call returns every section: the server places an item only in the first
-# section that offers it, which separate per-section calls cannot do. `limit`
-# is per section, generous enough to back the drill-down. Rows select only what
-# the sheet reads; `SuggestionItem.imageUrl` is always null, so `item` is not
-# selected.
-#
-# Fields are inlined per section rather than shared via a named fragment: data
-# masking is enabled globally, so a `...Fragment` spread would hide these fields
-# from the hook's direct reads (the rows render plain props, not useFragment).
+# One call: the server places an item only in the first section that offers it.
+# Fields are written out per section, since a fragment would be masked here.
+# Only the sections the catalog names ask for its names: a removed line carries
+# its own.
 query GetShoppingListSuggestions($id: ID!, $first: Int = 20) {
   shoppingList(id: $id) {
     version
@@ -84,6 +79,10 @@ query GetShoppingListSuggestions($id: ID!, $first: Int = 20) {
         id
         itemId
         name
+        displayNames {
+          language
+          text
+        }
         categoryName
         imageUrl
         defaultUnitId
@@ -92,6 +91,10 @@ query GetShoppingListSuggestions($id: ID!, $first: Int = 20) {
         id
         itemId
         name
+        displayNames {
+          language
+          text
+        }
         categoryName
         imageUrl
         defaultUnitId
@@ -257,7 +260,9 @@ mutation UpdateShoppingListRecurrence(
   }
 }
 
-mutation CancelShoppingListRecurrence($input: CancelShoppingListRecurrenceInput!) {
+mutation CancelShoppingListRecurrence(
+  $input: CancelShoppingListRecurrenceInput!
+) {
   cancelShoppingListRecurrence(input: $input) {
     __typename
     ... on CancelShoppingListRecurrencePayload {
@@ -711,8 +716,7 @@ mutation MoveShoppingItemToPantry($input: MoveShoppingItemToPantryInput!) {
 
 # Offline-safe "clear list": sends the concrete ids captured at tap time, so a
 # replayed offline clear deletes only those and never touches items other members
-# added/purchased after the request was built (unlike the `deleteShoppingListItems`
-# filter mutation, whose purchased filter is re-evaluated at drain time).
+# added/purchased after the request was built.
 mutation BulkRemoveItemsFromShoppingList(
   $input: BulkRemoveItemsFromShoppingListInput!
 ) {

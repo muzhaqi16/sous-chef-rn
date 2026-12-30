@@ -14,7 +14,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 // Themed wrapper, not gorhom's raw `BottomSheetTextInput`: the raw one sets no
 // `placeholderTextColor` and falls back to the OS default, ignoring the theme.
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { assignRef, type FocusableInputRef } from '#components/atoms/inputRef';
 import { KEYBOARD_TAPS } from '#components/atoms/keyboardTaps';
 import { Label } from '#components/atoms/Label';
@@ -224,23 +224,23 @@ export function InlineAutocomplete<T>({
     }
   };
 
-  const variantStyles = styles.useVariants({ error: !!error });
   const field = useLabelledField({ label, required, error });
 
   return (
     <>
       {/* collapsable={false}: this view carries the dropdown's own zIndex; if
           Android view flattening pruned it, the overlay would lose its stacking. */}
-      <View ref={root} style={variantStyles.container} collapsable={false}>
-        <View style={variantStyles.labelled}>
+      <View ref={root} style={styles.container} collapsable={false}>
+        <View style={styles.labelled}>
           {label ? (
             <Label required={required} {...field.labelProps}>
               {label}
             </Label>
           ) : null}
-          <View style={variantStyles.inputContainer}>
-            <ThemedTextInput
-              style={variantStyles.input}
+          <View style={styles.inputContainer}>
+            <BoxedTextInput
+              invalid={!!error}
+              style={styles.input}
               value={searchTerm}
               onChangeText={handleTextChange}
               placeholder={placeholder}
@@ -262,17 +262,17 @@ export function InlineAutocomplete<T>({
             {!!loading && !!hasSearchQuery && (
               <ThemedActivityIndicator
                 size="small"
-                style={variantStyles.loadingIndicator}
+                style={styles.loadingIndicator}
               />
             )}
           </View>
         </View>
         {error ? (
-          <Text role="error" tone="error" style={variantStyles.errorText}>
+          <Text role="error" tone="error" style={styles.errorText}>
             {error}
           </Text>
         ) : hint ? (
-          <Text role="caption" tone="tertiary" style={variantStyles.errorText}>
+          <Text role="caption" tone="tertiary" style={styles.errorText}>
             {hint}
           </Text>
         ) : null}
@@ -280,11 +280,11 @@ export function InlineAutocomplete<T>({
           <View
             ref={list}
             testID={catalogTestIDs.dropdownList}
-            style={[variantStyles.suggestionsContainer, { maxHeight }]}
+            style={[styles.suggestionsContainer, { maxHeight }]}
             onLayout={handleDropdownLayout}
           >
             <ScrollView
-              style={variantStyles.scrollView}
+              style={styles.scrollView}
               {...KEYBOARD_TAPS}
               nestedScrollEnabled={true}
               showsVerticalScrollIndicator={true}
@@ -293,7 +293,7 @@ export function InlineAutocomplete<T>({
                 <React.Fragment key={keyExtractor(item)}>
                   <AppPressable
                     onPress={() => handleSelect(item)}
-                    style={variantStyles.suggestion}
+                    style={styles.suggestion}
                   >
                     {renderItem(item, index)}
                   </AppPressable>
@@ -301,7 +301,7 @@ export function InlineAutocomplete<T>({
                 </React.Fragment>
               ))}
               {saysNoHeldMatch ? (
-                <View style={variantStyles.note}>
+                <View style={styles.note}>
                   <Text role="bodyStrong" tone="secondary">
                     {noMatch.title}
                   </Text>
@@ -333,7 +333,7 @@ export function InlineAutocomplete<T>({
         <View
           collapsable={false}
           testID={catalogTestIDs.dropdownSpacer}
-          style={[variantStyles.dropdownSpacer, { height: dropdownHeight }]}
+          style={[styles.dropdownSpacer, { height: dropdownHeight }]}
         />
       )}
     </>
@@ -357,18 +357,8 @@ const styles = StyleSheet.create(theme => ({
   input: {
     ...singleLineInputStyle(theme),
     flex: 1,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
     paddingRight: theme.spacing.xl, // Space for loading indicator
-    backgroundColor: theme.colors.inputBackground,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
     color: theme.colors.inputText,
-    variants: {
-      error: {
-        true: { borderColor: theme.colors.error },
-      },
-    },
   },
   errorText: {
     marginTop: theme.spacing.xs,

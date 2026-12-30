@@ -19,12 +19,14 @@ import {
   ownPackageSizeText,
   packageSizeText,
 } from '#features/pantry/utils/packageSizeText';
+import { useTypicalForLabel } from '#hooks/settings/useTypicalForLabel';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 
 interface PantryItemInfoSectionsProps {
   itemId: string;
   item: PantryItemDetail;
+  stockedAt: string | null;
   data: Pick<
     PantryItemDetailData,
     'batches' | 'batchPricing' | 'batchTotalCount' | 'history'
@@ -37,11 +39,13 @@ interface PantryItemInfoSectionsProps {
 export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   itemId,
   item,
+  stockedAt,
   data: { batches, batchPricing, batchTotalCount, history },
   actions,
   canEdit,
 }) => {
   const { t } = useTranslation('pantry');
+  const typicalForLabel = useTypicalForLabel();
   const { toNutritionScreen, toPantryBatchHistory, toPantryUsageHistory } =
     useAppNavigation();
   const readingSystem = useReadingSystem();
@@ -58,7 +62,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
         <DetailSection
           title={
             typicalOf
-              ? t('labels.typicalFor', { concept: typicalOf })
+              ? typicalForLabel(typicalOf)
               : t('pantryItemDetail.nutrition')
           }
         >
@@ -80,6 +84,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
       <DetailSection dividedRows>
         <PantryDetailInfo
           item={item}
+          stockedAt={stockedAt}
           brandName={item.brandName}
           // The catalog's package has a row of its own, with its count.
           packageSizeText={packageSizeText(

@@ -52,10 +52,7 @@ interface UseMoveToPantryFormOptions {
   onClose: () => void;
 }
 
-/**
- * One opening's form, seeded from the line and what was bought; amounts that
- * land after it opens are seeded then, never over something typed.
- */
+/** One opening's form, seeded from the line and what was bought on it. */
 export function useMoveToPantryForm({
   moveItem,
   selectedPantryId,
@@ -65,13 +62,7 @@ export function useMoveToPantryForm({
   onClose,
 }: UseMoveToPantryFormOptions) {
   const { t } = useTranslation('shoppingList');
-  const {
-    shoppingListItem,
-    purchasedQuantity,
-    purchasedUnitPrice,
-    purchasedUnit,
-    purchaseUnitSettled,
-  } = moveItem;
+  const { shoppingListItem, purchasedQuantity, purchasedUnitPrice } = moveItem;
 
   const units = useUnitIndex();
   const decimalsOf = useCurrencyDecimals();
@@ -90,20 +81,27 @@ export function useMoveToPantryForm({
   // bought as 5 reached the pantry as 1.
   const seedQuantity = purchasedQuantity ?? shoppingListItem.quantity;
 
-  // ONE source decides both halves. Separate fallback chains let a line with
-  // free-text `unitLabel` show "bag" while submitting the purchase's unit id.
-  // With none of them it is pieces, as moving every bought line lands it; while
-  // the purchase's unit is unknown it stays blank, which the confirm asks for.
-  const piece = pieceUnitIn(units.values());
+  // ONE source decides both halves, so the word shown is the unit sent. With
+  // neither it is pieces, as moving every bought line lands it.
   const lineUnit =
     shoppingListItem.unit ??
     (shoppingListItem.unitLabel
       ? { symbol: shoppingListItem.unitLabel, id: null, type: null }
-      : purchasedUnit ?? (purchaseUnitSettled ? piece : null));
+      : pieceUnitIn(units.values()));
   const resolvedUnit = {
     label: unitLabel(lineUnit),
     id: lineUnit?.id ?? null,
     type: lineUnit?.type ?? null,
+  };
+  const unitSeed = {
+    unitValue: resolvedUnit.label,
+    unitId: resolvedUnit.id,
+    unitType: resolvedUnit.type,
+  };
+  const seed = {
+    ...unitSeed,
+    quantityInput: formatQuantityForInput(seedQuantity) || '1',
+    actualPriceInput: totalText(purchasedUnitPrice, seedQuantity ?? 1),
   };
 
   const {
@@ -112,21 +110,15 @@ export function useMoveToPantryForm({
     setValue,
     getValues,
     trigger,
-    getFieldState,
     setError,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, isSubmitted },
   } = useForm<MoveToPantryFormValues>({
     resolver: yupResolver(moveToPantrySchema),
     defaultValues: {
-      ...moveToPantryDefaults('AMBIENT'),
-      quantityInput: formatQuantityForInput(seedQuantity) || '1',
-      unitValue: resolvedUnit.label,
-      unitId: resolvedUnit.id,
-      unitType: resolvedUnit.type,
+      ...moveToPantryDefaults(),
+      ...seed,
       pantryId: selectedPantryId,
-      actualPriceInput: totalText(purchasedUnitPrice, seedQuantity ?? 1),
     },
-    mode: 'onTouched',
   });
   const boughtAt = shoppingListItem.purchaseInfo.store;
   const [pickedStore, setPickedStore] = useState<PurchaseStore | null>(null);
@@ -147,59 +139,38 @@ export function useMoveToPantryForm({
   const expirationDate = useWatch({ control, name: 'expirationDate' });
 
   // Interaction state, not fields: the per-unit price the total was seeded
-  // from, and whether the shopper has typed over either amount, decide which
+  // from, the unit it is per, and what the shopper has typed over decide which
   // survives an edit (`changeQuantity`).
   const [seededUnitPrice, setSeededUnitPrice] = useState(purchasedUnitPrice);
-  // The unit that price is per: the line's, else the purchase's.
-  const [seededUnit, setSeededUnit] = useState<{
-    id: string | null;
-    label: string;
-  } | null>({ id: resolvedUnit.id, label: resolvedUnit.label });
-  const [amountsTouched, setAmountsTouched] = useState(false);
+  const [seededUnit, setSeededUnit] = useState(resolvedUnit);
+  const [amountTouched, setAmountTouched] = useState(false);
   const [priceTouched, setPriceTouched] = useState(false);
-  const [unitTouched, setUnitTouched] = useState(false);
 
   // `setValue` notifies mounted `Controller` children synchronously, so the
   // seed is accumulated here and applied from an effect — writing it during
   // render updates components that are not rendering.
   const [pendingSeed, setPendingSeed] =
     useState<Partial<MoveToPantryFormValues> | null>(null);
-  let seedThisPass: Partial<MoveToPantryFormValues> | null = null;
 
-  // A cold start has no cached purchase, so the amounts can land a beat after
-  // the sheet opens. Seed them then too — but never over something typed.
-  // A line naming no unit takes the purchase's, or pieces, once that is known.
-  const lineNamesUnit = !!shoppingListItem.unit || !!shoppingListItem.unitLabel;
-  const lateUnitId = lineNamesUnit ? null : resolvedUnit.id;
-  const seedKey = `${purchasedQuantity ?? ''}|${purchasedUnitPrice ?? ''}|${
-    lateUnitId ?? ''
+  // Another member can correct what was bought while the sheet is open, and the
+  // units can land after it opens. It is seeded again whole, never over
+  // something typed: with an amount typed, only a unit still blank is filled.
+  const seedKey = `${seedQuantity ?? ''}|${purchasedUnitPrice ?? ''}|${
+    resolvedUnit.id ?? ''
   }`;
   // The amounts the form opened on are already in its defaults.
   const [prevSeed, setPrevSeed] = useState(seedKey);
   if (seedKey !== prevSeed) {
     setPrevSeed(seedKey);
-    if (lateUnitId !== null) {
-      // What the price is per, whatever unit the shopper has typed since.
-      setSeededUnit({ id: lateUnitId, label: resolvedUnit.label });
-      if (!unitTouched) {
-        seedThisPass = {
-          unitValue: resolvedUnit.label,
-          unitId: lateUnitId,
-          unitType: resolvedUnit.type,
-        };
-      }
-    }
-    if (!amountsTouched && purchasedQuantity != null) {
-      seedThisPass = {
-        ...seedThisPass,
-        quantityInput: formatQuantityForInput(purchasedQuantity) || '1',
-        actualPriceInput: totalText(purchasedUnitPrice, purchasedQuantity),
-      };
+    if (!amountTouched) {
       setSeededUnitPrice(purchasedUnitPrice);
+      setSeededUnit(resolvedUnit);
+      setPendingSeed(seed);
+    } else if (!unitId && !unitValue.trim()) {
+      setSeededUnit(resolvedUnit);
+      setPendingSeed(unitSeed);
     }
   }
-
-  if (seedThisPass) setPendingSeed(seedThisPass);
 
   useEffect(() => {
     if (!pendingSeed) return;
@@ -209,7 +180,6 @@ export function useMoveToPantryForm({
   }, [pendingSeed, setValue]);
 
   const paidInSeededUnit = (id: string | null, text: string) => {
-    if (seededUnit === null) return false;
     if (id !== null) return id === seededUnit.id;
     return seededUnit.id === null && text.trim() === seededUnit.label;
   };
@@ -286,8 +256,7 @@ export function useMoveToPantryForm({
 
   return {
     control,
-    errors,
-    quantityInput,
+    pantryError: errors.pantryId?.message,
     unitValue,
     /** The unit the amount is in, where the device holds it. */
     amountUnit: unitNamedBy(unitId, unitValue) ?? null,
@@ -295,7 +264,6 @@ export function useMoveToPantryForm({
     isSized: statesContents({ unitType, sizeInput: packageSizeInput }),
     pantryId,
     expirationDate,
-    actualPriceInput,
     /** The unit the fields were seeded with, so it never renders empty. */
     lineUnit,
     perUnitPrice: shownUnitPrice(
@@ -311,44 +279,24 @@ export function useMoveToPantryForm({
         handleSubmit(onValid, reportValidationErrors)(),
       );
     },
-    changeQuantity: (value: string) => {
-      setValue('quantityInput', value, { shouldDirty: true });
-      // The size's count rule reads the quantity. Re-run only a refusal already
-      // shown, so a fix clears it without a half-typed count raising a new one.
-      if (getFieldState('packageSizeInput').invalid) {
-        void trigger('packageSizeInput');
-      }
-      setAmountsTouched(true);
+    /** After the quantity's own write: its total follows it. */
+    quantityTyped: (value: string) => {
+      setAmountTouched(true);
       reprice(value, getValues('unitId'), getValues('unitValue'));
     },
-    changePrice: (value: string) => {
-      // Re-run only a refusal already shown, so a fix clears it.
-      setValue('actualPriceInput', value, {
-        shouldValidate: getFieldState('actualPriceInput').invalid,
-        shouldDirty: true,
-      });
-      setAmountsTouched(true);
+    priceTyped: () => {
+      setAmountTouched(true);
       setPriceTouched(true);
     },
-    changeUnitText: (value: string) => {
-      setUnitTouched(true);
-      setValue('unitValue', value, { shouldValidate: true, shouldDirty: true });
-    },
+    /** The unit picked, else the one typed; a keystroke drops the pick. */
     selectUnit: (picked: string | null, pickedType?: UnitType | null) => {
-      setUnitTouched(true);
+      setAmountTouched(true);
       const unit = pickedOrHeld(picked, pickedType, getValues('unitValue'));
       setValue('unitId', unit.id, { shouldDirty: true });
       setValue('unitType', unit.type);
       reprice(getValues('quantityInput'), unit.id, getValues('unitValue'));
-      void trigger('packageSizeInput');
-      // The rule reports on the TEXT while reading the id, and the field
-      // clears the id after writing the text — so without this the emptied
-      // field carries no message.
-      void trigger('unitValue');
-    },
-    /** The size's unit rule reads the size, so a size edit re-runs it. */
-    sizeChanged: () => {
-      void trigger('packageSizeUnitValue');
+      // Both rules read the unit's id or kind and report on other fields.
+      if (isSubmitted) void trigger(['unitValue', 'packageSizeInput']);
     },
     selectSizeUnit: (picked: string | null, pickedType?: UnitType | null) => {
       const held = pickedOrHeld(
@@ -358,14 +306,15 @@ export function useMoveToPantryForm({
       );
       setValue('packageSizeUnitId', held.id, { shouldDirty: true });
       setValue('packageSizeUnitType', held.type);
-      void trigger('packageSizeUnitValue');
-      // The size's count rule reads the size's unit too.
-      if (getFieldState('packageSizeInput').invalid) {
-        void trigger('packageSizeInput');
+      if (isSubmitted) {
+        void trigger(['packageSizeUnitValue', 'packageSizeInput']);
       }
     },
     selectPantry: (id: string) =>
-      setValue('pantryId', id, { shouldValidate: true, shouldDirty: true }),
+      setValue('pantryId', id, {
+        shouldDirty: true,
+        shouldValidate: isSubmitted,
+      }),
     changeExpiry: (date: Date | null) =>
       setValue('expirationDate', date ?? undefined, { shouldDirty: true }),
   };

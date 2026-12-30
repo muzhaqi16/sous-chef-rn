@@ -46,7 +46,6 @@ const LITRES: Item = {
   lastUsedAt: null,
   storageNotes: null,
   tags: [],
-  createdAt: '2024-01-01T12:00:00',
 };
 
 const piece = { ...aUnit({ symbol: 'pc' }), commonFractions: null };
@@ -74,6 +73,7 @@ const showDetail = (
   renderOnDevice(
     <PantryDetailInfo
       item={{ ...LITRES, ...item }}
+      stockedAt="2024-01-01T12:00:00"
       brandName={null}
       packageSizeText={null}
       packageBreakdownText={null}

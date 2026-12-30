@@ -45,31 +45,20 @@ export interface DerivedPlan {
   }>;
 }
 
-export type DuplicateRefusal = 'duration-differs';
-
 interface DuplicateOptions {
   newName: string;
+  /** The copy's first day, as a `LocalDate` key; it lasts as long as its source. */
   newStartDate: string;
-  newEndDate: string;
   mintId?: () => string;
 }
 
-/**
- * Recreate a plan under new dates as the primitives it decomposes into.
- * Returns the refusal string when the server would refuse, rather than throwing.
- */
+/** Recreates a plan from another first day, as the primitives it decomposes into. */
 export function duplicatePlan(
   { plan: source, meals }: SourcePlan,
   options: DuplicateOptions,
-): DerivedPlan | DuplicateRefusal {
-  // Days are `LocalDate` keys: counted as calendar days, never as instants.
-  const originalSpan = daysBetweenKeys(source.startsOn, source.endsOn);
-  const newSpan = daysBetweenKeys(options.newStartDate, options.newEndDate);
-  // The server refuses a range of a different length, so the same range that
-  // fails online must fail here rather than queueing a write bound to fail.
-  if (originalSpan !== newSpan) return 'duration-differs';
-
+): DerivedPlan {
   const mint = options.mintId ?? generateEntityId;
+  // Days are `LocalDate` keys: counted as calendar days, never as instants.
   const shift = daysBetweenKeys(source.startsOn, options.newStartDate);
   const planId = mint();
 
@@ -77,7 +66,7 @@ export function duplicatePlan(
     id: planId,
     name: options.newName,
     startsOn: options.newStartDate,
-    endsOn: options.newEndDate,
+    endsOn: addDaysToKey(source.endsOn, shift),
     planType: source.planType,
     servings: source.servings,
     ...(source.description != null && { description: source.description }),
@@ -90,8 +79,6 @@ export function duplicatePlan(
   const skipped: Array<DerivedPlan['skipped'][number]> = [];
 
   for (const meal of meals) {
-    // The server's own copy maps only the recipe id, so a custom meal loses its
-    // name and keeps a nameless row. The input cannot express that.
     const reference = mealReferenceOf(meal);
     if (!reference) {
       skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });

@@ -1,7 +1,6 @@
 import type { ValidationError } from 'yup';
 import type { TemplateMealChanges } from '#entities/mealPlan/domain/mealTemplate';
 import {
-  dayOffsetOf,
   newMealTemplate,
   templateChanges,
   templateDefaults,
@@ -44,11 +43,26 @@ describe('the meal-template builder schemas', () => {
     expect((error as ValidationError).path).toBe('itemName');
   });
 
-  it('holds a day from zero, which the control shows from one, to a year', () => {
-    expect(templateItemDefaults('LUNCH').itemDay).toBe('0');
-    expect(['1', '3', '', '0', '400'].map(dayOffsetOf)).toEqual([
-      0, 2, 0, 0, 365,
-    ]);
+  it('takes a day from the first to a year on, as it is shown', async () => {
+    for (const itemDay of ['', '1', '366']) {
+      await expect(
+        templateItemSchema.validate({ ...item, itemDay }),
+      ).resolves.toBeTruthy();
+    }
+    for (const itemDay of ['0', '1.5', '367']) {
+      await expect(
+        templateItemSchema.validate({ ...item, itemDay }),
+      ).rejects.toThrow('Enter a day from 1 to 366.');
+    }
+  });
+
+  it('refuses servings that are no whole number, on their field', async () => {
+    await expect(
+      templateSchema.validate({ ...template, defaultServings: '1.5' }),
+    ).rejects.toMatchObject({ path: 'defaultServings' });
+    await expect(
+      templateItemSchema.validate({ ...item, itemServings: 'x' }),
+    ).rejects.toMatchObject({ path: 'itemServings' });
   });
 
   it('needs no meal name when the item names a saved recipe', async () => {
@@ -108,10 +122,10 @@ describe('the template the form states', () => {
     });
   });
 
-  it('saves only the fields changed, a blank description cleared and unread servings at two', () => {
+  it('saves only the fields changed, a blank description cleared and blank servings at two', () => {
     expect(
       templateChanges(
-        { ...filled, defaultServings: 'x' },
+        { ...filled, defaultServings: '' },
         { name: true, description: true, defaultServings: true },
       ),
     ).toEqual({ name: 'Weeknights', description: null, servings: 2 });
@@ -126,7 +140,7 @@ describe('what an item edit changes', () => {
     item: Partial<TemplateItemFormValues>,
   ): TemplateItemFormValues => ({
     ...templateItemDefaults('DINNER'),
-    itemDay: '2',
+    itemDay: '3',
     itemServings: '6',
     ...item,
   });

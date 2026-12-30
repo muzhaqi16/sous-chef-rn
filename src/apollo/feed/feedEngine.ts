@@ -26,9 +26,7 @@ import {
   heldScopes,
   holdPosition,
   positionOf,
-  type FeedPosition,
 } from '#replica/feedPositions';
-import { getResolvedLanguage } from '#i18n';
 import { keptAcrossSessions } from '#replica/localReplica';
 import {
   adapterOfKind,
@@ -39,14 +37,11 @@ import {
 import { STOPPED_TO_WAIT } from './readWholeScopes';
 import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
 
-/**
- * The API refuses a pull or a full read naming more; `offlineLimits` states it
- * once on production.
- */
+/** The API refuses a pull or a full read naming more. */
 const MAX_SCOPES_PER_CALL = 25;
 /**
  * Kinds read at once. Android's OkHttp runs at most 5 requests per host and the
- * start-up queries need one; the API accepts 4 per device.
+ * start-up queries need one.
  */
 const CONCURRENT_KINDS = 4;
 const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };
@@ -122,9 +117,6 @@ export class FeedEngine {
   start(kinds: readonly SyncScopeKind[] = FEED_KINDS): void {
     this.kinds = [...kinds];
     this.enabled = true;
-    // A scope kept from another session or launch may be in a language since left.
-    const language = getResolvedLanguage();
-    this.oweFullReads(position => position.language !== language);
     this.catchUp();
   }
 
@@ -238,26 +230,6 @@ export class FeedEngine {
     this.fillsOwed.delete(scopeId);
     this.fullReadsOwed.set(scopeId, kind);
     this.drain();
-  }
-
-  /**
-   * Reads every held scope in full: what a pull leaves alone was written in
-   * the language it was asked in, so a language switch re-reads it all. What
-   * no first screen waits on is read again in the background.
-   */
-  refreshHeld(): void {
-    this.oweFullReads(() => true);
-    this.drain();
-  }
-
-  private oweFullReads(which: (position: FeedPosition) => boolean): void {
-    for (const [scopeId, position] of heldScopes()) {
-      if (!which(position)) continue;
-      const { kind } = position;
-      const adapter = adapterOfKind(kind);
-      if (adapter?.fillsLater?.(scopeId)) this.fillsOwed.set(scopeId, kind);
-      else if (adapter) this.fullReadsOwed.set(scopeId, kind);
-    }
   }
 
   /** Owed full reads not waiting on the scope's own create. */
@@ -674,7 +646,6 @@ export class FeedEngine {
       kind: adapter.kind,
       cursor,
       snapshotAt: held?.snapshotAt ?? 0,
-      language: held?.language ?? null,
     });
     if (hasMore) this.owed.set(scopeId, adapter.kind);
   }
@@ -754,7 +725,7 @@ export class FeedEngine {
     const answer = await adapter.snapshots(client, ids, () => this.mayAsk());
     if (!this.isCurrent(session)) return 'stopped';
     const { kind } = adapter;
-    for (const { scopeId, status, cursor, language, replace } of answer.data) {
+    for (const { scopeId, status, cursor, replace } of answer.data) {
       this.fullReadsOwed.delete(scopeId);
       if (status === SyncPageStatus.Unavailable) {
         this.evict(adapter, scopeId);
@@ -764,7 +735,6 @@ export class FeedEngine {
           kind,
           cursor,
           snapshotAt: Date.now(),
-          language,
         });
         // What landed during the read comes from its position.
         this.owed.set(scopeId, kind);

@@ -13,7 +13,6 @@ import type { CaptureContext, LocalInputs } from '#replica/pendingWrite';
 import {
   BatchStatus,
   type ExpiryKind,
-  ItemCondition,
   type WasteReason,
 } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
@@ -87,7 +86,7 @@ import { settleGone } from '#apollo/pendingWrites/rowRemovals';
 import { rowsOfPantry, rowsOfStack } from './pantryRowFeed';
 import {
   bumpStockFields,
-  heldStockFields,
+  type heldStockFields,
   readingOf,
   stackUnitsIn,
   storageOf,
@@ -99,9 +98,11 @@ import {
   resizedStock,
 } from '#entities/pantryItem/restatedPackages';
 import {
-  cachedStackItem,
-  completeLocalStack,
+  completeLocalStacks,
+  knownStackItem,
 } from '#entities/pantryItem/localStackRow';
+import { cachedItemNames } from '#entities/item/cachedItemNames';
+import { nameAfterMove, type NamedItem } from '#domain/items/itemNames';
 import {
   activePackagesOf,
   addPackage,
@@ -109,6 +110,7 @@ import {
   countedStockFields,
   discardExpiredPackages,
   drawStock,
+  endPackages,
   ensurePackaged,
   landStack,
   recountPackages,
@@ -133,7 +135,6 @@ import {
   soonestDated,
 } from '#entities/pantryItem/domain/packages';
 import { isInFreezer } from '#entities/pantryItem/domain/pantryItem';
-import { isLowOnStock } from '#entities/pantryItem/domain/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import { takingDefault } from '#replica/oneDefault';
 import { columnFieldsOf } from '#replica/rowTables';
@@ -239,8 +240,6 @@ export type AddStockInputs = StockDeltaInputs & {
 };
 
 export type DiscardExpiredInputs = PackageInputs & {
-  /** A batchless stack goes whole; a batched one on the server's recompute. */
-  whole: boolean;
   /** The day the person saw, which a date before has passed. */
   today: string;
   now: string;
@@ -269,11 +268,13 @@ export type UnitChangeInputs = PackageInputs & {
   willDropPortions: boolean;
 };
 
-/** A stack moved onto another catalog item: the item it shows until answered. */
+/** A stack moved onto another catalog item: what it shows until answered. */
 export type RelinkInputs = {
   /** The new item's name, as it was picked. */
   itemName: string;
   item?: PantryItemFields['item'];
+  /** The old item's names in other languages, and the new one's. */
+  displayNames?: Record<'from' | 'to', NamedItem['displayNames']>;
 };
 
 export type RemovePantryInputs = {
@@ -400,27 +401,39 @@ function completeStack(
 ): CompletedStack {
   const { row, now } = context.given;
   const id = stackIdOf(variables);
-  return id && row && now
-    ? {
-        stackRow: completeLocalStack(read, context, id, row, now),
-        ownsRows: context.ownsRows,
-      }
-    : {};
+  if (!id || !row || !now) return {};
+  const [stackRow] = completeLocalStacks(read, context, [{ id, row }], now);
+  return { stackRow, ownsRows: context.ownsRows };
 }
 
 // A held stack of the new item in the same pantry lends its copy of the item
 // and the household's photo; the old item's photo is not the new one's.
 const relinkRows: RowMutator<RelinkInputs> = {
   captures: ['item'],
-  capture: (_read, variables, { given: { itemName }, cache }) => {
+  capture: (read, variables, { given: { itemName }, cache }) => {
     const input: unknown = variables.input;
-    return isRecord(input) &&
-      typeof input.itemId === 'string' &&
-      itemName !== undefined
-      ? { item: cachedStackItem(cache, input.itemId, itemName) }
-      : {};
+    if (
+      !isRecord(input) ||
+      typeof input.itemId !== 'string' ||
+      itemName === undefined
+    ) {
+      return {};
+    }
+    const picked = cachedItemNames(cache, { id: input.itemId, name: itemName });
+    const item = knownStackItem(read, cache, input.itemId, picked.name);
+    const id = stackIdOf(variables);
+    const stack = id ? read.read(PANTRY_ITEM_TABLE, id) : null;
+    return {
+      item,
+      ...(stack && {
+        displayNames: {
+          from: cachedItemNames(cache, stack.item).displayNames,
+          to: picked.displayNames,
+        },
+      }),
+    };
   },
-  apply: (edit, { variables, inputs: { item } }) => {
+  apply: (edit, { variables, inputs: { item, displayNames } }) => {
     const id = stackIdOf(variables);
     const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
     if (!id || !stack || !item) return;
@@ -435,8 +448,11 @@ const relinkRows: RowMutator<RelinkInputs> = {
     edit.patch(PANTRY_ITEM_TABLE, id, {
       item: sibling?.item ?? item,
       itemId: item.id,
-      // A name the household typed stays; one still the old item's follows.
-      ...(stack.itemName === stack.item.name && { itemName: item.name }),
+      itemName: nameAfterMove(
+        stack.itemName,
+        { name: stack.item.name, displayNames: displayNames?.from ?? [] },
+        { name: item.name, displayNames: displayNames?.to ?? [] },
+      ),
       image: sibling?.image ?? null,
     });
   },
@@ -628,13 +644,6 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
     }
     const stack = edit.read(PANTRY_ITEM_TABLE, entity.id);
     if (!stack) return;
-    // A new minimum moves what reads as low, by the API's one rule.
-    edit.patch(PANTRY_ITEM_TABLE, entity.id, {
-      isLowStock: isLowOnStock({
-        heldQuantity: stack.heldQuantity.value,
-        minQuantity: stack.minQuantity?.value ?? null,
-      }),
-    });
     if (datesBefore) {
       edit.patch(PANTRY_ITEM_TABLE, entity.id, datesBefore.stack);
       for (const { id, ...dates } of datesBefore.batches) {
@@ -711,10 +720,12 @@ const setStockRows: RowMutator<SetStockInputs> = {
       recountPackages(edit, id, { ...counted, packageId }, now);
       return;
     }
-    edit.patch(PANTRY_ITEM_TABLE, id, {
-      updatedAt: now,
-      ...countedStockFields(edit, stack, counted, shown),
-    });
+    edit.patch(
+      PANTRY_ITEM_TABLE,
+      id,
+      countedStockFields(edit, stack, counted, now, shown),
+    );
+    endPackages(edit, id, now);
   },
 };
 
@@ -752,7 +763,6 @@ function stillGoodRows(
   edit: RowEdit,
   stack: PantryItemFields,
   move: NonNullable<StockCheckInputs['rows'][number]['stillGood']>,
-  now: string,
 ): void {
   const packages = activePackagesOf(edit, stack.id).map(batch => {
     if (!batch.expiresOn || batch.expiresOn > move.today) return batch;
@@ -774,7 +784,6 @@ function stillGoodRows(
     expiryKind: dated.expiryKind,
     earliestBatchExpiresOn: dated.expiresOn,
     wasPastDateWhenFrozen: false,
-    updatedAt: now,
     ...goodAgain(stack),
   });
 }
@@ -792,17 +801,19 @@ const stockCheckRows: RowMutator<StockCheckInputs> = {
       const counted = countedIn(row);
       const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
       if (!stack) continue;
-      if (stillGood) stillGoodRows(edit, stack, stillGood, now);
+      if (stillGood) stillGoodRows(edit, stack, stillGood);
       if (!counted) continue;
       if (ownsRows && packageId) {
         recountPackages(edit, pantryItemId, { ...counted, packageId }, now);
         continue;
       }
       const after = edit.read(PANTRY_ITEM_TABLE, pantryItemId) ?? stack;
-      edit.patch(PANTRY_ITEM_TABLE, pantryItemId, {
-        ...countedStockFields(edit, after, counted),
-        updatedAt: now,
-      });
+      edit.patch(
+        PANTRY_ITEM_TABLE,
+        pantryItemId,
+        countedStockFields(edit, after, counted, now),
+      );
+      endPackages(edit, pantryItemId, now);
     }
   },
 };
@@ -907,21 +918,9 @@ const addStockRows: RowMutator<AddStockInputs> = {
 
 const discardExpiredRows: RowMutator<DiscardExpiredInputs> = {
   capture: capturePackages,
-  apply: (edit, { variables, inputs: { whole, today, now, ownsRows } }) => {
+  apply: (edit, { variables, inputs: { today, now, ownsRows } }) => {
     const id = stackIdOf(variables);
-    const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
-    if (id && ownsRows) {
-      discardExpiredPackages(edit, id, today, now);
-      return;
-    }
-    // A batched stack moves on the server's recompute, which its answer states.
-    if (!id || !stack || !whole) return;
-    edit.patch(PANTRY_ITEM_TABLE, id, {
-      quantity: { __typename: 'Quantity', value: 0 },
-      condition: ItemCondition.Spoiled,
-      updatedAt: now,
-      ...heldStockFields(stack, 0, stackUnitsIn(edit, stack)),
-    });
+    if (id) discardExpiredPackages(edit, id, today, { now, ownsRows });
   },
 };
 

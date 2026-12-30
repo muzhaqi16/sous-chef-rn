@@ -2,15 +2,10 @@
 # QUERIES
 # ============================================
 
-# One call returns every section: the server places an item only in the first
-# section that offers it, which separate per-section calls cannot do. `limit`
-# is per section, generous enough to back the drill-down. Rows select only what
-# the sheet reads, a section's own context included; `SuggestionItem.imageUrl`
-# is always null, so `item` is not selected.
-#
-# Fields are inlined per section rather than shared via a named fragment: data
-# masking is enabled globally, so a `...Fragment` spread would hide these fields
-# from the hook's direct reads (the rows render plain props, not useFragment).
+# One call: the server places an item only in the first section that offers it.
+# Fields are written out per section, since a fragment would be masked here.
+# Only the sections the catalog names ask for its names: the rest carry the
+# household's own.
 query GetPantryItemSuggestions(
   $pantryId: ID!
   $first: Int = 20
@@ -62,6 +57,10 @@ query GetPantryItemSuggestions(
         id
         itemId
         name
+        displayNames {
+          language
+          text
+        }
         source
         categoryName
         imageUrl
@@ -72,6 +71,10 @@ query GetPantryItemSuggestions(
         id
         itemId
         name
+        displayNames {
+          language
+          text
+        }
         source
         categoryName
         imageUrl
@@ -785,7 +788,9 @@ mutation CorrectPantryItemPackageSize(
   }
 }
 
-mutation ConvertExpiredPantryItemToWaste($input: ConvertExpiredPantryItemToWasteInput!) {
+mutation ConvertExpiredPantryItemToWaste(
+  $input: ConvertExpiredPantryItemToWasteInput!
+) {
   convertExpiredPantryItemToWaste(input: $input) {
     __typename
     ... on ConvertExpiredPantryItemToWastePayload {
@@ -870,11 +875,10 @@ mutation WastePantryItemBatch($input: WastePantryItemBatchInput!) {
 # ============================================
 
 # NOTE: The granular pantry deltas (adjust / restock / consume / open-batch /
-# waste / convert-expired) no longer have `sync*` twins. They are made
-# replay-safe by the write's `Idempotency-Key` header on the CANONICAL
-# mutation — the server records the key in the same transaction as the
-# delta, so a queued replay applies it at most once and answers the row with
-# `converged: true`. See docs/api/offline-sync.md.
+# waste / convert-expired) are made replay-safe by the write's
+# `Idempotency-Key` header: the server records the key in the same transaction
+# as the delta, so a queued replay applies it at most once and answers the row
+# with `converged: true`. See the API's docs/api/offline-sync.md.
 
 # The usage-history screen's read. Usage records are append-only and never
 # pruned, so this is the pantry's other unbounded list.

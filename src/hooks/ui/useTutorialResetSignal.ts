@@ -3,7 +3,7 @@ import { useTutorialResetGeneration } from '#store/useAppStore';
 
 /**
  * `true` for the single render that detects a tutorial reset
- * (`replayTipsFor` → `bumpTutorialResetGeneration`), via the
+ * (`signalTutorialReset` → `bumpTutorialResetGeneration`), via the
  * adjusting-state-during-render pattern — no refs, no effects.
  */
 export function useTutorialResetSignal(): boolean {

@@ -101,17 +101,24 @@ describe('the saved recipes a week is chosen from', () => {
     ]);
   });
 
-  it('counts the food the pantry holds, and names what is about to expire', () => {
+  it('counts the food the pantry holds or a cook makes from it, whatever its brand and but for basics, and names what it uses up in time', () => {
     seedDevice(
       aRecipe({
         id: 'pie',
-        lines: ['spinach', 'feta', 'milk', 'pastry', 'yogurt', 'peas'].map(
-          id => ({
-            id: `line-${id}`,
-            name: id,
-            item: { id },
-          }),
-        ),
+        lines: [
+          'spinach',
+          'feta',
+          'milk',
+          'pastry',
+          'yogurt',
+          'peas',
+          'lemon-zest',
+          'salt',
+        ].map(id => ({
+          id: `line-${id}`,
+          name: id,
+          item: { id },
+        })),
       }),
       theSaves({ recipeId: 'pie' }),
       aPantry({
@@ -125,7 +132,8 @@ describe('the saved recipes a week is chosen from', () => {
           }),
           aPantryItem({
             id: 's2',
-            item: { id: 'feta' },
+            item: { id: 'a-brand-of-feta' },
+            foodId: 'feta',
             name: 'Feta',
             expiresOn: '2026-12-22',
           }),
@@ -156,13 +164,21 @@ describe('the saved recipes a week is chosen from', () => {
             expiresOn: '2026-12-01',
             storageState: 'FROZEN',
           }),
+          // Its zest needs none of the lemon itself used up.
+          aPantryItem({
+            id: 's7',
+            item: { id: 'lemons' },
+            name: 'Lemons',
+            madeFoodIds: ['lemon-zest'],
+            expiresOn: '2026-12-19',
+          }),
         ],
       }),
     );
 
     expect(savedDinners()).toMatchObject([
       {
-        coverage: 4 / 6,
+        coverage: 5 / 7,
         expiringItemNames: ['Spinach', 'Yogurt'],
         mainKindId: null,
       },

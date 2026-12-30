@@ -39,6 +39,25 @@ export const firstWrite = <T>(lines: readonly T[]) => ({
   rest: lines.slice(ADD_ITEMS_BATCH_LIMIT),
 });
 
+/** What a line states beside its name and amount, each detail it lacks left out. */
+function detailsOf(line: NewListLine): Partial<LineRequest> {
+  const { brandName, netWeight, netWeightUnitId, priority } = line;
+  const { estimatedPrice, preferredStore, movedToAisle } = line;
+  return {
+    ...(brandName && { brand: { name: brandName } }),
+    ...(netWeight != null &&
+      netWeightUnitId && { netWeight: { netWeight, netWeightUnitId } }),
+    ...(priority != null && { priority }),
+    ...(estimatedPrice && { pricing: { estimatedPrice } }),
+    ...((preferredStore ?? movedToAisle) && {
+      storePrefs: {
+        ...(preferredStore && { preferredStoreId: preferredStore.id }),
+        ...(movedToAisle && { storeDepartmentOverride: movedToAisle }),
+      },
+    }),
+  };
+}
+
 /** `lines` under `listId`: each names its catalog item, else its typed name under an item id minted for it. */
 export function newLines(
   lines: readonly NewListLine[],
@@ -62,6 +81,7 @@ export function newLines(
         unitId: line.unitId,
         notes: line.notes,
         positionKey: line.positionKey,
+        labels: { store: line.preferredStore?.name },
       }),
     );
     return {
@@ -72,6 +92,7 @@ export function newLines(
       ...(line.notes != null && { notes: line.notes }),
       ...(line.categoryName != null && { categoryName: line.categoryName }),
       ...(line.positionKey != null && { positionKey: line.positionKey }),
+      ...detailsOf(line),
       ...(line.source && {
         recipeContext: {
           ...line.source,

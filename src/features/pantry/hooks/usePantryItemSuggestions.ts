@@ -11,6 +11,7 @@ import { resolveImageUrl } from '#utils/imageUtils';
 import { requirePlatform } from '#platform/install';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/app/useDataState';
+import { useCatalogName } from '#hooks/data/useCatalogName';
 import { errorService } from '#services/errorService';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
@@ -37,7 +38,8 @@ export const PANTRY_SUGGESTIONS_LIMIT = 20;
 type Sections = NonNullable<
   GetPantryItemSuggestionsQuery['pantry']
 >['suggestions'];
-type SuggestionRow = Sections['popular'][number];
+/** A row under its own name: an entry's, held or removed, is the household's. */
+type SuggestionRow = Sections['recentlyDeleted'][number];
 
 /** How much a low-stock stack holds, when the device holds the unit it names. */
 const amountLeft = (
@@ -102,6 +104,10 @@ export function usePantryItemSuggestions({
     subtitle,
   });
 
+  const nameOf = useCatalogName();
+  const toCatalogRow = (row: Sections['popular'][number]) =>
+    toRow({ ...row, name: nameOf(row) });
+
   const sections = data?.pantry?.suggestions;
   const expiringIds = (sections?.expiringSoon ?? []).flatMap(
     ({ pantryItemId }) => (pantryItemId ? [pantryItemId] : []),
@@ -141,9 +147,9 @@ export function usePantryItemSuggestions({
     frequentlyAdded: visibleInCatalog(
       sections?.frequentlyAdded ?? [],
       leftOut,
-    ).map(row => toRow(row)),
-    popular: visibleInCatalog(sections?.popular ?? [], leftOut).map(row =>
-      toRow(row),
+    ).map(toCatalogRow),
+    popular: visibleInCatalog(sections?.popular ?? [], leftOut).map(
+      toCatalogRow,
     ),
   };
 

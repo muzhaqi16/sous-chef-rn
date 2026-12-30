@@ -81,7 +81,7 @@ function landedOn(
     {
       amount: held.quantity && {
         quantity: held.quantity.value,
-        unitId: lineUnitIdOf(held.quantity),
+        unitId: lineUnitIdOf(held),
       },
       estimate: estimateOf(held),
       notes: held.notes,
@@ -92,7 +92,7 @@ function landedOn(
         quantity: added.quantity?.value ?? 1,
         // One sent with no unit's id is in pieces; one not sent names none.
         unitId:
-          lineUnitIdOf(added.quantity) ??
+          lineUnitIdOf(added) ??
           (sent?.quantity && pieceUnitIn(units.values())?.id) ??
           null,
       },

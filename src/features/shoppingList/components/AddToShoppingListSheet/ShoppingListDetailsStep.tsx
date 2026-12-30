@@ -22,11 +22,11 @@ import {
   priorityLabelKey,
 } from '#features/shoppingList/utils/priority';
 import { useShoppingListItemForm } from '#features/shoppingList/hooks/useShoppingListItemForm';
+import type { ShoppingItemFormData } from '#features/shoppingList/hooks/shoppingItemFormConfig';
 import { useAddShoppingItem } from '#features/shoppingList/hooks/mutations/useAddShoppingItem';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { alertService } from '#services/alertService';
 import { localizeNumericHint } from '#utils/formatters/number';
-import { reportValidationErrors } from '#utils/validation/common';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -66,12 +66,14 @@ export const ShoppingListDetailsStep: React.FC<
   // initializes straight from props.
   const {
     control,
-    handleSubmit,
+    submit,
+    isAdopting,
     setFocus,
     errors,
     values: { unit, category, brand, priority, storeName },
     amountUnit,
     setFieldValue,
+    selectNetWeightUnit,
     buildUnitInput,
     parseNetWeightInput,
     hasDirtyFields,
@@ -95,17 +97,14 @@ export const ShoppingListDetailsStep: React.FC<
   const handleBrandSelected = (id: string | null) => {
     setFieldValue('brandId', id);
   };
-  const handleNetWeightUnitSelected = (id: string | null) => {
-    setFieldValue('netWeightUnitId', id);
-  };
   const handleStoreSelected = (id: string | null) => {
     setFieldValue('storeId', id);
   };
 
-  // `handleSubmit` runs the schema first and only calls this on a valid form;
-  // an invalid one renders its message on the offending field instead. The
-  // values it hands over are the form's; `values` is the last render's.
-  const handleSave = handleSubmit(submitted => {
+  // Reached only by a valid form; an invalid one renders its message on the
+  // offending field instead. The values handed over are the form's; `values`
+  // is the last render's.
+  const handleSave = (submitted: ShoppingItemFormData) => {
     const netWeightValue = parseNetWeightInput();
     void executeWithLoadingState(
       async () => {
@@ -134,7 +133,7 @@ export const ShoppingListDetailsStep: React.FC<
       setSaving,
       () => alertService.alert(t('labels.error'), t('errors.addItemFailed')),
     );
-  }, reportValidationErrors);
+  };
 
   return (
     <View style={styles.container} testID={shoppingListTestIDs.addSheetDetails}>
@@ -146,11 +145,9 @@ export const ShoppingListDetailsStep: React.FC<
           leadingTestID={shoppingListTestIDs.addSheetCancelButton}
           titleTestID={shoppingListTestIDs.addSheetTitle}
           confirm={{
-            onPress: () => {
-              void handleSave();
-            },
+            onPress: () => submit(handleSave),
             accessibilityLabel: t('labels.add'),
-            loading: saving,
+            loading: saving || isAdopting,
             testID: shoppingListTestIDs.addSheetSubmitButton,
           }}
         />
@@ -232,8 +229,7 @@ export const ShoppingListDetailsStep: React.FC<
           <Controller
             control={control}
             name="netWeight"
-            // The all-or-nothing rule lives on `netWeightUnit`; it re-runs as
-            // the weight is typed.
+            // The all-or-nothing rule reports on the unit too.
             rules={{ deps: ['netWeightUnit'] }}
             render={({ field: { value, onChange, ref } }) => (
               <FormInput
@@ -261,7 +257,7 @@ export const ShoppingListDetailsStep: React.FC<
                 error={errors.netWeightUnit?.message}
                 value={value}
                 onChangeText={onChange}
-                onUnitSelected={handleNetWeightUnitSelected}
+                onUnitSelected={selectNetWeightUnit}
                 placeholder={t('labels.pcsKgEtc')}
               />
             )}

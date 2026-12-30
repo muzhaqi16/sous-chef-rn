@@ -33,6 +33,8 @@ import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
 } from '#entities/shoppingList/listRows.generated';
+import { PANTRY_ROW_TABLES } from '#entities/pantryItem/pantryRows.generated';
+import { RECIPE_ROW_TABLES } from '#entities/recipe/recipeRows.generated';
 import { LIST_ROW_WRITES } from '../localWrites';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import { referenceRowTables } from '#/test-utils/listRowSeed';
@@ -53,7 +55,12 @@ import { money } from '#/test-utils/fixtures/money';
 const NOW = '2026-11-29T12:00:00.000Z';
 const TODAY = '2026-11-29';
 // A phone that owns its rows adds amounts up by the units held beside them.
-const TABLES = [...LIST_ROW_TABLES, ...referenceRowTables()];
+const TABLES = [
+  ...LIST_ROW_TABLES,
+  ...PANTRY_ROW_TABLES,
+  ...RECIPE_ROW_TABLES,
+  ...referenceRowTables(),
+];
 let opened = 0;
 let name = '';
 let store: RowStore;

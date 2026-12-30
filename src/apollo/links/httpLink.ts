@@ -5,6 +5,7 @@ import { env } from '#config/env';
 import { Environment } from '#utils/environment';
 import { TimeoutError } from '#utils/errors/timeoutError';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { isAbortError } from '#utils/isAbortError';
 import { clientSourceHeaders } from '#apollo/clientIdentity';
 
 /**
@@ -42,7 +43,7 @@ const createTimeoutFetch = (timeoutMs: number): typeof fetch => {
       });
       return response;
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (isAbortError(error)) {
         if (timeout.fired) {
           throw new TimeoutError(
             `Request timeout after ${timeoutMs}ms`,

@@ -1,0 +1,6 @@
+# Which food a line's product is, whatever its brand: its root in the catalog.
+fragment useReceiptOldFood_item on Item {
+  version
+  id
+  rootId
+}

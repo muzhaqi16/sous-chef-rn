@@ -7,7 +7,9 @@ import type {
   CopyableLine,
   CopyableList,
 } from '#features/shoppingList/utils/listFromTemplate';
+import { rankOfPriority } from '#entities/shoppingList/linePriority';
 import { lineUnitIdOf } from '#entities/shoppingList/lineQuantity';
+import { estimatedPriceOf } from '#entities/shoppingList/listedLine';
 import { asc, eq } from 'drizzle-orm';
 import {
   shoppingListItemRows,
@@ -69,9 +71,16 @@ export function readCopyableList(id: string): CopySource {
           categoryName: line.categoryName,
           notes: line.notes,
           unitLabel: line.unitLabel,
-          unitId: lineUnitIdOf(line.quantity),
+          unitId: lineUnitIdOf(line),
           itemId: line.item?.id,
           positionKey: line.positionKey,
+          brandName: line.brand?.name,
+          netWeight: line.packageSize?.value,
+          netWeightUnitId: line.packageSize?.unit.id,
+          priority: rankOfPriority(line.priority),
+          estimatedPrice: estimatedPriceOf(line.priceEstimate),
+          preferredStore: line.storeInfo.preferredStore,
+          movedToAisle: line.storeDepartmentOverride,
         }),
       ),
     },

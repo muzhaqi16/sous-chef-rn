@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { recipeNutrientsOf } from '#domain/nutrition';
+import { isPantryBasic } from '#domain/pantryBasics';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import type {
   Recipe,
@@ -288,6 +289,7 @@ const toRecipeIngredient = (
   quantity: line.quantity?.value ?? null,
   unit: heldEntry(units, line.quantity?.unit),
   isOptional: line.isOptional,
+  isBasic: isPantryBasic(line),
   originalText: line.originalText,
   item: line.item ? { id: line.item.id } : null,
   imageUrl: line.imageUrl ?? line.item?.imageUrl ?? null,

@@ -53,7 +53,7 @@ const unitLabelOf = (
   row: ShoppingListItemRow,
   units: UnitIndex,
 ): string | null =>
-  row.unitLabel ?? heldEntry(units, row.quantity?.unit)?.symbol ?? null;
+  row.unitLabel ?? units.get(lineUnitIdOf(row) ?? '')?.symbol ?? null;
 
 const toEditedLine = (
   row: ShoppingListItemRow,
@@ -64,7 +64,7 @@ const toEditedLine = (
   quantity: row.quantity?.value ?? null,
   quantityInput: row.quantityInput,
   unitLabel: unitLabelOf(row, units),
-  unitId: lineUnitIdOf(row.quantity),
+  unitId: lineUnitIdOf(row),
   notes: row.notes,
   categoryName: row.categoryName,
   priority: rankOfPriority(row.priority),

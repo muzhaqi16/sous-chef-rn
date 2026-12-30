@@ -175,6 +175,11 @@ describe('what is sent', () => {
       { storage: { storageState: 'FROZEN', condition: 'FAIR' } },
     ],
     [
+      'no place when none was picked, for the server to keep it where that food usually is',
+      {},
+      { storage: { storageState: undefined, condition: 'GOOD' } },
+    ],
+    [
       'a picked location by its id',
       { selectedStorageLocationId: 'loc-1', storageLocation: 'Chest freezer' },
       { storage: { storageLocation: { id: 'loc-1' } } },

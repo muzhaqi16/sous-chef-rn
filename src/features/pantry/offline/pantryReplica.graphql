@@ -1,8 +1,7 @@
 # A pantry's rows as the local replica holds them, the feed alone filling it
 # (API contract, 2026-12-01): the pantry's stored columns, its stacks and their
 # batches. Its counts and money are derived on the device from these rows, so
-# no stats are read; usage rows are history, read online. Apart from the
-# Apollo path's `pantryFeed.graphql` until it goes.
+# no stats are read; usage rows are history, read online.
 query PantryReplicaChanges($input: SyncChangesInput!) {
   syncChanges(input: $input) {
     scope {
@@ -181,12 +180,23 @@ fragment pantryReplica_pantryItem on PantryItem {
   isLowStock
   item {
     id
+    # The foods it is a kind of: whole milk is milk.
+    ancestors {
+      id
+      version
+    }
+    # Those and its own, and what a cook makes from any of them (lemon juice
+    # from lemons): what it counts towards in a recipe.
+    coveredRootIds
+    # The food it is, whatever its brand: itself where it is placed under none.
+    rootId
     ...localStackRow_item
   }
   itemId
   itemName
   lastUsedAt
   isLowStockAlertEnabled
+  isWholePortionsOnly
   minQuantity {
     value
     unitId

@@ -16,8 +16,7 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-// The server's message is unlocalizable by construction: the client sends no
-// `Accept-Language` and the token carries no locale.
+// The server's message is English in every language of the app.
 it("says a delete that never reached the server failed in the app's words, not the server's", async () => {
   const { result } = renderHookOnDevice(useDeleteShoppingList, {
     seed: [anAccount({ id: 'u1' }), aShoppingList({ id: 'list-1' })],

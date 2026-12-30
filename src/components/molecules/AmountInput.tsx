@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { IconButton, type IconButtonProps } from '#components/atoms/IconButton';
 import { useTranslation } from '#i18n';
 import {
@@ -16,6 +16,7 @@ import {
 } from '#utils/formatQuantity';
 import { Label } from '#components/atoms/Label';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
+import { useFieldBox } from '#hooks/ui/useFieldBox';
 import { useLastOne } from '#hooks/ui/useLastOne';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { Text } from '#components/atoms/Text';
@@ -44,8 +45,12 @@ interface AmountInputProps {
    * one is asked for, such as people or minutes.
    */
   unit?: AmountUnit | null;
-  /** Only whole ones can be recorded, as with sized packages: no slider. */
-  wholeOnly?: boolean;
+  /**
+   * How much of the unit one is, of what is only recorded whole: 1 for sized
+   * packages and eggs, which take no slider, 1/12 for a dozen eggs, whose
+   * slider stops at whole ones. Null or left out where a part is an amount.
+   */
+  wholeOne?: number | null;
   /** The field the unit is picked in, beside the number; the slider runs under both. */
   unitField?: React.ReactNode;
   disabled?: boolean;
@@ -87,12 +92,12 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   min = 0,
   placeholder = String(min),
   unit,
-  wholeOnly = false,
-  step = amountStepOf(unit),
+  wholeOne = null,
+  step = amountStepOf(unit, wholeOne),
   unitField,
   disabled = false,
   required = false,
-  notation = unit && !takesParts(unit) ? 'decimal' : 'mixed',
+  notation: askedNotation,
   testID,
   ref,
   returnKeyType,
@@ -106,6 +111,8 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   onBlur,
 }) => {
   const { t } = useTranslation('common');
+  const isWhole = wholeOne === 1 || (!!unit && !takesParts(unit));
+  const notation = askedNotation ?? (isWhole ? 'decimal' : 'mixed');
   const field = useLabelledField({
     label: numberAlone ? undefined : label,
     required,
@@ -115,15 +122,12 @@ export const AmountInput: React.FC<AmountInputProps> = ({
       : t('a11y.quantityValue'),
     accessibilityHint: t('amountInput.hint'),
   });
-  const [isFocused, setIsFocused] = useState(false);
-  // `error` last so an invalid value stays visibly invalid while focused —
-  // the focus ring would otherwise paint over the thing being reported.
-  const variantStyles = styles.useVariants({
-    focused: isFocused,
+  const { box, focusProps } = useFieldBox({
+    invalid: !!error,
     disabled,
-    error: !!error,
-    numberAlone,
+    onBlur,
   });
+  const variantStyles = styles.useVariants({ disabled, numberAlone });
 
   // Blank steps from none. Text that reads as no amount is not stepped over: it
   // would be lost with no undo.
@@ -142,11 +146,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     style: variantStyles.input,
     value,
     onChangeText,
-    onFocus: () => setIsFocused(true),
-    onBlur: () => {
-      setIsFocused(false);
-      onBlur?.();
-    },
+    ...focusProps,
     placeholder,
     editable: !disabled,
     selectTextOnFocus: true,
@@ -173,7 +173,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         };
   const valueHint = value ? t('a11y.currentQuantity', { value }) : undefined;
   const counter = (
-    <View style={variantStyles.container}>
+    <View style={[box, variantStyles.container]}>
       <IconButton
         name="remove-outline"
         {...stepperLook(!cannotStepDown)}
@@ -204,9 +204,9 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     </View>
   );
 
-  const { others, ...last } = useLastOne(value, onChangeText);
+  const { others, ...last } = useLastOne(value, onChangeText, wholeOne);
   const overLastOne: Omit<PartSliderProps, 'says'> | null =
-    unit === undefined || wholeOnly || !takesParts(unit)
+    unit === undefined || isWhole
       ? null
       : {
           ...last,
@@ -284,30 +284,8 @@ const styles = StyleSheet.create(theme => ({
     justifyContent: 'space-between',
     alignItems: 'center',
     height: theme.sizes.input.md,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.borderLight,
-    borderStyle: 'solid',
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.xs,
     variants: {
-      focused: {
-        true: {
-          borderColor: theme.colors.primary,
-          borderWidth: theme.borderWidth.medium,
-        },
-      },
-      disabled: {
-        true: {
-          borderColor: theme.colors.border,
-        },
-      },
-      error: {
-        true: {
-          borderColor: theme.colors.error,
-          borderWidth: theme.borderWidth.medium,
-        },
-      },
       numberAlone: {
         true: {
           flex: 0,

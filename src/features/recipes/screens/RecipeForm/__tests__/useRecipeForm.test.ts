@@ -216,7 +216,7 @@ describe('useRecipeForm', () => {
 
   // A recipe holds at most 100 ingredients.
   describe('the ingredient limit', () => {
-    /** The check a list change starts resolves without a timer. */
+    /** The check a list change starts after a save resolves without a timer. */
     const validated = () => act(async () => undefined);
 
     const fill = (
@@ -232,40 +232,15 @@ describe('useRecipeForm', () => {
       });
     };
 
-    it('attaches the refusal of a 101st ingredient to `ingredients`', async () => {
+    it('attaches the refusal of a 101st ingredient to `ingredients`, until one is removed', async () => {
       const { result } = renderHook(() => useRecipeForm());
       fill(result, MAX_RECIPE_INGREDIENTS + 1);
+      await validated();
+      expect(result.current.errors.ingredients).toBeUndefined();
 
       await submit(result);
 
       expect(result.current.state.ingredients).toHaveLength(101);
-      expect(result.current.errors.ingredients?.message).toBe(
-        'A recipe can have at most 100 ingredients',
-      );
-    });
-
-    it('raises nothing for exactly 100', async () => {
-      const { result } = renderHook(() => useRecipeForm());
-      fill(result, MAX_RECIPE_INGREDIENTS);
-
-      await submit(result);
-
-      expect(result.current.state.ingredients).toHaveLength(100);
-      expect(result.current.errors).toEqual({});
-    });
-
-    // An ingredient change validates the list, so the message does not wait
-    // for a save, and goes once the list is back within the limit.
-    it('reports the 101st ingredient as it is added, and clears on a removal', async () => {
-      const { result } = renderHook(() => useRecipeForm());
-      fill(result, MAX_RECIPE_INGREDIENTS);
-      await validated();
-      expect(result.current.errors.ingredients).toBeUndefined();
-
-      act(() => {
-        result.current.addIngredient({ name: 'One too many' });
-      });
-      await validated();
       expect(result.current.errors.ingredients?.message).toBe(
         'A recipe can have at most 100 ingredients',
       );
@@ -276,6 +251,16 @@ describe('useRecipeForm', () => {
       });
       await validated();
       expect(result.current.errors.ingredients).toBeUndefined();
+    });
+
+    it('raises nothing for exactly 100', async () => {
+      const { result } = renderHook(() => useRecipeForm());
+      fill(result, MAX_RECIPE_INGREDIENTS);
+
+      await submit(result);
+
+      expect(result.current.state.ingredients).toHaveLength(100);
+      expect(result.current.errors).toEqual({});
     });
   });
 
@@ -414,6 +399,10 @@ describe('useRecipeForm', () => {
     expect(content.diets).toEqual([Diet.Keto]);
     expect(content.healthGoals).toEqual([HealthGoal.HighProtein]);
     expect(content.intolerances).toEqual([Intolerance.Dairy]);
+
+    // Zero calories are a figure, not a blank.
+    act(() => result.current.updateField('caloriesPerServing', '0'));
+    expect(result.current.buildRecipeEdit().content.caloriesPerServing).toBe(0);
   });
 
   it('buildRecipeEdit reads an emptied field as blank, which a save clears', () => {

@@ -91,7 +91,7 @@ describe('pantry item data', () => {
             id: 'i1',
             quantity: 4,
             heldQuantity: 3,
-            isLowStock: true,
+            minQuantity: 3,
             expiresOn: '2026-12-10',
             expiryKind: 'LABEL',
             storageLocation: 'Cellar',

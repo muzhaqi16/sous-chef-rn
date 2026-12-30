@@ -44,7 +44,7 @@ export type ShoppingItemFormData = {
   notes: string;
   category: string;
   estimatedPrice: string;
-  /** Priority Int (0 low, 1 medium, 2 high); see shoppingList/utils/priority. */
+  /** Its rank (0 low, 1 medium, 2 high); see shoppingList/utils/priority. */
   priority: number;
   /** Preferred store (storePrefs.preferredStoreId). */
   storeId: string | null;
@@ -118,8 +118,8 @@ export const shoppingItemSchema = object({
   // `netWeightUnitId` are either both set or both empty — either half alone is
   // dropped by both submit paths. Each direction reports on the field to fill.
   netWeight: netWeightRule,
-  // Satisfied by `netWeightUnitId` alone: the package size goes by unit id, as a
-  // symbol or name the API does not hold creates a count unit, never a weight.
+  // Satisfied by `netWeightUnitId` alone: the package size goes by unit id, and
+  // the API refuses a unit named by a word it does not hold.
   netWeightUnit: string().test(
     'net-weight-needs-unit',
     () => t('labels.pleaseSelectAUnitForTheNetWeight'),

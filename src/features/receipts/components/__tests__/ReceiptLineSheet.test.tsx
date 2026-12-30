@@ -358,12 +358,12 @@ describe('the receipt for an earlier purchase', () => {
   // A conflicting fact fails the line on that field, for review, never by the
   // purchase.
   it.each([
-    ['quantity', t('receipts.review.purchaseDiffersAmount')],
-    ['price', t('receipts.review.purchaseDiffersPaid')],
-    ['item', t('receipts.review.purchaseDiffersItem')],
+    ['quantity', t('receipts.review.purchaseDiffersAmount'), '7'],
+    ['price', t('receipts.review.purchaseDiffersPaid'), '7'],
+    ['item', t('receipts.review.purchaseDiffersItem'), 'Oat milk'],
   ] as const)(
-    'shows a refusal on its %s under that field',
-    async (on, message) => {
+    'shows a refusal on its %s under that field until it changes',
+    async (on, message, corrected) => {
       renderSheet(MILK, {
         choice: lineChoice({
           price: MILK.price,
@@ -376,6 +376,19 @@ describe('the receipt for an earlier purchase', () => {
       await purchasesRead();
       expect(screen.queryByTestId(receiptsTestIDs.lineRefusal)).toBeNull();
       expect(screen.getByText(message)).toBeVisible();
+
+      fireEvent.changeText(
+        {
+          quantity: () => screen.getByTestId(receiptsTestIDs.lineQuantity),
+          price: () => screen.getByPlaceholderText(localizeNumericHint('0.00')),
+          item: () =>
+            screen.getByPlaceholderText(
+              t('receipts.review.productPlaceholder'),
+            ),
+        }[on](),
+        corrected,
+      );
+      expect(screen.queryByText(message)).toBeNull();
     },
   );
 

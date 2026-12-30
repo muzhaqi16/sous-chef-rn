@@ -3,6 +3,7 @@ import {
   usePantryItemBatches,
   usePantryItemDetail,
   usePantryItemServerChange,
+  useStockDays,
 } from '#entities/pantryItem/pantryItemData';
 import { useUnitIndex } from '#entities/unit/unitData';
 import { useRecorderName } from '#features/pantry/hooks/useRecorderName';
@@ -64,6 +65,7 @@ export function usePantryItemDetailData(itemId: string) {
   const mergedIntoId = answered && answered.id !== itemId ? answered.id : null;
 
   const batches = usePantryItemBatches(itemId);
+  const days = useStockDays(itemId);
 
   // The usage ledger is history, read online: none is shown until it answers.
   const usage = itemData?.pantryItem?.usageRecordsConnection;
@@ -81,6 +83,8 @@ export function usePantryItemDetailData(itemId: string) {
 
   return {
     item,
+    /** The day it was added, or added again after it had run out. */
+    stockedAt: days?.stockedAt ?? item?.createdAt ?? null,
     batches,
     // Only how to LABEL the item's own money fields — the server derives their
     // values from these same batches.

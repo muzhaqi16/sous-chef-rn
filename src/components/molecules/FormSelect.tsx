@@ -87,8 +87,10 @@ const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.controlBorder,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
+    // As tall as a text input, which it can sit beside.
+    minHeight: theme.sizes.input.md,
     paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.base,
+    paddingVertical: theme.spacing.xs,
     backgroundColor: theme.colors.surface,
     flexDirection: 'row',
     justifyContent: 'space-between',

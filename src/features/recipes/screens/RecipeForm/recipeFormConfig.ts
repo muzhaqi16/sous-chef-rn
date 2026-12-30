@@ -2,7 +2,13 @@ import { array, mixed, object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
 import { number } from '#utils/validation/number';
 import type { TranslationKey } from '#i18n';
-import { commaTagsRule, textUpTo } from '#utils/validation/common';
+import {
+  commaTagsRule,
+  optionalAmountRule,
+  textUpTo,
+  wholeNumberRule,
+  wholeServingsRule,
+} from '#utils/validation/common';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { Seen } from '#domain/seen';
@@ -81,6 +87,10 @@ const stepSchema: ObjectSchema<StepFormState> = object({
   sortOrder: number().defined(),
 });
 
+const minutesRule = wholeNumberRule(() => t('recipes.minutesWhole'), {
+  min: 0,
+});
+
 export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   name: textUpTo(MAX_RECIPE_NAME_LENGTH).required(() =>
     t('recipes.nameRequired'),
@@ -88,10 +98,13 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   description: textUpTo(MAX_RECIPE_TEXT_LENGTH),
   photo: mixed<RecipePhoto>().nullable().defined(),
   videoUrl: httpUrl('errors.field.videoUrl'),
-  servings: string().defined(),
-  prepTimeMinutes: string().defined(),
-  cookTimeMinutes: string().defined(),
-  caloriesPerServing: string().defined(),
+  servings: wholeServingsRule,
+  prepTimeMinutes: minutesRule,
+  cookTimeMinutes: minutesRule,
+  caloriesPerServing: optionalAmountRule(
+    () => t('recipes.caloriesNumber'),
+    calories => calories >= 0,
+  ),
   difficulty: mixed<Difficulty>().nullable().defined(),
   category: mixed<RecipeCategory>().nullable().defined(),
   cuisines: array().of(mixed<Cuisine>().defined()).defined(),

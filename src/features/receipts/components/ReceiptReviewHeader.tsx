@@ -30,6 +30,8 @@ interface ReceiptReviewHeaderProps {
   /** What the user types to search; a store is only what they pick. */
   storeText: string | null;
   onStoreTextChange: (text: string) => void;
+  /** The offer to check the old food the lines may replace, or null. */
+  oldFood: React.ReactElement | null;
 }
 
 /** Where and when the receipt was, and what stands in the way of adding it. */
@@ -39,6 +41,7 @@ export const ReceiptReviewHeader: React.FC<ReceiptReviewHeaderProps> = ({
   onToggleStore,
   storeText,
   onStoreTextChange,
+  oldFood,
 }) => {
   const { t } = useTranslation('receipts');
   const money = useReceiptMoney();
@@ -219,6 +222,7 @@ export const ReceiptReviewHeader: React.FC<ReceiptReviewHeaderProps> = ({
           testID={receiptsTestIDs.reviewTotalsGap}
         />
       )}
+      {oldFood}
     </View>
   );
 };

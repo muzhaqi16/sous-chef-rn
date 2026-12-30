@@ -1,6 +1,7 @@
 'use no memo';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { lightTheme } from '#theme/themes';
 import { FormInput } from '../FormInput';
 
 describe('FormInput', () => {
@@ -44,5 +45,26 @@ describe('FormInput', () => {
     const input = screen.getByTestId('name-input');
     fireEvent.changeText(input, 'John');
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('John');
+  });
+
+  it('is outlined in the brand colour while typed in, and in red for as long as it is in error', () => {
+    const { controlBorder, primary, error } = lightTheme.colors;
+    const onFocus = jest.fn();
+    const onBlur = jest.fn();
+    const props = { ...defaultProps, onFocus, onBlur, testID: 'name-input' };
+    render(<FormInput {...props} />);
+    const input = screen.getByTestId('name-input');
+    expect(input).toHaveStyle({ borderColor: controlBorder });
+
+    fireEvent(input, 'focus');
+    expect(input).toHaveStyle({ borderColor: primary });
+    screen.rerender(<FormInput {...props} error="Required field" />);
+    expect(input).toHaveStyle({ borderColor: error });
+
+    screen.rerender(<FormInput {...props} />);
+    fireEvent(input, 'blur');
+    expect(input).toHaveStyle({ borderColor: controlBorder });
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
   });
 });

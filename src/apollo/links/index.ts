@@ -1,6 +1,6 @@
 import { ApolloLink } from '@apollo/client';
+import { answeredLink } from './answeredLink';
 import { authLink } from './authLink';
-import { languageLink } from './languageLink';
 import { createConsoleLink } from './consoleLink';
 import { createTelemetryLink } from './telemetryLink';
 import { createNeedsAccountLink } from './needsAccountLink';
@@ -69,7 +69,7 @@ export function createLink({
     telemetryLink, // Track operations for monitoring
     retryLink, // Retry transient network failures (queries only)
     errorLink, // Refresh an expired session and record what failed; answers nothing itself
-    languageLink, // Accept-Language: catalog names resolve by it
+    answeredLink, // Notes what was answered since the last resync
     authLink, // Authentication headers (keeps the headers set before it)
     queueLink, // Queue mutations when offline
     consoleLink, // Development logging

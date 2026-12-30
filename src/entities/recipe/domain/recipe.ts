@@ -125,6 +125,8 @@ export interface RecipeIngredient {
   readonly quantity: number | null;
   readonly unit: IngredientUnit | null;
   readonly isOptional: boolean;
+  /** Salt, oil and the like, which a cook is taken to have. */
+  readonly isBasic: boolean;
   /** The line as the recipe was written or captured. */
   readonly originalText: string | null;
   /** The catalog item it names; null for a line matched to none. */
@@ -147,7 +149,7 @@ export interface RecipeIngredient {
 export type RecipeLines = Pick<Recipe, 'id' | 'name' | 'servings'> & {
   readonly lines: readonly Pick<
     RecipeIngredient,
-    'id' | 'name' | 'quantity' | 'unit' | 'isOptional' | 'item'
+    'id' | 'name' | 'quantity' | 'unit' | 'isOptional' | 'isBasic' | 'item'
   >[];
 };
 
@@ -183,6 +185,9 @@ export interface DishLine {
   } | null;
 }
 
+/** A saved recipe's line, which the device matches to the pantry itself. */
+export type SavedDishLine = DishLine & Pick<RecipeIngredient, 'isBasic'>;
+
 /** A saved recipe with what choosing one to cook weighs. */
 export interface SavedDish
   extends Pick<SavedRecipe, 'personalRating' | 'cookedCount' | 'lastCookedAt'> {
@@ -200,7 +205,7 @@ export interface SavedDish
   /** The stars the person gave it in their review. */
   readonly ownReviewRating: number | null;
   /** In the recipe's order. */
-  readonly lines: readonly DishLine[];
+  readonly lines: readonly SavedDishLine[];
 }
 
 /** Who wrote a review. */

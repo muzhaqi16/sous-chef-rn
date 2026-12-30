@@ -1,6 +1,6 @@
 import type { UnitType } from './measure';
 
-/** A unit as the reference data states it, in the reader's language. */
+/** A unit as the reference data states it, in English; `unitLabel` words it. */
 export interface Unit {
   readonly id: string;
   readonly name: string;

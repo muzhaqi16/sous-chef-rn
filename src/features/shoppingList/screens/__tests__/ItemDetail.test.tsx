@@ -3,6 +3,7 @@ import { theReference } from '#/test-utils/builders/reference';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { inLanguage } from '#/test-utils/inLanguage';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -215,12 +216,17 @@ describe('ShoppingListItemDetail', () => {
   });
 
   // A concept's typical values make no claim about the product's own.
-  it('titles a concept’s typical nutrition as typical, not as the product’s', () => {
+  it('titles a concept’s typical nutrition as typical, in the app’s language, not as the product’s', async () => {
     openDetail(
       bread({
         itemId: 'i1',
         catalogItem: {
-          nutrition: { calories: 250, protein: 9, typicalOf: 'bread' },
+          nutrition: {
+            calories: 250,
+            protein: 9,
+            typicalOf: 'bread',
+            typicalNames: { es: 'pan' },
+          },
         },
       }),
     );
@@ -229,6 +235,11 @@ describe('ShoppingListItemDetail', () => {
       screen.getByText(t('labels.typicalFor', { concept: 'bread' })),
     ).toBeTruthy();
     expect(screen.queryByText(t('dietary.nutritionGoals'))).toBeNull();
+    await inLanguage('es', () => {
+      expect(
+        screen.getByText(t('labels.typicalFor', { concept: 'pan' })),
+      ).toBeTruthy();
+    });
   });
 
   it('renders the item name', () => {

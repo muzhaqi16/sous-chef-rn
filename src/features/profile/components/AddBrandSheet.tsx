@@ -105,7 +105,7 @@ const AddBrandContent: React.FC<
         debounceMs={BRAND_FIELD_QUIET_MS}
         autoCapitalize="words"
         returnKeyType="search"
-        isLoading={!!autocomplete.isLoading}
+        isLoading={autocomplete.isLoading}
       />
       {results.length > 0 && (
         <RowGroup>

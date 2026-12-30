@@ -33,6 +33,7 @@ const ingredient = (
   estimatedPrice: null,
   imageUrl: null,
   isOptional: false,
+  isBasic: false,
   item: null,
   unit: symbol ? unitOf(symbol) : null,
   convertedQuantity: null,

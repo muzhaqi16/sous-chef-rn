@@ -8,6 +8,10 @@ query GetOnboardingItems($filters: ItemFilters, $first: Int, $homeId: ID!) {
         version
         id
         name
+        displayNames {
+          language
+          text
+        }
         imageUrl
         storageState
         # The same shape as every other read of an item's alerts: the cache
@@ -29,6 +33,10 @@ query GetOnboardingItems($filters: ItemFilters, $first: Int, $homeId: ID!) {
               version
               id
               name
+              displayNames {
+                language
+                text
+              }
             }
             severity
           }

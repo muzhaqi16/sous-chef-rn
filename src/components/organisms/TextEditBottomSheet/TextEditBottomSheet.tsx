@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { Controller, useForm, type FieldValues } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { object, string, type AnyObjectSchema } from 'yup';
@@ -98,7 +98,7 @@ const TextEditForm: React.FC<Omit<TextEditBottomSheetProps, 'visible'>> = ({
     error: fieldError?.message,
     accessibilityLabel: label ?? title,
   });
-  const variantStyles = styles.useVariants({ multiline, error: !!fieldError });
+  const variantStyles = styles.useVariants({ multiline });
 
   return (
     <>
@@ -131,8 +131,9 @@ const TextEditForm: React.FC<Omit<TextEditBottomSheetProps, 'visible'>> = ({
           name={fieldKey}
           render={({ field, fieldState }) => (
             <View>
-              <ThemedTextInput
+              <BoxedTextInput
                 {...inputProps}
+                invalid={!!fieldError}
                 ref={field.ref}
                 style={variantStyles.input}
                 value={
@@ -171,21 +172,13 @@ const styles = StyleSheet.create(theme => ({
     ...theme.type.body,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.md,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    borderWidth: theme.borderWidth.hairline,
     color: theme.colors.textPrimary,
-    backgroundColor: theme.colors.surfaceVariant,
-    borderColor: theme.colors.controlBorder,
     variants: {
       multiline: {
         true: {
           minHeight: 100,
           paddingTop: theme.spacing.md,
         },
-      },
-      error: {
-        true: { borderColor: theme.colors.error },
       },
     },
   },

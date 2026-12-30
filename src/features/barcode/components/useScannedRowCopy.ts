@@ -1,5 +1,7 @@
 import { fromDateKey, toDateKey } from '#domain/dateKey';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
+import { useStockDays } from '#entities/pantryItem/pantryItemData';
 import type { ShownProduct } from '#features/barcode/hooks/useListedProduct';
 import { statedTextOf } from '#features/barcode/utils/listedProduct';
 import { piecesPerPackage } from '#features/barcode/utils/scanAmount';
@@ -24,6 +26,7 @@ export function useScannedRowCopy(
   const { t } = useTranslation('barcode');
   const offline = useIsApiUnavailable();
   const today = useToday();
+  const joinedDays = useStockDays(joins?.id ?? null);
   const placeOf = (state: StorageState): string => {
     switch (state) {
       case 'AMBIENT':
@@ -70,12 +73,17 @@ export function useScannedRowCopy(
       chosen && joins.storageState !== chosen
         ? placeOf(joins.storageState)
         : '';
+    // Nothing is there to add to, but the food still goes where it was kept.
+    if (hasRunOut(joins)) {
+      return isJoined && place ? t('scanList.goesWhereKept', { place }) : null;
+    }
     const note = !isJoined
       ? t('scanList.youHave', { held })
       : place
       ? t('scanList.joinsIn', { amount: stated, held, place })
       : t('barcode.amount.joinsHeld', { amount: stated, held });
-    return toDateKey(new Date(joins.createdAt)) === today
+    return toDateKey(new Date(joinedDays?.stockedAt ?? joins.createdAt)) ===
+      today
       ? [note, t('scanList.addedToday')].join(SEPARATOR)
       : note;
   };

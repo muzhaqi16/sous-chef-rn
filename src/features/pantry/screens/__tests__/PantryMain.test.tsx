@@ -11,6 +11,7 @@ import { aHome, noHomes, type HomeSeed } from '#/test-utils/builders/home';
 import {
   aPantry,
   aPantryItem,
+  type PantryItemSeed,
   type PantrySeed,
 } from '#/test-utils/builders/pantry';
 import type { LaidOut } from '#/test-utils/builders/layout';
@@ -20,10 +21,13 @@ import {
   renderTabOnDevice,
 } from '#/test-utils/builders/homeTabs';
 import { standIn, standInText } from '#/test-utils/builders/renderOnDevice';
+import { saidRecorded } from '#/test-utils/stockMessages';
 import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
   answerReachAgain,
+  answerScope,
   reachRead,
   refuseReach,
 } from '#/test-utils/builders/feed';
@@ -35,9 +39,18 @@ import {
 } from '#entities/account/domain/tutorialProgress';
 import { addDaysToKey } from '#domain/dateKey';
 import { todayKey } from '#utils/dateUtils';
+import { isRecord } from '#utils/isRecord';
 import { PantrySortOption } from '#features/pantry/domain/pantrySort';
 import type { PantryItemOrder } from '#entities/account/domain/account';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
+import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
+import {
+  AdjustPantryItemQuantityDocument,
+  CreatePantryItemUsageDocument,
+  DeletePantryItemDocument,
+  RestockPantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
+import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   startTutorialSession,
   tutorialSession,
@@ -87,6 +100,40 @@ const reached = {
 /** The pantry screen, apart from the tab bar beneath it. */
 const pantryScreen = () => within(screen.getByTestId(pantryTestIDs.screen));
 
+/** Shows the food of one place, as its chip does. */
+const pickPlace = (place: string) =>
+  userEvent
+    .setup()
+    .press(
+      screen.getByTestId(
+        kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, place),
+      ),
+    );
+
+/** The number on a place's chip; none where the chip isn't there. */
+const countOn = (place: string) => {
+  const chip = screen.queryByTestId(
+    kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, place),
+  );
+  return chip ? /\d+$/.exec(String(chip.props.accessibilityLabel))?.[0] : null;
+};
+
+/** The names of `foods` that show, in the order they show. */
+const shownOf = (...foods: string[]) =>
+  screen
+    .queryAllByText(new RegExp(`^(${foods.join('|')})$`))
+    .map(node => String(node.props.children));
+
+const search = (query: string) =>
+  fireEvent.changeText(
+    screen.getByPlaceholderText(t('pantryScreen.searchPlaceholder')),
+    query,
+  );
+
+/** Confirms the open sheet of a use or a purchase. */
+const save = () =>
+  userEvent.setup().press(screen.getByLabelText(t('labels.save')));
+
 /** Resolves when the tour shows the step, the signal the spotlight is up. */
 const stepViewed = (featureId: string) =>
   new Promise<void>(resolve => {
@@ -114,13 +161,14 @@ function renderPantryTab({
   layout,
   server,
   writesTo,
+  realLinks,
   sort,
   progress,
   tipsOn,
   pushOn,
 }: {
   /** What a link opened the tab with. */
-  params?: { homeId?: string };
+  params?: { homeId?: string; pantryId?: string };
   noHome?: boolean;
   /** The feed has not read the homes yet: none of them is held. */
   homesUnread?: boolean;
@@ -135,6 +183,8 @@ function renderPantryTab({
   server?: EdgeServer;
   /** Writes go to this server; no feed runs. */
   writesTo?: EdgeServer;
+  /** Writes that can't be sent wait in the app's own queue. */
+  realLinks?: boolean;
   /** The account's pantry order; unstated, the server's default. */
   sort?: PantryItemOrder;
   /** The tutorial keys of an account signed up today; none unless said. */
@@ -176,23 +226,54 @@ function renderPantryTab({
             ...(pantriesUnread ? [] : pantries).map(pantry =>
               aPantry({ ...pantry, homeId: 'h1' }),
             ),
+            aShoppingList({
+              id: 'list-1',
+              name: 'Groceries',
+              home: { id: 'h1', name: 'Smith Home' },
+            }),
           ],
       layout,
+      above: <FixCountSheet />,
       ...(server && { link: server.link, feed: true }),
-      ...(writesTo && { link: writesTo.link }),
+      ...(writesTo && { link: writesTo.link, realLinks }),
     },
   );
 }
 
-/** The swipe actions a row offers, by the name assistive tech reads them by. */
-function rowActions(itemName: string) {
+/** The row naming `itemName`, which carries its swipe actions. */
+function rowOf(itemName: string) {
   const label = screen.getByText(itemName);
   let node: typeof label | null = label;
   while (node && !node.props.accessibilityActions) node = node.parent;
-  return (node?.props.accessibilityActions ?? []).map(
+  return node ?? label;
+}
+
+/** The swipe actions a row offers, by the name assistive tech reads them by. */
+const rowActions = (itemName: string) =>
+  (rowOf(itemName).props.accessibilityActions ?? []).map(
     (action: { name: string }) => action.name,
   );
-}
+
+/** Takes a swipe action of a row, as assistive tech does. */
+const takeAction = (itemName: string, actionName: string) =>
+  fireEvent(rowOf(itemName), 'accessibilityAction', {
+    nativeEvent: { actionName },
+  });
+
+/** Resolves when the app next says it recorded something. */
+const nextSaid = () =>
+  new Promise<void>(resolve => {
+    jest.mocked(toastService.success).mockImplementationOnce(() => resolve());
+  });
+
+/** Records all there is of a row as used, from its swipe action. */
+const useUp = async (itemName: string) => {
+  takeAction(itemName, 'consume');
+  fireEvent.press(
+    screen.getByRole('button', { name: t('consumeItem.useAll') }),
+  );
+  await save();
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -501,13 +582,304 @@ describe('the list', () => {
   it('narrows the held stacks to a search as it is typed', async () => {
     renderPantryTab();
 
-    fireEvent.changeText(
-      screen.getByPlaceholderText(t('pantryScreen.searchPlaceholder')),
-      'ri',
-    );
+    search('ri');
 
     expect(screen.getByText('Rice')).toBeTruthy();
     expect(screen.queryByText('Beans')).toBeNull();
+  });
+
+  it('looks in the whole pantry for what a place has none of, before it offers to add it', async () => {
+    const user = userEvent.setup();
+    renderPantryTab({
+      pantries: [
+        {
+          ...kitchen,
+          items: [
+            aPantryItem({
+              id: 'i4',
+              name: 'Eggs',
+              storageState: 'REFRIGERATED',
+            }),
+            aPantryItem({ id: 'i5', name: 'Peas', storageState: 'FROZEN' }),
+          ],
+        },
+      ],
+    });
+    await pickPlace('freezer');
+
+    search('saffron');
+    expect(
+      screen.getByText(t('pantryScreen.searchNoResultsDescription')),
+    ).toBeVisible();
+
+    search('eggs');
+    expect(screen.queryByText('Eggs')).toBeNull();
+    await user.press(screen.getByText(t('pantryScreen.searchAll')));
+    expect(screen.getByText('Eggs')).toBeVisible();
+  });
+});
+
+describe('food that has run out', () => {
+  /** A stack with none left, whose one package was used up `daysAgo`. */
+  const ranOut = (
+    stack: Omit<PantryItemSeed, 'quantity' | 'batches'>,
+    daysAgo: number,
+  ) =>
+    aPantryItem({
+      ...stack,
+      quantity: 0,
+      batches: [
+        {
+          id: `batch-${stack.id}`,
+          quantity: 0,
+          status: 'DEPLETED',
+          depletedAt: `${addDaysToKey(todayKey(), -daysAgo)}T08:00:00.000Z`,
+        },
+      ],
+    });
+  const milk: PantryItemSeed = {
+    id: 'milk',
+    name: 'Milk',
+    foodId: 'food-milk',
+  };
+  const stocked: PantrySeed = {
+    ...kitchen,
+    items: [
+      aPantryItem({ ...milk, storageState: 'REFRIGERATED' }),
+      aPantryItem({ id: 'eggs', name: 'Eggs', storageState: 'REFRIGERATED' }),
+      ranOut({ id: 'rice', name: 'Rice' }, 7),
+      ranOut({ id: 'oat-1', name: 'Oat drink', foodId: 'food-oat' }, 5),
+      ranOut({ id: 'oat-2', name: 'Oat milk', foodId: 'food-oat' }, 2),
+    ],
+  };
+
+  it('leaves the list for a filter of its own, the last to run out first and each food once', async () => {
+    const server = new EdgeServer();
+    renderPantryTab({
+      pantries: [stocked],
+      writesTo: server,
+      sort: { field: 'ITEM_NAME', direction: 'DESC' },
+    });
+    const foods = ['Milk', 'Eggs', 'Rice', 'Oat drink', 'Oat milk'];
+    expect(shownOf(...foods).sort()).toEqual(['Eggs', 'Milk']);
+    expect(countOn('all')).toBe('2');
+    expect(countOn('fridge')).toBe('2');
+    expect(countOn('outOfStock')).toBe('2');
+
+    await useUp('Milk');
+    await server.receives(CreatePantryItemUsageDocument);
+
+    expect(shownOf(...foods)).toEqual(['Eggs']);
+    expect(countOn('fridge')).toBe('1');
+    expect(countOn('outOfStock')).toBe('3');
+    await pickPlace('outOfStock');
+    expect(shownOf(...foods)).toEqual(['Milk', 'Oat milk', 'Rice']);
+    expect(screen.queryByTestId(pantryTestIDs.sortButton)).toBeNull();
+
+    // A search finds the food by any of its stacks.
+    search('oat');
+    expect(shownOf(...foods)).toEqual(['Oat milk']);
+    search('oat drink');
+    expect(shownOf(...foods)).toEqual(['Oat drink']);
+  });
+
+  it('is deleted whole from its row, saying what went once it has', async () => {
+    const server = new EdgeServer()
+      .answersFrom(DeletePantryItemDocument, ({ input }) => ({
+        deletePantryItem: {
+          __typename: 'DeletePantryItemPayload',
+          pantryItem: { id: isRecord(input) ? String(input.id) : '' },
+        },
+      }))
+      .holds(DeletePantryItemDocument);
+    renderPantryTab({ pantries: [stocked], writesTo: server });
+    await pickPlace('outOfStock');
+    const foods = ['Rice', 'Oat drink', 'Oat milk'];
+
+    takeAction('Oat milk', 'delete');
+    await server.receives(DeletePantryItemDocument, 2);
+
+    expect(shownOf(...foods)).toEqual(['Rice']);
+    expect(countOn('outOfStock')).toBe('1');
+    expect(saidRecorded()).toEqual([]);
+    const oatSaid = nextSaid();
+    await server.release(DeletePantryItemDocument);
+    await act(() => oatSaid);
+    const riceSaid = nextSaid();
+    takeAction('Rice', 'delete');
+    await act(() => riceSaid);
+    expect(saidRecorded()).toEqual([
+      'Deleted Oat milk | And Oat drink, with their place, minimum and history',
+      'Deleted Rice | With its place, minimum and history',
+    ]);
+
+    await pickPlace('all');
+    takeAction('Eggs', 'delete');
+    await server.answered(DeletePantryItemDocument, 4);
+    expect(saidRecorded()).toHaveLength(2);
+  });
+
+  it('is said to have gone to the filter, unless another row holds the food', async () => {
+    const server = new EdgeServer();
+    const cartons = [milk, { ...milk, id: 'farm', name: 'Farm milk' }];
+    renderPantryTab({
+      pantries: [{ ...kitchen, items: cartons }],
+      writesTo: server,
+    });
+
+    await useUp('Milk');
+    await server.receives(CreatePantryItemUsageDocument);
+    await useUp('Farm milk');
+    await server.receives(CreatePantryItemUsageDocument, 2);
+
+    expect(saidRecorded()).toEqual([
+      'Milk: none left | Used 1 pc',
+      'Farm milk: none left | Used 1 pc · Now under Out of stock',
+    ]);
+  });
+
+  it('keeps the filter for who is on it when the last of it is bought again', async () => {
+    const user = userEvent.setup();
+    const server = new EdgeServer();
+    renderPantryTab({
+      pantries: [{ ...kitchen, items: [ranOut(milk, 1)] }],
+      writesTo: server,
+    });
+    expect(screen.getByText(t('pantryScreen.allOutTitle'))).toBeVisible();
+    await user.press(screen.getByText(t('pantryScreen.showOutOfStock')));
+
+    takeAction('Milk', 'restock');
+    await save();
+    await server.receives(RestockPantryItemDocument);
+    expect(screen.getByText(t('pantryScreen.nothingOutTitle'))).toBeVisible();
+    expect(countOn('outOfStock')).toBe('0');
+
+    await user.press(screen.getByText(t('pantryScreen.showAll')));
+    expect(screen.getByText('Milk')).toBeVisible();
+    expect(countOn('outOfStock')).toBeNull();
+  });
+
+  it('comes back by its count, with no purchase, for who put it right', async () => {
+    const server = new EdgeServer();
+    renderPantryTab({
+      pantries: [{ ...kitchen, items: [ranOut(milk, 1)] }],
+      writesTo: server,
+    });
+    await pickPlace('outOfStock');
+    expect(rowActions('Milk')).toEqual([
+      'restock',
+      'fixCount',
+      'edit',
+      'delete',
+    ]);
+
+    takeAction('Milk', 'fixCount');
+    fireEvent.changeText(screen.getByTestId(pantryTestIDs.countAmount), '2');
+    fireEvent.press(screen.getByTestId(pantryTestIDs.countAlreadyHere));
+    await userEvent.setup().press(screen.getByTestId(pantryTestIDs.countSave));
+    await server.receives(AdjustPantryItemQuantityDocument);
+
+    expect(countOn('all')).toBe('1');
+    expect(countOn('outOfStock')).toBe('0');
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
+  });
+
+  it('goes on the chosen shopping list by its cart, or on one picked then', async () => {
+    const carts = () =>
+      screen.queryAllByLabelText(t('labels.addToShoppingList'));
+    useStore.setState({ selectedShoppingListId: null });
+    const server = new EdgeServer();
+    renderPantryTab({ pantries: [stocked], writesTo: server });
+    expect(carts()).toEqual([]);
+    await pickPlace('outOfStock');
+    expect(carts()).toHaveLength(2);
+
+    fireEvent.press(carts()[0]!);
+    fireEvent.press(screen.getByText('Groceries'));
+    await server.receives(AddItemToShoppingListDocument);
+
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          shoppingListId: 'list-1',
+          items: [expect.objectContaining({ item: { itemId: 'item-oat-2' } })],
+        }),
+      },
+    ]);
+  });
+
+  it('has no cart for a member who may not add to the chosen list', async () => {
+    useStore.setState({ selectedShoppingListId: 'list-1' });
+    renderPantryTab({ pantries: [stocked], role: 'GUEST' });
+    await pickPlace('outOfStock');
+
+    expect(screen.getByText('Rice')).toBeVisible();
+    expect(screen.queryByLabelText(t('labels.addToShoppingList'))).toBeNull();
+  });
+
+  it('counts as newly added once it is bought again, with no connection too', async () => {
+    const added = (daysAgo: number) =>
+      `${addDaysToKey(todayKey(), -daysAgo)}T08:00:00.000Z`;
+    renderPantryTab({
+      pantries: [
+        {
+          ...kitchen,
+          items: [
+            { ...ranOut(milk, 1), createdAt: added(290) },
+            aPantryItem({ id: 'eggs', name: 'Eggs', createdAt: added(9) }),
+            aPantryItem({ id: 'bread', name: 'Bread', createdAt: added(3) }),
+          ],
+        },
+      ],
+      writesTo: new EdgeServer().health('down'),
+      realLinks: true,
+      sort: { field: 'ADDED_AT', direction: 'DESC' },
+    });
+    await pickPlace('outOfStock');
+
+    takeAction('Milk', 'restock');
+    await save();
+    await pickPlace('all');
+
+    expect(shownOf('Milk', 'Eggs', 'Bread')).toEqual(['Milk', 'Bread', 'Eggs']);
+  });
+
+  it('is found by name below what is there, a finished brand of a food held in another too', async () => {
+    renderPantryTab({
+      pantries: [
+        {
+          ...kitchen,
+          items: [
+            ranOut({ ...milk, name: 'Dairy milk' }, 1),
+            ranOut({ ...milk, id: 'milk-2', name: 'Farm milk' }, 1),
+            aPantryItem({ ...milk, id: 'milk-3', name: 'Store milk' }),
+            aPantryItem({ id: 'almond', name: 'Almond milk' }),
+            ranOut({ id: 'salt', name: 'Salt' }, 1),
+          ],
+        },
+      ],
+      sort: { field: 'ITEM_NAME', direction: 'ASC' },
+    });
+    const milks = ['Dairy milk', 'Farm milk', 'Store milk', 'Almond milk'];
+    expect(countOn('outOfStock')).toBe('1');
+
+    search('milk');
+    expect(shownOf(...milks)).toEqual([
+      'Almond milk',
+      'Store milk',
+      'Dairy milk',
+      'Farm milk',
+    ]);
+    // The filter's chip, and the two rows.
+    expect(screen.getAllByText(t('pantryScreen.outOfStock'))).toHaveLength(3);
+
+    await pickPlace('outOfStock');
+    expect(shownOf(...milks)).toEqual([]);
+    expect(
+      screen.getByText(t('pantryScreen.searchFoundElsewhere', { count: 4 })),
+    ).toBeVisible();
+    search('salt');
+    expect(screen.getByText('Salt')).toBeVisible();
   });
 });
 
@@ -539,6 +911,49 @@ describe('arriving on the tab', () => {
 
     expect(useStore.getState().selectedHomeId).toBe('h2');
   });
+
+  it('shows the pantry a notification names, in the home it is in', async () => {
+    useStore.setState({ selectedHomeId: 'h2', selectedPantryId: 'p9' });
+    renderPantryTab({
+      params: { pantryId: 'p2' },
+      pantries: [
+        { id: 'p1', name: 'Cellar' },
+        { id: 'p2', name: 'Garage' },
+      ],
+    });
+
+    expect(useStore.getState()).toMatchObject({
+      selectedHomeId: 'h1',
+      selectedPantryId: 'p2',
+    });
+    expect(screen.getByText('Garage')).toBeVisible();
+  });
+
+  it.each([
+    { how: 'once it arrives', picked: null, shown: 'p2' },
+    { how: 'not over one picked meanwhile', picked: 'Cellar', shown: 'p3' },
+  ])(
+    'shows the pantry a notification names in a home just joined, $how',
+    async ({ picked, shown }) => {
+      const server = new EdgeServer();
+      answerScope(server, aHome({ id: 'h2', pantries: ['p2'] }));
+      answerScope(server, aPantry({ id: 'p2', name: 'Garage', homeId: 'h2' }));
+      renderPantryTab({
+        params: { pantryId: 'p2' },
+        pantries: [kitchen, { id: 'p3', name: 'Cellar' }],
+        server,
+      });
+      expect(pantryScreen().getByText('Kitchen')).toBeVisible();
+
+      if (picked) {
+        fireEvent.press(screen.getByTestId(pantryTestIDs.selectPantryButton));
+        fireEvent.press(screen.getByText(picked));
+      }
+      await act(() => reachRead(server));
+
+      expect(useStore.getState().selectedPantryId).toBe(shown);
+    },
+  );
 
   it("opens Select pantry from the pantry's name", async () => {
     renderPantryTab();

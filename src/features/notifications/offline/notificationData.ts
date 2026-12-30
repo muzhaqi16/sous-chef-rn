@@ -160,6 +160,7 @@ const dataOf = (
       return {
         kind: 'pantryChange',
         actorNames: data.actorNames,
+        actorCount: data.actorCount,
         itemCount: data.itemCount,
         items: names(data.items),
         pantryName: data.pantryName,
@@ -193,6 +194,7 @@ const dataOf = (
       return {
         kind: 'sharedListChanged',
         actorNames: data.actorNames,
+        actorCount: data.actorCount,
         changeCount: data.changeCount,
         listName: data.listName,
       };

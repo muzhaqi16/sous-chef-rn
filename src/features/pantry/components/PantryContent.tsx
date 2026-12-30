@@ -1,5 +1,5 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { useEffect, useRef, useState, useImperativeHandle } from 'react';
+import { useRef, useState, useImperativeHandle } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
@@ -32,6 +32,7 @@ import {
   useRowPresence,
 } from '#hooks/animations/useRowPresence';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
+import { useListStartsAtTop } from '#hooks/ui/useListStartsAtTop';
 
 import { MVCP_DISABLED } from '#constants/flashListDefaults';
 import { DRAW_DISTANCE, getDefaultPantryTabs } from './pantryDisplay/constants';
@@ -47,11 +48,14 @@ import { useStockCheckEntry } from './useStockCheckEntry';
 import { StockCheckSheet } from '../ui/StockCheckSheet';
 import { UnsavedScansEntry } from '../ui/UnsavedScansEntry';
 import { useScanList } from '#features/pantry/hooks/useScanList';
+import { useStockCart } from '#features/pantry/hooks/useStockCart';
+import { ShoppingListPickerSheet } from '#features/shoppingList/ui/ShoppingListPickerSheet';
 import { useSelectedPantryId } from '#store/useAppStore';
 import type { PantryContentProps } from './pantryDisplay/types';
 
 export const PantryContent = ({
   ref,
+  pantryId,
   items,
   locationFilter,
   onLocationFilterChange,
@@ -60,6 +64,7 @@ export const PantryContent = ({
   onAddLocation,
   searchQuery,
   onSearchChange,
+  matchesElsewhere,
   sortOption = DEFAULT_PANTRY_SORT.option,
   sortDirection = DEFAULT_PANTRY_SORT.direction,
   onSortChange,
@@ -69,6 +74,7 @@ export const PantryContent = ({
   onItemConsume,
   onItemWaste,
   onItemRestock,
+  onItemFixCount,
   onItemFreeze,
   onItemStillGood,
   onAddItem,
@@ -119,16 +125,14 @@ export const PantryContent = ({
   // Whole to FlashList, never via `useDeferredValue`: an interruptible render
   // throws "not enough layouts" (docs/flashlist-layout-index-race.md).
   // DRAW_DISTANCE bounds the mounted set.
-  const sortedItems = sortItems(items);
+  // The foods that are out keep their own order, the last to run out first.
+  const isOutOfStock = locationFilter === 'outOfStock';
+  const sortedItems = isOutOfStock ? items : sortItems(items);
 
-  // A new tab or sort shows other rows or another order, so a kept offset
-  // would land on an arbitrary slice: the list starts again at its top.
-  useEffect(() => {
-    const handle = requestAnimationFrame(() => {
-      flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
-    });
-    return () => cancelAnimationFrame(handle);
-  }, [locationFilter, sortOption, sortDirection]);
+  useListStartsAtTop(
+    flashListRef,
+    `${locationFilter}-${sortOption}-${sortDirection}`,
+  );
 
   // Gated on the UN-SMOOTHED loading signal: items reach FlashList the moment
   // they exist, and the anti-flash minimum lives on the overlay instead, so a
@@ -145,16 +149,20 @@ export const PantryContent = ({
   const isEmpty = bodyItems.length === 0;
 
   // The ROWS hold still under a sheet, where each write would re-render every
-  // mounted cell unseen; the counts above them stay live. Plain state, not a
+  // mounted cell unseen; the counts above them stay live. Another pantry's come
+  // at once, as the sheet that chose it closes over them. Plain state, not a
   // deferred value (the race above).
   const overlayCoversRows = useOverlayBackdropPresence();
-  const [heldListData, setHeldListData] = useState(bodyItems);
-  if (!overlayCoversRows && heldListData !== bodyItems) {
-    setHeldListData(bodyItems);
+  const [held, setHeld] = useState({ pantryId, rows: bodyItems });
+  const isHeld = overlayCoversRows && held.pantryId === pantryId;
+  if (!isHeld && (held.rows !== bodyItems || held.pantryId !== pantryId)) {
+    setHeld({ pantryId, rows: bodyItems });
   }
-  const listData = overlayCoversRows ? heldListData : bodyItems;
+  const listData = isHeld ? held.rows : bodyItems;
   const presence = useRowPresence(listData, pantryListKeyExtractor, reflow);
 
+  // What is out is what to buy next.
+  const cart = useStockCart({ rows: () => items, skip: !isOutOfStock });
   const itemActions: PantryItemActions = {
     onItemPress,
     onItemEdit,
@@ -168,8 +176,10 @@ export const PantryContent = ({
     onItemConsume,
     onItemWaste,
     onItemRestock,
+    onItemFixCount,
     onItemFreeze,
     onItemStillGood,
+    onItemAddToList: cart.isOffered ? cart.add : undefined,
   };
 
   // `hasRealContent` latches `app_fully_drawn_ms` and reads raw
@@ -250,14 +260,18 @@ export const PantryContent = ({
                 onChangeText={onSearchChange}
                 placeholder={t('pantryScreen.searchPlaceholder')}
                 testID={pantryTestIDs.searchInput}
-                accessory={{
-                  icon: 'sort',
-                  onPress: openSortModal,
-                  accessibilityLabel: t('pantryScreen.sortedBy', {
-                    field: t(sortOptionLabelKey(sortOption)),
-                  }),
-                  testID: pantryTestIDs.sortButton,
-                }}
+                accessory={
+                  isOutOfStock
+                    ? undefined
+                    : {
+                        icon: 'sort',
+                        onPress: openSortModal,
+                        accessibilityLabel: t('pantryScreen.sortedBy', {
+                          field: t(sortOptionLabelKey(sortOption)),
+                        }),
+                        testID: pantryTestIDs.sortButton,
+                      }
+                }
               />
               <ChipScrollRow<LocationFilter>
                 options={locationOptions}
@@ -291,7 +305,10 @@ export const PantryContent = ({
             ) : null}
             <RowReflowContext.Provider value={reflow.reflowing}>
               <RowPresenceContext.Provider value={presence.presence}>
+                {/* Another pantry is another list, drawn from its top: one
+                    scrolled there once drawn shows no rows meanwhile. */}
                 <FlashList<PantryListNode>
+                  key={pantryId}
                   renderScrollComponent={SwipeAwareScrollComponent}
                   ref={flashListRef}
                   CellRendererComponent={perfCallbacks.CellRendererComponent}
@@ -352,6 +369,12 @@ export const PantryContent = ({
                         onSelectHome={onSelectHome}
                         onCreatePantry={onCreatePantry}
                         overallItemCount={locationCounts.all ?? 0}
+                        foodsOutCount={locationCounts.outOfStock ?? 0}
+                        matchesElsewhere={matchesElsewhere}
+                        onShowAll={() => onLocationFilterChange('all')}
+                        onShowOutOfStock={() =>
+                          onLocationFilterChange('outOfStock')
+                        }
                         failure={itemsFailure}
                       />
                     ) : null
@@ -367,6 +390,10 @@ export const PantryContent = ({
         </ListWithControls>
 
         {stockCheck.sheet ? <StockCheckSheet {...stockCheck.sheet} /> : null}
+        <ShoppingListPickerSheet
+          {...cart.sheet}
+          defaultNewListName={t('pantryScreen.outOfStock')}
+        />
         <PantrySortModal
           visible={sortModalVisible}
           sortOption={sortOption}

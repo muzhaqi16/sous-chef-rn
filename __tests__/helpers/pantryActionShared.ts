@@ -52,6 +52,7 @@ export function pantryActionShared(
     availableInSelectedUnit: null,
     availableLoading: false,
     estimate: null,
+    wholeOne: null,
     onEnterSize: null,
     remainingNetWeight: null,
     netWeightUnit: undefined,
@@ -66,8 +67,8 @@ export function pantryActionShared(
 }
 
 /**
- * The same, on a stack of eggs counted in pieces and shown in dozens, with
- * `unit` selected.
+ * The same, on a stack of eggs counted in whole pieces and shown in dozens,
+ * with `unit` selected.
  */
 export function eggsShared(
   pieces: number,
@@ -82,6 +83,7 @@ export function eggsShared(
     isConvertedUnit: unit === 'doz',
     exactFactor: unit === 'doz' ? 12 : 1,
     ownFactor: unit === 'doz' ? 12 : 1,
+    wholeOne: unit === 'doz' ? 1 / 12 : 1,
     leftAfter: drawn => {
       const shown = shownStock(pieces - drawn, PIECE, DOZEN);
       return {

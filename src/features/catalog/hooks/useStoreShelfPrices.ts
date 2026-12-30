@@ -1,5 +1,6 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { type CatalogNameOf, useCatalogName } from '#hooks/data/useCatalogName';
 import {
   priceBasisOf,
   pricePerBasis,
@@ -197,6 +198,7 @@ function similarRowOf(
   t: Translate<'catalog'>,
   decimalsOf: DecimalsOf,
   units: UnitIndex,
+  nameOf: CatalogNameOf,
 ): SimilarShelfPriceRow {
   const normalized = moneyOf(similar.normalizedPrice.money);
   const basis = basisOf(units, similar.normalizedPrice);
@@ -212,7 +214,7 @@ function similarRowOf(
   return {
     storeId: similar.store.id,
     storeName: similar.store.name,
-    product: [similar.product.name, size].filter(Boolean).join(' · '),
+    product: [nameOf(similar.product), size].filter(Boolean).join(' · '),
     ...pricesOf(t, decimalsOf, {
       price: moneyOf(similar.price.money),
       unit: heldEntry(units, similar.price.per.unit),
@@ -234,6 +236,7 @@ function similarRowsOf(
   t: Translate<'catalog'>,
   decimalsOf: DecimalsOf,
   units: UnitIndex,
+  nameOf: CatalogNameOf,
 ): SimilarShelfPriceRow[] {
   const current = prices.filter(node => node.isCurrent);
   const cheapestSame = new Map<string, number>();
@@ -263,7 +266,7 @@ function similarRowsOf(
         shownOf(theirs, decimalsOf) < shownOf(ours, decimalsOf)
       );
     })
-    .map(row => similarRowOf(row, cheapestSame, t, decimalsOf, units));
+    .map(row => similarRowOf(row, cheapestSame, t, decimalsOf, units, nameOf));
 }
 
 /** Whether a host shows its prices section: any store priced either way. */
@@ -288,6 +291,7 @@ export function useStoreShelfPrices(
   const { t } = useTranslation('catalog');
   const decimalsOf = useCurrencyDecimals();
   const units = useUnitIndex();
+  const nameOf = useCatalogName();
   const offered = useFeatureFlag('storeShelfPrices');
   const pricesShown = useBudgetAndPricesEnabled();
   const subject =
@@ -316,6 +320,7 @@ export function useStoreShelfPrices(
           t,
           decimalsOf,
           units,
+          nameOf,
         )
       : [],
     rows: prices.map((node, index) =>

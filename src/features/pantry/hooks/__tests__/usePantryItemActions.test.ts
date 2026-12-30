@@ -69,7 +69,7 @@ function renderActions(
 ) {
   const options = {
     pantryId: 'p-1',
-    removeItem: jest.fn().mockResolvedValue(undefined),
+    removeItem: jest.fn(() => Promise.resolve(true)),
     navigateTo: { pantryItem: jest.fn() },
   };
   const { result } = renderHookOnDevice(
@@ -329,14 +329,20 @@ describe('editing and deleting', () => {
     );
   });
 
-  it('reports a delete that fails, and records no success', async () => {
-    const { result, options } = renderActions();
-    const failure = new Error('gone');
-    options.removeItem.mockRejectedValueOnce(failure);
+  it('reports a delete that fails, and says and records none that was refused', async () => {
+    const { result, options } = renderActions(undefined, {
+      items: [{ ...fiveOf('item-1'), quantity: 0 }],
+    });
+    options.removeItem
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('gone'));
 
     await act(async () => {
       await result.current.actions.handleDeleteItem('item-1');
+      await result.current.actions.handleDeleteItem('item-1');
     });
+
+    expect(saidRecorded()).toEqual([]);
 
     expect(Telemetry.trackError).toHaveBeenCalledWith(
       'gone',

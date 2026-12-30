@@ -1,15 +1,10 @@
 import { makeCache } from '../cache';
 
 /**
- * The cache key format is not cosmetic: `queueManager.findCachedTypename`
- * resolves an entity's type by finding the key that ends in `:<entityId>`, and
- * that is how a permanently-failed queued mutation locates the entity to evict
- * and the optimistic fields to clear.
- *
- * Declaring `keyFields: ['id']` — Apollo's own default, spelled out — switches
- * the key to `Type:{"id":"abc"}`, which ends in no such suffix. Twenty-seven
- * types did that, so the lookup returned null for all of them and the cleanup
- * silently did nothing.
+ * The cache key format is not cosmetic: a queued change that names a row by id
+ * alone is given its name from the key that ends in `:<id>` (`nameOfRows`).
+ * Declaring `keyFields: ['id']`, Apollo's own default spelled out, switches the
+ * key to `Type:{"id":"abc"}`, which that lookup never finds.
  */
 describe('normalized cache key format', () => {
   const TYPES = [
@@ -46,16 +41,13 @@ describe('normalized cache key format', () => {
     );
   });
 
-  it('produces keys the queue can resolve a typename from', () => {
+  it('produces keys the queue can find by id alone', () => {
     const cache = makeCache();
     const entityId = 'clid_abc123';
     const key = cache.identify({ __typename: 'PantryItem', id: entityId });
 
-    // Exactly what findCachedTypename does.
+    // As `nameOfRows` looks a row up.
     expect(key?.endsWith(`:${entityId}`)).toBe(true);
-    expect(key?.slice(0, key.length - `:${entityId}`.length)).toBe(
-      'PantryItem',
-    );
   });
 
   it('would have failed under the explicit-keyFields format', () => {

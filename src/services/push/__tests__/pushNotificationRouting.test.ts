@@ -7,7 +7,9 @@ import {
 import { routeNotificationTap } from '../pushNotificationRouting';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import { aNotification } from '#/test-utils/builders/notification';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { navigationRef } from '#services/NavigationService';
 import { useNotificationStore } from '#features/notifications/store/notificationStore';
 
@@ -136,6 +138,91 @@ describe('routeNotificationTap', () => {
     tap({ category: 'PANTRY' });
 
     expect(tabShown('Pantry')).toBeVisible();
+  });
+
+  describe('a notification about one list or pantry', () => {
+    const listTabOn = (listId: string) =>
+      screen.getByText(
+        standInText('Home', {
+          screen: 'ShoppingList',
+          params: { screen: 'ShoppingListMain', params: { listId } },
+        }),
+      );
+    const pantryTabOn = (pantryId: string) =>
+      screen.getByText(
+        standInText('Home', {
+          screen: 'Pantry',
+          params: { screen: 'PantryMain', params: { pantryId } },
+        }),
+      );
+
+    beforeEach(() => {
+      act(() => {
+        seedDevice(
+          aShoppingList({ id: 'list-2', collaborators: [{ personId: 'me' }] }),
+          aPantry({
+            id: 'p2',
+            homeId: 'h2',
+            items: [aPantryItem({ id: 'milk', name: 'Milk' })],
+          }),
+        );
+      });
+    });
+
+    it.each([
+      ['SHARED_LIST_CHANGED', 'SHOPPING_LIST', 'list-2', 'list-2'],
+      [
+        'COLLABORATOR_ROLE_CHANGED',
+        'SHOPPING_LIST_COLLABORATOR',
+        'c-me',
+        'list-2',
+      ],
+      // The feed has not brought the list yet.
+      ['LIST_REMINDER', 'SHOPPING_LIST', 'list-new', 'list-new'],
+    ])('opens a %s on its list', (type, sourceType, sourceId, listId) => {
+      tap({
+        category: 'SHOPPING',
+        type,
+        notificationId: 'n1',
+        sourceType,
+        sourceId,
+      });
+
+      expect(listTabOn(listId)).toBeVisible();
+    });
+
+    it.each([
+      ['ITEM_UPDATED', 'PANTRY', 'p2'],
+      ['LOW_STOCK', 'PANTRY_ITEM', 'milk'],
+    ])('opens a %s on its pantry', (type, sourceType, sourceId) => {
+      tap({
+        category: 'PANTRY',
+        type,
+        notificationId: 'n1',
+        sourceType,
+        sourceId,
+      });
+
+      expect(pantryTabOn('p2')).toBeVisible();
+    });
+
+    it('opens the lists as they are for one about a list that is gone', () => {
+      act(() => {
+        seedDevice(
+          aNotification({
+            id: 'n1',
+            type: 'SHARED_LIST_CHANGED',
+            category: 'SHOPPING',
+            sourceType: 'SHOPPING_LIST',
+            sourceId: 'list-gone',
+          }),
+        );
+      });
+
+      tap({ category: 'SHOPPING', notificationId: 'n1' });
+
+      expect(tabShown('ShoppingList')).toBeVisible();
+    });
   });
 
   it('opens the weekly digest on the week it sums up, over analytics already open', () => {
@@ -345,12 +432,10 @@ describe('routeNotificationTap', () => {
     expect(feedShown()).toBeVisible();
   });
   /**
-   * `notificationId` is OPTIONAL on the wire. `readPushMessage` reads
-   * `data.notificationId || message.messageId` precisely because an ordinary
-   * push can arrive without it — an alternate sender, a nested APNs payload, a
-   * Notifee local notification. So its absence says nothing about coalescing,
-   * and treating it as a claim drops the deep link for every payload that
-   * merely omits it.
+   * `notificationId` is OPTIONAL on the wire: an alternate sender, a nested
+   * APNs payload or a Notifee local notification can arrive without it. So its
+   * absence says nothing about coalescing, and treating it as a claim drops the
+   * deep link for every payload that merely omits it.
    */
   describe('a payload carrying no notificationId', () => {
     it('still deep-links on its category', () => {

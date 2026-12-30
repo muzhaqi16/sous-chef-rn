@@ -40,9 +40,9 @@ describe('the macro-targets schema', () => {
     expect((error as ValidationError).path).toBe('protein');
   });
 
-  it('refuses an unreadable entry', async () => {
+  it.each(['lots', '20.5'])('refuses %p, no whole number', async carbs => {
     const error = await macroTargetsSchema
-      .validate({ ...blank, carbs: 'lots' })
+      .validate({ ...blank, carbs })
       .catch((e: ValidationError) => e);
 
     expect((error as ValidationError).path).toBe('carbs');

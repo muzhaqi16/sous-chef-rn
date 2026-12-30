@@ -91,6 +91,10 @@ fragment useStoreShelfPrices_item on Item {
       version
       id
       name
+      displayNames {
+        language
+        text
+      }
     }
     price {
       money {

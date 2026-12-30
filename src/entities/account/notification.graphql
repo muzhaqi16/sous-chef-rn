@@ -66,6 +66,7 @@ fragment notification_row on Notification {
     ... on SharedListChangedNotificationData {
       listName
       actorNames
+      actorCount
       changeCount
     }
     ... on LowStockNotificationData {
@@ -98,6 +99,7 @@ fragment notification_row on Notification {
     ... on PantryChangeNotificationData {
       pantryName
       actorNames
+      actorCount
       itemCount
       items {
         name

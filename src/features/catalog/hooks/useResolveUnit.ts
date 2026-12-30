@@ -1,4 +1,4 @@
-import { useLazyQuery } from '@apollo/client/react';
+import { useApolloClient } from '@apollo/client/react';
 import type { UnitType } from '#domain/measure';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import type { Unit } from '#domain/reference';
@@ -122,10 +122,7 @@ export function useResolveUnit() {
   const { heldUnitFor } = useHeldUnitResolver();
   const units = useUnitIndex();
   const isOffline = useIsApiUnavailable();
-  const [unitQuery] = useLazyQuery(GetUnitBySymbolDocument, {
-    fetchPolicy: 'cache-first',
-    refetchOn: false,
-  });
+  const client = useApolloClient();
 
   const resolveUnit = async (
     unitText: string,
@@ -135,8 +132,13 @@ export function useResolveUnit() {
     const held = heldUnitFor(typed);
     if (held) return held;
     if (isOffline) return null;
-    const result = await unitQuery({ variables: { symbol: typed } });
-    const unit = heldEntry(units, result.data?.unitBySymbol);
+    // Not a lazy query: forms look several texts up at once, and a second call
+    // of one aborts the first.
+    const { data } = await client.query({
+      query: GetUnitBySymbolDocument,
+      variables: { symbol: typed },
+    });
+    const unit = heldEntry(units, data?.unitBySymbol);
     return unit
       ? {
           id: unit.id,

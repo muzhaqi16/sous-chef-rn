@@ -50,6 +50,10 @@ query ListSavings($listId: ID!) {
           version
           id
           name
+          displayNames {
+            language
+            text
+          }
         }
         totalPrice {
           amount

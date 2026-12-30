@@ -10,8 +10,8 @@ import {
 import { MultiSelectChipSheet } from '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet';
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
 import type { Diet, Intolerance } from '#domain/diet';
+import type { ShownRestriction } from '#features/profile/hooks/useDietaryProfile';
 import type {
-  DietaryRestriction,
   HealthGoal,
   RestrictionKind,
   RestrictionSeverity,
@@ -36,7 +36,7 @@ const CONSTRAINT_DIETS = DIET_OPTIONS.filter(d => !isLifestyleDiet(d.value));
 
 type DietaryRestrictionSelectorProps = {
   existingRestrictions: readonly Pick<
-    DietaryRestriction,
+    ShownRestriction,
     'id' | 'diet' | 'intolerance' | 'healthGoal' | 'item' | 'severity'
   >[];
   onAdd: (

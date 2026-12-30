@@ -35,8 +35,7 @@ carries to a new phone, so nothing secret or an account's goes there.
   `cache.extract()` / `cache.restore()`, so connection wrappers (`edges`, `pageInfo`) survive across
   launches. The only changes on the way are pruning `__META.extraRootIds` whose entity is gone, and
   skipping a save when no entity changed. The blob is stored with its shape (`apollo-cache-version`,
-  `CURRENT_CACHE_VERSION`; a mismatch wipes it) and the language it was answered in
-  (`apollo-cache-language`, which the `languageChanged` resync reads). `onCacheWrite`
+  `CURRENT_CACHE_VERSION`; a mismatch wipes it). `onCacheWrite`
   (`src/apollo/utils/onCacheWrite.ts`) wraps `cache.write/modify/evict/gc` so each re-persists it
   (debounced 3 s, then saved when idle). Cold start paints from disk. On app **background**,
   `useAppStateLifecycle` calls `flushCachePersistence()` (`ApolloCachePersistence.flushPending`) to write
@@ -45,8 +44,8 @@ carries to a new phone, so nothing secret or an account's goes there.
   fetch a watcher settles on `cache-first`. What the device may have missed while backgrounded, offline
   or with the socket down is re-requested by the resync (`src/apollo/refetchEvents.ts`, Apollo 4.2's
   `RefetchEventManager`). Its sources (`connectResyncSources`) are a return to the app with the live
-  channel closed (or after 30 s away), the API reachable again, a WebSocket reconnect, a language
-  change, leaving a household, and a screen shown again. Triggers settle together (1.5 s, at most
+  channel closed (or after 30 s away), the API reachable again, a WebSocket reconnect,
+  leaving a household, and a screen shown again. Triggers settle together (1.5 s, at most
   5 s); the resync waits for the queue to drain, then refetches the active queries on screen that have
   not opted out with `refetchOn: false` and have not answered since the trigger. A hidden home tab
   catches up when it is shown (`docs/apollo-client-patterns.md` § Resync).
@@ -72,10 +71,10 @@ server lists and pokes only a kind it is asked for.
   position held, or naming only this device's own write, pulls nothing: a row write's answer
   states every row it moved.
 - **A pass.** `syncScopesConnection` read to its last page, then each kind's pulls of what moved (at most 25
-  scopes a request until `offlineLimits` reaches production) and its full reads. Kinds run four at a
+  scopes a request) and its full reads. Kinds run four at a
   time in `FEED_ADAPTERS` order: home, pantry, lists, plans, account, templates, reference data,
   recipes, so Today's gate goes first. Four, as Android's OkHttp sends at most five requests a host and
-  the start-up queries need one, and the API takes four a device. Each kind sends its own documents:
+  the start-up queries need one. Each kind sends its own documents:
   one naming several kinds fails the API's validation and its query-size caps, and the API refuses
   HTTP batching; production serves HTTP/2, so the four share a connection. A kind that fails leaves
   its scopes owed while the others go on. `RESYNC_REQUIRED` reads the scope in full and pulls from the
@@ -441,14 +440,16 @@ A create writes the whole row, so a newly-added item is visible immediately and 
 fully-offline create. In a replica scope, its `rows` part builds the row as its table's row type
 (`<Table>Fields`): the table's default (`<TABLE>_DEFAULTS`, which `scripts/generate-row-tables.mjs`
 writes beside the table from the feed's selection and the SDL), under what the create knows, with each
-online-only entity it names (a catalog item, a unit, a user's profile) read from Apollo's cache by
-`cachedRecord` (`src/replica/cachedRecord.ts`) over the neutral record the defaults' `records` give. The
-capture context hands the write the cache. An entity two or more features write keeps what builds its
-row in `src/entities/<entity>/`, so every add surface builds the same row:
+online-only entity it names (a catalog item, a user's profile) read from Apollo's cache by
+`cachedRecord` (`src/replica/cachedRecord.ts`) over the neutral record the defaults' `records` give. For
+a catalog item that record starts from the copy a held line, stack or recipe ingredient carries
+(`src/entities/item/heldItem.ts`), which outlives a restart. The capture context hands the write the
+cache. An entity two or more features write keeps what builds its row in `src/entities/<entity>/`, so
+every add surface builds the same row:
 
 - **`createLocalShoppingListItem(id, fields)`** (`src/entities/shoppingList/items.ts`) — what a line
   create knows. Barcode, pantry detail and filtered pantry add through `useAddShoppingRows`.
-- **`completeLocalStack`** (`src/entities/pantryItem/localStackRow.ts`) — a created stack, complete for
+- **`completeLocalStacks`** (`src/entities/pantryItem/localStackRow.ts`) — created stacks, complete for
   every screen reading a stack, list and detail.
 - **`localBrand`, `localStorageLocation`** (`src/entities/brand`, `storageLocation`) — the nested
   record a pending edit names: as held, else complete enough that no row reads a hole.
@@ -485,8 +486,7 @@ restocked beside a 16 oz one adds 24 oz and restates neither (IN-05). A use in a
 convert changes nothing until the server answers, and the row shows the amount entered, "4 oz waiting to
 sync" (`usePendingUses`); a use the device can prove is never held behind it (USE-05). The figures are the example catalog's
 (`__tests__/helpers/fixtures/pantryTrackingFixtures.ts`), asserted in `usePantryItemActions.test.ts`
-and the pantry `localWrites.test.ts`. The API contracts behind this work are tracked in
-`docs/pantry-tracking-api-alignment.md`.
+and the pantry `localWrites.test.ts`.
 
 **From one batch.** The use and waste sheets take the batch they were opened on: what it holds is their
 cap and their "all", and a use from it shows no hint of the order packages are drawn in. A use (`targetBatchId`) moves that
@@ -552,9 +552,10 @@ offline included. `__tests__/apollo/optimisticEntityCompleteness.test.ts`
 reads every row write's document against the generated tables, so a field added
 to a table reaches every write whose answer lands that row.
 
-A nested online-only entity (`unit`, `item`) is read from Apollo's cache by
+A nested online-only entity (`item`) is read from Apollo's cache by
 `cachedRecord`, through the named fragment the feed spreads for it: a field the
-cache holds whole is taken, one it holds in part keeps its default.
+cache holds whole is taken, one it holds in part keeps what a held row states of
+the item, else its default. Of two copies of an item the newer `version` wins.
 
 An edit that names a nested record holds to the same rule: `localBrand`
 (`src/entities/brand/localBrand.ts`) returns it complete, as held or from what
@@ -907,7 +908,7 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
   A conflict rolls the claim back, so a merge resends under the same key. An entry an older build
   queued has no key and settles through § 5's re-read. Every write's document reads `converged`
   (`@graphql-eslint/require-selections`).
-- **Shopping catalog-merge.** `addItemToShoppingList` is `@@unique([shoppingListId, itemId])` — if a
+- **Shopping catalog-merge.** `addItemsToShoppingList` is `@@unique([shoppingListId, itemId])` — if a
   client-created item resolves to a catalog item already on the list, the server keeps the **canonical
   row's PK** and increments quantity, so the returned `serverId` may differ from the client cuid. The
   minted row was only ever the write's, and `addRows.commit` lists the row the answer names, so a merged
@@ -1091,7 +1092,6 @@ replay only after their parent has landed — the drain reads the parent referen
   Format: cuid2 (`DATABASE_ID_REGEX` also accepts legacy cuid v1 and 24-char hex); omitted → Prisma `@default(cuid(2))`. Note `createShoppingList`
   (like `createHome` & co.) answers a duplicate replay with its row and `converged: true`, and adds
   only the lines its first send missed that carry their own id or key.
-- **NOT id-capable by design:** `createNotification` (system/cross-user generated).
 - **Every canonical mutation is safe to re-send** (§ 5): creates by id, updates by version, deletes
   converge, deltas by their key. A create that lands on a held row reports `outcome: MERGED`
   and returns the surviving row; later writes naming the minted id are refused.
@@ -1160,7 +1160,7 @@ replay only after their parent has landed — the drain reads the parent referen
 | Replay reconcilers                                 | `src/apollo/offlineQueue/replayRegistry.ts` (`REPLAY_RECONCILERS`), `queueReplayReconcilers.ts`, each feature's `offline/replayReconcilers.ts`                                                                   |
 | Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `rowFeed.ts`; `src/features/shoppingList/offline/listRowFeed.ts`, `src/features/pantry/offline/pantryRowFeed.ts`, `src/features/home/offline/homeRowFeed.ts` |
 | Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                    |
-| Local row writers (`cachedRecord`)                 | `src/replica/cachedRecord.ts`, each table's `<TABLE>_DEFAULTS`; `completeLocalStack` (`src/entities/pantryItem/localStackRow.ts`)                                                                                |
+| Local row writers (`cachedRecord`)                 | `src/replica/cachedRecord.ts`, each table's `<TABLE>_DEFAULTS`; `completeLocalStacks` (`src/entities/pantryItem/localStackRow.ts`), `src/entities/item/heldItem.ts`                                              |
 | Field-edit write                                   | `src/replica/entityFieldsMutator.ts`, `defineRowWrite.ts`, `useLocalWrite.ts`                                                                                                                                    |
 | Write-outcome settling and classification          | `src/apollo/utils/settleMutation.ts` (`settleMutation`, `settledStatus`)                                                                                                                                         |
 | Row write answers state their rows whole           | `__tests__/apollo/optimisticEntityCompleteness.test.ts`                                                                                                                                                          |

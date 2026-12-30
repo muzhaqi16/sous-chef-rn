@@ -157,11 +157,12 @@ async function openRecipes(
       featureFlags: flags.map(flag => ({ flag, enabled: true })),
     },
   });
+  const dietaryProfile = {
+    id: 'profile-1',
+    maxCookTimeMinutes: profile.maxCookTimeMinutes ?? null,
+  };
   const account = anAccount({
-    dietaryProfile: {
-      id: 'profile-1',
-      maxCookTimeMinutes: profile.maxCookTimeMinutes ?? null,
-    },
+    dietaryProfile,
     restrictions: [
       ...(profile.diets ?? []).map(diet => ({ id: `diet-${diet}`, diet })),
       ...(profile.intolerances ?? []).map(intolerance => ({
@@ -176,7 +177,7 @@ async function openRecipes(
     {
       screens: reached,
       seed: [
-        ...(accountLate ? [] : [account]),
+        accountLate ? anAccount({ dietaryProfile, held: false }) : account,
         aHome({ id: 'h1', pantries: ['p1'] }),
         aPantry({
           id: 'p1',
@@ -1070,7 +1071,7 @@ describe('the filters', () => {
     ]);
   });
 
-  it("wait for the person's diet before any idea is read", async () => {
+  it("wait for the person's diet before any idea is read, and set it for a search", async () => {
     const { server, accountRead } = await openRecipes({
       profile: { diets: [Diet.Vegan] },
       accountLate: true,
@@ -1084,6 +1085,13 @@ describe('the filters', () => {
     expect(server.requestsFor(RandomCatalogRecipesDocument)).toEqual([
       expect.objectContaining({ diets: [Diet.Vegan] }),
     ]);
+
+    server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
+    searchFor('lasagna');
+    await server.requested(SearchRecipesConnectionDocument);
+    expect(
+      server.requestsFor(SearchRecipesConnectionDocument)[0],
+    ).toMatchObject({ filters: { diets: [Diet.Vegan] } });
   });
 
   it("send the person's diet and cook time with a search", async () => {

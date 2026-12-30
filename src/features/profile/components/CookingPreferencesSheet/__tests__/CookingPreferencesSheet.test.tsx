@@ -72,8 +72,8 @@ describe('CookingPreferencesSheet', () => {
   });
 
   // No limit is a blank field, and a limit of 0 would fit no recipe.
-  it.each([0, DIETARY_LIMITS.cookTime.max + 1])(
-    'says on the field that %d minutes is out of range, not in an alert',
+  it.each([0, 30.5, DIETARY_LIMITS.cookTime.max + 1])(
+    'says on the field that a limit of %d minutes is none, not in an alert',
     async minutes => {
       render(sheet());
       fireEvent.changeText(cookTime(), String(minutes));

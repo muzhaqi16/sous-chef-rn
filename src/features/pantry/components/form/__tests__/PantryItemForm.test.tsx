@@ -452,7 +452,8 @@ describe('the unit', () => {
     fireEvent.changeText(unit(), 'stick');
     expect(amount()).toHaveDisplayValue('');
     fireEvent.changeText(amount()!, '0');
-    expect(await screen.findByText(t('errors.invalidQuantity'))).toBeTruthy();
+    await userEvent.setup().press(saveButton());
+    expect(screen.getByText(t('errors.invalidQuantity'))).toBeTruthy();
 
     // Save follows the typing at once.
     await inOneBatch(() => {
@@ -483,13 +484,16 @@ describe('the unit', () => {
 });
 
 describe('the net weight', () => {
-  it('asks for the unit of a typed weight until one is picked', async () => {
+  it('asks for the unit of a typed weight once saved, until one is picked', async () => {
+    const user = userEvent.setup();
     openForm();
     goTo('Product');
 
-    await userEvent
-      .setup()
-      .type(field(localizeNumericHint(t('labels.eG145'))), '1');
+    await user.type(field(localizeNumericHint(t('labels.eG145'))), '1');
+    expect(
+      screen.queryByText(t('labels.pleaseSelectAUnitForTheNetWeight')),
+    ).toBeNull();
+    await user.press(saveButton());
     expect(
       screen.getByText(t('labels.pleaseSelectAUnitForTheNetWeight')),
     ).toBeTruthy();

@@ -75,6 +75,7 @@ const heldRecipe = (id: string): HeldRecipe | null | undefined => {
           ? { quantity: line.quantity, unitId: line.unit.id }
           : null,
       isOptional: line.isOptional,
+      isBasic: line.isBasic,
       itemId: line.item?.id ?? null,
     })),
     overLimit: recipe.lines.length > MAX_RECIPE_INGREDIENTS,
@@ -83,7 +84,7 @@ const heldRecipe = (id: string): HeldRecipe | null | undefined => {
 
 /**
  * How the pantry was looked in: whole, by the server or on a phone that holds
- * the only copy; in part, by the device's exact items alone; not at all, as
+ * the only copy; in part, by what the device alone can tell; not at all, as
  * the device does not hold it; or left out as the person asked.
  */
 type PantryCheck = 'matched' | 'partial' | 'none' | 'off';

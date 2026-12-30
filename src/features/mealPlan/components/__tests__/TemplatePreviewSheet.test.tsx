@@ -176,10 +176,12 @@ describe('TemplatePreviewSheet', () => {
     const name = screen.getByPlaceholderText('Weekly Healthy');
 
     fireEvent.changeText(name, 'n'.repeat(256));
+    fireEvent.changeText(servings(), '2.5');
     await user.press(screen.getByLabelText('Create meal plan'));
     expect(
       screen.getByText(t('errors.textTooLong', { max: 255 })),
     ).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.field.servingsMade'))).toBeOnTheScreen();
     expect(onConfirm).not.toHaveBeenCalled();
 
     fireEvent.changeText(name, '  Spring Plan  ');

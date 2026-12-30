@@ -46,7 +46,7 @@ export interface RowTable<TRow, TFields = TRow> {
    */
   raises?: readonly string[];
   /** What a create completes a row from (`RowDefaults`); none where only the server makes one. */
-  defaults?: { fields: TFields; records: object };
+  defaults?: { fields: TFields; records: object; nested?: object };
   /**
    * Types only, never set: carries `TRow` to `decodeRow`, as a
    * `TypedDocumentNode` carries its result type in `__apiType`.
@@ -255,25 +255,53 @@ function storedAs(kind: ColumnKind, value: SqlValue): unknown {
   return holdsKind(kind, read) ? read : undefined;
 }
 
+type TableDefaults = RowTable<unknown, unknown>['defaults'];
+
+/** What column `name` starts at in a row the device makes. */
+const restingAt = (defaults: TableDefaults, name: string): unknown =>
+  isRecord(defaults?.fields) ? defaults.fields[name] : undefined;
+
+/** The record a field that rests at null or empty holds once stated, by its path. */
+const recordAt = (defaults: TableDefaults, path: string): unknown =>
+  defaults &&
+  (Reflect.get(defaults.records, path) ??
+    (defaults.nested && Reflect.get(defaults.nested, path)));
+
 /**
- * `held` with each field it does not state added from `resting`, at any depth;
- * a list's entries take theirs from `entry`.
+ * `held` at `path`, with each field it does not state added at any depth: from
+ * `resting` where that is a record, else, a list's entries too, from the one
+ * the table names for the path.
  */
-function completedFrom(
+function completedAt(
+  defaults: TableDefaults,
+  path: string,
   held: unknown,
-  resting: unknown,
-  entry?: unknown,
+  resting?: unknown,
 ): unknown {
   if (Array.isArray(held)) {
-    return held.map((each: unknown) => completedFrom(each, entry));
+    return held.map((each: unknown) => completedAt(defaults, path, each));
   }
-  if (!isRecord(held) || !isRecord(resting)) return held;
-  const completed: Record<string, unknown> = { ...resting, ...held };
+  if (!isRecord(held)) return held;
+  const named = isRecord(resting) ? resting : recordAt(defaults, path);
+  const base = isRecord(named) ? named : {};
+  const completed: Record<string, unknown> = { ...base, ...held };
   for (const key of Object.keys(held)) {
-    completed[key] = completedFrom(held[key], resting[key]);
+    completed[key] = completedAt(
+      defaults,
+      `${path}.${key}`,
+      held[key],
+      base[key],
+    );
   }
   return completed;
 }
+
+/** `held`, as column `name` of `table` holds it, whole. */
+const completedColumn = (
+  { defaults }: RowTable<unknown, unknown>,
+  name: string,
+  held: unknown,
+): unknown => completedAt(defaults, name, held, restingAt(defaults, name));
 
 /**
  * A row an earlier version stored, as `table` holds it now: each value it held
@@ -286,12 +314,8 @@ function carriedRow(
   row: SqlRow,
 ): Row {
   const ofTable = moves.filter(move => move.table === table.name);
-  const { fields, records }: { fields?: unknown; records?: object } =
-    table.defaults ?? {};
   const carried: Record<string, unknown> = {};
   for (const { name, kind, nullable } of table.columns) {
-    const resting: unknown = isRecord(fields) ? fields[name] : undefined;
-    const record: unknown = records && Reflect.get(records, name);
     const source = columnHeldAs(row, name, ofTable);
     const value = source === null ? undefined : row[source];
     if (value === null && nullable) {
@@ -302,10 +326,38 @@ function carriedRow(
       value === null || value === undefined ? undefined : storedAs(kind, value);
     carried[name] =
       held === undefined
-        ? resting
-        : completedFrom(held, isRecord(resting) ? resting : record, record);
+        ? restingAt(table.defaults, name)
+        : completedColumn(table, name, held);
   }
   return encodeRow(table, { ...carried, id: String(row.id) });
+}
+
+/**
+ * `encodeColumns` for a write of the device's. One an earlier version queued
+ * kept copies of its rows, so what they lack starts at the table's default.
+ */
+export function encodeWritten<TRow>(
+  table: RowTable<TRow, unknown>,
+  fields: Readonly<Record<string, unknown>>,
+): Record<string, SqlValue> {
+  const whole: Record<string, unknown> = {};
+  for (const { name } of table.columns) {
+    if (name in fields)
+      whole[name] = completedColumn(table, name, fields[name]);
+  }
+  return encodeColumns(table, whole);
+}
+
+/** `encodeWritten` for a whole row: a column it does not state is at its default too. */
+export function encodeWrittenRow<TRow>(
+  table: RowTable<TRow, unknown>,
+  row: Readonly<Record<string, unknown>> & { id: string },
+): Row {
+  const resting = table.defaults?.fields;
+  return {
+    ...encodeWritten(table, { ...(isRecord(resting) && resting), ...row }),
+    id: row.id,
+  };
 }
 
 const absentByRow = new WeakMap<object, ReadonlySet<string>>();

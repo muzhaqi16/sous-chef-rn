@@ -3,5 +3,9 @@
 fragment useDietaryProfile_heldItem on Item {
   id
   name
+  displayNames {
+    language
+    text
+  }
   version
 }

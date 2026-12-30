@@ -40,8 +40,8 @@ describe('useMarkPrimaryItemImage', () => {
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 
-  // The server's text is English by construction (no `Accept-Language`, no
-  // locale on the token), so the alert says the hook's own copy instead.
+  // The server's text is English in every language of the app, so the alert
+  // says the hook's own copy instead.
   it("says a refusal in the app's own words, never the server's", async () => {
     const server = new EdgeServer().answers(MarkItemImageAsPrimaryDocument, {
       markItemImageAsPrimary: {

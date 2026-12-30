@@ -25,7 +25,7 @@ export function markSinceStart(name: string): void {
 
 const spans = new Map<string, number>();
 
-/** Starts a span that `endSpanAtPaint` ends under the same key. */
+/** Starts a span that `endSpansAtPaint` ends under the same key. */
 export function startSpan(key: string): void {
   if (measuring()) spans.set(key, performance.now());
 }

@@ -1,16 +1,14 @@
 /** What a line's prices and bought amount become when its unit changes. */
 import { decimalOf, RATE_SCALE } from '#entities/currency/moneyInput';
 import { snapStock } from '#entities/pantryItem/domain/stockDisplay';
-import { lineUnitIdOf } from '#entities/shoppingList/lineQuantity';
-import type { ShoppingListItemFields } from '#entities/shoppingList/listRows.generated';
+import {
+  type LineFigures,
+  lineUnitIdOf,
+} from '#entities/shoppingList/lineQuantity';
 import { quantityIn } from '#entities/unit/domain/conversion';
 import { pieceUnitIn } from '#entities/unit/domain/pieceUnit';
 import { figureIn, type UnitIndex } from '#entities/unit/unitData';
 
-type LineFigures = Pick<
-  ShoppingListItemFields,
-  'quantity' | 'priceEstimate' | 'purchaseInfo'
->;
 type LinePrice = LineFigures['priceEstimate']['unitPrice'];
 
 /**
@@ -29,7 +27,7 @@ export function restatedFigures(
   const estimate = statesEstimate ? null : priceEstimate.unitPrice;
   const pieceId = pieceUnitIn(units.values())?.id;
   // A line naming no unit counts pieces, as every write sends it.
-  const from = lineUnitIdOf(line.quantity) ?? pieceId;
+  const from = lineUnitIdOf(line) ?? pieceId;
   const to = unitId === '' ? pieceId : unitId;
   if (from === to || !(estimate || paid || purchasedQuantity)) {
     return { priceEstimate, purchaseInfo };

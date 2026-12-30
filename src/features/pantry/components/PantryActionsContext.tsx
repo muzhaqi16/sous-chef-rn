@@ -5,6 +5,7 @@ import { createValueContext } from '#hooks/utils/createValueContext';
 import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import type { ReadingSystem } from '#domain/measure';
+import type { StackToRestock } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 
 export interface PantryItemActions {
   onItemPress: (id: string) => void;
@@ -13,8 +14,12 @@ export interface PantryItemActions {
   onItemConsume?: (id: string) => void;
   onItemWaste?: (id: string) => void;
   onItemRestock?: (id: string) => void;
+  /** Offered on a row with none left. */
+  onItemFixCount?: (id: string) => void;
   onItemFreeze?: (id: string) => void;
   onItemStillGood?: (id: string) => void;
+  /** Draws a cart on every row, which adds it to a shopping list. */
+  onItemAddToList?: (stack: StackToRestock) => void;
 }
 
 export interface SwipeableCoordination {

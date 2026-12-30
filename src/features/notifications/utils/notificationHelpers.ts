@@ -362,6 +362,24 @@ const joinNames = (
     : t('notifications.copy.names.and', { names: head.join(', '), last });
 };
 
+/**
+ * Who made a change, and how many the verb agrees with. A person who gave no
+ * name is counted beside the names, or on their own: "3 people", "Someone".
+ */
+const actorsOf = (
+  change:
+    | { actorNames?: readonly string[]; actorCount?: number }
+    | null
+    | undefined,
+  t: Translate<'notifications'>,
+): { names: string; count: number } => {
+  const named = shownNames(change?.actorNames);
+  const count = Math.max(change?.actorCount ?? 0, named.length, 1);
+  const unnamed =
+    count > 1 ? t('labels.peopleCount', { count }) : t('labels.someone');
+  return { names: joinNames(named, count, t) ?? unnamed, count };
+};
+
 type PantryChangeType = 'NEW_ITEM_ADDED' | 'ITEM_UPDATED' | 'ITEM_DELETED';
 
 /**
@@ -398,24 +416,21 @@ const buildPantryChangeMessage = (
 ): string => {
   const change = memberOf(data, 'pantryChange');
   const pantryName = shownText(change?.pantryName);
-  const actorNames = shownNames(change?.actorNames);
-  const names = joinNames(actorNames, actorNames.length, t);
   const itemNames = namesOf(change?.items);
   const itemCount = change?.itemCount ?? itemNames.length;
   const [itemName] = itemNames;
   const generic = t(`notifications.copy.message.${type}`);
-  if (!pantryName || !names) return generic;
-  const count = actorNames.length;
+  if (!pantryName) return generic;
+  const actors = actorsOf(change, t);
   if (itemCount > 1) {
     return t(PANTRY_CHANGE_COPY[type].many, {
-      names,
-      count,
+      ...actors,
       itemCount,
       pantryName,
     });
   }
   return itemName
-    ? t(PANTRY_CHANGE_COPY[type].one, { names, count, itemName, pantryName })
+    ? t(PANTRY_CHANGE_COPY[type].one, { ...actors, itemName, pantryName })
     : generic;
 };
 
@@ -458,32 +473,22 @@ const buildSharedListChangedMessage = (
   const change = memberOf(data, 'sharedListChanged');
   const listName = shownText(change?.listName);
   if (!listName) return t('notifications.copy.message.listUpdatedGeneric');
-  const actorNames = shownNames(change?.actorNames);
-  const names = joinNames(actorNames, actorNames.length, t);
-  if (!names) {
-    return t('notifications.copy.message.sharedListChangedNoActor', {
-      listName,
-    });
-  }
-  const count = actorNames.length;
+  const actors = actorsOf(change, t);
   const changeCount = change?.changeCount ?? 0;
   if (changeCount > 1) {
     return t('notifications.copy.message.sharedListChangedMany', {
-      names,
-      count,
+      ...actors,
       changeCount,
       listName,
     });
   }
   return changeCount === 1
     ? t('notifications.copy.message.sharedListChangedOnce', {
-        names,
-        count,
+        ...actors,
         listName,
       })
     : t('notifications.copy.message.sharedListChanged', {
-        names,
-        count,
+        ...actors,
         listName,
       });
 };

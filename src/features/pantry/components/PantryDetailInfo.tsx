@@ -52,8 +52,9 @@ interface PantryDetailInfoProps {
     | 'lastUsedAt'
     | 'storageNotes'
     | 'tags'
-    | 'createdAt'
   >;
+  /** The day it was added, or added again after it had run out. */
+  stockedAt: string | null;
   brandName: string | null;
   packageSizeText: string | null;
   /** The size of the one package held, where new ones come in another. */
@@ -70,6 +71,7 @@ interface PantryDetailInfoProps {
 
 export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   item,
+  stockedAt,
   brandName,
   packageSizeText,
   heldPackageSizeText,
@@ -373,7 +375,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
       {/* Added Info */}
       <InfoRow
         label={t('pantryItemDetail.fields.added')}
-        value={formatDate(item.createdAt)}
+        value={formatDate(stockedAt)}
         icon="calendar-outline"
         showColon={false}
         labelTone="secondary"

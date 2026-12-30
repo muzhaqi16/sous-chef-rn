@@ -62,6 +62,7 @@ const stack = (
     version: 1,
     pantryId: 'pantry-1',
     itemId: `item-${id}`,
+    item: itemOf(`item-${id}`),
     itemName,
     quantity: { __typename: 'Quantity', value: 2 },
     heldQuantity: { __typename: 'Quantity', value: 2, unitId: 'unit-pc' },
@@ -147,11 +148,12 @@ beforeEach(() => {
         expiresOn: '2026-11-28',
         expiryKind: ExpiryKind.Label,
         storageNotes: 'Greek, top shelf',
+        minQuantity: { __typename: 'Quantity', value: 2, unitId: 'unit-pc' },
         createdAt: '2026-11-02T00:00:00.000Z',
       }),
       stack('s-rice', 'Rice', {
-        heldQuantity: { __typename: 'Quantity', value: 0, unitId: 'unit-pc' },
-        quantity: { __typename: 'Quantity', value: 0 },
+        ...NONE_LEFT,
+        // The server calls every empty stack low.
         isLowStock: true,
         storageState: StorageState.Ambient,
         storageLocation: null,
@@ -169,6 +171,32 @@ afterEach(() => {
 const names = (result: { current: ReturnType<typeof usePantryQuery> }) =>
   result.current.state.pantryItems.map(item => item.name);
 
+/** A stack's packages, one row each. */
+const packages = (
+  pantryItemId: string,
+  ...held: { createdAt: string; depletedAt?: string }[]
+) =>
+  held.map(({ createdAt, depletedAt = null }, index) => ({
+    table: 'pantry_item_batch',
+    row: {
+      __typename: 'PantryItemBatch',
+      id: `${pantryItemId}-${index}`,
+      version: 1,
+      pantryItemId,
+      quantity: { __typename: 'Quantity', value: depletedAt ? 0 : 1 },
+      status: depletedAt ? 'DEPLETED' : 'ACTIVE',
+      createdAt,
+      depletedAt,
+    },
+  }));
+
+const itemOf = (id: string) => ({ ...PANTRY_ITEM_DEFAULTS.fields.item, id });
+
+const NONE_LEFT = {
+  heldQuantity: { __typename: 'Quantity', value: 0, unitId: 'unit-pc' },
+  quantity: { __typename: 'Quantity', value: 0 },
+};
+
 it('lists the stacks newest added first, with the counts derived by the API’s rules', () => {
   const { result } = renderHookWithApollo(() => usePantryQuery('pantry-1'), {
     operationMocks: [],
@@ -177,10 +205,12 @@ it('lists the stacks newest added first, with the counts derived by the API’s 
   expect(names(result)).toEqual(['Whole milk', 'Yogurt', 'Rice']);
   expect(result.current.state.stats).toMatchObject({
     totalItems: 3,
+    inStockCount: 2,
+    foodsOutCount: 1,
     expiringCount: 1,
     expiredCount: 1,
     lowStockCount: 1,
-    storageStateCounts: { refrigerated: 2, ambient: 1, frozen: 0, none: 0 },
+    storageStateCounts: { refrigerated: 2, ambient: 0, frozen: 0, none: 0 },
     storageLocationCounts: [
       expect.objectContaining({ storageLocationId: 'loc-1', itemCount: 2 }),
     ],
@@ -190,8 +220,98 @@ it('lists the stacks newest added first, with the counts derived by the API’s 
   ]);
 });
 
+describe('the day a food came, and went', () => {
+  const MARCH = '2026-03-02T09:00:00.000Z';
+  const YESTERDAY = '2026-11-30T18:00:00.000Z';
+  const TODAY = '2026-12-01T08:00:00.000Z';
+
+  it.each<{
+    what: string;
+    row?: Record<string, unknown>;
+    held: { createdAt: string; depletedAt?: string }[];
+    days: { stockedAt: string; ranOutAt: string | null };
+  }>([
+    {
+      what: 'came back with the package bought after the last was used up',
+      held: [{ createdAt: MARCH, depletedAt: YESTERDAY }, { createdAt: TODAY }],
+      days: { stockedAt: TODAY, ranOutAt: null },
+    },
+    {
+      what: 'came back when it last changed, until the server makes its package',
+      held: [{ createdAt: MARCH, depletedAt: YESTERDAY }],
+      days: { stockedAt: TODAY, ranOutAt: null },
+    },
+    {
+      what: 'keeps its first day when more comes before it runs out',
+      held: [{ createdAt: MARCH }, { createdAt: YESTERDAY }],
+      days: { stockedAt: MARCH, ranOutAt: null },
+    },
+    {
+      what: 'keeps it once the package it had then is used up',
+      held: [{ createdAt: MARCH, depletedAt: TODAY }, { createdAt: YESTERDAY }],
+      days: { stockedAt: MARCH, ranOutAt: null },
+    },
+    {
+      what: 'keeps it when one of a case is opened, which sets the rest apart',
+      held: [{ createdAt: MARCH }, { createdAt: MARCH }],
+      days: { stockedAt: MARCH, ranOutAt: null },
+    },
+    {
+      what: 'ran out with the last package to be used up',
+      row: NONE_LEFT,
+      held: [
+        { createdAt: MARCH, depletedAt: YESTERDAY },
+        { createdAt: MARCH, depletedAt: MARCH },
+      ],
+      days: { stockedAt: MARCH, ranOutAt: YESTERDAY },
+    },
+    {
+      what: 'ran out when it last changed, where no package was ever known',
+      row: NONE_LEFT,
+      held: [],
+      days: { stockedAt: MARCH, ranOutAt: TODAY },
+    },
+  ])('$what', ({ row, held, days }) => {
+    heldReplicaWrites()?.applyServer({
+      rows: [
+        stack('s-oats', 'Oats', { createdAt: MARCH, updatedAt: TODAY, ...row }),
+        ...packages('s-oats', ...held),
+      ],
+    });
+
+    const { result } = renderHookWithApollo(() => usePantryQuery('pantry-1'), {
+      operationMocks: [],
+    });
+
+    expect(
+      result.current.state.pantryItems.find(({ id }) => id === 's-oats'),
+    ).toMatchObject(days);
+  });
+
+  it('puts the food that ran out last first among those that are out', () => {
+    heldReplicaWrites()?.applyServer({
+      rows: [
+        stack('s-salt', 'Salt', { ...NONE_LEFT, item: itemOf('item-salt') }),
+        stack('s-flour', 'Flour', { ...NONE_LEFT, item: itemOf('item-flour') }),
+        ...packages('s-salt', { createdAt: MARCH, depletedAt: TODAY }),
+        ...packages('s-flour', { createdAt: MARCH, depletedAt: YESTERDAY }),
+      ],
+    });
+
+    const { result } = renderHookWithApollo(() => usePantryQuery('pantry-1'), {
+      operationMocks: [],
+    });
+
+    expect(result.current.state.foodsOut.map(([last]) => last?.name)).toEqual([
+      'Salt',
+      'Flour',
+      'Rice',
+    ]);
+  });
+});
+
 it.each([
-  ['low stock', { lowStock: true }, ['Rice']],
+  ['low stock, which a minimum sets', { lowStock: true }, ['Yogurt']],
   [
     'expiring, the expired with it',
     { expiringSoon: true },
@@ -345,7 +465,7 @@ describe('over whole feed rows', () => {
     });
   });
 
-  it('marks the catalog items the pantry holds', () => {
+  it('marks the catalog items the pantry holds some of, not the rice that ran out', () => {
     const { result } = renderHookWithApollo(
       () => usePantryItemSelection('pantry-1'),
       { operationMocks: [] },
@@ -353,7 +473,6 @@ describe('over whole feed rows', () => {
 
     expect([...result.current.existingCatalogIds].sort()).toEqual([
       'item-milk',
-      'item-s-rice',
       'item-yogurt',
     ]);
     expect(result.current.hasLoaded).toBe(true);

@@ -37,12 +37,19 @@ function EmptyReason({
   onSelectHome,
   onCreatePantry,
   overallItemCount,
+  foodsOutCount,
+  matchesElsewhere = 0,
+  onShowAll,
+  onShowOutOfStock,
   failure,
 }: Omit<PantryEmptyStateProps, 'showSkeletons'>) {
   const { t } = useTranslation('pantry');
   const displayQuery =
     searchQuery.length > 30 ? searchQuery.slice(0, 30) + '...' : searchQuery;
   const noMatch = useNoMatchCopy(displayQuery, true);
+  const tabName =
+    tabs.find(tab => tab.key === locationFilter)?.label ??
+    t('pantryScreen.tabEmptyFallbackName');
 
   if (noHomes) {
     return (
@@ -116,6 +123,24 @@ function EmptyReason({
     return <DataStateView state={failure.state} onRetry={failure.onRetry} />;
   }
 
+  // Adding what another place holds would enter it twice.
+  if (searchQuery && matchesElsewhere > 0 && onShowAll) {
+    return (
+      <EmptyState
+        testID={pantryTestIDs.emptyState}
+        icon="search-outline"
+        title={t('pantryScreen.searchNoneInTab', {
+          query: displayQuery,
+          tabName,
+        })}
+        description={t('pantryScreen.searchFoundElsewhere', {
+          count: matchesElsewhere,
+        })}
+        action={{ label: t('pantryScreen.searchAll'), onPress: onShowAll }}
+      />
+    );
+  }
+
   if (searchQuery) {
     return (
       <EmptyState
@@ -138,9 +163,45 @@ function EmptyReason({
     );
   }
 
+  if (locationFilter === 'outOfStock') {
+    return (
+      <EmptyState
+        testID={pantryTestIDs.emptyState}
+        icon="basket-outline"
+        title={t('pantryScreen.nothingOutTitle')}
+        description={t('pantryScreen.nothingOutDescription')}
+        action={
+          onShowAll
+            ? { label: t('pantryScreen.showAll'), onPress: onShowAll }
+            : undefined
+        }
+      />
+    );
+  }
+
+  // Not a new pantry: what it had is kept for the next time it is bought.
+  if (overallItemCount === 0 && foodsOutCount > 0) {
+    return (
+      <EmptyState
+        testID={pantryTestIDs.emptyState}
+        icon="basket-outline"
+        title={t('pantryScreen.allOutTitle')}
+        description={t('pantryScreen.allOutDescription', {
+          count: foodsOutCount,
+        })}
+        action={
+          onShowOutOfStock
+            ? {
+                label: t('pantryScreen.showOutOfStock'),
+                onPress: onShowOutOfStock,
+              }
+            : undefined
+        }
+      />
+    );
+  }
+
   if (locationFilter !== 'all' && itemCount === 0 && overallItemCount > 0) {
-    const activeTab = tabs.find(tab => tab.key === locationFilter);
-    const tabName = activeTab?.label ?? t('pantryScreen.tabEmptyFallbackName');
     return (
       <EmptyState
         testID={pantryTestIDs.emptyState}

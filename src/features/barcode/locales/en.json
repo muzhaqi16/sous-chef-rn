@@ -79,6 +79,7 @@
     "addedToday": "Added today",
     "youHave": "You have {{held}}",
     "joinsIn": "Adds {{amount}} to your {{held}} ({{place}})",
+    "goesWhereKept": "Goes where it's kept ({{place}})",
     "takeOut": "Take out {{name}}",
     "takenOut": "{{name}} taken out",
     "products_one": "{{count}} product",

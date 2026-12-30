@@ -1,5 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { useCatalogName } from '#hooks/data/useCatalogName';
 import { useDataState } from '#hooks/app/useDataState';
 import type { FinishedCapture } from '#features/recipes/domain/capture';
 import { RecipeCaptureDocument } from './useRecipeCapture.generated';
@@ -20,6 +21,7 @@ export function useFinishedCapture(captureId: string | null | undefined) {
   );
   useApolloErrorLogger(RecipeCaptureDocument, error);
   const units = useUnitIndex();
+  const nameOf = useCatalogName();
   const answer = data?.recipeCapture;
   const draft = answer?.draft;
   const capture: FinishedCapture | null = answer
@@ -43,6 +45,9 @@ export function useFinishedCapture(captureId: string | null | undefined) {
                 ...line,
                 quantity: line.quantity?.value ?? null,
                 unit: heldEntry(units, line.quantity?.unit),
+                candidates: line.candidates.map(({ item }) => ({
+                  item: { id: item.id, name: nameOf(item) },
+                })),
               })),
               steps: draft.steps.map(({ text, section }) => ({
                 text,

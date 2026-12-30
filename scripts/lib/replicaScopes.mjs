@@ -13,7 +13,8 @@
  * `serverMade` marks a type only the server creates, which gets no create
  * defaults; `feedMade` one only its own feed makes rows of, so another
  * answer naming it moves a held row and never makes a short one. `records` names the fields resting at null or empty where a
- * create names a record, which its defaults give a neutral one. `raises`
+ * create names a record, which its defaults give a neutral one; one deeper, by
+ * its path, gives what an update adds there to the copies kept before it. `raises`
  * marks a type whose version any change of a row raises by one, and names the
  * columns naming the rows whose versions rise with it. A type with a field the
  * server only computes (a list's counts, a recipe's rating) has none.
@@ -45,7 +46,7 @@ export const REPLICA_SCOPES = [
           { name: 'isPurchased', path: ['purchaseInfo', 'isPurchased'] },
         ],
         indexes: [['listId', 'isPurchased', 'positionKey']],
-        records: ['item', 'quantity'],
+        records: ['item', 'quantity', 'item.shownNutrition.typicalOf'],
       },
       {
         table: 'shopping_list_collaborator',
@@ -73,6 +74,7 @@ export const REPLICA_SCOPES = [
         rowType: 'HomeRow',
         lifted: [],
         indexes: [],
+        records: ['dietaryNeeds.restrictions.item'],
       },
       {
         table: 'home_membership',
@@ -118,7 +120,13 @@ export const REPLICA_SCOPES = [
         ],
         indexes: [['pantryId', 'storageLocationId']],
         raises: [],
-        records: ['brand', 'packageSize', 'portionUnit', 'storageLocation'],
+        records: [
+          'brand',
+          'packageSize',
+          'portionUnit',
+          'storageLocation',
+          'item.shownNutrition.typicalOf',
+        ],
       },
       {
         table: 'pantry_item_batch',
@@ -206,6 +214,7 @@ export const REPLICA_SCOPES = [
         rowType: 'DietaryRestrictionRow',
         lifted: [],
         indexes: [],
+        records: ['item'],
       },
       {
         table: 'brand_list',

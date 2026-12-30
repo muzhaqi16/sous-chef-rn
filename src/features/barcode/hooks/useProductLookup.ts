@@ -22,6 +22,7 @@ import {
   UpcFormat,
   type ItemLookupInput,
 } from '#graphql/generated/schemaTypes';
+import { type CatalogNameOf, useCatalogName } from '#hooks/data/useCatalogName';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { Telemetry } from '#services/telemetry';
 import { heldEntry } from '#utils/heldEntry';
@@ -90,13 +91,21 @@ const nutritionOf = ({
  */
 const toScannedItem = (
   item: FoundProduct,
-  { units, categories }: { units: UnitIndex; categories: CategoryIndex },
+  {
+    units,
+    categories,
+    nameOf,
+  }: {
+    units: UnitIndex;
+    categories: CategoryIndex;
+    nameOf: CatalogNameOf;
+  },
   scannedCode: string,
   brandNameOverride?: string,
 ): ScannedItem => ({
   id: item.id,
   conceptIds: item.ancestors?.map(concept => concept.id) ?? [],
-  name: item.name,
+  name: nameOf(item),
   description: firstNonBlank(item.description),
   imageUrl: firstNonBlank(item.imageUrl),
   image: cardImageOf(item),
@@ -180,6 +189,7 @@ function useLookupVariables({ pantryId, list }: LookupScope) {
 const useReference = () => ({
   units: useUnitIndex(),
   categories: useCategoryIndex(),
+  nameOf: useCatalogName(),
 });
 
 /**

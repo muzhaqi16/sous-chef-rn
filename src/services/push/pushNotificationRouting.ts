@@ -14,7 +14,10 @@ import {
   type NotificationAction,
 } from '#features/notifications/domain/notification';
 import { heldNotificationNow } from '#features/notifications/offline/notificationData';
-import { heldNotificationRecipesNow } from '#features/notifications/offline/notificationRecipes';
+import {
+  heldNotificationPlaceNow,
+  heldNotificationRecipesNow,
+} from '#features/notifications/offline/notificationSource';
 import { readNotificationType } from '#features/notifications/pushCopy';
 import {
   notificationDestination,
@@ -23,7 +26,7 @@ import {
 
 // FCM/Notifee payloads are flat string maps. Routing keys off `type`,
 // `category` and `notificationId`, a weekly digest's days off its period, and
-// a planned meal's recipe off its source.
+// the list, the pantry or the planned meal it is about off its source.
 export interface NotificationTapData {
   type?: string;
   category?: string;
@@ -86,6 +89,7 @@ export const routeNotificationTap = (
     noteOpenedFromPush(notificationId);
   }
 
+  const source = { type: tapped.sourceType, id: tapped.sourceId };
   NavigationService.dispatch(
     ...notificationDestinationActions(
       notificationDestination({
@@ -94,10 +98,8 @@ export const routeNotificationTap = (
         id: notificationId,
         action: actionAskedBy(tapped),
         week: weekOf(tapped),
-        recipeIds: heldNotificationRecipesNow(notificationId, {
-          type: tapped.sourceType,
-          id: tapped.sourceId,
-        }),
+        recipeIds: heldNotificationRecipesNow(notificationId, source),
+        place: heldNotificationPlaceNow(notificationId, source),
       }),
     ),
   );
