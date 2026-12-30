@@ -54,6 +54,7 @@ import type { PantryContentProps } from './pantryDisplay/types';
 
 export const PantryContent = ({
   ref,
+  pantryId,
   items,
   locationFilter,
   onLocationFilterChange,
@@ -151,14 +152,16 @@ export const PantryContent = ({
   const isEmpty = bodyItems.length === 0;
 
   // The ROWS hold still under a sheet, where each write would re-render every
-  // mounted cell unseen; the counts above them stay live. Plain state, not a
+  // mounted cell unseen; the counts above them stay live. Another pantry's come
+  // at once, as the sheet that chose it closes over them. Plain state, not a
   // deferred value (the race above).
   const overlayCoversRows = useOverlayBackdropPresence();
-  const [heldListData, setHeldListData] = useState(bodyItems);
-  if (!overlayCoversRows && heldListData !== bodyItems) {
-    setHeldListData(bodyItems);
+  const [held, setHeld] = useState({ pantryId, rows: bodyItems });
+  const isHeld = overlayCoversRows && held.pantryId === pantryId;
+  if (!isHeld && (held.rows !== bodyItems || held.pantryId !== pantryId)) {
+    setHeld({ pantryId, rows: bodyItems });
   }
-  const listData = overlayCoversRows ? heldListData : bodyItems;
+  const listData = isHeld ? held.rows : bodyItems;
   const presence = useRowPresence(listData, pantryListKeyExtractor, reflow);
 
   // What is out is what to buy next.
@@ -305,7 +308,10 @@ export const PantryContent = ({
             ) : null}
             <RowReflowContext.Provider value={reflow.reflowing}>
               <RowPresenceContext.Provider value={presence.presence}>
+                {/* Another pantry is another list, drawn from its top: one
+                    scrolled there once drawn shows no rows meanwhile. */}
                 <FlashList<PantryListNode>
+                  key={pantryId}
                   renderScrollComponent={SwipeAwareScrollComponent}
                   ref={flashListRef}
                   CellRendererComponent={perfCallbacks.CellRendererComponent}

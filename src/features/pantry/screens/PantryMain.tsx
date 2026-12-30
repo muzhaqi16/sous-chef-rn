@@ -459,6 +459,7 @@ function PantryMainContent({
     >
       <PantryContent
         ref={pantryContentRef}
+        pantryId={screen.pantry?.id}
         items={screen.pantryItems}
         locationFilter={screen.locationFilter}
         onLocationFilterChange={screen.handleLocationFilterChange}

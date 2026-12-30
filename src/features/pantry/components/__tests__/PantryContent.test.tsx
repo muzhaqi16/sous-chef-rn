@@ -40,6 +40,7 @@ function Sheet({ open }: { open: boolean }) {
 }
 
 const props = (over: Partial<PantryContentProps> = {}): PantryContentProps => ({
+  pantryId: 'p1',
   items: [],
   locationFilter: 'all',
   onLocationFilterChange: jest.fn(),
@@ -238,6 +239,20 @@ describe('rows behind a sheet', () => {
 
     update({}, true, ['i1']);
     expect(shownNames()).toEqual(['Milk']);
+  });
+
+  it('are the pantry’s a sheet chose as soon as it is chosen', () => {
+    const { update } = renderContent({}, twoRows);
+
+    update({}, true);
+    update({}, true, ['i1']);
+    expect(shownNames()).toEqual(['Milk', 'Rice']);
+
+    update({ pantryId: 'p2' }, true, ['i2']);
+    expect(shownNames()).toEqual(['Rice']);
+
+    update({ pantryId: 'p2' }, true, ['i1', 'i2']);
+    expect(shownNames()).toEqual(['Rice']);
   });
 });
 

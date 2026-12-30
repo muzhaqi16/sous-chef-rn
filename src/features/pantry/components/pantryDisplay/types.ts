@@ -26,6 +26,8 @@ export interface PantryContentRef {
 
 export interface PantryContentProps {
   ref?: Ref<PantryContentRef>;
+  /** Whose rows `items` are. */
+  pantryId: string | undefined;
   // Opaque fragment refs, unmasked by the leaf card. Carries `id` so the
   // keyExtractor and sort comparators work without unmasking.
   items: readonly PantryListNode[];

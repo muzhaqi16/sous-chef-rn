@@ -58,6 +58,7 @@ jest.mock('@shopify/flash-list', () => {
 import { PantryContent } from '../PantryContent';
 
 const baseProps = {
+  pantryId: 'p1',
   pantryName: 'My Kitchen',
   items: [],
   locationFilter: 'all' as const,
