@@ -291,28 +291,20 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     height: theme.sizes.input.md,
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.borderLight,
-    borderStyle: 'solid',
+    borderColor: theme.colors.controlBorder,
+    backgroundColor: theme.colors.inputBackground,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.xs,
     variants: {
       focused: {
-        true: {
-          borderColor: theme.colors.primary,
-          borderWidth: theme.borderWidth.medium,
-        },
+        true: { borderColor: theme.colors.primary },
       },
       disabled: {
-        true: {
-          borderColor: theme.colors.border,
-        },
+        true: { borderColor: theme.colors.border },
       },
       error: {
-        true: {
-          borderColor: theme.colors.error,
-          borderWidth: theme.borderWidth.medium,
-        },
+        true: { borderColor: theme.colors.error },
       },
       numberAlone: {
         true: {
