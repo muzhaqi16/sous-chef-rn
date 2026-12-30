@@ -232,8 +232,9 @@ describe('DeviceUploadScreen', () => {
 
       expect(screen.getByText(t('deviceUpload.stuck'))).toBeVisible();
 
-      const tries = listsSent(server);
       await user.press(screen.getByText(t('deviceUpload.signOut')));
+      // Counted once signed out: a retry can come due during the press.
+      const tries = listsSent(server);
       await act(() => jest.advanceTimersByTimeAsync(120_000));
 
       expect(useStore.getState().user).toBeNull();
