@@ -104,11 +104,17 @@ export function useListSchedule(settle: WriteSettle) {
     listId: string,
     recurringPattern: RepeatPattern,
     recurringInterval: number,
-    nextRecurrenceOn: string = toDateKey(
-      advanceRecurringDate(recurringPattern, recurringInterval, new Date()),
-    ),
+    nextRecurrenceOn?: string,
   ) => {
-    const schedule = { recurringPattern, recurringInterval, nextRecurrenceOn };
+    const schedule = {
+      recurringPattern,
+      recurringInterval,
+      nextRecurrenceOn:
+        nextRecurrenceOn ??
+        toDateKey(
+          advanceRecurringDate(recurringPattern, recurringInterval, new Date()),
+        ),
+    };
     return stands(
       await send(listId, list => ({
         input: { id: listId, version: list.version, ...schedule },
