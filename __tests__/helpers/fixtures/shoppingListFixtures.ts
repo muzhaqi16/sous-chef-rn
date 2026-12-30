@@ -204,8 +204,7 @@ export function landLists(
   }
   heldReplica()?.transaction(tx => {
     if (reached) writeReach(tx, LIST_KIND, reached);
-    for (const { id } of lists)
-      writePosition(tx, LIST_KIND, id, 'c1', { at: 0, language: 'en' });
+    for (const { id } of lists) writePosition(tx, LIST_KIND, id, 'c1', 0);
   });
 }
 

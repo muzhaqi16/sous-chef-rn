@@ -35,8 +35,7 @@ carries to a new phone, so nothing secret or an account's goes there.
   `cache.extract()` / `cache.restore()`, so connection wrappers (`edges`, `pageInfo`) survive across
   launches. The only changes on the way are pruning `__META.extraRootIds` whose entity is gone, and
   skipping a save when no entity changed. The blob is stored with its shape (`apollo-cache-version`,
-  `CURRENT_CACHE_VERSION`; a mismatch wipes it) and the language it was answered in
-  (`apollo-cache-language`, which the `languageChanged` resync reads). `onCacheWrite`
+  `CURRENT_CACHE_VERSION`; a mismatch wipes it). `onCacheWrite`
   (`src/apollo/utils/onCacheWrite.ts`) wraps `cache.write/modify/evict/gc` so each re-persists it
   (debounced 3 s, then saved when idle). Cold start paints from disk. On app **background**,
   `useAppStateLifecycle` calls `flushCachePersistence()` (`ApolloCachePersistence.flushPending`) to write
@@ -45,8 +44,8 @@ carries to a new phone, so nothing secret or an account's goes there.
   fetch a watcher settles on `cache-first`. What the device may have missed while backgrounded, offline
   or with the socket down is re-requested by the resync (`src/apollo/refetchEvents.ts`, Apollo 4.2's
   `RefetchEventManager`). Its sources (`connectResyncSources`) are a return to the app with the live
-  channel closed (or after 30 s away), the API reachable again, a WebSocket reconnect, a language
-  change, leaving a household, and a screen shown again. Triggers settle together (1.5 s, at most
+  channel closed (or after 30 s away), the API reachable again, a WebSocket reconnect,
+  leaving a household, and a screen shown again. Triggers settle together (1.5 s, at most
   5 s); the resync waits for the queue to drain, then refetches the active queries on screen that have
   not opted out with `refetchOn: false` and have not answered since the trigger. A hidden home tab
   catches up when it is shown (`docs/apollo-client-patterns.md` § Resync).

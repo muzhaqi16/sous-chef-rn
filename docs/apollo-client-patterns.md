@@ -307,14 +307,13 @@ live-event channel only delivers what happens after it connects. So the client
 re-requests its active queries whenever the device may have missed changes,
 through Apollo 4.2's `RefetchEventManager` (`src/apollo/refetchEvents.ts`):
 
-| Event             | Fires when                                                                       |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `appForeground`   | The app returns to `active` while the live channel is closed, or after 30 s away |
-| `apiReachable`    | `isApiUnavailable` goes from true to false (link or breaker)                     |
-| `wsReconnected`   | `onWebSocketReconnected`                                                         |
-| `languageChanged` | The resolved language really changes                                             |
-| `householdLeft`   | The caller leaves a home or is removed from one (`forgetHome`, home `offline/`)  |
-| `screenShown`     | Each navigation after a switch or a resync, for what it left unasked             |
+| Event           | Fires when                                                                       |
+| --------------- | -------------------------------------------------------------------------------- |
+| `appForeground` | The app returns to `active` while the live channel is closed, or after 30 s away |
+| `apiReachable`  | `isApiUnavailable` goes from true to false (link or breaker)                     |
+| `wsReconnected` | `onWebSocketReconnected`                                                         |
+| `householdLeft` | The caller leaves a home or is removed from one (`forgetHome`, home `offline/`)  |
+| `screenShown`   | Each navigation after a resync, for what it left unasked                         |
 
 Apollo's built-in `windowFocusSource` and `onlineSource` listen to browser
 `window` events, which React Native lacks; Apollo's own React Native example is
@@ -366,25 +365,26 @@ tab)`, which names the tab in every watched query's context, and
 `homeTabOnScreen` tells the resync which tab shows. A reconnect on the List tab
 went from 18 requests to 10; each tab then asked only its own on first show.
 
-**What a switch or a resync leaves is caught up on navigation.** Catalog
-names come in the request's language, and a resync stands for changes missed;
-but a screen paused at the time has no active query for the refetch to reach,
-and resumes on `cache-first` (`refetchEvents.test.ts`, "paused at the switch"),
-and a hidden home tab was left out on purpose. So after either, `screenShown`
-fires on every navigation (`onNavigation`, wired in `App.tsx`), and a batch of
-only it (or of `languageChanged`) refetches just the active, shown queries not
-answered since. The set is per switch, not per language: names live on shared
-entities, so a screen paused through `en` → `es` → `en` reads what the `es`
-screens wrote. A query joins it only once its refetch answers, and a catch-up
-waits while the API is unavailable. A query made only of fragments on entities
-it looks up by id counts as answered when an active query answered whole since
+**What a resync leaves is caught up on navigation.** A resync stands for changes
+missed; but a screen paused at the time has no active query for the refetch to
+reach, and resumes on `cache-first` (`refetchEvents.test.ts`, "paused through
+the resync"), and a hidden home tab was left out on purpose. So after a resync,
+`screenShown` fires on every navigation (`onNavigation`, wired in `App.tsx`),
+and a batch of only it refetches just the active, shown queries not answered
+since (`answeredSinceResync.ts`, noted by `answeredLink`). A query joins that
+set only once it is asked after the resync and answers, and a catch-up waits
+while the API is unavailable. A query made only of fragments on entities it
+looks up by id counts as answered when an active query answered whole since
 holds those fragments on those entities (`fragmentsOnEntities.ts`): a scan
-card's hooks read what the barcode lookup brought, so a scan after a resync
-asks once. A switch before any query exists (rehydration applying the saved
-language) is not one. No screen carries code for it, and none is remounted.
+card's hooks read what the barcode lookup brought, so a scan after a resync asks
+once. No screen carries code for it, and none is remounted.
 
-Evicting the names instead would blank every screen offline, and
+Evicting what may be stale instead would blank every screen offline, and
 `include: 'all'` does not reach a paused screen's torn-down query.
+
+**A language switch re-asks nothing.** The API answers no request by its
+language: an item carries its names tagged with theirs, and the app picks one
+as it renders (`useCatalogName`).
 
 **The replica's scopes are no Apollo reads**: a resync reaches them through
 `feedEngine.catchUp()` once the queue is idle (`docs/local-first-architecture.md`

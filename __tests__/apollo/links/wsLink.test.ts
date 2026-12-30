@@ -104,12 +104,12 @@ describe('wsLink.ts', () => {
 
     it('leaves a dial in flight to re-dial once it connects', async () => {
       const config = await connect();
-      wsLinkModule.reconnectWebSocket(); // A token re-dial.
+      wsLinkModule.reconnectWebSocket(); // The first token's re-dial.
       mockTerminate.mockClear();
 
       config.on.connecting();
       await config.url();
-      wsLinkModule.reconnectWebSocket(); // A language switch, mid-dial.
+      wsLinkModule.reconnectWebSocket(); // The next token, mid-dial.
       wsLinkModule.reconnectWebSocket();
       expect(mockTerminate).not.toHaveBeenCalled();
 

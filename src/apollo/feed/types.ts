@@ -37,8 +37,6 @@ export interface FeedSnapshot {
   scopeId: string;
   status: SyncPageStatus;
   cursor: string | null;
-  /** The language the read was asked in. */
-  language: string;
   /** Makes the scope's server rows exactly these. */
   replace(): void;
 }

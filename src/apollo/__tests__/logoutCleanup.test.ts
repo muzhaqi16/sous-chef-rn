@@ -51,10 +51,10 @@ import { RefreshTokenDocument } from '#operations/auth/auth.generated';
 import { UpdateDeviceDocument } from '#operations/auth/device.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import {
-  noteAnsweredInLanguage,
-  startAnswersForSwitch,
-  wasAnsweredSinceSwitch,
-} from '../answeredSinceSwitch';
+  noteAsked,
+  startAnswersSinceResync,
+  wasAnsweredSinceResync,
+} from '../answeredSinceResync';
 
 describe('LogoutCleanup', () => {
   beforeEach(() => {
@@ -95,19 +95,20 @@ describe('LogoutCleanup', () => {
       expect(apolloCachePersistence.clear).toHaveBeenCalled();
     });
 
-    it('forgets which queries were answered since a language switch', async () => {
+    it('forgets which queries were answered since a resync', async () => {
       const asked = operationNameOf(MyFeatureFlagsDocument);
-      startAnswersForSwitch();
-      noteAnsweredInLanguage(asked, { first: 20 });
+      startAnswersSinceResync();
+      noteAsked(asked, { first: 20 })();
 
       await LogoutCleanup.performLogoutCleanup();
 
-      expect(wasAnsweredSinceSwitch(asked, { first: 20 })).toBe(false);
+      expect(wasAnsweredSinceResync(asked, { first: 20 })).toBe(false);
     });
 
     it('clears legacy storage keys', async () => {
       const legacyKeys = [
         'apollo-cache',
+        'apollo-cache-language',
         'navigation_state',
         'apollo-client-cache',
         'persisted-queries',

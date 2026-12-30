@@ -74,7 +74,7 @@ jest.mock('#apollo/clientRegistry', () => ({
 }));
 
 const hold = (id: string, cursor: string) =>
-  holdPosition(id, { kind: KIND, cursor, snapshotAt: 0, language: 'en' });
+  holdPosition(id, { kind: KIND, cursor, snapshotAt: 0 });
 
 let engine: FeedEngine;
 
@@ -525,85 +525,6 @@ describe('a full read for what the feed omits', () => {
     expect(firstReadWhenSecondAsked).toBeGreaterThan(0);
   });
 
-  // A pull carries only what moved, so what a whole read wrote in the old
-  // language stays in it until every held scope is read again.
-  it('reads every held list again in full after a language switch', async () => {
-    hold('list-a', 'same');
-    hold('list-b', 'same');
-    mockClient = clientOver({
-      scopes: () =>
-        listed([
-          { id: 'list-a', cursor: 'same' },
-          { id: 'list-b', cursor: 'same' },
-        ]),
-      snapshot: ({ id }) =>
-        wholeList([line(`${id}-row`, false, id)], { cursor: 'same' }),
-    });
-    await run();
-    expect(snapshots).toEqual([]);
-
-    await run(() => engine.refreshHeld());
-
-    expect(snapshots.map(({ id }) => id).sort()).toEqual(['list-a', 'list-b']);
-  });
-
-  it('reads the reference data again after a language switch, so units read in the new language', async () => {
-    const REFERENCE = 'reference000000000000000000';
-    let name = 'pound';
-    holdPosition(REFERENCE, {
-      kind: SyncScopeKind.Reference,
-      cursor: 'same',
-      snapshotAt: 0,
-      language: 'en',
-    });
-    mockClient = clientOver({
-      scopes: () =>
-        listed([
-          { id: REFERENCE, cursor: 'same', kind: SyncScopeKind.Reference },
-        ]),
-      referenceSnapshot: () =>
-        wholeList([{ __typename: 'Unit', id: 'unit-lb', name, symbol: 'lb' }], {
-          cursor: 'same',
-        }),
-    });
-    await run();
-    name = 'libbra';
-
-    await run(() => engine.refreshHeld());
-
-    expect(
-      heldReplica()?.read('SELECT name FROM unit WHERE id = ?', ['unit-lb']),
-    ).toEqual([{ name: 'libbra' }]);
-  });
-
-  it('reads kept reference data again at its start when it was read in another language', async () => {
-    const REFERENCE = 'reference000000000000000000';
-    holdPosition(REFERENCE, {
-      kind: SyncScopeKind.Reference,
-      cursor: 'same',
-      snapshotAt: 0,
-      language: 'es',
-    });
-    mockClient = clientOver({
-      scopes: () =>
-        listed([
-          { id: REFERENCE, cursor: 'same', kind: SyncScopeKind.Reference },
-        ]),
-      referenceSnapshot: () =>
-        wholeList(
-          [{ __typename: 'Unit', id: 'unit-lb', name: 'pound', symbol: 'lb' }],
-          { cursor: 'same' },
-        ),
-    });
-
-    await run();
-
-    expect(
-      heldReplica()?.read('SELECT name FROM unit WHERE id = ?', ['unit-lb']),
-    ).toEqual([{ name: 'pound' }]);
-    expect(positionOf(REFERENCE)?.language).toBe('en');
-  });
-
   it('is asked again by the next pass after a read that failed', async () => {
     let answers = 0;
     await heldAtLatest({
@@ -666,8 +587,6 @@ describe('a full read for what the feed omits', () => {
   });
 
   it('holds the lists a stopped read finished, and reads only the rest again', async () => {
-    hold('list-a', 'same');
-    hold('list-b', 'same');
     let listBAnswers = 0;
     mockClient = clientOver({
       scopes: () =>
@@ -686,11 +605,10 @@ describe('a full read for what the feed omits', () => {
           : wholeList([], { hasMore: true, endCursor: 'b-2' });
       },
     });
-    await run();
 
-    await run(() => engine.refreshHeld());
+    await run();
     expect(positionOf('list-a')?.snapshotAt).toBeGreaterThan(0);
-    expect(positionOf('list-b')?.snapshotAt).toBe(0);
+    expect(positionOf('list-b')).toBeUndefined();
 
     await run(() => engine.catchUp());
 
@@ -701,7 +619,7 @@ describe('a full read for what the feed omits', () => {
 
 describe('kinds read together', () => {
   const at = (id: string, kind: SyncScopeKind, cursor = 'old') =>
-    holdPosition(id, { kind, cursor, snapshotAt: 0, language: 'en' });
+    holdPosition(id, { kind, cursor, snapshotAt: 0 });
   const HOME = { id: 'home-1', kind: SyncScopeKind.Home };
   const PANTRY = { id: 'pantry-1', kind: SyncScopeKind.Pantry };
   const PLAN = { id: 'plan-1', kind: SyncScopeKind.MealPlan };
@@ -947,31 +865,6 @@ describe('a recipe no plan the device holds names', () => {
 
     await run(() => engine.refresh(SyncScopeKind.Recipe, RECIPE));
 
-    expect(recipeReads()).toEqual([RECIPE]);
-  });
-
-  it('is read again in the background after a language switch', async () => {
-    engine = new FeedEngine();
-    holdPosition(RECIPE, {
-      kind: SyncScopeKind.Recipe,
-      cursor: `${RECIPE}-1`,
-      snapshotAt: 0,
-      language: 'en',
-    });
-    const { promise: asked, resolve } = Promise.withResolvers<void>();
-    mockClient = clientOver({
-      scopes: () => listed([reachedRecipe()]),
-      recipeSnapshot: input => {
-        resolve();
-        return wholeRecipe(input);
-      },
-    });
-    await run();
-
-    await run(() => engine.refreshHeld());
-    expect(recipeReads()).toEqual([]);
-
-    await asked;
     expect(recipeReads()).toEqual([RECIPE]);
   });
 

@@ -14,10 +14,8 @@ import { resetSessionEndingGate, whileSessionEnds } from '#store/sessionEnding';
 import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { APOLLO_DEFAULT_OPTIONS } from '../defaultOptions';
-import { changeLanguage, getResolvedLanguage } from '#i18n';
-import { languageLink } from '../links/languageLink';
+import { answeredLink } from '../links/answeredLink';
 import { createOfflineReadLink } from '../links/offlineReadLink';
-import { apolloCachePersistence } from '../offline/ApolloCachePersistence';
 import {
   announceHouseholdLeft,
   connectResyncSources,
@@ -39,7 +37,7 @@ jest.mock('#apollo/offlineQueue/queueManager', () => ({
   queueManager: { whenIdle: jest.fn(async () => {}) },
 }));
 jest.mock('#apollo/feed/feedEngine', () => ({
-  feedEngine: { catchUp: jest.fn(), refreshHeld: jest.fn() },
+  feedEngine: { catchUp: jest.fn() },
 }));
 interface MockSessionState {
   user: { id: string } | null;
@@ -170,9 +168,6 @@ const triggers = {
     useStore.setState({ apiReachable: true });
   },
   wsReconnected: () => mockReconnectListeners.forEach(listener => listener()),
-  languageChanged: () => {
-    void changeLanguage(getResolvedLanguage() === 'es' ? 'en' : 'es');
-  },
   householdLeft: announceHouseholdLeft,
 };
 
@@ -236,18 +231,21 @@ beforeEach(async () => {
     }),
     dataMasking: true,
     defaultOptions: APOLLO_DEFAULT_OPTIONS,
-    // The production offline-read and language links in front, in their
-    // order: the language link records what was answered in the language a
-    // catch-up asks for, and what the read link answers never reaches it.
+    // The production offline-read and answered links in front, in their
+    // order: what the read link answers from the cache never reaches the one
+    // that notes what the server answered.
     link: ApolloLink.from([
       createOfflineReadLink(),
-      languageLink,
+      answeredLink,
       new ApolloLink(
         operation =>
           new Observable(observer => {
             requests.push(operation.operationName ?? '');
             if (failing.has(operation.operationName ?? '')) {
-              observer.error(new Error('503 Service Unavailable'));
+              // In a later tick, as a network's failure is.
+              queueMicrotask(() => {
+                observer.error(new Error('503 Service Unavailable'));
+              });
               return undefined;
             }
             const respond = () => {
@@ -447,24 +445,6 @@ describe('resync', () => {
     });
   });
 
-  it('does not resync for a switch to the language already in use', async () => {
-    void changeLanguage(getResolvedLanguage());
-    await pastTheWindow();
-
-    expect(requests).toEqual([]);
-    expect(feedEngine.refreshHeld).not.toHaveBeenCalled();
-  });
-
-  // The feed's pulls carry only what moved, so rows it holds keep the old
-  // language's labels until each held scope is read in full.
-  it('reads every scope the feed holds in full at a switch', async () => {
-    jest.mocked(feedEngine.refreshHeld).mockClear();
-    triggers.languageChanged();
-    await pastTheWindow();
-
-    expect(feedEngine.refreshHeld).toHaveBeenCalledTimes(1);
-  });
-
   // A home tab stays mounted while hidden, so its queries stay active: only
   // its scope keeps a resync from re-asking what nobody is looking at.
   describe('a home tab out of sight', () => {
@@ -543,43 +523,25 @@ describe('resync', () => {
     });
   });
 
-  // Before, only a language switch caught a paused screen up.
-  it('catches up a screen paused through a resync once it resumes', async () => {
-    connectResyncSources(client, { onNavigation });
-    const paused = client.watchQuery({ query: DetailQuery });
-    const first = paused.subscribe(() => {});
-    await elapse(0);
-    first.unsubscribe();
-    triggers.wsReconnected();
-    await pastTheWindow();
-    requests = [];
-
-    watchers.push(paused.subscribe(() => {}));
-    navigate();
-    await pastTheWindow();
-
-    expect(requests).toEqual(['DetailForResync']);
-  });
-
-  describe('the language catch-up', () => {
+  describe('the catch-up after a resync', () => {
     beforeEach(() => {
       connectResyncSources(client, { onNavigation });
     });
 
-    it('re-asks a screen paused at the switch once it resumes, and only it', async () => {
-      // A screen beneath the one the switch was made on: paused, so its
-      // query has no observer and no refetch reaches it.
+    it('re-asks a screen paused through the resync once it resumes, and only it', async () => {
+      // A screen beneath the one on top: paused, so its query has no observer
+      // and no refetch reaches it.
       const paused = client.watchQuery({ query: DetailQuery });
       const first = paused.subscribe(() => {});
       await elapse(0);
       first.unsubscribe();
       requests = [];
 
-      triggers.languageChanged();
+      triggers.wsReconnected();
       await pastTheWindow();
       expect(requests).toEqual(['ListForResync']);
 
-      // Resuming reads the cache, still in the old language.
+      // Resuming reads the cache, from before the resync.
       requests = [];
       watchers.push(paused.subscribe(() => {}));
       await elapse(0);
@@ -590,8 +552,8 @@ describe('resync', () => {
       expect(requests).toEqual(['DetailForResync']);
       expect(queueManager.whenIdle).toHaveBeenCalled();
 
-      // Asked in this language now, as the list was at the switch, so the
-      // catch-up does not even wait on the queue.
+      // Answered since, as the list was by the resync, so the catch-up does
+      // not even wait on the queue.
       jest.mocked(queueManager.whenIdle).mockClear();
       navigate();
       await pastTheWindow();
@@ -599,10 +561,10 @@ describe('resync', () => {
       expect(queueManager.whenIdle).not.toHaveBeenCalled();
     });
 
-    it('re-asks a screen first opened after the switch that reads the cache', async () => {
-      // What the old language left in the cache.
+    it('re-asks a screen first opened after the resync that reads the cache', async () => {
+      // What an earlier visit left in the cache.
       await client.query({ query: DetailQuery });
-      triggers.languageChanged();
+      triggers.wsReconnected();
       await pastTheWindow();
       requests = [];
 
@@ -623,10 +585,10 @@ describe('resync', () => {
       expect(requests).toEqual(['DetailForResync']);
     });
 
-    // The app's default: a screen opened after the switch asked the network as
+    // The app's default: a screen opened after the resync asked the network as
     // it mounted, so a catch-up would ask every new screen twice.
-    it('leaves a screen first opened after the switch that asked the network itself', async () => {
-      triggers.languageChanged();
+    it('leaves a screen first opened after the resync that asked the network itself', async () => {
+      triggers.wsReconnected();
       await pastTheWindow();
       requests = [];
 
@@ -647,8 +609,7 @@ describe('resync', () => {
       expect(requests).toEqual(['DetailForResync']);
     });
 
-    it('asks nothing on navigation before a real switch', async () => {
-      void changeLanguage(getResolvedLanguage());
+    it('asks nothing on navigation before any resync', async () => {
       navigate();
       await pastTheWindow();
 
@@ -656,18 +617,14 @@ describe('resync', () => {
       expect(navigationListeners.size).toBe(0);
     });
 
-    // Per switch, not per language: the names are shared entities, so the
-    // screens open in `es` wrote theirs over what the paused one reads.
-    it('re-asks a screen paused through a switch and back', async () => {
+    it('re-asks a screen answered since an earlier resync but not since the last', async () => {
       const paused = client.watchQuery({ query: DetailQuery });
       const first = paused.subscribe(() => {});
       triggers.appForeground();
       await pastTheWindow();
       first.unsubscribe();
 
-      triggers.languageChanged();
-      await pastTheWindow();
-      triggers.languageChanged();
+      triggers.wsReconnected();
       await pastTheWindow();
       requests = [];
 
@@ -679,7 +636,7 @@ describe('resync', () => {
 
     it('re-asks on the next navigation a query whose catch-up failed', async () => {
       failing.add('ListForResync');
-      triggers.languageChanged();
+      triggers.wsReconnected();
       await pastTheWindow();
       expect(requests).toEqual(['ListForResync']);
 
@@ -708,7 +665,7 @@ describe('resync', () => {
           })
           .subscribe(() => {}),
       );
-      triggers.languageChanged();
+      triggers.wsReconnected();
       await pastTheWindow();
       jest.mocked(queueManager.whenIdle).mockClear();
       requests = [];
@@ -720,15 +677,6 @@ describe('resync', () => {
       expect(requests).toEqual([]);
     });
 
-    it('waits for the API to catch up', async () => {
-      useStore.setState({ apiReachable: false });
-      triggers.languageChanged();
-      navigate();
-      await pastTheWindow();
-
-      expect(requests).toEqual([]);
-    });
-
     // Each catch-up first waits on a full drain of the queue, which offline or
     // signed out only fails, once per navigation.
     it.each([
@@ -737,7 +685,7 @@ describe('resync', () => {
     ] as const)(
       'makes no catch-up on a navigation while %s',
       async (_state, change) => {
-        triggers.languageChanged();
+        triggers.wsReconnected();
         await pastTheWindow();
         jest.mocked(queueManager.whenIdle).mockClear();
         requests = [];
@@ -751,102 +699,8 @@ describe('resync', () => {
       },
     );
 
-    // The read link answers each query before the language link records it,
-    // so nothing is ever answered and every navigation would drain the queue.
-    it('drains nothing on a navigation while the API is unavailable', async () => {
-      useStore.setState({ apiReachable: false });
-      triggers.languageChanged();
-      await pastTheWindow();
-      jest.mocked(queueManager.whenIdle).mockClear();
-
-      navigate();
-      await pastTheWindow();
-
-      expect(queueManager.whenIdle).not.toHaveBeenCalled();
-      expect(requests).toEqual([]);
-    });
-
-    it('re-asks what it left unasked once the API is available', async () => {
-      useStore.setState({ apiReachable: false });
-      triggers.languageChanged();
-      navigate();
-      await pastTheWindow();
-      expect(requests).toEqual([]);
-
-      useStore.setState({ apiReachable: true });
-      navigate();
-      await pastTheWindow();
-      expect(requests).toEqual(['ListForResync']);
-    });
-
-    // Rehydration applies the saved language after the sources subscribe.
-    it('ignores a switch made before any query exists', async () => {
-      watchers.splice(0).forEach(watcher => watcher.unsubscribe());
-      triggers.languageChanged();
-      await pastTheWindow();
-
-      watch(ListQuery);
-      await elapse(0);
-      requests = [];
-      navigate();
-      await pastTheWindow();
-
-      expect(requests).toEqual([]);
-      expect(navigationListeners.size).toBe(0);
-    });
-
-    // The device's language can change between launches: rehydration applies
-    // it before any query exists, over answers persisted in the last one's.
-    describe('at a launch over a persisted cache', () => {
-      const launch = () => {
-        watchers.splice(0).forEach(watcher => watcher.unsubscribe());
-        connectResyncSources(client, { onNavigation });
-      };
-      const openFirstScreen = () =>
-        watchers.push(
-          client
-            .watchQuery({ query: ListQuery, fetchPolicy: 'cache-first' })
-            .subscribe(() => {}),
-        );
-
-      beforeEach(() => {
-        apolloCachePersistence.scheduleExtractAndSave(() => ({}));
-        apolloCachePersistence.flushPending();
-      });
-
-      afterEach(() => {
-        apolloCachePersistence.clear();
-      });
-
-      it('re-asks the first screen when the answers are in another language', async () => {
-        launch();
-        triggers.languageChanged();
-        openFirstScreen();
-        await elapse(0);
-        expect(requests).toEqual([]);
-
-        await pastTheWindow();
-        expect(requests).toEqual(['ListForResync']);
-      });
-
-      it('asks nothing when rehydration applies the answers’ language', async () => {
-        const persistedIn = getResolvedLanguage();
-        // The language i18next starts in, before rehydration applies the pick.
-        watchers.splice(0).forEach(watcher => watcher.unsubscribe());
-        void changeLanguage(persistedIn === 'es' ? 'en' : 'es');
-        await pastTheWindow();
-        launch();
-        void changeLanguage(persistedIn);
-        openFirstScreen();
-        await pastTheWindow();
-
-        expect(requests).toEqual([]);
-        expect(navigationListeners.size).toBe(0);
-      });
-    });
-
     it('never re-asks a query that declined resync', async () => {
-      triggers.languageChanged();
+      triggers.wsReconnected();
       await pastTheWindow();
       navigate();
       await pastTheWindow();
@@ -1042,8 +896,4 @@ describe('resync', () => {
       );
     });
   });
-});
-
-afterAll(async () => {
-  await changeLanguage('en');
 });

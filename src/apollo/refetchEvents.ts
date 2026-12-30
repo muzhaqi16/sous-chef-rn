@@ -10,16 +10,14 @@ import { signedInUserId } from '#store/accessors';
 import { isApiUnavailable, watchApiReturns } from '#store/networkAccessors';
 import { feedEngine } from './feed/feedEngine';
 import { queueManager } from './offlineQueue/queueManager';
-import { apolloCachePersistence } from './offline/ApolloCachePersistence';
 import { LogoutCleanup } from './logoutCleanup';
 import { isLiveChannelOpen, onWebSocketReconnected } from './links/wsLink';
 import { Telemetry } from '#services/telemetry';
-import { getResolvedLanguage, onLanguageChanged } from '#i18n';
 import {
-  startAnswersForSwitch,
-  wasAnsweredSinceSwitch,
-  wasAnsweredWholeSinceSwitch,
-} from './answeredSinceSwitch';
+  startAnswersSinceResync,
+  wasAnsweredSinceResync,
+  wasAnsweredWholeSinceResync,
+} from './answeredSinceResync';
 import { fragmentsCarried, fragmentsNeeded } from './fragmentsOnEntities';
 import { logger } from '#utils/environment';
 import { RESYNC_SCOPE } from './scopedClient';
@@ -94,34 +92,6 @@ const hasLiveSession = (): boolean =>
 // Offline a catch-up would only fail: `apiReachable` re-asks what is active.
 const canCatchUp = (): boolean => hasLiveSession() && !isApiUnavailable();
 
-// Catalog names come in the request's language, so a switch re-reads the
-// screen and each later navigation catches up the rest. Only a real change
-// counts: i18next repeats the language. The language rehydration applies is
-// compared with the persisted answers', as the device's can change between
-// launches; with none persisted, a switch before any query finds nothing stale.
-const languageChanged = (client: ApolloClient) => () =>
-  new Observable<RefetchEvents['languageChanged']>(observer => {
-    let current =
-      apolloCachePersistence.storedLanguage() ?? getResolvedLanguage();
-    return onLanguageChanged(() => {
-      const next = getResolvedLanguage();
-      if (next === current) return;
-      current = next;
-      if (
-        apolloCachePersistence.storedLanguage() === undefined &&
-        client.getObservableQueries('all').size === 0
-      ) {
-        return;
-      }
-      // What was answered before the switch is in the old language, and the
-      // feed's pulls carry only what moved, so its scopes are read in full.
-      startAnswersForSwitch();
-      feedEngine.refreshHeld();
-      catchUpOnNavigation();
-      observer.next();
-    });
-  });
-
 // Whatever the household holds the caller reached as a member, so leaving
 // changes what every screen of it shows, as a resync does.
 let householdLeft = (): void => {};
@@ -137,7 +107,7 @@ const householdLeftSource = () =>
     };
   });
 
-// After a switch or a resync, each navigation re-asks what it shows that was
+// After a resync, each navigation re-asks what it shows that was
 // left unasked: a paused screen resuming, or a home tab hidden at the time.
 const screenShown = (onNavigation?: NavigationSubscribe) => () =>
   new Observable<RefetchEvents['screenShown']>(observer => {
@@ -165,19 +135,17 @@ interface PendingResync {
 }
 
 const isCatchUp = (batch: PendingResync): boolean =>
-  [...batch.sources].every(
-    name => name === 'languageChanged' || name === 'screenShown',
-  );
+  [...batch.sources].every(name => name === 'screenShown');
 
-const answeredSinceSwitch = (query: ObservableQuery): boolean =>
-  !!query.queryName && wasAnsweredSinceSwitch(query.queryName, query.variables);
+const answeredSinceResync = (query: ObservableQuery): boolean =>
+  !!query.queryName && wasAnsweredSinceResync(query.queryName, query.variables);
 
-const answeredWholeSinceSwitch = (query: ObservableQuery): boolean =>
+const answeredWholeSinceResync = (query: ObservableQuery): boolean =>
   !!query.queryName &&
-  wasAnsweredWholeSinceSwitch(query.queryName, query.variables);
+  wasAnsweredWholeSinceResync(query.queryName, query.variables);
 
 /**
- * A query made only of fragments that a query answered whole since the switch
+ * A query made only of fragments that a query answered whole since the resync
  * holds on the same entities was answered with it: a scan card's hooks read
  * what the barcode lookup brought.
  */
@@ -194,7 +162,7 @@ function answeredWithAnother(
     if (!needed) return false;
     const held = (carried ??= new Set(
       [...client.getObservableQueries('active')].flatMap(carrier =>
-        answeredWholeSinceSwitch(carrier)
+        answeredWholeSinceResync(carrier)
           ? [
               ...fragmentsCarried(
                 carrier.query,
@@ -209,8 +177,8 @@ function answeredWithAnother(
   };
 }
 
-// What is on screen and not answered since the last switch or resync, whoever
-// asked. A resync starts afresh, so it re-asks all that is shown. A query held
+// What is on screen and not answered since the last resync, whoever asked.
+// A resync starts afresh, so it re-asks all that is shown. A query held
 // to the cache is never sent by `refetchQueries`, so it is never answered.
 const reasks = (client: ApolloClient, batch: PendingResync) => {
   const answeredWith = answeredWithAnother(client);
@@ -218,7 +186,7 @@ const reasks = (client: ApolloClient, batch: PendingResync) => {
     query.options.fetchPolicy !== 'cache-only' &&
     batch.matchers.some(matcher => matcher(query)) &&
     isOnScreen(query) &&
-    !answeredSinceSwitch(query) &&
+    !answeredSinceResync(query) &&
     !answeredWith(query);
 };
 
@@ -230,7 +198,7 @@ async function refetchActive(
   if (!(isCatchUp(batch) ? canCatchUp() : hasLiveSession())) return;
   if (!isCatchUp(batch)) {
     // Anything answered before now may have missed a change.
-    startAnswersForSwitch();
+    startAnswersSinceResync();
     catchUpOnNavigation();
   }
   const wanted = reasks(client, batch);
@@ -283,7 +251,7 @@ export const createRefetchEventManager = (): RefetchEventManager => {
   const resync = async (client: ApolloClient) => {
     running = true;
     // A catch-up after a navigation mostly finds every active query asked
-    // since the switch: then it touches neither the queue nor the network.
+    // since the resync: then it touches neither the queue nor the network.
     if (
       pending &&
       isCatchUp(pending) &&
@@ -359,7 +327,6 @@ export const connectResyncSources = (
   connect('appForeground', appForeground);
   connect('apiReachable', apiReachable);
   connect('wsReconnected', wsReconnected);
-  connect('languageChanged', languageChanged(client));
   connect('householdLeft', householdLeftSource);
   connect('screenShown', screenShown(onNavigation));
   return () => {

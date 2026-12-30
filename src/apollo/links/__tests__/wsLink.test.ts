@@ -176,17 +176,17 @@ describe('wsLink', () => {
       expect(client().terminate).toHaveBeenCalledTimes(1);
     });
 
-    // A language switch right after a token re-dial lands while that re-dial
-    // is in flight: it is not dropped, and the burst costs one extra dial.
+    // A second token change lands while the first one's re-dial is in flight:
+    // it is not dropped, and the burst costs one extra dial.
     it('re-dials once more for every change asked mid-dial', async () => {
       await dialAndConnect();
-      reconnectWebSocket(); // The token re-dial.
+      reconnectWebSocket(); // The first token's re-dial.
       client().terminate.mockClear();
 
       onHandlers.connecting();
       await dialGate(); // That re-dial reads its generation.
       const before = getWebSocketState().redialGeneration;
-      reconnectWebSocket(); // The language switch, mid-dial.
+      reconnectWebSocket(); // The next token, mid-dial.
       reconnectWebSocket(); // And another in the same burst.
       expect(getWebSocketState().redialGeneration).toBe(before + 2);
       expect(client().terminate).not.toHaveBeenCalled();

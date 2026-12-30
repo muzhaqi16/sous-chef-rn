@@ -67,7 +67,7 @@ export interface KeptAcrossSessions {
 const NOTHING_KEPT: KeptAcrossSessions = { kinds: [], tables: [] };
 const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_shadow (table_name TEXT NOT NULL, id TEXT NOT NULL, row TEXT, PRIMARY KEY (table_name, id))',
-  'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT, snapshot_at INTEGER, language TEXT)',
+  'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT, snapshot_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS lapsed_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT)',
   'CREATE TABLE IF NOT EXISTS row_tombstone (table_name TEXT NOT NULL, id TEXT NOT NULL, removed_at INTEGER NOT NULL, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS row_reached (write_id TEXT NOT NULL, table_name TEXT NOT NULL, id TEXT NOT NULL, reached_at INTEGER NOT NULL, PRIMARY KEY (write_id, table_name, id))',
@@ -75,22 +75,6 @@ const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS reach_read (id TEXT PRIMARY KEY, read_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS row_table_shape (table_name TEXT PRIMARY KEY, shape TEXT NOT NULL)',
 ];
-
-/** Kernel columns a store made before them lacks: added empty, in place. */
-const KERNEL_COLUMNS_ADDED: readonly {
-  table: string;
-  column: string;
-  type: string;
-}[] = [{ table: 'sync_cursor', column: 'language', type: 'TEXT' }];
-
-function addKernelColumns(connection: SqlConnection): void {
-  for (const { table, column, type } of KERNEL_COLUMNS_ADDED) {
-    const held = connection.run(`PRAGMA table_info(${table})`);
-    if (!held.some(({ name }) => name === column)) {
-      connection.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-    }
-  }
-}
 
 const columnsOf = (values: Readonly<Record<string, SqlValue>>) =>
   Object.keys(values);
@@ -261,7 +245,6 @@ export class RowStore {
       );
       created = existing?.tables === 0;
       for (const statement of KERNEL_SCHEMA) connection.run(statement);
-      addKernelColumns(connection);
       for (const table of schema.tables) {
         const held = holdTable(connection, table, ownsRows);
         changed =

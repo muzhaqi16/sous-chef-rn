@@ -460,8 +460,8 @@ const createWsClient = () => {
         // stored before HTTP, waiting at the gate, reads them.
         persistRotatedTokensFromAck(payload);
         endHandshake();
-        // Asked to re-dial since this dial read its token and language: the
-        // socket is closed again so the next dial reads the new ones.
+        // Asked to re-dial since this dial read its token: the socket is
+        // closed again so the next dial reads the new one.
         if (dialledGeneration !== redialGeneration) {
           logger.info('🔄 WebSocket re-dialling for a change made mid-dial');
           currentClient?.terminate();
@@ -722,7 +722,7 @@ const wsClientFacade: Client = {
 export const wsLink = new GraphQLWsLink(wsClientFacade);
 
 /**
- * Re-dial so the socket picks up a token or language that just changed; the
+ * Re-dial so the socket picks up a token that just changed; the
  * retry re-runs `connectionParams`. Asked mid-dial, it re-dials once that dial
  * connects, so requests in a burst all land and cost one extra dial. A no-op
  * with no socket: the subscription layer re-subscribing is what dials again.
@@ -736,7 +736,7 @@ export const reconnectWebSocket = () => {
   if (dialStage !== 'acked') return;
 
   try {
-    logger.info('🔄 WebSocket re-dialling for a new token or language');
+    logger.info('🔄 WebSocket re-dialling for a new token');
     currentClient?.terminate();
   } catch (error) {
     logger.error('❌ WebSocket reconnection failed:', {
