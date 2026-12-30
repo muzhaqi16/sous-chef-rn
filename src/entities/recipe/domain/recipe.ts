@@ -145,6 +145,13 @@ export interface RecipeIngredient {
   } | null;
 }
 
+/** The unit an ingredient's amount shows in: the reader's own, else as written. */
+export const shownUnitOf = ({
+  convertedQuantity,
+  unit,
+}: Pick<RecipeIngredient, 'convertedQuantity' | 'unit'>) =>
+  convertedQuantity ? convertedQuantity.unit : unit;
+
 /** A recipe's lines, as a list made from a plan adds them. */
 export type RecipeLines = Pick<Recipe, 'id' | 'name' | 'servings'> & {
   readonly lines: readonly Pick<

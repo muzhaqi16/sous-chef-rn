@@ -5,6 +5,8 @@ import type { Amount } from '#domain/measure';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItems } from '#entities/pantryItem/pantryItemData';
+import { shownUnitOf } from '#entities/recipe/domain/recipe';
+import { kitchenAmount } from '#entities/unit/domain/kitchenAmount';
 import { useUnitIndex } from '#entities/unit/unitData';
 import {
   atServings,
@@ -36,7 +38,6 @@ import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import { logger } from '#utils/environment';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
-import { heldEntry } from '#utils/heldEntry';
 import {
   RecipeSubstitutesDocument,
   type RecipeSubstitutesQuery,
@@ -249,20 +250,29 @@ export function useCookLines(
   );
 
   /** A swap at the amount cooked; none where the pantry holds none of its parts. */
-  const heldSwap = ({
-    substitute,
-    isScaled,
-    parts,
-  }: SubstituteOption): CookSubstitute[] => {
+  const heldSwap = (
+    { substitute, isScaled, parts }: SubstituteOption,
+    ingredientId: string,
+  ): CookSubstitute[] => {
+    const ingredient = lineOf.get(ingredientId);
+    const shownIn = ingredient && shownUnitOf(ingredient)?.id;
     // Scaled parts are for the recipe as written.
     const ratio = isScaled ? scale : 1;
     const worded = parts.map(
       ({ quantity: { value, unit }, item, pantryItem }) => {
         const quantity = value * ratio;
+        const shown = kitchenAmount(
+          { quantity, unitId: unit.id },
+          units,
+          isScaled ? shownIn : null,
+        );
         return {
           key: item.id,
           text: t('recipes.substitutes.part', {
-            amount: formatQuantityWithUnit(quantity, heldEntry(units, unit)),
+            amount: formatQuantityWithUnit(
+              shown.quantity,
+              units.get(shown.unitId),
+            ),
             name: item.name,
           }),
           stack: pantryItem ? swapStacks.get(pantryItem.id) : undefined,
@@ -285,7 +295,10 @@ export function useCookLines(
         ];
   };
   const swapsOf = new Map(
-    swapNodes.map(({ id, substitutes }) => [id, substitutes.flatMap(heldSwap)]),
+    swapNodes.map(({ id, substitutes }) => [
+      id,
+      substitutes.flatMap(option => heldSwap(option, id)),
+    ]),
   );
 
   const shown = known.map(({ match, ingredient }): CookLine => {

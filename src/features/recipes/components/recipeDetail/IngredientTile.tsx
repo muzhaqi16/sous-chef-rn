@@ -14,7 +14,10 @@ import { Text } from '#components/atoms/Text';
 import { useTextScale } from '#hooks/ui/useTextEnlarged';
 import { householdAlertSummary, type HouseholdAlert } from '#domain/dietary';
 import { HouseholdAlertBadge } from '#features/profile/ui/HouseholdAlertBadge';
-import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
+import {
+  shownUnitOf,
+  type RecipeIngredient,
+} from '#entities/recipe/domain/recipe';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { radii } from '#theme/foundations/radii';
 import { sizes } from '#theme/foundations/sizes';
@@ -67,7 +70,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
   const value = converted?.value ?? ingredient.quantity;
   // No amount ("salt, to taste"), or a legacy zero standing for none: show none.
   const quantity = value ? formatQuantityForDisplay(value) : null;
-  const unit = unitLabel(converted ? converted.unit : ingredient.unit, {
+  const unit = unitLabel(shownUnitOf(ingredient), {
     quantity: value ?? null,
   });
   const amount = [quantity, unit].filter(Boolean).join(' ');

@@ -1,7 +1,10 @@
 import React from 'react';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import type { ReportTarget } from '#features/profile/ui/ReportContentSheet';
-import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
+import {
+  shownUnitOf,
+  type RecipeIngredient,
+} from '#entities/recipe/domain/recipe';
 import { ReportContentSheet } from '#features/profile/ui/ReportContentSheet';
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
 import { SaveRecipeSheet } from '#features/recipes/components/modals/SaveRecipeSheet/SaveRecipeSheet';
@@ -115,7 +118,11 @@ export const RecipeDetailSheets: React.FC<RecipeDetailSheetsProps> = ({
         ingredientName={flagged?.name ?? ''}
         alerts={flagged ? household.alertsFor(flagged.id) : []}
         stale={household.check === 'stale'}
-        options={flagged ? substitutes.substitutesFor(flagged.id) : []}
+        options={
+          flagged
+            ? substitutes.substitutesFor(flagged.id, shownUnitOf(flagged)?.id)
+            : []
+        }
         isAdded={!!flagged && detail.listedIngredients.has(flagged.id)}
         onAdd={() => {
           if (flagged) void detail.handleAddSingleIngredient(flagged);
