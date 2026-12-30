@@ -26,6 +26,7 @@ import type { SignInCredentials } from '#features/auth/domain/credentials';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
 import { getDeviceId } from '#services/auth/deviceId';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
@@ -136,7 +137,7 @@ describe('authService.login — LoginResult union', () => {
     await authService.login(INPUT);
 
     expect(toastService.error).toHaveBeenCalledWith(
-      'Invalid email or password',
+      t('errors.codes.credentialsInvalid'),
     );
   });
 
@@ -152,7 +153,7 @@ describe('authService.login — LoginResult union', () => {
     expect(ok).toBe(false);
     expect(onRefusal).toHaveBeenCalledWith({
       reason: 'credentialsInvalid',
-      message: 'Invalid email or password',
+      message: t('errors.codes.credentialsInvalid'),
     });
     expect(toastService.error).not.toHaveBeenCalled();
     expect(useStore.getState().authIsLoading).toBe(false);
@@ -192,7 +193,7 @@ describe('authService.login — LoginResult union', () => {
     await authService.login(INPUT, { onRefusal: () => false });
 
     expect(toastService.error).toHaveBeenCalledWith(
-      'Invalid email or password',
+      t('errors.codes.credentialsInvalid'),
     );
   });
 });

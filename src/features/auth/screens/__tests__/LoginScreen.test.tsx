@@ -25,6 +25,7 @@ const openLogin = (options: Parameters<typeof renderScreenOnDevice>[2] = {}) =>
     options,
   );
 const EMAIL = 'chef@example.com';
+const REFUSED = t('errors.codes.credentialsInvalid');
 const BIOMETRIC = /fingerprint|biometric|touch id|face id/i;
 
 /** Opens the screen on a server that refuses the sign-in with `code`. */
@@ -171,7 +172,7 @@ describe('LoginScreen', () => {
 
     signIn();
     await server.answered(LoginDocument);
-    expect(screen.getByText('Invalid email or password')).toBeTruthy();
+    expect(screen.getByText(REFUSED)).toBeTruthy();
     expect(screen.queryByTestId(authTestIDs.codeVerificationScreen)).toBeNull();
     expect(Telemetry.trackActivity).toHaveBeenCalledWith('login_attempt', {
       method: 'email_password',
@@ -183,14 +184,14 @@ describe('LoginScreen', () => {
     await act(async () => {
       jest.advanceTimersByTime(10_000);
     });
-    expect(screen.getByText('Invalid email or password')).toBeTruthy();
+    expect(screen.getByText(REFUSED)).toBeTruthy();
     expect(toastService.error).not.toHaveBeenCalled();
 
     fireEvent.changeText(
       screen.getByTestId(authTestIDs.loginEmailInput),
       'chef2@example.com',
     );
-    expect(screen.queryByText('Invalid email or password')).toBeNull();
+    expect(screen.queryByText(REFUSED)).toBeNull();
   });
 
   it('records the attempt and its success as activity, which ships at any log floor', async () => {

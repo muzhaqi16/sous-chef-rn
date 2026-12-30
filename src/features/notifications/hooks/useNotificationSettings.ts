@@ -26,8 +26,7 @@ export const useNotificationSettings = () => {
 
   const resetToDefaults = () => save(NEW_ACCOUNT_SETTINGS);
 
-  // Evaluated in the user's configured IANA timezone (not the device's) so
-  // client suppression matches the server's. See computeIsQuietTime.
+  // Read in the account's zone, not the device's: see computeIsQuietTime.
   const isQuietTime = (): boolean => computeIsQuietTime(settings);
 
   return {
