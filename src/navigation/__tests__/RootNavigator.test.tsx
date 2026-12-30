@@ -1,7 +1,7 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
@@ -17,7 +17,7 @@ import { Telemetry } from '#services/telemetry';
 import NavigationService, { navigationRef } from '#services/NavigationService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
 import { kitTestIDs } from '#components/testIDs';
-import { t } from '#i18n';
+import { t, translateIn } from '#i18n';
 import { overrideBuildFlags } from '#hooks/settings/useFeatureFlag';
 import { Navigation } from '../RootNavigator';
 
@@ -225,10 +225,14 @@ describe('Navigation (RootNavigator)', () => {
     ]);
   });
 
-  it('keeps the person where they are when the language changes, its dates in the new one', async () => {
+  const recipeName = () =>
+    screen.getByPlaceholderText(
+      translateIn('recipes')('recipes.namePlaceholder'),
+    );
+
+  /** The app open on a pantry item added on October 24. */
+  const launchOnMilk = async () => {
     given({ user: account(true, true) });
-    const heard = jest.fn();
-    const stopHearing = navigationRef.addListener('state', heard);
     await launch(
       anAccount({ id: '1' }),
       aPantry({
@@ -249,6 +253,12 @@ describe('Navigation (RootNavigator)', () => {
     act(() => {
       NavigationService.navigate('PantryItemDetail', { itemId: 'milk' });
     });
+  };
+
+  it('keeps the person where they are when the language changes, its dates in the new one', async () => {
+    const heard = jest.fn();
+    const stopHearing = navigationRef.addListener('state', heard);
+    await launchOnMilk();
     expect(screen.getByText('Oct 24, 2026')).toBeVisible();
 
     await inLanguage('es', () => {
@@ -262,6 +272,23 @@ describe('Navigation (RootNavigator)', () => {
       expect(heard).toHaveBeenCalled();
     });
     stopHearing();
+  });
+
+  it('keeps what is typed in a form when the language changes, the dates behind it new once it is dropped', async () => {
+    await launchOnMilk();
+    act(() => {
+      NavigationService.navigate('RecipeCreate');
+    });
+    const typed = 'Oat pancakes';
+    fireEvent.changeText(recipeName(), typed);
+
+    await inLanguage('es', () => {
+      expect(recipeName()).toHaveDisplayValue(typed);
+
+      fireEvent.changeText(recipeName(), '');
+      act(() => navigationRef.goBack());
+      expect(screen.getByText('24 oct 2026')).toBeVisible();
+    });
   });
 
   describe('the app_fully_drawn_ms interactive gate', () => {

@@ -59,6 +59,7 @@ import { PostLoginBiometricScreen } from '#features/auth/screens/PostLoginBiomet
 import { DeviceUploadScreen } from '#features/auth/screens/DeviceUploadScreen';
 import { useDeepLinkRouter } from '#hooks/deepLink/useDeepLinkRouter';
 import { useCurrentTheme } from '#hooks/ui/useCurrentTheme';
+import { useHoldsUnsavedInput } from '#hooks/ui/useUnsavedInput';
 import { useResolvedLanguage } from '#i18n';
 import {
   useIsAuth,
@@ -244,15 +245,17 @@ const StaticNavigation = createStaticNavigation(RootStack);
  * The app's screens, started afresh where they were when the language changes:
  * a screen words dates and units outside React, so one left mounted, as
  * Android leaves it, would keep those it wrote in the old language. A whole
- * new container, since a navigator clears a remounted screen's header.
+ * new container, since a navigator clears a remounted screen's header. A form
+ * holding input not yet saved keeps its screens until it is saved or dropped.
  */
 function ScreensInLanguage({ theme }: { theme: Theme }) {
   const language = useResolvedLanguage();
+  const holdsInput = useHoldsUnsavedInput();
   const [started, setStarted] = useState<{
     language: string;
     from?: ReturnType<typeof navigationRef.getRootState>;
   }>({ language });
-  if (started.language !== language) {
+  if (started.language !== language && !holdsInput) {
     setStarted({
       language,
       from: navigationRef.isReady() ? navigationRef.getRootState() : undefined,

@@ -927,7 +927,9 @@ Three structural decisions worth knowing:
   showing the old language. iOS relaunches the app itself; Android keeps it
   running. The container is replaced and started from the state the old one
   held, and `navigationRef` carries over only the listeners added before the
-  first container mounted.
+  first container mounted. While a form holds input not yet saved
+  (`useUnsavedInput`, which `FormScreen` and `useSheetUnsavedInput` report to),
+  the screens stay until it is saved or dropped.
 - **Navigators default to `inactiveBehavior: 'pause'`, except `HomeTabs` and the
   root `Home` screen, which use `'none'`.** `'pause'` (React 19 `Activity`)
   destroys every layout effect in a hidden subtree and re-runs them

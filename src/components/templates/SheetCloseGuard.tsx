@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createValueContext } from '#hooks/utils/createValueContext';
 import type { SheetDiscardGuard } from '#hooks/ui/useStandardBottomSheet';
+import { useUnsavedInput } from '#hooks/ui/useUnsavedInput';
 import { confirmDiscardChanges } from '#services/destructiveConfirm';
 
 /** One sheet's guard: whether its content holds input a close would drop. */
@@ -55,6 +56,7 @@ export const useEnclosingSheetCloseGuard = CloseGuardContext.useOptionalValue;
  */
 export function useSheetUnsavedInput(unsaved: boolean): void {
   const guard = CloseGuardContext.useOptionalValue();
+  useUnsavedInput(unsaved);
   useEffect(() => {
     if (!unsaved || !guard) return;
     return guard.hold();
