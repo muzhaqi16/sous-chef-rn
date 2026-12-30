@@ -3,9 +3,13 @@ import type { Translate } from '#i18n/types';
 
 /** What a refused join code says, in the app's words. */
 export const joinHomeRefusals = (t: Translate<'home'>) => ({
-  // Already in the home, or its owner turned the code off.
   [ErrorCode.Conflict]: {
     title: t('labels.error'),
-    body: t('joinHome.joinConflict'),
+    body: t('joinHome.alreadyInThisHome'),
+  },
+  // A code no home has, or one its home turned off.
+  [ErrorCode.NotFound]: {
+    title: t('labels.error'),
+    body: t('joinHome.notFoundDescription'),
   },
 });

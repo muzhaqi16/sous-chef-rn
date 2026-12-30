@@ -66,7 +66,6 @@
     "alreadyIn": "You're already in",
     "alreadyInThisHome": "You're already in this home",
     "openHome": "Open home",
-    "joinConflict": "You may already be in this home, or it isn't taking new members right now.",
     "enterDifferentCode": "Enter a different code",
     "joinFailed": "Failed to join home. The code may be invalid or expired.",
     "pantryCount_one": "{{count}} pantry",
