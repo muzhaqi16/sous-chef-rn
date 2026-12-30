@@ -14,6 +14,7 @@ import { StyleSheet } from 'react-native-unistyles';
 // `placeholderTextColor` and falls back to the OS default, ignoring the theme.
 import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { assignRef, type FocusableInputRef } from '#components/atoms/inputRef';
+import { KEYBOARD_TAPS } from '#components/atoms/keyboardTaps';
 import { Label } from '#components/atoms/Label';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { Text } from '#components/atoms/Text';
@@ -251,7 +252,7 @@ export function InlineAutocomplete<T>({
           >
             <ScrollView
               style={variantStyles.scrollView}
-              keyboardShouldPersistTaps="handled"
+              {...KEYBOARD_TAPS}
               nestedScrollEnabled={true}
               showsVerticalScrollIndicator={true}
             >

@@ -70,7 +70,6 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
         { paddingBottom: insets.bottom + 20 },
       ]}
       showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
     >
       {/* Item Name. Return moves through name, brand and category. */}
       <Controller

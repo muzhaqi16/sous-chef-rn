@@ -1,10 +1,10 @@
 import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { Sheet } from '#components/templates/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
+import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import { AddManuallyOption } from '#features/catalog/ui/AddManuallyOption';
@@ -289,11 +289,10 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
             }
           >
             {showSearchResults ? (
-              <BottomSheetScrollView
+              <BottomSheetScrollable
                 style={styles.scrollView}
                 contentContainerStyle={styles.listContent(insets.bottom)}
                 showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
               >
                 <ItemSuggestionsList
                   searchQuery={searchQuery}
@@ -307,7 +306,7 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
                     withoutAccount ? undefined : () => setStep('report')
                   }
                 />
-              </BottomSheetScrollView>
+              </BottomSheetScrollable>
             ) : shouldRenderSuggestions && !leavesSuggestionsOut ? (
               suggestionsView
             ) : null}

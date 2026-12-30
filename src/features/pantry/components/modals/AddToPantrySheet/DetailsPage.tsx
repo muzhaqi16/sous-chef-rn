@@ -74,7 +74,6 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
         { paddingBottom: insets.bottom + 20 },
       ]}
       showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
     >
       <DropdownStack>
         <AmountInput

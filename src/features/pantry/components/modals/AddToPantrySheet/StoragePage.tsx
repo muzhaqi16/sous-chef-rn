@@ -56,7 +56,6 @@ export const StoragePage: React.FC<StoragePageProps> = ({
         { paddingBottom: insets.bottom + 20 },
       ]}
       showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
     >
       <DropdownStack>
         {/* Storage Location */}

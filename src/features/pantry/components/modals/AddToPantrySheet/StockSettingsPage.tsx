@@ -74,7 +74,6 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
         { paddingBottom: insets.bottom + 20 },
       ]}
       showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.section}>
         <View style={styles.sectionHeader}>

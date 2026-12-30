@@ -3,10 +3,7 @@ import { BackHandler, Modal, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { StyleSheet } from 'react-native-unistyles';
 import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
-import {
-  KEYBOARD_DISMISS_MODE,
-  KEYBOARD_PERSIST_TAPS,
-} from '#components/atoms/keyboardTaps';
+import { PAGE_KEYBOARD_TAPS } from '#components/atoms/keyboardTaps';
 
 interface DialogProps {
   visible: boolean;
@@ -92,8 +89,7 @@ export const DialogBody: React.FC<{ children: React.ReactNode }> = ({
 }) => (
   <ScrollView
     alwaysBounceVertical={false}
-    keyboardShouldPersistTaps={KEYBOARD_PERSIST_TAPS}
-    keyboardDismissMode={KEYBOARD_DISMISS_MODE}
+    {...PAGE_KEYBOARD_TAPS}
     contentContainerStyle={styles.body}
   >
     {children}

@@ -8,6 +8,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import type { IconName } from '#components/atoms/Icon';
 import { Chip, chipTargetSlack } from '#components/molecules/Chip';
 import { EdgeFade } from '#components/atoms/EdgeFade';
+import { KEYBOARD_PERSIST_TAPS } from '#components/atoms/keyboardTaps';
 import { useScrollEdgeFades } from '#hooks/ui/useScrollEdgeFades';
 import { useCenterActiveItem } from '#hooks/ui/useCenterActiveItem';
 import Animated from 'react-native-reanimated';
@@ -92,7 +93,7 @@ export function ChipScrollRow<T>({
       showsHorizontalScrollIndicator={false}
       // The first tap on a chip presses it; by default it only closes an open
       // keyboard.
-      keyboardShouldPersistTaps="handled"
+      keyboardShouldPersistTaps={KEYBOARD_PERSIST_TAPS}
       contentContainerStyle={[styles.chipRow, contentContainerStyle]}
       style={edgeFadeColor ? undefined : [styles.row, style]}
       onLayout={onLayout}

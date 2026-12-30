@@ -2,7 +2,7 @@ import type React from 'react';
 import type { ScrollViewProps } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
-import { KEYBOARD_DISMISS_MODE, KEYBOARD_PERSIST_TAPS } from './keyboardTaps';
+import { PAGE_KEYBOARD_TAPS } from './keyboardTaps';
 import { ThemedKeyboardAwareScrollView } from './themedComponents';
 
 type KeyboardAwareProps = React.ComponentProps<
@@ -34,15 +34,13 @@ export const SwipeAwareScrollComponent = ({
     <ThemedKeyboardAwareScrollView
       ScrollViewComponent={AnimatedScrollView}
       nestedScrollEnabled={false}
-      keyboardShouldPersistTaps={KEYBOARD_PERSIST_TAPS}
-      keyboardDismissMode={KEYBOARD_DISMISS_MODE}
+      {...PAGE_KEYBOARD_TAPS}
       {...props}
     />
   ) : (
     <ScrollView
       nestedScrollEnabled={false}
-      keyboardShouldPersistTaps={KEYBOARD_PERSIST_TAPS}
-      keyboardDismissMode={KEYBOARD_DISMISS_MODE}
+      {...PAGE_KEYBOARD_TAPS}
       {...props}
     />
   );

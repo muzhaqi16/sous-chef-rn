@@ -112,11 +112,12 @@ type SnapPointType = Parameters<
 /**
  * A sheet's drag is up or down. Without it gorhom's starts on a move in any
  * direction, and on Android takes a sideways one from the slider beneath the
- * finger before the slider can claim it (@gorhom/bottom-sheet 5.2.14).
+ * finger before the slider can claim it (@gorhom/bottom-sheet 5.2.14). The
+ * wider offset sideways lets a slanted swipe still move the sheet.
  */
 const SHEET_DRAG = {
   activeOffsetY: [-10, 10],
-  failOffsetX: [-10, 10],
+  failOffsetX: [-20, 20],
 } satisfies Partial<BottomSheetModalProps>;
 
 /**

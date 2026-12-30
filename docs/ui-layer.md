@@ -115,9 +115,13 @@ because no check can tell them apart:
   react-native-keyboard-controller's `KeyboardAvoidingView` in its `height`
   mode: its `padding` mode, inside a scroller, grows the height it measures.
 - **A tap works while the keyboard is up.** React Native spends the first tap
-  in a scroller on closing the keyboard. `Screen`, `Sheet`,
-  `SwipeAwareScrollComponent` (a page's list) and `BottomSheetScrollable` (a
-  sheet's list) each turn that off, so no list sets it. Dragging a page closes
+  in a scroller on closing the keyboard. `Screen`, `Sheet`, `Dialog`,
+  `SwipeAwareScrollComponent` (a page's list), `BottomSheetScrollable` (a
+  sheet's list) and `BottomSheetFormScrollView` (a sheet's form) each spread
+  `KEYBOARD_TAPS` (`src/components/atoms/keyboardTaps.ts`), so no page or list
+  sets it. A tap on blank space closes the keyboard: iOS does it under
+  `handled`, and Android, which needs `always`, through the scroller's
+  `onTouchEnd`; `PageCentre` does it for an empty page. Dragging a page closes
   the keyboard, and so does opening a sheet, whose own field focuses after.
 - **Presets.** `SubScreen` is a pushed screen whose back returns to the
   previous screen; `FormScreen` a full-screen form (close + save);
@@ -577,7 +581,8 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   Android that cancels the touch of a native slider in the sheet before the
   slider's own drag begins, and only a tap moves it. `SHEET_DRAG` gives gorhom
   `activeOffsetY` and `failOffsetX`, its own props, so a sideways move fails the
-  sheet's pan and stays with what is under the finger.
+  sheet's pan and stays with what is under the finger. `failOffsetX` is twice
+  `activeOffsetY`, so a slanted swipe down still moves the sheet.
 - **What changes while a sheet is open is read under its portal.**
   `BottomSheetModal` sends its content through gorhom's portal, which hands
   the host new children in an effect, so a re-render of the owner that gives

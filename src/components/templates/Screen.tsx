@@ -24,10 +24,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import type { BarAction } from '#components/molecules/BarActions';
 import type { DataState } from '#hooks/app/useDataState';
-import {
-  KEYBOARD_DISMISS_MODE,
-  KEYBOARD_PERSIST_TAPS,
-} from '#components/atoms/keyboardTaps';
+import { PAGE_KEYBOARD_TAPS } from '#components/atoms/keyboardTaps';
 import { getScrollClearancePadding } from '#constants/layout';
 import {
   ScrollToViewProvider,
@@ -224,8 +221,7 @@ export const Screen: React.FC<ScreenProps> = props => {
           // Stated, not inherited: KeyboardAwareScrollView supplies no default
           // and RN's is `never`, which spends the first tap on dismissing the
           // keyboard instead of on the control the person aimed at.
-          keyboardShouldPersistTaps={KEYBOARD_PERSIST_TAPS}
-          keyboardDismissMode={KEYBOARD_DISMISS_MODE}
+          {...PAGE_KEYBOARD_TAPS}
           refreshControl={plainRefresh}
           onScroll={onScroll}
           testID={scrollTestID}

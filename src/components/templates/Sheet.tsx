@@ -8,6 +8,7 @@ import {
   type BottomSheetModalProps,
 } from '@gorhom/bottom-sheet';
 import { StyleSheet } from 'react-native-unistyles';
+import { KEYBOARD_TAPS } from '#components/atoms/keyboardTaps';
 import { Title } from '#components/atoms/Title';
 import { BarActions, type BarAction } from '#components/molecules/BarActions';
 import {
@@ -195,15 +196,15 @@ export const Sheet: React.FC<SheetProps> = ({
     scrollTo,
   } = useFocusedFieldInView();
 
-  // `keyboardShouldPersistTaps` is stated, not inherited: neither gorhom nor
+  // `KEYBOARD_TAPS` is stated, not inherited: neither gorhom nor
   // the keyboard-aware view supplies one, and RN's default spends the first
   // tap on dismissing the keyboard rather than on the control it landed on.
   const scrollProps: Pick<
     ScrollViewProps,
-    'style' | 'keyboardShouldPersistTaps' | 'showsVerticalScrollIndicator'
+    'style' | keyof typeof KEYBOARD_TAPS | 'showsVerticalScrollIndicator'
   > = {
     style,
-    keyboardShouldPersistTaps: 'handled',
+    ...KEYBOARD_TAPS,
     showsVerticalScrollIndicator,
   };
   // The content is a stack on the page gutter: the sheet spaces its blocks,
