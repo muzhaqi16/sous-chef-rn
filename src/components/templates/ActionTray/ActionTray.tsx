@@ -21,6 +21,7 @@ import {
 } from '@gorhom/bottom-sheet';
 import { GesturePressable } from '#components/atoms/GesturePressable';
 import { useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet as UnistylesStyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
@@ -85,6 +86,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
   const [viewportHeight, setViewportHeight] = useState(0);
   const [isSettledOpen, setIsSettledOpen] = useState(false);
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
 
   // Driven by the sheet's own `animatedIndex`, so the dim moves in lockstep on
   // the UI thread. The claim's LIFECYCLE is tied to `mounted`, a React state
@@ -230,10 +232,12 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
     <BottomSheetModal
       ref={bottomSheetRef}
       detached={true}
+      topInset={insets.top}
       bottomInset={BOTTOM_INSET}
       enableDynamicSizing={true}
       maxDynamicContentSize={height * 0.7}
       enablePanDownToClose={true}
+      keyboardBlurBehavior="restore"
       stackBehavior={stackBehavior}
       backdropComponent={stackBehavior === 'push' ? hostScrim : NullBackdrop}
       handleComponent={renderHandle}
