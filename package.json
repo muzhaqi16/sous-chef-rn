@@ -178,7 +178,7 @@
     "@graphql-tools/mock": "^10.1.5",
     "@jest/test-sequencer": "^29.7.0",
     "@jest/types": "^29.6.3",
-    "@muzhaqi16/api-schema": "5.5.0-b73ac1c-s4029fa1da4daefb9",
+    "@muzhaqi16/api-schema": "5.5.0-8158b66-s90be85b3eb9c40d9",
     "@react-native-community/cli": "^20.2.0",
     "@react-native/babel-preset": "0.88.2",
     "@react-native/eslint-config": "0.88.2",

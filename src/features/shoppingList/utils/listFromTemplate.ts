@@ -48,7 +48,7 @@ interface CopyOptions {
 /**
  * A cached list as the create-plus-lines it implies, mirroring the server's copy:
  * settings and every line, purchased included, landing unpurchased. The server
- * fills `basedOnTemplateId`, `shareCount`, line `priority` and price estimates.
+ * fills `shareCount`, line `priority` and price estimates.
  */
 export function listFromTemplate(
   source: CopyableList,

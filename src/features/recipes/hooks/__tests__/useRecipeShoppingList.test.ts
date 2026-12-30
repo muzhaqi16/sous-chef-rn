@@ -96,7 +96,6 @@ const makesLists = (server = queued()) =>
         isDefault: false,
         homeId: 'home-1',
         home: { id: 'home-1' },
-        basedOnTemplate: null,
       },
       itemResults: [],
     },

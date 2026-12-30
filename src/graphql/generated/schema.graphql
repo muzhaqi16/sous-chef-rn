@@ -2484,7 +2484,10 @@ input CreateItemInput {
   """
   The item's name. Stored cleaned: control characters removed, trimmed, and
   each run of whitespace one space. Refused (VALIDATION_FAILED on name) when
-  that is empty or over 128 characters; any other text is accepted.
+  that is empty or over 128 characters. Without a barcode, a name a public item
+  or one of the caller's own already has answers that item (outcome MERGED).
+  With one, only the barcode matches, and a name one of the caller's own items
+  has is refused with a ConflictError.
   """
   name: String!
   """
@@ -2575,9 +2578,11 @@ caller's is refused (ConflictError); a plan shared with a home is not checked.
 input CreateMealPlanInput {
   """The plan's budget"""
   budgetAmount: CurrencyAmountInput
-  """Free text about the plan"""
+  """Free text about the plan, at most 2000 characters"""
   description: String
-  """Optional link to a dietary profile for nutrition goal tracking"""
+  """
+  The dietary profile whose nutrition goals the plan tracks: the caller's own, any other is refused (ForbiddenError)
+  """
   dietaryProfileId: ID
   """
   The last day the plan covers, as YYYY-MM-DD; not before startsOn (ValidationError on endsOn). The same day makes a one-day plan
@@ -2593,7 +2598,7 @@ input CreateMealPlanInput {
   another row holds is ALREADY_EXISTS.
   """
   id: ID
-  """The plan's name; not blank"""
+  """The plan's name, 1 to 255 characters after trimming"""
   name: String!
   """The period the plan is organised by"""
   planType: MealPlanType!
@@ -3323,7 +3328,7 @@ input CreateRecipeInput {
   caller's own, else a private item made for the caller.
   """
   ingredients: [RecipeIngredientInput!]!
-  """The method's steps in order; each is numbered by its place."""
+  """The method's steps in order, 1 to 100; each is numbered by its place."""
   instructions: [RecipeStepInput!]!
   """The recipe's image, as an upload, and its video link"""
   media: RecipeMediaInput
@@ -3491,7 +3496,7 @@ input CreateStorageLocationInput {
   capacity: WrittenQuantityInput
   """Optional color code (hex format recommended)"""
   color: String
-  """Optional description or notes"""
+  """Optional description or notes, at most 1000 characters"""
   description: String
   """ID of the home this location belongs to"""
   homeId: ID!
@@ -3503,7 +3508,7 @@ input CreateStorageLocationInput {
   isClimateControlled: Boolean
   """Set as default location for the home (default: false)"""
   isDefault: Boolean
-  """Display name for the location"""
+  """Display name for the location, at most 255 characters"""
   name: String!
   """Optional parent location ID for nested locations"""
   parentLocationId: ID
@@ -5942,7 +5947,7 @@ input FeatureNotificationsInput {
   """
   isCollaborationInvitesEnabled: Boolean
   """
-  Sets the recipe-cooked notification preference, which the server does not act on; null is refused
+  Turns the reminder that a planned recipe needs starting on or off; null is refused
   """
   isCookingRemindersEnabled: Boolean
   """
@@ -5952,30 +5957,24 @@ input FeatureNotificationsInput {
   """Turns low-stock notifications on or off; null is refused"""
   isLowStockAlertsEnabled: Boolean
   """
-  Sets the meal-plan reminder preference, which the server does not act on; null is refused
+  Turns the morning reminder of the day's planned meals on or off; null is refused
   """
   isMealPlanRemindersEnabled: Boolean
-  """
-  Sets the monthly report preference, which the server does not act on; null is refused
-  """
+  """Turns the monthly report on or off; null is refused"""
   isMonthlyReportEnabled: Boolean
   """
-  Sets the pantry-change preference, which the server does not act on; null is refused
+  Turns notifications of others' changes to a home pantry on or off; null is refused
   """
   isPantryChangesEnabled: Boolean
-  """
-  Sets the recipe-saved notification preference, which the server does not act on; null is refused
-  """
+  """Turns the weekly recipe recommendations on or off; null is refused"""
   isRecipeRecommendationsEnabled: Boolean
   """
-  Sets the shared-list update preference, which the server does not act on; null is refused
+  Turns notifications of others' changes to a shared list's items on or off; null is refused
   """
   isSharedListUpdatesEnabled: Boolean
   """Turns shopping-list update notifications on or off; null is refused"""
   isShoppingListUpdatesEnabled: Boolean
-  """
-  Sets the weekly digest preference, which the server does not act on; null is refused
-  """
+  """Turns the weekly digest on or off; null is refused"""
   isWeeklyDigestEnabled: Boolean
 }
 
@@ -8345,7 +8344,7 @@ scalar JSON @specifiedBy(url: "http://www.ecma-international.org/publications/fi
 """Join a home by its join code."""
 input JoinHomeByCodeInput {
   """
-  The home's join code, from its join link; it joins only while that link is open
+  The home's join code as issued, upper and lower case included, from its join link; it joins only while that link is open (NotFoundError otherwise)
   """
   joinCode: String!
   """
@@ -8384,7 +8383,8 @@ union JoinHomeByCodeResult = AlreadyApplied | ConflictError | ForbiddenError | J
 """Join a shopping list by its share code."""
 input JoinShoppingListByShareCodeInput {
   """
-  The list's share code. The caller joins as a VIEWER collaborator; a list in
+  The list's share code as issued, upper and lower case included. The caller
+  joins as a VIEWER collaborator; a list in
   a home is refused (ValidationError on shareCode), since its home is joined
   instead.
   """
@@ -8786,7 +8786,7 @@ input MarkRecipeAsCookedInput {
   """
   The pantry to deduct from. Omitted: the default pantry of the plan's home
   when mealPlanItemId names a meal on a home's plan, else of the caller's
-  default home.
+  default home. One outside that plan's home is refused.
   """
   pantryId: ID
   """The recipe cooked; one the caller cannot see is a NotFoundError"""
@@ -10823,7 +10823,11 @@ type Mutation {
     """The home, the address to invite and the role offered"""
     input: InviteToHomeInput!
   ): InviteToHomeResult!
-  """Invite a user to collaborate on a shopping list."""
+  """
+  Invite a user to collaborate on a shopping list. Inviting again someone who has
+  not answered sends the invite again at the role, permissions and expiry now
+  given.
+  """
   inviteToShoppingList(
     """The list, the address to invite and the role offered"""
     input: InviteToShoppingListInput!
@@ -11434,7 +11438,8 @@ type Mutation {
   """
   Add or update an item-specific unit conversion. An admin may write one on
   any item. Anyone else may write one only on their own PRIVATE item: a PUBLIC
-  item answers ForbiddenError, and another user's PRIVATE item NotFoundError.
+  item answers ForbiddenError, as does another user's PRIVATE item that is
+  shared with the caller; one that is not answers NotFoundError.
   """
   upsertItemUnitConversion(
     """The item, its two units and the ratio between them"""
@@ -11782,13 +11787,12 @@ type NotificationPreferences {
   """
   isCollaborationInvitesEnabled: Boolean!
   """
-  Whether notifications about a recipe being cooked are created; off by
-  default. The server creates no such notifications, so it has no effect.
+  Whether a reminder is sent when a planned recipe needs starting; off by default
   """
   isCookingRemindersEnabled: Boolean!
   """
-  Whether notification email reaches the user: expiry reminders and
-  shopping-list invites. Off by default.
+  Whether notification email reaches the user: expiry reminders, shopping-list
+  invites, the weekly digest and recipe recommendations. Off by default.
   """
   isEmailEnabled: Boolean!
   """
@@ -11807,19 +11811,16 @@ type NotificationPreferences {
   """
   isLowStockAlertsEnabled: Boolean!
   """
-  Saved preference for meal-plan reminders; off by default. The server does
-  not act on it.
+  Whether a reminder is sent at 08:00 on a day with planned meals; off by default
   """
   isMealPlanRemindersEnabled: Boolean!
   """
-  Saved preference for a monthly report; off by default. The server does not
-  act on it.
+  Whether the monthly report is sent on the 1st, after an active month; off by default
   """
   isMonthlyReportEnabled: Boolean!
   """
-  Whether notifications about pantry items being added, changed or removed
-  are created; off by default. The server creates no such notifications, so
-  it has no effect.
+  Whether others adding, changing or removing items in a home's pantry
+  notifies the user, once they pause; off by default.
   """
   isPantryChangesEnabled: Boolean!
   """
@@ -11834,13 +11835,13 @@ type NotificationPreferences {
   """
   isQuietHoursEnabled: Boolean!
   """
-  Whether notifications about a recipe being saved are created; off by
-  default. The server creates no such notifications, so it has no effect.
+  Whether recipe recommendations are sent, weekly when a recipe qualifies;
+  off by default. Emailed too when isEmailEnabled is on.
   """
   isRecipeRecommendationsEnabled: Boolean!
   """
-  Saved preference for updates to shared lists; off by default. The server
-  does not act on it: isShoppingListUpdatesEnabled decides list notifications.
+  Whether others changing a shared list's items notifies the user, once they
+  pause; off by default. A list being completed is isShoppingListUpdatesEnabled.
   """
   isSharedListUpdatesEnabled: Boolean!
   """
@@ -11849,9 +11850,9 @@ type NotificationPreferences {
   """
   isShoppingListUpdatesEnabled: Boolean!
   """
-  Saved preference for a weekly digest; off by default. The server does not
-  act on it; the weekly expiry digest is chosen with
-  expirationNotificationFrequency.
+  Whether the weekly digest is sent, after an active week; off by default.
+  Emailed too when isEmailEnabled is on. The weekly expiry digest is chosen
+  with expirationNotificationFrequency.
   """
   isWeeklyDigestEnabled: Boolean!
   """
@@ -12696,7 +12697,8 @@ type PantryItem {
   The stack's physical condition; GOOD unless set. A daily check marks it EXPIRED
   once every batch it holds is past its date everywhere, and it reads GOOD again
   once one it holds is not. That can lag the viewer's own date, so decide expiry
-  from the dates. Writing off expired stock sets SPOILED once nothing is left.
+  from the dates. Writing off expired stock sets SPOILED once nothing is left, and
+  it reads GOOD again once the stack holds stock.
   """
   condition: ItemCondition!
   """
@@ -14653,12 +14655,15 @@ type QuantityBreakdown {
 """Sub-input for quantity display preferences"""
 input QuantityDisplayInput {
   """
-  How formatted quantities show: FRACTION or MIXED where a fraction fits, DECIMAL always as decimals, AUTO (the default) by each unit's own rule. Null is refused
+  Accepted and ignored: every formatted quantity shows by its unit's own rule
   """
-  quantityDisplayPreference: QuantityDisplayPreference
+  quantityDisplayPreference: QuantityDisplayPreference @deprecated(reason: "Ignored by the server. There is no replacement; stop sending it.")
 }
 
-"""User preference for quantity display"""
+"""
+How a person asked for quantities to show. No quantity the API returns is
+formatted by it.
+"""
 enum QuantityDisplayPreference {
   """By each unit's own rule (Unit.isDisplayedAsFraction); the default"""
   AUTO
@@ -14846,7 +14851,8 @@ type Query {
   ): HomeInvite
   """
   Fetch a single item by its ID. An id a merge removed returns the item it
-  was merged into.
+  was merged into. Null for an item the caller may not see: another user's
+  PRIVATE one, unless a pantry, list or purchase they read holds or held it.
   """
   item(
     """The id of the Item to read"""
@@ -15024,8 +15030,10 @@ type Query {
   ): Quantity
   """
   A random draw of external catalog recipes suiting every listed diet and
-  free of every listed intolerance. The draw is shared by every caller asking
-  the same, until the catalog cache expires. At most first recipes.
+  free of every listed intolerance, less those the caller's own dietary
+  restrictions refuse. The draw is otherwise the same for every caller asking
+  the same, until the catalog cache expires. At most first recipes, fewer when
+  the caller's restrictions leave fewer.
   """
   randomCatalogRecipes(
     """Diets every recipe must suit"""
@@ -16631,7 +16639,9 @@ type RecipeIngredient {
   """
   isOptional: Boolean!
   """
-  The catalog item the line uses; null when it names none, or once that item is deleted
+  The catalog item the line uses. Null when it names none, once that item is
+  deleted, and for a viewer who may not see it, such as a private item of the
+  recipe's author.
   """
   item: Item
   """The ingredient's name as shown"""
@@ -16734,8 +16744,9 @@ input RecipeIngredientInput {
   """
   isOptional: Boolean
   """
-  The catalog item the line uses; one the caller cannot see is a
-  NotFoundError. Omitted, the line is linked to the item its name names (see
+  The catalog item the line uses. One neither public nor the caller's own is a
+  NotFoundError, a housemate's private item included, since a recipe can reach
+  anyone. Omitted, the line is linked to the item its name names (see
   CreateRecipeInput.ingredients).
   """
   itemId: ID
@@ -16769,7 +16780,9 @@ input RecipeIngredientInput {
 type RecipeIngredientLine {
   """Whether the recipe works without the ingredient"""
   isOptional: Boolean!
-  """The catalog item the line uses; null when it names none"""
+  """
+  The catalog item the line uses; null when it names none, or one the viewer may not see
+  """
   item: Item
   """The ingredient's name as shown"""
   name: String!
@@ -18521,10 +18534,9 @@ one, shared through collaborators
 """
 type ShoppingList {
   """
-  The template this list was created from; null when the caller cannot view
-  that template.
+  The template this list was created from. The API records none, so it is always null.
   """
-  basedOnTemplate: ShoppingList
+  basedOnTemplate: ShoppingList @deprecated(reason: "Always null: no write records the template a list came from. There is no replacement; stop selecting it.")
   """
   The planned budget for the list, in the list's currency; null when none is set
   """
@@ -18572,9 +18584,10 @@ type ShoppingList {
   description: String
   """
   The estimated cost of the list: each line's estimated unit price times its
-  quantity (1 when unset), summed and rounded to two decimal places. A line
-  with no estimated price is left out and counted by unpricedItems. Null
-  when no line carries an estimated price, so an unknown cost never reads 0.
+  quantity (1 when unset), summed and rounded to the decimal places of its
+  currency. A line with no estimated price is left out and counted by
+  unpricedItems. Null when no line carries an estimated price, so an unknown
+  cost never reads 0.
   """
   estimatedTotal: CurrencyAmount
   """
@@ -19081,13 +19094,13 @@ type ShoppingListItem {
   ): PurchaseConnection!
   """
   How much to buy, in its unit, read in both unit systems. An add that states
-  none writes 1, and unmarking a purchase resets it to 1; null after an
+  none writes 1, and unmarking a purchase leaves it as it is; null after an
   update cleared it. A line stored with no unit counts in its item's count
   unit, else pieces.
   """
   quantity: Quantity
   """
-  quantity as text: as the client typed it, such as '1 1/4', or a summed total in kitchen fractions. Null when no quantity was stated or it was cleared, and after a purchase is unmarked
+  quantity as text: as the client typed it, such as '1 1/4', or a summed total in kitchen fractions. Null when no quantity was stated or it was cleared
   """
   quantityInput: String
   """The list this line is on"""
@@ -20837,7 +20850,9 @@ enum TopLevelErrorCode {
   A feature the operation needs is released but requires a plan the caller does not hold. Carries feature, the FeatureFlagName, and plan, the Plan it needs. Retrying cannot fix it: show an upgrade prompt. Clients must not sign the user out.
   """
   PREMIUM_REQUIRED
-  """Global rate limit. Carries retryAfter in seconds."""
+  """
+  A limit no operation names: requests from one address, or a service's own budget such as uploads an hour. Carries retryAfter in seconds.
+  """
   RATE_LIMIT_EXCEEDED
   """The server is shedding load or a dependency is down. Retryable."""
   SERVICE_UNAVAILABLE
@@ -21825,9 +21840,11 @@ input UpdateMealPlanInput {
   A new budget, in the currency of the plan's other amount when it keeps one; null clears it
   """
   budgetAmount: CurrencyAmountInput
-  """New free text; null clears it"""
+  """New free text, at most 2000 characters; null clears it"""
   description: String
-  """Link or unlink dietary profile for nutrition goal tracking"""
+  """
+  The dietary profile whose nutrition goals the plan tracks: the caller's own, any other is refused (ForbiddenError); null unlinks it
+  """
   dietaryProfileId: ID
   """
   A new last day, as YYYY-MM-DD; null is refused. The plan must not end before it starts, and a day before a meal the plan holds is refused (ValidationError on endsOn either way).
@@ -21835,7 +21852,7 @@ input UpdateMealPlanInput {
   endsOn: LocalDate
   """The plan to update"""
   id: ID!
-  """A new name; not blank, and null is refused"""
+  """A new name, 1 to 255 characters after trimming; null is refused"""
   name: String
   """A new plan type; null is refused"""
   planType: MealPlanType
@@ -22208,7 +22225,9 @@ input UpdatePantryItemInput {
   and a minQuantity set, falling to or below the minimum notifies the home.
   """
   isLowStockAlertEnabled: Boolean
-  """The name shown for the stack; null is refused."""
+  """
+  The name shown for the stack, 1 to 128 characters once cleaned as an item's name is; null is refused.
+  """
   itemName: String
   """
   The stack's portion definition and density; null clears all three. Never moves the quantity.
@@ -22467,7 +22486,7 @@ input UpdateRecipeInput {
   """
   ingredients: [RecipeIngredientInput!]
   """
-  The method's steps in order, replacing the recipe's; each is numbered by its place.
+  The method's steps in order, 1 to 100, replacing the recipe's; each is numbered by its place.
   """
   instructions: [RecipeStepInput!]
   """
@@ -22609,8 +22628,8 @@ input UpdateSettingsInput {
   pantry: PantrySettingsInput
   """Data-sharing consents"""
   privacy: PrivacySettingsInput
-  """How quantities are formatted"""
-  quantityDisplay: QuantityDisplayInput
+  """Accepted and ignored"""
+  quantityDisplay: QuantityDisplayInput @deprecated(reason: "Its one field is ignored by the server. There is no replacement; stop sending it.")
   """Locale, time zone, currency and unit system"""
   regional: RegionalSettingsInput
   """Store mode, Budget & prices and item images"""
@@ -22863,7 +22882,7 @@ input UpdateStorageLocationInput {
   capacity: WrittenQuantityInput
   """New color code"""
   color: String
-  """New description"""
+  """New description, at most 1000 characters"""
   description: String
   """
   The location to update; the caller must be able to edit its home's pantries
@@ -22877,7 +22896,7 @@ input UpdateStorageLocationInput {
   true makes this the home's one default, as markStorageLocationAsDefault does; false on the current default is refused, since the flag only moves
   """
   isDefault: Boolean
-  """New display name"""
+  """New display name, at most 255 characters"""
   name: String
   """New parent location ID (set to null to make top-level)"""
   parentLocationId: ID

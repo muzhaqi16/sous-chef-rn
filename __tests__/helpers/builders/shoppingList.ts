@@ -539,7 +539,6 @@ export const aShoppingList = ({
       ...ownShoppingList(id, name),
       ...(status !== undefined && { status }),
       templateName: templateName ?? null,
-      basedOnTemplate: null,
       completedAt: null,
       isDefault,
       ownerships: owner ? [listOwner(owner.id, owner.name)] : [],

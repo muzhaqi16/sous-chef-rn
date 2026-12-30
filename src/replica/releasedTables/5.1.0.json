@@ -923,11 +923,6 @@
     "columns": [
       { "name": "id", "kind": "text" },
       {
-        "name": "basedOnTemplate",
-        "kind": "json",
-        "nested": ["id", "name", "version"]
-      },
-      {
         "name": "budgetAmount",
         "kind": "json",
         "nested": ["amount", "currencyCode"]
