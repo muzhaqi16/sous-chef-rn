@@ -229,11 +229,11 @@ suggestions (`DinnerSuggestions`: `mealType: DINNER`, `ranking: QUALITY`), less 
 saved. `planDinners` takes the best by `scoreOf` (`domain/dinnerScore.ts`): the
 catalog's score and likes, weighed against the app's reviews as they gather, then
 lifted a little by the person's 4 or 5 stars, a save, cooking it more than once,
-expiring food it uses and how much of it the pantry holds. A week holds a recipe once,
-one meat or fish on at most two nights and never two in a row (`mainIngredient.ts`),
-and a recipe cooked or planned in the last 14 days only when nothing else fits. A night
-nothing fits is left open, to be picked by hand from `AddMealSheet`. Each card says why
-its dinner was chosen (`dinnerReason`).
+expiring food it uses and how much of it the pantry holds, basics aside. A week holds a
+recipe once, one meat or fish on at most two nights and never two in a row
+(`mainIngredient.ts`), and a recipe cooked or planned in the last 14 days only when
+nothing else fits. A night nothing fits is left open, to be picked by hand from
+`AddMealSheet`. Each card says why its dinner was chosen (`dinnerReason`).
 
 A recipe is never proposed, here or in the recipe suggestions, when the person
 dismissed it or rated it 1 or 2 stars, on the save or in a review (`isBadlyRated`,
@@ -342,9 +342,13 @@ and one with no catalog item is listed by its name.
   whose `stock.state` is `UNTRACKED_BASIC` (salt, oil, with no stack of it) is named to
   check rather than listed.
 - With the API out of reach, or when any of those reads fails, the whole list uses the
-  device's own match, the stacks of the exact item. It knows no basics. The two are
-  never mixed in one list. Without an account this match is the only one, finds a
-  stack by its name too (`sameFood`), and is the whole pantry's, not a partial check.
+  device's own match: the stacks of the item a line names, or of another product that
+  stands in for it (`standsInFor`), and the same basics (`isPantryBasic`,
+  `src/domain/pantryBasics.ts`: the API's list). It can't match a line that names one
+  brand to another, a food the household chose for a line, or an amount only the server
+  converts, so the check is partial. The two are never mixed in one list. Without an
+  account this match is the only one, finds a stack by its name too (`sameFood`), and is
+  the whole pantry's, not a partial check.
 - The device gives a meal its stacks in the order a cook draws them (`stacksOfFood`):
   one with a package opened first, then the soonest to expire, then the oldest.
 - A stack covers a meal only if its date has not passed on the meal's day; a long-life

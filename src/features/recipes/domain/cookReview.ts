@@ -3,7 +3,9 @@ import { nameKey } from '#domain/nameKey';
 import { foodNameKey } from '#domain/sameFood';
 import { estimatedDraw } from '#entities/pantryItem/domain/estimatedUse';
 import {
+  servesFood,
   stacksOfFood,
+  type FoodMatching,
   type FoodStack,
 } from '#entities/pantryItem/domain/foodStacks';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
@@ -193,7 +195,7 @@ export interface PhonePantry {
 export function matchesOnPhone(
   lines: readonly Pick<
     RecipeIngredient,
-    'id' | 'name' | 'quantity' | 'unit' | 'item'
+    'id' | 'name' | 'quantity' | 'unit' | 'isBasic' | 'item'
   >[],
   scale: number,
   { stacks, opened, units, piece }: PhonePantry,
@@ -201,17 +203,16 @@ export function matchesOnPhone(
   // The share of each stack no line before has taken.
   const free = new Map<string, number>();
   const shareOf = (stackId: string) => free.get(stackId) ?? 1;
-  return lines.map(({ id, name, quantity, unit: stated, item }) => {
+  const matching: FoodMatching = { byName: true, opened };
+  return lines.map(({ id, name, quantity, unit: stated, isBasic, item }) => {
     const unit = stated ?? piece;
     const needed =
       unit && quantity !== null && quantity > 0
         ? { quantity: snapStock(quantity * scale), unitId: unit.id }
         : null;
-    const serving = stacksOfFood(
-      stacks,
-      { itemId: item?.id ?? null, name },
-      { byName: true, opened },
-    ).map((stack): LineStack => {
+    const food = { itemId: item?.id ?? null, name };
+    const inStock = stacksOfFood(stacks, food, matching);
+    const serving = inStock.map((stack): LineStack => {
       const unitId = needed?.unitId ?? stack.unitId;
       const held = stackHeldIn(stack, unitId, units);
       return {
@@ -239,8 +240,8 @@ export function matchesOnPhone(
       stacks: serving,
       // `held` is already what the lines before it left.
       isCovered: true,
-      // Only the server knows which foods are basics.
-      isUntrackedBasic: false,
+      isUntrackedBasic:
+        isBasic && !stacks.some(stack => servesFood(stack, food, matching)),
     };
   });
 }

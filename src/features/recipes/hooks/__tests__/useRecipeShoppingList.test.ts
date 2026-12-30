@@ -56,6 +56,7 @@ const ingredient = (
   convertedQuantity: null,
   imageUrl: null,
   isOptional: false,
+  isBasic: false,
   ...overrides,
 });
 

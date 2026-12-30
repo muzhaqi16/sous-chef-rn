@@ -41,6 +41,8 @@ export interface PlannedIngredient {
   /** Null when the recipe states no amount ("salt, to taste"). */
   readonly needed: Amount | null;
   readonly isOptional: boolean;
+  /** Salt, oil and the like, which a cook is taken to have. */
+  readonly isBasic: boolean;
   /** Null for a line the catalog does not know. */
   readonly itemId: string | null;
 }
@@ -400,6 +402,7 @@ export function deriveShoppingListFromMealPlan(
         ingredientId: ingredient.id,
         name: ingredient.name,
         itemId: ingredient.itemId,
+        isBasic: ingredient.isBasic,
         needed,
       });
       const { plannedOn } = meal;

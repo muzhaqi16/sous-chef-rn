@@ -30,7 +30,7 @@ export interface MadeList {
   readonly inDoubt: readonly FoodToConfirm[];
   /** The person has seen the offer to check it, since the list was last made. */
   readonly isCheckOffered: boolean;
-  /** Only the device's exact items were looked for. */
+  /** The device matched the pantry itself, so it may have missed some. */
   readonly isPartlyChecked: boolean;
 }
 

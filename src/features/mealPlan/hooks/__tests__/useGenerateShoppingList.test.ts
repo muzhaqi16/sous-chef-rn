@@ -791,7 +791,7 @@ describe('generating a shopping list from a meal plan', () => {
           }),
       ],
     ])(
-      'takes off its exact items %s, and says the check was partial',
+      'takes off what the device matches %s, and says the check was partial',
       async (_, reach) => {
         const server = reach();
         const { generate } = renderGenerate(
@@ -845,6 +845,7 @@ describe('generating a shopping list from a meal plan', () => {
         stew([
           { ...ingredient('ri-1', 'item-1', 1), unit: 'tbsp' },
           ingredient('ri-2', 'item-2', 1),
+          { ...ingredient('ri-3', 'item-3', 1), name: 'Salt' },
         ]),
         thePantry(),
       ]);
@@ -855,7 +856,7 @@ describe('generating a shopping list from a meal plan', () => {
         [
           '1 item to buy',
           {
-            detail: `Check that you have: Ingredient ri-1\n${t(
+            detail: `Check that you have: Ingredient ri-1, Salt\n${t(
               'generateShoppingList.pantryPartlyChecked',
             )}`,
           },

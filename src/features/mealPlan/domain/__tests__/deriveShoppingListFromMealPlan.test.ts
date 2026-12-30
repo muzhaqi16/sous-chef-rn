@@ -54,6 +54,7 @@ const line = (
   name,
   needed: quantity === null ? null : { quantity, unitId: unit.id },
   isOptional: false,
+  isBasic: false,
   itemId: `item-${name}`,
   ...fields,
 });
@@ -348,6 +349,7 @@ const stack = (
 ): HeldStack => ({
   id: `stack-${name}`,
   itemId: `item-${name}`,
+  coveredFoodIds: [],
   name,
   unitId: unit.id,
   heldQuantity,
@@ -542,6 +544,7 @@ describe('food the recipe and the pantry each name', () => {
         ingredientId: 'line-eggs',
         name: 'eggs',
         itemId: null,
+        isBasic: false,
         needed: null,
       }).stacks.map(({ id }) => id);
 
@@ -635,30 +638,37 @@ describe('a few spoons of food held by the bottle', () => {
   });
 });
 
-describe('what only the server matches', () => {
+describe('another product of the same food, and a basic nobody enters', () => {
   const soup = [
     recipe('r', [
       line('chicken breast', 500, { unit: GRAM }),
-      line('salt', null),
-      line('olive oil', 2, { unit: TABLESPOON }),
+      line('salt', null, { isBasic: true }),
+      line('olive oil', 2, { unit: TABLESPOON, isBasic: true }),
     ]),
   ];
-  const otherProduct = stack('a brand of chicken', 500, { unit: GRAM });
+  const otherProduct = stack('a brand of chicken', 500, {
+    unit: GRAM,
+    coveredFoodIds: ['item-chicken breast'],
+  });
 
-  it('covers an ingredient with another product of the same food', () => {
-    const cover = serverCover(
-      [
-        matched('r', {
-          'chicken breast': {
-            stacks: [{ id: otherProduct.id, held: grams(500) }],
-          },
-          salt: { isBasic: true },
-          'olive oil': { isBasic: true },
-        }),
-      ],
-      holding([otherProduct]),
-    );
-
+  it.each<[string, PantryCover]>([
+    [
+      'the server',
+      serverCover(
+        [
+          matched('r', {
+            'chicken breast': {
+              stacks: [{ id: otherProduct.id, held: grams(500) }],
+            },
+            salt: { isBasic: true },
+            'olive oil': { isBasic: true },
+          }),
+        ],
+        holding([otherProduct]),
+      ),
+    ],
+    ['the device', deviceCover(holding([otherProduct]), BY_ITEM)],
+  ])('are at home and to check, as %s matches them', (_, cover) => {
     expect(derive([cook('r')], soup, cover)).toEqual({
       lines: [],
       toBuy: [],
@@ -667,6 +677,16 @@ describe('what only the server matches', () => {
     });
   });
 
+  it('buys a basic the pantry shows used up', () => {
+    const usedUp = [otherProduct, stack('salt', 0)];
+
+    expect(
+      derive([cook('r')], soup, deviceCover(holding(usedUp), BY_ITEM)),
+    ).toMatchObject({ toBuy: ['salt'], toCheck: ['olive oil'] });
+  });
+});
+
+describe('what only the server matches', () => {
   it('takes a stack the device does not hold as gone', () => {
     const cover = serverCover(
       [

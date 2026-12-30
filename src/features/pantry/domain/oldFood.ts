@@ -1,5 +1,6 @@
 import { daysBetweenKeys, purchaseDay, toDateKey } from '#domain/dateKey';
 import { isPastDate } from '#domain/expiry';
+import { standsInFor } from '#entities/pantryItem/domain/foodStacks';
 import type {
   PantryItem,
   PantryItemBatch,
@@ -27,8 +28,8 @@ export const stacksOfBought = <
       stack.heldQuantity > 0 &&
       bought.some(
         ({ itemId, foodId }) =>
-          stack.itemId === itemId ||
-          (foodId !== null && stack.coveredFoodIds.includes(foodId)),
+          standsInFor(stack, itemId) ||
+          (foodId !== null && standsInFor(stack, foodId)),
       ),
   );
 

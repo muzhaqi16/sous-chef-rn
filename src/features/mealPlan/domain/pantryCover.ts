@@ -1,6 +1,7 @@
 import { isStillUsable, readExpiry, type ExpiryKind } from '#domain/expiry';
 import type { Amount, ReadingSystem } from '#domain/measure';
 import {
+  servesFood,
   stacksOfFood,
   type FoodMatching,
 } from '#entities/pantryItem/domain/foodStacks';
@@ -59,6 +60,8 @@ export interface IngredientAsked {
   readonly ingredientId: string;
   readonly name: string;
   readonly itemId: string | null;
+  /** Salt, oil and the like, which a cook is taken to have. */
+  readonly isBasic: boolean;
   /** Null when the recipe states no amount. */
   readonly needed: Amount | null;
 }
@@ -72,6 +75,7 @@ export type HeldStack = StackContents &
     PantryItem,
     | 'id'
     | 'itemId'
+    | 'coveredFoodIds'
     | 'name'
     | 'amountLeft'
     | 'expiresOn'
@@ -175,7 +179,7 @@ export const deviceCover =
     { stacks, units, system }: HeldPantry,
     matching: FoodMatching,
   ): PantryCover =>
-  ({ needed, ...food }) => ({
+  ({ needed, isBasic, ...food }) => ({
     stacks: stacksOfFood(stacks, food, matching).map(stack =>
       servingStack(
         stack,
@@ -183,7 +187,9 @@ export const deviceCover =
         system,
       ),
     ),
-    isUnheldBasic: false,
+    // One used up is known to be out, so it is bought like any food.
+    isUnheldBasic:
+      isBasic && !stacks.some(stack => servesFood(stack, food, matching)),
   });
 
 /**

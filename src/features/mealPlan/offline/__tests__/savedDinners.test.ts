@@ -101,17 +101,23 @@ describe('the saved recipes a week is chosen from', () => {
     ]);
   });
 
-  it('counts the food the pantry holds, and names what is about to expire', () => {
+  it('counts the food the pantry holds, whatever its brand and but for basics, and names what is about to expire', () => {
     seedDevice(
       aRecipe({
         id: 'pie',
-        lines: ['spinach', 'feta', 'milk', 'pastry', 'yogurt', 'peas'].map(
-          id => ({
-            id: `line-${id}`,
-            name: id,
-            item: { id },
-          }),
-        ),
+        lines: [
+          'spinach',
+          'feta',
+          'milk',
+          'pastry',
+          'yogurt',
+          'peas',
+          'salt',
+        ].map(id => ({
+          id: `line-${id}`,
+          name: id,
+          item: { id },
+        })),
       }),
       theSaves({ recipeId: 'pie' }),
       aPantry({
@@ -125,7 +131,8 @@ describe('the saved recipes a week is chosen from', () => {
           }),
           aPantryItem({
             id: 's2',
-            item: { id: 'feta' },
+            item: { id: 'a-brand-of-feta' },
+            coveredFoodIds: ['feta'],
             name: 'Feta',
             expiresOn: '2026-12-22',
           }),

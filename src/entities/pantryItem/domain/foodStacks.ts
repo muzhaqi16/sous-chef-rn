@@ -5,7 +5,13 @@ import type { PantryItem } from './pantryItem';
 /** What says whether a stack serves a food, and which is drawn first. */
 export type FoodStack = Pick<
   PantryItem,
-  'id' | 'itemId' | 'name' | 'heldQuantity' | 'expiresOn' | 'createdAt'
+  | 'id'
+  | 'itemId'
+  | 'coveredFoodIds'
+  | 'name'
+  | 'heldQuantity'
+  | 'expiresOn'
+  | 'createdAt'
 >;
 
 /** A food as a recipe asks for it: null where no catalog item is named. */
@@ -22,23 +28,36 @@ export interface FoodMatching {
   readonly opened: ReadonlySet<string>;
 }
 
+/** Whether a stack can be used for an item: its own, or one the server says it covers. */
+export const standsInFor = (
+  stack: Pick<FoodStack, 'itemId' | 'coveredFoodIds'>,
+  itemId: string,
+): boolean => stack.itemId === itemId || stack.coveredFoodIds.includes(itemId);
+
+/** Whether a stack serves a food as a recipe asks for it, held or used up. */
+export const servesFood = (
+  stack: Pick<FoodStack, 'itemId' | 'coveredFoodIds' | 'name'>,
+  food: AskedFood,
+  { byName }: Pick<FoodMatching, 'byName'>,
+): boolean =>
+  (food.itemId !== null && standsInFor(stack, food.itemId)) ||
+  (byName && sameFood(stack, food));
+
 /** The stacks holding some of a food, in the order a cook draws them. */
 export function stacksOfFood<S extends FoodStack>(
   stacks: readonly S[],
   food: AskedFood,
-  { byName, opened }: FoodMatching,
+  matching: FoodMatching,
 ): S[] {
   const drawn = ({ id, expiresOn, createdAt }: S) => ({
     id,
     expiresOn,
     createdAt,
-    isOpened: opened.has(id),
+    isOpened: matching.opened.has(id),
   });
   return stacks
     .filter(
-      stack =>
-        stack.heldQuantity > 0 &&
-        (byName ? sameFood(stack, food) : stack.itemId === food.itemId),
+      stack => stack.heldQuantity > 0 && servesFood(stack, food, matching),
     )
     .sort((a, b) => byDrawOrder(drawn(a), drawn(b)));
 }

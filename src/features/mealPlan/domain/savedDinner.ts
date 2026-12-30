@@ -1,5 +1,6 @@
 import { toDateKey } from '#domain/dateKey';
 import { expiryAlert, isStillUsable, readExpiry } from '#domain/expiry';
+import { standsInFor } from '#entities/pantryItem/domain/foodStacks';
 import {
   isKeptFrozen,
   type PantryItem,
@@ -12,6 +13,7 @@ import { mainKindIdOf } from './mainIngredient';
 export type DinnerStack = Pick<
   PantryItem,
   | 'itemId'
+  | 'coveredFoodIds'
   | 'name'
   | 'heldQuantity'
   | 'expiresOn'
@@ -33,15 +35,15 @@ interface SavedDinnerOptions {
 }
 
 /**
- * A saved recipe as a dinner to choose from. The pantry is matched by the very
- * items its lines name, so it works offline.
+ * A saved recipe as a dinner to choose from, its coverage counted on the
+ * device as the server counts a suggestion's, so the two compare.
  */
 export function savedDinner(
   // The tags only screen it: what it is checked against comes after.
   { lines, lastCookedAt, diets, intolerances, ...dish }: SavedDish,
   { stacks, lastPlannedOn, today }: SavedDinnerOptions,
 ): DinnerCandidate {
-  const required = lines.filter(line => !line.isOptional);
+  const counted = lines.filter(line => !line.isOptional && !line.isBasic);
   const usable = stacks.flatMap(stack => {
     const expiry = readExpiry(
       stack.expiresOn,
@@ -53,16 +55,18 @@ export function savedDinner(
       ? [{ ...stack, expiry }]
       : [];
   });
-  const itemIds = new Set(required.flatMap(({ item }) => item?.id ?? []));
-  const used = usable.filter(stack => itemIds.has(stack.itemId));
-  const heldIds = new Set(used.map(stack => stack.itemId));
-  const covered = required.filter(({ item }) => item && heldIds.has(item.id));
+  const used = usable.filter(stack =>
+    counted.some(({ item }) => item && standsInFor(stack, item.id)),
+  );
+  const covered = counted.filter(
+    ({ item }) => item && used.some(stack => standsInFor(stack, item.id)),
+  );
   return {
     ...dish,
     isSaved: true,
     lastCookedOn: lastCookedAt && toDateKey(new Date(lastCookedAt)),
     lastPlannedOn,
-    coverage: required.length > 0 ? covered.length / required.length : 0,
+    coverage: counted.length > 0 ? covered.length / counted.length : 0,
     expiringItemNames: [
       ...new Set(
         used

@@ -21,7 +21,14 @@ const line = (
   name: string,
   quantity: number | null,
   unit: Line['unit'],
-): Line => ({ id: `line-${name}`, name, quantity, unit, item: null });
+): Line => ({
+  id: `line-${name}`,
+  name,
+  quantity,
+  unit,
+  isBasic: false,
+  item: null,
+});
 
 const stack = (
   id: string,
@@ -32,6 +39,7 @@ const stack = (
 ): Stack => ({
   id,
   itemId: `item-${id}`,
+  coveredFoodIds: [],
   name,
   heldQuantity,
   unitId,
@@ -107,6 +115,19 @@ describe('a recipe matched on the phone', () => {
     ],
   ])('%s', (_does, wanted, stacks, expected) => {
     expect(matched([wanted], stacks)).toEqual([expected]);
+  });
+
+  it('takes a basic as had until the pantry has a stack of it, one used up too', () => {
+    const isTakenAsHad = (stacks: Stack[]) =>
+      matchesOnPhone([{ ...line('salt', 5, GRAM), isBasic: true }], 1, {
+        stacks,
+        opened: new Set(),
+        units: UNITS,
+        piece: PIECE,
+      }).map(({ isUntrackedBasic }) => isUntrackedBasic);
+
+    expect(isTakenAsHad([stack('oil', 'Oil', 1, 'pc')])).toEqual([true]);
+    expect(isTakenAsHad([stack('salt', 'Salt', 0, 'g')])).toEqual([false]);
   });
 
   it('proposes the opened stack, then the one that expires first', () => {
