@@ -20,6 +20,7 @@ import {
   encodeColumns,
   encodeWritten,
   encodeWrittenRow,
+  joinHeldRecords,
   type RowTable,
 } from './rowTables';
 
@@ -676,17 +677,17 @@ export class RowWrites implements LocalEffects {
     let shadowed = false;
     for (const { table, row } of rows) {
       if (!this.outlivesRemoval(tx, table, row.id, readAt)) continue;
-      const encoded = encodeColumns(this.tableNamed(table), row);
+      const shape = this.tableNamed(table);
       const shadow = this.shadowOf(tx, table, row.id);
+      const held = shadow ? shadow.row : this.visibleRow(tx, table, row.id);
+      const encoded = encodeColumns(shape, joinHeldRecords(shape, held, row));
+      const merged = merge(held, encoded, row.id);
       if (shadow) {
         shadowed = true;
-        const merged = merge(shadow.row, encoded, row.id);
         if (merged) this.writeShadow(tx, table, row.id, merged);
-        continue;
+      } else if (merged) {
+        tx.put(table, { ...merged, id: row.id });
       }
-      const held = this.visibleRow(tx, table, row.id);
-      const merged = merge(held, encoded, row.id);
-      if (merged) tx.put(table, { ...merged, id: row.id });
     }
     for (const { table, id } of removed) {
       const answered = this.answeredAt.get(keyOf(table, id));

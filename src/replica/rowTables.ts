@@ -196,6 +196,36 @@ export function encodeColumns<TRow>(
   return columns;
 }
 
+/** `stated`, over the held copy of the same record; any other value replaces. */
+function joinedOver(held: unknown, stated: unknown): unknown {
+  if (!isRecord(held) || !isRecord(stated)) return stated;
+  if (typeof stated.id !== 'string' || held.id !== stated.id) return stated;
+  const joined = { ...held };
+  for (const [field, value] of Object.entries(stated)) {
+    joined[field] = joinedOver(held[field], value);
+  }
+  return joined;
+}
+
+/**
+ * `row`, each record with an id in its JSON columns joined over the held copy:
+ * an answer states only what it selects, as a review's author states two of a
+ * profile's fields.
+ */
+export function joinHeldRecords(
+  table: RowTable<unknown, unknown>,
+  held: SqlRow | null,
+  row: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const joined = { ...row };
+  for (const { name, kind } of table.columns) {
+    const cell = held?.[name];
+    if (kind !== 'json' || typeof cell !== 'string' || !(name in row)) continue;
+    joined[name] = joinedOver(JSON.parse(cell), row[name]);
+  }
+  return joined;
+}
+
 /** A whole row from an object the server answered. */
 export function encodeRow<TRow>(
   table: RowTable<TRow, unknown>,
