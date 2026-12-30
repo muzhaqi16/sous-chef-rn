@@ -2,10 +2,17 @@ import { useApolloClient } from '@apollo/client/react';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { MAX_DISLIKED_FOODS } from '#entities/dislikedFood/domain/dislikedFood';
 import { useDislikedFoods } from '#entities/dislikedFood/dislikedFoodData';
-import { newDislikedFoodRow } from '#features/profile/offline/dislikedFoodRow';
-import { updateFoodDislikeWrite } from '#features/profile/offline/localWrites';
+import {
+  movedFoodRow,
+  newDislikedFoodRow,
+} from '#features/profile/offline/dislikedFoodRow';
+import {
+  removeDietaryRestrictionWrite,
+  updateFoodDislikeWrite,
+} from '#features/profile/offline/localWrites';
 import { useCatalogName } from '#hooks/data/useCatalogName';
 import { useTranslation } from '#i18n';
+import { alertService } from '#services/alertService';
 import { useUserId } from '#store/useAppStore';
 
 /** A food as a list shows it: by its name in the app's language. */
@@ -43,19 +50,70 @@ export function useFoodDislikes() {
   const takingOff = useLocalWrite(updateFoodDislikeWrite, {
     fallback: t('dislikedFoods.removeFailed'),
   });
+  // One sentence tells either step's refusal, once both have settled.
+  const moveFailed = t('dislikedFoods.moveFailed', {
+    list: t('dietaryProfile.avoidTitle'),
+  });
+  const disliking = useLocalWrite(updateFoodDislikeWrite, {
+    fallback: moveFailed,
+    present: 'none',
+  });
+  const noLongerAvoiding = useLocalWrite(removeDietaryRestrictionWrite, {
+    fallback: moveFailed,
+    removal: true,
+    present: 'none',
+  });
 
-  const add = async ({ id, name }: ShownFood): Promise<boolean> => {
-    if (foods.some(food => food.id === id)) return true;
+  const isListed = (id: string) => foods.some(food => food.id === id);
+  const isFull = foods.length >= MAX_DISLIKED_FOODS;
+
+  const add = async (food: ShownFood): Promise<boolean> => {
+    if (isListed(food.id)) return true;
     if (!userId) return false;
     const settled = await adding.send(
-      { input: { itemId: id, isDisliked: true } },
+      { input: { itemId: food.id, isDisliked: true } },
       {
         userId,
-        row: newDislikedFoodRow(client.cache, userId, id),
-        fields: { itemName: name },
+        row: newDislikedFoodRow(client.cache, userId, food.id),
+        fields: { itemName: food.name },
       },
     );
     return settled.status !== 'failed';
+  };
+
+  /**
+   * Moves an avoided food here; both lists show it at once. The restriction is
+   * removed only behind the dislike, so a refusal leaves the food avoided. One
+   * listed already is sent too, as its own dislike may yet be refused.
+   */
+  const moveHere = async (
+    food: ShownFood,
+    restrictionId: string,
+  ): Promise<void> => {
+    if (!userId) return;
+    if (isFull && !isListed(food.id)) {
+      alertService.alert(t('dislikedFoods.title'), listFull);
+      return;
+    }
+    const disliked = disliking.send(
+      { input: { itemId: food.id, isDisliked: true } },
+      {
+        userId,
+        row: movedFoodRow(userId, restrictionId),
+        fields: { itemName: food.name },
+      },
+    );
+    const removed = await noLongerAvoiding.send(
+      { input: { id: restrictionId } },
+      { movedFoodId: food.id },
+      {
+        ready: async write =>
+          (await disliked).status === 'failed' ? null : write,
+      },
+    );
+    if (removed.status === 'failed') {
+      alertService.alert(t('labels.error'), moveFailed);
+    }
   };
 
   const takeOff = async ({ id, name }: ShownFood): Promise<boolean> => {
@@ -71,8 +129,9 @@ export function useFoodDislikes() {
     /** Oldest first. */
     foods,
     /** Why no food can be added; null when one can. */
-    fullReason: foods.length >= MAX_DISLIKED_FOODS ? listFull : null,
+    fullReason: isFull ? listFull : null,
     add,
+    moveHere,
     takeOff,
   };
 }

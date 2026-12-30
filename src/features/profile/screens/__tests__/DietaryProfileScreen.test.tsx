@@ -80,6 +80,13 @@ async function openDietary({
   return server;
 }
 
+/** As many foods as the list of those not liked holds. */
+const aFullList = () =>
+  Array.from({ length: 100 }, (_, index) => ({
+    id: `food-${index}`,
+    name: `Food ${index}`,
+  }));
+
 /** Presses a button of the last alert raised. */
 async function answerAlert(text: string) {
   const [, , buttons] = jest.mocked(alertService.alert).mock.lastCall ?? [];
@@ -530,11 +537,10 @@ describe("a food the person doesn't like", () => {
   });
 
   it('waits for one to be taken off a full list', async () => {
-    const foods = Array.from({ length: 100 }, (_, index) => ({
-      id: `food-${index}`,
-      name: `Food ${index}`,
-    }));
-    const server = await openDietary({ disliked: foods, server: catalog() });
+    const server = await openDietary({
+      disliked: aFullList(),
+      server: catalog(),
+    });
 
     expect(screen.getByText(FULL)).toBeVisible();
     expect(
@@ -582,6 +588,119 @@ describe("a food the person doesn't like", () => {
         t('dislikedFoods.full', { max: 100 }),
       );
     });
+  });
+});
+
+describe('an avoided food moved to the foods not liked', () => {
+  const MUSHROOMS = { id: 'mushrooms', name: 'Mushrooms' };
+  const avoided = { id: 'r-mushrooms', item: MUSHROOMS } as const;
+  const LIST = t('dislikedFoods.title');
+  const MOVE = t('dislikedFoods.moveHere', { list: LIST });
+
+  /** Takes a food as disliked, then a restriction off. */
+  const taking = () =>
+    new EdgeServer()
+      .answers(UpdateFoodDislikeDocument, {
+        updateFoodDislike: {
+          __typename: 'UpdateFoodDislikePayload',
+          itemId: MUSHROOMS.id,
+          isDisliked: true,
+        },
+      })
+      .answers(RemoveDietaryRestrictionDocument, {
+        removeRestriction: {
+          __typename: 'RemoveRestrictionPayload',
+          dietaryRestriction: { id: avoided.id },
+        },
+      });
+
+  const chip = (name: string) => t('a11y.removeNamed', { name });
+
+  /** What the last question said, and the choices it gave. */
+  const asked = () => {
+    const [, text, buttons] =
+      jest.mocked(alertService.alert).mock.lastCall ?? [];
+    return { text, choices: buttons?.map(button => button.text) };
+  };
+
+  it('leaves the one list for the other, once what it changes is said', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: taking(),
+    });
+
+    await press(chip(MUSHROOMS.name));
+    expect(asked()).toEqual({
+      text: t('dislikedFoods.moveConfirm'),
+      choices: [MOVE, t('labels.remove'), t('labels.cancel')],
+    });
+    await answerAlert(MOVE);
+    await server.answered(RemoveDietaryRestrictionDocument);
+
+    expect(server.requestsFor(UpdateFoodDislikeDocument)).toEqual([
+      { input: { itemId: MUSHROOMS.id, isDisliked: true } },
+    ]);
+    // The one chip left is the other list's: its question says so.
+    await press(chip(MUSHROOMS.name));
+    expect(asked().text).toBe(t('dislikedFoods.removeConfirm'));
+  });
+
+  it('is not offered for an allergy', async () => {
+    await openDietary({
+      restrictions: [{ ...avoided, severity: 'ALLERGY' }],
+    });
+
+    await press(
+      chip(t('dietaryProfile.avoidAllergy', { name: MUSHROOMS.name })),
+    );
+
+    expect(asked()).toEqual({
+      text: t('dietary.removeRestrictionConfirm'),
+      choices: [t('labels.remove'), t('labels.cancel')],
+    });
+  });
+
+  it('stays avoided when it is refused, and says so', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: taking().fails(
+        UpdateFoodDislikeDocument,
+        aRefusal('VALIDATION_FAILED'),
+      ),
+    });
+
+    await press(chip(MUSHROOMS.name));
+    await answerAlert(MOVE);
+    await server.answered(UpdateFoodDislikeDocument);
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      t('dislikedFoods.moveFailed', { list: t('dietaryProfile.avoidTitle') }),
+    );
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    await press(chip(MUSHROOMS.name));
+    expect(asked().text).toBe(t('dislikedFoods.moveConfirm'));
+  });
+
+  it('stays avoided when the list is full, with nothing sent', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      disliked: aFullList(),
+      server: taking(),
+    });
+
+    await press(chip(MUSHROOMS.name));
+    await answerAlert(MOVE);
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      LIST,
+      t('dislikedFoods.full', { max: 100 }),
+    );
+    expect(server.requestsFor(UpdateFoodDislikeDocument)).toEqual([]);
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    expect(
+      screen.getByRole('button', { name: chip(MUSHROOMS.name) }),
+    ).toBeVisible();
   });
 });
 

@@ -35,6 +35,7 @@ import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
 import type { DietaryProfileChanges } from '#entities/account/domain/account';
 import type { UpdateDietaryProfileInput } from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
+import type { PendingWrite } from '#replica/pendingWrite';
 import type { RowKey, RowMutator } from '#replica/rowWrites';
 import type { RowTable } from '#replica/rowTables';
 import { isRecord } from '#utils/isRecord';
@@ -93,9 +94,20 @@ export const addDietaryRestrictionWrite = defineRowWrite(
     rows: putsRow(DIETARY_RESTRICTION_TABLE),
   },
 );
+
+export type RemoveRestrictionInputs = {
+  /** The food's id, where it moves to the foods the person doesn't like. */
+  movedFoodId?: string;
+};
+
+/** A food moved stays avoided until it is known as disliked, so it is never on neither list. */
 export const removeDietaryRestrictionWrite = defineRowWrite(
   RemoveDietaryRestrictionDocument,
   {
+    orderedBy: ({
+      inputs: { movedFoodId },
+    }: PendingWrite<RemoveRestrictionInputs>) => movedFoodId,
+    restsOn: [UpdateFoodDislikeDocument],
     rows: deleteRow(DIETARY_RESTRICTION_TABLE),
   },
 );

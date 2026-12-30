@@ -127,7 +127,10 @@
     "pickNamed": "Aggiungi {{name}} a \"{{list}}\"",
     "removeConfirm": "Le ricette che lo contengono verranno suggerite come sempre.",
     "removeFailed": "Impossibile rimuovere quell'alimento. Riprova.",
-    "foodGone": "Questo alimento non è più nel catalogo."
+    "foodGone": "Questo alimento non è più nel catalogo.",
+    "moveHere": "Sposta in \"{{list}}\"",
+    "moveConfirm": "Se sposti questo alimento, le ricette che lo contengono vengono di nuovo suggerite, ma più tardi, e l'alimento non viene più segnalato a te né alle case con cui condividi.",
+    "moveFailed": "Impossibile spostare quell'alimento. È ancora in \"{{list}}\"."
   },
   "cookingPreferences": {
     "cookTimeRange": "Il tempo di cottura deve essere tra {{min}} e {{max}} minuti",

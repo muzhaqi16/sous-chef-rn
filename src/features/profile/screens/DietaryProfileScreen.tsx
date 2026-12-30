@@ -50,10 +50,27 @@ export const DietaryProfileScreen: React.FC = () => {
   const withoutAccount = useUsesWithoutAccount();
 
   const handleRemoveRestriction = ({ id, label }: RestrictionSectionItem) => {
+    const held = profile?.restrictions.find(row => row.id === id);
+    // Only a food avoided by choice may be one the person merely dislikes.
+    const movable = held?.severity === 'PREFERENCE' ? held.item : null;
     alertService.alert(
       t('labels.removeNamed', { name: label }),
-      t('dietary.removeRestrictionConfirm'),
+      movable
+        ? t('dislikedFoods.moveConfirm')
+        : t('dietary.removeRestrictionConfirm'),
       [
+        ...(movable
+          ? [
+              {
+                text: t('dislikedFoods.moveHere', {
+                  list: t('dislikedFoods.title'),
+                }),
+                onPress: () => {
+                  void dislikes.moveHere(movable, id);
+                },
+              },
+            ]
+          : []),
         {
           text: t('labels.remove'),
           style: 'destructive',

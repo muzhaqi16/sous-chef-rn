@@ -127,7 +127,10 @@
     "pickNamed": "Shto {{name}} te \"{{list}}\"",
     "removeConfirm": "Recetat me të do të sugjerohen si zakonisht.",
     "removeFailed": "Ai ushqim nuk u hoq dot. Provo sërish.",
-    "foodGone": "Ky ushqim nuk është më në katalog."
+    "foodGone": "Ky ushqim nuk është më në katalog.",
+    "moveHere": "Zhvendos te \"{{list}}\"",
+    "moveConfirm": "Po ta zhvendosësh këtë ushqim, recetat me të sugjerohen sërish, por më vonë, dhe ushqimi nuk shënohet më as për ty, as për shtëpitë me të cilat ndan.",
+    "moveFailed": "Ai ushqim nuk u zhvendos dot. Është ende te \"{{list}}\"."
   },
   "cookingPreferences": {
     "cookTimeRange": "Koha e gatimit duhet të jetë midis {{min}} dhe {{max}} minutash",

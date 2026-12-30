@@ -127,7 +127,10 @@
     "pickNamed": "Add {{name}} to \"{{list}}\"",
     "removeConfirm": "Recipes with it will be suggested as usual.",
     "removeFailed": "Couldn't take that food off. Try again.",
-    "foodGone": "This food is no longer in the catalog."
+    "foodGone": "This food is no longer in the catalog.",
+    "moveHere": "Move to \"{{list}}\"",
+    "moveConfirm": "Moved, recipes with it are suggested again, only later, and it is no longer flagged for you or the homes you share with.",
+    "moveFailed": "Couldn't move that food. It is still on \"{{list}}\"."
   },
   "cookingPreferences": {
     "cookTimeRange": "Cook time must be between {{min}} and {{max}} minutes",
