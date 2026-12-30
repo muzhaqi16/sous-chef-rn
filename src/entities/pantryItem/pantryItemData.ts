@@ -65,7 +65,8 @@ import {
 } from './pantryRows.generated';
 import { answeredStackId } from './answeredStack';
 import { openPantryItemBatchWrite } from './pantryItemWrites';
-import { stockDaysOf, type StockDays } from './domain/outOfStock';
+import type { FoodMatching } from './domain/foodStacks';
+import { foodsOutIn, stockDaysOf, type StockDays } from './domain/outOfStock';
 import { stackAmountIn } from './domain/stackAmount';
 import { writtenNote } from './domain/stockCount';
 import { inTrackingUnit } from './stock';
@@ -532,6 +533,30 @@ export const readPantryItemsIn = (
     .filter(heldWhole)
     .map(row => toPantryItem(row, units));
 };
+
+/**
+ * How many foods of the stacks among `ids` their pantries are out of, read once
+ * with no watcher: a stack with none left whose food another still holds is not
+ * one.
+ */
+export function foodsOutNow(
+  ids: readonly string[],
+  matching: Pick<FoodMatching, 'byName'>,
+): number {
+  const store = heldReplica();
+  if (!store) return 0;
+  const asked = new Set(ids);
+  const pantryIds = new Set(pantryItemsNow(ids).map(stack => stack.pantryId));
+  return [...pantryIds].flatMap(pantryId => {
+    const stacks = readPantryItemsIn(store, pantryId);
+    const isAsked = ({ id }: PantryItem) => asked.has(id);
+    // A food is told by the first of its stacks: one asked about, if any is.
+    return foodsOutIn(
+      [...stacks.filter(isAsked), ...stacks.filter(stack => !isAsked(stack))],
+      matching,
+    ).filter(isAsked);
+  }).length;
+}
 
 /** When each stack `which` names was stocked, and ran out, by its id. */
 function readDaysOf(store: RowStore, which: SQL): Map<string, StockDays> {

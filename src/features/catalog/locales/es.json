@@ -386,6 +386,9 @@
   "stockChange": {
     "now": "{{name}}: {{amount}}",
     "noneLeft": "{{name}}: no queda",
+    "nowOutOfStock": "Ahora en Sin existencias",
+    "ranOut_one": "Se ha agotado {{count}} alimento, ahora en Sin existencias",
+    "ranOut_other": "Se han agotado {{count}} alimentos, ahora en Sin existencias",
     "bought": "Comprado: {{amount}}",
     "used": "Usado: {{amount}}",
     "cooked": "Cocinado: {{amount}}",

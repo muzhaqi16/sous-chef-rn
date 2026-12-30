@@ -420,6 +420,30 @@ describe('how long it has been in the pantry', () => {
     expect(shown(t('labels.today'))).toBe(true);
     expect(shown(t('labels.durationDays', { count: -1 }))).toBe(false);
   });
+
+  it('starts again on the day it is bought after it had run out', async () => {
+    const at = (month: number, date: number) =>
+      new Date(2026, month - 1, date, 12, 0).toISOString();
+    clockAt(new Date(2026, 9, 8, 18, 0));
+
+    await openDetail({
+      stack: { ...MILK, createdAt: at(1, 5) },
+      batches: [
+        {
+          id: 'january',
+          quantity: 0,
+          status: 'DEPLETED',
+          createdAt: at(1, 5),
+          depletedAt: at(10, 1),
+        },
+        { id: 'october', quantity: 2, createdAt: at(10, 8) },
+      ],
+    });
+
+    expect(shown(t('labels.today'))).toBe(true);
+    expect(shown('Oct 8, 2026')).toBe(true);
+    expect(shown('Jan 5, 2026')).toBe(false);
+  });
 });
 
 describe('the states it can be in', () => {

@@ -456,7 +456,7 @@ describe('discarding what expired', () => {
     {
       held: 'whole',
       activeBatchCount: 0,
-      says: 'Milk: none left | Threw out what had expired',
+      says: 'Milk: none left | Threw out what had expired · Now under Out of stock',
     },
   ])(
     'discards a stack held $held once confirmed, and says so',

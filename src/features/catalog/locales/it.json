@@ -386,6 +386,9 @@
   "stockChange": {
     "now": "{{name}}: {{amount}}",
     "noneLeft": "{{name}}: finito",
+    "nowOutOfStock": "Ora in Esauriti",
+    "ranOut_one": "È finito {{count}} alimento, ora in Esauriti",
+    "ranOut_other": "Sono finiti {{count}} alimenti, ora in Esauriti",
     "bought": "Comprato: {{amount}}",
     "used": "Usato: {{amount}}",
     "cooked": "Cucinato: {{amount}}",

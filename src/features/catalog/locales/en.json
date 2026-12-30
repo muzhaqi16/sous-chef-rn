@@ -386,6 +386,9 @@
   "stockChange": {
     "now": "{{name}}: {{amount}}",
     "noneLeft": "{{name}}: none left",
+    "nowOutOfStock": "Now under Out of stock",
+    "ranOut_one": "{{count}} food ran out, now under Out of stock",
+    "ranOut_other": "{{count}} foods ran out, now under Out of stock",
     "bought": "Bought {{amount}}",
     "used": "Used {{amount}}",
     "cooked": "Cooked {{amount}}",

@@ -635,6 +635,29 @@ it('records more than the pantry says as found, or as just bought, and says what
   expect(saidRecorded()).toEqual(['1 was right, 2 changed, 1 is gone']);
 });
 
+it('says once how many foods the check found gone, and where they are now', async () => {
+  const checked = [eggs, milk, yogurt];
+  const server = naming(...checked.map(stack => doubted(stack))).fails(
+    RecordPantryStockCheckDocument,
+    new NetworkRequestError('Network request failed'),
+    { times: 1 },
+  );
+  renderOnDevice(<StockCheckSheet visible onDismiss={jest.fn()} />, {
+    seed: kitchen(...checked),
+    link: server.link,
+    realLinks: true,
+  });
+  await server.answered(StockToConfirmDocument);
+
+  for (const { id } of checked) pick(id, 'USED_UP');
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
+
+  expect(saidRecorded()).toEqual([
+    '3 are gone | 3 foods ran out, now under Out of stock',
+  ]);
+});
+
 it("asks a refused level again from where the stack stands by then, so saving it unmoved keeps another member's use", async () => {
   const server = naming(doubted(honey)).answers(
     RecordPantryStockCheckDocument,

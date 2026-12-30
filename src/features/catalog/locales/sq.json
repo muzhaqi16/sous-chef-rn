@@ -386,6 +386,9 @@
   "stockChange": {
     "now": "{{name}}: {{amount}}",
     "noneLeft": "{{name}}: mbaroi",
+    "nowOutOfStock": "Tani te Pa stok",
+    "ranOut_one": "Ka mbaruar {{count}} ushqim, tani te Pa stok",
+    "ranOut_other": "Kanë mbaruar {{count}} ushqime, tani te Pa stok",
     "bought": "Blerë: {{amount}}",
     "used": "Përdorur: {{amount}}",
     "cooked": "Gatuar: {{amount}}",

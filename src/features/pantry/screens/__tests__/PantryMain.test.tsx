@@ -21,6 +21,7 @@ import {
   renderTabOnDevice,
 } from '#/test-utils/builders/homeTabs';
 import { standIn, standInText } from '#/test-utils/builders/renderOnDevice';
+import { saidRecorded } from '#/test-utils/stockMessages';
 import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import {
@@ -153,6 +154,7 @@ function renderPantryTab({
   layout,
   server,
   writesTo,
+  realLinks,
   sort,
   progress,
   tipsOn,
@@ -174,6 +176,8 @@ function renderPantryTab({
   server?: EdgeServer;
   /** Writes go to this server; no feed runs. */
   writesTo?: EdgeServer;
+  /** Writes that can't be sent wait in the app's own queue. */
+  realLinks?: boolean;
   /** The account's pantry order; unstated, the server's default. */
   sort?: PantryItemOrder;
   /** The tutorial keys of an account signed up today; none unless said. */
@@ -218,7 +222,7 @@ function renderPantryTab({
           ],
       layout,
       ...(server && { link: server.link, feed: true }),
-      ...(writesTo && { link: writesTo.link }),
+      ...(writesTo && { link: writesTo.link, realLinks }),
     },
   );
 }
@@ -242,6 +246,15 @@ const takeAction = (itemName: string, actionName: string) =>
   fireEvent(rowOf(itemName), 'accessibilityAction', {
     nativeEvent: { actionName },
   });
+
+/** Records all there is of a row as used, from its swipe action. */
+const useUp = async (itemName: string) => {
+  takeAction(itemName, 'consume');
+  fireEvent.press(
+    screen.getByRole('button', { name: t('consumeItem.useAll') }),
+  );
+  await save();
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -636,11 +649,7 @@ describe('food that has run out', () => {
     expect(countOn('fridge')).toBe('2');
     expect(countOn('outOfStock')).toBe('2');
 
-    takeAction('Milk', 'consume');
-    fireEvent.press(
-      screen.getByRole('button', { name: t('consumeItem.useAll') }),
-    );
-    await save();
+    await useUp('Milk');
     await server.receives(CreatePantryItemUsageDocument);
 
     expect(shownOf(...foods)).toEqual(['Eggs']);
@@ -649,6 +658,25 @@ describe('food that has run out', () => {
     await pickPlace('outOfStock');
     expect(shownOf(...foods)).toEqual(['Milk', 'Oat milk', 'Rice']);
     expect(screen.queryByTestId(pantryTestIDs.sortButton)).toBeNull();
+  });
+
+  it('is said to have gone to the filter, unless another row holds the food', async () => {
+    const server = new EdgeServer();
+    const cartons = [milk, { ...milk, id: 'farm', name: 'Farm milk' }];
+    renderPantryTab({
+      pantries: [{ ...kitchen, items: cartons }],
+      writesTo: server,
+    });
+
+    await useUp('Milk');
+    await server.receives(CreatePantryItemUsageDocument);
+    await useUp('Farm milk');
+    await server.receives(CreatePantryItemUsageDocument, 2);
+
+    expect(saidRecorded()).toEqual([
+      'Milk: none left | Used 1 pc',
+      'Farm milk: none left | Used 1 pc · Now under Out of stock',
+    ]);
   });
 
   it('keeps the filter for who is on it when the last of it is bought again', async () => {
@@ -670,6 +698,33 @@ describe('food that has run out', () => {
     await user.press(screen.getByText(t('pantryScreen.showAll')));
     expect(screen.getByText('Milk')).toBeVisible();
     expect(countOn('outOfStock')).toBeNull();
+  });
+
+  it('counts as newly added once it is bought again, with no connection too', async () => {
+    const added = (daysAgo: number) =>
+      `${addDaysToKey(todayKey(), -daysAgo)}T08:00:00.000Z`;
+    renderPantryTab({
+      pantries: [
+        {
+          ...kitchen,
+          items: [
+            { ...ranOut(milk, 1), createdAt: added(290) },
+            aPantryItem({ id: 'eggs', name: 'Eggs', createdAt: added(9) }),
+            aPantryItem({ id: 'bread', name: 'Bread', createdAt: added(3) }),
+          ],
+        },
+      ],
+      writesTo: new EdgeServer().health('down'),
+      realLinks: true,
+      sort: { field: 'ADDED_AT', direction: 'DESC' },
+    });
+    await pickPlace('outOfStock');
+
+    takeAction('Milk', 'restock');
+    await save();
+    await pickPlace('all');
+
+    expect(shownOf('Milk', 'Eggs', 'Bread')).toEqual(['Milk', 'Bread', 'Eggs']);
   });
 
   it('is found by name below what is there, a finished brand of a food held in another too', async () => {

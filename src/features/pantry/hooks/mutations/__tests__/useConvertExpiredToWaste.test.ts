@@ -80,7 +80,7 @@ describe('useConvertExpiredToWaste', () => {
     });
     sentOnce(server);
     expect(saidRecorded()).toEqual([
-      'Item item-1: none left | Threw out what had expired',
+      'Item item-1: none left | Threw out what had expired · Now under Out of stock',
     ]);
   });
 

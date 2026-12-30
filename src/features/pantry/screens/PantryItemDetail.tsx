@@ -70,7 +70,10 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
   const data = usePantryItemDetailData(itemId);
   // A deleted stack stays on screen while the screen leaves: its removal lands
   // on the device first, and an absent row would read as a failed load.
-  const [deleting, setDeleting] = useState<PantryItemDetailData['item']>(null);
+  const [deleting, setDeleting] = useState<Pick<
+    PantryItemDetailData,
+    'item' | 'stockedAt'
+  > | null>(null);
   const {
     item: liveItem,
     deletedOnServer,
@@ -81,7 +84,7 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
     isUnconfirmed,
     refreshAll,
   } = data;
-  const item = liveItem ?? deleting;
+  const { item, stockedAt } = liveItem ? data : deleting ?? data;
 
   // Merged away: the survivor takes this screen's place, so Back still leads
   // where it did.
@@ -101,7 +104,7 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
     selectedShoppingListId,
     // Only a delete leaves from here.
     goBack: () => {
-      setDeleting(liveItem);
+      setDeleting(data);
       goBack();
     },
     onAddToShoppingListNeedsList: () =>
@@ -254,6 +257,7 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
       >
         <PantryItemQuantitySection
           item={item}
+          stockedAt={stockedAt}
           quantityText={quantityText}
           opened={sole ? openedLabel(sole, t) : null}
           jobs={
@@ -273,6 +277,7 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
         <PantryItemInfoSections
           itemId={itemId}
           item={item}
+          stockedAt={stockedAt}
           data={data}
           actions={actions}
           canEdit={permissions.canEditItems}

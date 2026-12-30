@@ -6,6 +6,7 @@ import { amountMoved } from '#entities/pantryItem/domain/stackAmount';
 import { estimatedExpiryOf } from '#entities/pantryItem/domain/stackExpiry';
 import { joinedStockOf } from '#entities/pantryItem/domain/stockCount';
 import {
+  hasRunOut,
   leftAsRead,
   leftReadingOf,
 } from '#entities/pantryItem/domain/stockDisplay';
@@ -13,6 +14,7 @@ import {
   addedStockNow,
   answeredStackNow,
   batchesOfStackNow,
+  foodsOutNow,
   pantryItemsNow,
   type AddedStock,
 } from '#entities/pantryItem/pantryItemData';
@@ -106,10 +108,12 @@ export function useStockMessage() {
     const now = amount
       ? t('stockChange.now', { name, amount: unbroken(amount) })
       : name;
-    const holds =
-      stack.heldQuantity > 0 ? now : t('stockChange.noneLeft', { name });
+    const isEmpty = isKnown && hasRunOut(stack);
+    const holds = isEmpty ? t('stockChange.noneLeft', { name }) : now;
+    const isOut = isEmpty && foodsOutNow([id], { byName: withoutAccount }) > 0;
+    const whereNow = isOut ? t('stockChange.nowOutOfStock') : null;
     toastService.success(isKnown ? holds : name, {
-      detail: details.filter(Boolean).join(' · ') || undefined,
+      detail: [...details, whereNow].filter(Boolean).join(' · ') || undefined,
       // Until the server says what an add is counted in, no count can be given.
       action: amount
         ? { label: t('stockChange.fix'), onPress: () => openFixCount(id) }

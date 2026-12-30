@@ -454,6 +454,8 @@ describe('what the pantry holds already', () => {
     unit: { symbol: 'pc' },
     storageState: 'AMBIENT',
   };
+  const NOW = new Date().toISOString();
+  const LAST_YEAR = '2025-03-01T12:00:00.000Z';
 
   it('is said of a product the add joins, and in another place where', async () => {
     scanned(TOMATO_CODE);
@@ -472,6 +474,34 @@ describe('what the pantry holds already', () => {
           place: t('storageState.AMBIENT'),
         }),
       ),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['today', [{ id: 'new', quantity: 2, createdAt: NOW }]],
+    [
+      'again today, after it had run out',
+      [
+        {
+          id: 'old',
+          quantity: 0,
+          status: 'DEPLETED' as const,
+          createdAt: LAST_YEAR,
+          depletedAt: LAST_YEAR,
+        },
+        { id: 'new', quantity: 2, createdAt: NOW },
+      ],
+    ],
+  ])('says so of food added %s', async (_when, batches) => {
+    scanned(TOMATO_CODE);
+    await openFound(1, {
+      seed: aKitchen({
+        items: [{ ...HELD, createdAt: batches[0]?.createdAt, batches }],
+      }),
+    });
+
+    expect(
+      screen.getByText(new RegExp(`${t('scanList.addedToday')}$`)),
     ).toBeVisible();
   });
 

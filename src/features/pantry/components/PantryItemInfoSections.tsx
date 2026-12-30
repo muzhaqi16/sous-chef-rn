@@ -25,6 +25,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 interface PantryItemInfoSectionsProps {
   itemId: string;
   item: PantryItemDetail;
+  stockedAt: string | null;
   data: Pick<
     PantryItemDetailData,
     'batches' | 'batchPricing' | 'batchTotalCount' | 'history'
@@ -37,6 +38,7 @@ interface PantryItemInfoSectionsProps {
 export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   itemId,
   item,
+  stockedAt,
   data: { batches, batchPricing, batchTotalCount, history },
   actions,
   canEdit,
@@ -80,6 +82,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
       <DetailSection dividedRows>
         <PantryDetailInfo
           item={item}
+          stockedAt={stockedAt}
           brandName={item.brandName}
           // The catalog's package has a row of its own, with its count.
           packageSizeText={packageSizeText(
