@@ -125,7 +125,7 @@ export function buildMoveToPantryInput(
       amount,
       landsIn,
       measurementProfile,
-      storageState: values.storageState,
+      storageState: values.storageState ?? undefined,
       expiresOn: values.expirationDate
         ? toDateKey(values.expirationDate)
         : undefined,

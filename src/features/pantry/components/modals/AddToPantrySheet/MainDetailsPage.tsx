@@ -15,11 +15,8 @@ import { BrandAutocompleteField } from '#features/catalog/ui/autocomplete/BrandA
 import { CategoryAutocompleteField } from '#features/catalog/ui/autocomplete/CategoryAutocompleteField';
 import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
 import { DatePickerField } from '#components/molecules/DatePickerField';
-import { SegmentedControl } from '#components/molecules/SegmentedControl';
-import {
-  STORAGE_STATES,
-  type StorageState,
-} from '#entities/pantryItem/domain/pantryItem';
+import { StorageStateControl } from '#features/catalog/ui/StorageStateControl';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 
 export interface MainDetailsPageProps {
@@ -37,8 +34,8 @@ export interface MainDetailsPageProps {
   ) => void;
   expirationDate: Date | null;
   setExpirationDate: (value: Date | null) => void;
-  storageState: StorageState;
-  setStorageState: (value: StorageState) => void;
+  storageState: StorageState | null;
+  setStorageState: (value: StorageState | null) => void;
   insets: { bottom: number };
 }
 
@@ -55,12 +52,6 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
 }) => {
   const { t } = useTranslation('pantry');
   const expiryPlaceholder = useExpiryPlaceholder();
-  // Keyed off the enum like every other StorageState picker, so `NONE` — which
-  // `STORAGE_STATES` puts in this list — gets a label instead of
-  // falling through to the raw "NONE". The composed key is a `TranslationKey`,
-  // so typecheck fails if codegen adds a member this namespace lacks.
-  const formatStorageStateLabel = (state: StorageState) =>
-    t(`storageState.${state}`);
   return (
     <BottomSheetFormScrollView
       key="main"
@@ -143,12 +134,11 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
         />
 
         {/* Storage State */}
-        <SegmentedControl
+        <StorageStateControl
           label={t('labels.storage')}
-          options={STORAGE_STATES}
           value={storageState}
           onChange={setStorageState}
-          formatLabel={formatStorageStateLabel}
+          offersUsual
         />
       </DropdownStack>
     </BottomSheetFormScrollView>

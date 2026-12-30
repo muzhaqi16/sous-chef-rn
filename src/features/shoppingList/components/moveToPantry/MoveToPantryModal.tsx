@@ -244,6 +244,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
               label={t('moveToPantry.storageType')}
               value={field.value}
               onChange={field.onChange}
+              offersUsual
             />
           )}
         />

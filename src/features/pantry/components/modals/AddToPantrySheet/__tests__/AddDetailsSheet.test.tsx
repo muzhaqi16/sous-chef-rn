@@ -568,11 +568,10 @@ describe('units typed, not picked', () => {
 });
 
 describe('where it is kept', () => {
+  const chosen = (name: string) =>
+    screen.getByRole('radio', { name, checked: true });
   const stateChosen = (state: StorageState) =>
-    screen.getByRole('radio', {
-      name: t(`storageState.${state}`),
-      checked: true,
-    });
+    chosen(t(`storageState.${state}`));
 
   /** Types a location and picks it from the pantry's. */
   const pickLocation = (typed: string, name: string) => {
@@ -584,9 +583,11 @@ describe('where it is kept', () => {
     fireEvent.press(screen.getByText(name));
   };
 
-  it("takes a picked location's temperature", () => {
+  it("is the food's usual place until a location with its own temperature is picked", () => {
     renderSheet();
-    expect(stateChosen(StorageState.Ambient)).toBeTruthy();
+    expect(
+      chosen(translateIn('catalog')('storageStateControl.usual')),
+    ).toBeTruthy();
 
     pickLocation('Chest', 'Chest freezer');
 

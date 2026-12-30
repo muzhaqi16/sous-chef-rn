@@ -3,7 +3,6 @@ import {
   moveToPantryDefaults,
   moveToPantrySchema,
 } from '../moveToPantryFormConfig';
-import { StorageState } from '#graphql/generated/schemaTypes';
 
 /**
  * A field the person can fix is reported ON the field: an alert covers the form
@@ -12,7 +11,7 @@ import { StorageState } from '#graphql/generated/schemaTypes';
  */
 describe('the move-to-pantry schema', () => {
   const filled = {
-    ...moveToPantryDefaults(StorageState.Ambient),
+    ...moveToPantryDefaults(),
     pantryId: 'pantry-1',
     quantityInput: '2',
     // As the form holds a typed unit once it names it.

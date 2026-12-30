@@ -123,7 +123,7 @@ export function usePantryItemSubmission({
         },
       },
       storage: {
-        storageState,
+        storageState: storageState ?? undefined,
         condition,
         location: refByIdOrName(selectedStorageLocationId, storageLocation),
         storageNotes: storageNotes.trim() || undefined,

@@ -44,7 +44,7 @@ export const addPantryItemDefaults = (
   brand: '',
   category: '',
   expirationDate: null,
-  storageState: 'AMBIENT',
+  storageState: null,
   quantityInput: '1',
   unit: '',
   unitId: null,
@@ -98,7 +98,10 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
   brand: string().defined(),
   category: string().defined(),
   expirationDate: date().nullable().defined(),
-  storageState: mixed<StorageState>().oneOf(STORAGE_STATES).defined(),
+  storageState: mixed<StorageState>()
+    .oneOf(STORAGE_STATES)
+    .nullable()
+    .defined(),
   unit: string().defined(),
   // A typed unit neither the device nor the API names: the API refuses it.
   unitId: string()

@@ -118,7 +118,7 @@ export function useMoveToPantryForm({
   } = useForm<MoveToPantryFormValues>({
     resolver: yupResolver(moveToPantrySchema),
     defaultValues: {
-      ...moveToPantryDefaults('AMBIENT'),
+      ...moveToPantryDefaults(),
       quantityInput: formatQuantityForInput(seedQuantity) || '1',
       unitValue: resolvedUnit.label,
       unitId: resolvedUnit.id,

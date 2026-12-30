@@ -144,7 +144,8 @@ export type AddPantryItemFormData = {
   brand: string;
   category: string;
   expirationDate: Date | null;
-  storageState: StorageState;
+  /** Null is where the food is usually kept, which the server knows. */
+  storageState: StorageState | null;
   // Page 2 — Details
   quantityInput: string;
   unit: string;

@@ -1,7 +1,11 @@
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { categoryRows } from '#entities/category/categoryRows.generated';
-import { ExpiryKind, StorageType } from '#graphql/generated/schemaTypes';
+import {
+  ExpiryKind,
+  StorageState,
+  StorageType,
+} from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import { decodeRow } from '#replica/rowTables';
@@ -144,6 +148,34 @@ describe('completeLocalStack', () => {
       shelfLifeDays: null,
       shelfLifeOpenedDays: 9,
     });
+  });
+
+  it('is kept where it was said to be, else where its item is', () => {
+    const cache = makeCache();
+    seedFragment(cache, {
+      fragment: gql`
+        fragment KeptItem on Item {
+          id
+          storageState
+        }
+      `,
+      data: {
+        __typename: 'Item',
+        id: 'item-4',
+        storageState: StorageState.Frozen,
+      },
+    });
+    const peas = { itemName: 'Peas', itemId: 'item-4' };
+
+    expect(
+      stackOf({ ...peas, storageState: StorageState.Refrigerated }, cache)
+        .storageState,
+    ).toBe(StorageState.Refrigerated);
+    expect(stackOf(peas, cache).storageState).toBe(StorageState.Frozen);
+    // An item the device knows nothing of.
+    expect(stackOf({ itemName: 'Loose tea' }).storageState).toBe(
+      StorageState.Ambient,
+    );
   });
 
   it('names a free-text row with what was typed', () => {

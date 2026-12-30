@@ -144,7 +144,8 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   // `value` + `setValue` prop interfaces rather than each being rewritten.
   const setQuantityInput = (v: string) => setField('quantityInput', v);
   const setUnit = (v: string) => setField('unit', v);
-  const setStorageState = (v: StorageState) => setField('storageState', v);
+  const setStorageState = (v: StorageState | null) =>
+    setField('storageState', v);
   const setSizeInput = (v: string) => setField('sizeInput', v);
   const setSizeUnit = (v: string) => setField('sizeUnitDisplay', v);
   const setExpirationDate = (v: Date | null) => setField('expirationDate', v);

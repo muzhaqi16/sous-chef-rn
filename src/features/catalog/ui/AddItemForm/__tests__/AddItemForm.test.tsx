@@ -216,6 +216,20 @@ describe('an edit', () => {
 });
 
 describe('the form', () => {
+  it('files a new item as food, unless another type is picked', async () => {
+    openForm();
+    named('Oat milk');
+
+    await save();
+    expect(sent().type).toBe('FOOD');
+
+    await toPage(t('addItemForm.tabs.product'));
+    await userEvent.setup().press(screen.getByText(t('itemType.FOOD')));
+    await userEvent.setup().press(screen.getByText(t('itemType.DRINK')));
+    await save();
+    expect(sent().type).toBe('DRINK');
+  });
+
   it('tags a food stamp item', async () => {
     openForm();
     named('Oat milk');

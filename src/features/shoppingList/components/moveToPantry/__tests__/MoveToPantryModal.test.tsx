@@ -354,6 +354,25 @@ describe('MoveToPantryModal', () => {
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
+  it('goes where the food is usually kept, unless a place is picked', async () => {
+    const onConfirm = jest.fn().mockResolvedValue(false);
+    renderSheet({ onConfirm });
+
+    await confirm();
+    expect(onConfirm.mock.lastCall?.[0]).toHaveProperty(
+      'storageState',
+      undefined,
+    );
+
+    fireEvent.press(
+      screen.getByRole('radio', { name: t('storageState.FROZEN') }),
+    );
+    await confirm();
+    expect(onConfirm.mock.lastCall?.[0]).toMatchObject({
+      storageState: 'FROZEN',
+    });
+  });
+
   describe('the store it was bought at', () => {
     const storeLine = () =>
       screen.queryByTestId(shoppingListTestIDs.moveToPantryStore);

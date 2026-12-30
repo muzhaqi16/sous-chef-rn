@@ -181,7 +181,8 @@ export function completeLocalStack(
       : row.location
       ? localStorageLocation(null, row.location)
       : null,
-    storageState: row.storageState ?? fields.storageState,
+    // Named nowhere, it goes where its item is kept, as the server puts it.
+    storageState: row.storageState ?? item.storageState,
     expiresOn: row.expiresOn ?? null,
     // A date on a new row was typed, so stated; none waits for the server's estimate.
     expiryKind: typedExpiryKind(row.expiresOn ?? null),

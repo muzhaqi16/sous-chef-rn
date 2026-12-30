@@ -225,7 +225,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
       imageUrl: '',
       tags: [],
       storageState: 'AMBIENT',
-      type: 'FOUNDATION',
+      type: 'FOOD',
       shelfLifeDays: undefined,
       shelfLifeOpenedDays: undefined,
       baseDimension: '',
