@@ -220,6 +220,37 @@ function forgetLapsed(tx: RowWriter, scopeId: string): void {
   tx.read('DELETE FROM kept_table WHERE scope_id = ?', [scopeId]);
 }
 
+/**
+ * Marks a scope held whole in `tables` by an answer that gives it no position,
+ * in the transaction that lands its rows. The feed still reads it in full.
+ */
+export function markHeldWhole(
+  tx: RowWriter,
+  kind: string,
+  scopeId: string,
+  tables: TableNames,
+): void {
+  for (const table of tables) {
+    tx.read(
+      'INSERT OR REPLACE INTO kept_table (scope_id, kind, table_name) VALUES (?, ?, ?)',
+      [scopeId, kind, table],
+    );
+  }
+}
+
+/** The scopes held with no position, by id, and each one's kind. */
+export const scopesWithoutPosition = (
+  store: RowStore,
+): ReadonlyMap<string, { readonly kind: string }> =>
+  new Map(
+    store
+      .read('SELECT DISTINCT scope_id, kind FROM kept_table')
+      .map(({ scope_id: scopeId, kind }) => [
+        String(scopeId),
+        { kind: String(kind) },
+      ]),
+  );
+
 /** Where a scope's read reached, one an update made lapse included. */
 export function lastCursorOf(store: RowStore, scopeId: string): string | null {
   const [last] = store.read(
@@ -296,7 +327,8 @@ export type TableNames = readonly [string, ...string[]];
 
 /**
  * The scopes held whole in the tables bound to it (`heldBy`): those the feed
- * has read in full, and those an update made lapse that kept all these tables.
+ * has read in full, those an update made lapse that kept all these tables, and
+ * those read ahead of the feed (`markHeldWhole`).
  */
 const HELD_SCOPES =
   'SELECT scope_id, kind FROM sync_cursor UNION ALL SELECT scope_id, kind FROM kept_table ' +

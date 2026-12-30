@@ -1,7 +1,15 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
+import {
+  aMealPlan,
+  aPlannedMeal,
+  aPlanNotRead,
+} from '#/test-utils/builders/mealPlan';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { useHeldMealPlans, usePlannedMeals } from '../mealPlanData';
+import {
+  useHeldMealPlans,
+  useHeldPlanCovering,
+  usePlannedMeals,
+} from '../mealPlanData';
 
 const ONLINE = { active: true, offline: false };
 
@@ -55,6 +63,24 @@ describe('meal plan data', () => {
     const { plans } = renderHook(() => useHeldMealPlans(ONLINE)).result.current;
 
     expect(plans?.map(plan => plan.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('names the plan covering a day before every plan is held, as the API picks it', () => {
+    const covering = (id: string, startsOn: string, createdAt: string) =>
+      aMealPlan({ id, startsOn, endsOn: '2026-03-15', createdAt });
+    seedDevice(
+      covering('earlier', '2026-03-02', '2026-03-04T08:00:00.000Z'),
+      covering('made-first', '2026-03-09', '2026-03-01T08:00:00.000Z'),
+      covering('made-last', '2026-03-09', '2026-03-02T08:00:00.000Z'),
+      aPlanNotRead,
+    );
+    const planOn = (day: string | null) =>
+      renderHook(() => useHeldPlanCovering(day)).result.current?.id;
+
+    expect(planOn('2026-03-15')).toBe('made-last');
+    expect(planOn('2026-03-08')).toBe('earlier');
+    expect(planOn('2026-03-16')).toBeUndefined();
+    expect(planOn(null)).toBeUndefined();
   });
 
   it('follows a plan’s edit, and keeps each other plan’s value', () => {

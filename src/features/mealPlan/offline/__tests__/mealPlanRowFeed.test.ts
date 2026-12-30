@@ -1,20 +1,35 @@
+import { createElement, type PropsWithChildren } from 'react';
+import type { ApolloClient } from '@apollo/client';
+import { ApolloProvider } from '@apollo/client/react';
+import { renderHook } from '@testing-library/react-native';
 import { registerApolloClient } from '#apollo/clientRegistry';
 import { clearPositions } from '#replica/feedPositions';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
-import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
+import {
+  endReplicaProcess,
+  holdsScope,
+  restoreReplica,
+} from '#replica/localReplica';
 import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import {
+  aPlanToday,
   clientOver,
+  fault,
   page,
   pulled,
   wholeList,
   type Server,
 } from '#/test-utils/feedServer';
+import { MEAL_PLAN_TABLES } from '#entities/mealPlan/planReads';
+import { usePlannedRecipe } from '#features/mealPlan/hooks/usePlannedRecipe';
+import { UpdateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import { todayKey } from '#utils/dateUtils';
 import { heldMealPlan, heldPlanMeals } from '../useRowMealPlans';
 import { mealPlanFeedOnStore } from '../mealPlanRowFeed';
 
@@ -60,6 +75,102 @@ afterEach(() => {
   resetSessionScopedStores();
   endReplicaProcess();
   clearPositions();
+});
+
+/** Asks for the plan covering today, and lands what came. */
+async function readFirst(client: ApolloClient): Promise<boolean> {
+  const land = await mealPlanFeedOnStore.readFirst?.(client, () => true);
+  land?.();
+  return !!land;
+}
+
+const holdsPlan = () => {
+  const store = heldReplica();
+  return !!store && holdsScope(store, PLAN, MEAL_PLAN_TABLES);
+};
+
+describe('the plan covering today, read ahead of the feed', () => {
+  const soup = {
+    __typename: 'Recipe',
+    id: 'recipe-1',
+    version: 1,
+    name: 'Soup',
+  };
+
+  it('lands every page of its meals at once, each naming its recipe', async () => {
+    const asked: unknown[] = [];
+    const client = openWith({
+      todaysPlan: variables => {
+        asked.push(variables);
+        return variables.after
+          ? aPlanToday(PLAN, [meal('mpi-2')])
+          : aPlanToday(
+              PLAN,
+              [{ ...meal('mpi-1'), recipe: { id: soup.id }, recipeCard: soup }],
+              'page-2',
+            );
+      },
+    });
+
+    await readFirst(client);
+
+    expect(asked).toEqual([
+      { today: todayKey(), after: null },
+      { today: todayKey(), after: 'page-2' },
+    ]);
+    expect(mealIds()).toEqual(['mpi-1', 'mpi-2']);
+    expect(holdsPlan()).toBe(true);
+    // The feed still reads it in full: this answer gives no position.
+    expect(cursorOf(PLAN)).toBeUndefined();
+    const { result } = renderHook(() => usePlannedRecipe('recipe-1'), {
+      wrapper: ({ children }: PropsWithChildren) =>
+        createElement(ApolloProvider, { client, children }),
+    });
+    expect(result.current.card?.name).toBe('Soup');
+  });
+
+  it.each<[string, Partial<Server>]>([
+    ['no plan covers today', {}],
+    ['the read fails', { todaysPlan: () => fault() }],
+    [
+      'another plan covers today by its next page',
+      {
+        todaysPlan: ({ after }) =>
+          after
+            ? aPlanToday('plan-2', [])
+            : aPlanToday(PLAN, [meal('mpi-1')], 'page-2'),
+      },
+    ],
+  ])('lands nothing where %s', async (_, server) => {
+    expect(await readFirst(openWith(server))).toBe(false);
+
+    expect(mealIds()).toEqual([]);
+    expect(holdsPlan()).toBe(false);
+  });
+
+  it('is not asked for again while the device holds it', async () => {
+    const todaysPlan = jest.fn(() => aPlanToday(PLAN));
+    const client = openWith({ todaysPlan });
+    await readFirst(client);
+
+    await readFirst(client);
+
+    expect(todaysPlan).toHaveBeenCalledTimes(1);
+  });
+
+  // The answer may already hold the change, and does not say so.
+  it('leaves the plan to the feed while a change waits to be sent', async () => {
+    const client = openWith({ todaysPlan: () => aPlanToday(PLAN) });
+    heldReplicaWrites()?.begin({
+      id: 'write-1',
+      operationName: operationNameOf(UpdateMealPlanItemDocument),
+      document: UpdateMealPlanItemDocument,
+      variables: { input: { id: 'mpi-1' } },
+      inputs: {},
+    });
+
+    expect(await readFirst(client)).toBe(false);
+  });
 });
 
 describe('the plan feed over the replica', () => {

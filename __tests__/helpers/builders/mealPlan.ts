@@ -26,7 +26,7 @@ import {
 } from '#entities/mealPlan/mealTemplateRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
-import { reachOf } from '#replica/localReplica';
+import { reachOf, writeReach } from '#replica/localReplica';
 import type { RowTable } from '#replica/rowTables';
 import { heldRow } from '#replica/useRow';
 import {
@@ -139,6 +139,16 @@ export const aMealPlan = ({
 export const noMealPlans: Seed = {
   land() {
     landPlans([]);
+  },
+};
+
+/** One more plan the person reaches, which the feed has not read yet. */
+export const aPlanNotRead: Seed = {
+  land() {
+    const plans = reached(SyncScopeKind.MealPlan);
+    heldReplica()?.transaction(tx =>
+      writeReach(tx, SyncScopeKind.MealPlan, [...plans, 'plan-not-read']),
+    );
   },
 };
 

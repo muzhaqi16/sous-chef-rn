@@ -1,0 +1,25 @@
+# The plan covering today, its meals the earliest day first, and the card each
+# names its recipe by: what Today shows, ahead of the feed (`todaysPlan.ts`).
+query TodaysPlan($today: LocalDate!, $after: String) {
+  currentMealPlan(today: $today) {
+    id
+    ...mealPlanFeed_plan
+    mealPlanItemsConnection(first: 100, after: $after) {
+      edges {
+        node {
+          id
+          ...mealPlanFeed_meal
+          # Under its own name: a meal's stored `recipe` holds the key alone.
+          recipeCard: recipe {
+            id
+            ...useRecipeSummaries_recipe
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}

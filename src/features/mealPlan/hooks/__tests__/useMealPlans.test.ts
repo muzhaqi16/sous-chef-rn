@@ -1,5 +1,9 @@
 import { anAccount } from '#/test-utils/builders/account';
-import { aMealPlan, noMealPlans } from '#/test-utils/builders/mealPlan';
+import {
+  aMealPlan,
+  aPlanNotRead,
+  noMealPlans,
+} from '#/test-utils/builders/mealPlan';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
@@ -30,6 +34,20 @@ describe('useMealPlans', () => {
   it('is loading while the feed has not brought every plan', () => {
     const { result } = renderPlans(signedIn);
 
+    expect(result.current.loading).toBe(true);
+    expect(result.current.hasResult).toBe(false);
+    expect(result.current.mealPlans).toEqual([]);
+  });
+
+  it('names today’s plan while the feed is still bringing the others', () => {
+    const { result } = renderPlans(
+      signedIn,
+      plan('active', YESTERDAY, TOMORROW),
+      aPlanNotRead,
+    );
+
+    expect(result.current.todaysPlan?.id).toBe('active');
+    expect(result.current.currentPlan?.id).toBe('active');
     expect(result.current.loading).toBe(true);
     expect(result.current.hasResult).toBe(false);
     expect(result.current.mealPlans).toEqual([]);

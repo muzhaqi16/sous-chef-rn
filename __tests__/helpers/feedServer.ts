@@ -20,6 +20,7 @@ import {
   type SyncScopeInput,
   type SyncSnapshotsInput,
 } from '#graphql/generated/schemaTypes';
+import { todayKey } from '#utils/dateUtils';
 import { isRecord } from '#utils/isRecord';
 import {
   ListFeedChangesDocument,
@@ -37,6 +38,10 @@ import {
   MealPlanFeedChangesDocument,
   MealPlanFeedSnapshotDocument,
 } from '#features/mealPlan/offline/mealPlanFeed.generated';
+import {
+  TodaysPlanDocument,
+  type TodaysPlanQueryVariables,
+} from '#features/mealPlan/offline/todaysPlan.generated';
 import {
   UserFeedChangesDocument,
   UserFeedSnapshotDocument,
@@ -105,6 +110,8 @@ export interface Server {
   homeSnapshot: (input: ScopeSnapshotInput) => Answer;
   planPull: (input: SyncChangesInput) => Answer;
   planSnapshot: (input: ScopeSnapshotInput) => Answer;
+  /** The plan covering today, asked for ahead of the reach; none unless stated. */
+  todaysPlan: (variables: TodaysPlanQueryVariables) => Answer;
   accountPull: (input: SyncChangesInput) => Answer;
   accountSnapshot: (input: ScopeSnapshotInput) => Answer;
   recipePull: (input: SyncChangesInput) => Answer;
@@ -126,6 +133,26 @@ export const wholeList = (
   rows: unknown[],
   overrides: Record<string, unknown> = {},
 ) => ({ data: aFeedSnapshot(rows, overrides) });
+
+/** A page of the plan covering today, its meals as given; `next` where more follow. */
+export const aPlanToday = (
+  id: string,
+  meals: readonly Record<string, unknown>[] = [],
+  next: string | null = null,
+) => ({
+  data: {
+    currentMealPlan: {
+      __typename: 'MealPlan',
+      id,
+      startsOn: todayKey(),
+      endsOn: todayKey(),
+      mealPlanItemsConnection: {
+        edges: meals.map(meal => ({ node: { mealPlanId: id, ...meal } })),
+        pageInfo: { hasNextPage: next !== null, endCursor: next },
+      },
+    },
+  },
+});
 
 export const pulls: SyncChangesInput[] = [];
 export const pantryPulls: SyncChangesInput[] = [];
@@ -354,6 +381,11 @@ export function clientOver(server: Partial<Server>): ApolloClient {
           madeIn,
           MealPlanFeedSnapshotDocument,
           batched(server.planSnapshot ?? (() => wholeList([]))),
+        ),
+        mock(
+          madeIn,
+          TodaysPlanDocument,
+          server.todaysPlan ?? (() => ({ data: { currentMealPlan: null } })),
         ),
         mock(madeIn, UserFeedChangesDocument, ({ input }) =>
           (server.accountPull ?? (() => pulled([])))(input),

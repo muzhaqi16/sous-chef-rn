@@ -1,5 +1,6 @@
-# A recipe as a planned meal or a suggestion names it. A pick writes it, so a
-# meal names its recipe before the feed reads the recipe's row.
+# A recipe as a planned meal or a suggestion names it. A pick and the start-up
+# read of today's plan write it, so a meal names its recipe before the feed
+# reads the recipe's row.
 fragment useRecipeSummaries_recipe on Recipe {
   id
   version

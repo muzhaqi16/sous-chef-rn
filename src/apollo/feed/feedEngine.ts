@@ -27,7 +27,11 @@ import {
   holdPosition,
   positionOf,
 } from '#replica/feedPositions';
-import { keptAcrossSessions } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
+import {
+  keptAcrossSessions,
+  scopesWithoutPosition,
+} from '#replica/localReplica';
 import {
   adapterOfKind,
   FEED_ADAPTERS,
@@ -308,8 +312,29 @@ export class FeedEngine {
       this.mayAsk()
     ) {
       const reach = this.reachToRead();
+      if (reach && !this.reachRead) this.readFirst(session);
       if (reach && !(await this.readReachable(session, reach))) return;
       if (!(await this.pullOwed(session, readInFull))) return;
+    }
+  }
+
+  /**
+   * Asks for what the first screen shows, beside the session's first read of
+   * the reach. The pass neither waits for it nor fails with it: it reads the
+   * same scopes in its turn.
+   */
+  private readFirst(session: number): void {
+    const client = requireApolloClient();
+    const mayAsk = () => this.isCurrent(session) && this.mayAsk();
+    for (const kind of this.kinds) {
+      this.adapterFor(kind)
+        ?.readFirst?.(client, mayAsk)
+        .then(land => {
+          if (this.isCurrent(session)) land?.();
+        })
+        .catch((error: unknown) => {
+          logger.warn('Feed: a first read stopped', error);
+        });
     }
   }
 
@@ -471,12 +496,20 @@ export class FeedEngine {
     });
   }
 
-  /** Removes the held scopes of `kinds` the read did not reach, and names them. */
+  /**
+   * Removes the held scopes of `kinds` the read did not reach, those held with
+   * no position included, and names them.
+   */
   private evictMissing(
     reached: ReadonlyMap<string, unknown>,
     kinds: readonly SyncScopeKind[],
   ): ReachedScope[] {
-    const gone = [...heldScopes()].flatMap(([id, { kind }]) => {
+    const store = heldReplica();
+    const held = new Map<string, { readonly kind: string }>([
+      ...(store ? scopesWithoutPosition(store) : []),
+      ...heldScopes(),
+    ]);
+    const gone = [...held].flatMap(([id, { kind }]) => {
       const adapter = this.adapterFor(kind);
       return !reached.has(id) &&
         adapter &&

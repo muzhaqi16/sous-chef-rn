@@ -1,15 +1,9 @@
-import { asc, eq } from 'drizzle-orm';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { holdsKind, reachOf, type TableNames } from '#replica/localReplica';
-import { rowDb } from '#replica/rowDb';
 import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
-import {
-  mealPlanItemRows,
-  type MealPlanItemRow,
-} from './mealPlanRows.generated';
 import {
   heldReadLoading,
   readFeedAgain,
@@ -79,19 +73,3 @@ export function useOutOfReach(
     !queueStore.holdsCreateFor(id)
   );
 }
-
-/** A plan's meals as rows, by day, then meal of the day. */
-export const readPlanMeals = (
-  store: RowStore,
-  planId: string,
-): MealPlanItemRow[] =>
-  rowDb(store)
-    .select()
-    .from(mealPlanItemRows)
-    .where(eq(mealPlanItemRows.mealPlanId, planId))
-    .orderBy(
-      asc(mealPlanItemRows.plannedOn),
-      asc(mealPlanItemRows.mealType),
-      asc(mealPlanItemRows.id),
-    )
-    .all();

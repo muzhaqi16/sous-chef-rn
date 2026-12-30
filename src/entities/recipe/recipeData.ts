@@ -1,3 +1,4 @@
+import type { ApolloCache } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { heldReplica } from '#replica/heldReplica';
@@ -164,6 +165,18 @@ export function useRecipeSummaries(
       copy && summaryOf(copy),
     );
     return { recipe: recipe ?? null, gone: standing === 'removed' };
+  });
+}
+
+/** Keeps a recipe's card for `useRecipeSummaries` until its row is held. */
+export function keepRecipeCard(
+  cache: ApolloCache,
+  card: RecipeSummary & { readonly version: number },
+): void {
+  cache.writeFragment({
+    fragment: UseRecipeSummaries_RecipeFragmentDoc,
+    fragmentName: 'useRecipeSummaries_recipe',
+    data: { __typename: 'Recipe', version: card.version, ...summaryOf(card) },
   });
 }
 

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { readPlanMeals } from '#entities/mealPlan/heldScopes';
+import { readPlanMeals } from '#entities/mealPlan/planReads';
 import {
   mealPlanItemRows,
   mealPlanRows,

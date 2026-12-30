@@ -18,6 +18,10 @@ fragment MealPlanItemReaders on MealPlanItem {
   plannedOn
   recipe {
     id
+    imageUrl
+    name
+    servings
+    totalTimeMinutes
     version
   }
   servings

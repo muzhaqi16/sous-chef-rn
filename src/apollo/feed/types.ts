@@ -70,6 +70,15 @@ export interface FeedAdapter {
     scopeIds: readonly string[],
     mayAsk?: () => boolean,
   ): Promise<SnapshotsAnswer>;
+  /**
+   * What the first screen shows of this kind, asked for as a session starts,
+   * ahead of the reach: the rows' landing, or null for none. The feed's own
+   * read of the scope still follows.
+   */
+  readFirst?(
+    client: ApolloClient,
+    mayAsk: () => boolean,
+  ): Promise<(() => void) | null>;
   /** Removes the scope's rows and position from the device. */
   evict(scopeId: string): void;
   /** Whether the device holds any of the scope's rows, its own creates included. */
