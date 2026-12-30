@@ -7,6 +7,8 @@ import {
   isWholeWhenSized,
   packageContentsFields,
 } from '#features/catalog/ui/packageContentsRules';
+import { splitsOne } from '#domain/wholeOnes';
+import { parseFractionalInput } from '#utils/fractionUtils';
 import { optionalMoneyRule, quantityRule } from '#utils/validation/common';
 
 const t = translateIn('pantry');
@@ -25,6 +27,8 @@ export interface RestockFormValues
 export interface RestockFormContext {
   /** The restock counts the stack's own packages, so it may state their size. */
   countsPackages: boolean;
+  /** `PantryActionSharedState.wholeOne`: a part of one is refused. */
+  wholeOne: number | null;
 }
 
 export const restockDefaults: RestockFormValues = {
@@ -42,9 +46,8 @@ export const restockDefaults: RestockFormValues = {
 // A size is read only while the stack's own packages are counted: another
 // unit hides its fields, and what they hold is neither checked nor sent.
 export const restockSchema: ObjectSchema<RestockFormValues> = object({
-  quantityInput: quantityRule(() => t('errors.invalidQuantity')).when(
-    '$countsPackages',
-    ([countsPackages], schema) =>
+  quantityInput: quantityRule(() => t('errors.invalidQuantity'))
+    .when('$countsPackages', ([countsPackages], schema) =>
       countsPackages === true
         ? schema.test(
             'whole-packages',
@@ -53,7 +56,16 @@ export const restockSchema: ObjectSchema<RestockFormValues> = object({
               isWholeWhenSized(value, 'COUNT', context.parent.sizeInput),
           )
         : schema,
-  ),
+    )
+    .when('$wholeOne', ([wholeOne], schema) =>
+      typeof wholeOne === 'number'
+        ? schema.test(
+            'whole-ones',
+            () => t('errors.countedWhole'),
+            value => !splitsOne(parseFractionalInput(value) ?? 0, wholeOne),
+          )
+        : schema,
+    ),
   // Hidden with budget & prices off, so left blank: it never blocks.
   totalCostInput: optionalMoneyRule(() => t('errors.invalidAmountPaid')),
   store: mixed<PurchaseStore>().nullable().defined(),

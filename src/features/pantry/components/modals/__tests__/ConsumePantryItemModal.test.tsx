@@ -64,6 +64,16 @@ const HONEY: PantryItemSeed = {
   ],
 };
 
+/** A dozen eggs, one of which is never split. */
+const EGGS: PantryItemSeed = {
+  id: 'eggs',
+  name: 'Eggs',
+  quantity: 12,
+  unit: { symbol: 'pc' },
+  useUnits: [{ symbol: 'pc' }],
+  isWholePortionsOnly: true,
+};
+
 const nothing = () => Promise.resolve();
 
 /** A control on the pantry that opens the use sheet on `itemId`. */
@@ -485,6 +495,25 @@ describe('an amount it cannot use', () => {
     await user.clear(amountField());
     await user.type(amountField(), '7');
     expect(screen.getByText(MORE_THAN_HELD())).toBeOnTheScreen();
+  });
+
+  it('is a part of a food only counted whole, until it is all that is left', async () => {
+    const server = openUse({ ...EGGS, quantity: 2.5 });
+    expect(screen.queryByTestId(pantryTestIDs.packageLevel)).toBeNull();
+
+    typeAmount('1.5');
+    await confirm();
+    expect(screen.getByText(t('errors.countedWhole'))).toBeOnTheScreen();
+    expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([]);
+
+    fireEvent.press(
+      screen.getByRole('button', { name: t('consumeItem.useAll') }),
+    );
+    await confirm();
+    await server.receives(CreatePantryItemUsageDocument);
+    expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
+      used({ pantryItemId: 'eggs', usageAmount: { isWholeStack: true } }),
+    ]);
   });
 
   it('is gone when the sheet opens again, on its own amount', async () => {

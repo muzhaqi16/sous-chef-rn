@@ -190,6 +190,7 @@ fragment pantryReplica_pantryItem on PantryItem {
   itemName
   lastUsedAt
   isLowStockAlertEnabled
+  isWholePortionsOnly
   minQuantity {
     value
     unitId

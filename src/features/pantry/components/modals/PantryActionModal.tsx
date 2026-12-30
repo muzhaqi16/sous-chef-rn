@@ -12,7 +12,7 @@ import { PackageSizeSheet } from '#features/pantry/ui/PackageSizeSheet';
 import {
   useOperationUnits,
   type SelectedUnitInfo,
-  type PantryOperation,
+  PantryOperation,
 } from '#features/pantry/hooks/useOperationUnits';
 import { useConvertAvailableQuantity } from '#features/pantry/hooks/useConvertAvailableQuantity';
 import { useOpening } from '#hooks/ui/useOpening';
@@ -30,6 +30,7 @@ import {
 } from '#entities/pantryItem/domain/packages';
 import {
   stackAmountIn,
+  wholeOneIn,
   stackHeldIn,
   stackMeasure,
   withEstimate,
@@ -230,6 +231,14 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       : recorded;
   const convertHere: ConvertHere = (amount, unitId) =>
     measure ? stackAmountIn(amount, unitId, measure, units) : null;
+  // What is bought by weight is taken as weighed.
+  const comesWeighed =
+    operation === PantryOperation.Restock &&
+    units.get(activeUnitId ?? '')?.type !== 'COUNT';
+  const wholeOne =
+    pantryItem && recorded && activeUnitId && !comesWeighed
+      ? wholeOneIn(pantryItem.wholeOnlyUnitId, activeUnitId, recorded, units)
+      : null;
 
   const { availableInSelectedUnit, availableLoading, conversionUnavailable } =
     useConvertAvailableQuantity({
@@ -284,6 +293,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     availableLoading,
     conversionUnavailable,
     estimate,
+    wholeOne,
     // A size is what one package holds, so only packages with none are asked.
     onEnterSize:
       estimate &&

@@ -368,6 +368,7 @@
       },
       { "name": "isLowStock", "kind": "boolean" },
       { "name": "isLowStockAlertEnabled", "kind": "boolean" },
+      { "name": "isWholePortionsOnly", "kind": "boolean" },
       {
         "name": "item",
         "kind": "json",

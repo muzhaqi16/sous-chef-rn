@@ -80,6 +80,18 @@ const measureOrNull = (
   units: UnitIndex,
 ): Measure | null => quantity && measureIn(units, quantity);
 
+const wholeOnlyUnitIdOf = ({
+  isWholePortionsOnly,
+  portionUnitId,
+  portionsPerTrackingUnit,
+  trackingUnit,
+}: PantryItemRow): string | null => {
+  if (!isWholePortionsOnly) return null;
+  return portionUnitId && portionsPerTrackingUnit
+    ? portionUnitId
+    : trackingUnit.id;
+};
+
 /**
  * A stack as the app reads it. Its amount is the server's reading, so it shows
  * before the device holds its unit, which is null until then.
@@ -131,6 +143,7 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   consumeUnitId: row.consumeUnit?.id ?? null,
   portionUnit: heldEntry(units, row.portionUnit),
   portionsPerTrackingUnit: row.portionsPerTrackingUnit,
+  wholeOnlyUnitId: wholeOnlyUnitIdOf(row),
   remainingPortions: row.remainingPortions?.value ?? null,
   brandName: row.brand?.name ?? null,
   condition: row.condition,

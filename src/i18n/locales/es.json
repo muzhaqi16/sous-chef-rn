@@ -128,6 +128,7 @@
     "homeNameRequired": "Introduce el nombre del hogar",
     "nameTooLong": "El nombre no puede superar los {{max}} caracteres",
     "invalidQuantity": "Introduce una cantidad válida",
+    "countedWhole": "Esto solo se cuenta en unidades enteras.",
     "quantityTooLarge": "La cantidad no puede superar {{max}}",
     "amountTooLarge": "El importe no puede superar {{max}}",
     "notesTooLong": "Las notas pueden tener hasta {{max}} caracteres",

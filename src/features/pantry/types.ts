@@ -91,6 +91,11 @@ export interface PantryActionSharedState {
    * estimate says; null for a unit that converts.
    */
   estimate: Amount | null;
+  /**
+   * How much of the selected unit one is, of a food only counted whole: 1 for
+   * an egg, 1/12 in dozens. Null where a part of one is an amount.
+   */
+  wholeOne: number | null;
   /** Asks what one package holds, where knowing it would replace the estimate. */
   onEnterSize: (() => void) | null;
   /** Dual-tracked items only. */
@@ -177,7 +182,7 @@ export type AmountGivenBy = 'level' | 'typed' | 'preset';
 export interface StatedUse {
   /** In `usageUnitId`. */
   quantity: number;
-  /** Everything the batch holds, which the server takes as held. */
+  /** Everything there is, which the server takes as held. */
   all: boolean;
   purpose: UsagePurpose;
   notes: string;
@@ -190,7 +195,7 @@ export interface StatedUse {
 export interface StatedWaste {
   /** In `usageUnitId`. */
   quantity: number;
-  /** All the batch holds: the batch is thrown out whole. */
+  /** Everything there is: a batch is thrown out whole. */
   all: boolean;
   wasteReason: WasteReason;
   isComposted: boolean;

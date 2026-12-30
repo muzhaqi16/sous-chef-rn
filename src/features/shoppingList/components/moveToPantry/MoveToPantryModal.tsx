@@ -143,7 +143,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
           error={errors.quantityInput?.message}
           testID={shoppingListTestIDs.moveToPantryQuantity}
           unit={form.amountUnit}
-          wholeOnly={form.isSized}
+          wholeOne={form.isSized ? 1 : null}
           unitField={
             <UnitAutocompleteField
               variant="inline"

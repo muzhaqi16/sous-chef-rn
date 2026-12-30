@@ -28,6 +28,7 @@ import {
   onlyAsked,
   recordedBy,
   type FixCountValues,
+  type CountContext,
   type StockCountValues,
 } from '../stockCountFormConfig';
 
@@ -82,9 +83,10 @@ const FixCountForm: React.FC<FixCountFormProps> = ({
     handleSubmit,
     setValue,
     formState: { errors, isDirty, isSubmitted },
-  } = useForm<FixCountValues>({
+  } = useForm<FixCountValues, CountContext>({
     resolver: yupResolver(fixCountSchema),
     defaultValues: fixCountDefaults,
+    context: { wholeOneOf: () => stack?.opening.wholeOne },
   });
   useSheetUnsavedInput(isDirty);
   const [count, note] = useWatch({ control, name: ['count', 'note'] });

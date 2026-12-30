@@ -193,7 +193,7 @@ const RestockForm: React.FC<RestockFormProps> = ({
   } = useForm<RestockFormValues, RestockFormContext>({
     resolver: yupResolver(restockSchema),
     defaultValues: restockDefaults,
-    context: { countsPackages },
+    context: { countsPackages, wholeOne: shared.wholeOne },
   });
   useSheetUnsavedInput(isDirty);
   const last = lastPurchaseOf(usePantryItemBatches(stack?.id ?? null));
@@ -410,9 +410,11 @@ const RestockFields: React.FC<{
         value={amount.value}
         onChangeText={amount.onChange}
         unit={shared.activeUnitInfo}
-        wholeOnly={
+        wholeOne={
           countedInOwnUnit(shared) &&
           statesContents({ unitType: 'COUNT', sizeInput })
+            ? 1
+            : shared.wholeOne
         }
         error={
           amountState.error?.message ??

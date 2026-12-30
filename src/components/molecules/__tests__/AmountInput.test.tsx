@@ -94,7 +94,7 @@ describe('AmountInput', () => {
       ...defaultProps,
       label: 'Packages of Milk',
       numberAlone: true,
-      wholeOnly: true,
+      wholeOne: 1,
       min: 1,
       onBlur,
     };
@@ -239,6 +239,35 @@ describe('AmountInput', () => {
     expect(field).toHaveDisplayValue('2');
   });
 
+  it('steps and slides by whole ones of what is never split', async () => {
+    const user = userEvent.setup();
+    const props = {
+      ...defaultProps,
+      value: '1',
+      unit: { isDisplayedAsFraction: true, isContainer: false, step: 0.125 },
+    };
+    const slideDown = () =>
+      fireEvent(screen.getByRole('adjustable'), 'accessibilityAction', {
+        nativeEvent: { actionName: 'decrement' },
+      });
+    // A quarter of a dozen is three eggs, and 7/8 is ten and a half.
+    render(<AmountInput {...props} wholeOne={1 / 12} />);
+    await user.press(screen.getByLabelText('Increase quantity'));
+    slideDown();
+
+    // A quarter of a pack of six is one and a half, and 7/8 is over five.
+    screen.rerender(<AmountInput {...props} wholeOne={1 / 6} />);
+    await user.press(screen.getByLabelText('Increase quantity'));
+    slideDown();
+
+    expect(defaultProps.onChangeText.mock.calls).toEqual([
+      ['1 1/4'],
+      ['0.917'],
+      ['2'],
+      ['5/6'],
+    ]);
+  });
+
   it.each([
     [
       'grams, which no one takes a part of',
@@ -249,7 +278,7 @@ describe('AmountInput', () => {
       'sized packages, recorded whole',
       {
         unit: { isDisplayedAsFraction: false, isContainer: true, step: 0.01 },
-        wholeOnly: true,
+        wholeOne: 1,
       },
     ],
   ])('gives no slider for %s', (_of, asked) => {

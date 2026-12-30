@@ -447,6 +447,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       willLoseDateIfThawed: 'The server works it out',
       image: 'A photo needs an account',
       isLowStockAlertEnabled: 'A minimum turns it on',
+      isWholePortionsOnly: 'The server works it out',
       purchase:
         'Its unit price and store state it, and no create dates a purchase',
       portionUnit: 'portionUnitId states it',

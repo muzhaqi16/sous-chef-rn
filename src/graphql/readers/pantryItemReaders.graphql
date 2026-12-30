@@ -75,6 +75,7 @@ fragment PantryItemReaders on PantryItem {
   }
   isLowStock
   isLowStockAlertEnabled
+  isWholePortionsOnly
   item {
     id
     canEdit

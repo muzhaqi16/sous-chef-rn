@@ -128,6 +128,7 @@
     "homeNameRequired": "Please enter a home name",
     "nameTooLong": "Keep the name to {{max}} characters",
     "invalidQuantity": "Please enter a valid quantity",
+    "countedWhole": "This is only counted in whole ones.",
     "quantityTooLarge": "Quantity cannot exceed {{max}}",
     "amountTooLarge": "Amount cannot exceed {{max}}",
     "notesTooLong": "Keep notes to {{max}} characters",

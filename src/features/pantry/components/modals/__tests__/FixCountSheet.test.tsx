@@ -216,6 +216,27 @@ it.each<{
     says: 'Counted 6 pc more',
   },
   {
+    what: 'whole eggs where the slider would split one',
+    of: {
+      quantity: 12,
+      unit: { symbol: 'pc' },
+      displayUnit: { symbol: 'dozen', of: 'pc', factor: 12 },
+      isWholePortionsOnly: true,
+    },
+    opensOn: '1',
+    change: [
+      () =>
+        fireEvent(
+          screen.getByTestId(pantryTestIDs.packageLevel),
+          'accessibilityAction',
+          { nativeEvent: { actionName: 'decrement' } },
+        ),
+    ],
+    sends: packages(11, 0, 'pc'),
+    reads: '11 pc',
+    says: 'Counted 1 pc less',
+  },
+  {
     what: 'the eggs left in the open carton',
     of: {
       quantity: 2,
@@ -367,15 +388,25 @@ it('opens again on the amount after, from the message a change gave', async () =
   expect(field()).toHaveProp('value', '2');
 });
 
-it('records nothing where nothing was changed, and refuses what is no amount', async () => {
-  const server = openOn(CANS);
+it.each([
+  { typed: '', of: CANS, error: () => t('errors.invalidQuantity') },
+  {
+    typed: '2 1/2',
+    of: { quantity: 3, unit: { symbol: 'pc' }, isWholePortionsOnly: true },
+    error: () => t('errors.countedWhole'),
+  },
+])(
+  'records nothing where nothing was changed, and refuses what is no amount: "$typed" $of.unit.symbol',
+  async ({ typed, of, error }) => {
+    const server = openOn(of);
 
-  type('')();
-  await save();
-  expect(screen.getByText(t('errors.invalidQuantity'))).toBeVisible();
+    type(typed)();
+    await save();
+    expect(screen.getByText(error())).toBeVisible();
 
-  type('3')();
-  await save();
-  expect(screen.queryByTestId(pantryTestIDs.countSave)).toBeNull();
-  expect(sent(server)).toEqual({ corrections: [], restocks: [] });
-});
+    type('3')();
+    await save();
+    expect(screen.queryByTestId(pantryTestIDs.countSave)).toBeNull();
+    expect(sent(server)).toEqual({ corrections: [], restocks: [] });
+  },
+);

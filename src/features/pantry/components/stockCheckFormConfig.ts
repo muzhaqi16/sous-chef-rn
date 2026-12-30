@@ -18,7 +18,7 @@ import type { AmountGivenBy } from '#features/pantry/types';
 import {
   enteredBy,
   recordedBy,
-  stockCountSchema,
+  stockCountSchemaOf,
 } from './stockCountFormConfig';
 
 /**
@@ -30,26 +30,29 @@ export type GivenAnswer = StockCheckAnswer | 'FROZE_IT' | 'FROZE_LATE';
 // A row nobody answered has no `answer`. `seen` is the row as it showed when
 // answered, so a change that lands while the sheet is open is refused, never
 // counted over.
-const rowSchema = object({
-  answer: mixed<GivenAnswer>()
-    .oneOf([...STOCK_CHECK_ANSWERS, 'FROZE_IT', 'FROZE_LATE'])
-    .optional(),
-  seen: mixed<Seen>().optional(),
-  // What is there, while the answer is another amount.
-  count: stockCountSchema.optional().default(undefined),
-  reason: mixed<WasteReason>()
-    .oneOf(WASTE_REASON_OPTIONS.map(({ value }) => value))
-    .optional(),
-});
+const rowSchemaOf = (id: string) =>
+  object({
+    answer: mixed<GivenAnswer>()
+      .oneOf([...STOCK_CHECK_ANSWERS, 'FROZE_IT', 'FROZE_LATE'])
+      .optional(),
+    seen: mixed<Seen>().optional(),
+    // What is there, while the answer is another amount.
+    count: stockCountSchemaOf(id).optional().default(undefined),
+    reason: mixed<WasteReason>()
+      .oneOf(WASTE_REASON_OPTIONS.map(({ value }) => value))
+      .optional(),
+  });
 
 /** Rows keyed by pantry item id. */
 export const stockCheckSchema = object({
   rows: lazy((rows: Partial<Record<string, unknown>> = {}) =>
-    object(Object.fromEntries(Object.keys(rows).map(id => [id, rowSchema]))),
+    object(
+      Object.fromEntries(Object.keys(rows).map(id => [id, rowSchemaOf(id)])),
+    ),
   ),
 });
 
-export type StockCheckRowValues = InferType<typeof rowSchema>;
+export type StockCheckRowValues = InferType<ReturnType<typeof rowSchemaOf>>;
 export type StockCheckFormValues = InferType<typeof stockCheckSchema>;
 
 /** How a row's amount was given; null where it is not of a package. */

@@ -127,6 +127,8 @@ export interface PantryItemSeed {
   /** The count unit one portion is, by its symbol. */
   portionUnit?: string | null;
   portionsPerTrackingUnit?: number | null;
+  /** It is only counted whole, by its portion unit where it has one: eggs. */
+  isWholePortionsOnly?: boolean;
   remainingPortions?: number | null;
   /** What one package holds, in its net weight unit. */
   netWeight?: number | null;
@@ -567,6 +569,7 @@ const stackFields = (item: PantryItemSeed) => {
       ? unitRow({ symbol: item.portionUnit })
       : null,
     portionsPerTrackingUnit: item.portionsPerTrackingUnit ?? null,
+    isWholePortionsOnly: item.isWholePortionsOnly ?? false,
     remainingPortions:
       figureOrNull(item.remainingPortions, item.portionUnit ?? unit.symbol) ??
       null,

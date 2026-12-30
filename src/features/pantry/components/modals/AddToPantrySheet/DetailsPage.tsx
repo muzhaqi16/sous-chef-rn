@@ -84,7 +84,7 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
           onChangeText={setQuantityInput}
           testID={pantryTestIDs.addDetailsQuantityInput}
           unit={unitInfo}
-          wholeOnly={isSized}
+          wholeOne={isSized ? 1 : null}
           unitField={
             <UnitAutocompleteField
               variant="inline"

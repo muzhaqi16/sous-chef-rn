@@ -52,6 +52,11 @@ export interface CountOpening extends StockRecord {
   readonly ownUnit: CountUnit;
   /** It is held in packages, which empty; false for pieces and loose stock. */
   readonly isPackaged: boolean;
+  /**
+   * How much of `unit` one is, of a food only counted whole, or 1 for the
+   * pieces of an open package of it. Null where a part of one is an amount.
+   */
+  readonly wholeOne: number | null;
 }
 
 /** What a person changed of a count; each null while it is as recorded. */
@@ -161,6 +166,18 @@ function recordedIn(
   }
 }
 
+/** {@link CountOpening.wholeOne}; how many a weight comes to is the server's to judge. */
+function wholeOneOf(
+  { wholeOnlyUnitId }: StackWithUnit,
+  counted: CountedBy,
+  factor: number,
+): number | null {
+  const isWeighed =
+    counted.by === 'amount' &&
+    (counted.of === 'measure' || counted.of === 'contents');
+  return wholeOnlyUnitId === null || isWeighed ? null : 1 / factor;
+}
+
 /** What a count of a stack opens on, in `system`. */
 export function countOpeningOf(
   stack: StackWithUnit,
@@ -168,11 +185,13 @@ export function countOpeningOf(
   system: ReadingSystem,
 ): CountOpening {
   const record = stockRecordOf(stack, batches);
+  const recorded = recordedIn(stack, record.counted, system);
   return {
     ...record,
-    ...recordedIn(stack, record.counted, system),
+    ...recorded,
     ownUnit: stack.unit,
     isPackaged: isPackaged(stack),
+    wholeOne: wholeOneOf(stack, record.counted, recorded.factor),
   };
 }
 

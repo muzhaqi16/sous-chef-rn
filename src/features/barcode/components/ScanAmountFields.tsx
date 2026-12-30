@@ -71,7 +71,7 @@ export const ScanAmountFields: React.FC<{
               error={fieldState.error?.message}
               testID={barcodeTestIDs.scanAmountQuantity}
               unit={unitNamedBy(packageUnitId, unitDisplay) ?? null}
-              wholeOnly={statesContents({ unitType, sizeInput })}
+              wholeOne={statesContents({ unitType, sizeInput }) ? 1 : null}
               unitField={
                 <Controller
                   control={control}

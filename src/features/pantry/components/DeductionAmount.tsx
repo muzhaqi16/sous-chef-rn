@@ -65,6 +65,7 @@ export const DeductionAmount: React.FC<DeductionAmountProps> = ({
         value={value}
         onChangeText={text => onGive(text, 'typed')}
         unit={shared.activeUnitInfo}
+        wholeOne={shared.wholeOne}
         error={error ?? exceeds}
         accessory={accessory}
         testID={testID}
@@ -78,21 +79,28 @@ export const DeductionAmount: React.FC<DeductionAmountProps> = ({
               })
             : null
         }
-        slider={{
-          label: level?.isOneOfSeveral
-            ? t('partSlider.leftInOpen')
-            : t('partSlider.left'),
-          isLabelShown: level?.isOneOfSeveral,
-          level: level?.level ?? EMPTY_LEVEL,
-          max: level?.max,
-          of: level?.of ?? (shared.isPackaged ? 'package' : 'one'),
-          disabled: !level,
-          onChange: next => {
-            if (level)
-              onGive(formatQuantityForInput(level.amountAt(next)), 'level');
-          },
-          testID: pantryTestIDs.packageLevel,
-        }}
+        slider={
+          shared.wholeOne === 1
+            ? null
+            : {
+                label: level?.isOneOfSeveral
+                  ? t('partSlider.leftInOpen')
+                  : t('partSlider.left'),
+                isLabelShown: level?.isOneOfSeveral,
+                level: level?.level ?? EMPTY_LEVEL,
+                max: level?.max,
+                of: level?.of ?? (shared.isPackaged ? 'package' : 'one'),
+                disabled: !level,
+                onChange: next => {
+                  if (level)
+                    onGive(
+                      formatQuantityForInput(level.amountAt(next)),
+                      'level',
+                    );
+                },
+                testID: pantryTestIDs.packageLevel,
+              }
+        }
       >
         {shared.isConvertedUnit ? (
           <ConversionPreview

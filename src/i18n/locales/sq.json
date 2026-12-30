@@ -128,6 +128,7 @@
     "homeNameRequired": "Ju lutemi shkruani emrin e shtëpisë",
     "nameTooLong": "Emri nuk mund të kalojë {{max}} karaktere",
     "invalidQuantity": "Ju lutemi shkruani një sasi të vlefshme",
+    "countedWhole": "Numërohet vetëm në njësi të plota.",
     "quantityTooLarge": "Sasia nuk mund të kalojë {{max}}",
     "amountTooLarge": "Shuma nuk mund të kalojë {{max}}",
     "notesTooLong": "Shënimet mund të kenë deri në {{max}} karaktere",

@@ -73,6 +73,16 @@ const SOUP: PantryItemSeed = {
   restockUnits: [{ symbol: 'case' }, { symbol: 'can' }],
 };
 
+/** A dozen eggs, one of which is never split. */
+const EGGS: PantryItemSeed = {
+  id: 'eggs',
+  name: 'Eggs',
+  quantity: 12,
+  unit: { symbol: 'pc' },
+  restockUnits: [{ symbol: 'pc' }],
+  isWholePortionsOnly: true,
+};
+
 const searched = (symbol: string, name: string, type: UnitType) => ({
   id: `unit-${symbol}`,
   name,
@@ -426,10 +436,17 @@ describe('an entry that cannot be restocked', () => {
       typed: '0',
       error: () => t('errors.invalidQuantity'),
     },
+    {
+      field: 'the amount of eggs',
+      of: EGGS,
+      type: typeQuantity,
+      typed: '1/2',
+      error: () => t('errors.countedWhole'),
+    },
   ])(
     'refuses $typed for $field under it, not in an alert, and restocks nothing',
-    async ({ type, typed, error }) => {
-      const server = openRestock();
+    async ({ of, type, typed, error }) => {
+      const server = openRestock(of);
 
       type(typed);
       await confirm();

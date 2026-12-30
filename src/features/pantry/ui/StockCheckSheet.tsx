@@ -25,6 +25,7 @@ import {
   countEvent,
   onlyAsked,
   stockCountDefaults,
+  type CountContext,
   type StockCountValues,
 } from '../components/stockCountFormConfig';
 import {
@@ -128,9 +129,13 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
     trigger,
     getValues,
     formState: { errors, isSubmitting, isSubmitted, isDirty },
-  } = useForm<StockCheckFormValues>({
+  } = useForm<StockCheckFormValues, CountContext>({
     resolver: yupResolver(stockCheckSchema),
     defaultValues: { rows: {} },
+    context: {
+      wholeOneOf: rowId =>
+        rows.find(({ id }) => id === rowId)?.opening.wholeOne,
+    },
   });
   useSheetUnsavedInput(isDirty);
   const answers = useWatch({ control, name: 'rows' });

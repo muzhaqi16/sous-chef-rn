@@ -850,7 +850,9 @@ The rules are in `ui.md` § Quantities and money; the mechanisms:
   so "1 1/2 jars" is two jars, the second half full. Given the `unit`, it takes
   its step from it and draws the slider wherever a part of one is an amount
   someone would give: not for a unit counted in whole steps, such as grams, nor
-  for sized packages (`wholeOnly`), which the API records whole. A host whose
+  for what the API records whole, such as sized packages and eggs. `wholeOne`
+  says how much of the unit one of those is: 1 draws no slider, and 1/12, an egg
+  in dozens, holds the steps and the slider to whole eggs. A host whose
   food has no "one", such as bacon by the ounce, passes a `slider` over all
   there is. People, days and minutes give no `unit` and get no slider; a
   threshold ("Alert when down to") or a package's size is a plain number field.

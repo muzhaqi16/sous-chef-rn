@@ -14,10 +14,10 @@ import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import { CollapsibleChipPicker } from '#features/pantry/components/CollapsibleChipPicker';
 import { DeductionAmount } from '#features/pantry/components/DeductionAmount';
 import {
-  allHeld,
   deductionCap,
   estimatedDrawOf,
   judgeDeduction,
+  takesAllAsHeld,
 } from '#features/pantry/utils/judgeDeduction';
 import { actionLevelOf } from '#features/pantry/utils/deductionLevel';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -147,7 +147,7 @@ const WasteForm: React.FC<WasteFormProps> = ({
       }
       await onConfirm({
         quantity,
-        all: fromBatch && quantity === allHeld(shared),
+        all: takesAllAsHeld(quantity, shared, fromBatch),
         wasteReason,
         isComposted,
         isRecycled,

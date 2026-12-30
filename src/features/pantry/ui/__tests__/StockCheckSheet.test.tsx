@@ -722,21 +722,38 @@ it('asks for the one amount of a stack with two part-used jars', async () => {
   expect(amount).toHaveDisplayValue('0.38');
 });
 
-it('refuses a count it cannot read on the field, and sends nothing', async () => {
-  const server = naming(doubted(eggs));
-  const onDismiss = jest.fn();
-  await openCheck(server, [eggs], { onDismiss });
+it.each([
+  {
+    what: 'it cannot read',
+    of: eggs,
+    error: () => t('errors.invalidQuantity'),
+  },
+  {
+    what: 'that splits what is only counted whole',
+    of: { ...eggs, isWholePortionsOnly: true },
+    typed: '1 1/2',
+    error: () => t('errors.countedWhole'),
+  },
+])(
+  'refuses a count $what on the field, and sends nothing',
+  async ({ of, typed = '', error }) => {
+    const server = naming(doubted(of), doubted(milk));
+    const onDismiss = jest.fn();
+    await openCheck(server, [of, milk], { onDismiss });
 
-  countAs('eggs', '');
-  // Saving checks the form first, asynchronously.
-  await userEvent
-    .setup()
-    .press(screen.getByTestId(pantryTestIDs.stockCheckSave));
+    // Another row takes a part of one.
+    countAs('milk', '1 1/2');
+    countAs('eggs', typed);
+    // Saving checks the form first, asynchronously.
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(pantryTestIDs.stockCheckSave));
 
-  expect(screen.getByText(t('errors.invalidQuantity'))).toBeVisible();
-  expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
-  expect(onDismiss).not.toHaveBeenCalled();
-});
+    expect(screen.getAllByText(error())).toHaveLength(1);
+    expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
+    expect(onDismiss).not.toHaveBeenCalled();
+  },
+);
 
 it("says the server's evidence once when every row shares it", async () => {
   await openCheck(naming(doubted(eggs), doubted(milk, ['PAST_EXPIRY'])), [

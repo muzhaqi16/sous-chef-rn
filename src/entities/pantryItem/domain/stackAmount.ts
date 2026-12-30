@@ -85,6 +85,30 @@ export function stackAmountIn(
     : snapStock((amount.quantity * to) / from);
 }
 
+/**
+ * How much of `unitId` one of what is only counted whole is (an egg is 1/12 of
+ * a dozen), by the API's rule. Null where a part of one is an amount: with no
+ * such unit, and in any other unit of a weighed package that divides into them,
+ * as a head of garlic does into cloves.
+ */
+export function wholeOneIn(
+  wholeOnlyUnitId: string | null,
+  unitId: string,
+  stack: StackMeasure,
+  units: MeasuringUnits,
+): number | null {
+  if (wholeOnlyUnitId === null) return null;
+  const isInside = wholeOnlyUnitId !== stack.unitId;
+  if (isInside && stack.packageSize && unitId !== wholeOnlyUnitId) return null;
+  const held = stackAmountIn(
+    { quantity: 1, unitId },
+    wholeOnlyUnitId,
+    stack,
+    units,
+  );
+  return held ? 1 / held : null;
+}
+
 /** `stack` measured in `unitId` too, of which one takes about `takes` of it. */
 export function withEstimate(
   stack: StackMeasure,

@@ -144,8 +144,7 @@ const OpenedCountForm: React.FC<OpenedCountFormProps> = ({
             onChangeText={field.onChange}
             error={fieldState.error?.message}
             min={1}
-            wholeOnly
-            notation="decimal"
+            wholeOne={1}
             testID={pantryTestIDs.openedCount}
           />
         )}

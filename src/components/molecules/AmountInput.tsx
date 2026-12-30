@@ -44,8 +44,12 @@ interface AmountInputProps {
    * one is asked for, such as people or minutes.
    */
   unit?: AmountUnit | null;
-  /** Only whole ones can be recorded, as with sized packages: no slider. */
-  wholeOnly?: boolean;
+  /**
+   * How much of the unit one is, of what is only recorded whole: 1 for sized
+   * packages and eggs, which take no slider, 1/12 for a dozen eggs, whose
+   * slider stops at whole ones. Null or left out where a part is an amount.
+   */
+  wholeOne?: number | null;
   /** The field the unit is picked in, beside the number; the slider runs under both. */
   unitField?: React.ReactNode;
   disabled?: boolean;
@@ -87,12 +91,12 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   min = 0,
   placeholder = String(min),
   unit,
-  wholeOnly = false,
-  step = amountStepOf(unit),
+  wholeOne = null,
+  step = amountStepOf(unit, wholeOne),
   unitField,
   disabled = false,
   required = false,
-  notation = unit && !takesParts(unit) ? 'decimal' : 'mixed',
+  notation: askedNotation,
   testID,
   ref,
   returnKeyType,
@@ -106,6 +110,8 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   onBlur,
 }) => {
   const { t } = useTranslation('common');
+  const isWhole = wholeOne === 1 || (!!unit && !takesParts(unit));
+  const notation = askedNotation ?? (isWhole ? 'decimal' : 'mixed');
   const field = useLabelledField({
     label: numberAlone ? undefined : label,
     required,
@@ -204,9 +210,9 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     </View>
   );
 
-  const { others, ...last } = useLastOne(value, onChangeText);
+  const { others, ...last } = useLastOne(value, onChangeText, wholeOne);
   const overLastOne: Omit<PartSliderProps, 'says'> | null =
-    unit === undefined || wholeOnly || !takesParts(unit)
+    unit === undefined || isWhole
       ? null
       : {
           ...last,

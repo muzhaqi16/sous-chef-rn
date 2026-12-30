@@ -422,7 +422,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
               error={quantityState.error?.message}
               testID={receiptsTestIDs.lineQuantity}
               unit={unitNamedBy(unitId, unitText) ?? null}
-              wholeOnly={statesContents({ unitType, sizeInput })}
+              wholeOne={statesContents({ unitType, sizeInput }) ? 1 : null}
               unitField={
                 <Controller
                   control={control}

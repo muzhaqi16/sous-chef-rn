@@ -120,6 +120,8 @@ export interface PantryItem {
   readonly consumeUnitId: string | null;
   readonly portionUnit: Unit | null;
   readonly portionsPerTrackingUnit: number | null;
+  /** The unit it is never split below: an egg's piece. Null where a part of one is an amount. */
+  readonly wholeOnlyUnitId: string | null;
   readonly remainingPortions: number | null;
   readonly brandName: string | null;
   readonly storageState: StorageState;

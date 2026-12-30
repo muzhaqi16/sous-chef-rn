@@ -8,6 +8,7 @@ import {
   type CountRecorded,
 } from '#entities/pantryItem/domain/countEntry';
 import type { FoundStock } from '#entities/pantryItem/domain/stockCount';
+import { splitsOne } from '#domain/wholeOnes';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   optionalMoneyRule,
@@ -24,8 +25,14 @@ const amountOf = (text: string | null): number | null => {
   return parsed === null || Number.isNaN(parsed) || parsed < 0 ? null : parsed;
 };
 
+/** What a count's schema reads beyond the form (`useForm`'s `context`). */
+export interface CountContext {
+  /** The `CountOpening.wholeOne` a count is held to, by row in a stock check. */
+  wholeOneOf: (rowId?: string) => number | null | undefined;
+}
+
 /** A figure of the count: null as recorded, so one left alone follows the stack. */
-const figureRule = () =>
+const figureRule = (rowId?: string) =>
   string()
     .nullable()
     .defined()
@@ -34,21 +41,31 @@ const figureRule = () =>
       () => t('errors.invalidQuantity'),
       value => value === null || amountOf(value) !== null,
     )
-    .test('quantity-cap', quantityCapMessage, withinQuantityCap);
+    .test('quantity-cap', quantityCapMessage, withinQuantityCap)
+    .test(
+      'whole-ones',
+      () => t('errors.countedWhole'),
+      (value, { options }) => {
+        const context: Partial<CountContext> | undefined = options.context;
+        const wholeOne = context?.wholeOneOf?.(rowId) ?? null;
+        return wholeOne === null || !splitsOne(amountOf(value) ?? 0, wholeOne);
+      },
+    );
 
-export const stockCountSchema = object({
-  amount: figureRule(),
-  /** How the amount was given, as `package_amount_stated` counts it. */
-  by: mixed<AmountGivenBy>().oneOf(['preset', 'typed', 'level']).required(),
-  /** The pieces left in the open package. */
-  left: figureRule(),
-  from: mixed<FoundStock['from']>().oneOf(['here', 'bought']).required(),
-  /** The day what is beyond the record expires; null for the rest's. */
-  expiresOn: string().nullable().defined(),
-  price: optionalMoneyRule(() => t('errors.invalidAmountPaid')),
-});
+export const stockCountSchemaOf = (rowId?: string) =>
+  object({
+    amount: figureRule(rowId),
+    /** How the amount was given, as `package_amount_stated` counts it. */
+    by: mixed<AmountGivenBy>().oneOf(['preset', 'typed', 'level']).required(),
+    /** The pieces left in the open package. */
+    left: figureRule(rowId),
+    from: mixed<FoundStock['from']>().oneOf(['here', 'bought']).required(),
+    /** The day what is beyond the record expires; null for the rest's. */
+    expiresOn: string().nullable().defined(),
+    price: optionalMoneyRule(() => t('errors.invalidAmountPaid')),
+  });
 
-export type StockCountValues = InferType<typeof stockCountSchema>;
+export type StockCountValues = InferType<ReturnType<typeof stockCountSchemaOf>>;
 
 export const stockCountDefaults: StockCountValues = {
   amount: null,
@@ -103,7 +120,7 @@ export function recordedBy(
 
 /** Fix the count: the count, and why where the person says. */
 export const fixCountSchema = object({
-  count: stockCountSchema.required(),
+  count: stockCountSchemaOf().required(),
   /** Null until a note is asked for. */
   note: string().nullable().defined(),
 });

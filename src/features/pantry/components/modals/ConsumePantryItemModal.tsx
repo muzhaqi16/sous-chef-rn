@@ -20,6 +20,7 @@ import {
   deductionCap,
   estimatedDrawOf,
   judgeDeduction,
+  takesAllAsHeld,
 } from '#features/pantry/utils/judgeDeduction';
 import { actionLevelOf } from '#features/pantry/utils/deductionLevel';
 import type { UsagePurpose } from '#entities/pantryItem/domain/usage';
@@ -164,7 +165,7 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
       }
       await onConfirm({
         quantity,
-        all: fromBatch && quantity === allHeld(shared),
+        all: takesAllAsHeld(quantity, shared, fromBatch),
         purpose,
         notes,
         usageUnitId: shared.activeUnitId,
