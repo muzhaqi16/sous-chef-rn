@@ -18,7 +18,8 @@ import type { RowStore, RowWriter } from './rowStore';
 import {
   decodeRow,
   encodeColumns,
-  encodeRow,
+  encodeWritten,
+  encodeWrittenRow,
   type RowTable,
 } from './rowTables';
 
@@ -874,10 +875,11 @@ export class RowWrites implements LocalEffects {
     const edit: RowEdit = {
       ...this.reader(tx),
       put: (table, row) => {
-        raise(table, row.id, encodeRow(table, row));
+        const written = encodeWrittenRow(table, row);
+        raise(table, row.id, written);
         if (reached.has(keyOf(table.name, row.id))) return;
         touch(table.name, row.id);
-        tx.put(table.name, encodeRow(table, row));
+        tx.put(table.name, written);
       },
       patch: (table, id, fields) => {
         const row = this.visibleRow(tx, table.name, id);
@@ -885,7 +887,7 @@ export class RowWrites implements LocalEffects {
         raise(table, id, row);
         if (reached.has(keyOf(table.name, id))) return;
         touch(table.name, id);
-        tx.patch(table.name, id, encodeColumns(table, fields));
+        tx.patch(table.name, id, encodeWritten(table, fields));
       },
       remove: (table, id) => {
         raise(table, id, this.visibleRow(tx, table.name, id));

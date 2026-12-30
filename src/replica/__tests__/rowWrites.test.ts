@@ -5,7 +5,7 @@ import { isRecord } from '#utils/isRecord';
 import { replicaNow } from '../replicaClock';
 import { RowStore } from '../rowStore';
 import { decodeRow, schemaOf, type RowTable } from '../rowTables';
-import { RowWrites, type RowMutatorTable } from '../rowWrites';
+import { RowWrites, type RowMutator, type RowMutatorTable } from '../rowWrites';
 
 interface LineRow {
   id: string;
@@ -34,12 +34,36 @@ const LINE: RowTable<LineRow> = {
   ],
   lifted: [],
   indexes: [],
+  defaults: {
+    fields: {
+      id: '',
+      version: 1,
+      name: null,
+      done: false,
+      bought: null,
+      tags: null,
+    },
+    records: { bought: { at: null, by: null } },
+  },
 };
 
 const idsIn = (value: unknown): string[] =>
   Array.isArray(value) ? value.map(String) : [];
 
+// Both write a copy of what the row held as the write was made.
+const PUT_BACK: RowMutator<{ line: LineRow }> = {
+  captures: ['line'],
+  apply: (edit, { inputs }) => edit.put(LINE, inputs.line),
+};
+const BUY: RowMutator<Pick<LineRow, 'bought'>> = {
+  captures: ['bought'],
+  apply: (edit, { variables, inputs: { bought } }) =>
+    edit.patch(LINE, String(variables.id), { bought }),
+};
+
 const MUTATORS: RowMutatorTable = {
+  PutBack: PUT_BACK,
+  Buy: BUY,
   Rename: {
     apply: (edit, { variables }) =>
       edit.patch(LINE, String(variables.id), { name: variables.name }),
@@ -445,6 +469,36 @@ describe('opening again', () => {
 
     expect(shown('a')).toMatchObject({ name: 'Milk' });
     expect(shadows()).toEqual([]);
+  });
+
+  it('starts what an earlier version did not hold at its default, in the copies its writes kept', () => {
+    const kept: PendingWrite[] = [
+      {
+        ...write('PutBack', { id: 'b' }),
+        inputs: JSON.parse(
+          '{"line":{"id":"b","version":2,"name":"Bread","bought":{"at":"monday"}}}',
+        ),
+      },
+      {
+        ...write('Buy', { id: 'a' }),
+        inputs: JSON.parse('{"bought":{"by":"Ana"}}'),
+      },
+    ];
+
+    new RowWrites(store, [LINE], MUTATORS).restore(kept);
+
+    expect(shown('b')).toEqual({
+      id: 'b',
+      version: 2,
+      name: 'Bread',
+      done: false,
+      bought: { at: 'monday', by: null },
+      tags: null,
+    });
+    expect(shown('a')).toMatchObject({
+      name: 'Milk',
+      bought: { at: null, by: 'Ana' },
+    });
   });
 
   it('shows 100 pending writes over a server change, each once', () => {
