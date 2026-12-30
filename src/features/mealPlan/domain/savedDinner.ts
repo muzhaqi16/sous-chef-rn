@@ -1,6 +1,9 @@
 import { toDateKey } from '#domain/dateKey';
 import { expiryAlert, isStillUsable, readExpiry } from '#domain/expiry';
-import { standsInFor } from '#entities/pantryItem/domain/foodStacks';
+import {
+  coversFood,
+  standsInFor,
+} from '#entities/pantryItem/domain/foodStacks';
 import {
   isKeptFrozen,
   type PantryItem,
@@ -13,6 +16,8 @@ import { mainKindIdOf } from './mainIngredient';
 export type DinnerStack = Pick<
   PantryItem,
   | 'itemId'
+  | 'foodId'
+  | 'broaderFoodIds'
   | 'coveredFoodIds'
   | 'name'
   | 'heldQuantity'
@@ -59,7 +64,7 @@ export function savedDinner(
     counted.some(({ item }) => item && standsInFor(stack, item.id)),
   );
   const covered = counted.filter(
-    ({ item }) => item && used.some(stack => standsInFor(stack, item.id)),
+    ({ item }) => item && usable.some(stack => coversFood(stack, item.id)),
   );
   return {
     ...dish,

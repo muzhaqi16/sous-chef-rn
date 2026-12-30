@@ -78,6 +78,10 @@ fragment PantryItemReaders on PantryItem {
   isWholePortionsOnly
   item {
     id
+    ancestors {
+      id
+      version
+    }
     canEdit
     canSuggest
     categories {

@@ -7,7 +7,8 @@ export type FoodStack = Pick<
   PantryItem,
   | 'id'
   | 'itemId'
-  | 'coveredFoodIds'
+  | 'foodId'
+  | 'broaderFoodIds'
   | 'name'
   | 'heldQuantity'
   | 'expiresOn'
@@ -28,15 +29,28 @@ export interface FoodMatching {
   readonly opened: ReadonlySet<string>;
 }
 
-/** Whether a stack can be used for an item: its own, or one the server says it covers. */
+/**
+ * Whether a stack can be used for an item: its own, its food whatever the
+ * brand, or a food it is a kind of. Never for one a cook makes from it: a
+ * lemon's juice is not measured in lemons.
+ */
 export const standsInFor = (
-  stack: Pick<FoodStack, 'itemId' | 'coveredFoodIds'>,
+  stack: Pick<FoodStack, 'itemId' | 'foodId' | 'broaderFoodIds'>,
+  itemId: string,
+): boolean =>
+  stack.itemId === itemId ||
+  stack.foodId === itemId ||
+  stack.broaderFoodIds.includes(itemId);
+
+/** Whether a recipe that needs an item can be made with a stack: lemons cover its lemon juice. */
+export const coversFood = (
+  stack: Pick<PantryItem, 'itemId' | 'coveredFoodIds'>,
   itemId: string,
 ): boolean => stack.itemId === itemId || stack.coveredFoodIds.includes(itemId);
 
 /** Whether a stack serves a food as a recipe asks for it, held or used up. */
 export const servesFood = (
-  stack: Pick<FoodStack, 'itemId' | 'coveredFoodIds' | 'name'>,
+  stack: Pick<FoodStack, 'itemId' | 'foodId' | 'broaderFoodIds' | 'name'>,
   food: AskedFood,
   { byName }: Pick<FoodMatching, 'byName'>,
 ): boolean =>

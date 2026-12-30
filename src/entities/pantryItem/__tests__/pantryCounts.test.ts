@@ -23,7 +23,7 @@ const stack = (over: Partial<CountedStack> = {}): CountedStack => {
   return {
     itemId,
     foodId: itemId,
-    coveredFoodIds: [],
+    broaderFoodIds: [],
     name: `Food ${made}`,
     quantity: 1,
     heldQuantity: 1,
@@ -97,7 +97,6 @@ it('counts what is held by storage state and by its named location, and apart fr
         storageLocationId: 'loc-1',
         storageState: StorageState.Frozen,
         foodId: 'food-milk',
-        coveredFoodIds: ['food-milk'],
       }),
       stack({ storageState: StorageState.None }),
       // Another brand of the milk in the freezer, which is not out.

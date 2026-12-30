@@ -180,7 +180,13 @@ fragment pantryReplica_pantryItem on PantryItem {
   isLowStock
   item {
     id
-    # The foods it stands in for, by root: whole milk of any brand is milk.
+    # The foods it is a kind of: whole milk is milk.
+    ancestors {
+      id
+      version
+    }
+    # Those and its own, and what a cook makes from any of them (lemon juice
+    # from lemons): what it counts towards in a recipe.
     coveredRootIds
     # The food it is, whatever its brand: itself where it is placed under none.
     rootId

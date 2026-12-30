@@ -39,7 +39,8 @@ const stack = (
 ): Stack => ({
   id,
   itemId: `item-${id}`,
-  coveredFoodIds: [],
+  foodId: `item-${id}`,
+  broaderFoodIds: [],
   name,
   heldQuantity,
   unitId,

@@ -7,7 +7,7 @@ const row = (id: string, over: Partial<FoodRow> = {}): Row => ({
   id,
   itemId: `item-${id}`,
   foodId: over.itemId ?? `item-${id}`,
-  coveredFoodIds: [],
+  broaderFoodIds: [],
   name: id,
   heldQuantity: 1,
   ...over,
@@ -17,10 +17,7 @@ const empty = (id: string, over: Partial<FoodRow> = {}): Row =>
   row(id, { heldQuantity: 0, ...over });
 
 /** Two per cent milk, a kind of milk, whatever its brand. */
-const TWO_PERCENT = {
-  foodId: 'two-percent',
-  coveredFoodIds: ['milk', 'two-percent'],
-};
+const TWO_PERCENT = { foodId: 'two-percent', broaderFoodIds: ['milk'] };
 
 const idsOut = (stacks: Row[], byName: boolean) =>
   foodsOutIn(stacks, { byName }).map(food => food.map(({ id }) => id));
@@ -48,19 +45,13 @@ describe('the foods a pantry is out of', () => {
     ],
     [
       'not the general food while a kind of it is held',
-      [
-        empty('milk', { itemId: 'milk', coveredFoodIds: ['milk'] }),
-        row('farmhouse', TWO_PERCENT),
-      ],
+      [empty('milk', { itemId: 'milk' }), row('farmhouse', TWO_PERCENT)],
       [],
     ],
     [
       'a kind of it while only another kind is held',
       [
-        empty('whole', {
-          foodId: 'whole-milk',
-          coveredFoodIds: ['milk', 'whole-milk'],
-        }),
+        empty('whole', { foodId: 'whole-milk', broaderFoodIds: ['milk'] }),
         row('farmhouse', TWO_PERCENT),
       ],
       [['whole']],

@@ -629,12 +629,10 @@ describe('food that has run out', () => {
         },
       ],
     });
-  // The server counts a product among the foods it is some of.
   const milk: PantryItemSeed = {
     id: 'milk',
     name: 'Milk',
     foodId: 'food-milk',
-    coveredFoodIds: ['food-milk'],
   };
   const stocked: PantrySeed = {
     ...kitchen,

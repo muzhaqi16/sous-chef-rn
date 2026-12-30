@@ -62,6 +62,7 @@ const stack = (
     version: 1,
     pantryId: 'pantry-1',
     itemId: `item-${id}`,
+    item: itemOf(`item-${id}`),
     itemName,
     quantity: { __typename: 'Quantity', value: 2 },
     heldQuantity: { __typename: 'Quantity', value: 2, unitId: 'unit-pc' },

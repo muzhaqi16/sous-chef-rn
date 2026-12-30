@@ -75,7 +75,13 @@ export interface PantryItem {
   readonly itemId: string;
   /** The food it is, whatever its brand; its own item until the server says. */
   readonly foodId: string;
-  /** The foods it stands in for, whatever its brand; none until the server says. */
+  /** The foods it is a kind of: whole milk is milk. None until the server says. */
+  readonly broaderFoodIds: readonly string[];
+  /**
+   * The foods it counts towards in a recipe: its own, the broader ones, and what
+   * a cook makes from any of them (lemon juice from lemons). None until the
+   * server says.
+   */
   readonly coveredFoodIds: readonly string[];
   readonly name: string;
   readonly quantity: number;

@@ -451,6 +451,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       purchase:
         'Its unit price and store state it, and no create dates a purchase',
       portionUnit: 'portionUnitId states it',
+      'item.ancestors': 'The server works it out',
       'item.canEdit': 'The server works it out',
       'item.canSuggest': 'The server works it out',
       'item.categories.isPrimary': 'Only the first is sent',

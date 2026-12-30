@@ -6,7 +6,7 @@ import { hasRunOut } from './stockDisplay';
 /** What says which food a stack is, and whether any of it is held. */
 export type FoodRow = Pick<
   PantryItem,
-  'itemId' | 'foodId' | 'coveredFoodIds' | 'name' | 'heldQuantity'
+  'itemId' | 'foodId' | 'broaderFoodIds' | 'name' | 'heldQuantity'
 >;
 
 /** By its name too, where no server says which foods are one. */

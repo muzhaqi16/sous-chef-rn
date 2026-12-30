@@ -102,6 +102,7 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   pantryId: row.pantryId,
   itemId: row.itemId,
   foodId: row.item.rootId || row.item.id,
+  broaderFoodIds: row.item.ancestors.map(({ id }) => id),
   coveredFoodIds: row.item.coveredRootIds,
   name: row.itemName,
   quantity: row.quantity.value,

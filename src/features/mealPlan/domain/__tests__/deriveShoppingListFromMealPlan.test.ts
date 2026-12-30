@@ -349,7 +349,8 @@ const stack = (
 ): HeldStack => ({
   id: `stack-${name}`,
   itemId: `item-${name}`,
-  coveredFoodIds: [],
+  foodId: `item-${name}`,
+  broaderFoodIds: [],
   name,
   unitId: unit.id,
   heldQuantity,
@@ -648,7 +649,7 @@ describe('another product of the same food, and a basic nobody enters', () => {
   ];
   const otherProduct = stack('a brand of chicken', 500, {
     unit: GRAM,
-    coveredFoodIds: ['item-chicken breast'],
+    foodId: 'item-chicken breast',
   });
 
   it.each<[string, PantryCover]>([

@@ -75,7 +75,8 @@ export type HeldStack = StackContents &
     PantryItem,
     | 'id'
     | 'itemId'
-    | 'coveredFoodIds'
+    | 'foodId'
+    | 'broaderFoodIds'
     | 'name'
     | 'amountLeft'
     | 'expiresOn'

@@ -81,7 +81,6 @@ describe('usePantryItemMutations', () => {
       id,
       quantity,
       foodId: 'food-oat',
-      coveredFoodIds: ['food-oat'],
     });
   it.each([
     [

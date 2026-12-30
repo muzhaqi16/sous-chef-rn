@@ -902,7 +902,7 @@ describe('ReceiptReviewScreen, the old food', () => {
       return aPantryItem({
         id: stackOf(food),
         name: `Old ${food}`,
-        coveredFoodIds: [`food-${food}`],
+        foodId: `food-${food}`,
         createdAt: arrivedAt,
         ...(passed !== undefined && { expiresOn: daysAgo(passed) }),
         batches: [

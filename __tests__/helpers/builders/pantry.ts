@@ -115,8 +115,10 @@ export interface PantryItemSeed {
   item?: { id: string };
   /** The food it is, by id, as the server says; its own item unless said. */
   foodId?: string;
-  /** The foods it is some of, by id, as the server says; unsaid unless said. */
-  coveredFoodIds?: readonly string[];
+  /** The foods it is a kind of, by id: whole milk is milk. */
+  broaderFoodIds?: readonly string[];
+  /** The foods a cook makes from it, by id: lemon juice from lemons. */
+  madeFoodIds?: readonly string[];
   name?: string;
   /** The catalog's name for it, where the household typed its own. */
   catalogName?: string;
@@ -469,6 +471,7 @@ const itemFields = (stack: PantryItemSeed) => {
   const { id, item, image = {}, entryPhotoId = null } = stack;
   const { entryImage, renditions = [], originalUrl = null } = image;
   const itemId = item?.id ?? `item-${id}`;
+  const { foodId = itemId, broaderFoodIds = [], madeFoodIds = [] } = stack;
   return {
     itemId,
     image: entryImage
@@ -483,8 +486,13 @@ const itemFields = (stack: PantryItemSeed) => {
       id: itemId,
       version: 1,
       name: stack.catalogName ?? stack.name ?? `Item ${id}`,
-      rootId: stack.foodId ?? itemId,
-      coveredRootIds: [...(stack.coveredFoodIds ?? [])],
+      rootId: foodId,
+      ancestors: broaderFoodIds.map(broaderId => ({
+        __typename: 'Item',
+        id: broaderId,
+        version: 1,
+      })),
+      coveredRootIds: [foodId, ...broaderFoodIds, ...madeFoodIds],
       imageUrl: originalUrl,
       images: renditions.map((rendition, index) => ({
         __typename: 'ItemImage',

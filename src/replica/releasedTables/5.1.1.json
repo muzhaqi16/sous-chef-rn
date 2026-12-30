@@ -373,6 +373,9 @@
         "name": "item",
         "kind": "json",
         "nested": [
+          "ancestors",
+          "ancestors[].id",
+          "ancestors[].version",
           "canEdit",
           "canSuggest",
           "categories",

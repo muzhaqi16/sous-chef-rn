@@ -18,7 +18,10 @@ export interface BoughtFood {
 
 /** The stacks that hold some of a food just bought, whatever its brand. */
 export const stacksOfBought = <
-  S extends Pick<PantryItem, 'itemId' | 'coveredFoodIds' | 'heldQuantity'>,
+  S extends Pick<
+    PantryItem,
+    'itemId' | 'foodId' | 'broaderFoodIds' | 'heldQuantity'
+  >,
 >(
   stacks: readonly S[],
   bought: readonly BoughtFood[],
