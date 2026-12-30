@@ -31,8 +31,9 @@ export const recipesTypePolicies: StrictTypedTypePolicies = {
     fields: {
       ingredientsConnection: mergeConnectionByNodeId(false),
       // No `today`: a new day keeps the last match until the server answers for
-      // it. A diet it was screened by drops it (`dropScreenedAnswers`).
-      pantryMatch: { keyArgs: ['pantryId', 'servingsToCook'] },
+      // it. `$screenedBy` is no argument: the lists keep a match with the diets
+      // it was judged by, so it never opens a visit judged by others.
+      pantryMatch: { keyArgs: ['pantryId', 'servingsToCook', '$screenedBy'] },
     },
   },
   // Read whole by the lists, and for its diet alone by a recipe's page.

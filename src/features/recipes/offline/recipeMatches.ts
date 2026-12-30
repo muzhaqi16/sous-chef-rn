@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ApolloClient, Unmasked } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
+import { sha256 } from 'js-sha256';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
 import { useScreening } from '#entities/account/accountData';
 import { useSharedNeedsAt } from '#entities/home/homeData';
@@ -50,6 +51,11 @@ type PageInfo = NonNullable<
 
 /** What a match is asked with, whichever page answers it. */
 type MatchAsked = Omit<SavedRecipeMatchesQueryVariables, 'first' | 'after'>;
+
+/** What an answer is kept under: the question, and the diets it was judged by. */
+interface MatchKept extends MatchAsked {
+  readonly screenedBy: string;
+}
 
 /** A recipe of the library: its id, or its own value where an edit is judged. */
 export type ListedRecipe = string | { readonly id: string };
@@ -123,7 +129,7 @@ const judgedOf = ({ id, pantryMatch }: JudgedRecipe): Judged => [
 const keepAnswers = (
   { cache }: ApolloClient,
   recipes: readonly JudgedRecipe[],
-  variables: MatchAsked,
+  variables: MatchKept,
 ): void =>
   cache.batch({
     update: open => {
@@ -137,11 +143,11 @@ const keepAnswers = (
     },
   });
 
-/** What the last visit was answered of these recipes, on whichever day. */
+/** What the last visit was answered of these recipes by the same diets, on whichever day. */
 const keptAnswers = (
   { cache }: ApolloClient,
   recipes: readonly ListedRecipe[],
-  variables: MatchAsked,
+  variables: MatchKept,
 ): Matches =>
   new Map(
     recipes.flatMap(recipe => {
@@ -202,7 +208,7 @@ async function readLibrary(
   askPage: (typeof ASK_PAGE)[RecipeLibrary],
   asked: MatchAsked,
   signal: AbortSignal,
-  onPage: (judged: readonly Judged[]) => void,
+  onPage: (recipes: readonly JudgedRecipe[]) => void,
 ): Promise<boolean> {
   let after: string | null = null;
   do {
@@ -218,8 +224,7 @@ async function readLibrary(
       });
       return false;
     }
-    keepAnswers(client, page.recipes, asked);
-    onPage(page.recipes.map(judgedOf));
+    onPage(page.recipes);
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   } while (after);
   return true;
@@ -290,13 +295,13 @@ export function useRecipeMatches(
   // nothing of it, so it never stands while the library is judged again.
   const own = useScreening();
   const shared = useSharedNeedsAt(pantryId);
-  const library = JSON.stringify([pantryId, servings, today, own, shared]);
+  const screenedBy = sha256(JSON.stringify([own, shared])).slice(0, 16);
+  const library = JSON.stringify([pantryId, servings, today, screenedBy]);
   const [found, setFound] = useState<Found | null>(null);
-  // Read once, for the first question. A later one opens with nothing: what is
-  // kept may predate the diet that changed it.
+  // Read once, for the first question; a later one opens with nothing.
   if (found === null && pantryId !== null) {
-    const asks = { pantryId, servingsToCook: servings, today };
-    const before = keptAnswers(client, recipes, asks);
+    const kept = { pantryId, servingsToCook: servings, today, screenedBy };
+    const before = keptAnswers(client, recipes, kept);
     setFound({ library, stock, matches: NO_MATCHES, before });
   }
   const ofLibrary = found?.library === library ? found : null;
@@ -313,23 +318,20 @@ export function useRecipeMatches(
     if (pantryId === null || offline) return undefined;
     const reading = new AbortController();
     const { signal } = reading;
-    void readLibrary(
-      client,
-      ASK_PAGE[which],
-      { pantryId, servingsToCook: servings, today },
-      signal,
-      page => {
-        setFound(last => {
-          if (last?.library !== library) {
-            const matches = new Map(page);
-            return { library, stock, matches, before: NO_MATCHES };
-          }
-          return last.stock === stock
-            ? { ...last, matches: new Map([...last.matches, ...page]) }
-            : { library, stock, matches: new Map(page), before: allOf(last) };
-        });
-      },
-    ).then(whole => {
+    const asks = { pantryId, servingsToCook: servings, today };
+    void readLibrary(client, ASK_PAGE[which], asks, signal, judged => {
+      keepAnswers(client, judged, { ...asks, screenedBy });
+      const page = judged.map(judgedOf);
+      setFound(last => {
+        if (last?.library !== library) {
+          const matches = new Map(page);
+          return { library, stock, matches, before: NO_MATCHES };
+        }
+        return last.stock === stock
+          ? { ...last, matches: new Map([...last.matches, ...page]) }
+          : { library, stock, matches: new Map(page), before: allOf(last) };
+      });
+    }).then(whole => {
       if (!signal.aborted) {
         setEnded({ library, stock, known, attempt, whole });
       }
@@ -339,6 +341,7 @@ export function useRecipeMatches(
     client,
     which,
     library,
+    screenedBy,
     pantryId,
     servings,
     today,

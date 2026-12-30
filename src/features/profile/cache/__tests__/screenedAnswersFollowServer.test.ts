@@ -198,12 +198,13 @@ describe('what the server screened by the restrictions', () => {
     expect(screened(cache)).toEqual([]);
   });
 
-  it('goes when a member shares a restriction with a home, and stays for another change there', () => {
+  it('goes when a member shares a restriction with a home, and stays for another change to the homes', () => {
     const home = { id: 'home-1', name: 'Flat' };
     seedDevice(aHome(home));
     const cache = following();
 
     act(() => seedDevice(aHome({ ...home, name: 'Our flat' })));
+    act(() => seedDevice(aHome({ id: 'home-2', name: 'Cabin' })));
     expect(screened(cache)).toEqual(ALL);
 
     act(() =>

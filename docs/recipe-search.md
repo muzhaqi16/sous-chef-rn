@@ -84,9 +84,10 @@ filters, and never add a recipe that isn't saved.
 over every page of the list's connection, 100 recipes a page:
 `savedRecipesConnection`, or `recipesConnection` for the ones the person wrote. It
 asks on every visit, and keeps each recipe's answer in Apollo's cache under its
-pantry and servings, without the day: the next visit opens with those answers and
-replaces them as the new ones land. It judges the whole library, then
-`useSavedMatching` filters the saves on the device (`domain/pantryMatch.ts`):
+pantry, servings and the diets that screened it, without the day: the next visit
+opens with those answers and replaces them as the new ones land. It judges the
+whole library, then `useSavedMatching` filters the saves on the device
+(`domain/pantryMatch.ts`):
 
 - **Can make**: nothing left to buy.
 - **Missing 1 or 2**: one or two ingredients left to buy. An ingredient the

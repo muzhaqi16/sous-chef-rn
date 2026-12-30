@@ -12,10 +12,12 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
+import { heldIn } from '#replica/heldRows';
 import { holdsKind, reachOf } from '#replica/localReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { REACH_TABLE, type RowStore } from '#replica/rowStore';
+import { serverRowOf } from '#replica/serverState';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
 import { useServerChange } from '#replica/useServerChange';
@@ -310,24 +312,28 @@ export function useSharedNeedsAt(pantryId: string | null): string | null {
   );
 }
 
+/**
+ * What members share with each home that shares anything, as the server holds
+ * it; null before any home is held.
+ */
+function sharedNeedsOf(store: RowStore): string | null {
+  const homes = heldIn(store, [HOME_TABLE]).map(({ id }) => id);
+  if (homes.length === 0) return null;
+  const shared = homes.sort().flatMap(id => {
+    const needs = serverRowOf(store, HOME_TABLE, id)?.dietaryNeeds ?? [];
+    const restrictions = needs.flatMap(need => need.restrictions);
+    return restrictions.length > 0 ? [[id, restrictions]] : [];
+  });
+  return JSON.stringify(shared);
+}
+
 /** Runs `onChange` once the restrictions shared in any held home change. */
 export function useSharedNeedsChange(onChange: () => void): void {
   const shared = useTableRead(
     heldReplica(),
     HOME_TABLE.name,
     'shared-needs',
-    store =>
-      JSON.stringify(
-        rowDb(store)
-          .select({ id: homeRows.id, needs: homeRows.dietaryNeeds })
-          .from(homeRows)
-          .orderBy(asc(homeRows.id))
-          .all()
-          .map(({ id, needs }) => [
-            id,
-            needs.map(({ restrictions }) => restrictions),
-          ]),
-      ),
+    sharedNeedsOf,
     null,
   );
   useServerChange(shared, onChange);

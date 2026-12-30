@@ -539,7 +539,7 @@ describe('the pantry filter', () => {
     expect(server.requestsFor(SavedRecipeMatchesDocument)).toHaveLength(1);
   });
 
-  it('opens on the next visit with what it was last told, until it is told again', async () => {
+  it('opens on the next visit with what it was last told by the same diets, until it is told again', async () => {
     let short = ['Eggs'];
     const server = judges(new EdgeServer(), () => ({
       'recipe-apple': { short },
@@ -547,7 +547,7 @@ describe('the pantry filter', () => {
     openWithPantry([APPLE], server);
     await answered(server);
 
-    short = [];
+    short = ['Milk'];
     server.holds(SavedRecipeMatchesDocument);
     const replaceWith = (name: 'RecipeDetail' | 'SavedRecipes') =>
       act(async () =>
@@ -563,7 +563,21 @@ describe('the pantry filter', () => {
 
     await server.release(SavedRecipeMatchesDocument);
     await answered(server, 2);
-    expect(card('Apple pie')).not.toHaveAccessibleName(/Eggs/);
+    expect(card('Apple pie')).toHaveAccessibleName(/To buy: Milk/);
+
+    await replaceWith('RecipeDetail');
+    await act(async () =>
+      seedDevice(
+        anAccount({
+          id: 'user-1',
+          restrictions: [{ id: 'diet-vegan', diet: Diet.Vegan }],
+        }),
+      ),
+    );
+    server.holds(SavedRecipeMatchesDocument);
+    await replaceWith('SavedRecipes');
+    await server.receives(SavedRecipeMatchesDocument, 3);
+    expect(card('Apple pie')).not.toHaveAccessibleName(/To buy/);
   });
 
   it('keeps the folder and the search when the mode is turned off', async () => {

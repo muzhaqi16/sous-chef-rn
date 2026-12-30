@@ -41,8 +41,9 @@ import { createHash } from 'crypto';
 // which shape-12's purge covers. The policies are typed by the schema, and the
 // one for a field it lacks is gone: no purge. A scanned pack's facts are keyed
 // by the lookup that found it, and an older key is only a miss: no purge. A
-// recipe's pantry match is keyed without its day, and an older key is a miss.
-const REVIEWED_CACHE_POLICY_HASH = '7c148d3626a7f842';
+// recipe's pantry match is keyed without its day, and by the diets it was
+// judged by; an older key is a miss: no purge.
+const REVIEWED_CACHE_POLICY_HASH = '0e32536f6f9abd0f';
 
 const FEATURES = join('src', 'features');
 
