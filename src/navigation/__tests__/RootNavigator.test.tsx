@@ -2,7 +2,11 @@ import React from 'react';
 import { Linking } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
 import { act, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { inLanguage } from '#/test-utils/inLanguage';
 import type { User } from '#store/slices/authSlice';
 import type {
   NavigationState,
@@ -60,10 +64,10 @@ const withoutAccount = (isOnboarded: boolean): User => ({
 const routedTo = () => useStore.getState().navigationState;
 
 /** The app's navigation opens from no link, and settles on its first route. */
-async function launch() {
+async function launch(...seed: Seed[]) {
   const handedOver = Promise.resolve(null);
   jest.mocked(Linking.getInitialURL).mockReturnValue(handedOver);
-  renderOnDevice(<Navigation />, { ownNavigation: true });
+  renderOnDevice(<Navigation />, { ownNavigation: true, seed });
   await act(() => handedOver);
 }
 
@@ -210,11 +214,54 @@ describe('Navigation (RootNavigator)', () => {
     });
     changeParams();
     changeParams();
+    await inLanguage('es', () => {
+      act(() => navigationRef.goBack());
+    });
 
     expect(jest.mocked(Telemetry.trackScreen).mock.calls).toEqual([
       ['LandingAuth'],
       ['NotFound'],
+      ['LandingAuth'],
     ]);
+  });
+
+  it('keeps the person where they are when the language changes, its dates in the new one', async () => {
+    given({ user: account(true, true) });
+    const heard = jest.fn();
+    const stopHearing = navigationRef.addListener('state', heard);
+    await launch(
+      anAccount({ id: '1' }),
+      aPantry({
+        id: 'pantry-1',
+        selected: true,
+        items: [
+          aPantryItem({
+            id: 'milk',
+            name: 'Milk',
+            createdAt: '2026-10-24T12:00:00.000Z',
+            tags: [],
+            photos: [],
+            nutrition: null,
+          }),
+        ],
+      }),
+    );
+    act(() => {
+      NavigationService.navigate('PantryItemDetail', { itemId: 'milk' });
+    });
+    expect(screen.getByText('Oct 24, 2026')).toBeVisible();
+
+    await inLanguage('es', () => {
+      expect(screen.getByText('24 oct 2026')).toBeVisible();
+
+      heard.mockClear();
+      act(() => navigationRef.goBack());
+      expect(screen.queryByText('24 oct 2026')).toBeNull();
+      expect(screen.getByLabelText('Hoy')).toBeVisible();
+      // What was listening before the app's screens started hears them still.
+      expect(heard).toHaveBeenCalled();
+    });
+    stopHearing();
   });
 
   describe('the app_fully_drawn_ms interactive gate', () => {

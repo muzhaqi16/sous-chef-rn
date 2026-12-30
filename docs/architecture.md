@@ -915,11 +915,19 @@ Inside `MainApp`, `HomeTabs` is a bottom tab navigator built from `TAB_FEATURES`
 a per-feature native stack: `TodayStack`, `PantryStack`, `ShoppingListStack`,
 `RecipeStack`, `MealPlanStack`.
 
-Two structural decisions worth knowing:
+Three structural decisions worth knowing:
 
 - **Detail screens are root-level siblings of `HomeTabs`, not nested inside tab
   stacks.** This keeps the floating tab bar structurally off detail screens and
   avoids a stuck-hidden race.
+- **A language change starts the screens afresh, where they were**
+  (`ScreensInLanguage` in `RootNavigator.tsx`). Dates and unit names are worded
+  by plain functions that read the language, and the React Compiler keeps what
+  they returned until an argument changes, so a mounted screen would go on
+  showing the old language. iOS relaunches the app itself; Android keeps it
+  running. The container is replaced and started from the state the old one
+  held, and `navigationRef` carries over only the listeners added before the
+  first container mounted.
 - **Navigators default to `inactiveBehavior: 'pause'`, except `HomeTabs` and the
   root `Home` screen, which use `'none'`.** `'pause'` (React 19 `Activity`)
   destroys every layout effect in a hidden subtree and re-runs them

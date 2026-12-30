@@ -136,8 +136,10 @@ const pasta = {
 
 const navigationListeners = new Set<() => void>();
 const navigate = () => navigationListeners.forEach(listener => listener());
+// The app's navigation keeps only a listener added before its first screen.
+let screensStarted = false;
 const onNavigation = (listener: () => void) => {
-  navigationListeners.add(listener);
+  if (!screensStarted) navigationListeners.add(listener);
   return () => {
     navigationListeners.delete(listener);
   };
@@ -526,6 +528,11 @@ describe('resync', () => {
   describe('the catch-up after a resync', () => {
     beforeEach(() => {
       connectResyncSources(client, { onNavigation });
+      screensStarted = true;
+    });
+
+    afterEach(() => {
+      screensStarted = false;
     });
 
     it('re-asks a screen paused through the resync once it resumes, and only it', async () => {
@@ -614,7 +621,6 @@ describe('resync', () => {
       await pastTheWindow();
 
       expect(requests).toEqual([]);
-      expect(navigationListeners.size).toBe(0);
     });
 
     it('re-asks a screen answered since an earlier resync but not since the last', async () => {

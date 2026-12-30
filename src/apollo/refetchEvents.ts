@@ -83,7 +83,11 @@ const wsReconnected = () =>
     onWebSocketReconnected(() => observer.next()),
   );
 
-/** Subscribes to navigation state changes; returns the unsubscribe. */
+/**
+ * Subscribes to navigation state changes; returns the unsubscribe. Called as
+ * the sources connect, before any screen: what mounts the screens may be
+ * replaced later, and carries over only a listener added by then.
+ */
 export type NavigationSubscribe = (listener: () => void) => () => void;
 
 const hasLiveSession = (): boolean =>
@@ -111,12 +115,13 @@ const householdLeftSource = () =>
 // left unasked: a paused screen resuming, or a home tab hidden at the time.
 const screenShown = (onNavigation?: NavigationSubscribe) => () =>
   new Observable<RefetchEvents['screenShown']>(observer => {
-    let stopNavigation: (() => void) | undefined;
+    let hasResynced = false;
     catchUpOnNavigation = () => {
-      stopNavigation ??= onNavigation?.(() => {
-        if (canCatchUp()) observer.next();
-      });
+      hasResynced = true;
     };
+    const stopNavigation = onNavigation?.(() => {
+      if (hasResynced && canCatchUp()) observer.next();
+    });
     return () => {
       stopNavigation?.();
       catchUpOnNavigation = () => {};
