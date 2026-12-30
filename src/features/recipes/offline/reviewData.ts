@@ -17,6 +17,7 @@ import {
   readRecipe,
   readReviews,
   rowFirst,
+  recipesHeldIn,
   standingOf,
   type Standing,
 } from '#entities/recipe/heldRecipes';
@@ -32,11 +33,9 @@ import {
 } from '#entities/recipe/savedRecipeRows.generated';
 import { GetRecipeReviewsDocument } from '#features/recipes/graphql/recipe.generated';
 import { UpdateRecipeReviewDocument } from '#features/recipes/graphql/recipeReview.generated';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
-import { scopesReadOf } from '#replica/localReplica';
 import { mapRows, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
@@ -52,8 +51,6 @@ import {
   updateRecipeReviewWrite,
 } from './localWrites';
 
-// A position's kind is the feed's string.
-const RECIPE_KIND: string = SyncScopeKind.Recipe;
 const NO_VOTES: ReadonlySet<string> = new Set();
 
 const toRecipeReview = (row: RecipeReviewFields): RecipeReview => ({
@@ -88,7 +85,7 @@ const useHeldReviews = (recipeId: string) =>
             )
           : null,
         recipeId,
-        scopesReadOf(store, RECIPE_KIND),
+        recipesHeldIn(store),
       ),
     null,
   );

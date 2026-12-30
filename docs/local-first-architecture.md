@@ -94,8 +94,8 @@ server lists and pokes only a kind it is asked for.
 - **A full read** makes the scope's server rows exactly what it lists, including a row a pending write
   holds, and dates the position. It names no `applied`, so while writes wait it asks a pull from the
   scope's last cursor which of them its rows hold, before the rows land; one named at a newer version
-  than the row read is not in it. An update that changes a table's shape drops the positions and keeps
-  their cursors for this (`lapsed_cursor`). A scope never read has no cursor to ask from.
+  than the row read is not in it. An update that adds or changes a table drops the positions of its
+  kinds and keeps their cursors for this (`lapsed_cursor`). A scope never read has no cursor to ask from.
 - **What no first screen waits on fills after the pass** (`fillsLater`): a recipe no held plan or
   template names. A session's first `syncScopesConnection` read leaves out the kinds that have it, so a person
   with many recipes still gets the first screen's scopes in one page; their reach is read once the
@@ -117,7 +117,8 @@ server lists and pokes only a kind it is asked for.
 - **A scope with an unacknowledged create is not pulled** (`queueStore.holdsCreateFor`): its rows would
   race the pending copy. A drained queue catches it up.
 - **Not held reads as not held, never as none.** A kind is held once its reach is read and each scope
-  in it read in full (`holdsKind`, `src/replica/localReplica.ts`). Offline, a screen whose data the
+  in it read in full (`holdsKind`, `src/replica/localReplica.ts`). A read names the tables it reads, as an
+  update can empty one and leave the scope's others whole. Offline, a screen whose data the
   device does not hold says so (`HeldDataGate`).
 - **`Idempotency-Key` is `pendingWrite.id`**, quoted (an RFC 9651 String), stable across replays. A
   pull's `applied` settles a waiting write only when its write sets `settlesFromFeed` and it names

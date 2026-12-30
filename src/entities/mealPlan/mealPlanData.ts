@@ -80,7 +80,7 @@ export function useHeldMealPlans(options: {
   offline: boolean;
 }) {
   const { rows, loading, refetch } = useHeldRoots(
-    MEAL_PLAN_TABLE.name,
+    [MEAL_PLAN_TABLE.name, MEAL_PLAN_ITEM_TABLE.name],
     MEAL_PLAN_KIND,
     readPlans,
     options,

@@ -1,7 +1,9 @@
 import { asc } from 'drizzle-orm';
+import { useAccountHeld } from '#entities/account/accountRow';
 import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { heldIn } from '#replica/heldRows';
+import { holdsScope } from '#replica/localReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
@@ -36,26 +38,35 @@ export function dislikedFoodsNow(): readonly DislikedFood[] {
   return store ? readRows(store).map(toDislikedFood) : [];
 }
 
-/** The foods the person doesn't like, oldest first, live. */
-export function useDislikedFoods(): readonly DislikedFood[] {
-  return useTableRead<MappedRows<DislikedFood>>(
+/**
+ * The foods the person doesn't like, oldest first, live; `held` once the
+ * device holds them all, so none read is none.
+ */
+export function useDislikedFoods(): {
+  foods: readonly DislikedFood[];
+  held: boolean;
+} {
+  const { values } = useTableRead<MappedRows<DislikedFood>>(
     heldReplica(),
     DISLIKED_FOOD_TABLE.name,
     'disliked-foods',
     (store, previous) => mapRows(readRows(store), previous, toDislikedFood),
     NO_MAPPED_ROWS,
-  ).values;
+  );
+  return { foods: values, held: useAccountHeld([DISLIKED_FOOD_TABLE.name]) };
 }
 
 /**
- * The foods the server holds as disliked, by id; null before the account is
- * held. Never the whole rows: the server stamps its own day on a dislike.
+ * The foods the server holds as disliked, by id; null before the device holds
+ * them. Never the whole rows: the server stamps its own day on a dislike.
  */
 function serverDislikesOf(
   store: RowStore,
   userId: string | null,
 ): string | null {
-  if (!userId || !serverRowOf(store, ACCOUNT_TABLE, userId)) return null;
+  if (!userId || !holdsScope(store, userId, [DISLIKED_FOOD_TABLE.name])) {
+    return null;
+  }
   const itemIds = heldIn(store, [DISLIKED_FOOD_TABLE]).flatMap(
     ({ id }) => serverRowOf(store, DISLIKED_FOOD_TABLE, id)?.itemId ?? [],
   );

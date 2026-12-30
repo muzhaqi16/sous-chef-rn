@@ -1,4 +1,4 @@
-import { scopesReadOf } from './localReplica';
+import { scopesHeldOf } from './localReplica';
 import type { RowStore } from './rowStore';
 
 /** An index the device holds nothing of yet. */
@@ -7,14 +7,17 @@ export const NOTHING_HELD: ReadonlyMap<string, never> = new Map<
   never
 >();
 
-/** Whether the feed has read a scope of `kind` in full, or the phone owns its rows. */
-export const kindRead = (store: RowStore, kind: string): boolean =>
-  store.ownsRows || scopesReadOf(store, kind).size > 0;
+/** Whether the device holds a scope of `kind` whole in `table`, or the phone owns its rows. */
+export const kindRead = (
+  store: RowStore,
+  kind: string,
+  table: string,
+): boolean => store.ownsRows || scopesHeldOf(store, kind, [table]).size > 0;
 
 /**
  * A read of one table by id, kept per store until the table moves, and empty
- * until the feed has read `kind`: a row names an entry by id, and every reader
- * of one resolves it here.
+ * until the device holds `kind`'s rows in it: a row names an entry by id, and
+ * every reader of one resolves it here.
  */
 export function heldIndex<T extends { readonly id: string }>(
   kind: string,
@@ -30,7 +33,7 @@ export function heldIndex<T extends { readonly id: string }>(
     const at = store.tableVersion(table);
     const held = kept.get(store);
     if (held?.at === at) return held.index;
-    const index: ReadonlyMap<string, T> = kindRead(store, kind)
+    const index: ReadonlyMap<string, T> = kindRead(store, kind, table)
       ? new Map(read(store).map((entry): [string, T] => [entry.id, entry]))
       : NOTHING_HELD;
     kept.set(store, { at, index });

@@ -18,7 +18,7 @@ interface DislikedFoodsSectionProps {
 
 /** The foods whose recipes come later in the person's suggestions, never left out. */
 export const DislikedFoodsSection: React.FC<DislikedFoodsSectionProps> = ({
-  dislikes: { foods, fullReason, add, takeOff },
+  dislikes: { foods, unread, fullReason, add, takeOff },
   sheets,
 }) => {
   const { t } = useTranslation('profile');
@@ -49,6 +49,7 @@ export const DislikedFoodsSection: React.FC<DislikedFoodsSectionProps> = ({
         onRemove={confirmTakeOff}
         onAddPress={() => sheets.open({ type: 'dislike' })}
         addDisabledReason={fullReason ?? undefined}
+        emptyMessage={unread ?? undefined}
       />
       <DislikeFoodSheet
         visible={sheets.active?.type === 'dislike'}

@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import {
   anAccount,
+  dislikesNotRead,
   theDislikedFoods,
   type DietaryProfileSeed,
   type RestrictionSeed,
@@ -50,6 +51,8 @@ interface Visit {
   restrictions?: readonly RestrictionSeed[];
   /** The foods the person doesn't like. */
   disliked?: readonly { id: string; name: string }[];
+  /** False: an app update has just added the list of them. */
+  dislikesRead?: boolean;
   server?: EdgeServer;
 }
 
@@ -60,6 +63,7 @@ async function openDietary({
   homes = [],
   restrictions = [{ id: 'r-veg', diet: 'VEGETARIAN' }],
   disliked = [],
+  dislikesRead = true,
   server = new EdgeServer(),
 }: Visit = {}) {
   renderOnDevice(<DietaryProfileScreen />, {
@@ -73,6 +77,7 @@ async function openDietary({
         held: accountHeld,
       }),
       theDislikedFoods('user-1', ...disliked),
+      ...(dislikesRead ? [] : [dislikesNotRead('user-1')]),
     ],
     link: server.link,
   });
@@ -477,6 +482,29 @@ describe("a food the person doesn't like", () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('reads as not downloaded offline, never as none, until an update’s new list is read', async () => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+    await openDietary({
+      restrictions: [
+        {
+          id: 'r-peanut',
+          item: { id: 'peanut', name: 'Peanut' },
+          severity: 'ALLERGY',
+        },
+      ],
+      dislikesRead: false,
+    });
+
+    expect(screen.getByText(t('dataState.offlineBody'))).toBeVisible();
+    expect(
+      screen.getByRole('button', {
+        name: t('a11y.removeNamed', {
+          name: t('dietaryProfile.avoidAllergy', { name: 'Peanut' }),
+        }),
+      }),
+    ).toBeVisible();
   });
 
   it('is found by a search, which offers nothing first and says where an allergy goes', async () => {

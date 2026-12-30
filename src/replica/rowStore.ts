@@ -24,11 +24,17 @@ export interface TableSchema {
   carry: (row: SqlRow) => Row;
 }
 
+/** A feed kind, and every table its scopes' rows are in. */
+export interface ScopeSchema {
+  kind: string;
+  /** The first is the scope's own: its rows are what the person reaches. */
+  tables: readonly string[];
+}
+
 /** What a store holds: each table is brought to its definition on open. */
 export interface RowSchema {
   tables: readonly TableSchema[];
-  /** The tables whose rows are scopes: what the person reaches, with no server to say. */
-  roots?: readonly string[];
+  scopes?: readonly ScopeSchema[];
 }
 
 /** The table a read of the reach watches: each reach read writes it. */
@@ -37,7 +43,8 @@ export const REACH_TABLE = 'reach_read';
 /**
  * The store's own tables: the server's copy of a row a pending write touched,
  * how far each scope has been read (with the feed kind it belongs to), how far
- * one was read before its rows changed shape, the
+ * one was read before an update emptied a table of its kind, and the tables
+ * that update left such a scope whole in, the
  * removals kept against older reads, the rows whose server copy already holds a
  * pending write, and the scopes the server last said the person reaches, with
  * when it said so for each kind.
@@ -52,6 +59,7 @@ const KERNEL_TABLES: readonly KernelTable[] = [
   { table: 'row_shadow', of: 'table_name' },
   { table: 'sync_cursor', of: 'kind' },
   { table: 'lapsed_cursor', of: 'kind' },
+  { table: 'kept_table', of: 'kind' },
   { table: 'row_tombstone', of: 'table_name' },
   { table: 'row_reached', of: 'table_name' },
   { table: 'scope_reach', of: 'kind' },
@@ -69,6 +77,7 @@ const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_shadow (table_name TEXT NOT NULL, id TEXT NOT NULL, row TEXT, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT, snapshot_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS lapsed_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT)',
+  'CREATE TABLE IF NOT EXISTS kept_table (scope_id TEXT NOT NULL, kind TEXT NOT NULL, table_name TEXT NOT NULL, PRIMARY KEY (scope_id, table_name))',
   'CREATE TABLE IF NOT EXISTS row_tombstone (table_name TEXT NOT NULL, id TEXT NOT NULL, removed_at INTEGER NOT NULL, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS row_reached (write_id TEXT NOT NULL, table_name TEXT NOT NULL, id TEXT NOT NULL, reached_at INTEGER NOT NULL, PRIMARY KEY (write_id, table_name, id))',
   'CREATE TABLE IF NOT EXISTS scope_reach (id TEXT PRIMARY KEY, kind TEXT NOT NULL)',
@@ -95,59 +104,86 @@ function putRow(connection: SqlConnection, table: string, row: Row): void {
   );
 }
 
+/** Runs `work` as one transaction: all of it lands or none of it. */
+function atomically(connection: SqlConnection, work: () => void): void {
+  connection.run('BEGIN');
+  try {
+    work();
+    connection.run('COMMIT');
+  } catch (error) {
+    connection.run('ROLLBACK');
+    throw error;
+  }
+}
+
 /**
- * Brings one table to its definition. A table whose rows hold another shape
- * starts empty, its shadows gone, as the server sends its rows again and the
- * queue's restore applies its writes over them; rows that are the only copy
- * (`ownsRows`) are carried over instead. `made` when it was not there,
- * `changed` when it held another shape, or one no record names.
+ * Brings one table to its definition; true where that left it without rows it
+ * should hold. A table that was not there, or whose rows hold another shape or
+ * one no record names, starts empty, its shadows gone, as the server sends its
+ * rows again and the queue's restore applies its writes over them; rows that
+ * are the only copy (`ownsRows`) are carried over instead.
  */
 function holdTable(
   connection: SqlConnection,
   table: TableSchema,
   ownsRows: boolean,
-): 'made' | 'changed' | 'kept' {
+): boolean {
   const exists = connection.run(`PRAGMA table_info(${table.name})`).length > 0;
   const [recorded] = connection.run(
     'SELECT shape FROM row_table_shape WHERE table_name = ?',
     [table.name],
   );
-  if (exists && recorded?.shape === table.shape) return 'kept';
-  connection.run('BEGIN');
-  try {
-    const carried =
-      exists && ownsRows
-        ? connection.run(`SELECT * FROM ${table.name}`).map(table.carry)
-        : [];
-    connection.run(`DROP TABLE IF EXISTS ${table.name}`);
-    connection.run('DELETE FROM row_shadow WHERE table_name = ?', [table.name]);
-    connection.run(createStatement(table.name, table.columns));
-    for (const row of carried) putRow(connection, table.name, row);
-    connection.run(
-      'INSERT OR REPLACE INTO row_table_shape (table_name, shape) VALUES (?, ?)',
-      [table.name, table.shape],
-    );
-    connection.run('COMMIT');
-  } catch (error) {
-    connection.run('ROLLBACK');
-    throw error;
-  }
-  return exists ? 'changed' : 'made';
+  if (exists && recorded?.shape === table.shape) return false;
+  const carried =
+    exists && ownsRows
+      ? connection.run(`SELECT * FROM ${table.name}`).map(table.carry)
+      : [];
+  connection.run(`DROP TABLE IF EXISTS ${table.name}`);
+  connection.run('DELETE FROM row_shadow WHERE table_name = ?', [table.name]);
+  connection.run(createStatement(table.name, table.columns));
+  for (const row of carried) putRow(connection, table.name, row);
+  connection.run(
+    'INSERT OR REPLACE INTO row_table_shape (table_name, shape) VALUES (?, ?)',
+    [table.name, table.shape],
+  );
+  return true;
 }
 
-/** No scope reads as held, and where each had been read to is kept. */
-function lapseCursors(connection: SqlConnection): void {
-  connection.run('BEGIN');
-  try {
-    connection.run(
-      'INSERT OR REPLACE INTO lapsed_cursor (scope_id, kind, cursor) SELECT scope_id, kind, cursor FROM sync_cursor',
-    );
-    connection.run('DELETE FROM sync_cursor');
-    connection.run('COMMIT');
-  } catch (error) {
-    connection.run('ROLLBACK');
-    throw error;
+/**
+ * A scope's position covers every table of its kind, so a scope of a kind with
+ * a table in `emptied` is read in full again. Kept until then: where it had
+ * been read to, and the tables it is still whole in, which show what they hold.
+ */
+function lapseCursors(
+  connection: SqlConnection,
+  scopes: readonly ScopeSchema[],
+  emptied: ReadonlySet<string>,
+): void {
+  const isKept = (table: string) => !emptied.has(table);
+  const lapsing = scopes.filter(({ tables }) => !tables.every(isKept));
+  for (const { kind, tables } of lapsing) {
+    for (const table of tables.filter(isKept)) {
+      connection.run(
+        'INSERT OR REPLACE INTO kept_table (scope_id, kind, table_name) SELECT scope_id, kind, ? FROM sync_cursor WHERE kind = ?',
+        [table, kind],
+      );
+    }
   }
+  connection.run(
+    'DELETE FROM kept_table WHERE table_name IN (SELECT value FROM json_each(?))',
+    [JSON.stringify([...emptied])],
+  );
+  const whole = JSON.stringify(
+    scopes.filter(scope => !lapsing.includes(scope)).map(({ kind }) => kind),
+  );
+  connection.run(
+    'INSERT OR REPLACE INTO lapsed_cursor (scope_id, kind, cursor) SELECT scope_id, kind, cursor FROM sync_cursor WHERE kind NOT IN (SELECT value FROM json_each(?))',
+    [whole],
+  );
+  connection.run(
+    'DELETE FROM sync_cursor WHERE kind NOT IN (SELECT value FROM json_each(?))',
+    [whole],
+  );
 }
 
 /** A table's row by column; `id` is every table's key. */
@@ -223,9 +259,9 @@ export class RowStore {
   /**
    * Opens `name` with each table brought to its definition, its rows kept while
    * their shape holds, so an update leaves an offline person rows to read. A
-   * table that changed shape starts empty unless `ownsRows`, and every position
-   * lapses, as none covered a table its scope lacked, so it reads in full once
-   * reachable; the lapsed one still tells which writes the server took since.
+   * new table, or one that changed shape (unless `ownsRows`), starts empty, and
+   * the positions of its kinds lapse with it, in one transaction: a position
+   * left over an emptied table would read it as holding nothing for good.
    * A deleted row is overwritten, so an emptied store leaves none in the file.
    */
   static open(
@@ -236,22 +272,23 @@ export class RowStore {
     const { connection, opening } = requirePlatform('rowDatabase').open(name, {
       onlyCopy: ownsRows,
     });
-    let changed = false;
-    let created = false;
+    const { tables, scopes = [] } = schema;
+    let migrated = false;
     try {
       connection.run('PRAGMA secure_delete = ON');
-      const [existing] = connection.run(
-        'SELECT count(*) AS tables FROM sqlite_master',
-      );
-      created = existing?.tables === 0;
-      for (const statement of KERNEL_SCHEMA) connection.run(statement);
-      for (const table of schema.tables) {
-        const held = holdTable(connection, table, ownsRows);
-        changed =
-          held === 'changed' || (held === 'made' && !created) || changed;
-        for (const statement of table.indexes) connection.run(statement);
-      }
-      if (changed) lapseCursors(connection);
+      atomically(connection, () => {
+        const [existing] = connection.run(
+          'SELECT count(*) AS tables FROM sqlite_master',
+        );
+        for (const statement of KERNEL_SCHEMA) connection.run(statement);
+        const emptied = new Set<string>();
+        for (const table of tables) {
+          if (holdTable(connection, table, ownsRows)) emptied.add(table.name);
+          for (const statement of table.indexes) connection.run(statement);
+        }
+        migrated = existing?.tables !== 0 && emptied.size > 0;
+        if (migrated) lapseCursors(connection, scopes, emptied);
+      });
     } catch (error) {
       connection.close();
       throw error;
@@ -259,9 +296,9 @@ export class RowStore {
     return new RowStore(
       connection,
       opening,
-      changed,
+      migrated,
       ownsRows,
-      schema.roots ?? [],
+      scopes.flatMap(({ tables: [root] }) => (root ? [root] : [])),
     );
   }
 

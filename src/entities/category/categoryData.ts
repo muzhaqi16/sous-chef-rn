@@ -30,7 +30,7 @@ export const categoryIndexIn = heldIndex(
 );
 
 const categoriesIn = (store: RowStore): readonly Category[] | null =>
-  kindRead(store, SyncScopeKind.Reference)
+  kindRead(store, SyncScopeKind.Reference, CATEGORY_TABLE.name)
     ? rowDb(store)
         .select()
         .from(categoryRows)

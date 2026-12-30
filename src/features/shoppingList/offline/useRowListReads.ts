@@ -203,7 +203,7 @@ export function useRowShoppingLists(active: boolean) {
     store,
     [SHOPPING_LIST_TABLE.name, REACH_TABLE],
     'lists-held',
-    open => holdsKind(open, LIST_KIND),
+    open => holdsKind(open, LIST_KIND, [SHOPPING_LIST_TABLE.name]),
     false,
   );
   return {

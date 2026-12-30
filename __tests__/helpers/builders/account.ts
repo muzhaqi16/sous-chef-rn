@@ -2,18 +2,23 @@
 import type { Diet, Intolerance } from '#domain/diet';
 import type { ReadingSystem } from '#domain/measure';
 import { mirroredFrom } from '#domain/serverSettings';
+import {
+  ACCOUNT_TABLE,
+  DIETARY_RESTRICTION_TABLE,
+} from '#entities/account/accountRows.generated';
 import { DISLIKED_FOOD_TABLE } from '#entities/dislikedFood/dislikedFoodRows.generated';
 import type { PantryItemOrder } from '#entities/account/domain/account';
-import type {
-  ExpirationFrequency,
-  HealthGoal,
-  ProfileVisibility,
-  ReligiousDiet,
-  RestrictionSeverity,
-  UnitSystem,
+import {
+  SyncScopeKind,
+  type ExpirationFrequency,
+  type HealthGoal,
+  type ProfileVisibility,
+  type ReligiousDiet,
+  type RestrictionSeverity,
+  type UnitSystem,
 } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
-import { landListRows } from '../listRowSeed';
+import { landListRows, leaveScopeUpdated } from '../listRowSeed';
 import { landListSeed } from '../scopeRowSeed';
 import {
   writeUserSettings,
@@ -295,6 +300,19 @@ export const theDislikedFoods = (
         },
       })),
     );
+  },
+});
+
+/**
+ * `userId`'s account after an app update that added the list of foods not
+ * liked, until the account is read again: its restrictions held as before.
+ */
+export const dislikesNotRead = (userId: string): Seed => ({
+  land() {
+    leaveScopeUpdated(SyncScopeKind.User, userId, [
+      ACCOUNT_TABLE.name,
+      DIETARY_RESTRICTION_TABLE.name,
+    ]);
   },
 });
 

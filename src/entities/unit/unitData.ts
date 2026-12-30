@@ -130,7 +130,7 @@ export const unitsReadIn = (
   );
 
 const unitsIn = (store: RowStore): readonly Unit[] | null =>
-  kindRead(store, SyncScopeKind.Reference)
+  kindRead(store, SyncScopeKind.Reference, UNIT_TABLE.name)
     ? rowDb(store)
         .select()
         .from(unitRows)

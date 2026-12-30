@@ -51,7 +51,7 @@ export function useHeldMealTemplates(options: {
   offline: boolean;
 }) {
   const { rows, loading, refetch } = useHeldRoots(
-    MEAL_TEMPLATE_TABLE.name,
+    [MEAL_TEMPLATE_TABLE.name, MEAL_TEMPLATE_ITEM_TABLE.name],
     MEAL_TEMPLATE_KIND,
     readHeldTemplates,
     options,

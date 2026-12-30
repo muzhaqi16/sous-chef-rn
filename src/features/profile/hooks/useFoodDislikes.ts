@@ -10,10 +10,11 @@ import {
   removeDietaryRestrictionWrite,
   updateFoodDislikeWrite,
 } from '#features/profile/offline/localWrites';
+import { heldReadLoading, useFeedStalled } from '#hooks/data/feedState';
 import { useCatalogName } from '#hooks/data/useCatalogName';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
-import { useUserId } from '#store/useAppStore';
+import { useIsApiUnavailable, useUserId } from '#store/useAppStore';
 
 /** A food as a list shows it: by its name in the app's language. */
 interface ShownFood {
@@ -30,10 +31,16 @@ export function useFoodDislikes() {
   const client = useApolloClient();
   const userId = useUserId();
   const nameOf = useCatalogName();
-  const foods: readonly ShownFood[] = useDislikedFoods().map(food => ({
+  const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
+  const { foods: listed, held } = useDislikedFoods();
+  const foods: readonly ShownFood[] = listed.map(food => ({
     id: food.id,
     name: nameOf(food),
   }));
+  const unread = heldReadLoading({ held, offline, stalled })
+    ? t('dataState.loading')
+    : t(offline ? 'dataState.offlineBody' : 'dataState.errorBody');
   const listFull = t('dislikedFoods.full', { max: MAX_DISLIKED_FOODS });
   const adding = useLocalWrite(updateFoodDislikeWrite, {
     fallback: t('dietaryProfile.addFoodFailed'),
@@ -128,6 +135,8 @@ export function useFoodDislikes() {
   return {
     /** Oldest first. */
     foods,
+    /** Why the foods aren't known yet; null once they are. */
+    unread: held ? null : unread,
     /** Why no food can be added; null when one can. */
     fullReason: isFull ? listFull : null,
     add,

@@ -18,6 +18,7 @@ import { getResolvedLanguage, t as translate, useTranslation } from '#i18n';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { heldIn } from '#replica/heldRows';
+import type { TableNames } from '#replica/localReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
@@ -288,7 +289,10 @@ export function useDietaryRestrictions(): {
       ),
     NO_MAPPED_ROWS,
   );
-  return { restrictions: values, held: useAccountHeld() };
+  return {
+    restrictions: values,
+    held: useAccountHeld([DIETARY_RESTRICTION_TABLE.name]),
+  };
 }
 
 /** What the server screens suggestions by, as it holds it; null before the account is held. */
@@ -383,6 +387,11 @@ const readBrandLists = (store: RowStore): readonly BrandList[] => {
     }));
 };
 
+const BRAND_LIST_TABLES: TableNames = [
+  BRAND_LIST_TABLE.name,
+  BRAND_LIST_ENTRY_TABLE.name,
+];
+
 /**
  * The person's own brand lists, live; `held` once the device holds the
  * account, so none read is none.
@@ -393,10 +402,10 @@ export function useHeldBrandLists(): {
 } {
   const lists = useTableRead(
     heldReplica(),
-    [BRAND_LIST_TABLE.name, BRAND_LIST_ENTRY_TABLE.name],
+    BRAND_LIST_TABLES,
     'brand-lists',
     readBrandLists,
     NO_LISTS,
   );
-  return { lists, held: useAccountHeld() };
+  return { lists, held: useAccountHeld(BRAND_LIST_TABLES) };
 }

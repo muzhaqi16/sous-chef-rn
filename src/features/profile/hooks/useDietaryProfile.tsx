@@ -59,8 +59,11 @@ export const useDietaryProfile = () => {
   const { t } = useTranslation('profile');
   const user = useUser();
   const client = useApolloClient();
-  const part = useAccount().account?.dietaryProfile ?? null;
-  const { restrictions, held } = useDietaryRestrictions();
+  const { account } = useAccount();
+  const part = account?.dietaryProfile ?? null;
+  const { restrictions, held: restrictionsHeld } = useDietaryRestrictions();
+  // Without the account's row, the server's defaults would read as its targets.
+  const held = restrictionsHeld && account !== null;
   const nameOf = useCatalogName();
   const offline = useIsApiUnavailable();
   const stalled = useFeedStalled();

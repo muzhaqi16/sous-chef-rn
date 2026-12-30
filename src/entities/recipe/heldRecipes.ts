@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
-import { scopesReadOf, holdsKind } from '#replica/localReplica';
+import { holdsKind, scopesHeldOf } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
 import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useRowRead, useTableRead } from '#replica/useLiveRows';
@@ -31,6 +31,10 @@ import { mealTemplateItemRows } from '#entities/mealPlan/mealTemplateRows.genera
 const RECIPE_KIND: string = SyncScopeKind.Recipe;
 const ACCOUNT_KIND: string = SyncScopeKind.User;
 const NO_LINES: RecipeIngredientRow[] = [];
+
+/** The recipes the device holds, by id: one of them with no row was removed. */
+export const recipesHeldIn = (store: RowStore): ReadonlySet<string> =>
+  scopesHeldOf(store, RECIPE_KIND, [RECIPE_TABLE.name]);
 
 export const readRecipe = (store: RowStore, id: string): RecipeRow | null =>
   rowDb(store).select().from(recipeRows).where(eq(recipeRows.id, id)).get() ??
@@ -94,7 +98,7 @@ export const readListedSaves = (store: RowStore): SavedRecipeRow[] => {
       : []
     ).map(row => [row.id, row]),
   );
-  const scopes = scopesReadOf(store, RECIPE_KIND);
+  const scopes = recipesHeldIn(store);
   return saves.flatMap(save => {
     const recipe = recipes.get(save.recipeId);
     if (recipe) return [{ ...save, recipe: savedCardOf(recipe) }];
@@ -291,9 +295,7 @@ export const useRecipeStanding = (id: string | null): Standing<RecipeRow> =>
     RECIPE_TABLE.name,
     `standing:${id ?? ''}`,
     open =>
-      id
-        ? standingOf(readRecipe(open, id), id, scopesReadOf(open, RECIPE_KIND))
-        : null,
+      id ? standingOf(readRecipe(open, id), id, recipesHeldIn(open)) : null,
     null,
   );
 
@@ -337,7 +339,7 @@ export function useRecipeStandings(
           : []
         ).map(row => [row.id, row]),
       );
-      const scopes = scopesReadOf(open, RECIPE_KIND);
+      const scopes = recipesHeldIn(open);
       return new Map(
         ids.map(id => [id, standingOf(rows.get(id) ?? null, id, scopes)]),
       );
@@ -375,7 +377,7 @@ export function rowFirstNow<T>(
 ): T | null | undefined {
   const store = heldReplica();
   const standing = store
-    ? standingOf(readRecipe(store, id), id, scopesReadOf(store, RECIPE_KIND))
+    ? standingOf(readRecipe(store, id), id, recipesHeldIn(store))
     : null;
   if (standing === null) return online();
   return rowFirst(
@@ -392,7 +394,7 @@ export const useHoldsRecipes = (): boolean =>
     heldReplica(),
     [RECIPE_TABLE.name, REACH_TABLE],
     'recipes-held',
-    open => holdsKind(open, RECIPE_KIND),
+    open => holdsKind(open, RECIPE_KIND, [RECIPE_TABLE.name]),
     false,
   );
 
@@ -406,7 +408,7 @@ export const useHoldsSaves = (): boolean =>
     heldReplica(),
     [SAVED_RECIPE_TABLE.name, ACCOUNT_TABLE.name, REACH_TABLE],
     'saves-held',
-    open => holdsKind(open, ACCOUNT_KIND),
+    open => holdsKind(open, ACCOUNT_KIND, [SAVED_RECIPE_TABLE.name]),
     false,
   );
 

@@ -287,6 +287,6 @@ describe('the pantry feed over the replica', () => {
 
     pantryFeedOnStore.reached?.([]);
 
-    expect(store && holdsKind(store, 'PANTRY')).toBe(true);
+    expect(store && holdsKind(store, 'PANTRY', ['pantry'])).toBe(true);
   });
 });

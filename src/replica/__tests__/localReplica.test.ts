@@ -31,7 +31,9 @@ import {
   REPLICA_DATABASE,
   resetReplica,
   restoreReplica,
-  scopesReadOf,
+  scopesHeldOf,
+  writePosition,
+  writeReach,
 } from '../localReplica';
 import { heldReplica, heldReplicaWrites } from '../heldReplica';
 import { replicaStatus, watchReplicaStatus } from '../replicaStatus';
@@ -70,6 +72,24 @@ function answerAsSqlcipher(): void {
       },
     };
   });
+}
+
+/**
+ * The replica's file as the host opens it, each statement `fails` matches
+ * failing as a disk does partway through; the connection the store gets.
+ */
+function openFailing(fails: RegExp): SqlConnection {
+  const host = requirePlatform('rowDatabase');
+  const { connection, opening } = host.open(REPLICA_DATABASE);
+  const handed: SqlConnection = {
+    ...connection,
+    run: (sql, params) => {
+      if (fails.test(sql)) throw new Error('disk I/O error');
+      return connection.run(sql, params);
+    },
+  };
+  jest.spyOn(host, 'open').mockReturnValueOnce({ connection: handed, opening });
+  return handed;
 }
 
 beforeEach(() => {
@@ -187,26 +207,6 @@ describe('an open that failed', () => {
         throw new Error('disk I/O error');
       });
 
-  /**
-   * The replica's file as the host opens it, each statement `fails` matches
-   * failing as a disk does partway through; the connection the store gets.
-   */
-  const openFailing = (fails: RegExp): SqlConnection => {
-    const host = requirePlatform('rowDatabase');
-    const { connection, opening } = host.open(REPLICA_DATABASE);
-    const handed: SqlConnection = {
-      ...connection,
-      run: (sql, params) => {
-        if (fails.test(sql)) throw new Error('disk I/O error');
-        return connection.run(sql, params);
-      },
-    };
-    jest
-      .spyOn(host, 'open')
-      .mockReturnValueOnce({ connection: handed, opening });
-    return handed;
-  };
-
   it('closes the database when its tables fail partway through being made', () => {
     const close = jest.spyOn(openFailing(/^CREATE TABLE/), 'close');
 
@@ -296,6 +296,80 @@ const SCOPES_KEPT_ON_PURPOSE: Record<string, string> = {
   REFERENCE:
     'units, categories, currencies and store chains, the same for every account',
 };
+
+describe('an app update that changes a table', () => {
+  const ACCOUNT = SyncScopeKind.User;
+  const reopened = () => openReplica(REPLICA_SCOPES, ROW_MUTATORS)!;
+
+  /** A phone that holds an account, one restriction on it, and a home. */
+  const heldBefore = () => {
+    const store = reopened();
+    store.transaction(tx => {
+      tx.put('account', { id: 'user-1' });
+      tx.put('dietary_restriction', { id: 'peanut' });
+      tx.put('home', { id: 'home-1', name: 'Home' });
+      writeReach(tx, ACCOUNT, ['user-1']);
+      writeReach(tx, SyncScopeKind.Home, ['home-1']);
+      writePosition(tx, ACCOUNT, 'user-1', 'c-account', 1);
+      writePosition(tx, SyncScopeKind.Home, 'home-1', 'c-home', 1);
+    });
+    endReplicaProcess();
+  };
+
+  /** The file as a version whose `table` held other rows, or none, left it. */
+  const beforeTheUpdateOf = (table: string) => {
+    const { connection } = memoryRowDatabase().open(REPLICA_DATABASE);
+    connection.run(`DROP TABLE ${table}`);
+    connection.run('DELETE FROM row_table_shape WHERE table_name = ?', [table]);
+    connection.close();
+  };
+
+  const accountHeldIn = (...tables: [string, ...string[]]) =>
+    holdsKind(heldReplica()!, ACCOUNT, tables);
+
+  it('still holds what the update kept, and what it emptied only once read again', () => {
+    heldBefore();
+    beforeTheUpdateOf('disliked_food');
+
+    const store = reopened();
+
+    expect(accountHeldIn('dietary_restriction')).toBe(true);
+    expect(holdsScope(store, 'user-1', ['dietary_restriction'])).toBe(true);
+    expect(scopesHeldOf(store, ACCOUNT, ['dietary_restriction'])).toEqual(
+      new Set(['user-1']),
+    );
+    expect(accountHeldIn('disliked_food')).toBe(false);
+    expect(accountHeldIn('dietary_restriction', 'disliked_food')).toBe(false);
+    // The account alone is read in full again; the home reads on from where it was.
+    expect(positionOf('user-1')).toBeUndefined();
+    expect(positionOf('home-1')?.cursor).toBe('c-home');
+
+    // Offline through a second update, which empties another table.
+    endReplicaProcess();
+    beforeTheUpdateOf('dietary_restriction');
+    const later = reopened();
+
+    expect(accountHeldIn('dietary_restriction')).toBe(false);
+    expect(accountHeldIn('notification')).toBe(true);
+
+    later.transaction(tx =>
+      writePosition(tx, ACCOUNT, 'user-1', 'c-account-2', 2),
+    );
+    expect(accountHeldIn('dietary_restriction', 'disliked_food')).toBe(true);
+  });
+
+  it('reads the account again where the update’s first open was cut short', () => {
+    heldBefore();
+    beforeTheUpdateOf('disliked_food');
+    openFailing(/^DELETE FROM sync_cursor/);
+
+    expect(openReplica(REPLICA_SCOPES, ROW_MUTATORS)).toBeNull();
+    reopened();
+
+    expect(accountHeldIn('disliked_food')).toBe(false);
+    expect(accountHeldIn('dietary_restriction')).toBe(true);
+  });
+});
 
 describe('a session end', () => {
   it('keeps only the scopes no account owns', () => {
@@ -407,10 +481,10 @@ describe('on a phone that owns its rows', () => {
     const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS)!;
 
     for (const kind of KINDS) {
-      expect(holdsKind(store, kind)).toBe(true);
+      expect(holdsKind(store, kind, ['home'])).toBe(true);
       expect(reachOf(store, kind)).toEqual(new Set());
     }
-    expect(holdsScope(store, 'any-scope')).toBe(true);
+    expect(holdsScope(store, 'any-scope', ['home'])).toBe(true);
   });
 
   it.each([
@@ -428,7 +502,7 @@ describe('on a phone that owns its rows', () => {
     store.transaction(tx => tx.put(table, { id: 'made-here' }));
 
     expect(reachOf(store, kind)).toEqual(new Set(['made-here']));
-    expect(scopesReadOf(store, kind)).toEqual(new Set(['made-here']));
+    expect(scopesHeldOf(store, kind, [table])).toEqual(new Set(['made-here']));
     expect(heard).toHaveBeenCalledTimes(1);
 
     store.transaction(tx => tx.remove(table, 'made-here'));
@@ -519,7 +593,9 @@ describe('on a phone that owns its rows', () => {
 
     store.setOwnsRows(false);
 
-    expect(holdsKind(store, SyncScopeKind.ShoppingList)).toBe(false);
+    expect(
+      holdsKind(store, SyncScopeKind.ShoppingList, ['shopping_list']),
+    ).toBe(false);
     expect(reachOf(store, SyncScopeKind.ShoppingList)).toBeNull();
     expect(heard).toHaveBeenCalledTimes(1);
   });

@@ -511,7 +511,7 @@ export function usePantryItemsIn(
     key,
     (store, previous) => {
       if (!pantryId) return null;
-      if (!holdsScope(store, pantryId)) {
+      if (!holdsScope(store, pantryId, [PANTRY_ITEM_TABLE.name])) {
         const reach = reachOf(store, PANTRY_KIND);
         return reach !== null && !reach.has(pantryId) ? NO_MAPPED_ROWS : null;
       }

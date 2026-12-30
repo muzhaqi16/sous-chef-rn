@@ -9,7 +9,7 @@ import { useTableRead } from '#replica/useLiveRows';
 import { CURRENCY_TABLE, currencyRows } from './currencyRows.generated';
 
 const currenciesIn = (store: RowStore): readonly Currency[] | null =>
-  kindRead(store, SyncScopeKind.Reference)
+  kindRead(store, SyncScopeKind.Reference, CURRENCY_TABLE.name)
     ? rowDb(store)
         .select({
           id: currencyRows.id,
