@@ -27,7 +27,7 @@ describe('useAnswerHomeInvite', () => {
     });
 
     const answer = await act(() =>
-      result.current.acceptHomeInvite('invite-token'),
+      result.current.acceptHomeInvite({ token: 'invite-token' }),
     );
 
     expect(answer).toEqual({ status: 'done', homeId: 'home-9' });

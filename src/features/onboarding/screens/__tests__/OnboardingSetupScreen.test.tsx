@@ -1,14 +1,20 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { translateIn } from '#i18n';
+import { alertService } from '#services/alertService';
+import { useStore } from '#store';
 import { anAccount } from '#/test-utils/builders/account';
-import { noHomes } from '#/test-utils/builders/home';
+import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
   EdgeServer,
   renderScreenOnDevice,
   standIn,
 } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { noShoppingLists } from '#/test-utils/builders/shoppingList';
-import { CreateHomeDocument } from '#operations/home/home.generated';
+import {
+  AcceptHomeInviteDocument,
+  CreateHomeDocument,
+} from '#operations/home/home.generated';
 import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
@@ -47,8 +53,7 @@ const invited = () =>
     .answers(CreatePantryDocument, { createPantry: null })
     .answers(CreateShoppingListDocument, { createShoppingList: null });
 
-async function arrive() {
-  const server = invited();
+async function arrive(server = invited()) {
   renderScreenOnDevice(
     onboardingScreens.OnboardingSetup,
     { name: 'OnboardingSetup' },
@@ -79,6 +84,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   useOnboardingProgressStore.setState({ ...initialOnboardingProgress });
   useOnboardingSetupStore.setState({ setup: { kind: 'reading' } });
+  useStore.setState({ selectedHomeId: null, selectedPantryId: null });
 });
 
 describe('OnboardingSetupScreen', () => {
@@ -89,6 +95,61 @@ describe('OnboardingSetupScreen', () => {
     expect(screen.getByText('Sam')).toBeTruthy();
     expect(screen.getByText(t('labels.admin'))).toBeTruthy();
     expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
+  });
+
+  it('joins the home of an accepted invitation, then goes on with nothing created', async () => {
+    const user = userEvent.setup();
+    const server = await arrive(
+      invited().answersFrom(AcceptHomeInviteDocument, () => {
+        // The device holds the home it joined, as once the feed has read it in.
+        seedDevice(aHome({ id: 'home-9', pantries: ['pantry-9'] }));
+        return {
+          acceptHomeInvite: {
+            __typename: 'AcceptHomeInvitePayload',
+            membership: { home: { id: 'home-9' } },
+          },
+        };
+      }),
+    );
+
+    await user.press(
+      screen.getByTestId(onboardingTestIDs.setupAcceptInvite('invite-1')),
+    );
+    await server.answered(AcceptHomeInviteDocument);
+    await movedOn();
+
+    expect(server.requestsFor(AcceptHomeInviteDocument)).toEqual([
+      { input: { id: 'invite-1' } },
+    ]);
+    expect(useStore.getState()).toMatchObject({
+      selectedHomeId: 'home-9',
+      selectedPantryId: 'pantry-9',
+    });
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
+    expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
+    expectQuestions();
+  });
+
+  it('says an invitation revoked meanwhile is gone, and leaves the other choices', async () => {
+    const user = userEvent.setup();
+    const server = await arrive(
+      invited().answers(AcceptHomeInviteDocument, {
+        acceptHomeInvite: { __typename: 'ConflictError', code: 'CONFLICT' },
+      }),
+    );
+
+    await user.press(
+      screen.getByTestId(onboardingTestIDs.setupAcceptInvite('invite-1')),
+    );
+    await server.answered(AcceptHomeInviteDocument);
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      expect.any(String),
+      t('errors.invitationUnavailable'),
+    );
+    // What is still pending is the server's to say.
+    await server.receives(GetMyPendingInvitesDocument, 2);
+    expect(screen.getByTestId(onboardingTestIDs.setupCreateHome)).toBeEnabled();
   });
 
   it('creates a home of their own, then goes on to the questions at once', async () => {

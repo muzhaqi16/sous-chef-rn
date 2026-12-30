@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq } from 'drizzle-orm';
 import type { HomeStock } from '#domain/pantryCheck';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { readInRow } from '#apollo/feed/readInRow';
+import { readIn, readInRow } from '#apollo/feed/readInRow';
 import type { Pantry } from '#entities/pantryItem/domain/pantry';
 import {
   PANTRY_ITEM_TABLE,
@@ -375,6 +375,13 @@ export function heldDefaultPantryId(homeId: string): string | null {
     .get();
   return pantry?.id ?? null;
 }
+
+/**
+ * The pantry a home the person just joined opens on, once the feed has read it
+ * in; null when the pass ends without one, as for a home that shares none.
+ */
+export const readInDefaultPantryId = (homeId: string): Promise<string | null> =>
+  readIn([PANTRY_TABLE.name], () => heldDefaultPantryId(homeId));
 
 /** Whether `homeId` is the only home the device holds. */
 export function isOnlyHeldHome(homeId: string): boolean {

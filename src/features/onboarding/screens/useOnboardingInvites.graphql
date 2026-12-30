@@ -1,5 +1,6 @@
 # The invitations a new account was sent before signing up, offered before it
-# creates a home of its own. Redeemed only by their link.
+# creates a home of its own. Accepted by id: the account may never have opened
+# the email that carries the link.
 query GetMyPendingInvites {
   me {
     id

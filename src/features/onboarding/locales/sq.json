@@ -1,8 +1,7 @@
 {
   "onBoarding": {
     "pendingInvitesTitle": "Ke ftesa në pritje për shtëpi!",
-    "pendingInvitesSubtitle": "Hap një ftesë nga njoftimet e tua për t’u bashkuar me një shtëpi ekzistuese, ose krijo tënden",
-    "inviteOpenFromNotifications": "Hap këtë ftesë nga njoftimet e tua, ose nga emaili që të dërguam, për ta pranuar.",
+    "pendingInvitesSubtitle": "Prano një ftesë për t’u bashkuar me një shtëpi ekzistuese, ose krijo tënden",
     "createOwnHome": "Krijo shtëpinë time",
     "skipForNow": "Kapërce tani",
     "finishSetupLater": "Mund të vazhdoni. Konfigurimin do ta përfundojmë sapo të keni lidhje.",

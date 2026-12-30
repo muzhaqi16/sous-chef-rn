@@ -13,7 +13,7 @@ import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useAccountUser } from '#store/useAppStore';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import type { InviteReference } from '#features/shoppingList/domain/invite';
+import type { InviteReference } from '#domain/inviteReference';
 import {
   AcceptShoppingListInviteDocument,
   DeclineShoppingListInviteDocument,

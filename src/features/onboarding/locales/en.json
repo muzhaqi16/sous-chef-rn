@@ -1,8 +1,7 @@
 {
   "onBoarding": {
     "pendingInvitesTitle": "You have pending home invitations!",
-    "pendingInvitesSubtitle": "Open an invitation from your notifications to join an existing home, or create your own",
-    "inviteOpenFromNotifications": "Open this invitation from your notifications, or the email we sent you, to accept it.",
+    "pendingInvitesSubtitle": "Accept an invitation to join an existing home, or create your own",
     "createOwnHome": "Create my own home",
     "skipForNow": "Skip for now",
     "finishSetupLater": "You can carry on. We'll finish setting up once you're connected.",

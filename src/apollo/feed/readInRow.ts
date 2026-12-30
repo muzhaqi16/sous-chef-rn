@@ -1,31 +1,39 @@
 import { heldReplica } from '#replica/heldReplica';
 import { readRow, type RowTable } from '#replica/rowTables';
+import type { RowStore } from '#replica/rowStore';
 import { feedEngine } from './feedEngine';
 
 /**
- * A row the person has just come to reach, such as a joined home or list: the
- * feed reads it in. Resolves the row once held, or null when the pass ends
- * without it (offline, or a read that failed).
+ * What the person has just come to reach, such as a joined home's pantry: the
+ * feed reads it in. Resolves what `read` finds in `tables` once held, or null
+ * when the pass ends without it (offline, or a read that failed).
  */
-export function readInRow<TRow>(
-  table: RowTable<TRow, unknown>,
-  id: string,
-): Promise<TRow | null> {
+export function readIn<T>(
+  tables: readonly string[],
+  read: (store: RowStore) => T | null,
+): Promise<T | null> {
   const store = heldReplica();
   if (!store) return Promise.resolve(null);
   feedEngine.catchUp();
-  const held = readRow(store, table, id);
-  if (held) return Promise.resolve(held);
+  const held = read(store);
+  if (held !== null) return Promise.resolve(held);
   return new Promise(resolve => {
-    const stop = store.watch([table.name], () => {
-      const row = readRow(store, table, id);
-      if (!row) return;
+    const stop = store.watch(tables, () => {
+      const found = read(store);
+      if (found === null) return;
       stop();
-      resolve(row);
+      resolve(found);
     });
     void feedEngine.whenSettled().then(() => {
       stop();
-      resolve(readRow(store, table, id));
+      resolve(read(store));
     });
   });
 }
+
+/** `readIn` for one row the person has just come to reach, by its id. */
+export const readInRow = <TRow>(
+  table: RowTable<TRow, unknown>,
+  id: string,
+): Promise<TRow | null> =>
+  readIn([table.name], store => readRow(store, table, id));
