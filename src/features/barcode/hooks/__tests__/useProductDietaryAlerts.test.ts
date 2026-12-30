@@ -5,11 +5,13 @@ import {
   noHomes,
   type HomeMemberSeed,
 } from '#/test-utils/builders/home';
+import { namesConnection } from '#/test-utils/builders/itemNames';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { ProductDietaryAlertsDocument } from '../useProductDietaryAlerts.generated';
@@ -83,6 +85,7 @@ const alerting = () =>
         {
           id: 'oat-granola',
           name: 'Oat Granola',
+          displayNamesConnection: namesConnection({ es: 'Granola de avena' }),
           imageUrl: null,
           primaryUpc: '012345678905',
         },
@@ -155,6 +158,11 @@ describe("a product's household check", () => {
         primaryUpc: '012345678905',
       },
     ]);
+    await inLanguage('es', () => {
+      expect(result.current.alternatives).toMatchObject([
+        { name: 'Granola de avena' },
+      ]);
+    });
   });
 
   it('marks an earlier answer as possibly out of date once offline', async () => {

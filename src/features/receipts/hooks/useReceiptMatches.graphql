@@ -45,6 +45,17 @@ query ReceiptResolution($input: ReceiptResolutionInput!) {
           version
           id
           name
+          displayNamesConnection {
+            edges {
+              node {
+                language
+                text
+              }
+            }
+            pageInfo {
+              hasNextPage
+            }
+          }
           ...useReceiptOldFood_item
           brands {
             id
@@ -67,6 +78,17 @@ query ReceiptResolution($input: ReceiptResolutionInput!) {
           version
           id
           name
+          displayNamesConnection {
+            edges {
+              node {
+                language
+                text
+              }
+            }
+            pageInfo {
+              hasNextPage
+            }
+          }
           ...useReceiptOldFood_item
           # What tells two candidates of one name apart: a single brand, else
           # the pack size (useReceiptMatches' candidateDetail).

@@ -26,6 +26,7 @@ import { SearchStoresDocument } from '#operations/store/store.generated';
 import { anAccount } from '#/test-utils/builders/account';
 import { theReference } from '#/test-utils/builders/reference';
 import { aHome } from '#/test-utils/builders/home';
+import { namesConnection } from '#/test-utils/builders/itemNames';
 import {
   aPantry,
   aPantryItemBatch,
@@ -51,6 +52,7 @@ import {
   type ShoppingListLineSeed,
 } from '#/test-utils/builders/shoppingList';
 import { aStore, aUsualStore } from '#/test-utils/builders/store';
+import { inLanguage } from '#/test-utils/inLanguage';
 import {
   useReceiptDraft,
   useReceiptDraftStore,
@@ -162,7 +164,13 @@ const RESOLVED = {
         },
         candidates: [
           { item: { id: 'cat-bananas', name: 'Bananas' } },
-          { item: { id: 'cat-plantains', name: 'Plantains' } },
+          {
+            item: {
+              id: 'cat-plantains',
+              name: 'Plantains',
+              displayNamesConnection: namesConnection({ es: 'Plátanos macho' }),
+            },
+          },
         ],
       },
     ],
@@ -936,6 +944,12 @@ describe('useReceiptReview', () => {
         'Bananas',
         'Plantains',
       ]);
+      await inLanguage('es', () => {
+        expect(review().rows[1]?.candidates).toMatchObject([
+          { itemName: 'Bananas' },
+          { itemName: 'Plátanos macho' },
+        ]);
+      });
       expect(review().pendingCount).toBe(1);
 
       await choose({

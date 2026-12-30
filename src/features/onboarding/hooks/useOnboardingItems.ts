@@ -1,5 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { useCatalogName } from '#hooks/data/useCatalogName';
 import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 import { useSelectedHomeId } from '#store/useAppStore';
 import type { Staple } from '#features/onboarding/domain/staple';
@@ -15,6 +16,7 @@ import { GetOnboardingItemsDocument } from './useOnboardingItems.generated';
  */
 export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
   const homeId = useSelectedHomeId();
+  const nameOf = useCatalogName();
   const ownMembershipId = useViewerMembership(homeId)?.id;
   const { data, loading, error, refetch, variables } = useQuery(
     GetOnboardingItemsDocument,
@@ -44,7 +46,7 @@ export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
         : [
             {
               id: node.id,
-              name: node.name,
+              name: nameOf(node),
               imageUrl: node.imageUrl,
               storageState: node.storageState,
             },

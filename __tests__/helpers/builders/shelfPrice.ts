@@ -8,6 +8,7 @@ import type { Unmasked } from '@apollo/client/masking';
 import { type PriceBasis, UnitType } from '#graphql/generated/schemaTypes';
 import type { StoreShelfPricesQuery } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import type { MockPart } from '../apolloMockProvider';
+import { type ItemNames, namesConnection } from './itemNames';
 import { namedUnit, theReference, unitIdOf } from './reference';
 import type { Seed } from './seed';
 
@@ -42,7 +43,7 @@ export interface ShelfPriceSeed {
 
 export interface SimilarPriceSeed {
   store: { id: string; name: string };
-  product: { id: string; name: string };
+  product: { id: string; name: string; names?: ItemNames };
   price: number;
   /** The unit it is sold in, by symbol; a piece unless said. */
   per?: string;
@@ -101,7 +102,11 @@ const similarPriceOf = (seed: SimilarPriceSeed) => {
   const price = priceIn(seed.currency ?? 'USD');
   return {
     store: seed.store,
-    product: seed.product,
+    product: {
+      id: seed.product.id,
+      name: seed.product.name,
+      displayNamesConnection: namesConnection(seed.product.names),
+    },
     price: price(seed.price, seed.per ?? 'pc'),
     packageSize: seed.size
       ? { value: seed.size.value, unit: namedUnit(seed.size.unit) }

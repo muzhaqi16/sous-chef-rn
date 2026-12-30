@@ -11,6 +11,17 @@ query SearchAvoidableFoods($query: String!, $first: Int!) {
         version
         id
         name
+        displayNamesConnection {
+          edges {
+            node {
+              language
+              text
+            }
+          }
+          pageInfo {
+            hasNextPage
+          }
+        }
         imageUrl
         categories {
           id
@@ -31,12 +42,26 @@ query SearchAvoidableFoods($query: String!, $first: Int!) {
 # What the search lists before anything is typed: foods people commonly avoid,
 # in the order admins listed them, every one a PUBLIC concept.
 query CommonlyAvoidedFoods($first: Int!) {
-  itemsConnection(filters: { curation: { isCommonlyAvoided: true } }, first: $first) {
+  itemsConnection(
+    filters: { curation: { isCommonlyAvoided: true } }
+    first: $first
+  ) {
     edges {
       node {
         version
         id
         name
+        displayNamesConnection {
+          edges {
+            node {
+              language
+              text
+            }
+          }
+          pageInfo {
+            hasNextPage
+          }
+        }
         imageUrl
         categories {
           id

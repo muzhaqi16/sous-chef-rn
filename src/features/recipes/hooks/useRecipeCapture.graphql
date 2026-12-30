@@ -57,6 +57,17 @@ query RecipeCapture($id: ID!) {
             version
             id
             name
+            displayNamesConnection {
+              edges {
+                node {
+                  language
+                  text
+                }
+              }
+              pageInfo {
+                hasNextPage
+              }
+            }
           }
         }
       }

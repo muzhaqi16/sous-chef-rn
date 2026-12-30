@@ -39,6 +39,17 @@ fragment useProductDietaryAlerts_item on Item {
     version
     id
     name
+    displayNamesConnection {
+      edges {
+        node {
+          language
+          text
+        }
+      }
+      pageInfo {
+        hasNextPage
+      }
+    }
     imageUrl
     primaryUpc
   }

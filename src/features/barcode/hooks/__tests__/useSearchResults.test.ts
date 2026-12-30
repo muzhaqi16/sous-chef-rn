@@ -2,6 +2,7 @@ import { act } from '@testing-library/react-native';
 import { aHome } from '#/test-utils/builders/home';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { counted } from '#/test-utils/countedEvents';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   aLookupAnswer,
@@ -36,7 +37,11 @@ const t = translateIn('barcode');
 
 const CODE = '0001112223334';
 
-const OATS: ProductSeed = { id: 'item-oats', name: 'Oat Milk' };
+const OATS: ProductSeed = {
+  id: 'item-oats',
+  name: 'Oat Milk',
+  names: { es: 'Bebida de avena' },
+};
 
 /** Which lookup a request is: the barcode's, else the store SKU's. */
 const byBarcode = (variables: Record<string, unknown>) =>
@@ -102,7 +107,7 @@ beforeEach(() => {
 });
 
 describe('a scanned code', () => {
-  it('is searched for until the lookup answers, then shows the product', async () => {
+  it("is searched for until the lookup answers, then shows the product, named in the app's language", async () => {
     const server = lookingUp({ upc: OATS }).holds(ItemByLookupDocument);
     const { result } = scan(server);
 
@@ -125,6 +130,9 @@ describe('a scanned code', () => {
     expect(counted('barcode_scanned')).toEqual([
       { source: 'pantry', result: 'matched' },
     ]);
+    await inLanguage('es', () => {
+      expect(result.current.item?.name).toBe('Bebida de avena');
+    });
   });
 
   it('starts with the new-item sheet closed, whatever the last scan left', async () => {

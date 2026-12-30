@@ -65,6 +65,17 @@ mutation CreateItem($input: CreateItemInput!) {
         id
         ...ItemReaders
         name
+        displayNamesConnection {
+          edges {
+            node {
+              language
+              text
+            }
+          }
+          pageInfo {
+            hasNextPage
+          }
+        }
         description
         canEdit
         canSuggest

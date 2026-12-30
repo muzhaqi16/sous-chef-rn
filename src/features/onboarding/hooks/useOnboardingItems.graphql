@@ -8,6 +8,17 @@ query GetOnboardingItems($filters: ItemFilters, $first: Int, $homeId: ID!) {
         version
         id
         name
+        displayNamesConnection {
+          edges {
+            node {
+              language
+              text
+            }
+          }
+          pageInfo {
+            hasNextPage
+          }
+        }
         imageUrl
         storageState
         # The same shape as every other read of an item's alerts: the cache

@@ -55,6 +55,17 @@ query ItemByLookup(
           }
         }
         name
+        displayNamesConnection {
+          edges {
+            node {
+              language
+              text
+            }
+          }
+          pageInfo {
+            hasNextPage
+          }
+        }
         description
         netWeight {
           value
@@ -201,6 +212,17 @@ query ItemByLookup(
 fragment useSearchResults_item on Item {
   id
   name
+  displayNamesConnection {
+    edges {
+      node {
+        language
+        text
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
   description
   imageUrl
   canEdit

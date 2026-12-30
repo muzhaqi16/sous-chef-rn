@@ -17,6 +17,7 @@ import {
 } from '#features/catalog/store/seenItemsStore';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
+import { type CatalogNameOf, useCatalogName } from '#hooks/data/useCatalogName';
 import { onFailedRead } from '#utils/onFailedRead';
 import {
   type CategoryIndex,
@@ -45,12 +46,13 @@ const suggestedUnit = ({ id, name, symbol }: SuggestedUnit): SuggestedUnit => ({
 function foundItemToSuggestion(
   item: ItemAutocomplete_ItemSuggestionFragment,
   units: UnitIndex,
+  nameOf: CatalogNameOf,
 ): ItemSuggestion {
   const stated = item.defaultUnit;
   const unit = heldEntry(units, stated);
   return {
     id: item.id,
-    name: item.name,
+    name: nameOf(item),
     imageUrl: item.imageUrl,
     // The held unit, labelled as the answer reads it to this person.
     defaultUnit: stated && unit ? suggestedUnit({ ...unit, ...stated }) : null,
@@ -65,6 +67,7 @@ function semanticItemToSuggestion(
   node: ItemAutocomplete_ItemFragment,
   units: UnitIndex,
   categories: CategoryIndex,
+  nameOf: CatalogNameOf,
 ): ItemSuggestion {
   const [first] = node.categories;
   const primaryCategory = node.categories.find(c => c.isPrimary) ?? first;
@@ -73,7 +76,7 @@ function semanticItemToSuggestion(
 
   return {
     id: node.id,
-    name: node.name,
+    name: nameOf(node),
     imageUrl: node.imageUrl,
     defaultUnit: unit ? suggestedUnit(unit) : null,
     brands: node.brands.map(({ brand }) => ({
@@ -144,6 +147,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   const [activeTerm, setActiveTerm] = useState('');
   const units = useUnitIndex();
   const categories = useCategoryIndex();
+  const nameOf = useCatalogName();
 
   const search = (text: string) => {
     const term = text.slice(0, MAX_LOOKUP_LENGTH);
@@ -212,10 +216,10 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
     from: semanticFound ?? [],
   });
   const foundSuggestions = complete(foundRead).map(item =>
-    foundItemToSuggestion(item, units),
+    foundItemToSuggestion(item, units, nameOf),
   );
   const semanticSuggestions = complete(semanticRead).map(node =>
-    semanticItemToSuggestion(node, units, categories),
+    semanticItemToSuggestion(node, units, categories, nameOf),
   );
 
   const items: ItemSuggestion[] = hasAutocompleteResults
@@ -247,10 +251,10 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   const held = useHeldItems();
   const withoutAccount = useUsesWithoutAccount();
   const seenSuggestions = complete(seenSuggestionRead).map(item =>
-    foundItemToSuggestion(item, units),
+    foundItemToSuggestion(item, units, nameOf),
   );
   const seenItems = complete(seenItemRead).map(node =>
-    semanticItemToSuggestion(node, units, categories),
+    semanticItemToSuggestion(node, units, categories, nameOf),
   );
   const seenOrder = new Map(seen.map((item, index) => [item.id, index]));
   const fallbackItems = [

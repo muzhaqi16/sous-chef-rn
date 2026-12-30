@@ -17,6 +17,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { PhotoCreditValue } from '#types/attribution';
 import type { MockPart } from '../apolloMockProvider';
+import { type ItemNames, namesConnection } from './itemNames';
 import { namedUnit, theReference, unitIdOf } from './reference';
 import type { Seed } from './seed';
 import type { FigureSeed, MeasureSeed, UnitSeed } from './pantry';
@@ -37,6 +38,8 @@ export interface PhotoSeed {
 export interface ProductSeed {
   id: string;
   name?: string;
+  /** Its name in other languages. */
+  names?: ItemNames;
   /** The concepts above it, nearest first. */
   conceptIds?: readonly string[];
   /** The scanned barcode's own record, and where its facts came from. */
@@ -103,6 +106,7 @@ const creditRow = (
 const nodeOf = ({
   id,
   name = 'Product',
+  names,
   conceptIds = [],
   record,
   brand,
@@ -122,6 +126,7 @@ const nodeOf = ({
   __typename: 'Item',
   id,
   name,
+  displayNamesConnection: namesConnection(names),
   ancestors: conceptIds.map(concept => ({
     __typename: 'Item',
     id: concept,

@@ -14,6 +14,7 @@ import {
   theComparedReference,
   type ComparedStoreSeed,
 } from '#/test-utils/builders/storeSavings';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import { formatMonthDay } from '#utils/formatters/date';
 import { ListSavingsDocument } from '../useListSavings.generated';
@@ -50,6 +51,7 @@ const threeStores: ComparedStoreSeed[] = [
         product: {
           id: 'i-af',
           name: 'Appleton Farms Bacon',
+          names: { es: 'Tocino Appleton Farms' },
           size: { weight: 12, unit: 'oz' },
         },
       },
@@ -130,6 +132,11 @@ describe('useListSavings', () => {
       kind: 'similar',
       price: '$5.99',
       product: 'Appleton Farms Bacon · 12 oz', // a size never splits
+    });
+    await inLanguage('es', () => {
+      expect(storeAt(result, 'store:s-aldi')?.lines[1]).toMatchObject({
+        product: 'Tocino Appleton Farms · 12 oz',
+      });
     });
   });
 

@@ -3,6 +3,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { type CatalogNameOf, useCatalogName } from '#hooks/data/useCatalogName';
 import { useUnavailableReason } from '#store/useAppStore';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
@@ -28,12 +29,16 @@ type FoodNode =
   SearchAvoidableFoodsQuery['searchItemsConnection']['edges'][number]['node'];
 
 /** A food as the avoid search lists it, filed under its primary category. */
-function foodOf(node: FoodNode, categories: CategoryIndex): AvoidableFood {
+function foodOf(
+  node: FoodNode,
+  categories: CategoryIndex,
+  nameOf: CatalogNameOf,
+): AvoidableFood {
   const [first] = node.categories;
   const filing = node.categories.find(entry => entry.isPrimary) ?? first;
   return {
     id: node.id,
-    name: node.name,
+    name: nameOf(node),
     category: heldEntry(categories, filing?.category)?.name ?? null,
     photoUrl: resolveImageUrl(node),
   };
@@ -56,6 +61,7 @@ export function useAvoidFoodSearch({
   const unavailable = useUnavailableReason();
   const offline = unavailable !== null;
   const categories = useCategoryIndex();
+  const nameOf = useCatalogName();
   // The term last searched; only `useAutocompleteSearch` sets it, at 3+ characters.
   const [term, setTerm] = useState('');
 
@@ -71,7 +77,7 @@ export function useAvoidFoodSearch({
   const answersTerm = !offline && term !== '' && variables.query === term;
   const results = answersTerm
     ? (data?.searchItemsConnection.edges ?? []).map(edge =>
-        foodOf(edge.node, categories),
+        foodOf(edge.node, categories, nameOf),
       )
     : [];
 
@@ -100,7 +106,7 @@ export function useAvoidFoodSearch({
   const suggestions =
     active && !offline && searchTerm === ''
       ? (suggested.data?.itemsConnection.edges ?? []).flatMap(({ node }) =>
-          avoided.has(node.id) ? [] : [foodOf(node, categories)],
+          avoided.has(node.id) ? [] : [foodOf(node, categories, nameOf)],
         )
       : [];
 

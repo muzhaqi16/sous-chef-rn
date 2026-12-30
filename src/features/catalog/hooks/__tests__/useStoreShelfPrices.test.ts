@@ -14,6 +14,7 @@ import {
   type ShelfPriceSeed,
   type SimilarPriceSeed,
 } from '#/test-utils/builders/shelfPrice';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { formatMonthDay } from '#utils/formatters/date';
@@ -45,7 +46,11 @@ const appletonAt = (
   more: Partial<SimilarPriceSeed> = {},
 ): SimilarPriceSeed => ({
   store,
-  product: { id: 'item-appleton', name: 'Appleton Farms Bacon' },
+  product: {
+    id: 'item-appleton',
+    name: 'Appleton Farms Bacon',
+    names: { es: 'Tocino Appleton Farms' },
+  },
   price: 4.49,
   size: { value: 12, unit: 'oz' },
   perBasis: { basis: PriceBasis.PerKg, price: 13.2 },
@@ -379,6 +384,11 @@ describe('useStoreShelfPrices', () => {
           mightBeCheaper: true,
         },
       ]);
+      await inLanguage('es', async () => {
+        expect(await similarFor([appletonAt(ALDI)])).toMatchObject([
+          { product: 'Tocino Appleton Farms · 12 oz' },
+        ]);
+      });
     });
 
     it('leave out a product dearer per kg than the item at the same store', async () => {

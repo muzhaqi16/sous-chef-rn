@@ -2,6 +2,10 @@ import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import {
+  type ItemNames,
+  namesConnection,
+} from '#/test-utils/builders/itemNames';
+import {
   aPantry,
   aPantryItem,
   type PantryItemSeed,
@@ -10,6 +14,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { inLanguage } from '#/test-utils/inLanguage';
 import {
   CreatePantryItemDocument,
   DeletePantryItemDocument,
@@ -33,9 +38,11 @@ const staple = (
   name: string,
   storageState: StorageState,
   alerts: [AlertState, string][] = [],
+  names?: ItemNames,
 ) => ({
   id,
   name,
+  displayNamesConnection: namesConnection(names),
   storageState,
   imageUrl: null,
   dietaryAlerts: alerts.map(([state, membershipId]) => ({
@@ -47,7 +54,7 @@ const staple = (
 const STAPLES = [
   staple('milk', 'Milk', 'REFRIGERATED'),
   staple('peas', 'Peas', 'FROZEN'),
-  staple('rice', 'Rice', 'NONE'),
+  staple('rice', 'Rice', 'NONE', [], { es: 'Arroz' }),
   // A diet's clash arrives as MAY_CONTAIN on a meat department.
   staple('bacon', 'Bacon', 'REFRIGERATED', [['MAY_CONTAIN', MINE]]),
   staple('peanuts', 'Peanuts', 'AMBIENT', [['CONTAINS', MINE]]),
@@ -134,6 +141,9 @@ describe('useStaplesSelection', () => {
     ]);
     // A food kept anywhere else is the pantry's.
     expect(namesIn(result.current.groups, 'AMBIENT')).toEqual(['Rice']);
+    await inLanguage('es', () => {
+      expect(namesIn(result.current.groups, 'AMBIENT')).toEqual(['Arroz']);
+    });
   });
 
   it('adds each pick where it is kept, and counts it', async () => {

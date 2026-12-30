@@ -1,11 +1,13 @@
 import React from 'react';
 import { screen, userEvent, within } from '@testing-library/react-native';
+import { namesConnection } from '#/test-utils/builders/itemNames';
 import { aRecipe, aRemovedRecipe } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { formatShortDate } from '#utils/formatters/date';
 import { kitTestIDs } from '#components/testIDs';
 import { profileTestIDs } from '#features/profile/testIDs';
@@ -90,7 +92,12 @@ describe('MyReportsScreen', () => {
                   status: 'DECLINED',
                   senderNote: 'The net weight on the label is 16 oz',
                   reviewNote: 'The label we hold says 10 oz',
-                  item: { name: 'Roasted Garlic Hummus' },
+                  item: {
+                    name: 'Roasted Garlic Hummus',
+                    displayNamesConnection: namesConnection({
+                      es: 'Hummus de ajo asado',
+                    }),
+                  },
                 },
               },
               {
@@ -101,7 +108,12 @@ describe('MyReportsScreen', () => {
                   status: 'IN_REVIEW',
                   senderNote: null,
                   reviewNote: null,
-                  item: { name: 'Deviled Egg Sandwich' },
+                  item: {
+                    name: 'Deviled Egg Sandwich',
+                    displayNamesConnection: namesConnection({
+                      es: 'Sándwich de huevo',
+                    }),
+                  },
                   photo: { url: 'https://cdn.test/photo.jpg', variants: [] },
                 },
               },
@@ -113,7 +125,12 @@ describe('MyReportsScreen', () => {
                   status: 'DECLINED',
                   senderNote: 'Wrong brand',
                   reviewNote: null,
-                  item: { name: 'Whole Milk' },
+                  item: {
+                    name: 'Whole Milk',
+                    displayNamesConnection: namesConnection({
+                      es: 'Leche entera',
+                    }),
+                  },
                   photo: null,
                 },
               },
@@ -149,6 +166,12 @@ describe('MyReportsScreen', () => {
         expect(row(id).getByText(text)).toBeVisible();
       }
     }
+
+    await inLanguage('es', () => {
+      expect(row('edit').getByText('Hummus de ajo asado')).toBeVisible();
+      expect(row('photo').getByText('Sándwich de huevo')).toBeVisible();
+      expect(row('item-report').getByText('Leche entera')).toBeVisible();
+    });
   });
 
   it('says nothing was sent rather than showing an empty list', async () => {

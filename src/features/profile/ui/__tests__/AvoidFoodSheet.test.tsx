@@ -2,10 +2,12 @@
 
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { namesConnection } from '#/test-utils/builders/itemNames';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { translateIn } from '#i18n';
 import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
@@ -20,7 +22,13 @@ const findingBacon = () =>
   new EdgeServer().answers(SearchAvoidableFoodsDocument, {
     searchItemsConnection: {
       edges: [
-        { node: { id: 'bacon', name: 'Bacon' } },
+        {
+          node: {
+            id: 'bacon',
+            name: 'Bacon',
+            displayNamesConnection: namesConnection({ es: 'Tocino' }),
+          },
+        },
         { node: { id: 'turkey-bacon', name: 'Turkey Bacon' } },
       ],
     },
@@ -82,6 +90,15 @@ describe('AvoidFoodSheet', () => {
 
     const group = screen.getByLabelText(t('dietaryProfile.avoidSeverityLabel'));
     expect(group).toHaveProp('accessibilityRole', 'radiogroup');
+  });
+
+  it("lists each food found in the app's language, else by its own name", async () => {
+    await renderSheet(true);
+
+    await inLanguage('es', () => {
+      expect(screen.getByText('Tocino')).toBeOnTheScreen();
+      expect(screen.getByText('Turkey Bacon')).toBeOnTheScreen();
+    });
   });
 
   it('avoids the picked food by default, then closes', async () => {

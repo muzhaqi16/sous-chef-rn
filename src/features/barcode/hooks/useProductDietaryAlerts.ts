@@ -1,4 +1,5 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
+import { useCatalogName } from '#hooks/data/useCatalogName';
 import { useHouseholdCheck } from '#features/profile/hooks/useHouseholdCheck';
 import {
   ProductDietaryAlertsDocument,
@@ -26,6 +27,7 @@ export function useProductDietaryAlerts(
 ) {
   const homeId = useScanHomeId(listId);
   const { checkOf, wordAlerts, restrictionsApply } = useHouseholdCheck(homeId);
+  const nameOf = useCatalogName();
   // The scan's lookup stores these with the item, so this asks only for an
   // item that came another way.
   const { loading, error, refetch } = useQuery(
@@ -44,11 +46,11 @@ export function useProductDietaryAlerts(
   const alerts = wordAlerts(item?.dietaryAlerts ?? []);
   const alternatives: DietaryAlternative[] = (
     item?.dietaryAlternatives ?? []
-  ).map(({ id, name, imageUrl, primaryUpc }) => ({
-    id,
-    name,
-    imageUrl,
-    primaryUpc,
+  ).map(product => ({
+    id: product.id,
+    name: nameOf(product),
+    imageUrl: product.imageUrl,
+    primaryUpc: product.primaryUpc,
   }));
 
   const check = checkOf({ answered: !!item, failed: !!error, loading });

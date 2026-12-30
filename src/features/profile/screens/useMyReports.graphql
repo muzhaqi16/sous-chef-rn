@@ -31,6 +31,17 @@ query MyReviewSubmissions($first: Int!, $after: String) {
               version
               id
               name
+              displayNamesConnection {
+                edges {
+                  node {
+                    language
+                    text
+                  }
+                }
+                pageInfo {
+                  hasNextPage
+                }
+              }
             }
             photo {
               id
@@ -47,6 +58,17 @@ query MyReviewSubmissions($first: Int!, $after: String) {
               version
               id
               name
+              displayNamesConnection {
+                edges {
+                  node {
+                    language
+                    text
+                  }
+                }
+                pageInfo {
+                  hasNextPage
+                }
+              }
             }
           }
           ... on ItemPhotoSubmission {
@@ -54,6 +76,17 @@ query MyReviewSubmissions($first: Int!, $after: String) {
               version
               id
               name
+              displayNamesConnection {
+                edges {
+                  node {
+                    language
+                    text
+                  }
+                }
+                pageInfo {
+                  hasNextPage
+                }
+              }
             }
             photo {
               id

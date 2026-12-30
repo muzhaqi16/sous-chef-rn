@@ -5,6 +5,7 @@ import { act, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
+import { namesConnection } from '#/test-utils/builders/itemNames';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
@@ -12,6 +13,7 @@ import {
   renderHookOnDevice,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { inLanguage } from '#/test-utils/inLanguage';
 import type { SuggestedUnit } from '#domain/items/itemSuggestion';
 import {
   ItemSuggestionsDocument,
@@ -36,6 +38,7 @@ const CATALOG = [
   {
     id: 'milk',
     name: 'Milk',
+    displayNamesConnection: namesConnection({ es: 'Leche', it: 'Latte' }),
     imageUrl: null,
     defaultUnit: LITRE,
     brands: [{ id: 'b1', name: 'Dairyland' }],
@@ -54,6 +57,7 @@ const CATALOG = [
 const CHICKEN_BREAST = {
   id: 'chicken',
   name: 'Chicken Breast',
+  displayNamesConnection: namesConnection({ es: 'Pechuga de pollo' }),
   imageUrl: null,
   quickAddUnit: PIECE,
   brands: [{ id: 'ib1', brand: { id: 'b2', name: 'Farmhouse' } }],
@@ -196,6 +200,26 @@ describe('useItemAutocomplete', () => {
       },
     ]);
     expect(picker.result.current.isLoading).toBe(false);
+  });
+
+  it("names what either search finds in the app's language, else by its own name, and a switch asks nothing", async () => {
+    const server = api();
+    const picker = renderPicker(server);
+    const named = () => picker.result.current.displayItems.map(i => i.name);
+
+    await search(picker, server, 'mi');
+    expect(named()).toEqual(['Milk', 'Mince']);
+    await inLanguage('es', () => {
+      expect(named()).toEqual(['Leche', 'Mince']);
+    });
+
+    await search(picker, server, 'chiken', 2);
+    await server.answered(SearchItemsSemanticDocument);
+    await inLanguage('es', () => {
+      expect(named()).toEqual(['Pechuga de pollo']);
+    });
+    expect(server.requestsFor(ItemSuggestionsDocument)).toHaveLength(2);
+    expect(server.requestsFor(SearchItemsSemanticDocument)).toHaveLength(1);
   });
 
   it.each([
