@@ -11,6 +11,8 @@
     "caloriesPerServing": "Calories/serving",
     "prepTimeMin": "Prep time (min)",
     "cookTimeMin": "Cook time (min)",
+    "minutesWhole": "Enter a whole number of minutes, or leave it empty.",
+    "caloriesNumber": "Enter the calories as a number, or leave it empty.",
     "tagsTitle": "Tags & dietary info",
     "diets": "Diets",
     "healthGoals": "Health goals",

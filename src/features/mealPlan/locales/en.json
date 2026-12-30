@@ -195,6 +195,7 @@
     "mealName": "Meal",
     "mealNamePlaceholder": "e.g. Spaghetti Bolognese",
     "dayNumber": "Day",
+    "dayRange": "Enter a day from 1 to {{max}}.",
     "addMeal": "Add meal",
     "updateMeal": "Update meal",
     "itemSummary": "Day {{day}} · {{meal}} · {{servings}} servings",

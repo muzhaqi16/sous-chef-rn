@@ -12,10 +12,12 @@ import {
   MAX_PLAN_NAME_LENGTH,
   MAX_PLAN_TEXT_LENGTH,
 } from '#features/mealPlan/domain/planLimits';
+import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   optionalMoneyRule,
   parseMoneyInput,
   textUpTo,
+  wholeServingsRule,
 } from '#utils/validation/common';
 
 const t = translateIn('mealPlan');
@@ -46,7 +48,7 @@ export const createMealPlanSchema: ObjectSchema<CreateMealPlanFormValues> =
     startsOn: date()
       .nullable()
       .required(() => t('mealPlan.startDateRequiredMessage')),
-    servings: string().defined(),
+    servings: wholeServingsRule,
     budget: optionalMoneyRule(() => t('errors.invalidBudget')),
     trackNutrition: boolean().defined(),
     homeSelection: string().defined(),
@@ -104,7 +106,7 @@ export function newMealPlan(
     planType,
     startsOn: toDateKey(startsOn),
     endsOn: toDateKey(planEndDate(startsOn, planType)),
-    servings: parseInt(values.servings) || DEFAULT_PLAN_SERVINGS,
+    servings: parseFractionalInput(values.servings) ?? DEFAULT_PLAN_SERVINGS,
     budget: amount === null ? undefined : { amount, currencyCode },
     dietaryProfileId:
       values.trackNutrition && dietaryProfileId ? dietaryProfileId : undefined,

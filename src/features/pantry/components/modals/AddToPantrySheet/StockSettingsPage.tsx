@@ -24,7 +24,7 @@ import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEna
 import { useUsesWithoutAccount } from '#store/useAppStore';
 
 export interface StockSettingsPageProps {
-  /** Both levels hand their `ref` over, so a failed submit focuses the first in error. */
+  /** The levels and the cost hand their `ref` over, so a failed submit focuses the first in error. */
   control: Control<AddPantryItemFormData>;
   /** The unit both levels are in: the one the amount is counted in. */
   levelUnit: ShownUnit | null;
@@ -34,8 +34,6 @@ export interface StockSettingsPageProps {
     storeId: string | null,
     storeName: string | null,
   ) => void;
-  costPerUnit: string;
-  setCostPerUnit: (value: string) => void;
   acquisitionMethod: OfferedAcquisitionMethod;
   setAcquisitionMethod: (value: OfferedAcquisitionMethod) => void;
   insets: { bottom: number };
@@ -47,8 +45,6 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
   storeName,
   setStoreName,
   handleStoreSelected,
-  costPerUnit,
-  setCostPerUnit,
   acquisitionMethod,
   setAcquisitionMethod,
   insets,
@@ -134,14 +130,22 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
           />
 
           {asksCost ? (
-            <FormInput
-              label={t('addToPantry.cost')}
-              value={costPerUnit}
-              onChangeText={setCostPerUnit}
-              placeholder={localizeNumericHint(
-                t('addToPantry.costPlaceholder'),
+            <Controller
+              control={control}
+              name="costPerUnit"
+              render={({ field, fieldState }) => (
+                <FormInput
+                  ref={field.ref}
+                  label={t('addToPantry.cost')}
+                  error={fieldState.error?.message}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  placeholder={localizeNumericHint(
+                    t('addToPantry.costPlaceholder'),
+                  )}
+                  keyboardType="decimal-pad"
+                />
               )}
-              keyboardType="decimal-pad"
             />
           ) : null}
 

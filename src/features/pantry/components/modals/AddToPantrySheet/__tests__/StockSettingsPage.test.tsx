@@ -20,8 +20,6 @@ const Page = () => {
       storeName=""
       setStoreName={jest.fn()}
       handleStoreSelected={jest.fn()}
-      costPerUnit=""
-      setCostPerUnit={jest.fn()}
       acquisitionMethod="PURCHASED"
       setAcquisitionMethod={jest.fn()}
       insets={{ bottom: 0 }}

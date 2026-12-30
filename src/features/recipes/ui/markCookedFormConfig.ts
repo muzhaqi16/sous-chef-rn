@@ -1,10 +1,7 @@
-import { boolean, object, string, type ObjectSchema } from 'yup';
-import { translateIn } from '#i18n';
+import { boolean, object, type ObjectSchema } from 'yup';
 import { MAX_COOK_NOTE_LENGTH } from '#features/recipes/domain/recipeLimits';
 import { parseFractionalInput } from '#utils/fractionUtils';
-import { textUpTo } from '#utils/validation/common';
-
-const t = translateIn('recipes');
+import { textUpTo, wholeServingsRule } from '#utils/validation/common';
 
 export interface MarkCookedFormValues {
   servings: string;
@@ -12,29 +9,10 @@ export interface MarkCookedFormValues {
   notes: string;
 }
 
-/**
- * Blank cooks the servings planned. Typed text the parser cannot read is
- * refused, never swapped for them: that would deduct for a count nobody entered.
- */
-export const servingsRule = (
-  refusal: () => string,
-  accepts: (servings: number) => boolean,
-) =>
-  string()
-    .defined()
-    .test('servings', refusal, value => {
-      if (!value.trim()) return true;
-      const parsed = parseFractionalInput(value);
-      return parsed !== null && accepts(parsed);
-    });
-
-// A planned meal's servings are an Int, so a fraction refuses here.
+// Blank cooks the servings planned.
 export const plannedMealCookedSchema: ObjectSchema<MarkCookedFormValues> =
   object({
-    servings: servingsRule(
-      () => t('errors.field.servingsMade'),
-      servings => servings > 0 && Number.isInteger(servings),
-    ),
+    servings: wholeServingsRule,
     shouldDeductFromPantry: boolean().defined(),
     notes: textUpTo(MAX_COOK_NOTE_LENGTH),
   });

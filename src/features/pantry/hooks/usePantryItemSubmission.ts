@@ -7,6 +7,7 @@ import { contentsOf } from '#domain/stockAmount';
 import { statedContents } from '#utils/packageContents';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { parseMoneyInput } from '#utils/validation/common';
 import { refByIdOrName } from '#utils/refInput';
 import { toDateKey } from '#domain/dateKey';
 import type { AddPantryItemFormData } from '#features/pantry/types';
@@ -81,25 +82,18 @@ export function usePantryItemSubmission({
     // (no free-text store name), and `acquisitionMethod` rides along with any
     // purchase field or a non-default method. With prices off, no cost is sent,
     // whatever the hidden field holds.
-    const parsedCost =
-      asksCost && costPerUnit.trim()
-        ? parseDecimalInput(costPerUnit)
-        : undefined;
-    const costValue =
-      parsedCost !== undefined && !isNaN(parsedCost) && parsedCost > 0
-        ? parsedCost
-        : undefined;
+    const paid = asksCost ? parseMoneyInput(costPerUnit) ?? 0 : 0;
     // A typed cost is in the account's currency, as the form shows it, and for
     // one of what was counted: a pack's is shared by its pieces.
     const cost =
-      costValue === undefined
-        ? undefined
-        : {
-            amount: costValue / (pack?.quantity ?? 1),
+      paid > 0
+        ? {
+            amount: paid / (pack?.quantity ?? 1),
             currencyCode: preferredCurrency,
-          };
+          }
+        : undefined;
     const purchase =
-      storeId || costValue !== undefined || acquisitionMethod !== 'PURCHASED'
+      storeId || cost !== undefined || acquisitionMethod !== 'PURCHASED'
         ? {
             storeId: storeId ?? undefined,
             costPerUnit: cost,

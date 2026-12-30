@@ -195,6 +195,7 @@
     "mealName": "Vakt",
     "mealNamePlaceholder": "p.sh. Spageti Bolonjeze",
     "dayNumber": "Dita",
+    "dayRange": "Shkruaj një ditë nga 1 deri në {{max}}.",
     "addMeal": "Shto vakt",
     "updateMeal": "Përditëso vaktin",
     "itemSummary": "Dita {{day}} · {{meal}} · {{servings}} racione",

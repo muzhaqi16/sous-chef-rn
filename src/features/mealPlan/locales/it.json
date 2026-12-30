@@ -195,6 +195,7 @@
     "mealName": "Pasto",
     "mealNamePlaceholder": "es. Spaghetti alla bolognese",
     "dayNumber": "Giorno",
+    "dayRange": "Inserisci un giorno da 1 a {{max}}.",
     "addMeal": "Aggiungi pasto",
     "updateMeal": "Aggiorna pasto",
     "itemSummary": "Giorno {{day}} · {{meal}} · {{servings}} porzioni",

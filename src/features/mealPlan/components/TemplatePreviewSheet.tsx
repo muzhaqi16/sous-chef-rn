@@ -29,6 +29,7 @@ import {
   confirmDiscardChanges,
   destructiveConfirm,
 } from '#services/destructiveConfirm';
+import { parseFractionalInput } from '#utils/fractionUtils';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   duplicateTemplateSchema,
@@ -177,13 +178,11 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
 
   const createPlan = handleSubmit(({ name, startsOn: startsOn, servings }) => {
     if (!startsOn) return;
-    const servingsNum = parseInt(servings);
     onConfirm({
       templateId: template.id,
       startsOn: toDateKey(startsOn),
       name: name || undefined,
-      servings:
-        !isNaN(servingsNum) && servingsNum > 0 ? servingsNum : undefined,
+      servings: parseFractionalInput(servings) ?? undefined,
     });
   }, reportValidationErrors);
 
@@ -286,12 +285,14 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
         <Controller
           control={control}
           name="servings"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <AmountInput
               ref={field.ref}
               label={t('labels.servings')}
               value={field.value}
               onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              placeholder={String(template.servings)}
               min={1}
               step={1}
               notation="decimal"

@@ -11,6 +11,8 @@
     "caloriesPerServing": "Calorie/porzione",
     "prepTimeMin": "Preparazione (min)",
     "cookTimeMin": "Cottura (min)",
+    "minutesWhole": "Inserisci un numero intero di minuti o lascia vuoto.",
+    "caloriesNumber": "Inserisci le calorie con un numero o lascia vuoto.",
     "tagsTitle": "Tag e info dietetiche",
     "diets": "Diete",
     "healthGoals": "Obiettivi di salute",

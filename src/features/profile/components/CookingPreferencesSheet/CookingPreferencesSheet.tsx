@@ -9,6 +9,7 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { FormInput } from '#components/atoms/FormInput';
 import { useOpening } from '#hooks/ui/useOpening';
+import { parseFractionalInput } from '#utils/fractionUtils';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
@@ -49,9 +50,10 @@ const CookingPreferencesForm: React.FC<CookingPreferencesFormProps> = ({
 
   const save = handleSubmit(async ({ cookTime }) => {
     const updates: { maxCookTimeMinutes?: number | null } = {};
-    if (cookTime) updates.maxCookTimeMinutes = parseInt(cookTime);
+    const minutes = parseFractionalInput(cookTime);
     // Left blank sends nothing; emptied from a stored limit, it clears it.
-    else if (stored != null) updates.maxCookTimeMinutes = null;
+    if (minutes !== null || stored != null)
+      updates.maxCookTimeMinutes = minutes;
 
     setSaving(true);
     const success = await onSave(updates);

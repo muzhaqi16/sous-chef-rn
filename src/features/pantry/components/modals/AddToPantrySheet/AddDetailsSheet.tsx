@@ -106,7 +106,6 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     condition,
     tags,
     storeName,
-    costPerUnit,
     acquisitionMethod,
   ] = useWatch({
     control,
@@ -123,7 +122,6 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
       'condition',
       'tags',
       'storeName',
-      'costPerUnit',
       'acquisitionMethod',
     ],
   });
@@ -154,7 +152,6 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   const setTags = (v: string) => setField('tags', v);
   const setStoreName = (v: string) => setField('storeName', v);
   const setStoreId = (v: string | null) => setField('storeId', v);
-  const setCostPerUnit = (v: string) => setField('costPerUnit', v);
   const setAcquisitionMethod = (v: OfferedAcquisitionMethod) =>
     setField('acquisitionMethod', v);
 
@@ -340,8 +337,6 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
           storeName={storeName}
           setStoreName={setStoreName}
           handleStoreSelected={handleStoreSelected}
-          costPerUnit={costPerUnit}
-          setCostPerUnit={setCostPerUnit}
           acquisitionMethod={acquisitionMethod}
           setAcquisitionMethod={setAcquisitionMethod}
           insets={insets}

@@ -1017,6 +1017,25 @@ describe('each entry the schema refuses', () => {
         );
       },
     ],
+    [
+      'part of a serving, half a minute and calories left unfinished',
+      {
+        servings: '1.5',
+        prepTimeMinutes: '1/2',
+        cookTimeMinutes: '7.5',
+        caloriesPerServing: '420/',
+      },
+      async user => {
+        const over = async (label: string, typed: string) => {
+          await user.clear(screen.getByLabelText(label));
+          await user.type(screen.getByLabelText(label), typed);
+        };
+        await over(t('labels.servings'), '1.5');
+        await over(t('recipes.prepTimeMin'), '1/2');
+        await over(t('recipes.cookTimeMin'), '7.5');
+        await over(t('recipes.caloriesPerServing'), '420/');
+      },
+    ],
   ];
 
   it.each(CASES)(

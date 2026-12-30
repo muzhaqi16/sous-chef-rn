@@ -1,6 +1,10 @@
 import { object, string, date, mixed, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
-import { itemNameText, quantityRule } from '#utils/validation/common';
+import {
+  itemNameText,
+  optionalMoneyRule,
+  quantityRule,
+} from '#utils/validation/common';
 import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import {
   STORAGE_STATES,
@@ -35,6 +39,7 @@ export const FIELD_PAGE: Partial<Record<keyof AddPantryItemFormData, number>> =
     sizeUnitId: 1,
     minQuantity: 3,
     restockQuantity: 3,
+    costPerUnit: 3,
   };
 
 export const addPantryItemDefaults = (
@@ -123,7 +128,7 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
   restockQuantity: stockLevelRule,
   storeName: string().defined(),
   storeId: string().nullable().defined(),
-  costPerUnit: string().defined(),
+  costPerUnit: optionalMoneyRule(() => t('errors.invalidAmountPaid')),
   acquisitionMethod: mixed<OfferedAcquisitionMethod>()
     .oneOf(ACQUISITION_METHOD_OPTIONS)
     .defined(),

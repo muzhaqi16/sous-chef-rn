@@ -24,7 +24,7 @@ import {
 import { parseCommaTags } from '#utils/validation/common';
 import { stripPriceFromName } from '#features/recipes/utils/stripPriceFromName';
 import { toPastedIngredient } from '#features/recipes/utils/pastedIngredients';
-import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { unitLabel } from '#utils/formatQuantity';
@@ -51,6 +51,12 @@ const lineContentOf = (ing: IngredientFormState): RecipeLineContent => ({
   isOptional: ing.isOptional,
 });
 
+/** Minutes of none are a time not stated, as the form shows them. */
+const minutesOf = (typed: string) => {
+  const minutes = parseFractionalInput(typed);
+  return minutes === 0 ? null : minutes;
+};
+
 /** What the form holds, in the app's values: a blank field is null. */
 const contentOf = (state: RecipeFormState): RecipeContent => ({
   name: state.name.trim(),
@@ -58,10 +64,10 @@ const contentOf = (state: RecipeFormState): RecipeContent => ({
   status: state.status,
   photo: state.photo,
   videoUrl: state.videoUrl.trim() || null,
-  servings: parseInt(state.servings) || null,
-  prepTimeMinutes: parseInt(state.prepTimeMinutes) || null,
-  cookTimeMinutes: parseInt(state.cookTimeMinutes) || null,
-  caloriesPerServing: parseDecimalInput(state.caloriesPerServing) || null,
+  servings: parseFractionalInput(state.servings),
+  prepTimeMinutes: minutesOf(state.prepTimeMinutes),
+  cookTimeMinutes: minutesOf(state.cookTimeMinutes),
+  caloriesPerServing: parseFractionalInput(state.caloriesPerServing),
   difficulty: state.difficulty,
   recipeCategory: state.category,
   cuisines: state.cuisines,

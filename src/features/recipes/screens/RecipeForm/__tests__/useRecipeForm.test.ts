@@ -399,6 +399,10 @@ describe('useRecipeForm', () => {
     expect(content.diets).toEqual([Diet.Keto]);
     expect(content.healthGoals).toEqual([HealthGoal.HighProtein]);
     expect(content.intolerances).toEqual([Intolerance.Dairy]);
+
+    // Zero calories are a figure, not a blank.
+    act(() => result.current.updateField('caloriesPerServing', '0'));
+    expect(result.current.buildRecipeEdit().content.caloriesPerServing).toBe(0);
   });
 
   it('buildRecipeEdit reads an emptied field as blank, which a save clears', () => {

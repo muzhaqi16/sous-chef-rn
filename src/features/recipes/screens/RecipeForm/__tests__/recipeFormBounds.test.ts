@@ -134,6 +134,22 @@ describe('the recipe form bounds', () => {
     },
   );
 
+  it.each([
+    ['servings', '0'],
+    ['servings', '1.5'],
+    ['prepTimeMinutes', '7.5'],
+    ['cookTimeMinutes', '1/2'],
+    ['caloriesPerServing', '420/'],
+  ])(
+    'refuses %s of %p on the field, and takes it blank',
+    async (path, typed) => {
+      expect(await firstRefusal({ ...base(), [path]: typed })).toMatchObject({
+        path,
+      });
+      expect(await firstRefusal({ ...base(), [path]: '' })).toBeNull();
+    },
+  );
+
   // At most 10 tags of 1–50 characters after trimming.
   describe('tags', () => {
     const tagList = (count: number, length = 5) =>

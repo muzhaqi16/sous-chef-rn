@@ -8,6 +8,7 @@ import {
   userEvent,
   waitFor,
 } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import { aPantry } from '#/test-utils/builders/pantry';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
@@ -668,6 +669,17 @@ describe('each entry the schema refuses', () => {
       },
     ],
     [
+      'a cost that is no amount',
+      { itemName: 'Milk', costPerUnit: '4.99.' },
+      () => {
+        name('Milk');
+        fireEvent.changeText(
+          screen.getByPlaceholderText(t('addToPantry.costPlaceholder')),
+          '4.99.',
+        );
+      },
+    ],
+    [
       'part of a package that states its size',
       {
         itemName: 'Milk',
@@ -694,7 +706,7 @@ describe('each entry the schema refuses', () => {
         ...entered,
       });
       expect(messages).not.toEqual([]);
-      renderSheet();
+      renderSheet({}, [anAccount({ pricesOn: true })]);
 
       await enter();
       await submit();

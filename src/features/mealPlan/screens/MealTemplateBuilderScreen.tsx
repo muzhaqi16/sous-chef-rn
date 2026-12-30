@@ -37,7 +37,6 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { reportValidationErrors } from '#utils/validation/common';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import {
-  dayOffsetOf,
   mealRefOf,
   newMealTemplate,
   templateChanges,
@@ -188,7 +187,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     }
     itemForm.reset({
       ...templateItemDefaults(next.mealType, cooksFor),
-      itemDay: String(next.dayOffset),
+      itemDay: String(next.dayOffset + 1),
     });
     setEditingKey(null);
     setEditingServerId(null);
@@ -196,7 +195,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
 
   const loadItemIntoForm = (item: DraftItem) => {
     itemForm.reset({
-      itemDay: String(item.dayOffset),
+      itemDay: String(item.dayOffset + 1),
       itemMealType: item.mealType,
       itemName: item.customMealName,
       itemRecipeId: item.recipeId ?? '',
@@ -387,12 +386,14 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
       <Controller
         control={templateForm.control}
         name="defaultServings"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <AmountInput
             ref={field.ref}
             label={t('labels.defaultServings')}
             value={field.value}
             onChangeText={field.onChange}
+            error={fieldState.error?.message}
+            placeholder={String(DEFAULT_PLAN_SERVINGS)}
             min={1}
             step={1}
             notation="decimal"
@@ -555,16 +556,16 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         <Controller
           control={itemForm.control}
           name="itemDay"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <AmountInput
               ref={field.ref}
               label={t('mealTemplateBuilder.dayNumber')}
-              // The field holds a zero-based offset; the control shows day 1.
-              value={String((parseInt(field.value) || 0) + 1)}
+              value={field.value}
               onChangeText={text => {
                 itemForm.clearErrors('itemMealType');
-                field.onChange(String(dayOffsetOf(text)));
+                field.onChange(text);
               }}
+              error={fieldState.error?.message}
               min={1}
               step={1}
               notation="decimal"
@@ -574,12 +575,14 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         <Controller
           control={itemForm.control}
           name="itemServings"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <AmountInput
               ref={field.ref}
               label={t('labels.servings')}
               value={field.value}
               onChangeText={field.onChange}
+              error={fieldState.error?.message}
+              placeholder={String(DEFAULT_PLAN_SERVINGS)}
               min={1}
               step={1}
               notation="decimal"

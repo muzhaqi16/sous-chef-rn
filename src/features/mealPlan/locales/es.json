@@ -195,6 +195,7 @@
     "mealName": "Comida",
     "mealNamePlaceholder": "p. ej. Espaguetis a la boloñesa",
     "dayNumber": "Día",
+    "dayRange": "Introduce un día del 1 al {{max}}.",
     "addMeal": "Añadir comida",
     "updateMeal": "Actualizar comida",
     "itemSummary": "Día {{day}} · {{meal}} · {{servings}} raciones",

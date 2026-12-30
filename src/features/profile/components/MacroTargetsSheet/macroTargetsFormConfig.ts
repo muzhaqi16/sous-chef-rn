@@ -1,6 +1,8 @@
-import { object, string, type ObjectSchema } from 'yup';
+import { object, type ObjectSchema } from 'yup';
 import { translateIn, type TranslationKey } from '#i18n';
 import { DIETARY_LIMITS } from '#domain/dietary';
+import { parseFractionalInput } from '#utils/fractionUtils';
+import { wholeNumberRule } from '#utils/validation/common';
 
 const t = translateIn('profile');
 
@@ -26,18 +28,10 @@ const limitsFor = (macro: Macro) => DIETARY_LIMITS[macro];
 // fires on a value that is present and out of range. The message resolves
 // LAZILY, or a schema built at module scope freezes the launch language.
 const inRange = (macro: Macro) =>
-  string()
-    .defined()
-    .test(
-      'within-range',
-      () => t(RANGE_KEY[macro], limitsFor(macro)),
-      value => {
-        if (!value) return true;
-        const parsed = parseInt(value);
-        const { min, max } = limitsFor(macro);
-        return !isNaN(parsed) && parsed >= min && parsed <= max;
-      },
-    );
+  wholeNumberRule(
+    () => t(RANGE_KEY[macro], limitsFor(macro)),
+    limitsFor(macro),
+  );
 
 export const macroTargetsSchema: ObjectSchema<MacroTargetsFormValues> = object({
   calories: inRange('calories'),
@@ -71,7 +65,7 @@ export const macroTargetUpdates = (
 ): MacroTargetUpdates => {
   const updates: MacroTargetUpdates = {};
   const target = (entry: string, stored: number | null | undefined) =>
-    entry ? parseInt(entry) : stored != null ? null : undefined;
+    parseFractionalInput(entry) ?? (stored != null ? null : undefined);
   const calorieTarget = target(values.calories, held.calorieTarget);
   const proteinTarget = target(values.protein, held.proteinTarget);
   const carbsTarget = target(values.carbs, held.carbsTarget);
