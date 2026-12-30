@@ -193,6 +193,7 @@ export const DietaryProfileScreen: React.FC = () => {
             existingRestrictions={profile.restrictions}
             onAdd={handleAddRestrictions}
             onRemove={handleRemoveRestriction}
+            onTakeOff={removeDietaryRestriction}
             onChangeDiets={handleChangeDiets}
             sheets={sheets}
           />

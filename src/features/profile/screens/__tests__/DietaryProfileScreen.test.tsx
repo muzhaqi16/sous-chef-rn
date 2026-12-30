@@ -1,11 +1,19 @@
 import React from 'react';
-import { act, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import {
   anAccount,
   type DietaryProfileSeed,
+  type RestrictionSeed,
 } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome, noHomes } from '#/test-utils/builders/home';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderOnDevice,
@@ -19,6 +27,9 @@ import {
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
+import { profileTestIDs } from '#features/profile/testIDs';
+import { SearchAvoidableFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
+import { SEARCH_QUIET_MS } from '#features/profile/ui/AvoidFoodSearch';
 import { DietaryProfileScreen } from '../DietaryProfileScreen';
 
 const t = translateIn('profile');
@@ -30,6 +41,7 @@ interface Visit {
   /** False: a sign-in landed the account's row, its feed still unread. */
   accountHeld?: boolean;
   homes?: string[];
+  restrictions?: readonly RestrictionSeed[];
   server?: EdgeServer;
 }
 
@@ -38,6 +50,7 @@ async function openDietary({
   profile = PROFILE,
   accountHeld = true,
   homes = [],
+  restrictions = [{ id: 'r-veg', diet: 'VEGETARIAN' }],
   server = new EdgeServer(),
 }: Visit = {}) {
   renderOnDevice(<DietaryProfileScreen />, {
@@ -47,7 +60,7 @@ async function openDietary({
         : [noHomes]),
       anAccount({
         dietaryProfile: profile,
-        restrictions: accountHeld ? [{ id: 'r-veg', diet: 'VEGETARIAN' }] : [],
+        restrictions: accountHeld ? restrictions : [],
         held: accountHeld,
       }),
     ],
@@ -270,6 +283,130 @@ describe('a restriction', () => {
     expect(
       screen.getByRole('button', { name: t('labels.done') }),
     ).toBeVisible();
+  });
+});
+
+describe('an avoided food picked again', () => {
+  const PEANUTS = { id: 'peanuts', name: 'Peanuts' };
+  const avoided = {
+    id: 'r-peanuts',
+    item: PEANUTS,
+    severity: 'PREFERENCE',
+  } as const;
+
+  /** Finds peanuts, and takes a restriction off; adding is each case's own. */
+  const catalog = () =>
+    new EdgeServer()
+      .answers(SearchAvoidableFoodsDocument, {
+        searchItemsConnection: { edges: [{ node: PEANUTS }] },
+      })
+      .answers(RemoveDietaryRestrictionDocument, {
+        removeRestriction: {
+          __typename: 'RemoveRestrictionPayload',
+          dietaryRestriction: { id: avoided.id },
+        },
+      });
+
+  /** Adds as the server does: a food it still holds is answered as held. */
+  const adding = (server = catalog()) =>
+    server.answersFrom(AddDietaryRestrictionDocument, ({ input }) => {
+      const held =
+        server.requestsFor(RemoveDietaryRestrictionDocument).length === 0;
+      return {
+        addRestriction: {
+          __typename: 'AddRestrictionPayload',
+          converged: held,
+          dietaryRestriction: {
+            id: held ? avoided.id : String(input.id),
+            diet: null,
+            intolerance: null,
+            healthGoal: null,
+            religiousDiet: null,
+            item: PEANUTS,
+            severity: held ? avoided.severity : input.severity,
+          },
+        },
+      };
+    });
+
+  /** Opens the avoid sheet, finds peanuts and picks them for `reason`. */
+  const pickPeanuts = async (server: EdgeServer, reason: string) => {
+    await press(t('labels.addNamed', { name: t('dietaryProfile.avoidTitle') }));
+    jest.useFakeTimers();
+    fireEvent.press(
+      within(screen.getByTestId(profileTestIDs.avoidSeverity)).getByText(
+        reason,
+      ),
+    );
+    fireEvent.changeText(
+      screen.getByTestId(profileTestIDs.avoidSearchInput),
+      'peanuts',
+    );
+    await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    jest.useRealTimers();
+    await server.answered(SearchAvoidableFoodsDocument);
+    await press(t('dietaryProfile.avoidNamed', { name: PEANUTS.name }));
+  };
+
+  const listed = () =>
+    screen
+      .queryAllByRole('button', { name: /^Remove Peanuts/ })
+      .map(chip => chip.props.accessibilityLabel);
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('is listed once, for the new reason', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: adding(),
+    });
+
+    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+    await server.answered(AddDietaryRestrictionDocument);
+
+    expect(listed()).toEqual([
+      t('a11y.removeNamed', {
+        name: t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
+      }),
+    ]);
+  });
+
+  it('stays as it is for the same reason, with nothing sent', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: adding(),
+    });
+
+    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.preference'));
+
+    expect(listed()).toEqual([t('a11y.removeNamed', { name: PEANUTS.name })]);
+    expect(
+      screen.queryByTestId(profileTestIDs.avoidSheet),
+    ).not.toBeOnTheScreen();
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
+  });
+
+  it('is told as no longer avoided when the new reason is refused', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: catalog().fails(
+        AddDietaryRestrictionDocument,
+        aRefusal('VALIDATION_FAILED'),
+      ),
+    });
+
+    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+    await server.answered(AddDietaryRestrictionDocument);
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      t('dietaryProfile.reasonLostFood', { name: PEANUTS.name }),
+    );
+    expect(listed()).toEqual([]);
   });
 });
 

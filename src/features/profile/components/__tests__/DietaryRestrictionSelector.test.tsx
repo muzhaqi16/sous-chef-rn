@@ -33,6 +33,7 @@ const defaultProps = {
   existingRestrictions: [],
   onAdd: jest.fn().mockResolvedValue(true),
   onRemove: jest.fn(),
+  onTakeOff: jest.fn().mockResolvedValue(true),
   onChangeDiets: jest.fn().mockResolvedValue(true),
 };
 

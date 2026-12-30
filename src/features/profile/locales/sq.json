@@ -113,6 +113,8 @@
     "avoidAllergy": "{{name}} (alergji)",
     "avoidIntolerance": "{{name}} (intolerancë)",
     "addAvoidFailed": "Ushqimi nuk u shtua dot. Provo përsëri.",
+    "changeReasonFailed": "Arsyeja nuk u ndryshua dot. Provo përsëri.",
+    "reasonLostFood": "Arsyeja e re nuk u ruajt dot, ndaj nuk shmang më {{name}}. Zgjidhe përsëri atë ushqim për ta shtuar.",
     "religiousDietTitle": "Dietë fetare",
     "religiousDietPrivate": "Privat: përdoret vetëm për sugjerimet e tua, shtëpitë e tua nuk e shohin."
   },

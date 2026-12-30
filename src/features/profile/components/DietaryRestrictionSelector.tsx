@@ -44,6 +44,8 @@ type DietaryRestrictionSelectorProps = {
     severity: RestrictionSeverity,
   ) => Promise<boolean>;
   onRemove: (item: RestrictionSectionItem) => void;
+  /** Takes a restriction off without asking; resolves whether it went. */
+  onTakeOff: (id: string) => Promise<boolean>;
   /** Adds the diets picked, then removes the rows of those dropped. */
   onChangeDiets: (added: Diet[], removedIds: string[]) => Promise<boolean>;
   /** The screen's one open sheet, these five among them. */
@@ -52,7 +54,14 @@ type DietaryRestrictionSelectorProps = {
 
 export const DietaryRestrictionSelector: React.FC<
   DietaryRestrictionSelectorProps
-> = ({ existingRestrictions, onAdd, onRemove, onChangeDiets, sheets }) => {
+> = ({
+  existingRestrictions,
+  onAdd,
+  onRemove,
+  onTakeOff,
+  onChangeDiets,
+  sheets,
+}) => {
   const { t } = useTranslation('profile');
 
   // Saving states
@@ -144,13 +153,29 @@ export const DietaryRestrictionSelector: React.FC<
     label: t(h.labelKey),
   }));
 
+  // An avoided food picked again takes the new reason. The API answers an add
+  // of a held food with the row as held, so the old row goes first.
   const handleAvoidFood = async (
-    food: { id: string },
+    food: { id: string; name: string },
     severity: RestrictionSeverity,
   ) => {
+    const held = existingRestrictions.find(r => r.item?.id === food.id);
+    if (held?.severity === severity) return true;
+    if (held && !(await onTakeOff(held.id))) {
+      alertService.alert(
+        t('labels.error'),
+        t('dietaryProfile.changeReasonFailed'),
+      );
+      return false;
+    }
     const success = await onAdd([{ item: food.id }], severity);
     if (!success) {
-      alertService.alert(t('labels.error'), t('dietaryProfile.addAvoidFailed'));
+      alertService.alert(
+        t('labels.error'),
+        held
+          ? t('dietaryProfile.reasonLostFood', { name: food.name })
+          : t('dietaryProfile.addAvoidFailed'),
+      );
     }
     return success;
   };

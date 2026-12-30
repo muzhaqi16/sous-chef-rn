@@ -113,6 +113,8 @@
     "avoidAllergy": "{{name}} (allergia)",
     "avoidIntolerance": "{{name}} (intolleranza)",
     "addAvoidFailed": "Impossibile aggiungere questo alimento. Riprova.",
+    "changeReasonFailed": "Impossibile cambiare il motivo. Riprova.",
+    "reasonLostFood": "Impossibile salvare il nuovo motivo, quindi non eviti più {{name}}. Scegli di nuovo quell'alimento per aggiungerlo.",
     "religiousDietTitle": "Dieta religiosa",
     "religiousDietPrivate": "Privato: usato solo per i tuoi suggerimenti, le tue case non lo vedono."
   },
