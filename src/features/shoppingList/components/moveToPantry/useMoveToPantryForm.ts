@@ -93,6 +93,16 @@ export function useMoveToPantryForm({
     id: lineUnit?.id ?? null,
     type: lineUnit?.type ?? null,
   };
+  const unitSeed = {
+    unitValue: resolvedUnit.label,
+    unitId: resolvedUnit.id,
+    unitType: resolvedUnit.type,
+  };
+  const seed = {
+    ...unitSeed,
+    quantityInput: formatQuantityForInput(seedQuantity) || '1',
+    actualPriceInput: totalText(purchasedUnitPrice, seedQuantity ?? 1),
+  };
 
   const {
     control,
@@ -106,12 +116,8 @@ export function useMoveToPantryForm({
     resolver: yupResolver(moveToPantrySchema),
     defaultValues: {
       ...moveToPantryDefaults(),
-      quantityInput: formatQuantityForInput(seedQuantity) || '1',
-      unitValue: resolvedUnit.label,
-      unitId: resolvedUnit.id,
-      unitType: resolvedUnit.type,
+      ...seed,
       pantryId: selectedPantryId,
-      actualPriceInput: totalText(purchasedUnitPrice, seedQuantity ?? 1),
     },
   });
   const boughtAt = shoppingListItem.purchaseInfo.store;
@@ -146,25 +152,23 @@ export function useMoveToPantryForm({
   const [pendingSeed, setPendingSeed] =
     useState<Partial<MoveToPantryFormValues> | null>(null);
 
-  // Another member can correct what was bought while the sheet is open. It is
-  // seeded again whole, its unit with it, but never over something typed.
-  const seedKey = `${purchasedQuantity ?? ''}|${purchasedUnitPrice ?? ''}|${
+  // Another member can correct what was bought while the sheet is open, and the
+  // units can land after it opens. It is seeded again whole, never over
+  // something typed: with an amount typed, only a unit still blank is filled.
+  const seedKey = `${seedQuantity ?? ''}|${purchasedUnitPrice ?? ''}|${
     resolvedUnit.id ?? ''
   }`;
   // The amounts the form opened on are already in its defaults.
   const [prevSeed, setPrevSeed] = useState(seedKey);
   if (seedKey !== prevSeed) {
     setPrevSeed(seedKey);
-    if (!amountTouched && purchasedQuantity != null) {
+    if (!amountTouched) {
       setSeededUnitPrice(purchasedUnitPrice);
       setSeededUnit(resolvedUnit);
-      setPendingSeed({
-        quantityInput: formatQuantityForInput(purchasedQuantity) || '1',
-        unitValue: resolvedUnit.label,
-        unitId: resolvedUnit.id,
-        unitType: resolvedUnit.type,
-        actualPriceInput: totalText(purchasedUnitPrice, purchasedQuantity),
-      });
+      setPendingSeed(seed);
+    } else if (!unitId && !unitValue.trim()) {
+      setSeededUnit(resolvedUnit);
+      setPendingSeed(unitSeed);
     }
   }
 

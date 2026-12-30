@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useEffectEvent, useState } from 'react';
 import {
   useWindowDimensions,
   View,
@@ -189,11 +189,14 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   const unpurchasedCount = totalCountUnpurchased ?? unpurchasedItems.length;
   const purchasedCount = totalCountPurchased ?? purchasedItems.length;
 
-  const handleIndexChange = (newIndex: number) => {
+  const leaveRows = () => {
     onCloseAllSwipeables?.();
     // The outgoing list cannot report the end of a drag in flight, so end it
     // here or the tab bar keeps following a list the finger has left.
     onMomentumScrollEnd?.();
+  };
+  const handleIndexChange = (newIndex: number) => {
+    leaveRows();
     setIndex(newIndex);
   };
 
@@ -203,6 +206,10 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     setLastListId(listId);
     setIndex(0);
   }
+  const leaveLastList = useEffectEvent(leaveRows);
+  useEffect(() => {
+    leaveLastList();
+  }, [listId]);
 
   // The guide's next tip may point into the other tab, so the list goes there
   // as it comes up, at mount too when the rows are already held (adjusting

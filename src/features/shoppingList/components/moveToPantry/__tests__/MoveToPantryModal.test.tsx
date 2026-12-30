@@ -127,11 +127,12 @@ const boughtAt = (store?: typeof ALDI) =>
 const renderSheet = (
   props: Partial<React.ComponentProps<typeof MoveToPantryModal>> = {},
   line: ShoppingListLineSeed = milk(),
+  { unitsHeld = true }: { unitsHeld?: boolean } = {},
 ) =>
   renderOnDevice(<MoveToPantryModal {...defaultProps} {...props} />, {
     seed: [
       aShoppingList({ id: 'list-1', lines: [line] }),
-      theReference({ units: UNITS }),
+      ...(unitsHeld ? [theReference({ units: UNITS })] : []),
     ],
     link: server.link,
   });
@@ -328,6 +329,29 @@ describe('MoveToPantryModal', () => {
         }),
       );
     });
+
+    it.each([
+      ['its amount as it was', null, 1],
+      ['an amount typed', '3', 3],
+    ])(
+      'takes its unit when the units arrive after it opens, with %s',
+      async (_, typed, quantity) => {
+        const onConfirm = jest.fn().mockResolvedValue(true);
+        renderSheet({ onConfirm }, milk(NO_UNIT), { unitsHeld: false });
+        expect(lineUnitField()).toHaveDisplayValue('');
+        if (typed) typeQuantity(typed);
+
+        act(() => seedDevice(theReference({ units: UNITS })));
+
+        expect(lineUnitField()).toHaveDisplayValue('pc');
+        await confirm();
+        expect(onConfirm).toHaveBeenCalledWith(
+          expect.objectContaining({
+            amount: { measured: { quantity, unitId: 'unit-piece' } },
+          }),
+        );
+      },
+    );
 
     it('keeps a word no unit has, and says so on confirm', async () => {
       useStore.setState({ isOnline: false });
