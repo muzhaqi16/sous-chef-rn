@@ -62,6 +62,7 @@ import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
+import { locationCountsOf } from '#features/pantry/hooks/usePantryManagement';
 import { useToday } from '#hooks/app/useToday';
 import { useSoonestDatedItem } from '#features/pantry/hooks/useSoonestDatedItem';
 import { sortOptionLabelKey } from '#features/pantry/components/PantrySortModal';
@@ -544,6 +545,7 @@ const PantryMainFallback: React.FC = () => {
   const { pantry } = useCurrentPantry();
   const { option: pantrySortOption } = usePantrySort();
   const { counts } = useHeldPantryCounts(pantry?.id ?? null, useToday());
+  const locationCounts = counts && locationCountsOf(counts);
   return (
     // The loaded screen's header, controls and list inset, with the same
     // title, so nothing moves when it mounts.
@@ -575,9 +577,13 @@ const PantryMainFallback: React.FC = () => {
               }}
             />
             <ChipScrollRow<LocationFilter>
+              // A number widens its chip, so it is here from the first frame.
               options={getDefaultPantryTabs(t, {
-                outOfStock: !!counts && counts.foodsOutCount > 0,
-              })}
+                outOfStock: !!locationCounts && locationCounts.outOfStock > 0,
+              }).map(tab => ({
+                ...tab,
+                ...(locationCounts ? { count: locationCounts[tab.key] } : {}),
+              }))}
               selected="all"
               onSelect={noop}
               edgeFadeColor="background"

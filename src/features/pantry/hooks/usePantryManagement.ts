@@ -16,7 +16,10 @@ type PantryStats = NonNullable<
   ReturnType<typeof usePantryQuery>['state']['stats']
 >;
 
-const locationCountsOf = (stats: PantryStats | null): LocationCounts => ({
+/** The number each chip of the pantry's filter shows. */
+export const locationCountsOf = (
+  stats: PantryStats | null,
+): LocationCounts => ({
   all: stats?.inStockCount ?? 0,
   outOfStock: stats?.foodsOutCount ?? 0,
   fridge: stats?.storageStateCounts.refrigerated ?? 0,
