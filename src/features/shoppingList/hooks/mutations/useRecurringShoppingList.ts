@@ -21,7 +21,7 @@ import { usePreferredCurrency } from '#hooks/settings/useMoney';
 export function useRecurringShoppingList() {
   const { t } = useTranslation('shoppingList');
   const currency = usePreferredCurrency();
-  const setup = useListSchedule({
+  const schedule = useListSchedule({
     fallback: t('shoppingListScreens.failedToSetRecurring'),
   });
   const cancelShoppingListRecurrence = useCancelListSchedule({
@@ -37,7 +37,7 @@ export function useRecurringShoppingList() {
     id: string,
     pattern: RepeatPattern,
     interval: number,
-  ): Promise<boolean> => setup.schedule(id, pattern, interval);
+  ): Promise<boolean> => schedule(id, pattern, interval);
 
   /** The next occurrence's list id, or null when it could not be rolled. */
   const generateNext = async (id: string): Promise<string | null> => {
@@ -102,12 +102,7 @@ export function useRecurringShoppingList() {
     const { recurringPattern, recurringInterval } = recurrence;
     if (recurringPattern == null || recurringInterval == null) return;
 
-    await setup.advance(
-      id,
-      recurringPattern,
-      recurringInterval,
-      nextRecurrenceOn,
-    );
+    await schedule(id, recurringPattern, recurringInterval, nextRecurrenceOn);
   }
 
   return {

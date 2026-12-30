@@ -66,7 +66,7 @@ const holding = (device: readonly Seed[], server = queuing()) => {
 const generate = (result: { current: ReturnType<typeof useRolling> }) =>
   act(() => result.current.generateNext('list-1'));
 
-/** Where each advance sent moved the list's next date, oldest first. */
+/** The next date each schedule sent states, oldest first. */
 const advancedTo = (server: EdgeServer) =>
   server
     .requestsFor(UpdateShoppingListRecurrenceDocument)
@@ -81,8 +81,8 @@ beforeEach(() => {
 });
 
 describe('a schedule set on a list', () => {
-  it('shows the day its first list is due, one period from today', async () => {
-    const { result } = holding([
+  it('shows and sends the day its first list is due, one period from today', async () => {
+    const { result, server } = holding([
       aShoppingList({ ...WEEKLY, repeats: undefined }),
     ]);
 
@@ -91,6 +91,7 @@ describe('a schedule set on a list', () => {
     );
 
     expect(daysBetweenKeys(todayKey(), result.current.next ?? '')).toBe(7);
+    expect(advancedTo(server)).toEqual([result.current.next]);
   });
 });
 
