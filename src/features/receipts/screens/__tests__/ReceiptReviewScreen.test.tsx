@@ -886,6 +886,8 @@ describe('ReceiptReviewScreen, the old food', () => {
 
   /** Food the pantry holds, of another product than the receipt's. */
   interface OldFood {
+    /** The food it is; the one it goes by unless said. */
+    of?: string;
     /** How many days ago it was bought, and last touched. */
     bought: number;
     /** How many days ago its date passed; undated unless said. */
@@ -897,12 +899,12 @@ describe('ReceiptReviewScreen, the old food', () => {
 
   const stackOf = (food: string) => `old-${food}`;
   const stockOf = (pantry: Pantry) =>
-    Object.entries(pantry).map(([food, { bought, passed }]) => {
+    Object.entries(pantry).map(([food, { of = food, bought, passed }]) => {
       const arrivedAt = noonOf(daysAgo(bought));
       return aPantryItem({
         id: stackOf(food),
         name: `Old ${food}`,
-        foodId: `food-${food}`,
+        foodId: `food-${of}`,
         createdAt: arrivedAt,
         ...(passed !== undefined && { expiresOn: daysAgo(passed) }),
         batches: [
@@ -1034,6 +1036,19 @@ describe('ReceiptReviewScreen, the old food', () => {
     expect(card()).toHaveTextContent(
       'Are the old ones gone?Old milk, Old flour',
     );
+  });
+
+  it('reads up to 100 of them, as the API refuses more, and asks about every one past its date', async () => {
+    const cartons = Array.from({ length: 101 }, (_, index) => [
+      `milk ${index}`,
+      { of: 'milk', bought: 20, passed: 3 },
+    ]);
+    const { api } = await buyAgain(['milk'], Object.fromEntries(cartons));
+    await api.answered(StockCheckOfStacksDocument);
+
+    const [read] = api.requestsFor(StockCheckOfStacksDocument);
+    expect(read?.ids).toHaveLength(100);
+    expect(card()).toHaveTextContent(/ and 100 more$/);
   });
 
   it('takes one row for any number of foods, and asks about five at a time', async () => {

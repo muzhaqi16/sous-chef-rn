@@ -13,6 +13,9 @@ import { toDateKey } from '#domain/dateKey';
 import { useToday } from '#hooks/app/useToday';
 import { StockCheckOfStacksDocument } from './useStockCheck.generated';
 
+/** The API's cap on the stacks one read names. */
+const IDS_PER_READ = 100;
+
 /** Old food that may be gone, by its stack. */
 export interface OldFoodStack {
   readonly id: string;
@@ -24,6 +27,7 @@ export interface OldFoodStack {
  * the order to ask about them. The phone knows a passed date and the last use;
  * whether somebody has checked the food since comes from the API, so until it
  * answers food in date is left out. `asking` while that answer is on its way.
+ * One read names the first `IDS_PER_READ`: past those, only a passed date asks.
  */
 export function useOldFood(
   pantryId: string | null,
@@ -36,7 +40,7 @@ export function useOldFood(
   const batches = useBatchesOfStacks(stacks.map(({ id }) => id));
   const old = oldFoodOf(stacks, batches, { boughtOn, today });
 
-  const ids = old.map(({ stack }) => stack.id);
+  const ids = old.slice(0, IDS_PER_READ).map(({ stack }) => stack.id);
   const { data, previousData, loading } = useQuery(
     StockCheckOfStacksDocument,
     ids.length > 0 ? { variables: { ids, today } } : skipToken,
