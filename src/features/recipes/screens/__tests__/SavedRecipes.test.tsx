@@ -349,11 +349,11 @@ type Library = Record<string, Judged | null>;
 type Line = string | { name: string; item: string | null };
 
 const lines = (stated: readonly Line[] = []) =>
-  stated.map((line, at) => {
+  stated.map(line => {
     const { name, item } =
       typeof line === 'string' ? { name: line, item: line } : line;
     return {
-      id: `line-${at}-${name}`,
+      id: `line-${name}`,
       name,
       item: item === null ? null : { id: item, version: 1 },
     };
@@ -473,9 +473,10 @@ describe('the pantry filter', () => {
     const server = judges(new EdgeServer(), () => ({
       'recipe-apple': { basics: ['Salt'] },
       // An ingredient on two lines is one to buy, or to check.
+      // The recipe has lost its water since it was judged.
       'recipe-banana': {
         short: ['Eggs', 'Milk', { name: 'eggs, beaten', item: 'Eggs' }],
-        basics: ['Salt'],
+        basics: ['Salt', 'Water'],
       },
       'recipe-carrot': {
         expired: [
@@ -487,7 +488,7 @@ describe('the pantry filter', () => {
       },
     }));
     const required = ['Eggs', 'Milk', 'eggs, beaten', 'Flour', 'Salt'].map(
-      name => ({ id: `held-${name}`, name }),
+      name => ({ id: `line-${name}`, name }),
     );
     const user = openWithPantry([APPLE, BANANA, CARROT], server, undefined, [
       aRecipe({
@@ -495,7 +496,7 @@ describe('the pantry filter', () => {
         name: 'Banana bread',
         lines: [
           ...required,
-          { id: 'held-nuts', name: 'Nuts', isOptional: true },
+          { id: 'line-Nuts', name: 'Nuts', isOptional: true },
         ],
       }),
     ]);
