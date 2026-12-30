@@ -7,7 +7,8 @@ import { toastService } from '#services/toastService';
 
 interface UsePantryItemActionsOptions {
   pantryId: string | undefined;
-  removeItem: (id: string) => Promise<void>;
+  /** Whether the item went; a refusal is said where it is met. */
+  removeItem: (id: string) => Promise<boolean>;
   navigateTo: {
     pantryItem: (params: { itemId: string }) => void;
   };
@@ -27,22 +28,29 @@ export function usePantryItemActions({
     navigateTo.pantryItem({ itemId });
   };
 
-  /** A swipe asks nothing first, so what a finished food takes with it is said after. */
-  const sayDeleted = (itemId: string) => {
+  /**
+   * What deleting a finished food took with it, read while its rows are here:
+   * a swipe asks nothing first, so it is said after.
+   */
+  const deletedWords = (itemId: string) => {
     const finished = stacksOf(itemId).find(({ id }) => id === itemId);
-    if (!finished) return;
+    if (!finished) return null;
     const names = otherNamesOf(itemId);
-    toastService.success(t('deleteItem.done', { name: finished.name }), {
+    return {
+      title: t('deleteItem.done', { name: finished.name }),
       detail: names
         ? t('deleteItem.withOthers', { names })
         : t('deleteItem.withIt'),
-    });
+    };
   };
 
   const handleDeleteItem = async (itemId: string) => {
     try {
-      sayDeleted(itemId);
-      await removeItem(itemId);
+      const deleted = deletedWords(itemId);
+      if (!(await removeItem(itemId))) return;
+      if (deleted) {
+        toastService.success(deleted.title, { detail: deleted.detail });
+      }
       Telemetry.trackEvent('delete_pantry_item_success', { item_id: itemId });
     } catch (error) {
       errorService.reportError(error, {

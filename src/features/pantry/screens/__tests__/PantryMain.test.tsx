@@ -27,6 +27,7 @@ import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
   answerReachAgain,
+  answerScope,
   reachRead,
   refuseReach,
 } from '#/test-utils/builders/feed';
@@ -38,6 +39,7 @@ import {
 } from '#entities/account/domain/tutorialProgress';
 import { addDaysToKey } from '#domain/dateKey';
 import { todayKey } from '#utils/dateUtils';
+import { isRecord } from '#utils/isRecord';
 import { PantrySortOption } from '#features/pantry/domain/pantrySort';
 import type { PantryItemOrder } from '#entities/account/domain/account';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
@@ -256,6 +258,12 @@ const rowActions = (itemName: string) =>
 const takeAction = (itemName: string, actionName: string) =>
   fireEvent(rowOf(itemName), 'accessibilityAction', {
     nativeEvent: { actionName },
+  });
+
+/** Resolves when the app next says it recorded something. */
+const nextSaid = () =>
+  new Promise<void>(resolve => {
+    jest.mocked(toastService.success).mockImplementationOnce(() => resolve());
   });
 
 /** Records all there is of a row as used, from its swipe action. */
@@ -667,10 +675,23 @@ describe('food that has run out', () => {
     await pickPlace('outOfStock');
     expect(shownOf(...foods)).toEqual(['Milk', 'Oat milk', 'Rice']);
     expect(screen.queryByTestId(pantryTestIDs.sortButton)).toBeNull();
+
+    // A search finds the food by any of its stacks.
+    search('oat');
+    expect(shownOf(...foods)).toEqual(['Oat milk']);
+    search('oat drink');
+    expect(shownOf(...foods)).toEqual(['Oat drink']);
   });
 
-  it('is deleted whole from its row, saying what went', async () => {
-    const server = new EdgeServer();
+  it('is deleted whole from its row, saying what went once it has', async () => {
+    const server = new EdgeServer()
+      .answersFrom(DeletePantryItemDocument, ({ input }) => ({
+        deletePantryItem: {
+          __typename: 'DeletePantryItemPayload',
+          pantryItem: { id: isRecord(input) ? String(input.id) : '' },
+        },
+      }))
+      .holds(DeletePantryItemDocument);
     renderPantryTab({ pantries: [stocked], writesTo: server });
     await pickPlace('outOfStock');
     const foods = ['Rice', 'Oat drink', 'Oat milk'];
@@ -680,8 +701,13 @@ describe('food that has run out', () => {
 
     expect(shownOf(...foods)).toEqual(['Rice']);
     expect(countOn('outOfStock')).toBe('1');
+    expect(saidRecorded()).toEqual([]);
+    const oatSaid = nextSaid();
+    await server.release(DeletePantryItemDocument);
+    await act(() => oatSaid);
+    const riceSaid = nextSaid();
     takeAction('Rice', 'delete');
-    await server.receives(DeletePantryItemDocument, 3);
+    await act(() => riceSaid);
     expect(saidRecorded()).toEqual([
       'Deleted Oat milk | And Oat drink, with their place, minimum and history',
       'Deleted Rice | With its place, minimum and history',
@@ -689,7 +715,7 @@ describe('food that has run out', () => {
 
     await pickPlace('all');
     takeAction('Eggs', 'delete');
-    await server.receives(DeletePantryItemDocument, 4);
+    await server.answered(DeletePantryItemDocument, 4);
     expect(saidRecorded()).toHaveLength(2);
   });
 
@@ -902,6 +928,32 @@ describe('arriving on the tab', () => {
     });
     expect(screen.getByText('Garage')).toBeVisible();
   });
+
+  it.each([
+    { how: 'once it arrives', picked: null, shown: 'p2' },
+    { how: 'not over one picked meanwhile', picked: 'Cellar', shown: 'p3' },
+  ])(
+    'shows the pantry a notification names in a home just joined, $how',
+    async ({ picked, shown }) => {
+      const server = new EdgeServer();
+      answerScope(server, aHome({ id: 'h2', pantries: ['p2'] }));
+      answerScope(server, aPantry({ id: 'p2', name: 'Garage', homeId: 'h2' }));
+      renderPantryTab({
+        params: { pantryId: 'p2' },
+        pantries: [kitchen, { id: 'p3', name: 'Cellar' }],
+        server,
+      });
+      expect(pantryScreen().getByText('Kitchen')).toBeVisible();
+
+      if (picked) {
+        fireEvent.press(screen.getByTestId(pantryTestIDs.selectPantryButton));
+        fireEvent.press(screen.getByText(picked));
+      }
+      await act(() => reachRead(server));
+
+      expect(useStore.getState().selectedPantryId).toBe(shown);
+    },
+  );
 
   it("opens Select pantry from the pantry's name", async () => {
     renderPantryTab();

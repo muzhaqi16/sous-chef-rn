@@ -123,7 +123,7 @@ function openRestock(
   renderOnDevice(
     <PantryModalsProvider
       pantryId="p1"
-      removeItem={nothing}
+      removeItem={() => Promise.resolve(true)}
       navigateTo={{ pantryItem: () => undefined }}
       createLocation={nothing}
       creatingLocation={false}

@@ -339,16 +339,28 @@ export function useSharedNeedsChange(onChange: () => void): void {
   useServerChange(shared, onChange);
 }
 
-/** The home a held pantry is in; null for one the device does not hold. */
-export function heldHomeOfPantry(pantryId: string): string | null {
-  const store = heldReplica();
-  if (!store) return null;
-  const pantry = rowDb(store)
+const homeOfPantry = (store: RowStore, pantryId: string): string | null =>
+  rowDb(store)
     .select({ homeId: pantryRows.homeId })
     .from(pantryRows)
     .where(eq(pantryRows.id, pantryId))
-    .get();
-  return pantry?.homeId ?? null;
+    .get()?.homeId ?? null;
+
+/** The home a held pantry is in; null for one the device does not hold. */
+export function heldHomeOfPantry(pantryId: string): string | null {
+  const store = heldReplica();
+  return store && homeOfPantry(store, pantryId);
+}
+
+/** The home `pantryId` is in, as the device comes to hold it; null until then. */
+export function useHomeOfPantry(pantryId: string | null): string | null {
+  return useTableRead(
+    pantryId ? heldReplica() : null,
+    PANTRY_TABLE.name,
+    `home-of-pantry:${pantryId ?? ''}`,
+    store => (pantryId ? homeOfPantry(store, pantryId) : null),
+    null,
+  );
 }
 
 /**

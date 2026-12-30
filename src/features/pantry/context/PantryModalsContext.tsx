@@ -32,7 +32,7 @@ export { usePantryModals };
 interface PantryModalsProviderProps {
   children: ReactNode;
   pantryId: string | undefined;
-  removeItem: (id: string) => Promise<void>;
+  removeItem: (id: string) => Promise<boolean>;
   navigateTo: { pantryItem: (params: { itemId: string }) => void };
   createLocation: (input: {
     name: string;

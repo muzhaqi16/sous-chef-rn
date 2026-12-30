@@ -302,7 +302,7 @@ describe('the day a food came, and went', () => {
       operationMocks: [],
     });
 
-    expect(result.current.state.foodsOut.map(({ name }) => name)).toEqual([
+    expect(result.current.state.foodsOut.map(([last]) => last?.name)).toEqual([
       'Salt',
       'Flour',
       'Rice',

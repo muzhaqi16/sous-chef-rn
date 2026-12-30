@@ -4,7 +4,7 @@ import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
-import { useLocalSearch } from '#hooks/search/useLocalSearch';
+import { filterByTerm, useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 import { usePantrySort } from '#features/pantry/hooks/usePantrySort';
 import {
@@ -69,11 +69,17 @@ export function usePantryScreen() {
   const isSearching = searchQuery.trim() !== '';
   const inStock = rawPantryItems.filter(stack => !hasRunOut(stack));
   const matches = useLocalSearch(rawPantryItems, searchQuery, ['name']);
-  const outMatches = useLocalSearch(foodsOut, searchQuery, ['name']);
-  const pantryItems =
-    locationFilter === 'outOfStock'
-      ? outMatches
-      : filterByLocation(isSearching ? matches : inStock, locationFilter);
+  const foodsOutFound = foodsOut.map(food =>
+    filterByTerm(food, searchQuery, ['name']),
+  );
+  const listsFoodsOut = locationFilter === 'outOfStock';
+  // A food out of stock shows once, as the last of its stacks the search names.
+  const pantryItems = listsFoodsOut
+    ? foodsOutFound.flatMap(([last]) => last ?? [])
+    : filterByLocation(isSearching ? matches : inStock, locationFilter);
+  const matchesHere = listsFoodsOut
+    ? foodsOutFound.flat().length
+    : pantryItems.length;
 
   // 5. Create storage location + tab construction + count merging
   const { createLocation, creating: creatingLocation } =
@@ -159,10 +165,6 @@ export function usePantryScreen() {
     setSort({ option, direction });
   };
 
-  const handleRemoveItem = async (id: string) => {
-    await removeItem(id);
-  };
-
   // Handle location filter change
   const handleLocationFilterChange = (filter: LocationFilter) => {
     startSpan(`pantryFilter:${filter}`);
@@ -214,7 +216,7 @@ export function usePantryScreen() {
     // Pantry data
     pantryItems,
     /** How many a search finds outside the filter it runs in. */
-    matchesElsewhere: isSearching ? matches.length - pantryItems.length : 0,
+    matchesElsewhere: isSearching ? matches.length - matchesHere : 0,
     itemsFailure,
 
     // Loading states
@@ -236,7 +238,7 @@ export function usePantryScreen() {
     handleSortChange,
 
     // Mutations / actions
-    handleRemoveItem,
+    removeItem,
     handleRefresh,
     createLocation,
     creatingLocation,

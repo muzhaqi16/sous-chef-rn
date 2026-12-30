@@ -40,8 +40,8 @@ import {
 export type PantryRead = PantryDetails & {
   stats: ReturnType<typeof pantryCountsOf>;
   items: ListedStack[];
-  /** The foods it is out of, the last to run out first, one stack for each. */
-  foodsOut: ListedStack[];
+  /** The foods it is out of, each with its stacks, the last to run out first. */
+  foodsOut: ListedStack[][];
   storageLocations: StorageLocation[];
 };
 
@@ -145,9 +145,7 @@ function readPantry(
     description: pantry.description,
     stats: pantryCountsOf(stacks, today, storageLocations, matching),
     items: newestAddedFirst(filtered(stacks, filters, today)),
-    foodsOut: foodsOutIn(lastOutFirst(stacks), matching).flatMap(
-      ([last]) => last ?? [],
-    ),
+    foodsOut: foodsOutIn(lastOutFirst(stacks), matching),
     storageLocations,
   };
 }

@@ -38,7 +38,7 @@ import { openFixCount, takePantryScrollToTop } from '#store/accessors';
 import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
 import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { useStillGood } from '#features/pantry/hooks/useStillGood';
-import { showHeldPantry } from '#features/pantry/hooks/showHeldPantry';
+import { useLinkedPantry } from './useLinkedPantry';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -107,7 +107,7 @@ const PantryMainInner: React.FC = () => {
 
   // A link names a home (`pantry?homeId=`), a notification its pantry.
   useLinkedId('homeId', useSetSelectedHomeId());
-  useLinkedId('pantryId', showHeldPantry);
+  const dropLinkedPantry = useLinkedPantry();
 
   const {
     scrollBeginDragHandler,
@@ -172,7 +172,10 @@ const PantryMainInner: React.FC = () => {
     pantries: screen.pantries,
     selectedPantryId: screen.pantry?.id,
     loading: screen.loading,
-    setSelectedPantryId: screen.setSelectedPantryId,
+    setSelectedPantryId: id => {
+      dropLinkedPantry();
+      screen.setSelectedPantryId(id);
+    },
     closeSelector,
     toPantrySettings,
     toPantryAnalytics,
@@ -190,7 +193,7 @@ const PantryMainInner: React.FC = () => {
   return (
     <PantryModalsProvider
       pantryId={screen.pantry?.id}
-      removeItem={screen.handleRemoveItem}
+      removeItem={screen.removeItem}
       navigateTo={stableNavigateTo}
       createLocation={screen.createLocation}
       creatingLocation={screen.creatingLocation}
