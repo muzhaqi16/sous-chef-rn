@@ -190,15 +190,8 @@ function makeMutation(overrides: Partial<QueuedMutation> = {}): QueuedMutation {
 const realCache = makeCache();
 
 /**
- * A normalized-cache fixture keyed exactly as the real cache keys entities.
- *
- * These were hand-written `Type:id` strings, which matched what
- * `findCachedTypename` looks for and so passed — while the app, whose type
- * policies spelled out `keyFields: ['id']`, actually wrote
- * `Type:{"id":"..."}`. The fixture and the lookup agreed with each other and
- * both disagreed with production, so the tests could not see that the cleanup
- * they cover never ran. Building keys through the real cache is what makes the
- * next such divergence fail here.
+ * A normalized-cache fixture keyed by the real cache: a hand-written `Type:id`
+ * would still match the queue's lookup once a type policy changed the real key.
  */
 const normalizedFixture = (
   entities: Array<{ __typename: string; id: string } & Record<string, unknown>>,

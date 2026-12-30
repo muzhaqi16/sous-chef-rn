@@ -70,8 +70,7 @@ describe('the default palette', () => {
    * 12.5%, and which `themes.ts` describes as an "accent surface". A slot feeds
    * both the Skia slice fill and the legend chip's `backgroundColor`, so a
    * translucent one makes its category vanish from the chart and its legend in
-   * dark mode. The one consumer that passes no `colorScale` is the Pantry
-   * Analytics usage-purpose pie.
+   * dark mode.
    */
   const OPAQUE_HEX = /^#[0-9a-fA-F]{6}$/;
 

@@ -57,8 +57,7 @@ export const pantryTypePolicies: StrictTypedTypePolicies = {
   Query: {
     fields: {
       pantry: readByIdFromCache('Pantry'),
-      // By ids, so a reminder's check never answers with another's stacks. An
-      // event read-back (`PantryItemsForEvents`) evicts its own list after.
+      // By ids, so a reminder's check never answers with another's stacks.
       pantryItemsByIds: { keyArgs: ['ids'] },
       // `canRead` checks only that the entity exists: a `PantryItem` short one
       // field `GetPantryItem` selects still goes to the network.

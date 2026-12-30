@@ -118,8 +118,8 @@ export const shoppingItemSchema = object({
   // `netWeightUnitId` are either both set or both empty — either half alone is
   // dropped by both submit paths. Each direction reports on the field to fill.
   netWeight: netWeightRule,
-  // Satisfied by `netWeightUnitId` alone: the package size goes by unit id, as a
-  // symbol or name the API does not hold creates a count unit, never a weight.
+  // Satisfied by `netWeightUnitId` alone: the package size goes by unit id, and
+  // the API refuses a unit named by a word it does not hold.
   netWeightUnit: string().test(
     'net-weight-needs-unit',
     () => t('labels.pleaseSelectAUnitForTheNetWeight'),

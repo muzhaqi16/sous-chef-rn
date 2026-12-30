@@ -425,12 +425,9 @@ mutation MarkRecipeAsCooked(
       # (idempotent replay), false = a fresh log row was created.
       converged
       # Ingredients the server could NOT deduct. Without this the toast reports
-      # unqualified success.
-      #
-      # `reason` is deliberately NOT selected: it is a server string, we never
-      # display it, and the schema's own guidance is to branch on `code`. The
-      # code says WHY — UNIT_INVALID for an ingredient no conversion reaches —
-      # so the toast can name the cause rather than only the count.
+      # unqualified success. `code` says WHY — UNIT_INVALID for an ingredient no
+      # conversion reaches — so the toast can name the cause rather than only
+      # the count.
       skippedIngredients {
         itemName
         fromUnitId

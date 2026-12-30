@@ -23,7 +23,7 @@ export interface UIState {
   /** The pantry item whose count is being fixed, over whatever is on screen. */
   countBeingFixed: string | null;
 
-  // Tutorial reset signal (session-only counter; bumped by replayTipsFor)
+  // Tutorial reset signal (session-only counter; bumped by signalTutorialReset)
   tutorialResetGeneration: number;
 
   // The crop screen's output, read once by whichever screen sent the user

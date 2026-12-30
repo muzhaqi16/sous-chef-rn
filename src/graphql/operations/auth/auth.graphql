@@ -220,9 +220,9 @@ mutation ChangePassword($input: ChangePasswordInput!) {
 # ============================================
 #
 # The secret comes back ONCE from `issueDeviceCredential` and is never readable
-# again; it lives in the keychain behind biometry from then on. `exchange`
-# replaces the password replay `autoLogin` used to run, so a defeated keychain
-# yields a revocable, device-bound credential rather than the account password.
+# again; it lives in the keychain behind biometry from then on, so a defeated
+# keychain yields a revocable, device-bound credential rather than the account
+# password.
 
 mutation IssueDeviceCredential($input: IssueDeviceCredentialInput!) {
   issueDeviceCredential(input: $input) {
@@ -250,8 +250,7 @@ mutation IssueDeviceCredential($input: IssueDeviceCredentialInput!) {
 }
 
 # `user` selects the same shape `Login` writes: every writer of the user record
-# writes the full set `GetUserProfile` reads, or the cache read goes incomplete
-# and the profile screen renders nothing.
+# writes all that its readers select, or a cached read of it goes incomplete.
 mutation ExchangeDeviceCredential($input: ExchangeDeviceCredentialInput!) {
   exchangeDeviceCredential(input: $input) {
     __typename

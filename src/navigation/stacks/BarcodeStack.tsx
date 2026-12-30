@@ -9,8 +9,8 @@ export const BarcodeStack = createNativeStackNavigator({
   // app's own sheets, which would open behind it.
   screenOptions: ({ theme }) => stackScreenOptions(theme),
   // The default `inactiveBehavior: 'pause'` releases the scanner's camera once
-  // SearchResults is pushed; the screens also handle blur/refocus through
-  // `useFocusEffect` → `camera.unmountOnBlur`.
+  // SearchResults is pushed; the scanner also turns it off on blur itself
+  // (`useFocusEffect` → `isActive`).
   screenLayout: topInsetScreenLayout,
   screens: { ...barcodeScreens },
 });

@@ -3,8 +3,7 @@ import { jwtDecode } from 'jwt-decode';
 /**
  * Is this JWT past its `exp`, or within `bufferMs` of it? An undecodable token
  * counts as expiring — refreshing one we cannot read beats presenting it.
- * Callers pick their own buffer: `authLink` five minutes, `isRefreshTokenValid`
- * none, since it only asks whether the refresh token is already dead.
+ * Callers pick their own buffer: `authLink` five minutes, a resumed session one.
  */
 export const isTokenExpiringSoon = (token: string, bufferMs = 0): boolean => {
   try {

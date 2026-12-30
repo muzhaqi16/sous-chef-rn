@@ -432,12 +432,10 @@ describe('routeNotificationTap', () => {
     expect(feedShown()).toBeVisible();
   });
   /**
-   * `notificationId` is OPTIONAL on the wire. `readPushMessage` reads
-   * `data.notificationId || message.messageId` precisely because an ordinary
-   * push can arrive without it — an alternate sender, a nested APNs payload, a
-   * Notifee local notification. So its absence says nothing about coalescing,
-   * and treating it as a claim drops the deep link for every payload that
-   * merely omits it.
+   * `notificationId` is OPTIONAL on the wire: an alternate sender, a nested
+   * APNs payload or a Notifee local notification can arrive without it. So its
+   * absence says nothing about coalescing, and treating it as a claim drops the
+   * deep link for every payload that merely omits it.
    */
   describe('a payload carrying no notificationId', () => {
     it('still deep-links on its category', () => {

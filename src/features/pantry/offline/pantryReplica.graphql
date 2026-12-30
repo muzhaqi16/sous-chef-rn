@@ -1,8 +1,7 @@
 # A pantry's rows as the local replica holds them, the feed alone filling it
 # (API contract, 2026-12-01): the pantry's stored columns, its stacks and their
 # batches. Its counts and money are derived on the device from these rows, so
-# no stats are read; usage rows are history, read online. Apart from the
-# Apollo path's `pantryFeed.graphql` until it goes.
+# no stats are read; usage rows are history, read online.
 query PantryReplicaChanges($input: SyncChangesInput!) {
   syncChanges(input: $input) {
     scope {

@@ -784,7 +784,9 @@ mutation CorrectPantryItemPackageSize(
   }
 }
 
-mutation ConvertExpiredPantryItemToWaste($input: ConvertExpiredPantryItemToWasteInput!) {
+mutation ConvertExpiredPantryItemToWaste(
+  $input: ConvertExpiredPantryItemToWasteInput!
+) {
   convertExpiredPantryItemToWaste(input: $input) {
     __typename
     ... on ConvertExpiredPantryItemToWastePayload {
@@ -869,11 +871,10 @@ mutation WastePantryItemBatch($input: WastePantryItemBatchInput!) {
 # ============================================
 
 # NOTE: The granular pantry deltas (adjust / restock / consume / open-batch /
-# waste / convert-expired) no longer have `sync*` twins. They are made
-# replay-safe by the write's `Idempotency-Key` header on the CANONICAL
-# mutation — the server records the key in the same transaction as the
-# delta, so a queued replay applies it at most once and answers the row with
-# `converged: true`. See docs/api/offline-sync.md.
+# waste / convert-expired) are made replay-safe by the write's
+# `Idempotency-Key` header: the server records the key in the same transaction
+# as the delta, so a queued replay applies it at most once and answers the row
+# with `converged: true`. See the API's docs/api/offline-sync.md.
 
 # The usage-history screen's read. Usage records are append-only and never
 # pruned, so this is the pantry's other unbounded list.

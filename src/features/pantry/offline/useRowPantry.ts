@@ -45,7 +45,7 @@ export type PantryRead = PantryDetails & {
   storageLocations: StorageLocation[];
 };
 
-/** A horizon past any stock's date, as `SoonestDatedItem` asks with. */
+/** A horizon past any stock's date. */
 const WHOLE_HORIZON_DAYS = 3650;
 
 // A position's kind is the feed's string.

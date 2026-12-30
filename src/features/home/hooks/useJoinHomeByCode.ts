@@ -37,8 +37,7 @@ export type JoinHomeOutcome =
 export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
   const { t } = useTranslation('home');
   const asked = !!code && !skip;
-  // The pre-join preview: `homeByJoinCode` serves a whole Home whose
-  // connections a non-member may not read, so its answer nulls for them.
+  // The preview states only what someone outside the home may read of it.
   const { data, loading, error, refetch } = useQuery(
     ShareLinkPreviewDocument,
     asked ? { variables: { code }, refetchOn: false } : skipToken,

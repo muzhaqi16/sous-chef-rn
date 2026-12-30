@@ -43,7 +43,7 @@ import { createHash } from 'crypto';
 // by the lookup that found it, and an older key is only a miss: no purge. A
 // recipe's pantry match is keyed without its day, and by the diets it was
 // judged by; an older key is a miss: no purge.
-const REVIEWED_CACHE_POLICY_HASH = '0e32536f6f9abd0f';
+const REVIEWED_CACHE_POLICY_HASH = '43273b6eb223201e';
 
 const FEATURES = join('src', 'features');
 
