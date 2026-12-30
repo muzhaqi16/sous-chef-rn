@@ -31,6 +31,7 @@ import {
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
+import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import {
   BatchStatus,
@@ -856,6 +857,135 @@ describe('CreatePantryItemUsage', () => {
 
     expect(stack('s-1')).toMatchObject({ heldQuantity: amount(3), version: 2 });
   });
+});
+
+describe("a stack's last change", () => {
+  const CAME = '2026-11-28T09:00:00.000Z';
+  const draw = (delta: number) =>
+    writeOf(
+      CreatePantryItemUsageDocument,
+      { input: { pantryItemId: 's-1' } },
+      { delta, batchId: 'b-1', usedUnitId: PIECE.id, now: NOW },
+    );
+  const count = (held: number) =>
+    writeOf(
+      UpdatePantryItemQuantityDocument,
+      { input: { id: 's-1' } },
+      { held, now: NOW },
+    );
+  const stockCheck = (found: Record<string, unknown>) =>
+    writeOf(
+      RecordPantryStockCheckDocument,
+      { input: { pantryId: 'pantry-1' } },
+      {
+        pantryId: 'pantry-1',
+        rows: [{ pantryItemId: 's-1', itemName: 'Milk', ...found }],
+        now: NOW,
+      },
+    );
+  const stillGood = {
+    today: '2026-12-06',
+    expiresOn: '2026-12-09',
+    expiryKind: ExpiryKind.PerishableEstimate,
+  };
+
+  // Until the server makes its package, this is the day a restock came.
+  it.each([
+    { after: 'using some', held: 4, write: () => draw(-1), changed: CAME },
+    { after: 'counting fewer', held: 4, write: () => count(3), changed: CAME },
+    {
+      after: 'a check that finds it still good',
+      held: 4,
+      write: () => stockCheck({ stillGood }),
+      changed: CAME,
+    },
+    {
+      after: 'a check that finds fewer',
+      held: 4,
+      write: () => stockCheck({ held: 2 }),
+      changed: CAME,
+    },
+    { after: 'using it up', held: 4, write: () => draw(-4), changed: NOW },
+    { after: 'counting none', held: 4, write: () => count(0), changed: NOW },
+    {
+      after: 'a check that finds none',
+      held: 4,
+      write: () => stockCheck({ held: 0 }),
+      changed: NOW,
+    },
+    {
+      after: 'a restock once it is out',
+      held: 0,
+      write: () =>
+        writeOf(
+          RestockPantryItemDocument,
+          { input: { id: 's-1' } },
+          { delta: 2, now: NOW },
+        ),
+      changed: NOW,
+    },
+  ])('is $changed after $after', ({ held, write, changed }) => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'pantry_item',
+          row: serverStack('s-1', {
+            version: 2,
+            quantity: amount(held),
+            heldQuantity: amount(held),
+            updatedAt: CAME,
+          }),
+        },
+      ],
+    });
+
+    showsAndHolds(write(), () => {
+      expect(stack('s-1')).toMatchObject({ updatedAt: changed });
+    });
+  });
+});
+
+describe('ChangePantryItemItem', () => {
+  it.each([
+    { was: "the old item's name", itemName: 'Milk', shown: 'Oat drink' },
+    { was: "the household's own", itemName: 'For coffee', shown: 'For coffee' },
+  ])(
+    'names the stack by the item alone, where it had $was',
+    ({ itemName, shown }) => {
+      const item = {
+        __typename: 'Item',
+        id: 'item-oat',
+        version: 1,
+        name: 'Oat drink',
+        storageState: StorageState.Ambient,
+      };
+      rows.applyServer({
+        rows: [
+          {
+            table: 'pantry_item',
+            row: serverStack('s-1', {
+              version: 2,
+              itemName,
+              item: { ...item, id: 'item-milk', name: 'Milk' },
+            }),
+          },
+        ],
+      });
+      const move = {
+        ...writeOf(ChangePantryItemItemDocument, {
+          input: { id: 's-1', itemId: item.id },
+        }),
+        inputs: { itemName: item.name, item },
+      };
+
+      showsAndHolds(move, () => {
+        expect(stack('s-1')).toMatchObject({
+          itemId: item.id,
+          itemName: shown,
+        });
+      });
+    },
+  );
 });
 
 describe('RestockPantryItem', () => {

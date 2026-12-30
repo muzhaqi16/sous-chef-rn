@@ -78,7 +78,10 @@ export interface StockDays {
 /** A stack a pantry lists, with its days. */
 export type ListedStack = PantryItem & StockDays;
 
-/** A stack as its days are read from: `updatedAt` is its last change. */
+/**
+ * A stack as its days are read from: `updatedAt` is its last change, which with
+ * a write of this phone's waiting is when it last ran out or came back.
+ */
 type DatedStack = Pick<PantryItem, 'createdAt' | 'heldQuantity'> & {
   readonly updatedAt: string;
 };

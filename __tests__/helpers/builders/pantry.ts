@@ -161,6 +161,8 @@ export interface PantryItemSeed {
   lastUsedAt?: string | null;
   /** When it was added; the server's default unless said. */
   createdAt?: string;
+  /** When it last changed; the server's default unless said. */
+  updatedAt?: string;
   /** What it holds now; its quantity unless said. */
   heldQuantity?: number;
   expiresOn?: string | null;
@@ -575,6 +577,7 @@ const stackFields = (item: PantryItemSeed) => {
     ),
     lastUsedAt: item.lastUsedAt ?? null,
     ...(item.createdAt === undefined ? {} : { createdAt: item.createdAt }),
+    ...(item.updatedAt === undefined ? {} : { updatedAt: item.updatedAt }),
     portionUnitId: item.portionUnit ? unitId(item.portionUnit) : null,
     portionUnit: item.portionUnit
       ? unitRow({ symbol: item.portionUnit })

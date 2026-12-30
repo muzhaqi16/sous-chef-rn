@@ -73,6 +73,7 @@ import {
   remainingAt,
   stackUnitsIn,
   storageOf,
+  turnedAt,
 } from './stockRows';
 
 type StackRow = PantryItemFields;
@@ -890,7 +891,7 @@ function drawnStockFields(
       after && {
         ...readOff(stack, after, units),
         activeBatchCount: inUse,
-        updatedAt: now,
+        ...turnedAt(stack, stackOf(after).held, now),
         lastUsedAt: now,
       }
     );
@@ -1172,6 +1173,7 @@ export function countedStockFields(
   read: Pick<RowRead, 'select'>,
   stack: StackRow,
   count: CountedStock,
+  now: string,
   shown?: StackRow['displayAmount'],
 ): Partial<StackRow> {
   const units = stackUnitsIn(read, stack);
@@ -1182,6 +1184,7 @@ export function countedStockFields(
   const fields = readOff(stack, after, units, shown);
   return {
     ...fields,
+    ...turnedAt(stack, fields.heldQuantity?.value ?? total, now),
     // One amount is the person's own count of the packages, a part-used one whole.
     ...(!count.packages && {
       quantity: { __typename: 'Quantity', value: count.held },

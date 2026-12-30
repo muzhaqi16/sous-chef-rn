@@ -102,7 +102,7 @@ import {
   knownStackItem,
 } from '#entities/pantryItem/localStackRow';
 import { cachedItemNames } from '#entities/item/cachedItemNames';
-import { nameAfterMove } from '#domain/items/itemNames';
+import { nameAfterMove, type NamedItem } from '#domain/items/itemNames';
 import {
   activePackagesOf,
   addPackage,
@@ -273,8 +273,8 @@ export type RelinkInputs = {
   /** The new item's name, as it was picked. */
   itemName: string;
   item?: PantryItemFields['item'];
-  /** The stack's name as it was moved, and what the move makes of it. */
-  renamed?: { from: string; to: string };
+  /** The old item's names in other languages, and the new one's. */
+  displayNames?: Record<'from' | 'to', NamedItem['displayNames']>;
 };
 
 export type RemovePantryInputs = {
@@ -426,21 +426,14 @@ const relinkRows: RowMutator<RelinkInputs> = {
     return {
       item,
       ...(stack && {
-        renamed: {
-          from: stack.itemName,
-          to: nameAfterMove(
-            stack.itemName,
-            {
-              ...cachedItemNames(cache, stack.item),
-              name: stack.item.name,
-            },
-            { ...picked, name: item.name },
-          ),
+        displayNames: {
+          from: cachedItemNames(cache, stack.item).displayNames,
+          to: picked.displayNames,
         },
       }),
     };
   },
-  apply: (edit, { variables, inputs: { item, renamed } }) => {
+  apply: (edit, { variables, inputs: { item, displayNames } }) => {
     const id = stackIdOf(variables);
     const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
     if (!id || !stack || !item) return;
@@ -455,7 +448,11 @@ const relinkRows: RowMutator<RelinkInputs> = {
     edit.patch(PANTRY_ITEM_TABLE, id, {
       item: sibling?.item ?? item,
       itemId: item.id,
-      ...(stack.itemName === renamed?.from && { itemName: renamed.to }),
+      itemName: nameAfterMove(
+        stack.itemName,
+        { name: stack.item.name, displayNames: displayNames?.from ?? [] },
+        { name: item.name, displayNames: displayNames?.to ?? [] },
+      ),
       image: sibling?.image ?? null,
     });
   },
@@ -723,10 +720,11 @@ const setStockRows: RowMutator<SetStockInputs> = {
       recountPackages(edit, id, { ...counted, packageId }, now);
       return;
     }
-    edit.patch(PANTRY_ITEM_TABLE, id, {
-      updatedAt: now,
-      ...countedStockFields(edit, stack, counted, shown),
-    });
+    edit.patch(
+      PANTRY_ITEM_TABLE,
+      id,
+      countedStockFields(edit, stack, counted, now, shown),
+    );
     endPackages(edit, id, now);
   },
 };
@@ -765,7 +763,6 @@ function stillGoodRows(
   edit: RowEdit,
   stack: PantryItemFields,
   move: NonNullable<StockCheckInputs['rows'][number]['stillGood']>,
-  now: string,
 ): void {
   const packages = activePackagesOf(edit, stack.id).map(batch => {
     if (!batch.expiresOn || batch.expiresOn > move.today) return batch;
@@ -787,7 +784,6 @@ function stillGoodRows(
     expiryKind: dated.expiryKind,
     earliestBatchExpiresOn: dated.expiresOn,
     wasPastDateWhenFrozen: false,
-    updatedAt: now,
     ...goodAgain(stack),
   });
 }
@@ -805,17 +801,18 @@ const stockCheckRows: RowMutator<StockCheckInputs> = {
       const counted = countedIn(row);
       const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
       if (!stack) continue;
-      if (stillGood) stillGoodRows(edit, stack, stillGood, now);
+      if (stillGood) stillGoodRows(edit, stack, stillGood);
       if (!counted) continue;
       if (ownsRows && packageId) {
         recountPackages(edit, pantryItemId, { ...counted, packageId }, now);
         continue;
       }
       const after = edit.read(PANTRY_ITEM_TABLE, pantryItemId) ?? stack;
-      edit.patch(PANTRY_ITEM_TABLE, pantryItemId, {
-        ...countedStockFields(edit, after, counted),
-        updatedAt: now,
-      });
+      edit.patch(
+        PANTRY_ITEM_TABLE,
+        pantryItemId,
+        countedStockFields(edit, after, counted, now),
+      );
       endPackages(edit, pantryItemId, now);
     }
   },

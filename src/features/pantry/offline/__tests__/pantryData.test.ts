@@ -97,6 +97,7 @@ function onDevice(
       ...useUpdatePantryItem(),
       stack: usePantryItem('jars'),
       batch: usePantryItemBatch('b1'),
+      days: useStockDays('jars'),
     }),
     { seed, link: server.link, realLinks },
   ).result;
@@ -823,6 +824,35 @@ describe('an edit of a stack', () => {
 
     expect(await edited(writes.current, {})).toBe(true);
     expect(server.received).toEqual([]);
+  });
+
+  it('leaves the day a restock came, whose package the server has not made', async () => {
+    const cameBack = '2026-12-01T08:00:00.000Z';
+    const server = new EdgeServer();
+    const writes = onDevice(server, [
+      held({
+        createdAt: '2026-03-02T09:00:00.000Z',
+        updatedAt: cameBack,
+        batches: [
+          aPantryItemBatch({
+            id: 'b1',
+            quantity: 0,
+            status: 'DEPLETED',
+            depletedAt: '2026-11-30T18:00:00.000Z',
+          }),
+        ],
+      }),
+    ]);
+    const days = { stockedAt: cameBack, ranOutAt: null };
+    expect(writes.current.days).toEqual(days);
+
+    act(() => {
+      void edit(writes.current, { name: 'Clover honey' });
+    });
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(writes.current.stack?.name).toBe('Clover honey');
+    expect(writes.current.days).toEqual(days);
   });
 
   it('stands once it is queued', async () => {
