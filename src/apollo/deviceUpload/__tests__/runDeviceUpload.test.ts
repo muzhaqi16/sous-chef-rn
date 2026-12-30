@@ -1534,8 +1534,10 @@ describe('sending the phone’s rows to an account', () => {
     expect(JSON.stringify(added)).not.toContain('positionKey');
   });
 
-  it('states a stack’s category, and a location typed on it by its name', async () => {
-    const server = accepting();
+  it('states a stack’s category, a location typed on it by its name, and the alert its minimum asks for', async () => {
+    const server = accepting().answers(PantryItemUploadStateDocument, {
+      pantryItem: { id: 'stack-1', version: 2, isLowStockAlertEnabled: false },
+    });
     deviceClient({ server, seed: [signedInFromThePhone()] });
     const { fields } = PANTRY_ITEM_DEFAULTS;
     const row = encodeRow(PANTRY_ITEM_TABLE, {
@@ -1543,6 +1545,7 @@ describe('sending the phone’s rows to an account', () => {
       id: 'stack-1',
       pantryId: PANTRY_ID,
       itemName: 'Tomato sauce',
+      minQuantity: { __typename: 'Quantity', value: 2, unitId: 'unit-jar' },
       storageLocation: localStorageLocation(null, 'Cellar'),
       item: {
         ...fields.item,
@@ -1575,6 +1578,9 @@ describe('sending the phone’s rows to an account', () => {
           }),
         }),
       },
+    ]);
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      { input: { id: 'stack-1', version: 2, isLowStockAlertEnabled: true } },
     ]);
   });
 

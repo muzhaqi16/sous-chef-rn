@@ -28,6 +28,12 @@ import { measurementProfileInputOf } from '#entities/pantryItem/stockAmountInput
 import { unitPriceInputOf } from '#entities/currency/moneyInput';
 import { packageSizeInputOf, unitNamedBy } from './stackInputs';
 
+/** The two ways an amount names its unit. */
+interface MeasuredIn {
+  readonly unit?: { readonly id: string } | null;
+  readonly unitId?: string | null;
+}
+
 /**
  * A typed item goes under an id minted here, which the row names at once: the
  * server creates the item under it, or remembers it for the item it matched.
@@ -47,6 +53,13 @@ const sourceOf = (item: NewStackItem): PantryItemSourceInput => {
   };
 };
 
+/** The unit an amount names; null where it names none. */
+export const unitIdStatedIn = ({ measured }: NewStackAmount): string | null => {
+  if (!measured) return null;
+  const { unit = null, unitId = null }: MeasuredIn = measured;
+  return unit?.id ?? unitId;
+};
+
 /**
  * What a create records, its unit stated. With none named, a whole count is
  * that many packages, which the server counts in the unit the item's stack is
@@ -55,9 +68,7 @@ const sourceOf = (item: NewStackItem): PantryItemSourceInput => {
 function createAmountInputOf(amount: NewStackAmount): StockAmountInput {
   if (amount.packages) return stockAmountInputOf(amount, PIECE_REF);
   const { quantity } = amount.measured;
-  const named = 'unit' in amount.measured ? amount.measured.unit : null;
-  if (named) return { measured: { value: quantity, unit: named } };
-  const unitId = 'unitId' in amount.measured ? amount.measured.unitId : null;
+  const unitId = unitIdStatedIn(amount);
   if (unitId) return { measured: { value: quantity, unit: { id: unitId } } };
   const count = flexibleQuantityValue(quantity);
   return count !== null && Number.isInteger(count) && count > 0
