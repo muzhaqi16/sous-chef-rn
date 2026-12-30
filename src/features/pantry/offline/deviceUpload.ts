@@ -453,6 +453,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       'item.canEdit': 'The server works it out',
       'item.canSuggest': 'The server works it out',
       'item.categories.isPrimary': 'Only the first is sent',
+      'item.coveredRootIds': 'The server works it out',
       'item.imageUrl': 'A photo needs an account',
       'item.images': 'A photo needs an account',
       'item.name': 'itemName states it',
