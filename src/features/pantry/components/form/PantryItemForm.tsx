@@ -105,7 +105,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     control,
     getValues,
     handleSubmit,
-    formState: { errors, dirtyFields, isDirty },
+    formState: { errors, dirtyFields, isDirty, isSubmitted },
     setValue,
     setError,
     trigger,
@@ -119,7 +119,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     // refuses. A field the user has touched keeps what they typed.
     values: seeded,
     resetOptions: { keepDirtyValues: true },
-    mode: 'onChange',
   });
 
   const watchedValues = useWatch({ control });
@@ -136,16 +135,10 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     }
   };
 
-  // The all-or-nothing net-weight rule reports on `netWeightUnit` while its
-  // inputs are `netWeight` and `netWeightUnitId`, so writing either half has to
-  // re-run both — `shouldValidate` re-runs only the field it wrote.
-  const revalidateNetWeight = () => {
-    void trigger(['netWeightUnit', 'netWeight']);
-  };
-
   const handleNetWeightUnitSelected = (unitId: string | null) => {
     setValue('netWeightUnitId', unitId ?? '', { shouldDirty: true });
-    revalidateNetWeight();
+    // The all-or-nothing rules read the id and report on the pair's fields.
+    if (isSubmitted) void trigger(['netWeightUnit', 'netWeight']);
   };
 
   const { unsavedChanges, leave } = useFormScreenExit(isDirty);
@@ -181,7 +174,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     const unit = movesTo(unitId ?? '', getValues('unit'));
     setValue('quantityInput', unit ? amountIn(unit.id) : '', {
       shouldDirty: true,
-      shouldValidate: true,
+      shouldValidate: isSubmitted,
     });
   };
 
@@ -304,7 +297,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
       {currentPage === 1 && (
         <NetWeightSection
           control={control}
-          onNetWeightChanged={revalidateNetWeight}
           onNetWeightUnitSelected={handleNetWeightUnitSelected}
         />
       )}

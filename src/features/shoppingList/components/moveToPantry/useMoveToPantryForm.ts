@@ -100,9 +100,8 @@ export function useMoveToPantryForm({
     setValue,
     getValues,
     trigger,
-    getFieldState,
     setError,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, isSubmitted },
   } = useForm<MoveToPantryFormValues>({
     resolver: yupResolver(moveToPantrySchema),
     defaultValues: {
@@ -114,7 +113,6 @@ export function useMoveToPantryForm({
       pantryId: selectedPantryId,
       actualPriceInput: totalText(purchasedUnitPrice, seedQuantity ?? 1),
     },
-    mode: 'onTouched',
   });
   const boughtAt = shoppingListItem.purchaseInfo.store;
   const [pickedStore, setPickedStore] = useState<PurchaseStore | null>(null);
@@ -254,8 +252,7 @@ export function useMoveToPantryForm({
 
   return {
     control,
-    errors,
-    quantityInput,
+    pantryError: errors.pantryId?.message,
     unitValue,
     /** The unit the amount is in, where the device holds it. */
     amountUnit: unitNamedBy(unitId, unitValue) ?? null,
@@ -263,7 +260,6 @@ export function useMoveToPantryForm({
     isSized: statesContents({ unitType, sizeInput: packageSizeInput }),
     pantryId,
     expirationDate,
-    actualPriceInput,
     /** The unit the fields were seeded with, so it never renders empty. */
     lineUnit,
     perUnitPrice: shownUnitPrice(
@@ -279,44 +275,24 @@ export function useMoveToPantryForm({
         handleSubmit(onValid, reportValidationErrors)(),
       );
     },
-    changeQuantity: (value: string) => {
-      setValue('quantityInput', value, { shouldDirty: true });
-      // The size's count rule reads the quantity. Re-run only a refusal already
-      // shown, so a fix clears it without a half-typed count raising a new one.
-      if (getFieldState('packageSizeInput').invalid) {
-        void trigger('packageSizeInput');
-      }
+    /** After the quantity's own write: its total follows it. */
+    quantityTyped: (value: string) => {
       setAmountTouched(true);
       reprice(value, getValues('unitId'), getValues('unitValue'));
     },
-    changePrice: (value: string) => {
-      // Re-run only a refusal already shown, so a fix clears it.
-      setValue('actualPriceInput', value, {
-        shouldValidate: getFieldState('actualPriceInput').invalid,
-        shouldDirty: true,
-      });
+    priceTyped: () => {
       setAmountTouched(true);
       setPriceTouched(true);
     },
-    changeUnitText: (value: string) => {
-      setAmountTouched(true);
-      setValue('unitValue', value, { shouldValidate: true, shouldDirty: true });
-    },
+    /** The unit picked, else the one typed; a keystroke drops the pick. */
     selectUnit: (picked: string | null, pickedType?: UnitType | null) => {
       setAmountTouched(true);
       const unit = pickedOrHeld(picked, pickedType, getValues('unitValue'));
       setValue('unitId', unit.id, { shouldDirty: true });
       setValue('unitType', unit.type);
       reprice(getValues('quantityInput'), unit.id, getValues('unitValue'));
-      void trigger('packageSizeInput');
-      // The rule reports on the TEXT while reading the id, and the field
-      // clears the id after writing the text — so without this the emptied
-      // field carries no message.
-      void trigger('unitValue');
-    },
-    /** The size's unit rule reads the size, so a size edit re-runs it. */
-    sizeChanged: () => {
-      void trigger('packageSizeUnitValue');
+      // Both rules read the unit's id or kind and report on other fields.
+      if (isSubmitted) void trigger(['unitValue', 'packageSizeInput']);
     },
     selectSizeUnit: (picked: string | null, pickedType?: UnitType | null) => {
       const held = pickedOrHeld(
@@ -326,14 +302,15 @@ export function useMoveToPantryForm({
       );
       setValue('packageSizeUnitId', held.id, { shouldDirty: true });
       setValue('packageSizeUnitType', held.type);
-      void trigger('packageSizeUnitValue');
-      // The size's count rule reads the size's unit too.
-      if (getFieldState('packageSizeInput').invalid) {
-        void trigger('packageSizeInput');
+      if (isSubmitted) {
+        void trigger(['packageSizeUnitValue', 'packageSizeInput']);
       }
     },
     selectPantry: (id: string) =>
-      setValue('pantryId', id, { shouldValidate: true, shouldDirty: true }),
+      setValue('pantryId', id, {
+        shouldDirty: true,
+        shouldValidate: isSubmitted,
+      }),
     changeExpiry: (date: Date | null) =>
       setValue('expirationDate', date ?? undefined, { shouldDirty: true }),
   };

@@ -135,9 +135,8 @@ const CorrectPackageSizeForm: React.FC<
     setValue,
     setError,
     getValues,
-    getFieldState,
     trigger,
-    formState: { isDirty },
+    formState: { isDirty, isSubmitted },
   } = useForm<CorrectWeightFormValues>({
     resolver: yupResolver(correctWeightSchema),
     defaultValues: seed ?? correctWeightDefaults(),
@@ -152,8 +151,8 @@ const CorrectPackageSizeForm: React.FC<
       'definesCount',
       unitType === 'COUNT' && unitId !== pantryItem?.portionUnitId,
     );
-    // The reason rule reads `definesCount`; `setValue` re-runs only what it writes.
-    if (getFieldState('reason').invalid) void trigger('reason');
+    // The reason rule reads `definesCount`.
+    if (isSubmitted) void trigger('reason');
   };
   // A unit typed and not picked goes as the unit it names: a held one as it is
   // typed, else one the API names on confirm.

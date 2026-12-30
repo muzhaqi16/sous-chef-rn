@@ -86,7 +86,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
     onConfirm,
     onClose,
   });
-  const { control, errors } = form;
+  const { control } = form;
   // A missing or zero requested quantity reads as one.
   const lineQuantity =
     purchasedQuantity ?? ((shoppingListItem.quantity ?? 0) || 1);
@@ -130,34 +130,53 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
         pantries={pantries}
         selectedPantryId={form.pantryId}
         onSelect={form.selectPantry}
-        error={errors.pantryId?.message}
+        error={form.pantryError}
       />
 
       {/* Quantity and Unit Input */}
       <DropdownStack>
-        <AmountInput
-          label={t('labels.quantity')}
-          value={form.quantityInput}
-          onChangeText={form.changeQuantity}
-          required
-          error={errors.quantityInput?.message}
-          testID={shoppingListTestIDs.moveToPantryQuantity}
-          unit={form.amountUnit}
-          wholeOne={form.isSized ? 1 : null}
-          unitField={
-            <UnitAutocompleteField
-              variant="inline"
-              label={t('labels.unit')}
-              value={form.unitValue}
-              onChangeText={form.changeUnitText}
-              placeholder={t('moveToPantry.unitPlaceholder')}
+        <Controller
+          control={control}
+          name="quantityInput"
+          // The size's count rule reads the quantity.
+          rules={{ deps: ['packageSizeInput'] }}
+          render={({ field: quantity, fieldState: quantityState }) => (
+            <AmountInput
+              ref={quantity.ref}
+              label={t('labels.quantity')}
+              value={quantity.value}
+              onChangeText={text => {
+                quantity.onChange(text);
+                form.quantityTyped(text);
+              }}
               required
-              error={errors.unitValue?.message}
-              onUnitSelected={(picked, _name, pickedType) =>
-                form.selectUnit(picked, pickedType)
+              error={quantityState.error?.message}
+              testID={shoppingListTestIDs.moveToPantryQuantity}
+              unit={form.amountUnit}
+              wholeOne={form.isSized ? 1 : null}
+              unitField={
+                <Controller
+                  control={control}
+                  name="unitValue"
+                  render={({ field, fieldState }) => (
+                    <UnitAutocompleteField
+                      chaining={{ inputRef: field.ref }}
+                      variant="inline"
+                      label={t('labels.unit')}
+                      value={field.value}
+                      onChangeText={field.onChange}
+                      placeholder={t('moveToPantry.unitPlaceholder')}
+                      required
+                      error={fieldState.error?.message}
+                      onUnitSelected={(picked, _name, pickedType) =>
+                        form.selectUnit(picked, pickedType)
+                      }
+                    />
+                  )}
+                />
               }
             />
-          }
+          )}
         />
 
         {/* Remove from List Toggle */}
@@ -203,6 +222,8 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
           <Controller
             control={control}
             name="packageSizeInput"
+            // The size's unit rule reads the size.
+            rules={{ deps: ['packageSizeUnitValue'] }}
             render={({ field: size, fieldState: sizeState }) => (
               <Controller
                 control={control}
@@ -213,10 +234,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
                     sizeRef={size.ref}
                     unitRef={unit.ref}
                     size={size.value}
-                    onSizeChange={text => {
-                      size.onChange(text);
-                      form.sizeChanged();
-                    }}
+                    onSizeChange={size.onChange}
                     sizeError={sizeState.error?.message}
                     unit={unit.value}
                     onUnitChange={unit.onChange}
@@ -261,13 +279,23 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
         {/* Total paid (Optional) */}
         {askPrice ? (
           <View>
-            <FormInput
-              label={t('labels.totalPaid')}
-              value={form.actualPriceInput}
-              onChangeText={form.changePrice}
-              placeholder={localizeNumericHint('0.00')}
-              keyboardType="decimal-pad"
-              error={errors.actualPriceInput?.message}
+            <Controller
+              control={control}
+              name="actualPriceInput"
+              render={({ field, fieldState }) => (
+                <FormInput
+                  ref={field.ref}
+                  label={t('labels.totalPaid')}
+                  value={field.value}
+                  onChangeText={text => {
+                    field.onChange(text);
+                    form.priceTyped();
+                  }}
+                  placeholder={localizeNumericHint('0.00')}
+                  keyboardType="decimal-pad"
+                  error={fieldState.error?.message}
+                />
+              )}
             />
             {form.perUnitPrice != null ? (
               <PerUnitHint

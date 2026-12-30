@@ -94,9 +94,9 @@ export function useRecipeForm() {
   const form = useForm<RecipeFormState>({
     resolver: yupResolver(recipeFormSchema),
     defaultValues: recipeFormDefaults(),
-    mode: 'onSubmit',
   });
   const { control, setValue, getValues, reset } = form;
+  const { isSubmitted } = form.formState;
 
   // The pickers and lists render against a value object rather than one
   // `Controller` each, so the whole form is watched. `useWatch`, never
@@ -116,11 +116,17 @@ export function useRecipeForm() {
   };
 
   const setIngredients = (next: IngredientFormState[]) => {
-    setValue('ingredients', next, { shouldDirty: true, shouldValidate: true });
+    setValue('ingredients', next, {
+      shouldDirty: true,
+      shouldValidate: isSubmitted,
+    });
   };
 
   const setSteps = (next: StepFormState[]) => {
-    setValue('steps', next, { shouldDirty: true, shouldValidate: true });
+    setValue('steps', next, {
+      shouldDirty: true,
+      shouldValidate: isSubmitted,
+    });
   };
 
   // Ingredient management
@@ -286,8 +292,7 @@ export function useRecipeForm() {
 
   /**
    * A new recipe filled with what a capture read, and the link this device sent
-   * it. Nothing is saved until the user saves; a section the capture found
-   * nothing for is marked as needed.
+   * it. Nothing is saved until the user saves.
    */
   const populateFromCapture = (
     draft: CaptureDraft,
@@ -318,12 +323,6 @@ export function useRecipeForm() {
       })),
       steps: stepsOf(draft.steps),
     });
-    if (draft.lines.length === 0) {
-      void form.trigger('ingredients');
-    }
-    if (draft.steps.length === 0) {
-      void form.trigger('steps');
-    }
   };
 
   return {

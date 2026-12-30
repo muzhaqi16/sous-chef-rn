@@ -240,28 +240,23 @@ describe('ResetPasswordScreen', () => {
   });
 
   describe('the form', () => {
-    it('shows no mismatch under a confirmation the user has not reached', async () => {
+    it('reports a mismatch under the confirmation once saved, until either field fixes it', async () => {
       const user = userEvent.setup();
       await open();
 
-      await user.type(newPassword(), 'N');
-
-      expect(screen.queryByText(t('auth.passwordsMustMatch'))).toBeNull();
-    });
-
-    it('reports the mismatch under the confirmation once it has been reached', async () => {
-      const user = userEvent.setup();
-      await open();
-
-      await user.type(newPassword(), 'NewPass123');
+      await user.type(newPassword(), 'NewPass12');
       await user.type(confirmation(), 'NewPass123');
       expect(screen.queryByText(t('auth.passwordsMustMatch'))).toBeNull();
 
+      await user.press(
+        screen.getByTestId(authTestIDs.resetPasswordSubmitButton),
+      );
+      expect(screen.getByText(t('auth.passwordsMustMatch'))).toBeTruthy();
+
       // The fix belongs to the OTHER field: the rule reports on the
       // confirmation while reading the new password.
-      await user.type(newPassword(), '4');
-
-      expect(screen.getByText(t('auth.passwordsMustMatch'))).toBeTruthy();
+      await user.type(newPassword(), '3');
+      expect(screen.queryByText(t('auth.passwordsMustMatch'))).toBeNull();
     });
 
     it('says on the confirmation that it is needed, its submit never greyed out', async () => {

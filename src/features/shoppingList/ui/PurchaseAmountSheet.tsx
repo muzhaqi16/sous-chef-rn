@@ -190,7 +190,6 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
       quantity: formatQuantityForInput(item.requestedQuantity),
       totalPaid: '',
     },
-    mode: 'onTouched',
   });
   const [picked, setPicked] = useState<PurchaseStore | null>(null);
   useSheetUnsavedInput(formState.isDirty || picked !== null);

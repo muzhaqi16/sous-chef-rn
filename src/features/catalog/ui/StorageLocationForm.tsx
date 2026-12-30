@@ -100,7 +100,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
     control,
     handleSubmit,
     setValue,
-    formState: { isDirty, errors },
+    formState: { isDirty },
   } = useForm<StorageLocationFields>({
     resolver: yupResolver(storageLocationSchema),
     defaultValues: seedFields(initialData),
@@ -114,7 +114,6 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
     control,
     name: 'isClimateControlled',
   });
-  const capacity = useWatch({ control, name: 'capacity' });
   const capacityUnitText = useWatch({ control, name: 'capacityUnitText' });
   const isDefault = useWatch({ control, name: 'isDefault' });
 
@@ -405,22 +404,14 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
         </View>
       </View>
       <StorageLocationAdvancedSection
+        control={control}
         isClimateControlled={isClimateControlled}
-        capacity={capacity}
-        capacityError={errors.capacity?.message}
         capacityUnitText={capacityUnitText}
         isDefault={isDefault}
         canChangeDefault={!initialData?.isDefault}
         onToggleClimateControlled={() =>
           setValue('isClimateControlled', !isClimateControlled, {
             shouldDirty: true,
-          })
-        }
-        onCapacityChange={next =>
-          // Re-checked only while refused, so a fix clears the message.
-          setValue('capacity', next, {
-            shouldDirty: true,
-            shouldValidate: !!errors.capacity,
           })
         }
         onCapacityUnitChange={next =>

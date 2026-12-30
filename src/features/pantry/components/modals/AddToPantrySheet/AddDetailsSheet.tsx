@@ -85,23 +85,15 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     setError,
     trigger,
     setFocus,
-    formState: { errors, isDirty },
+    formState: { isDirty, isSubmitted },
   } = useForm<AddPantryItemFormData>({
     resolver: yupResolver(addPantryItemSchema),
     defaultValues: addPantryItemDefaults(prefilledItemName),
-    // Re-validates as the user edits, so a message retires on the keystroke
-    // that fixes it rather than surviving until the next submit.
-    mode: 'onChange',
   });
   useSheetUnsavedInput(isDirty);
 
   // Subscribed, because the pages render from these values.
-  const values = useWatch({
-    control,
-    compute: (formValues: AddPantryItemFormData) => formValues,
-  });
-  const {
-    quantityInput,
+  const [
     unit,
     unitId,
     storageState,
@@ -113,40 +105,45 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     storageNotes,
     condition,
     tags,
-    minQuantity,
-    restockQuantity,
     storeName,
     costPerUnit,
     acquisitionMethod,
-  } = values;
+  ] = useWatch({
+    control,
+    name: [
+      'unit',
+      'unitId',
+      'storageState',
+      'unitType',
+      'sizeInput',
+      'sizeUnitDisplay',
+      'expirationDate',
+      'storageLocation',
+      'storageNotes',
+      'condition',
+      'tags',
+      'storeName',
+      'costPerUnit',
+      'acquisitionMethod',
+    ],
+  });
 
   /**
    * Write a field the user did not type into directly — an autocomplete id, a
-   * segmented-control choice, a date. `shouldValidate` so picking a net-weight
-   * unit clears that message immediately.
+   * segmented-control choice, a date.
    */
   const setField = <K extends Path<AddPantryItemFormData>>(
     field: K,
     value: PathValue<AddPantryItemFormData, K>,
   ) => {
-    setValue(field, value, { shouldDirty: true, shouldValidate: true });
-    // `shouldValidate` re-runs only THIS field, but what a package holds decides
-    // these others too. Only a message already showing is re-checked: a size
-    // typed a moment before its unit is not yet a mistake.
-    const contentsReported = errors.quantityInput ?? errors.sizeUnitId;
-    if (contentsReported && (field === 'sizeInput' || field === 'unitType')) {
-      void trigger(['quantityInput', 'sizeUnitId']);
-    }
-    if (errors.unitId && field === 'unit') void trigger('unitId');
+    setValue(field, value, { shouldDirty: true, shouldValidate: isSubmitted });
   };
 
   // Setter-shaped adapters, so the four page components keep their existing
   // `value` + `setValue` prop interfaces rather than each being rewritten.
-  const setQuantityInput = (v: string) => setField('quantityInput', v);
   const setUnit = (v: string) => setField('unit', v);
   const setStorageState = (v: StorageState | null) =>
     setField('storageState', v);
-  const setSizeInput = (v: string) => setField('sizeInput', v);
   const setSizeUnit = (v: string) => setField('sizeUnitDisplay', v);
   const setExpirationDate = (v: Date | null) => setField('expirationDate', v);
   const setStorageLocation = (v: string) => setField('storageLocation', v);
@@ -155,8 +152,6 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   const setStorageNotes = (v: string) => setField('storageNotes', v);
   const setCondition = (v: ItemCondition) => setField('condition', v);
   const setTags = (v: string) => setField('tags', v);
-  const setMinQuantity = (v: string) => setField('minQuantity', v);
-  const setRestockQuantity = (v: string) => setField('restockQuantity', v);
   const setStoreName = (v: string) => setField('storeName', v);
   const setStoreId = (v: string | null) => setField('storeId', v);
   const setCostPerUnit = (v: string) => setField('costPerUnit', v);
@@ -169,9 +164,6 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   // typed, else one the API names on confirm. Both go by id only.
   const { pickedOrHeld, unitNamedBy } = useHeldUnitResolver();
   const { unitToAdopt } = useResolveUnit();
-  // Each keystroke clears the pick, and a half-typed unit is not yet a mistake.
-  const setPickedUnit = (field: 'unitId' | 'sizeUnitId', id: string | null) =>
-    setValue(field, id, { shouldDirty: true, shouldValidate: id !== null });
   // `UnitAutocompleteField` has already written the picked unit's symbol.
   const handleUnitSelected = (
     id: string | null,
@@ -179,8 +171,10 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     type?: UnitType | null,
   ) => {
     const named = pickedOrHeld(id, type, getValues('unit'));
-    setPickedUnit('unitId', named.id);
+    setField('unitId', named.id);
     setField('unitType', named.type);
+    // These rules read the unit's text or kind and report on other fields.
+    if (isSubmitted) void trigger(['unitId', 'quantityInput', 'sizeUnitId']);
   };
   const handleSizeUnitSelected = (
     id: string | null,
@@ -188,7 +182,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     type?: UnitType | null,
   ) => {
     const named = pickedOrHeld(id, type, getValues('sizeUnitDisplay'));
-    setPickedUnit('sizeUnitId', named.id);
+    setField('sizeUnitId', named.id);
     setField('sizeUnitType', named.type);
   };
   const [resolvingUnits, setResolvingUnits] = useState(false);
@@ -311,23 +305,16 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
 
         {/* Page 2: Details */}
         <DetailsPage
-          quantityInput={quantityInput}
-          setQuantityInput={setQuantityInput}
-          quantityError={errors.quantityInput?.message}
+          control={control}
           unit={unit}
           unitInfo={unitNamedBy(unitId, unit) ?? null}
           setUnit={setUnit}
-          unitError={errors.unitId?.message}
           handleUnitSelected={handleUnitSelected}
           holdsContents={takesContents(unitType)}
           isSized={statesContents({ unitType, sizeInput })}
-          sizeInput={sizeInput}
-          setSizeInput={setSizeInput}
-          sizeError={errors.sizeInput?.message}
           sizeUnit={sizeUnitDisplay}
           setSizeUnit={setSizeUnit}
           handleSizeUnitSelected={handleSizeUnitSelected}
-          sizeUnitError={errors.sizeUnitId?.message}
           insets={insets}
         />
 
@@ -348,12 +335,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
 
         {/* Page 4: Stock Settings */}
         <StockSettingsPage
-          minQuantity={minQuantity}
-          setMinQuantity={setMinQuantity}
-          minQuantityError={errors.minQuantity?.message}
-          restockQuantity={restockQuantity}
-          setRestockQuantity={setRestockQuantity}
-          restockQuantityError={errors.restockQuantity?.message}
+          control={control}
           levelUnit={unitNamedBy(unitId, unit) ?? null}
           storeName={storeName}
           setStoreName={setStoreName}

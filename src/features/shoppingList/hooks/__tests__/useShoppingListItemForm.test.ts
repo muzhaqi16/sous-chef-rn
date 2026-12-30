@@ -590,7 +590,7 @@ describe('useShoppingListItemForm', () => {
       });
     });
 
-    it('reports a net weight typed with no unit on the UNIT field', async () => {
+    it('reports a net weight typed with no unit on the UNIT field on save, until one is picked', async () => {
       // All-or-nothing: the API rejects a weight with no unit. The rule lives
       // in the yup schema, so it surfaces as a field error rather than an
       // alert the screen has to raise.
@@ -598,26 +598,19 @@ describe('useShoppingListItemForm', () => {
       act(() => {
         result.current.setFieldValue('netWeight', '250');
       });
-
       await validated();
+      expect(result.current.errors.netWeightUnit).toBeUndefined();
+
+      const saved = jest.fn();
+      act(() => result.current.submit(saved));
+      await validated();
+      expect(saved).not.toHaveBeenCalled();
       expect(result.current.errors.netWeightUnit?.message).toBe(
         'Please select a unit for the net weight.',
       );
       expect(result.current.parseNetWeightInput()).toBe(250);
-    });
 
-    it('clears that message once a unit is picked', async () => {
-      const result = seed({ netWeight: null, netWeightUnit: null });
-      act(() => {
-        result.current.setFieldValue('netWeight', '250');
-      });
-      await validated();
-      expect(result.current.errors.netWeightUnit).toBeDefined();
-
-      act(() => {
-        result.current.setFieldValue('netWeightUnitId', 'unit-g');
-      });
-
+      act(() => result.current.selectNetWeightUnit('unit-g'));
       await validated();
       expect(result.current.errors.netWeightUnit).toBeUndefined();
     });

@@ -14,6 +14,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
+import { focusedInputs } from '#/test-utils/focusedInputs';
 import { hardwareBack } from '#/test-utils/hardwareBack';
 import { inOneBatch } from '#/test-utils/inOneBatch';
 import { useStore } from '#store';
@@ -373,17 +374,6 @@ describe('the details step', () => {
 });
 
 describe('the return key', () => {
-  /**
-   * The input a focus call was made on (the spy's `this`), by what tells the
-   * inputs apart: a failed match prints these, never the whole input.
-   */
-  const fieldOf = (input: unknown) => {
-    const props: unknown = isRecord(input) ? input.props : undefined;
-    return isRecord(props)
-      ? { testID: props.testID, placeholder: props.placeholder }
-      : null;
-  };
-
   /** Presses return on `field`, resolved once another input takes focus. */
   const pressReturn = (field: ReturnType<typeof screen.getByTestId>) => {
     const focus = jest.spyOn(TextInput.prototype, 'focus');
@@ -395,7 +385,7 @@ describe('the return key', () => {
       () => 'nothing took focus',
     );
     fireEvent(field, 'submitEditing');
-    return focused.then(() => fieldOf(focus.mock.contexts.at(-1)));
+    return focused.then(() => focusedInputs().at(-1));
   };
 
   it('moves through the typed fields in order', async () => {
@@ -424,13 +414,12 @@ describe('the return key', () => {
   });
 
   it('focuses the name when an add fails on it', async () => {
-    const focus = jest.spyOn(TextInput.prototype, 'focus');
     const server = renderStep({ server: addTaken() });
 
     await add();
 
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
-    expect(focus.mock.contexts.map(fieldOf)).toContainEqual(
+    expect(focusedInputs()).toContainEqual(
       expect.objectContaining({ testID: NAME }),
     );
   });

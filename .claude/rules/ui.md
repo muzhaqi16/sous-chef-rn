@@ -145,7 +145,8 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Validation is a yup schema in a `*FormConfig.ts` beside the form, via `yupResolver`, `Controller` and `handleSubmit(onValid, reportValidationErrors)`; messages resolve lazily (`key => () => t(key)`).
 - The submit hook takes the values it saves, never holds the fields, and does not validate.
 - A field the user can fix is reported on the field, a server refusal of one row on that row's field, and a message that belongs to no field is a `root.*` error; alerts are for submission failures.
-- A cross-field rule needs an explicit `trigger()`, or `rules={{ deps }}` where a `Controller` owns the write; a field a rule reads lives in the form; a paged form maps field → page (`FIELD_PAGE`) and navigates before reporting. (react-hook-form 7.86.0)
+- Every form shows its messages at the same moment: none before Save, then each field is checked again as it changes. State no `mode`; a value written by hand passes `shouldValidate: isSubmitted`; a refusal shown as the form opens goes through `useRefusedField`. (react-hook-form 7.86.0)
+- A cross-field rule needs an explicit `trigger()`, run only once `isSubmitted`, or `rules={{ deps }}` where a `Controller` owns the write; a field a rule reads lives in the form; a paged form maps field → page (`FIELD_PAGE`) and navigates before reporting. (react-hook-form 7.86.0)
 - Save is disabled only while saving, never for invalid input.
 - A cap a field is held to goes in the resolver's `context`, never a schema built per render; `trigger` after the cap moves.
 - A form over data it reads seeds `defaultValues` and `values` from the cached copy, with `keepDirtyValues`.

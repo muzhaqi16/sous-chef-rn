@@ -55,7 +55,6 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
       shouldDeductFromPantry: true,
       notes: '',
     },
-    mode: 'onTouched',
   });
   useSheetUnsavedInput(isDirty);
 

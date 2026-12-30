@@ -29,6 +29,7 @@ import type {
 } from '#features/pantry/domain/scanList';
 import { HouseholdAlerts } from '#features/profile/ui/HouseholdAlerts';
 import { useOpening } from '#hooks/ui/useOpening';
+import { useRefusedField } from '#hooks/ui/useRefusedField';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
 import { reportValidationErrors } from '#utils/validation/common';
@@ -73,7 +74,7 @@ const ScannedProductForm: React.FC<ScannedProductFormProps> = ({
       storageState: keptIn,
     },
   });
-  const { control, getValues, setError, setValue, handleSubmit } = form;
+  const { control, getValues, setValue, handleSubmit } = form;
   const { isDirty } = form.formState;
   useSheetUnsavedInput(isDirty);
 
@@ -85,17 +86,12 @@ const ScannedProductForm: React.FC<ScannedProductFormProps> = ({
     const fields = packageUnitFields(packageUnit);
     setValue('unitDisplay', fields.unitDisplay);
     setValue('unitType', fields.unitType);
-    setValue('unitId', fields.unitId, { shouldValidate: true });
+    setValue('unitId', fields.unitId);
   }, [getValues, setValue, packageUnit]);
 
-  // Shown on the field it names as the sheet opens, until that field changes.
   const refusal = row.refusal?.reason;
   const refusedOn = refusedFieldOf(row.refusal?.field);
-  useEffect(() => {
-    if (refusal && refusedOn) {
-      setError(refusedOn, { type: 'server', message: refusal });
-    }
-  }, [refusal, refusedOn, setError]);
+  useRefusedField(form, refusedOn, refusal);
 
   // A unit typed and not picked goes as the unit it names, asking the API for a
   // spelling the device does not hold; one naming none is refused on its field.

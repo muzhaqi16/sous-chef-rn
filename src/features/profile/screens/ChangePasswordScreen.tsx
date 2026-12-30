@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '#components/atoms/Text';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
@@ -88,11 +88,8 @@ export const ChangePasswordScreen: React.FC = () => {
       newPassword: '',
       confirmPassword: '',
     },
-    mode: 'onChange',
   });
   const { unsavedChanges, leave } = useFormScreenExit(form.formState.isDirty);
-
-  const watchedValues = useWatch({ control: form.control });
 
   const onSubmit = (data: ChangePasswordForm) => {
     void executeWithLoadingState(
@@ -121,25 +118,6 @@ export const ChangePasswordScreen: React.FC = () => {
     );
   };
 
-  // `shouldValidate` re-runs the rule on THIS field only, and both cross-field
-  // rules report elsewhere: the match rule on `confirmPassword`, the
-  // must-differ rule on `newPassword`. Those re-run only for a sibling the
-  // user has reached — a "required" under a field they have not typed in is
-  // feedback on nothing they did. Submit runs the whole schema and puts what
-  // is missing on each field.
-  const setField = (field: keyof ChangePasswordForm, value: string) => {
-    form.setValue(field, value, { shouldValidate: true, shouldDirty: true });
-    if (field !== 'newPassword' && form.getValues('newPassword') !== '') {
-      void form.trigger('newPassword');
-    }
-    if (
-      field !== 'confirmPassword' &&
-      form.getValues('confirmPassword') !== ''
-    ) {
-      void form.trigger('confirmPassword');
-    }
-  };
-
   return (
     <FormScreen
       title={t('labels.changePassword')}
@@ -162,14 +140,27 @@ export const ChangePasswordScreen: React.FC = () => {
             <Text role="bodyStrong" style={styles.label}>
               {t('changePassword.currentPassword')}
             </Text>
-            <PasswordInput
-              purpose="current"
-              accessibilityLabel={t('changePassword.currentPassword')}
-              value={watchedValues.currentPassword}
-              onChangeText={text => setField('currentPassword', text)}
-              placeholder={t('changePassword.currentPasswordPlaceholder')}
-              errorMessage={form.formState.errors.currentPassword?.message}
-              editable={!isSubmitting}
+            <Controller
+              control={form.control}
+              name="currentPassword"
+              // The must-differ rule reports on the new password.
+              rules={{ deps: ['newPassword'] }}
+              render={({ field, fieldState }) => (
+                <PasswordInput
+                  ref={field.ref}
+                  purpose="current"
+                  accessibilityLabel={t('changePassword.currentPassword')}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder={t('changePassword.currentPasswordPlaceholder')}
+                  errorMessage={fieldState.error?.message}
+                  editable={!isSubmitting}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => form.setFocus('newPassword')}
+                />
+              )}
             />
           </View>
 
@@ -177,14 +168,27 @@ export const ChangePasswordScreen: React.FC = () => {
             <Text role="bodyStrong" style={styles.label}>
               {t('auth.newPassword')}
             </Text>
-            <PasswordInput
-              purpose="new"
-              accessibilityLabel={t('auth.newPassword')}
-              value={watchedValues.newPassword}
-              onChangeText={text => setField('newPassword', text)}
-              placeholder={t('auth.newPasswordPlaceholder')}
-              errorMessage={form.formState.errors.newPassword?.message}
-              editable={!isSubmitting}
+            <Controller
+              control={form.control}
+              name="newPassword"
+              // The match rule reports on the confirmation.
+              rules={{ deps: ['confirmPassword'] }}
+              render={({ field, fieldState }) => (
+                <PasswordInput
+                  ref={field.ref}
+                  purpose="new"
+                  accessibilityLabel={t('auth.newPassword')}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder={t('auth.newPasswordPlaceholder')}
+                  errorMessage={fieldState.error?.message}
+                  editable={!isSubmitting}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => form.setFocus('confirmPassword')}
+                />
+              )}
             />
           </View>
 
@@ -192,14 +196,23 @@ export const ChangePasswordScreen: React.FC = () => {
             <Text role="bodyStrong" style={styles.label}>
               {t('changePassword.confirmPassword')}
             </Text>
-            <PasswordInput
-              purpose="new"
-              accessibilityLabel={t('changePassword.confirmPassword')}
-              value={watchedValues.confirmPassword}
-              onChangeText={text => setField('confirmPassword', text)}
-              placeholder={t('auth.confirmPasswordPlaceholder')}
-              errorMessage={form.formState.errors.confirmPassword?.message}
-              editable={!isSubmitting}
+            <Controller
+              control={form.control}
+              name="confirmPassword"
+              render={({ field, fieldState }) => (
+                <PasswordInput
+                  ref={field.ref}
+                  purpose="new"
+                  accessibilityLabel={t('changePassword.confirmPassword')}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder={t('auth.confirmPasswordPlaceholder')}
+                  errorMessage={fieldState.error?.message}
+                  editable={!isSubmitting}
+                  returnKeyType="done"
+                />
+              )}
             />
           </View>
         </View>

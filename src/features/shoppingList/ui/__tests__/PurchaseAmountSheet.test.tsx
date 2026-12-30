@@ -448,22 +448,17 @@ describe('a total paid that is no amount', () => {
     },
   );
 
-  it('waits for the person to finish the field before it says so', async () => {
-    renderWithInit(buildProps());
-
-    fireEvent.changeText(priceInput(), '4,99x');
-    expect(screen.queryByTestId('purchase-price-error')).toBeNull();
-
-    fireEvent(priceInput(), 'blur', { nativeEvent: {} });
-    expect(await screen.findByTestId('purchase-price-error')).toBeTruthy();
-  });
-
-  it('clears the message and confirms once the total is usable', async () => {
+  it('waits for confirm to say so, and confirms once the total is usable', async () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
 
-    fireEvent.changeText(priceInput(), '4,99x');
+    const user = userEvent.setup();
+    await user.clear(priceInput());
+    await user.type(priceInput(), '4,99x');
+    expect(screen.queryByTestId('purchase-price-error')).toBeNull();
+
     await confirm();
+    expect(screen.getByTestId('purchase-price-error')).toBeTruthy();
     fireEvent.changeText(priceInput(), '3.49');
 
     await waitFor(() =>

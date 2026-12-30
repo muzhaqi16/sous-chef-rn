@@ -20,7 +20,9 @@ import {
 } from '#operations/auth/auth.generated';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
+import { t } from '#i18n';
 import { kitTestIDs } from '#components/testIDs';
+import { focusedInputs } from '#/test-utils/focusedInputs';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { registerMobileSessionHost } from '#app/mobileSessionHost';
 import { ChangePasswordScreen } from '../ChangePasswordScreen';
@@ -119,6 +121,26 @@ describe('ChangePasswordScreen', () => {
       expect(screen.getByText(label)).toBeTruthy();
     }
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+
+  it('says what is missing on Save, on the first field, until it is typed', async () => {
+    const user = userEvent.setup();
+    renderOnDevice(<ChangePasswordScreen />, { from: { name: 'Profile' } });
+    const current = screen.getByPlaceholderText('Enter your current password');
+    const missing = () => screen.queryByText(t('auth.currentPasswordRequired'));
+
+    await user.type(current, 'O');
+    await user.clear(current);
+    expect(missing()).toBeNull();
+
+    await user.press(screen.getByRole('button', { name: 'Save' }));
+    expect(missing()).toBeTruthy();
+    expect(focusedInputs().at(-1)).toMatchObject({
+      placeholder: 'Enter your current password',
+    });
+
+    await user.type(current, 'OldPass1');
+    expect(missing()).toBeNull();
   });
 
   // Opened alone by its email link, nothing is beneath it: close leaves for

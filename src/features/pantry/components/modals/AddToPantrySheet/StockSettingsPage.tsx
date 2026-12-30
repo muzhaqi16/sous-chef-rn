@@ -1,4 +1,5 @@
 import React from 'react';
+import { Controller, type Control } from 'react-hook-form';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 
@@ -18,16 +19,13 @@ import {
 import { labelInUnit, type ShownUnit } from '#utils/formatQuantity';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { SectionHeader } from '#components/atoms/SectionHeader';
+import type { AddPantryItemFormData } from '#features/pantry/types';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 
 export interface StockSettingsPageProps {
-  minQuantity: string;
-  setMinQuantity: (value: string) => void;
-  minQuantityError?: string;
-  restockQuantity: string;
-  setRestockQuantity: (value: string) => void;
-  restockQuantityError?: string;
+  /** Both levels hand their `ref` over, so a failed submit focuses the first in error. */
+  control: Control<AddPantryItemFormData>;
   /** The unit both levels are in: the one the amount is counted in. */
   levelUnit: ShownUnit | null;
   storeName: string;
@@ -44,12 +42,7 @@ export interface StockSettingsPageProps {
 }
 
 export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
-  minQuantity,
-  setMinQuantity,
-  minQuantityError,
-  restockQuantity,
-  setRestockQuantity,
-  restockQuantityError,
+  control,
   levelUnit,
   storeName,
   setStoreName,
@@ -86,22 +79,36 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
           )}
         </View>
 
-        <FormInput
-          label={labelInUnit(t('labels.alertDownTo'), levelUnit)}
-          error={minQuantityError}
-          value={minQuantity}
-          onChangeText={setMinQuantity}
-          placeholder={t('labels.eG2')}
-          keyboardType="decimal-pad"
+        <Controller
+          control={control}
+          name="minQuantity"
+          render={({ field, fieldState }) => (
+            <FormInput
+              ref={field.ref}
+              label={labelInUnit(t('labels.alertDownTo'), levelUnit)}
+              error={fieldState.error?.message}
+              value={field.value}
+              onChangeText={field.onChange}
+              placeholder={t('labels.eG2')}
+              keyboardType="decimal-pad"
+            />
+          )}
         />
 
-        <FormInput
-          label={labelInUnit(t('labels.restockTo'), levelUnit)}
-          error={restockQuantityError}
-          value={restockQuantity}
-          onChangeText={setRestockQuantity}
-          placeholder={t('labels.eG6')}
-          keyboardType="decimal-pad"
+        <Controller
+          control={control}
+          name="restockQuantity"
+          render={({ field, fieldState }) => (
+            <FormInput
+              ref={field.ref}
+              label={labelInUnit(t('labels.restockTo'), levelUnit)}
+              error={fieldState.error?.message}
+              value={field.value}
+              onChangeText={field.onChange}
+              placeholder={t('labels.eG6')}
+              keyboardType="decimal-pad"
+            />
+          )}
         />
 
         <Text role="caption" tone="secondary" style={styles.helpText}>

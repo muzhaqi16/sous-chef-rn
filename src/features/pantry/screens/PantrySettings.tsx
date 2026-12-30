@@ -75,7 +75,6 @@ const PantrySettingsContent: React.FC<
       // keeps what they typed.
       values: readValues,
       resetOptions: { keepDirtyValues: true },
-      mode: 'onTouched',
     },
   );
   const [name, description] = useWatch({

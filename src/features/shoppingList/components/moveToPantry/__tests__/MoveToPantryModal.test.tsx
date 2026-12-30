@@ -228,18 +228,22 @@ describe('MoveToPantryModal', () => {
     });
   });
 
-  it('reports an emptied unit field, not only on confirm', async () => {
+  it('reports an emptied unit field on confirm, until one is picked', async () => {
     jest.useFakeTimers();
-    // The rule reports on the TEXT while reading the id, and the field writes
-    // the text before dropping the id — so the write that empties the field
-    // leaves nothing to re-run it.
     renderSheet();
 
-    await pickUnit(lineUnitField(), 'kg');
     fireEvent.changeText(lineUnitField(), '');
-
     await finished();
+    expect(screen.queryByText(t('moveToPantry.selectUnitError'))).toBeNull();
+
+    await confirm();
     expect(screen.getByText(t('moveToPantry.selectUnitError'))).toBeTruthy();
+
+    // The rule reports on the TEXT while reading the id, which a pick writes
+    // after it.
+    await pickUnit(lineUnitField(), 'kg');
+    await finished();
+    expect(screen.queryByText(t('moveToPantry.selectUnitError'))).toBeNull();
   });
 
   // The API refuses a unit by a word no unit has.

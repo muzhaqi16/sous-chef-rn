@@ -68,6 +68,7 @@ property, so the helper strips it before ESLint sees the entry.
 | `oneShotNetworkOnly`           | `fetchPolicy: 'network-only'` on `client.query`; a one-shot read takes the client default unless it is listed under Exemptions.                                            |
 | `setFailureHandler`            | `queueManager.setFailureHandler`; `registerQueueFailureHandler` is its one registration.                                                                                   |
 | `controllerInputWithoutRef`    | Inside a `Controller`'s `render`, a named text input (a tag ending `Input`, `TextArea` or `Counter`) without `ref`, or an inline autocomplete without `chaining.inputRef`. |
+| `formMessageTiming`            | `mode` or `reValidateMode` in `useForm`, and `shouldValidate: true`; every form is checked at Save, then as each field changes (`shouldValidate: isSubmitted`).            |
 | `devGatedMetric`               | `Telemetry.increment` / `gauge` / `histogram` in an arm only a dev build runs: `if (__DEV__ …)`, the `else` of `if (!__DEV__)`, `__DEV__ ? … :`, `__DEV__ && …`.           |
 | `markHomeAsDefaultSender`      | Sending `MarkHomeAsDefault` (a `useMutation`, `useLocalWrite` or `sendLocalWrite` of it, or a second `defineRowWrite`) outside `useMarkHomeAsDefault`.                     |
 | `refetchByName`                | A query named by string in `refetchQueries` / `include`, or a list the selector cannot read; use `refetchByName`, typed by the generated `QueryName`.                      |

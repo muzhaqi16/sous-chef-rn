@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View } from 'react-native';
-import type { ThemedTextInputRef } from '#components/atoms/themedComponents';
 import { useRoute } from '@react-navigation/native';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
@@ -120,20 +119,7 @@ const ResetPasswordForLink: React.FC<Partial<ResetPasswordRouteParams>> = ({
       newPassword: '',
       confirmPassword: '',
     },
-    mode: 'onChange',
   });
-
-  const watchedValues = useWatch({ control: form.control });
-
-  // `shouldValidate` re-runs only THIS field's rule, and the match rule reports
-  // on `confirmPassword`, so it is triggered once the confirmation has text: a
-  // mismatch under an empty field is feedback on nothing the user did.
-  const setField = (field: keyof ResetPasswordForm, value: string) => {
-    form.setValue(field, value, { shouldValidate: true });
-    if (field === 'newPassword' && form.getValues('confirmPassword') !== '') {
-      void form.trigger('confirmPassword');
-    }
-  };
 
   // Any web page can present a link, and this one may be another account's, so
   // opening it leaves the session alone: only a completed reset ends it.
@@ -195,14 +181,6 @@ const ResetPasswordForLink: React.FC<Partial<ResetPasswordRouteParams>> = ({
         );
       },
     );
-  };
-
-  // Focus can only be moved imperatively in React Native, so the "next" key on
-  // the first field needs a handle on the second one.
-  const confirmPasswordRef = useRef<ThemedTextInputRef>(null);
-
-  const focusConfirmPassword = () => {
-    confirmPasswordRef.current?.focus();
   };
 
   if (stage === 'done') {
@@ -351,28 +329,35 @@ const ResetPasswordForLink: React.FC<Partial<ResetPasswordRouteParams>> = ({
           </Text>
         )}
 
-        {/* The inputs write through setValue rather than register/Controller,
-            so `shouldValidate` is what keeps each field's error in step with
-            what the user has typed. */}
         <View style={styles.form}>
           <View>
             <Text role="bodyStrong" style={styles.label}>
               {t('auth.newPassword')}
             </Text>
-            <PasswordInput
-              purpose="new"
-              accessibilityLabel={t('auth.newPassword')}
-              value={watchedValues.newPassword}
-              onChangeText={text => setField('newPassword', text)}
-              placeholder={t('auth.newPasswordPlaceholder')}
-              errorMessage={form.formState.errors.newPassword?.message}
-              editable={!isSubmitting}
-              testID={authTestIDs.resetPasswordNewInput}
-              returnKeyType="next"
-              // Hand focus straight to the confirmation without letting the
-              // keyboard drop and re-open in between.
-              submitBehavior="submit"
-              onSubmitEditing={focusConfirmPassword}
+            <Controller
+              control={form.control}
+              name="newPassword"
+              // The match rule reports on the confirmation.
+              rules={{ deps: ['confirmPassword'] }}
+              render={({ field, fieldState }) => (
+                <PasswordInput
+                  ref={field.ref}
+                  purpose="new"
+                  accessibilityLabel={t('auth.newPassword')}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder={t('auth.newPasswordPlaceholder')}
+                  errorMessage={fieldState.error?.message}
+                  editable={!isSubmitting}
+                  testID={authTestIDs.resetPasswordNewInput}
+                  returnKeyType="next"
+                  // Hand focus straight to the confirmation without letting
+                  // the keyboard drop and re-open in between.
+                  submitBehavior="submit"
+                  onSubmitEditing={() => form.setFocus('confirmPassword')}
+                />
+              )}
             />
           </View>
 
@@ -380,17 +365,24 @@ const ResetPasswordForLink: React.FC<Partial<ResetPasswordRouteParams>> = ({
             <Text role="bodyStrong" style={styles.label}>
               {t('auth.confirmPassword')}
             </Text>
-            <PasswordInput
-              purpose="new"
-              accessibilityLabel={t('auth.confirmPassword')}
-              ref={confirmPasswordRef}
-              returnKeyType="done"
-              value={watchedValues.confirmPassword}
-              onChangeText={text => setField('confirmPassword', text)}
-              placeholder={t('auth.confirmPasswordPlaceholder')}
-              errorMessage={form.formState.errors.confirmPassword?.message}
-              editable={!isSubmitting}
-              testID={authTestIDs.resetPasswordConfirmInput}
+            <Controller
+              control={form.control}
+              name="confirmPassword"
+              render={({ field, fieldState }) => (
+                <PasswordInput
+                  ref={field.ref}
+                  purpose="new"
+                  accessibilityLabel={t('auth.confirmPassword')}
+                  returnKeyType="done"
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder={t('auth.confirmPasswordPlaceholder')}
+                  errorMessage={fieldState.error?.message}
+                  editable={!isSubmitting}
+                  testID={authTestIDs.resetPasswordConfirmInput}
+                />
+              )}
             />
           </View>
 

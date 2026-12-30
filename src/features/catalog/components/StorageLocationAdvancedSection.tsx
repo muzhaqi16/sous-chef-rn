@@ -1,29 +1,31 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
+import { useController, type Control } from 'react-hook-form';
 import { useTranslation } from '#i18n';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormCheckbox } from '#components/molecules/FormCheckbox';
+import { FieldRow } from '#components/atoms/FieldRow';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormSelect } from '#components/molecules/FormSelect';
 
 import { Text } from '#components/atoms/Text';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
-import { buildCapacityUnitOptions } from '#features/catalog/components/storageLocationFormConfig';
+import {
+  buildCapacityUnitOptions,
+  type StorageLocationFields,
+} from '#features/catalog/components/storageLocationFormConfig';
 import { motion } from '#theme/motion';
 
 interface StorageLocationAdvancedSectionProps {
+  control: Control<StorageLocationFields>;
   isClimateControlled: boolean;
-  capacity: string;
-  /** Why the capacity typed was refused, said on its field. */
-  capacityError?: string;
   capacityUnitText: string;
   isDefault: boolean;
   /** False for the current default, which only another location can take. */
   canChangeDefault: boolean;
   onToggleClimateControlled: () => void;
-  onCapacityChange: (capacity: string) => void;
   onCapacityUnitChange: (capacityUnitText: string) => void;
   onToggleDefault: () => void;
 }
@@ -36,19 +38,24 @@ interface StorageLocationAdvancedSectionProps {
 export const StorageLocationAdvancedSection: React.FC<
   StorageLocationAdvancedSectionProps
 > = ({
+  control,
   isClimateControlled,
-  capacity,
-  capacityError,
   capacityUnitText,
   isDefault,
   canChangeDefault,
   onToggleClimateControlled,
-  onCapacityChange,
   onCapacityUnitChange,
   onToggleDefault,
 }) => {
   const { t } = useTranslation('catalog');
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
+  const {
+    field: { ref: capacityRef, ...capacityField },
+    fieldState: capacityState,
+  } = useController({ control, name: 'capacity' });
+  // A refused capacity opens the section it is in, which stays open as the
+  // field is corrected.
+  if (capacityState.invalid && !advancedExpanded) setAdvancedExpanded(true);
 
   // The header's own padding spaces it from what it reveals.
   return (
@@ -74,15 +81,15 @@ export const StorageLocationAdvancedSection: React.FC<
             onPress={onToggleClimateControlled}
           />
 
-          <View style={styles.capacityRow}>
+          <FieldRow>
             <FormInput
               label={t('storageLocationForm.capacity')}
-              value={capacity}
-              onChangeText={onCapacityChange}
-              error={capacityError}
+              ref={capacityRef}
+              value={capacityField.value}
+              onChangeText={capacityField.onChange}
+              error={capacityState.error?.message}
               placeholder={t('storageLocationForm.capacityPlaceholder')}
               keyboardType="decimal-pad"
-              containerStyle={styles.capacityInput}
             />
             <FormSelect
               label={t('labels.unit')}
@@ -90,9 +97,8 @@ export const StorageLocationAdvancedSection: React.FC<
               onValueChange={onCapacityUnitChange}
               options={buildCapacityUnitOptions(t)}
               placeholder={t('storageLocationForm.unitPlaceholder')}
-              containerStyle={styles.capacityUnitText}
             />
-          </View>
+          </FieldRow>
 
           {canChangeDefault ? (
             <FormCheckbox
@@ -118,16 +124,5 @@ const styles = StyleSheet.create(theme => ({
   },
   advancedFields: {
     gap: theme.layout.stackGap,
-  },
-  capacityRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-    alignItems: 'flex-end',
-  },
-  capacityInput: {
-    flex: 1,
-  },
-  capacityUnitText: {
-    flex: 1,
   },
 }));

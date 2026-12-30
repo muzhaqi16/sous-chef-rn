@@ -114,7 +114,6 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     // person changed keeps what they typed.
     values: readValues,
     resetOptions: { keepDirtyValues: true },
-    mode: 'onTouched',
   });
   const { dirtyFields: templateDirty, isDirty: templateEdited } =
     templateForm.formState;
@@ -125,9 +124,12 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
   const itemForm = useForm<TemplateItemFormValues>({
     resolver: yupResolver(templateItemSchema),
     defaultValues: templateItemDefaults('BREAKFAST', cooksFor),
-    mode: 'onTouched',
   });
-  const { dirtyFields: itemDirty, isDirty: itemEdited } = itemForm.formState;
+  const {
+    dirtyFields: itemDirty,
+    isDirty: itemEdited,
+    isSubmitted: itemSubmitted,
+  } = itemForm.formState;
   // A meal added to a new template is held here until the template saves.
   const { unsavedChanges, leave } = useFormScreenExit(
     templateEdited || itemEdited || draftItems.length > 0,
@@ -205,12 +207,16 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     setEditingServerId(item.serverId ?? null);
   };
 
+  // The name's rule reads the recipe: a meal is a recipe or a name of its own.
+  const recheckItemName = () => {
+    if (itemSubmitted) void itemForm.trigger('itemName');
+  };
+
   const handlePickRecipe = (recipeId: string, mealType: MealType) => {
     itemForm.setValue('itemRecipeId', recipeId);
     itemForm.setValue('itemRecipeName', readRecipeName(recipeId));
     itemForm.setValue('itemMealType', mealType, { shouldDirty: true });
-    // The recipe satisfies the name rule, so re-run it to clear a stale error.
-    void itemForm.trigger('itemName');
+    recheckItemName();
   };
 
   const handlePickCustomMeal = (name: string, mealType: MealType) => {
@@ -218,11 +224,13 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     itemForm.setValue('itemRecipeName', '');
     itemForm.setValue('itemName', name);
     itemForm.setValue('itemMealType', mealType, { shouldDirty: true });
+    recheckItemName();
   };
 
   const clearRecipe = () => {
     itemForm.setValue('itemRecipeId', '');
     itemForm.setValue('itemRecipeName', '');
+    recheckItemName();
   };
 
   // Reaching here means the sub-form's schema passed, so the missing-name rule

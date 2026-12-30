@@ -313,14 +313,17 @@ describe('the form', () => {
 // The rows are a form field: held apart and merged only at submit, their rules
 // could never fire and a half-filled row went with nothing said.
 describe('its net weights', () => {
-  it('refuses a weight with no unit, until a unit is typed', async () => {
+  it('refuses a weight with no unit on Save, until a unit is typed', async () => {
     openForm();
+    named('Rice');
     await addNetWeight();
 
     await typeInto(
       localizeNumericHint(t('netWeightEntry.weightPlaceholder')),
       '500',
     );
+    expect(screen.queryByText(UNIT_REQUIRED)).not.toBeOnTheScreen();
+    await save();
     expect(screen.getByText(UNIT_REQUIRED)).toBeOnTheScreen();
 
     await typeInto(t('netWeightEntry.unitPlaceholder'), 'g');

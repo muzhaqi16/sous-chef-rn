@@ -795,8 +795,10 @@ describe('a product the server refuses', () => {
     expect(screen.queryByText('Beans')).toBeNull();
 
     await openProduct('Tomatoes');
-    expect(screen.getAllByText(REASON).length).toBeGreaterThan(1);
+    // On the list's row and on the sheet's field, which a change to it clears.
+    expect(screen.getAllByText(REASON)).toHaveLength(2);
     type(barcodeTestIDs.scanAmountSize, '500');
+    expect(screen.getAllByText(REASON)).toHaveLength(1);
     await keep();
     await save(server, 3);
 

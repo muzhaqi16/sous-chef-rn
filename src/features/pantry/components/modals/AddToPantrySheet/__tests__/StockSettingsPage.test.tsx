@@ -1,32 +1,36 @@
 import React from 'react';
 import { act, screen } from '@testing-library/react-native';
+import { useForm } from 'react-hook-form';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { translateIn } from '#i18n';
+import { addPantryItemDefaults } from '../addPantryItemFormConfig';
 import { StockSettingsPage } from '../StockSettingsPage';
 
 const t = translateIn('pantry');
 
-const props: React.ComponentProps<typeof StockSettingsPage> = {
-  levelUnit: { symbol: 'kg' },
-  minQuantity: '',
-  setMinQuantity: jest.fn(),
-  restockQuantity: '',
-  setRestockQuantity: jest.fn(),
-  storeName: '',
-  setStoreName: jest.fn(),
-  handleStoreSelected: jest.fn(),
-  costPerUnit: '',
-  setCostPerUnit: jest.fn(),
-  acquisitionMethod: 'PURCHASED',
-  setAcquisitionMethod: jest.fn(),
-  insets: { bottom: 0 },
+const Page = () => {
+  const { control } = useForm({ defaultValues: addPantryItemDefaults('') });
+  return (
+    <StockSettingsPage
+      control={control}
+      levelUnit={{ symbol: 'kg' }}
+      storeName=""
+      setStoreName={jest.fn()}
+      handleStoreSelected={jest.fn()}
+      costPerUnit=""
+      setCostPerUnit={jest.fn()}
+      acquisitionMethod="PURCHASED"
+      setAcquisitionMethod={jest.fn()}
+      insets={{ bottom: 0 }}
+    />
+  );
 };
 
 const showPage = (pricesOn: boolean) =>
-  renderOnDevice(<StockSettingsPage {...props} />, {
+  renderOnDevice(<Page />, {
     seed: [anAccount({ pricesOn })],
   });
 

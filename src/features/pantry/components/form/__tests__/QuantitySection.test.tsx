@@ -14,7 +14,6 @@ function Reporting() {
   const { control, handleSubmit, setError } = useForm<PantryItemFormValues>({
     defaultValues: { quantityInput: '', unit: 'oz' },
     resolver: values => Promise.resolve({ values, errors: {} }),
-    mode: 'onChange',
   });
   const save = handleSubmit(async () => {
     await Promise.resolve();

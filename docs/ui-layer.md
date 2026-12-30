@@ -801,6 +801,17 @@ The rules are in `ui.md` § Forms; the mechanisms:
 - **Save stays enabled.** Pressed, it says on the field what is wrong; the
   submit hook is reached only by a valid form. `shoppingItemFormConfig.ts` is
   shared by the AddEditItem screen and the AddToShoppingList sheet.
+- **When a message shows.** Every form is the same: nothing while it is filled
+  in, every message at Save, then each field checked again as it changes, so a
+  message goes the moment its field is right. That is react-hook-form's default
+  (`mode: 'onSubmit'`, `reValidateMode: 'onChange'`), so no form states a mode,
+  and a value written by hand follows it with `shouldValidate: isSubmitted`.
+  Forms here are mostly short sheets, where checking a field as it is left
+  would report the required one a person skipped on the way to a picker.
+- **An earlier refusal** (`useRefusedField`: a receipt line, a scanned
+  product). Before a Save react-hook-form validates nothing, so a message set
+  as the form opens would outlast the change that answers it; the hook clears
+  it once that field's value changes.
 - **`field.ref`.** A failed submit focuses the first field in error, and the
   keyboard-aware scroller brings it into view, only through that ref. A kit
   input takes it as `ref` (`FormInput`, `FormTextArea`, `AmountInput`,
@@ -823,14 +834,15 @@ The rules are in `ui.md` § Forms; the mechanisms:
   import time. yup calls the function when the rule fails, which is after any
   language change.
 - **A cross-field rule's `trigger()`.**
-  `setValue(field, v, { shouldValidate: true })` re-validates THAT field only:
-  with a resolver, react-hook-form runs the whole schema but writes back only
-  `errors[name]`. The all-or-nothing net-weight rule lives on the _unit_, while
-  its inputs are the weight and the unit id. Without `trigger('netWeightUnit')`,
-  typing a weight never raises the message and picking a unit never clears it.
-  Where a `Controller` owns the write, the form has no `onChange` to hang the
-  trigger on, so `rules={{ deps: ['otherField'] }}` (`FieldDef.deps` in
-  `DynamicFormFields`) makes react-hook-form call the same `trigger`.
+  `setValue(field, v, { shouldValidate: isSubmitted })` re-validates THAT field
+  only: with a resolver, react-hook-form runs the whole schema but writes back
+  only `errors[name]`. The all-or-nothing net-weight rule lives on the _unit_,
+  while its inputs are the weight and the unit id. Without
+  `if (isSubmitted) void trigger('netWeightUnit')`, picking a unit after a
+  failed Save never clears the message. Where a `Controller` owns the write, the
+  form has no `onChange` to hang the trigger on, so
+  `rules={{ deps: ['otherField'] }}` (`FieldDef.deps` in `DynamicFormFields`)
+  makes react-hook-form call the same `trigger`, after a Save only.
 - **A field a rule reads in the form.** A resolved autocomplete id kept in
   `useState` is invisible to the resolver, so its rule can never pass.
   `__tests__/forms/crossFieldRulesAreRerun.test.ts` derives the schema list

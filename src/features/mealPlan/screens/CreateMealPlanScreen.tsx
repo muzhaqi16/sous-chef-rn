@@ -88,7 +88,6 @@ export const CreateMealPlanScreen: React.FC<
   } = useForm<CreateMealPlanFormValues>({
     resolver: yupResolver(createMealPlanSchema),
     defaultValues: createMealPlanDefaults(selectedHomeId, cooksFor),
-    mode: 'onTouched',
   });
   const { unsavedChanges, leave } = useFormScreenExit(isDirty);
   const thenAddMeal = route?.params?.thenAddMeal === true;

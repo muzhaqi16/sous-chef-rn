@@ -24,7 +24,6 @@ import {
 } from '#features/shoppingList/utils/priority';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { Controller } from 'react-hook-form';
-import { reportValidationErrors } from '#utils/validation/common';
 import type { ShoppingItemFormData } from '#features/shoppingList/hooks/shoppingItemFormConfig';
 import { useShoppingListItemForm } from '#features/shoppingList/hooks/useShoppingListItemForm';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
@@ -69,20 +68,13 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
 
   const {
     control,
-    handleSubmit,
+    submit,
+    isAdopting,
     errors,
-    values: {
-      unit,
-      notes,
-      category,
-      estimatedPrice,
-      priority,
-      storeName,
-      brand,
-      netWeight,
-    },
+    values: { unit, category, priority, storeName, brand },
     amountUnit,
     setFieldValue,
+    selectNetWeightUnit,
     setFromItem,
     buildUnitInput,
     buildDirtyInput,
@@ -118,13 +110,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
   // cleared again when the name is typed instead.
   const handleBrandSelect = (id: string | null) => {
     setFieldValue('brandId', id);
-  };
-
-  // Only the id: `UnitAutocompleteField` has already written the SYMBOL through
-  // `onChangeText`, and writing the `name` here would turn "g" into "gram",
-  // unlike what `setFromItem` repopulates or the item detail renders.
-  const handleNetWeightUnitSelect = (id: string | null) => {
-    setFieldValue('netWeightUnitId', id);
   };
 
   // Reads the submitted values: `values` is the last render's, which a Save
@@ -249,10 +234,8 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
     <FormScreen
       title={isEdit ? t('labels.editItem') : t('labels.addItem')}
       onClose={() => navigation.goBack()}
-      onSave={() => {
-        void handleSubmit(handleSave, reportValidationErrors)();
-      }}
-      loading={saving}
+      onSave={() => submit(handleSave)}
+      loading={saving || isAdopting}
       unsavedChanges={unsavedChanges}
       testID={formTestIDs.screen}
       submitButtonTestID={formTestIDs.submitButton}
@@ -352,17 +335,23 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
 
       {/* Net weight + its unit (inline) */}
       <FieldRow>
-        <FormInput
-          label={t('labels.netWeight')}
-          value={netWeight}
-          onChangeText={text => setFieldValue('netWeight', text)}
-          // The all-or-nothing rule reports on BOTH halves of the pair. Only
-          // the unit half was rendered, so picking a unit with no weight left
-          // Save refusing with nothing on screen to explain it.
-          error={errors.netWeight?.message}
-          placeholder={t('shoppingListScreens.netWeightPlaceholder')}
-          keyboardType="decimal-pad"
-          testID={formTestIDs.netWeightInput}
+        <Controller
+          control={control}
+          name="netWeight"
+          // The all-or-nothing rule reports on the unit too.
+          rules={{ deps: ['netWeightUnit'] }}
+          render={({ field: { value, onChange, ref } }) => (
+            <FormInput
+              ref={ref}
+              label={t('labels.netWeight')}
+              value={value}
+              onChangeText={onChange}
+              error={errors.netWeight?.message}
+              placeholder={t('shoppingListScreens.netWeightPlaceholder')}
+              keyboardType="decimal-pad"
+              testID={formTestIDs.netWeightInput}
+            />
+          )}
         />
         <Controller
           control={control}
@@ -374,7 +363,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
               error={errors.netWeightUnit?.message}
               value={value}
               onChangeText={onChange}
-              onUnitSelected={handleNetWeightUnitSelect}
+              onUnitSelected={selectNetWeightUnit}
               placeholder={t('labels.pcsKgEtc')}
               testID={formTestIDs.netWeightUnitPicker}
             />
@@ -383,16 +372,23 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
       </FieldRow>
 
       {showPrices ? (
-        <FormInput
-          testID={formTestIDs.priceInput}
-          label={t('shoppingListScreens.estimatedPrice')}
-          value={estimatedPrice}
-          onChangeText={text => setFieldValue('estimatedPrice', text)}
-          placeholder={localizeNumericHint(
-            t('shoppingListScreens.estimatedPricePlaceholder'),
+        <Controller
+          control={control}
+          name="estimatedPrice"
+          render={({ field: { value, onChange, ref } }) => (
+            <FormInput
+              ref={ref}
+              testID={formTestIDs.priceInput}
+              label={t('shoppingListScreens.estimatedPrice')}
+              value={value}
+              onChangeText={onChange}
+              placeholder={localizeNumericHint(
+                t('shoppingListScreens.estimatedPricePlaceholder'),
+              )}
+              keyboardType="decimal-pad"
+              error={errors.estimatedPrice?.message}
+            />
           )}
-          keyboardType="decimal-pad"
-          error={errors.estimatedPrice?.message}
         />
       ) : null}
 
@@ -416,15 +412,22 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
       />
 
       {/* Notes Field */}
-      <FormInput
-        label={t('labels.notes')}
-        value={notes}
-        onChangeText={text => setFieldValue('notes', text)}
-        placeholder={t('shoppingListScreens.notesPlaceholder')}
-        multiline
-        numberOfLines={3}
-        maxLength={MAX_SHOPPING_NOTE_LENGTH}
-        error={errors.notes?.message}
+      <Controller
+        control={control}
+        name="notes"
+        render={({ field: { value, onChange, ref } }) => (
+          <FormInput
+            ref={ref}
+            label={t('labels.notes')}
+            value={value}
+            onChangeText={onChange}
+            placeholder={t('shoppingListScreens.notesPlaceholder')}
+            multiline
+            numberOfLines={3}
+            maxLength={MAX_SHOPPING_NOTE_LENGTH}
+            error={errors.notes?.message}
+          />
+        )}
       />
     </FormScreen>
   );
