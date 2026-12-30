@@ -72,7 +72,6 @@
     "notRecurring": "Questa lista non si ripete, quindi non c’è una successiva da creare.",
     "recurringListName": "{{name}} - {{date}}",
     "templateSection": "Modelli",
-    "basedOnTemplate": "Basata su",
     "createFromTemplate": "Crea lista da modello",
     "copySourceNotLoaded": "Questa lista non è ancora completa sul dispositivo. Copiala quando c'è connessione.",
     "copyLinesSkipped_one": "{{count}} riga è stata esclusa perché non indica alcun articolo.",

@@ -6,7 +6,6 @@ import { InfoRow } from '#components/atoms/InfoRow';
 import { listSettingsStyles as styles } from './styles';
 
 interface TemplateSectionProps {
-  basedOnTemplate: { id: string; name: string } | null;
   creating: boolean;
   handleCreateFromTemplate: () => void;
   handleSaveAsTemplate: () => void;
@@ -21,7 +20,6 @@ interface TemplateSectionProps {
 
 /** save as, or create from, a saved template. Owner-only, and only for a list that already exists. */
 export const TemplateSection: React.FC<TemplateSectionProps> = ({
-  basedOnTemplate,
   creating,
   handleCreateFromTemplate,
   handleSaveAsTemplate,
@@ -37,14 +35,6 @@ export const TemplateSection: React.FC<TemplateSectionProps> = ({
 
   return (
     <SettingsSection title={t('shoppingListScreens.templateSection')}>
-      {!!basedOnTemplate && (
-        <InfoRow
-          label={t('shoppingListScreens.basedOnTemplate')}
-          value={basedOnTemplate.name}
-          containerStyle={styles.infoRow}
-        />
-      )}
-
       {isTemplate ? (
         <>
           <InfoRow

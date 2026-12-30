@@ -115,7 +115,6 @@ export function useListDetailsSection({
     setShowTemplatePicker,
     isTemplate: shoppingList?.status === 'TEMPLATE',
     templateName: shoppingList?.templateName ?? null,
-    basedOnTemplate: shoppingList?.basedOnTemplate ?? null,
     marking,
     creating,
     // Templates take the name as typed, saved or not: this list kept as a

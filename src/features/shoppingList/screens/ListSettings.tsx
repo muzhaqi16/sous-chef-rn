@@ -71,7 +71,6 @@ const ListSettingsContent: React.FC<
       setShowTemplatePicker,
       isTemplate,
       templateName,
-      basedOnTemplate,
       marking,
       creating,
       handleSaveAsTemplate,
@@ -378,7 +377,6 @@ const ListSettingsContent: React.FC<
       />
 
       <TemplateSection
-        basedOnTemplate={basedOnTemplate}
         creating={creating}
         handleCreateFromTemplate={() =>
           handleCreateFromTemplate(getValues('name'))
