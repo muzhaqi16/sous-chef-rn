@@ -12621,8 +12621,10 @@ enum PantryAccuracy {
 Other members changed pantry items (NEW_ITEM_ADDED, ITEM_UPDATED, ITEM_DELETED; the type says which). While unread it is updated under its id, covering everything since the first change it reports.
 """
 type PantryChangeNotificationData {
+  """How many people made the changes, those with no name included."""
+  actorCount: Int!
   """
-  The display names of who made the changes. Someone with no name is left out, so it can be empty.
+  The display names of who made the changes. Someone with no name is left out, so it can be empty; actorCount counts them.
   """
   actorNames: [String!]!
   """How many items changed."""
@@ -18534,8 +18536,10 @@ type SharedDietaryRestriction {
 Other participants changed a shared list's items (SHARED_LIST_CHANGED). While unread it is updated under its id, covering everything since the first change it reports.
 """
 type SharedListChangedNotificationData {
+  """How many people made the changes, those with no name included."""
+  actorCount: Int!
   """
-  The display names of who made the changes. Someone with no name is left out, so it can be empty.
+  The display names of who made the changes. Someone with no name is left out, so it can be empty; actorCount counts them.
   """
   actorNames: [String!]!
   """How many of the list's lines changed, each counted once."""

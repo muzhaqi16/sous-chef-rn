@@ -150,6 +150,7 @@ const readCopyData = (
         kind: 'sharedListChanged',
         listName: data.listName,
         actorNames: readNames(data.actorNames),
+        actorCount: readCount(data.actorCount),
         changeCount: readCount(data.changeCount),
       };
     case NotificationType.LowStock:
@@ -186,6 +187,7 @@ const readCopyData = (
         kind: 'pantryChange',
         pantryName: data.pantryName,
         actorNames: readNames(data.actorNames),
+        actorCount: readCount(data.actorCount),
         itemCount: readCount(data.itemCount),
         items: readNames(data.itemNames).map(name => ({
           name,

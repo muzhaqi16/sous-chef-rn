@@ -60,6 +60,7 @@ describe('notification data', () => {
       kind: 'sharedListChanged',
       listName: 'Weekly Groceries',
       actorNames: ['Ana'],
+      actorCount: 2,
       changeCount: 4,
     } as const;
     seedDevice(aNotification({ id: 'n1', type: 'SHARED_LIST_CHANGED', data }));

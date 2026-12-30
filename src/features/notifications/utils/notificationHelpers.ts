@@ -363,18 +363,21 @@ const joinNames = (
 };
 
 /**
- * Who made a change, and how many the verb agrees with. The API leaves out a
- * person who has given no name, so a change can come with none.
+ * Who made a change, and how many the verb agrees with. A person who gave no
+ * name is counted beside the names, or on their own: "3 people", "Someone".
  */
 const actorsOf = (
-  actorNames: readonly string[] | undefined,
+  change:
+    | { actorNames?: readonly string[]; actorCount?: number }
+    | null
+    | undefined,
   t: Translate<'notifications'>,
 ): { names: string; count: number } => {
-  const named = shownNames(actorNames);
-  const names = joinNames(named, named.length, t);
-  return names === null
-    ? { names: t('labels.someone'), count: 1 }
-    : { names, count: named.length };
+  const named = shownNames(change?.actorNames);
+  const count = Math.max(change?.actorCount ?? 0, named.length, 1);
+  const unnamed =
+    count > 1 ? t('labels.peopleCount', { count }) : t('labels.someone');
+  return { names: joinNames(named, count, t) ?? unnamed, count };
 };
 
 type PantryChangeType = 'NEW_ITEM_ADDED' | 'ITEM_UPDATED' | 'ITEM_DELETED';
@@ -418,7 +421,7 @@ const buildPantryChangeMessage = (
   const [itemName] = itemNames;
   const generic = t(`notifications.copy.message.${type}`);
   if (!pantryName) return generic;
-  const actors = actorsOf(change?.actorNames, t);
+  const actors = actorsOf(change, t);
   if (itemCount > 1) {
     return t(PANTRY_CHANGE_COPY[type].many, {
       ...actors,
@@ -470,7 +473,7 @@ const buildSharedListChangedMessage = (
   const change = memberOf(data, 'sharedListChanged');
   const listName = shownText(change?.listName);
   if (!listName) return t('notifications.copy.message.listUpdatedGeneric');
-  const actors = actorsOf(change?.actorNames, t);
+  const actors = actorsOf(change, t);
   const changeCount = change?.changeCount ?? 0;
   if (changeCount > 1) {
     return t('notifications.copy.message.sharedListChangedMany', {
