@@ -1,5 +1,6 @@
 import { fromDateKey, toDateKey } from '#domain/dateKey';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 import type { ShownProduct } from '#features/barcode/hooks/useListedProduct';
 import { statedTextOf } from '#features/barcode/utils/listedProduct';
 import { piecesPerPackage } from '#features/barcode/utils/scanAmount';
@@ -70,6 +71,10 @@ export function useScannedRowCopy(
       chosen && joins.storageState !== chosen
         ? placeOf(joins.storageState)
         : '';
+    // Nothing is there to add to, but the food still goes where it was kept.
+    if (hasRunOut(joins)) {
+      return isJoined && place ? t('scanList.goesWhereKept', { place }) : null;
+    }
     const note = !isJoined
       ? t('scanList.youHave', { held })
       : place

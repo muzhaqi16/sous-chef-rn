@@ -3,6 +3,7 @@ import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { catalogIngredientNames } from '#domain/catalogRecipes';
 import { defaultPantryOf } from '#domain/homePantries';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import type {
@@ -64,16 +65,16 @@ const isDegraded = (page: { isCatalogAvailable: boolean }): boolean =>
   !page.isCatalogAvailable;
 
 /**
- * The current home's default pantry, as discovery reads it: its held stacks
- * (`held` is `undefined` until the feed has read the pantry) and the catalog
- * ingredients among them.
+ * The current home's default pantry, as discovery reads it: its stacks
+ * (`held` is `undefined` until the feed has read the pantry), those with
+ * something left, and the catalog ingredients among them.
  */
 export function useDiscoveryPantry() {
   // From the cache: `useDefaultHome` owns the homes fetch.
   const { currentHome } = useCurrentHome();
   const pantryId = defaultPantryOf(currentHome)?.id ?? null;
   const held = usePantryItemsIn(pantryId);
-  const pantryItems = held ?? NO_STACKS;
+  const pantryItems = (held ?? NO_STACKS).filter(stack => !hasRunOut(stack));
   return {
     pantryId,
     held,

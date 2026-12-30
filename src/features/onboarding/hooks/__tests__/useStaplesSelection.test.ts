@@ -224,6 +224,23 @@ describe('useStaplesSelection', () => {
     ]);
   });
 
+  it('offers a food that has run out as any other, and leaves its row when passed over', async () => {
+    const server = offering();
+    const result = await staplesOver(server, [
+      aPantryItem({ id: 'row-milk', item: { id: 'milk' }, quantity: 0 }),
+      aPantryItem({ id: 'row-peas', item: { id: 'peas' }, quantity: 0 }),
+    ]);
+    expect(result.current.selectedCount).toBe(0);
+
+    act(() => result.current.toggle('milk'));
+    await save(result);
+
+    expect(created(server)).toEqual([
+      expect.objectContaining({ item: { id: 'milk' } }),
+    ]);
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
+  });
+
   it('starts with what the pantry holds, and takes out one unpicked', async () => {
     useOnboardingProgressStore.setState({ stapleItems: 3 });
     const server = offering();

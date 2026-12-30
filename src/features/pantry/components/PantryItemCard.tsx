@@ -26,6 +26,7 @@ import {
 import { useToday } from '#hooks/app/useToday';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
+import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 import { usePreservedPantryItem } from '#entities/pantryItem/pantryItemData';
 
 interface PantryItemCardProps {
@@ -61,7 +62,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   const name = pantryItem.name;
   const photoUrl = imageUrl(pantryItem.image);
 
-  const isOutOfStock = pantryItem.heldQuantity <= 0;
+  const isOutOfStock = hasRunOut(pantryItem);
   const expiry = readExpiry(
     pantryItem.expiresOn,
     pantryItem.expiryKind,

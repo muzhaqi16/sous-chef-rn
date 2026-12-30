@@ -53,21 +53,31 @@ const matches = (count: number, isCatalogAvailable = true) => ({
   },
 });
 
-/** The person's home with one pantry holding `names`. */
-const pantryHolding = (names: readonly string[]) => [
+/** The person's home with one pantry holding `names`, and out of `ranOut`. */
+const pantryHolding = (
+  names: readonly string[],
+  ranOut: readonly string[] = [],
+) => [
   anAccount({ id: 'user-1' }),
   aHome({ id: 'home-1', pantries: ['pantry-1'] }),
   aPantry({
     id: 'pantry-1',
     homeId: 'home-1',
-    items: names.map((name, index) =>
-      aPantryItem({ id: `stack-${index}`, name }),
-    ),
+    items: [
+      ...names.map((name, index) =>
+        aPantryItem({ id: `stack-${index}`, name }),
+      ),
+      ...ranOut.map(name =>
+        aPantryItem({ id: `empty-${name}`, name, quantity: 0 }),
+      ),
+    ],
   }),
 ];
 
 interface DiscoveryOptions {
   names?: readonly string[];
+  /** The foods the pantry lists and has none of. */
+  ranOut?: readonly string[];
   /** Null until the person's dietary profile has answered. */
   diet?: DiscoveryDiet | null;
   enabled?: boolean;
@@ -75,11 +85,11 @@ interface DiscoveryOptions {
 
 const renderDiscovery = (
   server: EdgeServer,
-  { names = [], diet = DIET, enabled = true }: DiscoveryOptions = {},
+  { names = [], ranOut, diet = DIET, enabled = true }: DiscoveryOptions = {},
 ) =>
   renderHookOnDevice(() => useCatalogDiscovery(diet, { enabled }), {
     link: server.link,
-    seed: pantryHolding(names),
+    seed: pantryHolding(names, ranOut),
   });
 
 const listed = (rows: readonly RecipeResult[]) =>
@@ -95,25 +105,33 @@ const listed = (rows: readonly RecipeResult[]) =>
   });
 
 describe('useCatalogDiscovery', () => {
-  it('asks for random catalog recipes, screened by the profile, for an empty pantry', async () => {
-    const server = new EdgeServer();
-    server.answers(RandomCatalogRecipesDocument, draw(2));
-    const { result } = renderDiscovery(server);
+  it.each([
+    { pantry: 'an empty pantry', ranOut: [] },
+    { pantry: 'a pantry that has run out of everything', ranOut: ['Milk'] },
+  ])(
+    'asks for random catalog recipes, screened by the profile, for $pantry',
+    async ({ ranOut }) => {
+      const server = new EdgeServer();
+      server.answers(RandomCatalogRecipesDocument, draw(2));
+      const { result } = renderDiscovery(server, { ranOut });
 
-    await server.answered(RandomCatalogRecipesDocument);
+      await server.answered(RandomCatalogRecipesDocument);
 
-    expect(server.requestsFor(RandomCatalogRecipesDocument)).toEqual([
-      { diets: [Diet.Vegan], intolerances: [Intolerance.Dairy], first: 25 },
-    ]);
-    expect(server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual([]);
-    expect(listed(result.current.rows)).toEqual(['1', '2']);
-    expect(result.current).toMatchObject({
-      mode: 'random',
-      loading: false,
-      failed: false,
-      hasPantryItems: false,
-    });
-  });
+      expect(server.requestsFor(RandomCatalogRecipesDocument)).toEqual([
+        { diets: [Diet.Vegan], intolerances: [Intolerance.Dairy], first: 25 },
+      ]);
+      expect(server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual(
+        [],
+      );
+      expect(listed(result.current.rows)).toEqual(['1', '2']);
+      expect(result.current).toMatchObject({
+        mode: 'random',
+        loading: false,
+        failed: false,
+        hasPantryItems: false,
+      });
+    },
+  );
 
   it('waits for the profile before it asks for ideas for an empty pantry', () => {
     const server = new EdgeServer();
@@ -123,11 +141,12 @@ describe('useCatalogDiscovery', () => {
     expect(server.received).toEqual([]);
   });
 
-  it("asks for what the pantry's items make, naming them as the API counts them", async () => {
+  it('asks for what the food the pantry has makes, naming it as the API counts it', async () => {
     const server = new EdgeServer();
     server.answers(CatalogRecipesByIngredientsDocument, matches(1));
     const { result } = renderDiscovery(server, {
       names: ['Beans, black', 'Milk', 'milk', 'eggs'],
+      ranOut: ['Saffron'],
     });
 
     await server.answered(CatalogRecipesByIngredientsDocument);
@@ -143,6 +162,7 @@ describe('useCatalogDiscovery', () => {
     expect(result.current.pantryItems).toEqual(
       expect.arrayContaining([{ id: 'stack-0', name: 'Beans, black' }]),
     );
+    expect(result.current.pantryItems).toHaveLength(4);
   });
 
   it("names at most 20 of the pantry's items, as the API refuses more", async () => {

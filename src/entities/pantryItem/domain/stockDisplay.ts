@@ -253,6 +253,13 @@ export function leftReadingOf<R extends MeasureReadingShape>(
   return { ...reading, value: leftAsRead(reading.value, reading.type) };
 }
 
+/** Whether a stack has run out: nothing of it is held, though another may hold its food. */
+export const hasRunOut = ({
+  heldQuantity,
+}: {
+  heldQuantity: number;
+}): boolean => heldQuantity <= 0;
+
 /**
  * The API's one "low on stock" rule (`isLowOnStock`, behind `isLowStock`, the
  * low-stock count and filter): empty, or at or under its minimum, exactly; a
@@ -265,4 +272,5 @@ export const isLowOnStock = ({
   heldQuantity: number;
   minQuantity: number | null;
 }): boolean =>
-  heldQuantity <= 0 || (minQuantity !== null && heldQuantity <= minQuantity);
+  hasRunOut({ heldQuantity }) ||
+  (minQuantity !== null && heldQuantity <= minQuantity);

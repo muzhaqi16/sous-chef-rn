@@ -1,4 +1,5 @@
 import type { NewPantryItem } from '#entities/pantryItem/domain/newPantryItem';
+import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItems } from '#entities/pantryItem/pantryItemData';
@@ -7,7 +8,7 @@ import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { useDataState } from '#hooks/app/useDataState';
 
 interface ExistingPantryIndex {
-  /** catalog id -> the pantry row's id */
+  /** catalog id -> the pantry row's id, of the rows with something left */
   existingItemMap: Map<string, string>;
   existingCatalogIds: Set<string>;
 }
@@ -28,7 +29,7 @@ function buildIndex(stacks: readonly PantryItem[]): ExistingPantryIndex {
   const existingCatalogIds = new Set<string>();
   for (const pantryItem of stacks) {
     const catalogId = pantryItem.itemId;
-    if (catalogId) {
+    if (catalogId && !hasRunOut(pantryItem)) {
       existingItemMap.set(catalogId, pantryItem.id);
       existingCatalogIds.add(catalogId);
     }
@@ -39,7 +40,7 @@ function buildIndex(stacks: readonly PantryItem[]): ExistingPantryIndex {
 }
 
 /**
- * Which catalog items a pantry holds, and the two writes that change that.
+ * Which catalog items a pantry holds some of, and the two writes that change that.
  * Public: onboarding's picker needs it before any pantry screen mounts, and the
  * pantry's documents and row shape are this feature's to know.
  */

@@ -2,6 +2,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   act,
   fireEvent,
+  renderHook,
   screen,
   userEvent,
   within,
@@ -19,8 +20,9 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { counted } from '#/test-utils/countedEvents';
-import { saidRecorded } from '#/test-utils/stockMessages';
+import { holds, saidRecorded } from '#/test-utils/stockMessages';
 import { kitTestIDs } from '#components/testIDs';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.generated';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { addPackage } from '#features/pantry/domain/scanList';
@@ -471,6 +473,42 @@ describe('what the pantry holds already', () => {
         }),
       ),
     ).toBeVisible();
+  });
+
+  it('is only where the food goes, once it has run out', async () => {
+    const server = anApiKnowing(SHELF).answers(CreatePantryItemDocument, {
+      createPantryItem: {
+        __typename: 'CreatePantryItemPayload',
+        // The server adds to the row the food had.
+        pantryItem: {
+          id: HELD.id,
+          version: 2,
+          pantryId: PANTRY_ID,
+          itemName: HELD.name,
+          ...holds(1, 'unit-pc'),
+        },
+      },
+    });
+    scanned(TOMATO_CODE);
+    await openFound(1, {
+      server,
+      seed: aKitchen({ items: [{ ...HELD, quantity: 0 }] }),
+    });
+    const place = t('storageState.AMBIENT');
+    expect(screen.queryByText(/0 pc/)).toBeNull();
+    expect(
+      screen.queryByText(t('scanList.goesWhereKept', { place })),
+    ).toBeNull();
+
+    await putIn(barcodeTestIDs.scanListPlace, t('storageState.REFRIGERATED'));
+    expect(
+      screen.getByText(t('scanList.goesWhereKept', { place })),
+    ).toBeVisible();
+    await save(server, 1);
+
+    expect(
+      renderHook(() => usePantryItemsIn(PANTRY_ID)).result.current,
+    ).toMatchObject([{ id: HELD.id, heldQuantity: 1 }]);
   });
 
   // Opened from a cold start, the pantry's rows land after the list.
