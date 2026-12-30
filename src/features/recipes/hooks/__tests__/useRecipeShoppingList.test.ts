@@ -8,6 +8,7 @@ import {
   renderHookOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
+import { aRecipe } from '#/test-utils/builders/recipe';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
   aShoppingList,
@@ -26,6 +27,7 @@ import {
   AddedContext,
   CreateOutcome,
   ErrorCode,
+  StoreDepartment,
 } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -409,8 +411,21 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
     ]);
   });
 
-  it('names a catalog ingredient by its item, and adds an optional one the user picked', async () => {
-    const { result, server } = await renderShopping();
+  it('names a catalog ingredient by its item, shown as the recipe holds it, and adds an optional one the user picked', async () => {
+    const item = {
+      id: 'item-salt',
+      photo: 'https://cdn.example.com/salt.jpg',
+      department: StoreDepartment.CondimentsSpices,
+    };
+    const { result, server } = await renderShopping({
+      lists: [
+        myList(),
+        aRecipe({
+          id: 'recipe-1',
+          lines: [{ id: 'ing-salt', name: 'Salt', item }],
+        }),
+      ],
+    });
 
     await addOne(result, {
       id: 'ing-salt',
@@ -433,6 +448,12 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
           },
         },
       ]),
+    ]);
+    expect(result.current.toBuy).toMatchObject([
+      {
+        storeDepartment: item.department,
+        item: { id: item.id, imageUrl: item.photo },
+      },
     ]);
   });
 

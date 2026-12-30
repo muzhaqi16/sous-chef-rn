@@ -46,10 +46,13 @@ const entityOf = (record: unknown) =>
     ? { __typename: record.__typename, id: record.id }
     : null;
 
+const versionOf = (record: unknown): number =>
+  isRecord(record) && typeof record.version === 'number' ? record.version : 0;
+
 /**
  * `neutral`, with each field Apollo's cache holds whole on the entity it names
- * in its place. A field held only in part keeps its neutral value, so a row
- * never takes a part of one.
+ * in its place, unless its copy is the older of the two. A field held only in
+ * part keeps its neutral value, so a row never takes a part of one.
  */
 export function cachedRecord<TData>(
   cache: ApolloCache,
@@ -74,5 +77,6 @@ export function cachedRecord<TData>(
   if (absent && isRecord(whole)) {
     for (const key of Object.keys(absent)) Reflect.deleteProperty(whole, key);
   }
-  return { ...neutral, ...whole };
+  const merged = { ...neutral, ...whole };
+  return versionOf(merged) < versionOf(neutral) ? neutral : merged;
 }

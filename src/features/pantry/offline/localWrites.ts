@@ -99,8 +99,8 @@ import {
   resizedStock,
 } from '#entities/pantryItem/restatedPackages';
 import {
-  cachedStackItem,
-  completeLocalStack,
+  completeLocalStacks,
+  knownStackItem,
 } from '#entities/pantryItem/localStackRow';
 import {
   activePackagesOf,
@@ -401,24 +401,21 @@ function completeStack(
 ): CompletedStack {
   const { row, now } = context.given;
   const id = stackIdOf(variables);
-  return id && row && now
-    ? {
-        stackRow: completeLocalStack(read, context, id, row, now),
-        ownsRows: context.ownsRows,
-      }
-    : {};
+  if (!id || !row || !now) return {};
+  const [stackRow] = completeLocalStacks(read, context, [{ id, row }], now);
+  return { stackRow, ownsRows: context.ownsRows };
 }
 
 // A held stack of the new item in the same pantry lends its copy of the item
 // and the household's photo; the old item's photo is not the new one's.
 const relinkRows: RowMutator<RelinkInputs> = {
   captures: ['item'],
-  capture: (_read, variables, { given: { itemName }, cache }) => {
+  capture: (read, variables, { given: { itemName }, cache }) => {
     const input: unknown = variables.input;
     return isRecord(input) &&
       typeof input.itemId === 'string' &&
       itemName !== undefined
-      ? { item: cachedStackItem(cache, input.itemId, itemName) }
+      ? { item: knownStackItem(read, cache, input.itemId, itemName) }
       : {};
   },
   apply: (edit, { variables, inputs: { item } }) => {

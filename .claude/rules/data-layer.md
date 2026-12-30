@@ -49,7 +49,7 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - A mutation returns what the queries read: it spreads `...<Type>Readers` (`npm run codegen:readers`) on each entity it returns, plus its hook's fragment; a removal returns only the key; connections stay with their edge writers (`find-stale-cache-fields`).
 - A response that states a count settles it: no handler adjusts on top; the replica's scopes count from their rows.
 - A refusal keeps the change (`QueueStatus.REFUSED`); a write declaring `conflict` settles a `VERSION_CONFLICT` from the row (`conflictOutcome`); `recoverable: false` only for a flow with its own retry.
-- A local-first create builds its row as its table's type: what it knows, else what Apollo holds whole of an online entity it names (`cachedRecord`), else `<TABLE>_DEFAULTS`.
+- A local-first create builds its row as its table's type: what it knows, else what Apollo holds whole of an online entity it names (`cachedRecord`), over what other rows hold of its catalog item (`src/entities/item/heldItem.ts`), else `<TABLE>_DEFAULTS`.
 - A create that mints a client id sends as a pending write, which claims the id; a detail read of it gates on `useIsCreateUnconfirmed`; no subscription is keyed by a home or pantry id.
 - No `update` callback by default and `refetchQueries` last: pick the pattern from § Choosing a pattern.
 - `errorPolicy: 'all'` is this app's default, so a failed mutation resolves (`{ data: undefined, error }`, or the server's data beside `error`): handle failure on the result, not only in a `catch`.

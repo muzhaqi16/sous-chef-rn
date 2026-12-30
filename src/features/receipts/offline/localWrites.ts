@@ -40,7 +40,7 @@ import {
   keptIds,
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
-import { completeLocalStack } from '#entities/pantryItem/localStackRow';
+import { completeLocalStacks } from '#entities/pantryItem/localStackRow';
 import { landStacks } from '#entities/pantryItem/packageRows';
 import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import { markLineBought } from '#entities/shoppingList/listRowEdits';
@@ -228,10 +228,13 @@ const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
     return {
       ownsRows: context.ownsRows,
       stackRows: now
-        ? lines.flatMap(({ stack }) =>
-            stack && !stack.joined
-              ? [completeLocalStack(read, context, stack.id, stack.row, now)]
-              : [],
+        ? completeLocalStacks(
+            read,
+            context,
+            lines.flatMap(({ stack }) =>
+              stack && !stack.joined ? [stack] : [],
+            ),
+            now,
           )
         : [],
     };

@@ -1,4 +1,5 @@
-import { completeLocalStack } from '#entities/pantryItem/localStackRow';
+import { heldLineItems } from '#entities/item/heldItem';
+import { completeLocalStacks } from '#entities/pantryItem/localStackRow';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { moneyOf } from '#entities/currency/moneyData';
 import { landStack, landStacks } from '#entities/pantryItem/packageRows';
@@ -131,11 +132,13 @@ type CompletedList = CompletedLines & { listRow?: ShoppingListFields };
 
 /**
  * A line a create adds, complete until the server answers: what the create
- * knows, else what the online tier holds of its catalog item and unit, else
- * the table's default. It is shelved where its item is (the API's rule).
+ * knows, else what the online tier and the device's rows (`held`) hold of its
+ * catalog item, else the table's default. It is shelved where its item is (the
+ * API's rule).
  */
 function completeLine(
   cache: ApolloCache,
+  held: ReturnType<typeof heldLineItems>,
   listId: string,
   line: LocalShoppingListItem,
   now: string,
@@ -144,6 +147,7 @@ function completeLine(
   const item = line.itemId
     ? cachedRecord(cache, ListFeed_LineItemFragmentDoc, {
         ...records.item,
+        ...held.get(line.itemId),
         id: line.itemId,
       })
     : null;
@@ -171,12 +175,19 @@ function completeLine(
   };
 }
 
-const completeLines = (
+function completeLines(
+  read: RowRead,
   cache: ApolloCache,
   listId: string | undefined,
   { rows = [], now }: Partial<Pick<AddRowsInputs, 'rows' | 'now'>>,
-): ShoppingListItemFields[] =>
-  listId && now ? rows.map(line => completeLine(cache, listId, line, now)) : [];
+): ShoppingListItemFields[] {
+  if (!listId || !now) return [];
+  const held = heldLineItems(
+    read,
+    rows.flatMap(({ itemId }) => itemId ?? []),
+  );
+  return rows.map(line => completeLine(cache, held, listId, line, now));
+}
 
 /** A list a create makes, complete the same way, its owner's profile included. */
 function completeList(
@@ -269,8 +280,8 @@ function lineIdsOf(variables: OperationVariables): string[] {
 
 const addRowsMutator: RowMutator<AddRowsInputs & CompletedLines> = {
   captures: ['lines'],
-  capture: (_read, _variables, { given, cache, ownsRows }) => ({
-    lines: completeLines(cache, given.listId, given),
+  capture: (read, _variables, { given, cache, ownsRows }) => ({
+    lines: completeLines(read, cache, given.listId, given),
     ownsRows,
   }),
   apply: (edit, { inputs }) => addLines(edit, inputs.listId, inputs),
@@ -434,9 +445,9 @@ const otherDefaults = (
 
 const createListMutator: RowMutator<CreateListInputs & CompletedList> = {
   captures: ['listRow', 'lines'],
-  capture: (_read, _variables, { given, cache, ownsRows }) => ({
+  capture: (read, _variables, { given, cache, ownsRows }) => ({
     listRow: completeList(cache, given),
-    lines: completeLines(cache, given.list?.id, given),
+    lines: completeLines(read, cache, given.list?.id, given),
     ownsRows,
   }),
   apply: (edit, { inputs }) => {
@@ -560,22 +571,14 @@ const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
   capture: (read, variables, context) => {
     const { row, now } = context.given;
     const moved = movedLineOf(variables);
-    return moved && row && now
-      ? {
-          stackRow: completeLocalStack(
-            read,
-            context,
-            moved.pantryItemId,
-            {
-              ...row,
-              store: read.read(SHOPPING_LIST_ITEM_TABLE, moved.lineId)
-                ?.purchaseInfo.store,
-            },
-            now,
-          ),
-          ownsRows: context.ownsRows,
-        }
-      : {};
+    if (!moved || !row || !now) return {};
+    const line = read.read(SHOPPING_LIST_ITEM_TABLE, moved.lineId);
+    const stack = {
+      id: moved.pantryItemId,
+      row: { ...row, store: line?.purchaseInfo.store },
+    };
+    const [stackRow] = completeLocalStacks(read, context, [stack], now);
+    return { stackRow, ownsRows: context.ownsRows };
   },
   apply: (edit, { variables, inputs: { stackRow, now, notes, ownsRows } }) => {
     const moved = movedLineOf(variables);
@@ -841,38 +844,39 @@ const movePurchasedMutator: RowMutator<
     const pantryId =
       typeof listId === 'string' ? defaultPantryIdOf(read, listId) : undefined;
     if (!pantryId || !now) return { stackRows: [] };
+    const stacks = purchasedLinesOf(variables).flatMap(
+      ({ lineId, pantryItemId: id }) => {
+        const line = read.read(SHOPPING_LIST_ITEM_TABLE, lineId);
+        if (
+          !line?.isPurchased ||
+          line.listId !== listId ||
+          line.purchaseInfo.movedToPantryAt
+        ) {
+          return [];
+        }
+        const paid = line.purchaseInfo.unitPrice;
+        const quantity = boughtQuantity(
+          line.purchaseInfo.purchasedQuantity?.value,
+          line.quantity?.value,
+        );
+        const row = {
+          ...localMoveRow({
+            item: { itemName: line.itemName, item: line.item, unit: null },
+            pantryId,
+            amount: {
+              measured: { quantity, unitId: lineUnitIdOf(line) },
+            },
+          }),
+          // Its price is for one of the line's own unit, as the amount is.
+          costPerUnit: paid && moneyOf(paid.money),
+          store: line.purchaseInfo.store,
+        };
+        return [{ id, row }];
+      },
+    );
     return {
       ownsRows: context.ownsRows,
-      stackRows: purchasedLinesOf(variables).flatMap(
-        ({ lineId, pantryItemId }) => {
-          const line = read.read(SHOPPING_LIST_ITEM_TABLE, lineId);
-          if (
-            !line?.isPurchased ||
-            line.listId !== listId ||
-            line.purchaseInfo.movedToPantryAt
-          ) {
-            return [];
-          }
-          const paid = line.purchaseInfo.unitPrice;
-          const quantity = boughtQuantity(
-            line.purchaseInfo.purchasedQuantity?.value,
-            line.quantity?.value,
-          );
-          const row = {
-            ...localMoveRow({
-              item: { itemName: line.itemName, item: line.item, unit: null },
-              pantryId,
-              amount: {
-                measured: { quantity, unitId: lineUnitIdOf(line) },
-              },
-            }),
-            // Its price is for one of the line's own unit, as the amount is.
-            costPerUnit: paid && moneyOf(paid.money),
-            store: line.purchaseInfo.store,
-          };
-          return [completeLocalStack(read, context, pantryItemId, row, now)];
-        },
-      ),
+      stackRows: completeLocalStacks(read, context, stacks, now),
     };
   },
   apply: (edit, { variables, inputs: { stackRows, now, ownsRows } }) => {

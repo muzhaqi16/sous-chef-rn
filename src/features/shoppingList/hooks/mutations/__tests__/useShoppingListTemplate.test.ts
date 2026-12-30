@@ -156,6 +156,13 @@ describe('a list made from a template', () => {
             store: { id: 'store-1', name: 'Corner Shop' },
             movedTo: 'PRODUCE',
           }),
+          aListLine({
+            id: 'src-2',
+            name: 'Milk',
+            itemId: 'item-2',
+            itemAisle: 'DAIRY_EGGS',
+            catalogItem: { photo: 'https://cdn.example.com/milk.jpg' },
+          }),
         ],
       }),
     ]);
@@ -181,6 +188,7 @@ describe('a list made from a template', () => {
                 storeDepartmentOverride: 'PRODUCE',
               },
             },
+            { item: { itemId: 'item-2' } },
           ],
         },
       },
@@ -190,6 +198,10 @@ describe('a list made from a template', () => {
         priceEstimate: { estimated: { amount: 1.5, currencyCode: 'USD' } },
         storeDepartment: 'PRODUCE',
         storeDepartmentOverride: 'PRODUCE',
+      },
+      {
+        storeDepartment: 'DAIRY_EGGS',
+        item: { imageUrl: 'https://cdn.example.com/milk.jpg' },
       },
     ]);
   });

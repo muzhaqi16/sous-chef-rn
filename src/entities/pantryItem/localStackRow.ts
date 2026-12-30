@@ -1,6 +1,7 @@
 import type { ApolloCache } from '@apollo/client';
 import { localBrand } from '#entities/brand/localBrand';
 import { categoryRows } from '#entities/category/categoryRows.generated';
+import { heldStackItems } from '#entities/item/heldItem';
 import { cachedRecord } from '#replica/cachedRecord';
 import type { CaptureContext } from '#replica/pendingWrite';
 import type { RowRead } from '#replica/rowWrites';
@@ -30,11 +31,14 @@ import { LocalStackRow_ItemFragmentDoc } from './localStackRow.generated';
 
 const { fields, records } = PANTRY_ITEM_DEFAULTS;
 
+type HeldStackItems = ReturnType<typeof heldStackItems>;
+
 /**
- * Catalog item `id`, as the online tier holds it whole, else named `name` only.
- * The foods it covers are the server's to say.
+ * Catalog item `id` as the online tier and `held` have it, else named `name`
+ * only: the foods it covers are the server's to say.
  */
-export const cachedStackItem = (
+const stackItem = (
+  held: HeldStackItems,
   cache: ApolloCache,
   id: string,
   name: string,
@@ -42,10 +46,20 @@ export const cachedStackItem = (
   ...fields.item,
   ...cachedRecord(cache, LocalStackRow_ItemFragmentDoc, {
     ...fields.item,
-    id,
     name,
+    ...held.get(id),
+    id,
   }),
 });
+
+/** Catalog item `id`, named `name` where the device knows nothing of it. */
+export const knownStackItem = (
+  read: RowRead,
+  cache: ApolloCache,
+  id: string,
+  name: string,
+): PantryItemFields['item'] =>
+  stackItem(heldStackItems(read, [id]), cache, id, name);
 
 /** The `Item` a free-text row points at until the server answers with one. */
 const localItemIdFor = (pantryItemId: string): string =>
@@ -102,16 +116,16 @@ function categoriesOf(
     : [];
 }
 
-/**
- * A stack a write makes, as the replica's row, complete until the server
- * answers: what the write knows, else what the online tier holds of the
- * entities it names, else the table's default.
- */
-export function completeLocalStack(
+type StackSource = Pick<CaptureContext, 'cache' | 'ownsRows'>;
+
+/** A stack a write makes, under the id it is given. */
+type NewStack = { id: string; row: LocalPantryItem };
+
+function completeStack(
   read: RowRead,
-  { cache, ownsRows }: Pick<CaptureContext, 'cache' | 'ownsRows'>,
-  id: string,
-  row: LocalPantryItem,
+  { cache, ownsRows }: StackSource,
+  held: HeldStackItems,
+  { id, row }: NewStack,
   now: string,
 ): PantryItemFields {
   const count = row.quantity ?? 1;
@@ -129,7 +143,8 @@ export function completeLocalStack(
   const inUnit = (value: number) => figureIn(value, unit.id);
   const cost = row.costPerUnit;
   const categories = categoriesOf(read, id, row.category);
-  const item = cachedStackItem(
+  const item = stackItem(
+    held,
     cache,
     firstNonBlank(row.itemId) ?? localItemIdFor(id),
     // The typed name stands in only where the device holds no catalog name.
@@ -220,4 +235,20 @@ export function completeLocalStack(
       ? { __typename: 'Store', id: row.store.id, name: row.store.name }
       : null,
   };
+}
+
+/**
+ * The stacks a write makes, as the replica's rows, complete until the server
+ * answers: what the write knows, else what the online tier and the device's
+ * rows hold of the entities it names, else the table's default.
+ */
+export function completeLocalStacks(
+  read: RowRead,
+  source: StackSource,
+  stacks: readonly NewStack[],
+  now: string,
+): PantryItemFields[] {
+  const ids = stacks.flatMap(({ row }) => firstNonBlank(row.itemId) ?? []);
+  const held = heldStackItems(read, ids);
+  return stacks.map(stack => completeStack(read, source, held, stack, now));
 }

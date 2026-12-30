@@ -440,14 +440,16 @@ A create writes the whole row, so a newly-added item is visible immediately and 
 fully-offline create. In a replica scope, its `rows` part builds the row as its table's row type
 (`<Table>Fields`): the table's default (`<TABLE>_DEFAULTS`, which `scripts/generate-row-tables.mjs`
 writes beside the table from the feed's selection and the SDL), under what the create knows, with each
-online-only entity it names (a catalog item, a unit, a user's profile) read from Apollo's cache by
-`cachedRecord` (`src/replica/cachedRecord.ts`) over the neutral record the defaults' `records` give. The
-capture context hands the write the cache. An entity two or more features write keeps what builds its
-row in `src/entities/<entity>/`, so every add surface builds the same row:
+online-only entity it names (a catalog item, a user's profile) read from Apollo's cache by
+`cachedRecord` (`src/replica/cachedRecord.ts`) over the neutral record the defaults' `records` give. For
+a catalog item that record starts from the copy a held line, stack or recipe ingredient carries
+(`src/entities/item/heldItem.ts`), which outlives a restart. The capture context hands the write the
+cache. An entity two or more features write keeps what builds its row in `src/entities/<entity>/`, so
+every add surface builds the same row:
 
 - **`createLocalShoppingListItem(id, fields)`** (`src/entities/shoppingList/items.ts`) — what a line
   create knows. Barcode, pantry detail and filtered pantry add through `useAddShoppingRows`.
-- **`completeLocalStack`** (`src/entities/pantryItem/localStackRow.ts`) — a created stack, complete for
+- **`completeLocalStacks`** (`src/entities/pantryItem/localStackRow.ts`) — created stacks, complete for
   every screen reading a stack, list and detail.
 - **`localBrand`, `localStorageLocation`** (`src/entities/brand`, `storageLocation`) — the nested
   record a pending edit names: as held, else complete enough that no row reads a hole.
@@ -551,9 +553,10 @@ offline included. `__tests__/apollo/optimisticEntityCompleteness.test.ts`
 reads every row write's document against the generated tables, so a field added
 to a table reaches every write whose answer lands that row.
 
-A nested online-only entity (`unit`, `item`) is read from Apollo's cache by
+A nested online-only entity (`item`) is read from Apollo's cache by
 `cachedRecord`, through the named fragment the feed spreads for it: a field the
-cache holds whole is taken, one it holds in part keeps its default.
+cache holds whole is taken, one it holds in part keeps what a held row states of
+the item, else its default. Of two copies of an item the newer `version` wins.
 
 An edit that names a nested record holds to the same rule: `localBrand`
 (`src/entities/brand/localBrand.ts`) returns it complete, as held or from what
@@ -1158,7 +1161,7 @@ replay only after their parent has landed — the drain reads the parent referen
 | Replay reconcilers                                 | `src/apollo/offlineQueue/replayRegistry.ts` (`REPLAY_RECONCILERS`), `queueReplayReconcilers.ts`, each feature's `offline/replayReconcilers.ts`                                                                   |
 | Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `rowFeed.ts`; `src/features/shoppingList/offline/listRowFeed.ts`, `src/features/pantry/offline/pantryRowFeed.ts`, `src/features/home/offline/homeRowFeed.ts` |
 | Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                    |
-| Local row writers (`cachedRecord`)                 | `src/replica/cachedRecord.ts`, each table's `<TABLE>_DEFAULTS`; `completeLocalStack` (`src/entities/pantryItem/localStackRow.ts`)                                                                                |
+| Local row writers (`cachedRecord`)                 | `src/replica/cachedRecord.ts`, each table's `<TABLE>_DEFAULTS`; `completeLocalStacks` (`src/entities/pantryItem/localStackRow.ts`), `src/entities/item/heldItem.ts`                                              |
 | Field-edit write                                   | `src/replica/entityFieldsMutator.ts`, `defineRowWrite.ts`, `useLocalWrite.ts`                                                                                                                                    |
 | Write-outcome settling and classification          | `src/apollo/utils/settleMutation.ts` (`settleMutation`, `settledStatus`)                                                                                                                                         |
 | Row write answers state their rows whole           | `__tests__/apollo/optimisticEntityCompleteness.test.ts`                                                                                                                                                          |

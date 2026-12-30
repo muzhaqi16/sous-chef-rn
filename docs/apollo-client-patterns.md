@@ -256,9 +256,10 @@ over it (`docs/local-first-architecture.md` § 4). It mints the id with
 part writes the row as its table's type: the table's defaults
 (`<TABLE>_DEFAULTS`, which `scripts/generate-row-tables.mjs` derives from the
 feed's selection and the SDL), under what the create knows, with each
-online-only entity it names (an item, a unit, a brand) read from Apollo's cache
-by `cachedRecord` (`src/replica/cachedRecord.ts`) over the neutral record its
-table's `records` gives.
+online-only entity it names (an item, a brand, a profile) read from Apollo's
+cache by `cachedRecord` (`src/replica/cachedRecord.ts`) over the neutral record
+its table's `records` gives. For a catalog item that record starts from the
+copy other rows hold (`src/entities/item/heldItem.ts`), which outlives a restart.
 
 ---
 

@@ -11,6 +11,8 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import type { CountedStock } from '#entities/pantryItem/packageRows';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
+import { RECIPE_ROW_TABLES } from '#entities/recipe/recipeRows.generated';
+import { LIST_ROW_TABLES } from '#entities/shoppingList/listRows.generated';
 import { referenceRowTables } from '#/test-utils/listRowSeed';
 import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import {
@@ -57,6 +59,8 @@ const NOW = '2026-12-01T12:00:00.000Z';
 // reference data, held beside it.
 const TABLES = [
   ...PANTRY_ROW_TABLES,
+  ...LIST_ROW_TABLES,
+  ...RECIPE_ROW_TABLES,
   STORAGE_LOCATION_TABLE,
   ...referenceRowTables(),
 ];

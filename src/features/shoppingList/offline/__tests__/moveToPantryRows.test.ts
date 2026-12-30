@@ -7,6 +7,7 @@ import {
   PANTRY_ITEM_TABLE,
   PANTRY_ROW_TABLES,
 } from '#entities/pantryItem/pantryRows.generated';
+import { RECIPE_ROW_TABLES } from '#entities/recipe/recipeRows.generated';
 import { MoveShoppingItemToPantryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
 import { referenceRowTables } from '#/test-utils/listRowSeed';
@@ -31,6 +32,7 @@ const NOW = '2026-12-01T12:00:00.000Z';
 const TABLES = [
   ...LIST_ROW_TABLES,
   ...PANTRY_ROW_TABLES,
+  ...RECIPE_ROW_TABLES,
   ...referenceRowTables(),
 ];
 let opened = 0;
