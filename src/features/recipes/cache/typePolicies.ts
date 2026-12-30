@@ -41,12 +41,11 @@ export const recipesTypePolicies: StrictTypedTypePolicies = {
   Query: {
     fields: {
       recipe: readByIdFromCache('Recipe'),
-      // A ranking for one home: a new answer replaces the last, never merges,
-      // and one home's never answers for another's. A screened ranking is its
-      // own entry: an unscreened one must never answer for it. No `today`: a new
-      // day keeps the last ranking until the server answers for it.
+      // A ranking for one home and one meal: a new answer replaces the last,
+      // never merges, and an unscreened one never answers for a screened one.
+      // No `today`: a new day keeps the last until the server answers for it.
       recipeSuggestions: {
-        keyArgs: ['homeId', 'shouldExcludeDietaryConflicts'],
+        keyArgs: ['homeId', 'mealType', 'shouldExcludeDietaryConflicts'],
         merge: (_existing: unknown, incoming: unknown) => incoming,
       },
       catalogRecipesByIngredients: catalogPage,
