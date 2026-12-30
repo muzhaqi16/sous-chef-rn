@@ -314,7 +314,7 @@ describe('a disliked food', () => {
   });
   const mushrooms = rowOf('mushrooms', 'Mushrooms');
   const held = (row: DislikedFoodFields) =>
-    landListRows([{ table: DISLIKED_FOOD_TABLE.name, row }]);
+    landListRows([{ table: DISLIKED_FOOD_TABLE.name, row: { ...row } }]);
   const dislike = () =>
     begun(
       UpdateFoodDislikeDocument,
