@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import type { BadgeVariant } from '#components/atoms/Badge';
 import { Icon, type IconName, type IconTone } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
@@ -15,6 +15,8 @@ import type {
 } from '../hooks/useReceiptReview';
 import {
   REVIEW_SECTION_ORDER,
+  reviewRowBadge,
+  reviewRowPrice,
   reviewRowSubtitle,
   reviewSectionOf,
   reviewSectionTitle,
@@ -23,32 +25,32 @@ import {
 interface StatusLook {
   icon: IconName;
   tone: IconTone;
-  badge?: { text: TranslationKey<'receipts'>; variant: BadgeVariant };
+  badge: BadgeVariant;
 }
 
 const STATUS_LOOK: Readonly<Record<ReceiptRowStatus, StatusLook>> = {
-  add: {
-    icon: 'checkmark-circle',
-    tone: 'success',
-    badge: { text: 'labels.onYourList', variant: 'primary' },
+  add: { icon: 'checkmark-circle', tone: 'success', badge: 'primary' },
+  failed: { icon: 'alert-circle', tone: 'error', badge: 'danger' },
+  pending: {
+    icon: 'hourglass-outline',
+    tone: 'iconTertiary',
+    badge: 'neutral',
   },
-  failed: {
-    icon: 'alert-circle',
-    tone: 'error',
-    badge: { text: 'receipts.review.notAdded', variant: 'danger' },
+  unmatched: {
+    icon: 'ellipse-outline',
+    tone: 'iconTertiary',
+    badge: 'neutral',
   },
-  pending: { icon: 'hourglass-outline', tone: 'iconTertiary' },
-  unmatched: { icon: 'ellipse-outline', tone: 'iconTertiary' },
-  skipped: { icon: 'remove-circle-outline', tone: 'iconTertiary' },
-  added: {
-    icon: 'checkmark-done-circle',
-    tone: 'success',
-    badge: { text: 'labels.added', variant: 'success' },
+  skipped: {
+    icon: 'remove-circle-outline',
+    tone: 'iconTertiary',
+    badge: 'neutral',
   },
+  added: { icon: 'checkmark-done-circle', tone: 'success', badge: 'success' },
   queued: {
     icon: 'cloud-upload-outline',
     tone: 'iconTertiary',
-    badge: { text: 'receipts.review.waitingBadge', variant: 'neutral' },
+    badge: 'neutral',
   },
 };
 
@@ -64,56 +66,36 @@ export function useReceiptReviewItems(
   return REVIEW_SECTION_ORDER.flatMap(section => {
     const inSection = rows.filter(row => reviewSectionOf(row) === section);
     return inSection.map((row, at) => {
-      const price = row.choice ? row.choice.price : row.price;
       const { icon, tone, badge } = STATUS_LOOK[row.status];
       const title = row.choice?.itemName ?? row.printed;
       const subtitle = reviewRowSubtitle(row, matchFailed, t, unitNamedBy);
-      // A line to add is badged only when it ticks a list line off.
-      const badgeLabel =
-        section === 'recorded' && row.status !== 'queued'
-          ? 'receipts.review.recordedBadge'
-          : badge?.text;
-      const badgeText =
-        badgeLabel && (row.status !== 'add' || row.onList)
-          ? t(badgeLabel)
-          : null;
-      const priceText =
-        price === undefined || price === null
-          ? null
-          : price === 0 && row.discount
-          ? t('receipts.review.free')
-          : money(price);
-      const discountText = row.discount
-        ? t('receipts.review.discountOff', { amount: money(row.discount) })
-        : null;
+      const badgeText = reviewRowBadge(row, t);
+      const { price, discount } = reviewRowPrice(row, money, t);
       return {
         id: String(row.index),
         title,
         subtitle,
-        badge:
-          badge && badgeText
-            ? { text: badgeText, variant: badge.variant }
-            : undefined,
+        badge: badgeText ? { text: badgeText, variant: badge } : undefined,
         accessibilityLabel: accessibilityLabelOf(
           title,
           subtitle,
           badgeText,
-          priceText,
-          priceText && discountText,
+          price,
+          price && discount,
         ),
         leftElement: <Icon name={icon} size="md" tone={tone} />,
         rightElement:
-          priceText === null ? undefined : (
+          price === null ? undefined : (
             <View style={styles.price}>
               <Text
                 role={rowType.title}
                 tone={section === 'toAdd' ? 'primary' : 'secondary'}
               >
-                {priceText}
+                {price}
               </Text>
-              {!!discountText && (
+              {!!discount && (
                 <Text role="caption" tone="success">
-                  {discountText}
+                  {discount}
                 </Text>
               )}
             </View>

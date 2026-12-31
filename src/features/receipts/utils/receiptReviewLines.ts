@@ -24,6 +24,12 @@ export interface ReceiptReviewLine {
   discount?: number;
 }
 
+/** A line its discounts paid for whole: its 0 is what it cost. */
+export const isMadeFree = (
+  price: number | null | undefined,
+  discount: number | undefined,
+): boolean => price === 0 && (discount ?? 0) > 0;
+
 /**
  * A line as printed, before an item is picked for it: its amount and price. A
  * printed size is its packages' contents, so the line counts the packages.

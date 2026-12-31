@@ -1,10 +1,11 @@
-import type { TranslateFn } from '#i18n';
+import type { TranslateFn, TranslationKey } from '#i18n';
 import { formatQuantityDisplay, type ShownUnit } from '#utils/formatQuantity';
 import type {
   ReceiptReviewRow,
   ReceiptRowStatus,
 } from '../hooks/useReceiptReview';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
+import { isMadeFree } from './receiptReviewLines';
 
 export type ReviewSection =
   | 'toAdd'
@@ -144,6 +145,48 @@ export function reviewRowSubtitle(
       );
     }
   }
+}
+
+const BADGE_KEYS: Partial<
+  Record<ReceiptRowStatus, TranslationKey<'receipts'>>
+> = {
+  add: 'labels.onYourList',
+  failed: 'receipts.review.notAdded',
+  added: 'labels.added',
+  queued: 'receipts.review.waitingBadge',
+};
+
+/** A line's badge; one to add has one only when it ticks a list line off. */
+export function reviewRowBadge(
+  row: ReceiptReviewRow,
+  t: TranslateFn<'receipts'>,
+): string | null {
+  if (row.status === 'add' && !row.onList) return null;
+  const key =
+    row.status === 'added' && row.choice?.notStocked
+      ? 'receipts.review.recordedBadge'
+      : BADGE_KEYS[row.status];
+  return key ? t(key) : null;
+}
+
+/** What was paid for a line, and what its discounts took off. */
+export function reviewRowPrice(
+  { choice, price: printed, discount }: ReceiptReviewRow,
+  money: (amount: number) => string,
+  t: TranslateFn<'receipts'>,
+): { price: string | null; discount: string | null } {
+  const price = choice ? choice.price : printed;
+  return {
+    price:
+      price === undefined || price === null
+        ? null
+        : isMadeFree(price, discount)
+        ? t('receipts.review.free')
+        : money(price),
+    discount: discount
+      ? t('receipts.review.discountOff', { amount: money(discount) })
+      : null,
+  };
 }
 
 export function reviewSectionTitle(

@@ -18,6 +18,7 @@ import { formatNumberForInput } from '#utils/formatters/number';
 import { isRecord } from '#utils/isRecord';
 import type { ReceiptLineChoice } from '#features/receipts/store/receiptDraftStore';
 import type { PickedPurchase } from '#features/receipts/domain/earlierPurchase';
+import type { ReceiptLineFact } from '#features/receipts/domain/lineFact';
 import { seedChoice, type ReceiptReviewLine } from './receiptReviewLines';
 
 const t = translateIn('receipts');
@@ -54,6 +55,16 @@ export interface ReceiptLineFormContext {
   /** The receipt's discounts cover the whole line, so it may be paid 0. */
   free: boolean;
 }
+
+/** The field a refusal on each line fact is shown on. */
+export const REFUSED_FIELDS: Record<
+  ReceiptLineFact,
+  'quantityInput' | 'priceInput' | 'itemName'
+> = {
+  quantity: 'quantityInput',
+  price: 'priceInput',
+  item: 'itemName',
+};
 
 const parsedQuantity = (value: string) => {
   const parsed = parseFractionalInput(value);
