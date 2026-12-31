@@ -51,6 +51,9 @@ type StackToEdit = EditedStack &
     | 'restockQuantity'
   >;
 
+/** A field a save can be refused over. */
+export type RefusedField = UnitChangeField | 'netWeightUnit';
+
 export interface UsePantryItemFormSubmitParams {
   itemId: string | undefined;
   currentPantryId: string | undefined | null;
@@ -60,12 +63,7 @@ export interface UsePantryItemFormSubmitParams {
   dirtyFields: PantryItemFormDirty;
   resolveUnitId: (id: string | null, symbol: string) => Promise<string | null>;
   /** Reports a problem the user can fix on the field it concerns. */
-  reportFieldError: (
-    field: UnitChangeField | 'netWeightUnit',
-    message: string,
-  ) => void;
-  /** Runs once every write was applied or queued; a refusal keeps the form open. */
-  onSuccess?: () => void;
+  reportFieldError: (field: RefusedField, message: string) => void;
 }
 
 /** The form's net weight and its resolved unit, when both are given. */
@@ -113,6 +111,7 @@ interface EditInput {
   currentItem: StackToEdit;
   itemId: string;
   edited: ReturnType<typeof editedAmount>;
+  onSaved: () => void;
 }
 
 /**
@@ -121,7 +120,7 @@ interface EditInput {
  */
 async function saveEdit(
   { updatePantryItem, unitChange, amountIn }: EditWrites,
-  { params, typed, currentItem, itemId, edited }: EditInput,
+  { params, typed, currentItem, itemId, edited, onSaved }: EditInput,
 ) {
   const typedUnit = (typed.unit || '').trim();
   const netWeightUnitText = (typed.netWeightUnit ?? '').trim();
@@ -202,7 +201,7 @@ async function saveEdit(
   } else if (movesUnit || Object.keys(changes).length > 0) {
     tellSaved(itemId, { isDated: changes.expiresOn !== undefined });
   }
-  params.onSuccess?.();
+  onSaved();
 }
 
 /**
@@ -219,7 +218,11 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
       ? formatQuantityForInput(unitChange.heldIn(params.itemId, unitId))
       : '';
 
-  const handleSave = async (typed: PantryItemFormValues) => {
+  /** `onSaved` runs once every write was applied or queued, never on a refusal. */
+  const handleSave = async (
+    typed: PantryItemFormValues,
+    onSaved: () => void,
+  ) => {
     if (!params.currentPantryId) {
       alertService.alert(t('labels.error'), t('itemForm.noPantrySelected'));
       return;
@@ -236,7 +239,7 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
     try {
       await saveEdit(
         { updatePantryItem, unitChange, amountIn },
-        { params, typed, currentItem, itemId, edited },
+        { params, typed, currentItem, itemId, edited, onSaved },
       );
     } catch (error) {
       errorService.reportError(error, {

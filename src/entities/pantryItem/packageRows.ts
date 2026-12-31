@@ -1269,7 +1269,7 @@ export function discardExpiredPackages(
   const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
   if (!stack || hasRunOut({ heldQuantity: stack.heldQuantity.value })) return;
   const isPast = ({ expiresOn }: Pick<StockPackage, 'expiresOn'>) =>
-    expiresOn !== null && isDiscardedOn(expiresOn, today);
+    isDiscardedOn(expiresOn, today);
   const isDiscarded = ownsRows
     ? discardOwned(edit, stack, isPast, now)
     : discardShown(edit, stack, isPast, now);

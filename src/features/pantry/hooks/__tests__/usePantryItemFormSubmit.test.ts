@@ -159,7 +159,7 @@ function renderSave({
       async (_id: string | null, typed: string) => units[typed] ?? null,
     ),
     reportFieldError: jest.fn(),
-    onSuccess: jest.fn(),
+    onSaved: jest.fn(),
   };
   const { result } = renderHookOnDevice(
     () =>
@@ -170,7 +170,6 @@ function renderSave({
         dirtyFields: {},
         resolveUnitId: fakes.resolveUnitId,
         reportFieldError: fakes.reportFieldError,
-        onSuccess: fakes.onSuccess,
         ...over,
       }),
     {
@@ -187,12 +186,10 @@ function renderSave({
   );
   /** Starts a save, as the Save button does. */
   const start = (values: Partial<PantryItemFormValues> = {}) =>
-    result.current.handleSave({
-      ...FORM,
-      unitId,
-      netWeightUnitId,
-      ...values,
-    });
+    result.current.handleSave(
+      { ...FORM, unitId, netWeightUnitId, ...values },
+      fakes.onSaved,
+    );
   return {
     ...fakes,
     server,
@@ -295,7 +292,7 @@ describe('the other fields', () => {
         },
       }),
     ]);
-    expect(form.onSuccess).toHaveBeenCalledTimes(1);
+    expect(form.onSaved).toHaveBeenCalledTimes(1);
   });
 
   // react-hook-form marks an edited list with a flag per entry.
@@ -327,7 +324,7 @@ describe('the other fields', () => {
     await form.save({ notes: 'Top shelf' });
 
     expect(sent(form.server)).toEqual(['UpdatePantryItem']);
-    expect(form.onSuccess).not.toHaveBeenCalled();
+    expect(form.onSaved).not.toHaveBeenCalled();
     expect(saidRecorded()).toEqual([]);
   });
 
@@ -336,7 +333,7 @@ describe('the other fields', () => {
 
     await form.save();
 
-    expect(form.onSuccess).toHaveBeenCalledTimes(1);
+    expect(form.onSaved).toHaveBeenCalledTimes(1);
     expect(form.server.received).toEqual([]);
     expect(saidRecorded()).toEqual([]);
   });
@@ -411,7 +408,7 @@ it('says a save failed when a step breaks, and keeps the form open', async () =>
     t('labels.error'),
     t('itemForm.updateFailed'),
   );
-  expect(form.onSuccess).not.toHaveBeenCalled();
+  expect(form.onSaved).not.toHaveBeenCalled();
 });
 
 describe('a unit change', () => {
@@ -463,7 +460,7 @@ describe('a unit change', () => {
       'PantryItemUnitChangePreview',
       'ChangePantryItemUnit',
     ]);
-    expect(form.onSuccess).toHaveBeenCalledTimes(1);
+    expect(form.onSaved).toHaveBeenCalledTimes(1);
   });
 
   it('offers the net weight as one package when the server asks for it', async () => {
@@ -591,7 +588,7 @@ describe('a unit change', () => {
     await saveAnswering(form, { unit: 'kg', notes: 'Top shelf' }, 'cancel');
 
     expect(sent(form.server)).toEqual(['PantryItemUnitChangePreview']);
-    expect(form.onSuccess).not.toHaveBeenCalled();
+    expect(form.onSaved).not.toHaveBeenCalled();
   });
 
   it('resolves a typed unit before changing to it', async () => {
@@ -654,7 +651,7 @@ describe('taking food out of the freezer', () => {
 
       await form.save({ storageState: to });
 
-      expect(form.onSuccess).toHaveBeenCalledTimes(1);
+      expect(form.onSaved).toHaveBeenCalledTimes(1);
       expect(info.mock.calls).toEqual(
         told
           ? [

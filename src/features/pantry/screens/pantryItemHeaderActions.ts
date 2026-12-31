@@ -1,12 +1,12 @@
 import type { TranslateFn } from '#i18n';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
-import { isDiscardedOn } from '#domain/expiry';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import type { PantryItemSheet } from '#features/pantry/components/PantryItemDetailSheets';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
 import type { PantryPermissions } from '#features/pantry/domain/pantryPermissions';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { solePackage, takesASize } from '#entities/pantryItem/domain/packages';
+import { hasExpiredStock } from '#entities/pantryItem/domain/stackExpiry';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 
@@ -43,18 +43,6 @@ export function pantryItemHeaderActions({
   openSheet,
   t,
 }: PantryItemHeaderActionsOptions): HeaderAction[] {
-  const isPast = (expiresOn: string | null) =>
-    expiresOn !== null && isDiscardedOn(expiresOn, today);
-  // The server discards the batches past their date and refuses where none is,
-  // whatever the condition says; a stack holding none goes whole.
-  const hasExpiredStock =
-    item.activeBatchCount === 0 && batches.length === 0
-      ? item.quantity > 0 &&
-        (item.condition === 'EXPIRED' || isPast(item.expiresOn))
-      : (item.quantity > 0 && isPast(item.earliestBatchExpiresOn)) ||
-        batches.some(
-          batch => batch.status === 'ACTIVE' && isPast(batch.expiresOn),
-        );
   const added = actions.addToListStatus === 'success';
   // Several parts each have their own menu, in "What you have".
   const sole = permissions.canEditItems ? solePackage(batches) : null;
@@ -130,7 +118,7 @@ export function pantryItemHeaderActions({
           },
         ] satisfies HeaderAction[])
       : []),
-    ...(hasExpiredStock && permissions.canEditItems
+    ...(permissions.canEditItems && hasExpiredStock(item, batches, today)
       ? ([
           {
             icon: 'close-circle-outline',

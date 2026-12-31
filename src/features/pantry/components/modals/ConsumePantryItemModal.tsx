@@ -1,30 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import {
-  Controller,
-  useController,
-  useForm,
-  type Control,
-} from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
+import { Controller, useController, type Control } from 'react-hook-form';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { Button } from '#components/molecules/Button';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import { FormInput } from '#components/atoms/FormInput';
 import { CollapsibleChipPicker } from '#features/pantry/components/CollapsibleChipPicker';
 import { DeductionAmount } from '#features/pantry/components/DeductionAmount';
-import {
-  allHeld,
-  deductionCap,
-  estimatedDrawOf,
-  judgeDeduction,
-  takesAllAsHeld,
-} from '#features/pantry/utils/judgeDeduction';
-import { actionLevelOf } from '#features/pantry/utils/deductionLevel';
+import { allHeld } from '#features/pantry/utils/judgeDeduction';
 import type { UsagePurpose } from '#entities/pantryItem/domain/usage';
 import { commonStyles } from '#styles/commonStyles';
+import { useConsumeForm } from '#features/pantry/hooks/useConsumeForm';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
   PantryActionHeader,
@@ -33,8 +21,6 @@ import {
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { Text } from '#components/atoms/Text';
 import { formatQuantityForInput } from '#utils/formatQuantity';
-import { reportValidationErrors } from '#utils/validation/common';
-import { Telemetry } from '#services/telemetry';
 import type {
   AmountGivenBy,
   PantryActionSharedState,
@@ -42,9 +28,8 @@ import type {
   UsedBatch,
 } from '#features/pantry/types';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { USE_PURPOSE_OPTIONS } from '#features/pantry/utils/usagePurposes';
 import {
-  consumeDefaults,
-  consumeSchema,
   untypedQuantity,
   type ConsumeFormValues,
 } from '#features/pantry/utils/consumeFormConfig';
@@ -59,18 +44,6 @@ interface ConsumePantryItemModalProps {
   onClose: () => void;
   onConfirm: (use: StatedUse) => Promise<unknown>;
 }
-
-const PURPOSE_OPTIONS: Array<{
-  labelKey: TranslationKey<'pantry'>;
-  value: UsagePurpose;
-}> = [
-  { labelKey: 'consumeItem.purposeCooking', value: 'COOKING' },
-  { labelKey: 'labels.mealPrep', value: 'MEAL_PREP' },
-  { labelKey: 'usagePurpose.SNACK', value: 'SNACK' },
-  { labelKey: 'labels.general', value: 'GENERAL' },
-  { labelKey: 'usagePurpose.GIFT', value: 'GIFT' },
-  { labelKey: 'consumeItem.purposeTransfer', value: 'TRANSFER' },
-];
 
 export const ConsumePantryItemModal: React.FC<ConsumePantryItemModalProps> = ({
   visible,
@@ -120,62 +93,14 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
   onConfirm,
 }) => {
   const { t } = useTranslation('pantry');
-  // Once sent, the stock as it was: the use is already off the live one, which
-  // would count it twice while the sheet closes.
-  const [sentFrom, setSentFrom] = useState<PantryActionSharedState | null>(
-    null,
-  );
-  const stock = sentFrom ?? shared;
-  const {
-    control,
-    handleSubmit,
-    trigger,
-    formState: { isDirty, isSubmitted },
-  } = useForm<ConsumeFormValues>({
-    resolver: yupResolver(consumeSchema),
-    defaultValues: consumeDefaults,
-    context: { shared: stock },
+  const { control, isDirty, stock, save } = useConsumeForm({
+    shared,
+    fromBatch,
+    onConfirm,
   });
   useSheetUnsavedInput(isDirty);
-  // A refusal shown stays true to the stock: a conversion landing or the stock
-  // moving checks the amount again.
-  const cap = deductionCap(stock);
-  useEffect(() => {
-    if (isSubmitted) void trigger('quantityInput');
-  }, [cap, isSubmitted, trigger]);
 
-  // The caller closes the sheet as the use is sent; a refusal puts the stock
-  // back and says why.
-  const submit = handleSubmit(
-    async ({ quantityInput, givenBy, purpose, notes }) => {
-      const judged = judgeDeduction(
-        quantityInput ?? untypedQuantity(shared),
-        shared,
-        'consume',
-      );
-      if (!judged.ok) return;
-      setSentFrom(shared);
-      const level = actionLevelOf(judged.amount, shared);
-      const quantity = level?.amount ?? judged.amount;
-      if (level?.of === 'package') {
-        Telemetry.trackEvent('package_amount_stated', {
-          where: 'use',
-          by: givenBy,
-        });
-      }
-      await onConfirm({
-        quantity,
-        all: takesAllAsHeld(quantity, shared, fromBatch),
-        purpose,
-        notes,
-        usageUnitId: shared.activeUnitId,
-        estimate: estimatedDrawOf(quantity, shared),
-      });
-    },
-    reportValidationErrors,
-  );
-
-  const purposeOptions = PURPOSE_OPTIONS.map(({ labelKey, value }) => ({
+  const purposeOptions = USE_PURPOSE_OPTIONS.map(({ labelKey, value }) => ({
     label: t(labelKey),
     value,
   }));
@@ -186,7 +111,7 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
         title={t('jobs.use')}
         confirmLabel={t('labels.save')}
         onClose={onClose}
-        onConfirm={pantryItem ? () => submit() : null}
+        onConfirm={pantryItem ? save : null}
       />
       {pantryItem ? (
         <ConsumeFields

@@ -118,7 +118,7 @@ function crossFieldRules(
  * to vouch for one that did not.
  */
 const FORM_OWNERS: Record<string, string> = {
-  editItemSchema: 'src/features/pantry/components/form/PantryItemForm.tsx',
+  editItemSchema: 'src/features/pantry/hooks/usePantryItemForm.ts',
   addPantryItemSchema:
     'src/features/pantry/components/modals/AddToPantrySheet/AddDetailsSheet.tsx',
   shoppingItemSchema:
@@ -135,8 +135,7 @@ const FORM_OWNERS: Record<string, string> = {
     'src/features/pantry/components/modals/RestockPantryItemModal.tsx',
   generateShoppingListSchema:
     'src/features/mealPlan/components/GenerateShoppingListSheet.tsx',
-  correctWeightSchema:
-    'src/features/pantry/components/modals/CorrectPackageSizeModal.tsx',
+  correctWeightSchema: 'src/features/pantry/hooks/useCorrectSizeForm.ts',
   packageSizeSchema: 'src/features/pantry/ui/PackageSizeSheet.tsx',
   reportContentSchema: 'src/features/profile/ui/ReportContentSheet.tsx',
 };

@@ -12,6 +12,7 @@ import type {
   ItemCondition,
   StorageState,
 } from '#entities/pantryItem/domain/pantryItem';
+import { storageStateSetBy } from '#entities/storageLocation/domain/storageLocation';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import { keptCategory } from '#entities/pantryItem/domain/keptCategory';
 import { useCategories } from '#entities/category/categoryData';
@@ -206,10 +207,8 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     location: StorageLocationOption | null,
   ) => {
     setSelectedStorageLocationId(locationId);
-    // `NONE` is "not applicable", so it leaves the chosen state alone.
-    if (location?.storageState && location.storageState !== 'NONE') {
-      setStorageState(location.storageState);
-    }
+    const kept = storageStateSetBy(location);
+    if (kept) setStorageState(kept);
   };
 
   // Handle page change

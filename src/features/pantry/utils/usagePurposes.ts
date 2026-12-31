@@ -15,6 +15,19 @@ const LABEL_KEYS: Record<UsagePurpose, TranslationKey<'pantry'>> = {
   WASTE: 'usagePurpose.WASTE',
 };
 
+/** What food was used for, as a use offers it, the likeliest first. */
+export const USE_PURPOSE_OPTIONS: ReadonlyArray<{
+  labelKey: TranslationKey<'pantry'>;
+  value: UsagePurpose;
+}> = [
+  { labelKey: 'consumeItem.purposeCooking', value: 'COOKING' },
+  { labelKey: 'labels.mealPrep', value: 'MEAL_PREP' },
+  { labelKey: 'usagePurpose.SNACK', value: 'SNACK' },
+  { labelKey: 'labels.general', value: 'GENERAL' },
+  { labelKey: 'usagePurpose.GIFT', value: 'GIFT' },
+  { labelKey: 'consumeItem.purposeTransfer', value: 'TRANSFER' },
+];
+
 /**
  * What moved the stock, as a history says it. The server can send a member
  * newer than this build, which reads as unknown, never as the raw member.

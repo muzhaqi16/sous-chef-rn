@@ -126,6 +126,26 @@ export const editItemSchema = object({
   brand: string(),
 });
 
+/** The form with no stack read yet. */
+export const EMPTY_FORM_VALUES: PantryItemFormValues = {
+  itemName: '',
+  brand: '',
+  brandId: '',
+  quantityInput: '',
+  unit: '',
+  unitId: '',
+  minQuantity: '',
+  restockQuantity: '',
+  netWeight: '',
+  netWeightUnit: '',
+  netWeightUnitId: '',
+  storageState: 'AMBIENT',
+  condition: 'GOOD',
+  location: '',
+  locationId: '',
+  notes: '',
+};
+
 /** What the form opens on: the stack as the device holds it. */
 type FilledFrom = Pick<
   StackWithUnit,

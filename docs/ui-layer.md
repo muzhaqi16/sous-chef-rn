@@ -821,11 +821,10 @@ The rules are in `ui.md` § Forms; the mechanisms:
   tap in the iOS title bar, Save included, scrolls the page to its top.
 - **A cap in the resolver's `context`** (what a stack holds, what a batch can
   give): `trigger` re-runs the field when the cap moves after a submit, so a
-  shown message follows it (`ConsumePantryItemModal`,
-  `RecordWastePantryItemModal`).
+  shown message follows it (`useConsumeForm`, `useWasteForm`).
 - **A form over data it reads** passes the seeded object as `values`, with
   `resetOptions: { keepDirtyValues: true }`, so a later read restates every
-  field the user has not touched (`PantryItemForm`, `PantrySettings`).
+  field the user has not touched (`usePantryItemForm`, `usePantrySettingsForm`).
 - **Lazy messages** (`const msg = key => () => t(key)`, pattern in
   `src/utils/validation/common.ts`). A schema is built once at module scope,
   so an eagerly-resolved message freezes whichever language was active at

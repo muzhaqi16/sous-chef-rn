@@ -107,10 +107,13 @@ export const dateOnceOpened = (
 
 /**
  * Whether the API discards a package of this date with its stack's expired
- * stock: a guess goes on its day of grace too, as the person has asked.
+ * stock: a guess goes on its day of grace too, as the person has asked. An
+ * undated one stays.
  */
-export const isDiscardedOn = (expiresOn: string, today: string): boolean =>
-  daysUntilExpiry(expiresOn, today) < 0;
+export const isDiscardedOn = (
+  expiresOn: string | null,
+  today: string,
+): boolean => expiresOn !== null && daysUntilExpiry(expiresOn, today) < 0;
 
 /**
  * Whether a date is past, as the API marks food expired: a stated one from the

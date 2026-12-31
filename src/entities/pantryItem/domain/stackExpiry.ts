@@ -2,6 +2,7 @@ import { addDaysToKey, daysBetweenKeys, toDateKey } from '#domain/dateKey';
 import {
   estimateKindOf,
   expiryAlert,
+  isDiscardedOn,
   readExpiry,
   type ExpiryKind,
 } from '#domain/expiry';
@@ -11,6 +12,7 @@ import {
   type PantryItemBatch,
   type StackStorage,
 } from './pantryItem';
+import type { PantryItemDetail } from './pantryItemDetail';
 
 interface DatedStack {
   readonly quantity: number;
@@ -31,6 +33,33 @@ export const isExpiringSoon = (stack: DatedStack, today: string): boolean =>
 /** You still have some, and its row says expired. A date of today is expiring. */
 export const isExpired = (stack: DatedStack, today: string): boolean =>
   alertOf(stack, today) === 'danger';
+
+/**
+ * Whether the stack holds stock to discard as expired. The server discards the
+ * batches past their date and refuses where none is, whatever the condition
+ * says; a stack holding none goes whole.
+ */
+export const hasExpiredStock = (
+  stack: Pick<
+    PantryItemDetail,
+    | 'quantity'
+    | 'condition'
+    | 'activeBatchCount'
+    | 'earliestBatchExpiresOn'
+    | 'expiresOn'
+  >,
+  batches: readonly Pick<PantryItemBatch, 'status' | 'expiresOn'>[],
+  today: string,
+): boolean =>
+  stack.activeBatchCount === 0 && batches.length === 0
+    ? stack.quantity > 0 &&
+      (stack.condition === 'EXPIRED' || isDiscardedOn(stack.expiresOn, today))
+    : (stack.quantity > 0 &&
+        isDiscardedOn(stack.earliestBatchExpiresOn, today)) ||
+      batches.some(
+        ({ status, expiresOn }) =>
+          status === 'ACTIVE' && isDiscardedOn(expiresOn, today),
+      );
 
 /**
  * The day stock bought today expires where nobody gives one, as the API

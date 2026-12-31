@@ -1,42 +1,21 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { View } from 'react-native';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
+import { Controller } from 'react-hook-form';
 import { useTranslation } from '#i18n';
 import { FormInput } from '#components/atoms/FormInput';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
-import {
-  useHeldUnitResolver,
-  useResolveUnit,
-} from '#features/catalog/hooks/useResolveUnit';
+import { useCorrectSizeForm } from '#features/pantry/hooks/useCorrectSizeForm';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
-import type { UnitType } from '#domain/measure';
 import {
   usePantryItem,
   usePantryItemBatch,
 } from '#entities/pantryItem/pantryItemData';
-import { formatNumberForInput } from '#utils/formatters/number';
-import {
-  formatNetWeightDisplay,
-  unitLabel,
-  formatReading,
-} from '#utils/formatQuantity';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
-import {
-  correctWeightSchema,
-  correctWeightDefaults,
-  parseWeight,
-  type CorrectWeightFormValues,
-} from '#features/pantry/utils/correctWeightFormConfig';
-import { reportValidationErrors } from '#utils/validation/common';
-import { executeWithLoadingState } from '#utils/finallyHelpers';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
-import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { currentReading } from '#domain/measure';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 interface CorrectPackageSizeModalProps {
@@ -90,129 +69,9 @@ const CorrectPackageSizeForm: React.FC<
   }
 > = ({ pantryItemId, batchId, onClose, onConfirm }) => {
   const { t } = useTranslation('pantry');
-  const pantryItem = usePantryItem(pantryItemId);
-  const batch = usePantryItemBatch(batchId);
-  const readingSystem = useReadingSystem();
-  // A batch's size is in its own unit; one with none takes the stack's.
-  const sizeUnit = batch?.netWeightUnit ?? pantryItem?.netWeightUnit ?? null;
-  const netWeightUnitId = sizeUnit?.id;
-  const sizeReading = currentReading(
-    batch?.packageSize,
-    { value: batch?.netWeight, unitId: netWeightUnitId },
-    readingSystem,
-  );
-  const remainingReading = currentReading(
-    batch?.remaining,
-    { value: batch?.remainingNetWeight, unitId: netWeightUnitId },
-    readingSystem,
-  );
-
-  // A package with no weight is as big as the pieces it holds.
-  const pieces =
-    pantryItem && batch && batch.netWeight === null
-      ? batch.portionsPerTrackingUnit ?? pantryItem.portionsPerTrackingUnit
-      : null;
-  const pieceUnit = pieces === null ? null : pantryItem?.portionUnit ?? null;
-
-  // As stored, not as the reading above rounds it: a correction that leaves the
-  // size as it opened leaves it as it was.
-  const seed: CorrectWeightFormValues | undefined =
-    pantryItem && batch
-      ? {
-          weightInput: formatNumberForInput(
-            pieceUnit ? pieces : batch.netWeight,
-          ),
-          unitDisplay: unitLabel(pieceUnit ?? sizeUnit),
-          selectedUnitId: (pieceUnit ?? sizeUnit)?.id ?? null,
-          selectedUnitType: pieceUnit?.type ?? null,
-          definesCount: false,
-          reason: '',
-        }
-      : undefined;
-  const {
-    control,
-    handleSubmit,
-    setValue,
-    setError,
-    getValues,
-    trigger,
-    formState: { isDirty, isSubmitted },
-  } = useForm<CorrectWeightFormValues>({
-    resolver: yupResolver(correctWeightSchema),
-    defaultValues: seed ?? correctWeightDefaults(),
-  });
+  const { control, isDirty, held, definesCount, selectUnit, saving, save } =
+    useCorrectSizeForm({ pantryItemId, batchId, onDone: onClose, onConfirm });
   useSheetUnsavedInput(isDirty);
-  const definesCount = useWatch({ control, name: 'definesCount' });
-
-  const takeUnit = (unitId: string | null, unitType: UnitType | null) => {
-    setValue('selectedUnitId', unitId, { shouldDirty: true });
-    setValue('selectedUnitType', unitType);
-    setValue(
-      'definesCount',
-      unitType === 'COUNT' && unitId !== pantryItem?.portionUnitId,
-    );
-    // The reason rule reads `definesCount`.
-    if (isSubmitted) void trigger('reason');
-  };
-  // A unit typed and not picked goes as the unit it names: a held one as it is
-  // typed, else one the API names on confirm.
-  const { pickedOrHeld } = useHeldUnitResolver();
-  const { unitToAdopt } = useResolveUnit();
-  const handleUnitSelected = (
-    unitId: string | null,
-    unitName: string | null,
-    unitType?: UnitType | null,
-  ) => {
-    const named = pickedOrHeld(unitId, unitType, getValues('unitDisplay'));
-    takeUnit(named.id, named.type);
-    if (unitName) setValue('unitDisplay', unitName, { shouldDirty: true });
-  };
-  const adoptTypedUnit = async () => {
-    const typed = getValues();
-    const unit = await unitToAdopt(typed.unitDisplay, typed.selectedUnitId);
-    if (!unit) return;
-    takeUnit(unit.id, unit.type);
-    setValue('unitDisplay', unit.label);
-  };
-
-  const [isSaving, setIsSaving] = useState(false);
-  // Reaching here means the schema passed; a refusal renders under its field.
-  // A unit is the one its text names, never the size's earlier one.
-  const submit = handleSubmit(async values => {
-    const unitId = values.selectedUnitId;
-    if (!unitId) {
-      setError('unitDisplay', { message: t('packageSize.unitRequired') });
-      return;
-    }
-    setIsSaving(true);
-    const refused = await onConfirm({
-      amount: parseWeight(values),
-      unitId,
-      unitType: values.selectedUnitType,
-      reason: values.reason.trim(),
-    });
-    setIsSaving(false);
-    if (refused) {
-      setError('weightInput', { type: 'server', message: refused });
-      return;
-    }
-    onClose();
-  }, reportValidationErrors);
-  const handleConfirm = () => {
-    void executeWithLoadingState(adoptTypedUnit, setIsSaving).then(() =>
-      submit(),
-    );
-  };
-
-  const sizeText = sizeReading
-    ? formatReading(sizeReading)
-    : formatNetWeightDisplay(
-        pieceUnit ? pieces : batch?.netWeight,
-        pieceUnit ?? sizeUnit,
-      );
-  const remainingText = remainingReading
-    ? formatReading(remainingReading)
-    : formatNetWeightDisplay(batch?.remainingNetWeight, sizeUnit);
 
   return (
     <>
@@ -221,31 +80,33 @@ const CorrectPackageSizeForm: React.FC<
           title={t('correctWeight.title')}
           onClose={onClose}
           confirm={{
-            onPress: handleConfirm,
+            onPress: () => {
+              void save();
+            },
             accessibilityLabel: t('correctWeight.correct'),
-            loading: isSaving,
+            loading: saving,
           }}
         />
       </SheetHeaderSlot>
-      {!!pantryItem && !!batch && (
+      {!!held && (
         <>
           <View style={commonStyles.bottomSheetItemInfo}>
             <Text role="heading" style={commonStyles.bottomSheetItemName}>
-              {pantryItem.name}
+              {held.name}
             </Text>
-            {!!sizeText && (
+            {!!held.size && (
               <View style={commonStyles.bottomSheetItemRow}>
                 <Text role="body" tone="secondary">
                   {t('correctWeight.netWeightPrefix')}
-                  {sizeText}
+                  {held.size}
                 </Text>
               </View>
             )}
-            {!!remainingText && (
+            {!!held.remaining && (
               <View style={commonStyles.bottomSheetItemRow}>
                 <Text role="body" tone="secondary">
                   {t('labels.remaining')}
-                  {remainingText}
+                  {held.remaining}
                 </Text>
               </View>
             )}
@@ -267,7 +128,7 @@ const CorrectPackageSizeForm: React.FC<
                     sizeError={sizeState.error?.message}
                     unit={unit.value}
                     onUnitChange={unit.onChange}
-                    onUnitSelected={handleUnitSelected}
+                    onUnitSelected={selectUnit}
                     unitError={unitState.error?.message}
                   />
                 )}
