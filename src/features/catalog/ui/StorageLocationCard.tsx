@@ -127,7 +127,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
       onPress={onEdit}
       rightActions={[
         editAction(t('labels.edit'), onEdit),
-        deleteAction(t('labels.delete'), onDelete),
+        { ...deleteAction(t('labels.delete'), onDelete), haptic: false },
       ]}
       onSwipeableWillOpen={onSwipeableWillOpen}
     />

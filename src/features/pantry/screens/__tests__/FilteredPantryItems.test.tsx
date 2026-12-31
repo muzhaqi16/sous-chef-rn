@@ -23,6 +23,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { confirmAlert, lastAlert } from '#/test-utils/alerts';
 import { rowActions, takeRowAction } from '#/test-utils/rowActions';
 import { nextSaid, saidRecorded } from '#/test-utils/stockMessages';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
@@ -277,7 +278,7 @@ describe('a row', () => {
     },
   );
 
-  it('leaves the list when it is deleted, saying what went', async () => {
+  it('leaves the list when it is deleted, which asks first and says so after', async () => {
     const server = openScreen({
       mode: 'expired',
       server: new EdgeServer().answers(DeletePantryItemDocument, {
@@ -289,12 +290,18 @@ describe('a row', () => {
     });
 
     takeRowAction('Salmon', 'delete');
+    expect(lastAlert()).toMatchObject({
+      title: t('labels.deleteNamed', { name: 'Salmon' }),
+      body: t('deleteItem.takes'),
+    });
+    expect(screen.getByText('Salmon')).toBeVisible();
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
+
+    confirmAlert();
     await server.answered(DeletePantryItemDocument);
 
     expect(screen.queryByText('Salmon')).not.toBeOnTheScreen();
-    expect(saidRecorded()).toEqual([
-      'Deleted Salmon | With its place, minimum and history',
-    ]);
+    expect(saidRecorded()).toEqual(['Deleted Salmon']);
   });
 
   // The page that holds what put it on the list, so the fix is one press away.

@@ -5,8 +5,6 @@
   },
   "deleteItem": {
     "done": "U fshi: {{name}}",
-    "withIt": "Bashkë me vendndodhjen, minimumin dhe historikun",
-    "withOthers": "Edhe {{names}}, bashkë me vendndodhjen, minimumin dhe historikun",
     "takes": "Fshihen edhe vendndodhja, minimumi dhe historiku.",
     "takesOthers": "Fshihet edhe {{names}}, që është i njëjti ushqim. Fshihen edhe vendndodhja, minimumi dhe historiku."
   },

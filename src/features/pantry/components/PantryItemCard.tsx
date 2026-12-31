@@ -16,6 +16,7 @@ import {
 } from './PantryActionsContext';
 import { imageUrl } from '#domain/image';
 import { useIsPendingSync } from '#hooks/offline/useIsPendingSync';
+import { askToDelete } from '#features/pantry/hooks/finishedFood';
 import { usePendingUses } from '#features/pantry/hooks/usePendingUses';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { useToday } from '#hooks/app/useToday';
@@ -100,7 +101,9 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     onFixCount:
       isOutOfStock && onItemFixCount ? () => onItemFixCount(id) : undefined,
     onEdit: onItemEdit ? () => onItemEdit(id) : undefined,
-    onDelete: remove && (() => (onRemove ? onRemove(remove) : remove())),
+    onDelete:
+      remove &&
+      (() => askToDelete(id, () => (onRemove ? onRemove(remove) : remove()))),
     t,
   });
 

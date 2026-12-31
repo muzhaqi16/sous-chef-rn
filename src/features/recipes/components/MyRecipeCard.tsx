@@ -51,7 +51,7 @@ export const MyRecipeCard: React.FC<MyRecipeCardProps> = ({
       onPress={() => onPress(recipe.id)}
       actions={[
         editAction(t('labels.edit'), () => onEdit(recipe.id)),
-        deleteAction(t('labels.delete'), onDelete),
+        { ...deleteAction(t('labels.delete'), onDelete), haptic: false },
       ]}
       onSwipeableWillOpen={onSwipeableWillOpen}
     />

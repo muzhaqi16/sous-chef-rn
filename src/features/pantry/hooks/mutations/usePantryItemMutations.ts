@@ -6,7 +6,7 @@
 
 import type { RemoveItemInputs } from '#features/pantry/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { useFinishedFood } from '#features/pantry/hooks/useFinishedFood';
+import { finishedStacksOf } from '#features/pantry/hooks/finishedFood';
 import { useTranslation } from '#i18n';
 import { deletePantryItemWrite } from '#features/pantry/offline/localWrites';
 
@@ -18,7 +18,6 @@ export function usePantryItemMutations({
   pantryId,
 }: UsePantryItemMutationsOptions) {
   const { t } = useTranslation('pantry');
-  const { stacksOf } = useFinishedFood();
 
   const deleteItem = useLocalWrite(deletePantryItemWrite, {
     fallback: t('errors.deleteItemFailed'),
@@ -35,7 +34,7 @@ export function usePantryItemMutations({
     }
 
     const inputs: RemoveItemInputs = { pantryId };
-    const others = stacksOf(itemId).filter(({ id }) => id !== itemId);
+    const others = finishedStacksOf(itemId).filter(({ id }) => id !== itemId);
     // Its own row goes last: until then it stands for the others in the list.
     const settled = await Promise.all(
       [...others.map(({ id }) => id), itemId].map(id =>

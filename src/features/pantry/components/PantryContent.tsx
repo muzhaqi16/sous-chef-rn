@@ -169,7 +169,7 @@ export const PantryContent = ({
   const itemActions: PantryItemActions = {
     onItemPress,
     onItemEdit,
-    // Saved at the tap; the row slides out in its place.
+    // Saved once the row's question is answered; the row slides out in its place.
     onItemDelete: onItemDelete
       ? (id: string) => {
           presence.slideOut(id);

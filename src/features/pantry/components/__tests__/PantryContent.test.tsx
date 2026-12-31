@@ -30,6 +30,7 @@ import { addPackage, EMPTY_SCAN_LIST } from '#features/pantry/domain/scanList';
 import { changeScanList } from '#features/pantry/store/scanListStore';
 import { useStore } from '#store/index';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+import { confirmAlert } from '#/test-utils/alerts';
 import { takeRowAction } from '#/test-utils/rowActions';
 
 const t = translateIn('pantry');
@@ -367,6 +368,8 @@ describe('the rows', () => {
     });
 
     takeRowAction('Milk', 'delete');
+    expect(slides).toHaveLength(0);
+    confirmAlert();
 
     expect(screen.getByText('Milk')).toBeTruthy();
     act(() => {
@@ -375,12 +378,14 @@ describe('the rows', () => {
     expect(screen.queryByText('Milk')).toBeNull();
   });
 
-  it('deletes a stack at the tap, while its row slides away', () => {
+  it('deletes a stack once confirmed, while its row slides away', () => {
     withTiming.mockImplementation(toValue => toValue);
     const onItemDelete = jest.fn();
     renderContent({ onItemDelete }, MILK);
 
     takeRowAction('Milk', 'delete');
+    expect(onItemDelete).not.toHaveBeenCalled();
+    confirmAlert();
 
     expect(onItemDelete).toHaveBeenCalledWith('i1');
     expect(screen.getByText('Milk')).toBeTruthy();

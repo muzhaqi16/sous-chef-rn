@@ -21,6 +21,7 @@ import {
   renderTabOnDevice,
 } from '#/test-utils/builders/homeTabs';
 import { standIn, standInText } from '#/test-utils/builders/renderOnDevice';
+import { confirmAlert, lastAlert } from '#/test-utils/alerts';
 import { rowActions, takeRowAction } from '#/test-utils/rowActions';
 import { nextSaid, saidRecorded } from '#/test-utils/stockMessages';
 import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
@@ -667,7 +668,7 @@ describe('food that has run out', () => {
     expect(shownOf(...foods)).toEqual(['Oat drink']);
   });
 
-  it('is deleted whole from its row, saying what went once it has, as food in stock is', async () => {
+  it('is deleted whole from its row once confirmed, as food in stock is, and said when it has gone', async () => {
     const server = new EdgeServer()
       .answersFrom(DeletePantryItemDocument, ({ input }) => ({
         deletePantryItem: {
@@ -681,6 +682,14 @@ describe('food that has run out', () => {
     const foods = ['Rice', 'Oat drink', 'Oat milk'];
 
     takeRowAction('Oat milk', 'delete');
+    expect(lastAlert()).toMatchObject({
+      title: t('labels.deleteNamed', { name: 'Oat milk' }),
+      body: t('deleteItem.takesOthers', { names: 'Oat drink' }),
+    });
+    expect(shownOf(...foods).sort()).toEqual(['Oat milk', 'Rice']);
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
+
+    confirmAlert();
     await server.receives(DeletePantryItemDocument, 2);
 
     expect(shownOf(...foods)).toEqual(['Rice']);
@@ -691,19 +700,17 @@ describe('food that has run out', () => {
     await act(() => oatSaid);
     const riceSaid = nextSaid();
     takeRowAction('Rice', 'delete');
+    confirmAlert();
     await act(() => riceSaid);
-    expect(saidRecorded()).toEqual([
-      'Deleted Oat milk | And Oat drink, with their place, minimum and history',
-      'Deleted Rice | With its place, minimum and history',
-    ]);
+    expect(saidRecorded()).toEqual(['Deleted Oat milk', 'Deleted Rice']);
 
     await pickPlace('all');
     const eggsSaid = nextSaid();
     takeRowAction('Eggs', 'delete');
+    expect(lastAlert().body).toBe(t('deleteItem.takes'));
+    confirmAlert();
     await act(() => eggsSaid);
-    expect(saidRecorded().at(-1)).toBe(
-      'Deleted Eggs | With its place, minimum and history',
-    );
+    expect(saidRecorded().at(-1)).toBe('Deleted Eggs');
   });
 
   it('is said to have gone to the filter, unless another row holds the food', async () => {

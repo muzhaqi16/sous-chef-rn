@@ -1,5 +1,5 @@
 import { errorService } from '#services/errorService';
-import { useFinishedFood } from '#features/pantry/hooks/useFinishedFood';
+import { deletedText } from '#features/pantry/hooks/finishedFood';
 import { usePantryJobs } from '#features/pantry/hooks/usePantryJobs';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
@@ -20,7 +20,6 @@ export function usePantryItemActions({
   navigateTo,
 }: UsePantryItemActionsOptions) {
   const jobs = usePantryJobs(pantryId);
-  const { deletedWords } = useFinishedFood();
 
   const handleEditItem = (itemId: string) => {
     navigateTo.pantryItem({ itemId });
@@ -28,11 +27,9 @@ export function usePantryItemActions({
 
   const handleDeleteItem = async (itemId: string) => {
     try {
-      const deleted = deletedWords(itemId);
+      const said = deletedText(itemId);
       if (!(await removeItem(itemId))) return;
-      if (deleted) {
-        toastService.success(deleted.title, { detail: deleted.detail });
-      }
+      if (said) toastService.success(said);
       Telemetry.trackEvent('delete_pantry_item_success', { item_id: itemId });
     } catch (error) {
       errorService.reportError(error, {

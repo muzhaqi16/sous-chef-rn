@@ -5,8 +5,6 @@
   },
   "deleteItem": {
     "done": "Eliminado: {{name}}",
-    "withIt": "Con su ubicación, su mínimo y su historial",
-    "withOthers": "Y también {{names}}, con su ubicación, su mínimo y su historial",
     "takes": "También se borran su ubicación, su mínimo y su historial.",
     "takesOthers": "También se elimina {{names}}, que es el mismo alimento. Se borran su ubicación, su mínimo y su historial."
   },

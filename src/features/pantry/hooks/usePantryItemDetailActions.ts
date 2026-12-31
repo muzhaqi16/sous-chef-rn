@@ -29,7 +29,7 @@ import {
   unitLabel,
 } from '#utils/formatQuantity';
 import { destructiveConfirm } from '#services/destructiveConfirm';
-import { useFinishedFood } from '#features/pantry/hooks/useFinishedFood';
+import { askToDelete, deletedText } from '#features/pantry/hooks/finishedFood';
 import { useBatchOpening } from '#features/pantry/hooks/useBatchOpening';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import type {
@@ -138,8 +138,6 @@ export function usePantryItemDetailActions({
     pantryId: resolvedPantryId ?? '',
   });
 
-  const { otherNamesOf, deletedWords } = useFinishedFood();
-
   const { addToList } = useAddPantryItemToShoppingList();
 
   const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste();
@@ -162,15 +160,13 @@ export function usePantryItemDetailActions({
       alertService.alert(t('labels.error'), t('errors.deleteItemFailed'));
       return;
     }
-    const deleted = deletedWords(itemId);
+    const said = deletedText(itemId);
     // Leaves at once, as the removal lands on the device before the API
     // answers. A refusal puts the row back in the list, and `removeItem` says so.
     goBack();
     void removeItem(itemId).then(
       isGone => {
-        if (isGone && deleted) {
-          toastService.success(deleted.title, { detail: deleted.detail });
-        }
+        if (isGone && said) toastService.success(said);
       },
       (error: unknown) => {
         errorService.reportError(error, {
@@ -181,18 +177,7 @@ export function usePantryItemDetailActions({
     );
   };
 
-  const handleDelete = () => {
-    const name = item?.name;
-    const others = otherNamesOf(itemId);
-    alertService.alert(
-      // Names what goes, so the confirmation can't be read against another item.
-      name ? t('labels.deleteNamed', { name }) : t('labels.delete'),
-      others
-        ? t('deleteItem.takesOthers', { names: others })
-        : t('deleteItem.takes'),
-      destructiveConfirm(t('labels.delete'), confirmDelete),
-    );
-  };
+  const handleDelete = () => askToDelete(itemId, confirmDelete);
 
   const handleAddToShoppingList = async () => {
     if (!item) return;
