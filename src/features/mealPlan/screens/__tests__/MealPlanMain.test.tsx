@@ -57,7 +57,7 @@ import {
   AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
   CreateShoppingListDocument,
-  UpdateShoppingListItemDocument,
+  BulkUpdateShoppingListItemNotesDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   RecordPantryStockCheckDocument,
@@ -419,8 +419,8 @@ describe('the meal plan tab', () => {
       const server = new EdgeServer()
         // The queue takes each write to the list, whose own rows stand.
         .answers(CreateShoppingListDocument, { createShoppingList: null })
-        .answers(UpdateShoppingListItemDocument, {
-          updateShoppingListItem: null,
+        .answers(BulkUpdateShoppingListItemNotesDocument, {
+          bulkUpdateShoppingListItemNotes: null,
         })
         .answers(BulkRemoveItemsFromShoppingListDocument, {
           bulkRemoveItemsFromShoppingList: null,
@@ -517,6 +517,7 @@ describe('the meal plan tab', () => {
       const firstRound = [RICE, LENTILS, FLOUR, BREAD, OATS];
       const { server, user } = await makeList([...firstRound, SUGAR]);
       const left = { value: 100, unitId: 'unit-g' };
+      const none = { value: 0, unitId: 'unit-pc' };
       server.answers(RecordPantryStockCheckDocument, {
         recordPantryStockCheck: {
           __typename: 'RecordPantryStockCheckPayload',
@@ -533,6 +534,23 @@ describe('the meal plan tab', () => {
                 heldQuantity: left,
                 amountLeft: { ...left, metric: left, imperial: left },
                 trackingUnit: { id: 'unit-g' },
+                packageSize: null,
+                remaining: null,
+                expiresOn: null,
+                version: 2,
+              },
+            },
+            {
+              pantryItemId: stackOf(BREAD),
+              didSucceed: true,
+              failure: null,
+              pantryItem: {
+                id: stackOf(BREAD),
+                itemName: 'Bread',
+                quantity: { value: 0 },
+                heldQuantity: none,
+                amountLeft: { ...none, metric: none, imperial: none },
+                trackingUnit: { id: 'unit-pc' },
                 packageSize: null,
                 remaining: null,
                 expiresOn: null,
@@ -581,6 +599,7 @@ describe('the meal plan tab', () => {
         '100',
       );
       await answer(FLOUR, 'USED_UP');
+      await answer(BREAD, 'USED_UP');
       await user.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
       await server.answered(RecordPantryStockCheckDocument);
 
@@ -588,10 +607,23 @@ describe('the meal plan tab', () => {
         t('generateShoppingList.cameOff', { count: 1 }),
       );
       expect(screen.getByText('Have 100 g of the 400 g needed')).toBeVisible();
+      expect(screen.getByText('None left at home')).toBeVisible();
+      expect(
+        server.requestsFor(BulkUpdateShoppingListItemNotesDocument),
+      ).toMatchObject([
+        {
+          input: {
+            lineNotes: [
+              { notes: 'Have 100 g of the 400 g needed' },
+              { notes: 'None left at home' },
+            ],
+          },
+        },
+      ]);
       expect(
         screen.getByText('May have 1 kg, enough if still there'),
       ).toBeVisible();
-      expect(screen.getByText(offerOf(4))).toBeVisible();
+      expect(screen.getByText(offerOf(3))).toBeVisible();
       await user.press(
         screen.getByRole('button', { name: /1 at home when checked, Rice/ }),
       );

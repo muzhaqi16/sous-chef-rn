@@ -64,6 +64,7 @@ import {
   AddItemToShoppingListDocument,
   BulkDeleteShoppingListsDocument,
   BulkRemoveItemsFromShoppingListDocument,
+  BulkUpdateShoppingListItemNotesDocument,
   CancelShoppingListRecurrenceDocument,
   CompleteShoppingListDocument,
   CorrectPurchasedItemsStoreDocument,
@@ -420,6 +421,30 @@ const correctStoreMutator: RowMutator<CorrectStoreInputs> = {
   },
 };
 
+/** The note each line of a batch takes, as its input states it. */
+const lineNotesOf = (
+  variables: OperationVariables,
+): { id: string; notes: string }[] => {
+  const { lineNotes } = inputOf(variables);
+  return Array.isArray(lineNotes)
+    ? lineNotes.flatMap((entry: unknown) =>
+        isRecord(entry) &&
+        typeof entry.id === 'string' &&
+        typeof entry.notes === 'string'
+          ? [{ id: entry.id, notes: entry.notes }]
+          : [],
+      )
+    : [];
+};
+
+const lineNotesMutator: RowMutator = {
+  apply: (edit, { variables }) => {
+    for (const { id, notes } of lineNotesOf(variables)) {
+      edit.patch(SHOPPING_LIST_ITEM_TABLE, id, { notes });
+    }
+  },
+};
+
 /** The other lists `ownerId` owns that hold their default. */
 const otherDefaults = (
   read: RowRead,
@@ -671,6 +696,14 @@ export const correctPurchasedItemsStoreWrite = defineRowWrite(
     refusedRows: keepElements('ids', inputs => inputs),
   },
 );
+export const bulkUpdateShoppingListItemNotesWrite = defineRowWrite(
+  BulkUpdateShoppingListItemNotesDocument,
+  {
+    subject: { key: 'lineNotes' },
+    rows: lineNotesMutator,
+    refusedRows: keepElements('lineNotes', inputs => inputs),
+  },
+);
 export const updateShoppingListWrite = defineRowWrite(
   UpdateShoppingListDocument,
   { rows: listFieldsMutator },
@@ -902,6 +935,7 @@ export const LIST_ROW_WRITES: readonly RegisteredRowWrite[] = [
   removeItemFromShoppingListWrite,
   bulkRemoveItemsFromShoppingListWrite,
   correctPurchasedItemsStoreWrite,
+  bulkUpdateShoppingListItemNotesWrite,
   updateShoppingListWrite,
   completeShoppingListWrite,
   markShoppingListAsActiveWrite,

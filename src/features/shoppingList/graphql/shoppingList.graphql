@@ -824,6 +824,50 @@ mutation CorrectPurchasedItemsStore($input: CorrectPurchasedItemsStoreInput!) {
   }
 }
 
+mutation BulkUpdateShoppingListItemNotes(
+  $input: BulkUpdateShoppingListItemNotesInput!
+) {
+  bulkUpdateShoppingListItemNotes(input: $input) {
+    __typename
+    ... on BulkUpdateShoppingListItemNotesPayload {
+      converged
+      results {
+        shoppingListItemId
+        didSucceed
+        failure {
+          code
+          disposition
+          message
+          errorId
+        }
+        shoppingListItem {
+          id
+          ...ShoppingListItemReaders
+          ...UpdateShoppingListItem_item
+        }
+      }
+      shoppingList {
+        id
+        ...ShoppingListReaders
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
 mutation ShareShoppingList($input: ShareShoppingListInput!) {
   shareShoppingList(input: $input) {
     __typename
