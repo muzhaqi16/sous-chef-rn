@@ -20,7 +20,7 @@ import { fromDateKey, toDateKey } from '#domain/dateKey';
 import type {
   ScannedProductFormContext,
   ScannedProductFormValues,
-} from './scannedProductFormConfig';
+} from '#features/barcode/utils/scannedProductFormConfig';
 
 /**
  * What a scanned product adds, in its sheet: the amount, what each package

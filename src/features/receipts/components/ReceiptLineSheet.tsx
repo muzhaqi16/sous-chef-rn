@@ -37,7 +37,7 @@ import {
   type ReceiptLineAmountSeed,
   type ReceiptLineFormContext,
   type ReceiptLineFormValues,
-} from './receiptLineFormConfig';
+} from '#features/receipts/utils/receiptLineFormConfig';
 import { receiptsTestIDs } from '../testIDs';
 import { useEarlierPurchases } from '../hooks/useEarlierPurchases';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';

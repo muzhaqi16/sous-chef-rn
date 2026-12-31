@@ -8,7 +8,7 @@ import { MembersList } from './MembersList';
 import { RowCard } from '#components/atoms/RowCard';
 import { ListItem } from '#components/molecules/ListItem';
 import { homeTestIDs } from '#features/home/testIDs';
-import { useHomeCard } from './useHomeCard';
+import { useHomeCard } from '#features/home/hooks/useHomeCard';
 
 interface HomeCardProps {
   homeId: string;

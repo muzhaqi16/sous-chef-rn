@@ -5,8 +5,8 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
-import { MyReviewSubmissionsDocument } from '../useMyReports.generated';
-import { useMyReports } from '../useMyReports';
+import { MyReviewSubmissionsDocument } from '#features/profile/hooks/useMyReports.generated';
+import { useMyReports } from '#features/profile/hooks/useMyReports';
 
 /** Page one ends at `cursor-1`; asking past it returns the older report. */
 const paging = () =>

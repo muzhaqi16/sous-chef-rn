@@ -45,8 +45,11 @@ import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
 import { useSuggestionCounts } from '#features/recipes/hooks/useSuggestionCounts';
 import { todayTestIDs } from '#features/today/testIDs';
 import { useMarkFullyDrawn } from './useMarkFullyDrawn';
-import { useReportTodayReady } from './useReportTodayReady';
-import { SUGGESTION_PREVIEW, useTodayOverview } from './useTodayOverview';
+import { useReportTodayReady } from '#features/today/hooks/useReportTodayReady';
+import {
+  SUGGESTION_PREVIEW,
+  useTodayOverview,
+} from '#features/today/hooks/useTodayOverview';
 
 /** The app's first tab: the household's overview and its app-wide controls. */
 export const TodayMain: React.FC = () => {

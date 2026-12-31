@@ -13,7 +13,7 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { createRemoveFromParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
-import { HomeInviteSurfaceDocument } from '#features/home/components/useHomeInviteSurface.generated';
+import { HomeInviteSurfaceDocument } from '#features/home/hooks/useHomeInviteSurface.generated';
 import { DeleteHomeInviteDocument } from '#operations/home/home.generated';
 import {
   handleQueueFailure,

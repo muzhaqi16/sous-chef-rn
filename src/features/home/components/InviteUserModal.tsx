@@ -20,7 +20,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import {
   inviteUserSchema,
   type InviteUserFormValues,
-} from './inviteUserFormConfig';
+} from '#features/home/utils/inviteUserFormConfig';
 
 interface InviteUserModalProps {
   visible: boolean;

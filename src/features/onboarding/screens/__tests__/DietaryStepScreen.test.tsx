@@ -16,7 +16,7 @@ import {
 import { useStore } from '#store';
 import { lightTheme } from '#theme/themes';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { CommonlyAvoidedFoodsDocument } from '#features/profile/ui/useFoodSearch.generated';
+import { CommonlyAvoidedFoodsDocument } from '#features/profile/hooks/useFoodSearch.generated';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { onboardingScreens } from '../registration';
 

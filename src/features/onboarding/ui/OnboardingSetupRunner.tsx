@@ -9,7 +9,7 @@ import {
   useSetOnboardingSetupStatus,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { unreadAccountState } from '#features/onboarding/utils/unreadAccountState';
-import { useOnboardingInvites } from '#features/onboarding/screens/useOnboardingInvites';
+import { useOnboardingInvites } from '#features/onboarding/hooks/useOnboardingInvites';
 import { routesToResume } from '#features/onboarding/screens/useOnboardingNavigation';
 
 interface OnboardingSetupRunnerProps {

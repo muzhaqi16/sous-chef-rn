@@ -21,7 +21,7 @@ import { useBrandLists } from '#features/profile/hooks/useBrandLists';
 import type { BrandListBrand } from '#entities/account/domain/brandList';
 import { AddBrandSheet } from '#features/profile/components/AddBrandSheet';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { brandListNameSchema } from './brandListName';
+import { brandListNameSchema } from '#features/profile/utils/brandListName';
 
 const keyOf = (brand: BrandListBrand) => brand.entryId;
 

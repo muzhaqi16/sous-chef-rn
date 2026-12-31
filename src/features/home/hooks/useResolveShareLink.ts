@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useDataState } from '#hooks/app/useDataState';
 import { ShareLinkPreviewDocument } from '#operations/home/home.generated';
-import { shareLinkPreview } from '../domain/shareLink';
+import { shareLinkPreview } from '#features/home/domain/shareLink';
 
 /**
  * Identify what a `join/:code` link points at. `shareLinkPreview` is

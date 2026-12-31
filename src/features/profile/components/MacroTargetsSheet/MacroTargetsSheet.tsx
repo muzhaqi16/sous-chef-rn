@@ -16,7 +16,7 @@ import {
   macroTargetUpdates,
   type MacroTargetUpdates,
   type MacroTargetsFormValues,
-} from './macroTargetsFormConfig';
+} from '#features/profile/utils/macroTargetsFormConfig';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 

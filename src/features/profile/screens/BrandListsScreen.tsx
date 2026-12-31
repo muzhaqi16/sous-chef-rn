@@ -13,7 +13,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useBrandLists } from '#features/profile/hooks/useBrandLists';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { brandListNameSchema } from './brandListName';
+import { brandListNameSchema } from '#features/profile/utils/brandListName';
 import { RowGroup } from '#components/atoms/RowGroup';
 
 /**

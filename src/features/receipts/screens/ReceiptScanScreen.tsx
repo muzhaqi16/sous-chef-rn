@@ -14,7 +14,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useReceiptFlowExits } from './receiptFlowExits';
 import { alertService } from '#services/alertService';
 import { useTranslation, type TranslationKey } from '#i18n';
-import { useReceiptReading } from './useReceiptReading';
+import { useReceiptReading } from '#features/receipts/hooks/useReceiptReading';
 import { useReceiptScan } from './useReceiptScan';
 import {
   useServerReceiptParse,

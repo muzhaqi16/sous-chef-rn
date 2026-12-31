@@ -7,7 +7,7 @@ import { SearchBar } from '#components/molecules/SearchBar';
 import type { CatalogFood } from '#features/profile/domain/catalogFood';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { FoodPickerRow } from './FoodPickerRow';
-import { useFoodSearch } from './useFoodSearch';
+import { useFoodSearch } from '#features/profile/hooks/useFoodSearch';
 import { RowGroup } from '#components/atoms/RowGroup';
 
 /** The API allows 30 food searches a minute, so the field waits for typing to pause. */

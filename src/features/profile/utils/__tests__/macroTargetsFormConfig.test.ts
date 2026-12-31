@@ -3,7 +3,7 @@ import {
   macroTargetUpdates,
   macroTargetsDefaults,
   macroTargetsSchema,
-} from '../macroTargetsFormConfig';
+} from '#features/profile/utils/macroTargetsFormConfig';
 import { DIETARY_LIMITS } from '#domain/dietary';
 
 /**

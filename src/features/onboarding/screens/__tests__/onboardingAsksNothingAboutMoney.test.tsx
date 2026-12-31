@@ -17,7 +17,7 @@ import {
 } from '#operations/auth/user.generated';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { GetOnboardingItemsDocument } from '#features/onboarding/hooks/useOnboardingItems.generated';
-import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/hooks/useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
 
 const t = translateIn('onboarding');

@@ -107,9 +107,9 @@ const CASES: Case[] = [
     blocked: true,
   },
   {
-    // A display query belongs to its UI, and so does the hook that runs it.
-    label: 'a data hook beside the UI whose query it runs',
-    filePath: 'src/features/profile/screens/useMyReports.ts',
+    // A hook that needs the phone stays beside its screen, its writes with it.
+    label: 'a hook beside its screen that writes',
+    filePath: 'src/features/receipts/screens/useReceiptScan.ts',
     code: `import { x } from '#apollo/utils/settleMutation';\n${VALUE_USE}`,
     blocked: false,
   },
@@ -204,7 +204,7 @@ const CASES: Case[] = [
   },
   {
     label: 'device storage from a screen',
-    filePath: 'src/features/profile/screens/useMyReports.ts',
+    filePath: 'src/features/profile/screens/MyReportsScreen.tsx',
     code: `import { x } from '#store/deviceStorage';\n${VALUE_USE}`,
     blocked: true,
   },

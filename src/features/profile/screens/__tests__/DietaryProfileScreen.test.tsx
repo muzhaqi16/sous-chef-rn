@@ -39,7 +39,7 @@ import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislik
 import {
   CommonlyAvoidedFoodsDocument,
   SearchCatalogFoodsDocument,
-} from '#features/profile/ui/useFoodSearch.generated';
+} from '#features/profile/hooks/useFoodSearch.generated';
 import { SEARCH_QUIET_MS } from '#features/profile/ui/FoodPicker';
 import { DietaryProfileScreen } from '../DietaryProfileScreen';
 

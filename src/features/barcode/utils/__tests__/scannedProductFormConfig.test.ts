@@ -2,7 +2,7 @@ import type { ValidationError } from 'yup';
 import {
   scannedProductSchema,
   type ScannedProductFormValues,
-} from '../scannedProductFormConfig';
+} from '#features/barcode/utils/scannedProductFormConfig';
 
 const oneJar: ScannedProductFormValues = {
   name: '',

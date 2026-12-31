@@ -6,7 +6,7 @@ import {
 } from '#entities/home/homeData';
 import { useDataState } from '#hooks/app/useDataState';
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
-import { useHomeInviteSurface } from '../components/useHomeInviteSurface';
+import { useHomeInviteSurface } from './useHomeInviteSurface';
 import {
   heldReadLoading,
   readFeedAgain,

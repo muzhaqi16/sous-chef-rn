@@ -8,8 +8,8 @@ import {
   AcceptHomeInviteDocument,
   DeclineHomeInviteDocument,
 } from '#operations/home/home.generated';
-import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
-import { useOnboardingInvites } from '#features/onboarding/screens/useOnboardingInvites';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/hooks/useOnboardingInvites.generated';
+import { useOnboardingInvites } from '#features/onboarding/hooks/useOnboardingInvites';
 import type { InvitationData } from '#features/notifications/types';
 import { useInvitationActions } from '../useInvitationActions';
 

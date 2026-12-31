@@ -3,7 +3,7 @@ import type { ListRenderItemInfo } from '@shopify/flash-list';
 import { useTranslation } from '#i18n';
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
 import type { Submission } from '#features/profile/domain/submission';
-import { useMyReports } from './useMyReports';
+import { useMyReports } from '#features/profile/hooks/useMyReports';
 import { MyReportRow } from '#features/profile/components/MyReportRow';
 
 const keyExtractor = (item: Submission) => item.id;

@@ -30,7 +30,7 @@ import {
   type OnboardingSetupStatus,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
-import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/hooks/useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
 
 const t = translateIn('onboarding');

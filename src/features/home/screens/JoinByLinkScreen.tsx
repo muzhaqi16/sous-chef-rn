@@ -6,7 +6,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
 import { LoadingBranded } from '#components/molecules/Loading';
-import { useResolveShareLink } from '#features/home/screens/useResolveShareLink';
+import { useResolveShareLink } from '#features/home/hooks/useResolveShareLink';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { SubScreen } from '#components/templates/SubScreen';
 

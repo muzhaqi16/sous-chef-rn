@@ -24,7 +24,7 @@ import {
   useOnboardingSetupStore,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { routesToResume } from '../useOnboardingNavigation';
-import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/hooks/useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
 
 const t = translateIn('onboarding');

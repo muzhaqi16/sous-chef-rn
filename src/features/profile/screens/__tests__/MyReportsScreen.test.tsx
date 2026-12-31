@@ -11,7 +11,7 @@ import { inLanguage } from '#/test-utils/inLanguage';
 import { formatShortDate } from '#utils/formatters/date';
 import { kitTestIDs } from '#components/testIDs';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { MyReviewSubmissionsDocument } from '../useMyReports.generated';
+import { MyReviewSubmissionsDocument } from '#features/profile/hooks/useMyReports.generated';
 import { MyReportsScreen } from '../MyReportsScreen';
 
 const SENT_AT = '2026-10-03T09:00:00.000Z';

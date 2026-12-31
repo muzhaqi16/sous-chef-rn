@@ -21,7 +21,7 @@ import type { RestrictionSectionItem } from '#features/profile/components/Restri
 import { DislikedFoodsSection } from '#features/profile/components/DislikedFoodsSection';
 import { DietarySharingSection } from '#features/profile/components/DietarySharingSection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
-import type { DietaryProfileSheet } from '#features/profile/components/dietaryProfileSheet';
+import type { DietaryProfileSheet } from '#features/profile/components/DietaryRestrictionSelector';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useFoodDislikes } from '#features/profile/hooks/useFoodDislikes';
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';

@@ -11,7 +11,7 @@ import {
   type PersonalInfoItemConfig,
   type SettingOptionConfig,
 } from './settingsConfig';
-import { getValidationSchemaForField } from '#features/profile/components/profileFieldFormConfig';
+import { getValidationSchemaForField } from '#features/profile/utils/profileFieldFormConfig';
 import { useUpdateProfile } from '#features/profile/hooks/useUpdateProfile';
 import {
   PROFILE_VISIBILITIES,

@@ -9,7 +9,7 @@ import {
 } from '#features/profile/components/RestrictionSection/RestrictionSection';
 import { MultiSelectChipSheet } from '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet';
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
-import { avoidedLabel } from '#features/profile/ui/avoidedLabel';
+import { avoidedLabel } from '#features/profile/utils/avoidedLabel';
 import type { Diet, Intolerance } from '#domain/diet';
 import type {
   SeverityChange,
@@ -31,12 +31,22 @@ import {
 import { executeWriteWithFinally } from '#utils/finallyHelpers';
 import { logger } from '#utils/environment';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
-import type { DietaryProfileSheet } from './dietaryProfileSheet';
 
 // Diets held one per group (an animal-food diet, an eating style) vs stackable
 // constraints, derived from the shared classification.
 const LIFESTYLE_DIETS = DIET_OPTIONS.filter(d => isLifestyleDiet(d.value));
 const CONSTRAINT_DIETS = DIET_OPTIONS.filter(d => !isLifestyleDiet(d.value));
+
+/** The sheets Dietary Profile opens, one at a time. */
+export type DietaryProfileSheet =
+  | { type: 'diet' }
+  | { type: 'constraint' }
+  | { type: 'intolerance' }
+  | { type: 'goal' }
+  | { type: 'avoid' }
+  | { type: 'dislike' }
+  | { type: 'cookingPreferences' }
+  | { type: 'macroTargets' };
 
 type DietaryRestrictionSelectorProps = {
   existingRestrictions: readonly Pick<

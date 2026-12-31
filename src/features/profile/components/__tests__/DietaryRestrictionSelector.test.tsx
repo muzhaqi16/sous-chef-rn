@@ -18,10 +18,10 @@ import {
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { SearchCatalogFoodsDocument } from '#features/profile/ui/useFoodSearch.generated';
+import { SearchCatalogFoodsDocument } from '#features/profile/hooks/useFoodSearch.generated';
 import { SEARCH_QUIET_MS } from '#features/profile/ui/FoodPicker';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
-import type { DietaryProfileSheet } from '#features/profile/components/dietaryProfileSheet';
+import type { DietaryProfileSheet } from '#features/profile/components/DietaryRestrictionSelector';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 
 const t = translateIn('profile');

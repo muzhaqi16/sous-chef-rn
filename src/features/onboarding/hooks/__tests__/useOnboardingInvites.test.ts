@@ -4,8 +4,8 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { useOnboardingInvites } from '../useOnboardingInvites';
-import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
+import { useOnboardingInvites } from '#features/onboarding/hooks/useOnboardingInvites';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/hooks/useOnboardingInvites.generated';
 
 const SAMS_INVITE = {
   id: 'invite-1',

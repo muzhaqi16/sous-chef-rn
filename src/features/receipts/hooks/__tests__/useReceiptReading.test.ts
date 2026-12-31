@@ -5,7 +5,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { useReceiptReading } from '../useReceiptReading';
+import { useReceiptReading } from '#features/receipts/hooks/useReceiptReading';
 
 const ME = 'user-1';
 

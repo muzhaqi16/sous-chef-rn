@@ -13,7 +13,7 @@ import {
   CREATE_HOME_DEFAULTS,
   createHomeSchema,
   type CreateHomeFormValues,
-} from './createHomeFormConfig';
+} from '#features/home/utils/createHomeFormConfig';
 
 interface CreateHomeFormProps {
   /** False while the address is unverified: the server refuses a join code then. */

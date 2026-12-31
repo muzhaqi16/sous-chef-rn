@@ -25,7 +25,7 @@ import {
 } from '#features/onboarding/store/onboardingProgressStore';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { useOnboardingNavigation } from './useOnboardingNavigation';
-import { useOnboardingInvites } from './useOnboardingInvites';
+import { useOnboardingInvites } from '#features/onboarding/hooks/useOnboardingInvites';
 
 /**
  * Fills the pantry from a receipt and from staples, on one screen. A cancelled

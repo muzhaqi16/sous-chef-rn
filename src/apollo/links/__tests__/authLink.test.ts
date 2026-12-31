@@ -18,7 +18,7 @@ import {
   RegisterDocument,
 } from '#operations/auth/auth.generated';
 import { UpdateDeviceDocument } from '#operations/auth/device.generated';
-import { HomeInviteSurfaceDocument } from '#features/home/components/useHomeInviteSurface.generated';
+import { HomeInviteSurfaceDocument } from '#features/home/hooks/useHomeInviteSurface.generated';
 import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
 import { GetPantryItemDocument } from '#features/pantry/hooks/usePantryItemDetailData.generated';

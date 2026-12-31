@@ -16,12 +16,9 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityForInput } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { isRecord } from '#utils/isRecord';
-import type { ReceiptLineChoice } from '../store/receiptDraftStore';
-import type { PickedPurchase } from '../domain/earlierPurchase';
-import {
-  seedChoice,
-  type ReceiptReviewLine,
-} from '../utils/receiptReviewLines';
+import type { ReceiptLineChoice } from '#features/receipts/store/receiptDraftStore';
+import type { PickedPurchase } from '#features/receipts/domain/earlierPurchase';
+import { seedChoice, type ReceiptReviewLine } from './receiptReviewLines';
 
 const t = translateIn('receipts');
 
