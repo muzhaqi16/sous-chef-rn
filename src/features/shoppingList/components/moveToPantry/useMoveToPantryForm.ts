@@ -25,13 +25,13 @@ import {
   parseMoneyInput,
   reportValidationErrors,
 } from '#utils/validation/common';
-import { buildMoveToPantryInput } from './buildMoveToPantryInput';
+import { buildMoveToPantryInput } from '#features/shoppingList/utils/buildMoveToPantryInput';
 import {
   moveToPantryDefaults,
   moveToPantrySchema,
   type MoveToPantryFormValues,
-} from './moveToPantryFormConfig';
-import type { useMoveToPantryItem } from './useMoveToPantryItem';
+} from '#features/shoppingList/utils/moveToPantryFormConfig';
+import type { useMoveToPantryItem } from '#features/shoppingList/hooks/useMoveToPantryItem';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 type MoveItem = ReturnType<typeof useMoveToPantryItem>;

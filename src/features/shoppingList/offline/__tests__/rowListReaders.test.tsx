@@ -6,7 +6,7 @@ import { readCopyableList } from '#features/shoppingList/cache/copySource';
 import { useOpenListLinesFor } from '#features/shoppingList/hooks/useOpenListLinesFor';
 import { useShoppingListTemplates } from '#features/shoppingList/hooks/useShoppingListTemplates';
 import { useStoreModeCart } from '#features/shoppingList/hooks/useStoreModeCart';
-import { useShoppingListItemDetail } from '#features/shoppingList/screens/useShoppingListItemDetail';
+import { useShoppingListItemDetail } from '#features/shoppingList/hooks/useShoppingListItemDetail';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import {
   endReplicaProcess,

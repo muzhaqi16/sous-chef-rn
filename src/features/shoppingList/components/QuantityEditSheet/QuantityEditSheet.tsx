@@ -20,7 +20,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import {
   quantityEditSchema,
   type QuantityEditFormValues,
-} from './quantityEditFormConfig';
+} from '#features/shoppingList/utils/quantityEditFormConfig';
 
 interface QuantityEditSheetProps {
   visible: boolean;

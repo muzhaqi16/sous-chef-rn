@@ -19,7 +19,7 @@ import {
 import { translateIn, type TranslationKey } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
-import { useListBudget } from '../useListBudget';
+import { useListBudget } from '#features/shoppingList/hooks/useListBudget';
 
 const t = translateIn('shoppingList');
 

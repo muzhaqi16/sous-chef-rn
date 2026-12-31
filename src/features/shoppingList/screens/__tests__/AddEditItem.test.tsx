@@ -30,7 +30,7 @@ import {
   SHOPPING_ITEM_DEFAULTS,
   shoppingItemSchema,
   type ShoppingItemFormData,
-} from '#features/shoppingList/hooks/shoppingItemFormConfig';
+} from '#features/shoppingList/utils/shoppingItemFormConfig';
 import {
   CategorySuggestionsDocument,
   ItemSuggestionsDocument,

@@ -18,7 +18,7 @@ import {
   AcceptInvite_HomeInviteFragmentDoc,
   GetHomeInviteByTokenDocument,
   GetShoppingListInviteByTokenDocument,
-} from '#features/shoppingList/screens/AcceptInvite.generated';
+} from '#features/shoppingList/hooks/useInviteByToken.generated';
 import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import type { MembershipRole } from '#entities/home/domain/home';
 import type { InviteDisplay } from '#features/shoppingList/domain/invite';

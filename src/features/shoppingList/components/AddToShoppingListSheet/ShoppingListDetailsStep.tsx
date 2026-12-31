@@ -22,7 +22,7 @@ import {
   priorityLabelKey,
 } from '#features/shoppingList/utils/priority';
 import { useShoppingListItemForm } from '#features/shoppingList/hooks/useShoppingListItemForm';
-import type { ShoppingItemFormData } from '#features/shoppingList/hooks/shoppingItemFormConfig';
+import type { ShoppingItemFormData } from '#features/shoppingList/utils/shoppingItemFormConfig';
 import { useAddShoppingItem } from '#features/shoppingList/hooks/mutations/useAddShoppingItem';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { alertService } from '#services/alertService';

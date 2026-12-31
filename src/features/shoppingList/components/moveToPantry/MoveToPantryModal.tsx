@@ -17,7 +17,7 @@ import { PackageContentsFields } from '#features/catalog/ui/PackageContentsField
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { Text } from '#components/atoms/Text';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
-import { useMoveToPantryItem } from '#features/shoppingList/components/moveToPantry/useMoveToPantryItem';
+import { useMoveToPantryItem } from '#features/shoppingList/hooks/useMoveToPantryItem';
 import { PantrySelector } from './PantrySelector';
 import { StorageStateControl } from '#features/catalog/ui/StorageStateControl';
 import { localizeNumericHint } from '#utils/formatters/number';

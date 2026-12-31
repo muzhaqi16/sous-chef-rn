@@ -1,8 +1,15 @@
 import { boolean, object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
-import type { ListSettingsValues } from '#features/shoppingList/hooks/listSettings/useListDetailsSection';
 
 const t = translateIn('shoppingList');
+
+/** What the settings form saves; a new list also takes its home and template. */
+export interface ListSettingsValues {
+  name: string;
+  isDefault: boolean;
+  homeId: string | null;
+  templateId: string | null;
+}
 
 // The name's length is capped on the input (MAX_LIST_NAME_LENGTH).
 export const listSettingsSchema: ObjectSchema<ListSettingsValues> = object({

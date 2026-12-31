@@ -29,12 +29,12 @@ import { SettingPressRow } from '#components/molecules/SettingPressRow';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { DangerZone } from '#components/organisms/DangerZone';
 import { reportValidationErrors } from '#utils/validation/common';
-import type { ListSettingsValues } from '#features/shoppingList/hooks/listSettings/useListDetailsSection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import {
   EMPTY_LIST_SETTINGS,
   listSettingsSchema,
-} from './listSettingsFormConfig';
+  type ListSettingsValues,
+} from '#features/shoppingList/utils/listSettingsFormConfig';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 const ListSettingsContent: React.FC<

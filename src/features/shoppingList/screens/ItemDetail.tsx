@@ -6,7 +6,7 @@ import { useCurrencyDecimals, useMoney } from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useTranslation } from '#i18n';
 import { formatNetWeightDisplay, unitLabel } from '#utils/formatQuantity';
-import { useShoppingListItemDetail } from './useShoppingListItemDetail';
+import { useShoppingListItemDetail } from '#features/shoppingList/hooks/useShoppingListItemDetail';
 import { useTypicalForLabel } from '#hooks/settings/useTypicalForLabel';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { Icon } from '#components/atoms/Icon';

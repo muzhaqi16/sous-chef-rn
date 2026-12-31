@@ -2,7 +2,7 @@ import type { ValidationError } from 'yup';
 import {
   moveToPantryDefaults,
   moveToPantrySchema,
-} from '../moveToPantryFormConfig';
+} from '#features/shoppingList/utils/moveToPantryFormConfig';
 
 /**
  * A field the person can fix is reported ON the field: an alert covers the form

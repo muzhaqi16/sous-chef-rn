@@ -41,7 +41,7 @@ import {
   reportValidationErrors,
   withinQuantityCap,
 } from '#utils/validation/common';
-import { purchaseAmountSchema } from './purchaseAmountFormConfig';
+import { purchaseAmountSchema } from '#features/shoppingList/utils/purchaseAmountFormConfig';
 import {
   useCurrencyDecimals,
   useFormatCurrency,

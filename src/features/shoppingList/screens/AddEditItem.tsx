@@ -24,7 +24,7 @@ import {
 } from '#features/shoppingList/utils/priority';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { Controller } from 'react-hook-form';
-import type { ShoppingItemFormData } from '#features/shoppingList/hooks/shoppingItemFormConfig';
+import type { ShoppingItemFormData } from '#features/shoppingList/utils/shoppingItemFormConfig';
 import { useShoppingListItemForm } from '#features/shoppingList/hooks/useShoppingListItemForm';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import {

@@ -35,7 +35,7 @@ import {
   SHOPPING_ITEM_DEFAULTS,
   DIRTY_TRACKED_FIELDS,
   type ShoppingItemFormData,
-} from './shoppingItemFormConfig';
+} from '#features/shoppingList/utils/shoppingItemFormConfig';
 
 /**
  * The shopping-list item form, on react-hook-form. Shared by the `AddEditItem`

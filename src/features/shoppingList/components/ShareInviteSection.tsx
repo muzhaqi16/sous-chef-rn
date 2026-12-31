@@ -19,7 +19,7 @@ import {
   shareInviteSchema,
   shareInviteDefaults,
   type ShareInviteFormValues,
-} from './shareInviteFormConfig';
+} from '#features/shoppingList/utils/shareInviteFormConfig';
 import { reportValidationErrors } from '#utils/validation/common';
 
 const buildRoleOptions = (

@@ -2,7 +2,7 @@ import type { ValidationError } from 'yup';
 import {
   shareInviteDefaults,
   shareInviteSchema,
-} from '../shareInviteFormConfig';
+} from '#features/shoppingList/utils/shareInviteFormConfig';
 import { COLLABORATOR_ROLES } from '#entities/shoppingList/domain/collaborator';
 
 /**

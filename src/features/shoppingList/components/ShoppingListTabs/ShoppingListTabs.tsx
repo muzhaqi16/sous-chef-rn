@@ -32,7 +32,7 @@ import {
   type ShoppingListTabData,
 } from './ShoppingListDataContext';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
-import { useFinishedAnnouncement } from './useFinishedAnnouncement';
+import { useFinishedAnnouncement } from '#features/shoppingList/hooks/useFinishedAnnouncement';
 import { StyleSheet } from 'react-native-unistyles';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ListWithControls } from '#components/templates/ListWithControls';

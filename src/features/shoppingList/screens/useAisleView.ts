@@ -10,7 +10,7 @@ import { AisleViewRouteDocument } from './useAisleView.generated';
 import {
   useLearnedRouteNote,
   type AisleRouteNote,
-} from './useLearnedRouteNote';
+} from '#features/shoppingList/hooks/useLearnedRouteNote';
 
 /**
  * The still-to-buy lines grouped by aisle in the walking order of `storeId`,

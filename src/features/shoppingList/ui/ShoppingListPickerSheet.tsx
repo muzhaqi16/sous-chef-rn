@@ -18,7 +18,10 @@ import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/
 import { MAX_LIST_NAME_LENGTH } from '#entities/shoppingList/domain/shoppingList';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { newListSchema, type NewListFormValues } from './newListFormConfig';
+import {
+  newListSchema,
+  type NewListFormValues,
+} from '#features/shoppingList/utils/newListFormConfig';
 
 interface ShoppingList {
   id: string;

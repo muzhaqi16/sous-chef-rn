@@ -7,15 +7,8 @@ import { useShoppingListTemplate } from '#features/shoppingList/hooks/mutations/
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { useShoppingListTemplates } from '#features/shoppingList/hooks/useShoppingListTemplates';
 import { useEditList } from '#features/shoppingList/offline/listWrites';
+import type { ListSettingsValues } from '#features/shoppingList/utils/listSettingsFormConfig';
 import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
-
-/** What the settings form saves; a new list also takes its home and template. */
-export interface ListSettingsValues {
-  name: string;
-  isDefault: boolean;
-  homeId: string | null;
-  templateId: string | null;
-}
 
 interface ListDetailsOptions {
   listId: string | undefined;

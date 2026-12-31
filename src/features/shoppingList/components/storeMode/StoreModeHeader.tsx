@@ -12,7 +12,7 @@ import { DetailLine } from '#features/catalog/ui/DetailLine';
 import { StorePickLine } from '#features/catalog/ui/StorePickLine';
 import { useTranslation } from '#i18n';
 import type { AisleHeaderRow } from '#features/shoppingList/components/SortableShoppingList/types';
-import type { AisleRouteNote } from '#features/shoppingList/screens/useLearnedRouteNote';
+import type { AisleRouteNote } from '#features/shoppingList/hooks/useLearnedRouteNote';
 import type {
   StoreModeEstimate,
   StoreModeTab,

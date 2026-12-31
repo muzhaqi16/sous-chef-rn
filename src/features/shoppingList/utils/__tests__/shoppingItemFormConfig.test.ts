@@ -4,7 +4,7 @@ import {
   shoppingItemSchema,
   SHOPPING_ITEM_DEFAULTS,
   DIRTY_TRACKED_FIELDS,
-} from '../shoppingItemFormConfig';
+} from '#features/shoppingList/utils/shoppingItemFormConfig';
 
 /**
  * The validation rules shared by the AddEditItem screen and the
