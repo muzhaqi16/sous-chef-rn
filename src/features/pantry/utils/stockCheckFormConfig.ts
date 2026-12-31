@@ -1,15 +1,16 @@
 import { lazy, mixed, object, type InferType } from 'yup';
-import {
-  STOCK_CHECK_ANSWERS,
-  type StockCheckAnswer,
-} from '#entities/pantryItem/domain/stockCheck';
+import { STOCK_CHECK_ANSWERS } from '#entities/pantryItem/domain/stockCheck';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
 import type { Seen } from '#domain/seen';
 import {
   DEFAULT_WASTE_REASON,
   WASTE_REASON_OPTIONS,
 } from '#features/pantry/utils/wasteReasons';
-import type { StockCheckChoice } from '#features/pantry/domain/stockCheck';
+import {
+  stillOf,
+  type GivenAnswer,
+  type StockCheckChoice,
+} from '#features/pantry/domain/stockCheck';
 import type {
   RowAnswer,
   StockCheckRow,
@@ -19,13 +20,8 @@ import {
   enteredBy,
   recordedBy,
   stockCountSchemaOf,
+  type StockCountValues,
 } from './stockCountFormConfig';
-
-/**
- * What a row can be answered: the server's answers, and that it was frozen, in
- * time or only once its date had passed.
- */
-export type GivenAnswer = StockCheckAnswer | 'FROZE_IT' | 'FROZE_LATE';
 
 // A row nobody answered has no `answer`. `seen` is the row as it showed when
 // answered, so a change that lands while the sheet is open is refused, never
@@ -70,9 +66,7 @@ export function stockCheckChoice(
   row: StockCheckRow,
   values: StockCheckRowValues | undefined,
 ): Omit<RowAnswer, 'row'> | null {
-  const held: StockCheckChoice = {
-    answer: row.stillGood ? 'STILL_GOOD' : 'STILL_HAVE',
-  };
+  const held: StockCheckChoice = { answer: stillOf(row) };
   switch (values?.answer) {
     case undefined:
       return null;
@@ -106,4 +100,29 @@ export function stockCheckChoice(
       };
     }
   }
+}
+
+/**
+ * A refused row's answer, asked again over the stack as it is now: a level goes
+ * back to where that stands, so saving it unmoved undoes no one's use.
+ */
+export function refusedValues(
+  values: StockCheckRowValues | undefined,
+): StockCheckRowValues {
+  const count = values?.count;
+  const asRecorded: Pick<StockCountValues, 'amount' | 'by'> = {
+    amount: null,
+    by: 'preset',
+  };
+  return {
+    ...values,
+    seen: undefined,
+    ...(count && {
+      count: {
+        ...count,
+        ...(count.by === 'level' && asRecorded),
+        left: null,
+      },
+    }),
+  };
 }
