@@ -18,6 +18,7 @@ import {
 } from '#utils/deviceLocale';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
+import { lightTheme } from '#theme/themes';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import type {
@@ -404,6 +405,9 @@ describe('its net weights', () => {
     expect(
       screen.getByText(t('netWeightEntry.sectionTitle')),
     ).toBeOnTheScreen();
+    expect(screen.getByText(t('labels.stock'))).toHaveStyle({
+      color: lightTheme.colors.danger,
+    });
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

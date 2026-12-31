@@ -19,6 +19,7 @@ import {
   toNetWeightInputs,
   toUnitInputs,
   type ItemFormField,
+  type ItemRowsField,
   type NetWeightEntry,
   type UnitEntry,
 } from '#features/catalog/utils/addItemFormConfig';
@@ -195,12 +196,15 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
 
   // Drives the red dot on PageIndicator, and opens "More options" when a field
   // in it fails. react-hook-form deletes a field's key when its error clears.
-  const hasErrorIn = (names: readonly ItemFormField[]) =>
+  const hasErrorIn = (names: readonly (ItemFormField | ItemRowsField)[]) =>
     names.some(name => name in errors);
-  const indicatorPages = PAGES.map(page => ({
-    label: t(PAGE_LABEL_KEYS[page]),
-    hasError: hasErrorIn([...pages[page].primary, ...pages[page].advanced]),
-  }));
+  const indicatorPages = PAGES.map(page => {
+    const { primary, advanced, rows } = pages[page];
+    return {
+      label: t(PAGE_LABEL_KEYS[page]),
+      hasError: hasErrorIn([...primary, ...advanced, ...rows]),
+    };
+  });
   const showAdvanced =
     advancedExpanded[activePage] || hasErrorIn(active.advanced);
 
