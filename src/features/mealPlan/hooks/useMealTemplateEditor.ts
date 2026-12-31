@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import { useRecipeSummaryReader } from '#entities/recipe/recipeData';
-import {
-  isSlotTaken,
-  type TemplateSlot,
-} from '#features/mealPlan/domain/templateSlot';
+import { isSlotTaken } from '#features/mealPlan/domain/templateSlot';
 import { useMealTemplateForEdit } from '#features/mealPlan/hooks/useMealTemplateForEdit';
 import { useCreateMealTemplate } from '#features/mealPlan/offline/mealPlanCreates';
 import {
@@ -60,9 +57,9 @@ export function useMealTemplateEditor(templateId: string | undefined) {
     dirty: TemplateItemFormDirty,
     editingKey: string | null,
   ): Promise<TemplateMealOutcome> => {
-    const slot: TemplateSlot = templateMealOf(values);
+    const stated = templateMealOf(values);
     const others = meals.filter(meal => meal.key !== editingKey);
-    if (isSlotTaken(others, slot)) return 'slotTaken';
+    if (isSlotTaken(others, stated)) return 'slotTaken';
 
     if (!templateId) {
       // An id of its own: an index would repeat once a meal is removed.
@@ -80,7 +77,7 @@ export function useMealTemplateEditor(templateId: string | undefined) {
 
     const landed =
       editingKey === null
-        ? await addMeal(templateId, templateMealOf(values))
+        ? await addMeal(templateId, stated)
         : await updateMeal(
             editingKey,
             templateMealChanges(

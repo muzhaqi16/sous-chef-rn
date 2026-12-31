@@ -199,12 +199,8 @@ const MealPlanMainInner: React.FC = () => {
   const permissions = useMealPlanPermissions(activeMealPlan);
 
   const calendar = useMealPlanCalendar({
-    minDate: activeMealPlan?.startsOn
-      ? parseISO(activeMealPlan.startsOn)
-      : undefined,
-    maxDate: activeMealPlan?.endsOn
-      ? parseISO(activeMealPlan.endsOn)
-      : undefined,
+    minDate: activeMealPlan ? parseISO(activeMealPlan.startsOn) : undefined,
+    maxDate: activeMealPlan ? parseISO(activeMealPlan.endsOn) : undefined,
   });
   const day = useDailyMeals(meals, calendar.selectedDate);
   // The week the strip shows; in the month, the selected day's.

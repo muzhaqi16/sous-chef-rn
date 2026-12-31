@@ -1,7 +1,7 @@
 import React from 'react';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { View } from 'react-native';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import { FlashList } from '@shopify/flash-list';
 import { BottomSheetScrollable } from '#components/atoms/BottomSheetScrollable';
 import { Sheet } from '#components/templates/Sheet';
@@ -22,39 +22,16 @@ import {
 } from '#components/molecules/ChipScrollRow';
 import { useMealTemplates } from '#features/mealPlan/hooks/useMealTemplates';
 import { useReadMealTemplateUsage } from '#features/mealPlan/hooks/useMealTemplateUsage';
-import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
+import {
+  TEMPLATE_CATEGORIES,
+  type TemplateCategory,
+} from '#entities/mealPlan/domain/mealPlan';
 import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState } from '#hooks/app/useDataState';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
-
-const CATEGORY_KEYS: {
-  key: TemplateCategory | undefined;
-  labelKey: TranslationKey<'mealPlan'>;
-}[] = [
-  { key: undefined, labelKey: 'templateBrowser.categoryAll' },
-  { key: 'WEEKLY', labelKey: 'labels.weekly' },
-  {
-    key: 'MONTHLY',
-    labelKey: 'labels.monthly',
-  },
-  {
-    key: 'BREAKFAST',
-    labelKey: 'labels.breakfast',
-  },
-  { key: 'LUNCH', labelKey: 'labels.lunch' },
-  { key: 'DINNER', labelKey: 'labels.dinner' },
-  {
-    key: 'HOLIDAY',
-    labelKey: 'saveAsTemplate.categoryHoliday',
-  },
-  {
-    key: 'SPECIAL_DIET',
-    labelKey: 'saveAsTemplate.categorySpecialDiet',
-  },
-  { key: 'CUSTOM', labelKey: 'saveAsTemplate.categoryCustom' },
-];
+import { TEMPLATE_CATEGORY_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 
 const keyExtractor = (item: MealTemplate) => item.id;
 
@@ -104,8 +81,13 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
   onSelectTemplate,
 }) => {
   const { t } = useTranslation('mealPlan');
-  const categories: ChipOption<TemplateCategory | undefined>[] =
-    CATEGORY_KEYS.map(o => ({ key: o.key, label: t(o.labelKey) }));
+  const categories: ChipOption<TemplateCategory | undefined>[] = [
+    { key: undefined, label: t('templateBrowser.categoryAll') },
+    ...TEMPLATE_CATEGORIES.map(key => ({
+      key,
+      label: t(TEMPLATE_CATEGORY_LABEL_KEYS[key]),
+    })),
+  ];
 
   const {
     templates,

@@ -69,16 +69,12 @@ export const createMealPlanDefaults = (
 });
 
 /** The fields that show why the server refused them. */
-export type RefusablePlanField = keyof Pick<
-  CreateMealPlanFormValues,
-  'name' | 'description' | 'startsOn'
->;
-
-const REFUSABLE_FIELDS: readonly RefusablePlanField[] = [
+export type RefusablePlanField = (typeof REFUSABLE_FIELDS)[number];
+const REFUSABLE_FIELDS = [
   'name',
   'description',
   'startsOn',
-];
+] satisfies ReadonlyArray<keyof CreateMealPlanFormValues>;
 
 /** The field that shows a refusal naming `field`; null when none does. */
 export const refusedPlanField = (

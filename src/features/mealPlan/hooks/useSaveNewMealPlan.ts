@@ -32,6 +32,7 @@ export function useSaveNewMealPlan() {
       currencyCode,
       dietaryProfileId: account?.dietaryProfile?.id ?? null,
     });
+    // The schema requires a start day: this only narrows the type.
     if (!plan) return { status: 'failed' };
 
     let outcome;
