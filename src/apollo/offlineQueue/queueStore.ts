@@ -305,7 +305,8 @@ export class QueueStore {
         (m.status === QueueStatus.PENDING ||
           (m.status === QueueStatus.AUTH_ERROR && mintedIds.length === 0)) &&
         subjectIds.length > 0 &&
-        subjectIds.every(id => deletedIds.has(id) && !needed.has(id));
+        subjectIds.every(id => deletedIds.has(id)) &&
+        ![...subjectIds, ...mintedIds].some(id => needed.has(id));
       if (!superseded) {
         kept.unshift(m);
         if (UNDELIVERED.includes(m.status)) {

@@ -7,7 +7,14 @@ import {
   makeQueuedMutation,
   queuedMutationFor,
 } from '#/test-utils/queuedMutation';
-import { ForkRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import {
+  CreateMealPlanDocument,
+  DeleteMealPlanDocument,
+} from '#features/mealPlan/graphql/mealPlan.generated';
+import {
+  ForkRecipeDocument,
+  MarkRecipeAsCookedDocument,
+} from '#features/recipes/graphql/recipe.generated';
 import {
   AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
@@ -641,6 +648,50 @@ describe('QueueStore', () => {
         );
 
         expect(store.getMutationsForUser('user-1')).toEqual([]);
+      });
+
+      it('keeps a plan copied for the cook of a meal it makes', () => {
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'copy',
+            ...queuedMutationFor(CreateMealPlanDocument),
+            variables: { input: { id: 'plan-new' } },
+            pendingWrite: {
+              id: 'write-copy',
+              inputs: {
+                copied: { sourceId: 'plan-1', meals: [{ id: 'mpi-new' }] },
+              },
+            },
+            createdAt: 1_000,
+          }),
+        );
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'cook',
+            ...queuedMutationFor(MarkRecipeAsCookedDocument),
+            variables: {
+              input: {
+                id: 'log-1',
+                recipeId: 'recipe-1',
+                mealPlanItemId: 'mpi-new',
+              },
+            },
+            createdAt: 2_000,
+          }),
+        );
+
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'delete',
+            ...queuedMutationFor(DeleteMealPlanDocument),
+            variables: { input: { id: 'plan-new' } },
+            createdAt: 9_000,
+          }),
+        );
+
+        expect(
+          store.getPendingMutationsForUser('user-1').map(m => m.id),
+        ).toEqual(['copy', 'cook', 'delete']);
       });
 
       it('keeps a multi-row create that also minted other rows', () => {

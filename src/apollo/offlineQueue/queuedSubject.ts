@@ -17,7 +17,10 @@ export interface QueuedSubject {
   subjectIds: string[];
   /** What the write is derived from: a dependency, never a target. */
   sourceIds: string[];
-  /** The subset of `subjectIds` minted on the device, which the server has never seen. */
+  /**
+   * What the write creates under ids of the device's, which the server has never
+   * seen: subjects of it, and rows only its own inputs name (`LocalWrite.makes`).
+   */
   mintedIds: string[];
 }
 
@@ -104,9 +107,11 @@ export function subjectTypeOf({
 export function queuedSubject({
   mutation,
   variables,
+  pendingWrite,
 }: {
   mutation: DocumentNode;
   variables?: QueuedMutation['variables'];
+  pendingWrite?: Pick<PendingWrite, 'inputs'>;
 }): QueuedSubject {
   const fields: unknown = variables?.input;
   if (!isRecord(fields)) {
@@ -122,16 +127,23 @@ export function queuedSubject({
   const listed: unknown[] = Array.isArray(value) ? value : [value];
   const subjectIds = idsOf(listed);
   const sourceIds = key !== 'id' && isId(fields.id) ? [fields.id] : [];
+  const made = pendingWrite
+    ? localWriteOf(mutation)?.makes?.(pendingWrite.inputs) ?? []
+    : [];
   if (typeof mints === 'string') {
     const minted = listed.filter(entry => isRecord(entry) && !!entry[mints]);
-    return { subjectIds, sourceIds, mintedIds: idsOf(minted) };
+    return { subjectIds, sourceIds, mintedIds: [...idsOf(minted), ...made] };
   }
   const isMinted =
     mints === true ||
     (key === 'id' &&
       (inputTypeNameOf(mutation)?.startsWith('Create') ?? false));
 
-  return { subjectIds, sourceIds, mintedIds: isMinted ? subjectIds : [] };
+  return {
+    subjectIds,
+    sourceIds,
+    mintedIds: [...(isMinted ? subjectIds : []), ...made],
+  };
 }
 
 /** A write as its input states versions, and the row it stays in order behind. */
@@ -209,12 +221,24 @@ export function withoutSubjects(
     : { ...write.variables, input: { ...fields, [key]: kept } };
 }
 
-/** What a later write waits on while this one is undelivered: its rows and its order. */
+/**
+ * What a later write waits on while this one is undelivered: the rows it
+ * changes or makes, and its order.
+ */
 export function holdsBack(
-  write: Pick<QueuedMutation, 'mutation' | 'variables' | 'orderedBy'>,
+  write: Pick<
+    QueuedMutation,
+    'mutation' | 'variables' | 'orderedBy' | 'pendingWrite'
+  >,
 ): string[] {
-  const { subjectIds } = queuedSubject(write);
-  return write.orderedBy ? [...subjectIds, write.orderedBy] : subjectIds;
+  const { subjectIds, mintedIds } = queuedSubject(write);
+  return [
+    ...new Set([
+      ...subjectIds,
+      ...mintedIds,
+      ...[write.orderedBy].filter(isId),
+    ]),
+  ];
 }
 
 /**
@@ -271,10 +295,9 @@ function idsUnder(value: unknown, keys: readonly string[]): string[] {
 }
 
 /**
- * What a write waits on: the parents it attaches to at any depth (a batch
- * row, `meal.recipeId`, a purchase's `receipt.storeId`), the stacks a cook
- * draws on, the row a new one replaces, and the entity it is derived from (a
- * fork's source recipe).
+ * What a write waits on: the parents it attaches to at any depth (a purchase's
+ * `receipt.storeId`), the stacks a cook draws on, the row a new one replaces,
+ * and what it is derived from (a fork's source recipe).
  */
 export function dependencyIdsOf(write: {
   mutation: DocumentNode;

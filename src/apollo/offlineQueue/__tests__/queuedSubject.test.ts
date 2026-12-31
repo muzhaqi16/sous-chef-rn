@@ -30,6 +30,7 @@ import {
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
+import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { CreateMealTemplateItemDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
@@ -291,6 +292,18 @@ describe('which subjects the server has never seen', () => {
       variables: { input: { id: 'row-new' } },
     });
     expect(subject.mintedIds).toEqual(['row-new']);
+  });
+
+  it('counts the meals a copied plan makes, which its input names nowhere', () => {
+    const { subjectIds, mintedIds } = queuedSubject({
+      mutation: CreateMealPlanDocument,
+      variables: { input: { id: 'plan-new', copyMealsFrom: {} } },
+      pendingWrite: {
+        inputs: { copied: { sourceId: 'plan-1', meals: [{ id: 'mpi-new' }] } },
+      },
+    });
+    expect(subjectIds).toEqual(['plan-new']);
+    expect(mintedIds).toEqual(['plan-new', 'mpi-new']);
   });
 
   it('does not count the row an update names', () => {

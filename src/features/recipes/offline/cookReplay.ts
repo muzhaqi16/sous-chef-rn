@@ -24,37 +24,27 @@ const heldMealVersion = (id: string): number | null => {
   return meal ? meal.version : null;
 };
 
-/** A cook's link to its planned meal, at the version the device holds. */
-const plannedMealInput = (mealId: string) => {
-  const version = heldMealVersion(mealId);
-  if (version === null) throw new UnreadVersionError('MealPlanItem');
-  return { mealPlanItemId: mealId, mealPlanItemVersion: version };
-};
-
 type CookSendOptions = LocalWriteOptions<
   MarkRecipeAsCookedMutation,
   MarkRecipeAsCookedMutationVariables
 >;
 
 /**
- * A cook that completes a planned meal names it as it is sent, at the version
- * the device holds then. One the device holds no version of fails unsent.
+ * A cook that completes a planned meal sends it at the version the device holds
+ * as it goes. One the device holds no version of fails unsent.
  */
-export const completingMeal = (
-  mealId: string | null | undefined,
-): Pick<CookSendOptions, 'run'> =>
-  mealId
-    ? {
-        run: (mutate, write) =>
-          mutate({
-            ...write,
-            variables: {
-              ...write.variables,
-              input: { ...write.variables.input, ...plannedMealInput(mealId) },
-            },
-          }),
-      }
-    : {};
+export const atHeldMealVersion: CookSendOptions['run'] = (mutate, write) => {
+  const { input } = write.variables;
+  if (!input.mealPlanItemId) return mutate(write);
+  const mealPlanItemVersion = heldMealVersion(input.mealPlanItemId);
+  if (mealPlanItemVersion === null) {
+    throw new UnreadVersionError('MealPlanItem');
+  }
+  return mutate({
+    ...write,
+    variables: { ...write.variables, input: { ...input, mealPlanItemVersion } },
+  });
+};
 
 /**
  * A queued cook of a planned meal replays against the meal as the device now

@@ -3,6 +3,7 @@ import type { DocumentNode } from 'graphql';
 import {
   deletesItsSubject,
   dependencyIdsOf,
+  holdsBack,
   inputOnSurvivingRow,
   queuedSubject,
   restatedVersions,
@@ -50,7 +51,7 @@ const REPLICA_SEND: { fetchPolicy: 'no-cache' } = { fetchPolicy: 'no-cache' };
 
 /** A write on its way, which a later write to its row or a child of it waits for. */
 interface Sending {
-  /** Each row it names, and each whose version it raises. */
+  /** Each row it names or makes, and each whose version it raises. */
   rowIds: readonly string[];
   mintedIds: readonly string[];
   answered: Promise<Answered>;
@@ -200,40 +201,35 @@ export class PendingWrites {
     seen?: SeenLock,
     online?: true,
   ): Promise<Settled<TData>> {
-    const { subjectIds, mintedIds } = queuedSubject({
+    const write = this.begin(document, variables, given, seen);
+    const { mintedIds } = queuedSubject({
       mutation: document,
       variables,
+      pendingWrite: write,
     });
     mintedIds.forEach(id => unconfirmedCreates.mark(id));
     try {
-      return await this.sendMarked(
-        document,
-        variables,
-        settle,
-        { given, seen, online },
-        subjectIds,
-        mintedIds,
-      );
+      return await this.sendMarked(write, variables, settle, mintedIds, online);
     } finally {
       mintedIds.forEach(id => unconfirmedCreates.confirm(id));
     }
   }
 
   private async sendMarked<TData, TVariables extends OperationVariables>(
-    document: DocumentNode,
+    write: PendingWrite,
     variables: TVariables,
     settle: (send: LocalWriteSend<TVariables>) => Promise<Settled<TData>>,
-    {
-      given,
-      seen,
-      online,
-    }: { given?: LocalInputs; seen?: SeenLock; online?: true },
-    subjectIds: string[],
-    mintedIds: string[],
+    mintedIds: readonly string[],
+    online?: true,
   ): Promise<Settled<TData>> {
-    const write = this.begin(document, variables, given, seen);
+    const { document } = write;
     const orderedBy = this.orderOf(write);
-    const sentAs = orderedBy ? [...subjectIds, orderedBy] : subjectIds;
+    const sentAs = holdsBack({
+      mutation: document,
+      variables,
+      orderedBy,
+      pendingWrite: write,
+    });
     const named = new Set([
       ...sentAs,
       ...dependencyIdsOf({ mutation: document, variables }),

@@ -26,7 +26,7 @@ import {
 } from '#features/recipes/utils/skippedCopy';
 import type { CookConfirmOutcome } from '#features/recipes/types';
 import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
-import { completingMeal } from '#features/recipes/offline/cookReplay';
+import { atHeldMealVersion } from '#features/recipes/offline/cookReplay';
 import { countCook } from './countCook';
 
 interface UseRecipeCookingActionsOptions extends CookContext {
@@ -81,7 +81,6 @@ export function useRecipeCookingActions({
    */
   const fireMarkCooked = async (vars: FireMarkCookedVars) => {
     const id = generateEntityId();
-    const completing = completingMeal(plannedMeal?.id);
     // The server picks the stacks, so the device draws none until it answers.
     const inputs: CookRecipeInputs = {
       draws: [],
@@ -97,10 +96,11 @@ export function useRecipeCookingActions({
           shouldDeductFromPantry: vars.shouldDeductFromPantry,
           notes: vars.notes,
           ...deductingFrom(vars.shouldDeductFromPantry, pantryId),
+          mealPlanItemId: plannedMeal?.id,
         },
       },
       inputs,
-      completing,
+      { run: atHeldMealVersion },
     );
 
     // Replay diagnostics: `converged: true` means this client-minted cooking-log
