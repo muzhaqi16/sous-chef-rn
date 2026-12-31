@@ -1,6 +1,7 @@
 import { feedOnReplicaOnly, type RowFeedSpec } from '#apollo/feed/rowFeed';
 import { MEAL_PLAN_ROW_TABLES } from '#entities/mealPlan/mealPlanRows.generated';
 import { MEAL_TEMPLATE_ROW_TABLES } from '#entities/mealPlan/mealTemplateRows.generated';
+import { MEAL_PLAN_TABLES } from '#entities/mealPlan/planReads';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { selectedMealPlanId, unselectMealPlan } from '#store/accessors';
 import {
@@ -12,6 +13,7 @@ import {
   MealTemplateFeedSnapshotDocument,
 } from './mealTemplateFeed.generated';
 import { rowsOfMealPlan, rowsOfMealTemplate } from './replayReconcilers';
+import { readTodaysPlan } from './todaysPlan';
 
 /** The plans over the replica: a plan and its meals. */
 export const MEAL_PLAN_ROWS: RowFeedSpec = {
@@ -21,6 +23,7 @@ export const MEAL_PLAN_ROWS: RowFeedSpec = {
   snapshot: MealPlanFeedSnapshotDocument,
   rowsOf: rowsOfMealPlan,
   isOnScreen: id => selectedMealPlanId() === id,
+  first: { tables: MEAL_PLAN_TABLES, read: readTodaysPlan },
   evicted: unselectMealPlan,
 };
 

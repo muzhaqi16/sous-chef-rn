@@ -78,7 +78,13 @@ export function openReplica(
   try {
     store = RowStore.open(
       REPLICA_DATABASE,
-      { ...schemaOf(tables, COLUMN_MOVES), roots: [...roots.values()] },
+      {
+        ...schemaOf(tables, COLUMN_MOVES),
+        scopes: scopes.map(scope => ({
+          kind: scope.kind,
+          tables: scope.tables.map(table => table.name),
+        })),
+      },
       { ownsRows: phoneOwnsRows() },
     );
     engine = new RowWrites(store, tables, mutators);
@@ -209,10 +215,43 @@ export function writePosition(
   forgetLapsed(tx, scopeId);
 }
 
-const forgetLapsed = (tx: RowWriter, scopeId: string) =>
+function forgetLapsed(tx: RowWriter, scopeId: string): void {
   tx.read('DELETE FROM lapsed_cursor WHERE scope_id = ?', [scopeId]);
+  tx.read('DELETE FROM kept_table WHERE scope_id = ?', [scopeId]);
+}
 
-/** Where a scope's read reached, one from before its rows changed shape included. */
+/**
+ * Marks a scope held whole in `tables` by an answer that gives it no position,
+ * in the transaction that lands its rows. The feed still reads it in full.
+ */
+export function markHeldWhole(
+  tx: RowWriter,
+  kind: string,
+  scopeId: string,
+  tables: TableNames,
+): void {
+  for (const table of tables) {
+    tx.read(
+      'INSERT OR REPLACE INTO kept_table (scope_id, kind, table_name) VALUES (?, ?, ?)',
+      [scopeId, kind, table],
+    );
+  }
+}
+
+/** The scopes held with no position, by id, and each one's kind. */
+export const scopesWithoutPosition = (
+  store: RowStore,
+): ReadonlyMap<string, { readonly kind: string }> =>
+  new Map(
+    store
+      .read('SELECT DISTINCT scope_id, kind FROM kept_table')
+      .map(({ scope_id: scopeId, kind }) => [
+        String(scopeId),
+        { kind: String(kind) },
+      ]),
+  );
+
+/** Where a scope's read reached, one an update made lapse included. */
 export function lastCursorOf(store: RowStore, scopeId: string): string | null {
   const [last] = store.read(
     'SELECT cursor FROM sync_cursor WHERE scope_id = ? UNION ALL SELECT cursor FROM lapsed_cursor WHERE scope_id = ? LIMIT 1',
@@ -283,45 +322,73 @@ export function reachOf(
   );
 }
 
+/** The tables a reader needs whole, by name: every one whose rows it reads. */
+export type TableNames = readonly [string, ...string[]];
+
 /**
- * Whether the feed has read scope `scopeId` in full: it holds its position.
- * What a phone owns is whole as it stands.
+ * The scopes held whole in the tables bound to it (`heldBy`): those the feed
+ * has read in full, those an update made lapse that kept all these tables, and
+ * those read ahead of the feed (`markHeldWhole`).
  */
-export function holdsScope(store: RowStore, scopeId: string): boolean {
+const HELD_SCOPES =
+  'SELECT scope_id, kind FROM sync_cursor UNION ALL SELECT scope_id, kind FROM kept_table ' +
+  'WHERE table_name IN (SELECT value FROM json_each(?)) GROUP BY scope_id HAVING COUNT(*) = ?';
+
+const heldBy = (tables: TableNames): readonly [string, number] => [
+  JSON.stringify(tables),
+  tables.length,
+];
+
+/**
+ * Whether the device holds every row of scope `scopeId` in `tables`. What a
+ * phone owns is whole as it stands.
+ */
+export function holdsScope(
+  store: RowStore,
+  scopeId: string,
+  tables: TableNames,
+): boolean {
   if (store.ownsRows) return true;
   return (
-    store.read('SELECT 1 AS held FROM sync_cursor WHERE scope_id = ?', [
+    store.read(`SELECT 1 AS held FROM (${HELD_SCOPES}) WHERE scope_id = ?`, [
+      ...heldBy(tables),
       scopeId,
     ]).length > 0
   );
 }
 
-/** The scopes of `kind` the feed has read in full. */
-export function scopesReadOf(
+/** The scopes of `kind` the device holds every row of in `tables`. */
+export function scopesHeldOf(
   store: RowStore,
   kind: string,
+  tables: TableNames,
 ): ReadonlySet<string> {
   if (store.ownsRows) return ownScopesOf(store, kind);
   return new Set(
     store
-      .read('SELECT scope_id FROM sync_cursor WHERE kind = ?', [kind])
+      .read(`SELECT scope_id FROM (${HELD_SCOPES}) WHERE kind = ?`, [
+        ...heldBy(tables),
+        kind,
+      ])
       .map(({ scope_id: scopeId }) => String(scopeId)),
   );
 }
 
 /**
- * Whether the replica holds every scope of `kind` the person reaches: the
- * reach read, and each scope in it read in full. Short of that, what it holds
- * of the kind is not the whole of it, and reads as not held, never as none.
+ * Whether the replica holds, in `tables`, every scope of `kind` the person
+ * reaches: the reach read, and each scope in it whole. Short of that, what it
+ * holds of the kind is not all of it, and reads as not held, never as none.
  */
-export function holdsKind(store: RowStore, kind: string): boolean {
+export function holdsKind(
+  store: RowStore,
+  kind: string,
+  tables: TableNames,
+): boolean {
   if (store.ownsRows) return true;
-  if (reachOf(store, kind) === null) return false;
-  const [unread] = store.read(
-    'SELECT COUNT(*) AS n FROM scope_reach r LEFT JOIN sync_cursor c ON c.scope_id = r.id WHERE r.kind = ? AND c.scope_id IS NULL',
-    [kind],
-  );
-  return unread?.n === 0;
+  const reach = reachOf(store, kind);
+  if (reach === null) return false;
+  const held = scopesHeldOf(store, kind, tables);
+  return [...reach].every(id => held.has(id));
 }
 
 // A session end empties the replica in place, but for the scopes no account

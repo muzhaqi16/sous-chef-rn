@@ -6,7 +6,11 @@ import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
-import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  RestrictionSeverity,
+  TopLevelErrorCode,
+} from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { storage } from '#store/deviceStorage';
@@ -15,6 +19,14 @@ import {
   recordMock,
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
+import { heldRow } from '#replica/useRow';
+import { DIETARY_RESTRICTION_TABLE } from '#entities/account/accountRows.generated';
+import {
+  DISLIKED_FOOD_TABLE,
+  type DislikedFoodFields,
+} from '#entities/dislikedFood/dislikedFoodRows.generated';
+import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
+import { RemoveDietaryRestrictionDocument } from '#operations/user/user.generated';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
 import {
@@ -26,7 +38,7 @@ import {
   landPurchaseRecord,
   listLine,
 } from '#/test-utils/fixtures/shoppingListFixtures';
-import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
+import { attachReplicaForSeeds, landListRows } from '#/test-utils/listRowSeed';
 import {
   makeQueuedMutation,
   queuedMutationFor,
@@ -882,6 +894,100 @@ describe('a refused change others wait for', () => {
 
     expect(sent()).toEqual([only('rice'), only('milk')]);
     expect(queueStore.getPendingCount()).toBe(0);
+    expect(queueStore.getRefusedCount()).toBe(0);
+  });
+
+  it('leaves a food avoided when the list it moves to refuses it, and moves it on a retry', async () => {
+    const MOVED = 'restriction-mushrooms';
+    const LISTED = 'user:user-1:mushrooms';
+    const food: DislikedFoodFields['food'] = {
+      __typename: 'Item',
+      id: 'mushrooms',
+      name: 'Mushrooms',
+      displayNames: [],
+      version: 1,
+    };
+    const refusal = recordMock(UpdateFoodDislikeDocument, {
+      data: {
+        updateFoodDislike: {
+          __typename: 'ValidationError',
+          code: ErrorCode.ValidationFailed,
+          message: 'refused',
+        },
+      },
+      maxUsageCount: 1,
+    });
+    const taken = recordMock(UpdateFoodDislikeDocument, {
+      data: {
+        updateFoodDislike: {
+          __typename: 'UpdateFoodDislikePayload',
+          itemId: food.id,
+          isDisliked: true,
+        },
+      },
+      maxUsageCount: 1,
+    });
+    const removal = recordMock(RemoveDietaryRestrictionDocument, {
+      data: {
+        removeRestriction: {
+          __typename: 'RemoveRestrictionPayload',
+          dietaryRestriction: { id: MOVED },
+        },
+      },
+      maxUsageCount: 1,
+    });
+    const client = serverAnswers(refusal, taken, removal);
+    landListRows([
+      {
+        table: DIETARY_RESTRICTION_TABLE.name,
+        row: {
+          id: MOVED,
+          createdAt: NOW,
+          diet: null,
+          healthGoal: null,
+          intolerance: null,
+          religiousDiet: null,
+          item: food,
+          severity: RestrictionSeverity.Preference,
+          notes: null,
+        },
+      },
+    ]);
+    queueWrite(
+      client,
+      { id: ADD, place: 0 },
+      UpdateFoodDislikeDocument,
+      { itemId: food.id, isDisliked: true },
+      {
+        userId: USER.id,
+        row: { id: LISTED, itemId: food.id, food, createdAt: NOW },
+        fields: { itemName: food.name },
+      },
+    );
+    queueWrite(
+      client,
+      { id: `${ADD}-remove`, place: 1 },
+      RemoveDietaryRestrictionDocument,
+      { id: MOVED },
+      { movedFoodId: food.id },
+    );
+    /** The lists that show the food. */
+    const shownOn = () => ({
+      avoided: !!heldRow(DIETARY_RESTRICTION_TABLE, MOVED),
+      disliked: !!heldRow(DISLIKED_FOOD_TABLE, LISTED),
+    });
+    expect(shownOn()).toEqual({ avoided: false, disliked: true });
+
+    await drain();
+
+    expect(shownOn()).toEqual({ avoided: true, disliked: false });
+    expect(removal.fired).toEqual([]);
+    expect(queueStore.getRefused().map(({ id }) => id)).toEqual([ADD]);
+
+    await retryRefusedChange(ADD);
+
+    expect(removal.fired).toEqual([{ input: { id: MOVED } }]);
+    expect(shownOn()).toEqual({ avoided: false, disliked: true });
     expect(queueStore.getRefusedCount()).toBe(0);
   });
 

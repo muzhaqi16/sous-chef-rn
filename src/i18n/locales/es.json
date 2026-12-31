@@ -537,6 +537,7 @@
     "peopleCount_other": "{{count}} personas",
     "usesExpiringSoon_one": "Usa {{names}} antes de que caduque",
     "usesExpiringSoon_other": "Usa {{names}} antes de que caduquen",
+    "needsDisliked": "Con algo que no te gusta: {{names}}",
     "weekly": "Semanal",
     "monthly": "Mensual",
     "all": "Todas",
@@ -2020,6 +2021,13 @@
     "saved": {
       "scanAnother": "Escanear otro recibo"
     }
+  },
+  "suggestions": {
+    "dismissed": "No se volverá a sugerir {{name}}",
+    "dismissFailed": "No se pudo dejar de sugerirla",
+    "undoFailed": "No se pudo deshacer",
+    "allowed": "Se puede volver a sugerir {{name}}",
+    "allowFailed": "No se pudo recuperar para tus sugerencias"
   },
   "recipes": {
     "dairyFree": "Sin lácteos",

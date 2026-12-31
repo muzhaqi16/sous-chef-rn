@@ -945,6 +945,7 @@ describe('a cook of the lines shown', () => {
 
   /** Buttermilk is out; milk and lemon juice stand in for it, both held. */
   const SWAP_SEED = [
+    theKitchenUnits(),
     theRecipe(aLine('ing-flour'), aLine('ing-buttermilk')),
     thePantry(
       aStack('pi-flour'),
@@ -953,8 +954,8 @@ describe('a cook of the lines shown', () => {
     ),
   ];
 
-  const swapPart = (item: string, name: string, unit: string) => ({
-    quantity: { value: 1, unit: { id: `unit-${unit}` } },
+  const swapPart = (item: string, name: string, cups: number) => ({
+    quantity: { value: cups, unit: { id: 'unit-cup' } },
     isInPantry: true,
     item: { id: `item-${item}`, name },
     pantryItem: { id: `stack-${item}` },
@@ -978,8 +979,8 @@ describe('a cook of the lines shown', () => {
                       substitute: { id: 's-milk-lemon' },
                       isScaled: true,
                       parts: [
-                        swapPart('milk', 'Whole Milk', 'cup'),
-                        swapPart('lemon', 'Lemon Juice', 'tbsp'),
+                        swapPart('milk', 'Whole Milk', 1),
+                        swapPart('lemon', 'Lemon Juice', 3 / 64),
                       ],
                       alerts: [],
                     },
@@ -1024,7 +1025,7 @@ describe('a cook of the lines shown', () => {
     ]);
     expect(flour?.substitutes).toEqual([]);
     expect(buttermilk?.substitutes.map(swap => swap.label)).toEqual([
-      '2 cups Whole Milk, 2 tbsp Lemon Juice',
+      '2 cups Whole Milk, 1 1/2 tbsp Lemon Juice',
     ]);
     expect(drawsSent(server)).toEqual([
       [
@@ -1042,7 +1043,8 @@ describe('a cook of the lines shown', () => {
         {
           recipeIngredientId: 'ing-buttermilk',
           pantryItemId: 'stack-lemon',
-          actualQuantity: { value: 2, unit: { id: 'unit-tbsp' } },
+          // Drawn as the server states it, whatever the label measures it in.
+          actualQuantity: { value: 3 / 32, unit: { id: 'unit-cup' } },
           substituteId: 's-milk-lemon',
         },
       ],
@@ -1064,7 +1066,7 @@ describe('a cook of the lines shown', () => {
     const [, buttermilk] = cooking.current.lines;
     expect(buttermilk?.place).toBe('look');
     expect(buttermilk?.substitutes.map(swap => swap.label)).toEqual([
-      '2 cups Whole Milk, 2 tbsp Lemon Juice',
+      '2 cups Whole Milk, 1 1/2 tbsp Lemon Juice',
     ]);
   });
 

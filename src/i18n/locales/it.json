@@ -537,6 +537,7 @@
     "peopleCount_other": "{{count}} persone",
     "usesExpiringSoon_one": "Usa {{names}} prima che scada",
     "usesExpiringSoon_other": "Usa {{names}} prima che scadano",
+    "needsDisliked": "Con qualcosa che non ti piace: {{names}}",
     "weekly": "Settimanale",
     "monthly": "Mensile",
     "all": "Tutte",
@@ -2020,6 +2021,13 @@
     "saved": {
       "scanAnother": "Scansiona un altro scontrino"
     }
+  },
+  "suggestions": {
+    "dismissed": "Non suggeriremo più {{name}}",
+    "dismissFailed": "Impossibile smettere di suggerirla",
+    "undoFailed": "Impossibile annullare",
+    "allowed": "Potremo suggerire di nuovo {{name}}",
+    "allowFailed": "Impossibile riportarla tra i suggerimenti"
   },
   "recipes": {
     "dairyFree": "Senza lattosio",

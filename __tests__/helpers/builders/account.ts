@@ -2,16 +2,23 @@
 import type { Diet, Intolerance } from '#domain/diet';
 import type { ReadingSystem } from '#domain/measure';
 import { mirroredFrom } from '#domain/serverSettings';
+import {
+  ACCOUNT_TABLE,
+  DIETARY_RESTRICTION_TABLE,
+} from '#entities/account/accountRows.generated';
+import { DISLIKED_FOOD_TABLE } from '#entities/dislikedFood/dislikedFoodRows.generated';
 import type { PantryItemOrder } from '#entities/account/domain/account';
-import type {
-  ExpirationFrequency,
-  HealthGoal,
-  ProfileVisibility,
-  ReligiousDiet,
-  RestrictionSeverity,
-  UnitSystem,
+import {
+  SyncScopeKind,
+  type ExpirationFrequency,
+  type HealthGoal,
+  type ProfileVisibility,
+  type ReligiousDiet,
+  type RestrictionSeverity,
+  type UnitSystem,
 } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
+import { landListRows, leaveScopeUpdated } from '../listRowSeed';
 import { landListSeed } from '../scopeRowSeed';
 import {
   writeUserSettings,
@@ -268,6 +275,45 @@ const brandListRow = ({
     version: 1,
     brand: { __typename: 'Brand', id: brand.brandId, name: brand.name },
   })),
+});
+
+/** The foods `userId` doesn't like, oldest first, as their account feed lands them. */
+export const theDislikedFoods = (
+  userId: string,
+  ...foods: readonly { id: string; name: string; names?: ItemNames }[]
+): Seed => ({
+  land() {
+    landListRows(
+      foods.map(({ id, name, names }, index) => ({
+        table: DISLIKED_FOOD_TABLE.name,
+        row: {
+          id: `user:${userId}:${id}`,
+          itemId: id,
+          food: {
+            __typename: 'Item',
+            id,
+            name,
+            displayNames: displayNames(names),
+            version: 1,
+          },
+          createdAt: new Date(ADDED_FROM + index * 1000).toISOString(),
+        },
+      })),
+    );
+  },
+});
+
+/**
+ * `userId`'s account after an app update that added the list of foods not
+ * liked, until the account is read again: its restrictions held as before.
+ */
+export const dislikesNotRead = (userId: string): Seed => ({
+  land() {
+    leaveScopeUpdated(SyncScopeKind.User, userId, [
+      ACCOUNT_TABLE.name,
+      DIETARY_RESTRICTION_TABLE.name,
+    ]);
+  },
 });
 
 /**

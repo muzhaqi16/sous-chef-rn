@@ -33,8 +33,12 @@ export function useRowStorageLocations(
   const held = useTableRead(
     store,
     [HOME_TABLE.name, REACH_TABLE],
-    'homes-held',
-    open => holdsKind(open, HOME_KIND),
+    'locations-held',
+    open =>
+      holdsKind(open, HOME_KIND, [
+        HOME_TABLE.name,
+        STORAGE_LOCATION_TABLE.name,
+      ]),
     false,
   );
   const locations = useTableRead<StorageLocation[] | undefined>(

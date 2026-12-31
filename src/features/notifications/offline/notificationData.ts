@@ -272,7 +272,10 @@ export function useNotificationFeed(category: NotificationCategory | null): {
     (store, previous) => readFeed(store, category, previous),
     NO_MAPPED_ROWS,
   );
-  return { notifications: feed.values, held: useAccountHeld() };
+  return {
+    notifications: feed.values,
+    held: useAccountHeld([NOTIFICATION_TABLE.name]),
+  };
 }
 
 /** One notification the device holds, live; null when it holds none. */

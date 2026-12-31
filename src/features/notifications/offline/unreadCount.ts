@@ -29,7 +29,7 @@ export const UNREAD_COUNT_TABLES = [
  * the server's own count. Null until the account's feed has read them whole.
  */
 export const unreadNotificationCount = (store: RowStore): number | null =>
-  holdsKind(store, ACCOUNT_KIND)
+  holdsKind(store, ACCOUNT_KIND, [NOTIFICATION_TABLE.name])
     ? rowDb(store)
         .select({ unread: count() })
         .from(notificationRows)

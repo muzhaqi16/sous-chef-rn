@@ -8,6 +8,7 @@ import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
 import { useSelectedHomeId, useSelectedPantryId } from '#store/useAppStore';
 import { RecipeSubstitutesDocument } from './useRecipeSubstitutes.generated';
+import { kitchenAmount } from '#entities/unit/domain/kitchenAmount';
 import { useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 
@@ -25,8 +26,6 @@ export interface SubstituteOption {
   /** The household's preference and goal notes the parts raise. */
   alerts: HouseholdAlert[];
 }
-
-const NO_OPTIONS: SubstituteOption[] = [];
 
 /**
  * What can stand in for each of a recipe's ingredients, read only when
@@ -59,26 +58,41 @@ export function useRecipeSubstitutes(
 
   // `skipToken` keeps the last answer: the home just left, or rows unflagged.
   const recipe = recipeId && homeId && wanted ? data?.recipe : undefined;
-  const byIngredient = new Map<string, SubstituteOption[]>();
-  for (const { node } of recipe?.ingredientsConnection.edges ?? []) {
-    if (node.substitutes.length === 0) continue;
-    byIngredient.set(
+  const swapsOf = new Map(
+    recipe?.ingredientsConnection.edges.map(({ node }) => [
       node.id,
-      node.substitutes.map(({ substitute, isScaled, parts, alerts }) => {
+      node.substitutes,
+    ]),
+  );
+
+  /**
+   * One ingredient's swaps, those the pantry holds first; none when none is
+   * known. `shownIn` is the unit the recipe shows its amount in.
+   */
+  const substitutesFor = (
+    ingredientId: string,
+    shownIn?: string,
+  ): SubstituteOption[] =>
+    (swapsOf.get(ingredientId) ?? []).map(
+      ({ substitute, isScaled, parts, alerts }) => {
         const held = parts.filter(part => part.isInPantry).length;
         return {
           id: substitute.id,
-          parts: parts.map(part => ({
-            key: part.item.id,
-            text: t('recipes.substitutes.part', {
-              amount: formatQuantityWithUnit(
-                part.quantity.value,
-                heldEntry(units, part.quantity.unit),
-              ),
-              name: nameOf(part.item),
-            }),
-            isInPantry: part.isInPantry,
-          })),
+          parts: parts.map(part => {
+            const { quantity, unitId } = kitchenAmount(
+              { quantity: part.quantity.value, unitId: part.quantity.unit.id },
+              units,
+              isScaled ? shownIn : null,
+            );
+            return {
+              key: part.item.id,
+              text: t('recipes.substitutes.part', {
+                amount: formatQuantityWithUnit(quantity, units.get(unitId)),
+                name: nameOf(part.item),
+              }),
+              isInPantry: part.isInPantry,
+            };
+          }),
           stock: held === parts.length ? 'all' : held > 0 ? 'some' : 'none',
           per: isScaled
             ? null
@@ -89,13 +103,8 @@ export function useRecipeSubstitutes(
           note: substitute.note,
           alerts: wordAlerts(alerts),
         };
-      }),
+      },
     );
-  }
 
-  return {
-    /** One ingredient's swaps, those the pantry holds first; none when none is known. */
-    substitutesFor: (ingredientId: string) =>
-      byIngredient.get(ingredientId) ?? NO_OPTIONS,
-  };
+  return { substitutesFor };
 }

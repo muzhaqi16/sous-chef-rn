@@ -37,9 +37,9 @@ export const profileTestIDs = {
   dietarySharingSwitch: (homeId: string) => `dietary-sharing-switch-${homeId}`,
   avoidSheet: 'dietary-avoid-sheet',
   avoidSeverity: 'dietary-avoid-severity',
-  avoidSearchInput: 'dietary-avoid-search-input',
-  /** One food the avoid sheet's search found. */
-  avoidCandidate: (itemId: string) => `dietary-avoid-candidate-${itemId}`,
+  foodSearchInput: 'dietary-food-search-input',
+  /** One food the picker's search found. */
+  foodCandidate: (itemId: string) => `dietary-food-candidate-${itemId}`,
   settingsShareUsageDataSwitch: 'settings-share-usage-data-switch',
   /** The launch prompt on usage data, where an opt-in is needed. */
   usageConsentAllow: 'usage-consent-allow',

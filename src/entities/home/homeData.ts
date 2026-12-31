@@ -211,7 +211,7 @@ function readListings(
       .orderBy(asc(pantryRows.name), asc(pantryRows.id))
       .all(),
   );
-  const pantriesHeld = holdsKind(store, PANTRY_KIND);
+  const pantriesHeld = holdsKind(store, PANTRY_KIND, [PANTRY_TABLE.name]);
   return db
     .select()
     .from(homeRows)
@@ -259,7 +259,8 @@ export function useHomeListings({
     store,
     [HOME_TABLE.name, REACH_TABLE],
     'homes-held',
-    open => holdsKind(open, HOME_KIND),
+    open =>
+      holdsKind(open, HOME_KIND, [HOME_TABLE.name, HOME_MEMBERSHIP_TABLE.name]),
     false,
   );
   const homes = useTableRead<HomeListing[] | undefined>(
@@ -375,7 +376,9 @@ export function pantryInHome(
   if (!store) return 'unknown';
   const heldHomeId = heldHomeOfPantry(pantryId);
   if (heldHomeId) return heldHomeId === homeId ? 'valid' : 'invalid';
-  return holdsKind(store, PANTRY_KIND) ? 'invalid' : 'unknown';
+  return holdsKind(store, PANTRY_KIND, [PANTRY_TABLE.name])
+    ? 'invalid'
+    : 'unknown';
 }
 
 /** A held home's default pantry: its default, else its first; null with none held. */

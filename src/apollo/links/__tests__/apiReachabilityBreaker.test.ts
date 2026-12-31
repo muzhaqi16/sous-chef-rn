@@ -189,16 +189,16 @@ describe('apiReachabilityBreaker', () => {
   it('spreads the probe up to a quarter past its delay', async () => {
     jest.mocked(Math.random).mockReturnValue(1);
     trip();
-    // The first failure's arbiter probe fails too, so the next one is the
-    // schedule's second step: 40s, and 50s at full jitter.
+    // The first failure's arbiter probe is off the schedule, whose first step
+    // is 20s, and 25s at full jitter.
     await flushProbe();
     expect(mockedProbe).toHaveBeenCalledTimes(1);
 
-    jest.advanceTimersByTime(INITIAL_PROBE_MS * 2);
+    jest.advanceTimersByTime(INITIAL_PROBE_MS);
     await flushProbe();
     expect(mockedProbe).toHaveBeenCalledTimes(1);
 
-    jest.advanceTimersByTime(INITIAL_PROBE_MS / 2);
+    jest.advanceTimersByTime(INITIAL_PROBE_MS / 4);
     await flushProbe();
     expect(mockedProbe).toHaveBeenCalledTimes(2);
   });
@@ -219,6 +219,17 @@ describe('apiReachabilityBreaker', () => {
     jest.advanceTimersByTime(INITIAL_PROBE_MS);
     await flushProbe();
     expect(mockedProbe).toHaveBeenCalledTimes(2);
+
+    // Only a scheduled probe lengthens the wait: 80s next, whatever is asked
+    // for in between.
+    for (let i = 0; i < 3; i++) {
+      apiReachabilityBreaker.checkNow();
+      await flushProbe();
+    }
+    expect(mockedProbe).toHaveBeenCalledTimes(5);
+    jest.advanceTimersByTime(INITIAL_PROBE_MS * 4);
+    await flushProbe();
+    expect(mockedProbe).toHaveBeenCalledTimes(6);
   });
 
   it('closes + drains on a real traffic success while open (beats the scheduled probe)', () => {

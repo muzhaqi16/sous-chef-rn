@@ -94,7 +94,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealTemplateUsage` / `usePlannedRecipe`                       | A template's usage counters, read online, and a planned meal's recipe card, row first        |
 | `useMealTemplateActions`                                          | Plan from template, template from plan, delete template, duplicate template                  |
 | `useMealTemplateEditor`                                           | Builder writes: create/update template, add/update/remove template items                     |
-| `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Not for me", and accepting it              |
+| `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Don't suggest", and accepting it           |
 | `useWeekPlannerOffer`                                             | Whether the Plan tab offers the planner for the week in view                                 |
 | `useMealPlanPermissions`                                          | `canEdit`, `canDelete`, `canDuplicate`, `canGenerateShoppingList`, `canSaveAsTemplate`       |
 | `useMealPlanSelectorConfig`                                       | Config for the plan selector (rows, create / from template / new template actions)           |
@@ -235,6 +235,13 @@ recipe once, one meat or fish on at most two nights and never two in a row
 nothing else fits. A night nothing fits is left open, to be picked by hand from
 `AddMealSheet`. Each card says why its dinner was chosen (`dinnerReason`).
 
+A dinner that needs a food the person doesn't like comes later and is never left out
+(`domain/dislikedInDinner.ts`). Each such food lowers its score, for two at most, unless
+the person's own rating is 4 or 5 (`outweighsDislikes`). The device finds them in a saved
+recipe's lines: an optional line never counts, and a food and a kind of it are one. For a
+suggested dinner the server names them (`dislikedFoods`). A dinner lowered this way is
+not credited for using up disliked stock, and its card names the food under its reason.
+
 A recipe is never proposed, here or in the recipe suggestions, when the person
 dismissed it or rated it 1 or 2 stars, on the save or in a review (`isBadlyRated`,
 `readNeverSuggested` in `src/entities/recipe/heldRecipes.ts`).
@@ -245,9 +252,10 @@ tags break one is left out, and the server reads the ingredients of each one cho
 whose ingredients could not be read says so.
 
 **Changing it.** Swap replaces one night's dinner and keeps the recipe out of the rest
-of this plan. "Not for me" dismisses the recipe (`UpdateRecipeDismissal`, through
-`useDismissRecipe`), swaps it and offers Undo; the dismissal reaches every device of the
-account.
+of this plan. "Don't suggest" dismisses the recipe, swaps it and offers Undo. The recipe's
+own page dismisses it too, and takes a dismissal back. Both write through
+`useRecipeDismissal` (`UpdateRecipeDismissal`), and the dismissal reaches every device of
+the account.
 
 **Accepting.** Nothing is written until then. `acceptedWeek` puts each dinner on the
 latest-starting plan covering its day that the person may edit, else on a new plan

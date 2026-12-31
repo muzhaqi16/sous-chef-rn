@@ -5,6 +5,9 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { drainQueue } from '#/test-utils/builders/deviceClient';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
+import { noHomes } from '#/test-utils/builders/home';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
   aRefusedWrite,
@@ -12,6 +15,9 @@ import {
 } from '#/test-utils/builders/waitingWrites';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
+import { useStore } from '#store';
+import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
+import { DietaryProfileScreen } from '../DietaryProfileScreen';
 import { UpdateBrandListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import ChangesNotSavedScreen from '../ChangesNotSavedScreen';
 
@@ -72,6 +78,46 @@ describe('ChangesNotSavedScreen', () => {
       expect(discard()).toBeTruthy();
     },
   );
+
+  it('lists a food moved with no connection once, by its name', async () => {
+    const server = new EdgeServer().fails(
+      UpdateFoodDislikeDocument,
+      aRefusal('VALIDATION_FAILED'),
+    );
+    useStore.setState({ isOnline: false });
+    const view = renderOnDevice(<DietaryProfileScreen />, {
+      seed: [
+        noHomes,
+        anAccount({
+          id: 'user-1',
+          restrictions: [
+            { id: 'r-mushrooms', item: { id: 'mushrooms', name: 'Mushrooms' } },
+          ],
+        }),
+      ],
+      link: server.link,
+      realLinks: true,
+    });
+    await act(async () => undefined);
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: t('a11y.removeNamed', { name: 'Mushrooms' }),
+      }),
+    );
+    const [, , choices] = jest.mocked(alertService.alert).mock.lastCall ?? [];
+    await act(async () => choices?.[0]?.onPress?.());
+    view.unmount();
+
+    useStore.setState({ isOnline: true });
+    await act(drainQueue);
+    renderOnDevice(<ChangesNotSavedScreen />, { link: server.link });
+
+    expect(screen.getAllByText('Mushrooms')).toHaveLength(1);
+    expect(
+      screen.getByText(t('changesNotSaved.waiting', { count: 1 })),
+    ).toBeTruthy();
+    expect(screen.getAllByText(t('labels.discard'))).toHaveLength(1);
+  });
 
   it('sends a retry to the server', async () => {
     const server = await openRefused({ code: 'VALIDATION_FAILED' });

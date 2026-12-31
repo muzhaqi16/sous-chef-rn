@@ -2,7 +2,8 @@
 # the `User` root with its profile, settings, notification preferences and
 # dietary profile, its restrictions, its brand lists with their entries, its
 # notifications, its saved recipes, its dismissed suggestions and recipes, its
-# helpful votes, and the stores and usual stores the person owns.
+# disliked foods, its helpful votes, and the stores and usual stores the person
+# owns.
 query UserFeedChanges($input: SyncChangesInput!) {
   syncChanges(input: $input) {
     scope {
@@ -63,6 +64,9 @@ query UserFeedChanges($input: SyncChangesInput!) {
       }
       ... on DismissedRecipe {
         ...dismissedRecipe_row
+      }
+      ... on DislikedFood {
+        ...dislikedFood_row
       }
       ... on ReviewHelpful {
         ...reviewHelpful_row
@@ -148,6 +152,9 @@ query UserFeedSnapshot($input: SyncSnapshotsInput!) {
         }
         ... on DismissedRecipe {
           ...dismissedRecipe_row
+        }
+        ... on DislikedFood {
+          ...dislikedFood_row
         }
         ... on ReviewHelpful {
           ...reviewHelpful_row

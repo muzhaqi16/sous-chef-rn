@@ -5238,6 +5238,26 @@ the variant can be discriminated.
 union DisableHomeJoinLinkResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | UpdateHomePayload | ValidationError
 
 """
+A food a person doesn't like, however it is cooked: recipes needing it, or any
+kind of it, are suggested to them later and never hidden. Carried in their
+account's feed; written by updateFoodDislike.
+"""
+type DislikedFood {
+  """When the dislike was recorded"""
+  createdAt: DateTime!
+  """
+  The dislike's key, which a client computes: `user:` + the person's id + `:` + the
+  food's id. Example:
+  `user:tz4a98xxat96iws9zmbrgj3a:pfh0haxfpzowht3oi213cqos`
+  """
+  id: ID!
+  """The disliked food"""
+  item: Item!
+  """The id of the disliked food"""
+  itemId: ID!
+}
+
+"""
 A recipe a person asked not to be suggested. Carried in their account's feed;
 written by updateRecipeDismissal, and by the ratings that mutation names.
 """
@@ -11215,6 +11235,22 @@ type Mutation {
     """The saved recipe and the changes"""
     input: UpdateFavoriteRecipeInput!
   ): UpdateFavoriteRecipeResult!
+  """
+  Say that you dislike a food, or take it back. Recipes needing it, or any
+  kind of it, come later in your recipe suggestions and are never left out,
+  except one you rate 4 or 5, on your saved recipe or, with no rating there,
+  in your review, which is not lowered. It raises no dietary alert, is shared
+  with nobody and changes nobody else's suggestions; to never be suggested a
+  food, avoid it with addRestriction. You may hold at most 100. A food merged
+  into another in the catalog is that other, whose id the answer gives.
+  Setting the state the food already has, or a resend under a spent
+  Idempotency-Key, writes nothing and answers the state as it stands, with
+  converged true.
+  """
+  updateFoodDislike(
+    """The food and whether it is disliked"""
+    input: UpdateFoodDislikeInput!
+  ): UpdateFoodDislikeResult!
   """Update an existing home's details."""
   updateHome(
     """The home, the version read and the changes"""
@@ -11328,7 +11364,8 @@ type Mutation {
   lifts the dismissal, where sending the rating it has does not; undoing the
   dismissal of one you still rate 1 or 2 does not
   bring it back. Setting the state the recipe already has, or a resend under
-  a spent Idempotency-Key, writes nothing and answers as the first send did.
+  a spent Idempotency-Key, writes nothing and answers the state as it stands,
+  with converged true.
   """
   updateRecipeDismissal(
     """The recipe and whether it is dismissed"""
@@ -11408,8 +11445,8 @@ type Mutation {
   never suppressed.
   Dismissals are per-user, so on shared lists/homes only your own
   suggestions are affected. Setting the state the item already has, or a
-  resend under a spent Idempotency-Key, writes nothing and answers as the
-  first send did.
+  resend under a spent Idempotency-Key, writes nothing and answers the state
+  as it stands, with converged true.
   """
   updateSuggestionDismissal(
     """The item, the surface and whether it is dismissed"""
@@ -15143,6 +15180,12 @@ type Query {
   A recipe the caller dismissed (updateRecipeDismissal), or rates 1 or 2 on
   their saved recipe or in their review, is never suggested.
   
+  A food the caller dislikes (updateFoodDislike) moves the recipes needing it
+  later in either ranking, and leaves none out. At most two foods count for a
+  recipe, stock of one about to expire does not lift it, and a recipe the
+  caller rates 4 or 5, on their saved recipe or, with no rating there, in
+  their review, is not moved. dislikedFoods names them.
+  
   Everything the caller's dietary profile holds is honoured, at any severity
   and without shouldExcludeDietaryConflicts. A recipe is left out when it is tagged
   with an intolerance held, when it is not tagged with a diet held or a
@@ -15154,10 +15197,9 @@ type Query {
   
   With shouldExcludeDietaryConflicts, the restrictions shared in homeId's home,
   or, without homeId, in every home whose pantries are read, are screened
-  the same way; a religious diet is never shared. While anything is
-  screened, up to 4 × (first + 1) candidates, at most 200, are judged; the
-  page holds fewer than first only when fewer of those pass. No alert means
-  no evidence, never safe.
+  the same way; a religious diet is never shared. The page holds fewer than
+  first only when no more recipes pass, or when the best 600 did not fill it.
+  No alert means no evidence, never safe.
   
   One page only, via first. The ranking depends on the caller's pantry and
   day, so after is not offered.
@@ -16542,6 +16584,14 @@ input RecipeContextInput {
   recipeIngredientId: ID
 }
 
+"""A food you dislike that a suggested recipe needs."""
+type RecipeDislikedFood {
+  """
+  The disliked food, which may be broader than the recipe's own ingredient
+  """
+  item: Item!
+}
+
 """
 One Recipe in a paginated result, paired with the cursor that identifies its
 position. Pass the cursor as "after" to resume from just past this edge.
@@ -17306,6 +17356,14 @@ type RecipeSuggestion {
   hold, from 0 to 100, pantry basics left out.
   """
   coveragePercent: Int!
+  """
+  The foods you dislike (updateFoodDislike) that the recipe needs, which put
+  it later in the list. Of two foods you dislike, one above the other in the
+  catalog, only the higher is named. Empty when there are none, or when you
+  rate the recipe 4 or 5: on your saved recipe or, with no rating there, in
+  your review.
+  """
+  dislikedFoods: [RecipeDislikedFood!]!
   """
   The stacks in the pantries in scope expiring within 3 days of today that
   the recipe would use; empty when today was not sent.
@@ -20382,7 +20440,7 @@ input SyncChangesInput {
 }
 
 """A row a sync page can carry."""
-union SyncEntity = BrandList | BrandListEntry | Category | CookingLog | Currency | Device | DietaryRestriction | DismissedRecipe | DismissedSuggestion | Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | OfflineLimits | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | Purchase | ReceiptParse | Recipe | RecipeCapture | RecipeIngredient | RecipeReview | ReviewHelpful | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListInvite | ShoppingListItem | StorageLocation | Store | StoreChain | Unit | User | UsualStore
+union SyncEntity = BrandList | BrandListEntry | Category | CookingLog | Currency | Device | DietaryRestriction | DislikedFood | DismissedRecipe | DismissedSuggestion | Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | OfflineLimits | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | Purchase | ReceiptParse | Recipe | RecipeCapture | RecipeIngredient | RecipeReview | ReviewHelpful | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListInvite | ShoppingListItem | StorageLocation | Store | StoreChain | Unit | User | UsualStore
 
 """What changed in one scope since a cursor."""
 type SyncPage {
@@ -21644,6 +21702,42 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union UpdateFavoriteRecipeResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | UpdateFavoriteRecipePayload | ValidationError
+
+"""Whether a user dislikes a food."""
+input UpdateFoodDislikeInput {
+  """True records the dislike; false takes it back."""
+  isDisliked: Boolean!
+  """
+  The food: a public item of level CONCEPT. For a product filed under one, its
+  rootId; a product, or a private item, is refused.
+  """
+  itemId: ID!
+}
+
+"""What the updateFoodDislike mutation returns when it succeeds"""
+type UpdateFoodDislikePayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """Whether the food is now disliked."""
+  isDisliked: Boolean!
+  """
+  The food the dislike applies to: the one sent, or the one it was merged
+  into, from which the DislikedFood row's id is computed.
+  """
+  itemId: ID!
+}
+
+"""
+Result of UpdateFoodDislike. UpdateFoodDislikePayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union UpdateFoodDislikeResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | UpdateFoodDislikePayload | ValidationError
 
 """Changes to a home. An omitted field is left as it is."""
 input UpdateHomeInput {

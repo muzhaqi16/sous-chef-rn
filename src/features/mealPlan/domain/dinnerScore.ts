@@ -1,5 +1,6 @@
 import { daysBetweenKeys } from '#domain/dateKey';
 import type { DinnerCandidate } from './dinnerCandidate';
+import { foodsLowering } from './dislikedInDinner';
 
 /** Why a dinner was chosen, as its card says it. */
 export type DinnerReason =
@@ -34,9 +35,18 @@ const LIFT = {
   cookedAgain: 0.1,
   usesExpiring: 0.15,
   fullCoverage: 0.1,
-  /** More than quality and every lift together, so a recent one comes last. */
-  recent: -2,
+  /**
+   * More than quality, every lift and two disliked foods together, so a recent
+   * one comes last.
+   */
+  recent: -2.5,
 };
+
+/**
+ * What each food the person doesn't like takes off, for so many at most: more
+ * than any one lift but their own stars.
+ */
+const DISLIKED = { each: 0.2, most: 2 };
 
 const RECENT_DAYS = 14;
 
@@ -97,14 +107,15 @@ function liftsOf(dish: DinnerCandidate): readonly Lift[] {
   return lifts;
 }
 
-/** How good a choice a dish is: its quality, with what lifts it. */
+/** How good a choice a dish is: its quality, with what lifts and lowers it. */
 export function scoreOf(dish: DinnerCandidate, today: string): number {
   const isRecent = [dish.lastCookedOn, dish.lastPlannedOn].some(
     day => day !== null && daysBetweenKeys(day, today) <= RECENT_DAYS,
   );
+  const disliked = Math.min(foodsLowering(dish).length, DISLIKED.most);
   return liftsOf(dish).reduce(
     (score, { value }) => score + value,
-    qualityOf(dish) + (isRecent ? LIFT.recent : 0),
+    qualityOf(dish) - disliked * DISLIKED.each + (isRecent ? LIFT.recent : 0),
   );
 }
 

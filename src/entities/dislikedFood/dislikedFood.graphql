@@ -1,0 +1,17 @@
+# A food the person doesn't like, under the id they compute from it. A
+# restriction's `item` may be null and this one never is, and one feed reads
+# both, so this one is aliased.
+fragment dislikedFood_row on DislikedFood {
+  id
+  itemId
+  food: item {
+    version
+    id
+    name
+    displayNames {
+      language
+      text
+    }
+  }
+  createdAt
+}

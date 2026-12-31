@@ -32,6 +32,7 @@ class ApiReachabilityBreaker {
   private consecutiveFailures = 0;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private probeInFlight = false;
+  /** Scheduled probes since the last success: one asked for never lengthens the wait. */
   private probeAttempt = 0;
   /**
    * The failures since the last success, newest last (capped) — dumped when
@@ -177,6 +178,7 @@ class ApiReachabilityBreaker {
       // With no account nothing waits for the API to come back. A sign-in that
       // finds it out of reach checks it then (`checkNow`).
       if (usesWithoutAccount()) return;
+      this.probeAttempt += 1;
       void this.probe();
     }, delay);
   }
@@ -195,9 +197,11 @@ class ApiReachabilityBreaker {
       this.recordSuccess('/health probe');
       return;
     }
-    logger.warn(`🔌 /health probe failed (attempt ${this.probeAttempt + 1})`);
+    // Only a scheduled probe is counted: one asked for leaves the backoff alone.
+    const attempt =
+      this.probeAttempt > 0 ? ` (attempt ${this.probeAttempt})` : '';
+    logger.warn(`🔌 /health probe failed${attempt}`);
     if (this.circuitState === 'open') {
-      this.probeAttempt += 1;
       this.scheduleProbe();
       return;
     }
@@ -213,10 +217,7 @@ class ApiReachabilityBreaker {
     // With the device link down no traffic can open the circuit, so this loop
     // is all that notices a recovery; opening here would be wrong, since a
     // failed probe with no link says nothing about the API.
-    if (!isDeviceOnline()) {
-      this.probeAttempt += 1;
-      this.scheduleProbe();
-    }
+    if (!isDeviceOnline()) this.scheduleProbe();
   }
 
   private clearProbeTimer(): void {

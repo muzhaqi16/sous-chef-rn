@@ -18,8 +18,8 @@ import {
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { SearchAvoidableFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
-import { SEARCH_QUIET_MS } from '#features/profile/ui/AvoidFoodSearch';
+import { SearchCatalogFoodsDocument } from '#features/profile/ui/useFoodSearch.generated';
+import { SEARCH_QUIET_MS } from '#features/profile/ui/FoodPicker';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
 import type { DietaryProfileSheet } from '#features/profile/components/dietaryProfileSheet';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
@@ -33,6 +33,7 @@ const defaultProps = {
   existingRestrictions: [],
   onAdd: jest.fn().mockResolvedValue(true),
   onRemove: jest.fn(),
+  onTakeOff: jest.fn().mockResolvedValue(true),
   onChangeDiets: jest.fn().mockResolvedValue(true),
 };
 
@@ -248,7 +249,7 @@ describe('DietaryRestrictionSelector', () => {
   it('adds a picked food as an avoided item at the chosen severity', async () => {
     jest.useFakeTimers();
     const onAdd = jest.fn().mockResolvedValue(true);
-    const server = new EdgeServer().answers(SearchAvoidableFoodsDocument, {
+    const server = new EdgeServer().answers(SearchCatalogFoodsDocument, {
       searchItemsConnection: {
         edges: [{ node: { id: 'bacon', name: 'Bacon' } }],
       },
@@ -262,14 +263,14 @@ describe('DietaryRestrictionSelector', () => {
       screen.getByText(t('dietaryProfile.avoidSeverity.allergy')),
     );
     fireEvent.changeText(
-      screen.getByTestId(profileTestIDs.avoidSearchInput),
+      screen.getByTestId(profileTestIDs.foodSearchInput),
       'bacon',
     );
     // The field's pause, then the 0 ms timer the term it reports sets.
     await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
     await act(() => jest.advanceTimersByTimeAsync(0));
-    await server.requested(SearchAvoidableFoodsDocument);
-    await server.answered(SearchAvoidableFoodsDocument);
+    await server.requested(SearchCatalogFoodsDocument);
+    await server.answered(SearchCatalogFoodsDocument);
     fireEvent.press(screen.getByText('Bacon'));
     await act(async () => {
       await onAdd.mock.results.at(-1)?.value;
@@ -278,6 +279,7 @@ describe('DietaryRestrictionSelector', () => {
     expect(onAdd).toHaveBeenCalledWith(
       [{ item: 'bacon' }],
       RestrictionSeverity.Allergy,
+      undefined,
     );
   });
 });

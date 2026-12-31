@@ -350,9 +350,17 @@ const SEVERITY_RANK: Partial<Record<RestrictionSeverity, number>> = {
 };
 const UNRANKED = 4;
 
+const severityRank = (severity: RestrictionSeverity): number =>
+  SEVERITY_RANK[severity] ?? UNRANKED;
+
+/** Whether a food avoided for `severity` is flagged less strictly than for `than`. */
+export const isMilderSeverity = (
+  severity: RestrictionSeverity,
+  than: RestrictionSeverity,
+): boolean => severityRank(severity) > severityRank(than);
+
 const rankOf = (alert: HouseholdAlert): number =>
-  (SEVERITY_RANK[alert.severity] ?? UNRANKED) * 2 +
-  (alert.state === 'CONTAINS' ? 0 : 1);
+  severityRank(alert.severity) * 2 + (alert.state === 'CONTAINS' ? 0 : 1);
 
 /** Most serious first: an allergy before an avoided food, "contains" before "may contain". */
 export const strictestFirst = (

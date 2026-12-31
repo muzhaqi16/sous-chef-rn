@@ -1,5 +1,5 @@
 import { moneyOf } from '#entities/currency/moneyData';
-import { and, asc, desc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
@@ -9,12 +9,7 @@ import { heldRow, useRow } from '#replica/useRow';
 import type { DaySpan } from '#domain/dateKey';
 import type { MealPlan, PlacedMeal, PlannedMeal } from './domain/mealPlan';
 import { readFeedAgain } from '#hooks/data/feedState';
-import {
-  MEAL_PLAN_KIND,
-  readPlanMeals,
-  useHeldRoots,
-  useOutOfReach,
-} from './heldScopes';
+import { MEAL_PLAN_KIND, useHeldRoots, useOutOfReach } from './heldScopes';
 import {
   MEAL_PLAN_ITEM_TABLE,
   MEAL_PLAN_TABLE,
@@ -23,6 +18,12 @@ import {
   type MealPlanItemRow,
   type MealPlanRow,
 } from './mealPlanRows.generated';
+import {
+  MEAL_PLAN_TABLES,
+  readPlanCovering,
+  readPlanMeals,
+  readPlans,
+} from './planReads';
 
 const toMealPlan = (row: MealPlanRow): MealPlan => ({
   id: row.id,
@@ -52,25 +53,6 @@ const toPlannedMeal = (row: MealPlanItemRow): PlannedMeal => ({
   cookingLogId: row.cookingLogId,
 });
 
-const readPlans = (
-  store: RowStore,
-  previous: MappedRows<MealPlan> | undefined,
-): MappedRows<MealPlan> =>
-  mapRows(
-    rowDb(store)
-      .select()
-      .from(mealPlanRows)
-      // As the API picks between plans that start together.
-      .orderBy(
-        desc(mealPlanRows.startsOn),
-        desc(mealPlanRows.createdAt),
-        asc(mealPlanRows.id),
-      )
-      .all(),
-    previous,
-    toMealPlan,
-  );
-
 /**
  * The person's meal plans the device holds, newest first; undefined until it
  * holds every plan the person reaches.
@@ -79,13 +61,28 @@ export function useHeldMealPlans(options: {
   active: boolean;
   offline: boolean;
 }) {
-  const { rows, loading, refetch } = useHeldRoots(
-    MEAL_PLAN_TABLE.name,
+  const { rows, loading, refetch } = useHeldRoots<MappedRows<MealPlan>>(
+    MEAL_PLAN_TABLES,
     MEAL_PLAN_KIND,
-    readPlans,
+    (store, previous) => mapRows(readPlans(store), previous, toMealPlan),
     options,
   );
   return { plans: rows?.values, loading, refetch };
+}
+
+/**
+ * The plan covering `day` the device holds with every meal, live, whether or
+ * not it holds the person's other plans; null for none, or for no day.
+ */
+export function useHeldPlanCovering(day: string | null): MealPlan | null {
+  const row = useTableRead(
+    day ? heldReplica() : null,
+    MEAL_PLAN_TABLE.name,
+    `planCovering:${day ?? ''}`,
+    store => (day ? readPlanCovering(store, day) : null),
+    null,
+  );
+  return row && toMealPlan(row);
 }
 
 /**

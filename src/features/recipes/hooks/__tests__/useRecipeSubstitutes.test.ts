@@ -4,7 +4,7 @@ import { aHome } from '#/test-utils/builders/home';
 import { displayNames, type ItemNames } from '#/test-utils/builders/itemNames';
 import { aPantry } from '#/test-utils/builders/pantry';
 import { aRecipeAnswer } from '#/test-utils/builders/recipe';
-import { namedUnit, theUnits } from '#/test-utils/builders/reference';
+import { namedUnit, theKitchenUnits } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -94,7 +94,13 @@ const YOGURT_MILK = option(
   },
 );
 
-/** A server that knows the buttermilk's two swaps and none for the flour. */
+// Curated by the cup, for the recipe's 2 tbsp of butter.
+const OIL = option('s-oil', [part('oil', 'oil', 3 / 32, CUP, false)]);
+const MARGARINE = option('s-margarine', [
+  part('margarine', 'margarine', 1 / 8, CUP, false),
+]);
+
+/** A server that knows swaps for the buttermilk and the butter, none for the flour. */
 const swapping = () =>
   new EdgeServer().answers(RecipeSubstitutesDocument, {
     recipe: {
@@ -107,6 +113,7 @@ const swapping = () =>
               substitutes: [MILK_LEMON, YOGURT_MILK],
             },
           },
+          { node: { id: 'butter', substitutes: [OIL, MARGARINE] } },
           { node: { id: 'flour', substitutes: [] } },
         ],
         pageInfo: {},
@@ -116,7 +123,7 @@ const swapping = () =>
 
 /** The person in their home, its pantry the one shown. */
 const SEED = [
-  theUnits('cup', 'tbsp'),
+  theKitchenUnits(),
   anAccount({ id: 'user-1' }),
   aHome({ id: 'home-1', pantries: ['pantry-1'] }),
   aPantry({ id: 'pantry-1', homeId: 'home-1', selected: true }),
@@ -179,6 +186,18 @@ describe('useRecipeSubstitutes', () => {
       alerts: [expect.objectContaining({ id: 'r-dairy', memberName: 'You' })],
     });
     expect(result.current.substitutesFor('flour')).toEqual([]);
+  });
+
+  it('words a part as a cook measures it, in the unit the recipe shows where that is smaller', async () => {
+    const { result, server } = renderSwaps();
+    await server.answered(RecipeSubstitutesDocument);
+
+    const amounts = (shownIn?: string) =>
+      result.current
+        .substitutesFor('butter', shownIn)
+        .flatMap(({ parts }) => parts.map(({ text }) => text));
+    expect(amounts(TBSP.id)).toEqual(['1 1/2 tbsp oil', '2 tbsp margarine']);
+    expect(amounts(CUP.id)).toEqual(['1 1/2 tbsp oil', '1/8 cup margarine']);
   });
 
   it("names a swap's foods, and one avoided, in the app's language", async () => {

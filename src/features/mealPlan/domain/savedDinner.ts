@@ -1,5 +1,6 @@
 import { toDateKey } from '#domain/dateKey';
 import { expiryAlert, isStillUsable, readExpiry } from '#domain/expiry';
+import type { DislikedFood } from '#entities/dislikedFood/domain/dislikedFood';
 import {
   coversFood,
   standsInFor,
@@ -10,6 +11,7 @@ import {
 } from '#entities/pantryItem/domain/pantryItem';
 import type { SavedDish } from '#entities/recipe/domain/recipe';
 import type { DinnerCandidate } from './dinnerCandidate';
+import { dislikedFoodsIn, worthUsingUp } from './dislikedInDinner';
 import { mainKindIdOf } from './mainIngredient';
 
 /** The held food a dinner may use, as the pantry's rows state it. */
@@ -34,6 +36,8 @@ const USE_WITHIN_DAYS = 3;
 
 interface SavedDinnerOptions {
   readonly stacks: readonly DinnerStack[];
+  /** The foods the person doesn't like. */
+  readonly disliked: readonly DislikedFood[];
   /** The last day it is on a plan, past or still to come. */
   readonly lastPlannedOn: string | null;
   readonly today: string;
@@ -46,7 +50,7 @@ interface SavedDinnerOptions {
 export function savedDinner(
   // The tags only screen it: what it is checked against comes after.
   { lines, lastCookedAt, diets, intolerances, ...dish }: SavedDish,
-  { stacks, lastPlannedOn, today }: SavedDinnerOptions,
+  { stacks, disliked, lastPlannedOn, today }: SavedDinnerOptions,
 ): DinnerCandidate {
   const counted = lines.filter(line => !line.isOptional && !line.isBasic);
   const usable = stacks.flatMap(stack => {
@@ -60,8 +64,13 @@ export function savedDinner(
       ? [{ ...stack, expiry }]
       : [];
   });
-  const used = usable.filter(stack =>
-    counted.some(({ item }) => item && standsInFor(stack, item.id)),
+  const dislikedFoods = dislikedFoodsIn(lines, disliked);
+  const used = worthUsingUp(
+    usable.filter(stack =>
+      counted.some(({ item }) => item && standsInFor(stack, item.id)),
+    ),
+    { ...dish, dislikedFoods },
+    disliked,
   );
   const covered = counted.filter(
     ({ item }) => item && usable.some(stack => coversFood(stack, item.id)),
@@ -84,6 +93,7 @@ export function savedDinner(
           .map(stack => stack.name),
       ),
     ],
+    dislikedFoods,
     mainKindId: mainKindIdOf(lines),
   };
 }

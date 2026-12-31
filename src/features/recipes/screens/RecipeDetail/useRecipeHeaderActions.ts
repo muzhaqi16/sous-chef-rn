@@ -1,6 +1,8 @@
 import { useTranslation, type TranslationKey } from '#i18n';
 import { ModerationContentType } from '#graphql/generated/schemaTypes';
 import type { RecipeStatus } from '#entities/recipe/domain/recipe';
+import { useWhyNeverSuggested } from '#entities/recipe/recipeData';
+import { useRecipeDismissal } from '#entities/recipe/recipeDismissalData';
 import type { IconName } from '#components/atoms/Icon';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { useForkRecipe } from '#features/recipes/hooks/useForkRecipe';
@@ -40,6 +42,7 @@ export function useRecipeHeaderActions(
   const withoutAccount = useUsesWithoutAccount();
   const { forkRecipe, forking } = useForkRecipe();
   const { setSubmitted, publishing } = usePublishRecipe();
+  const { dismiss, allow } = useRecipeDismissal();
   const {
     recipeId,
     backendRecipe,
@@ -52,6 +55,7 @@ export function useRecipeHeaderActions(
     handleUpdateFolder,
   } = detail;
   const busy = saving || updatingFolderTags;
+  const keptOut = useWhyNeverSuggested(user?.id, recipeId);
 
   const isInFavorites = isSaved && savedFolder === DEFAULT_RECIPE_FOLDER;
   const isInOtherFolder =
@@ -188,6 +192,26 @@ export function useRecipeHeaderActions(
             accessibilityLabel: t('reports.reportRecipe'),
             onPress: () => openSheet({ type: 'report', target: reportTarget }),
             testID: recipesTestIDs.reportButton,
+          } satisfies HeaderAction,
+        ]
+      : []),
+    // With no account nothing is suggested.
+    ...(recipeId && displayData && !withoutAccount
+      ? [
+          {
+            icon: keptOut ? 'thumbs-up-outline' : 'thumbs-down-outline',
+            accessibilityLabel: keptOut
+              ? t('recipes.suggestAgainA11y')
+              : t('recipes.dontSuggestA11y'),
+            onPress: () => {
+              const change = keptOut ? allow : dismiss;
+              change({ id: recipeId, name: displayData.title });
+            },
+            disabledReason:
+              keptOut === 'rated'
+                ? t('recipes.ratedOutOfSuggestions')
+                : undefined,
+            testID: recipesTestIDs.suggestButton,
           } satisfies HeaderAction,
         ]
       : []),

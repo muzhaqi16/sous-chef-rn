@@ -1,5 +1,8 @@
 import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
-import { useHeldMealPlans } from '#entities/mealPlan/mealPlanData';
+import {
+  useHeldMealPlans,
+  useHeldPlanCovering,
+} from '#entities/mealPlan/mealPlanData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useToday } from '#hooks/app/useToday';
 import { useHasViewer } from '#hooks/auth/useHasViewer';
@@ -23,8 +26,11 @@ export function useMealPlans() {
     active: hasViewer,
     offline,
   });
-  const mealPlans = plans ?? NO_PLANS;
+  // Today's plan can be held ahead of the rest, and is shown without them.
+  const early = useHeldPlanCovering(hasViewer && !plans ? today : null);
+  const mealPlans = plans ?? (early ? [early] : NO_PLANS);
   return {
+    /** Those held: today's alone until the rest are (`hasResult`). */
     mealPlans,
     /** The plan covering today, else the nearest upcoming; none past that. */
     todaysPlan: resolveCurrentMealPlan(mealPlans, today),

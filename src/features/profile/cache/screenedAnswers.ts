@@ -2,9 +2,12 @@ import type { ApolloCache } from '@apollo/client';
 import type { Query, Recipe } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
 
+/** The one root field the server also ranks by the foods the caller dislikes. */
+const RANKED_BY_DISLIKES = 'recipeSuggestions' satisfies keyof Query;
+
 /** The root fields the server screens by every restriction the caller holds. */
 const SCREENED_BY_HELD_RESTRICTIONS = [
-  'recipeSuggestions',
+  RANKED_BY_DISLIKES,
   'catalogRecipesByIngredients',
 ] satisfies ReadonlyArray<keyof Query>;
 
@@ -30,4 +33,9 @@ export function dropScreenedAnswers(cache: ApolloCache): void {
       }
     },
   });
+}
+
+/** Drops the suggestions, for a screen showing them to ask for their new order. */
+export function dropRankedSuggestions(cache: ApolloCache): void {
+  cache.evict({ id: 'ROOT_QUERY', fieldName: RANKED_BY_DISLIKES });
 }

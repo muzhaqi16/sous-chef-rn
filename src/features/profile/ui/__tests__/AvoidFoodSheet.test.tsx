@@ -11,15 +11,15 @@ import { inLanguage } from '#/test-utils/inLanguage';
 import { translateIn } from '#i18n';
 import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { SearchAvoidableFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
+import { SearchCatalogFoodsDocument } from '#features/profile/ui/useFoodSearch.generated';
 import { AvoidFoodSheet } from '../AvoidFoodSheet';
-import { SEARCH_QUIET_MS } from '../AvoidFoodSearch';
+import { SEARCH_QUIET_MS } from '../FoodPicker';
 
 const t = translateIn('profile');
 
 /** A server finding two bacons for any term. */
 const findingBacon = () =>
-  new EdgeServer().answers(SearchAvoidableFoodsDocument, {
+  new EdgeServer().answers(SearchCatalogFoodsDocument, {
     searchItemsConnection: {
       edges: [
         {
@@ -41,7 +41,14 @@ const sheet = (
     severity: RestrictionSeverity,
   ) => Promise<boolean>,
   onDismiss = jest.fn(),
-) => <AvoidFoodSheet visible={visible} onDismiss={onDismiss} onPick={onPick} />;
+) => (
+  <AvoidFoodSheet
+    visible={visible}
+    onDismiss={onDismiss}
+    avoided={new Map()}
+    onPick={onPick}
+  />
+);
 
 /**
  * Types a term, steps the field's pause and the 0 ms timer the term it reports
@@ -49,13 +56,13 @@ const sheet = (
  */
 const searchFor = async (server: EdgeServer, term: string) => {
   fireEvent.changeText(
-    screen.getByTestId(profileTestIDs.avoidSearchInput),
+    screen.getByTestId(profileTestIDs.foodSearchInput),
     term,
   );
   await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
   await act(() => jest.advanceTimersByTimeAsync(0));
-  await server.requested(SearchAvoidableFoodsDocument);
-  await server.answered(SearchAvoidableFoodsDocument);
+  await server.requested(SearchCatalogFoodsDocument);
+  await server.answered(SearchCatalogFoodsDocument);
   expect(screen.getByText('Bacon')).toBeTruthy();
 };
 

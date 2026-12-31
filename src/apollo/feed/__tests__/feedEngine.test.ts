@@ -11,6 +11,7 @@ import { getDeviceId } from '#services/auth/deviceId';
 import { Telemetry } from '#services/telemetry';
 import {
   answerHeld,
+  aPlanToday,
   clientOver,
   fault,
   holdAnswers,
@@ -57,7 +58,14 @@ import type { FeedPokesSubscription } from '../feed.generated';
 import { FeedEngine } from '../feedEngine';
 import type { ReachChange } from '../types';
 import {
+  holdsScope,
+  markHeldWhole,
+  scopesWithoutPosition,
+} from '#replica/localReplica';
+import { MEAL_PLAN_TABLES } from '#entities/mealPlan/planReads';
+import {
   clearPositions,
+  forgetPosition,
   heldScopes,
   holdPosition,
   positionOf,
@@ -75,6 +83,9 @@ jest.mock('#apollo/clientRegistry', () => ({
 
 const hold = (id: string, cursor: string) =>
   holdPosition(id, { kind: KIND, cursor, snapshotAt: 0 });
+
+const holdsPlan = (id: string) =>
+  holdsScope(heldReplica()!, id, MEAL_PLAN_TABLES);
 
 let engine: FeedEngine;
 
@@ -365,6 +376,21 @@ describe('a list the person no longer reaches', () => {
     expect(positionOf(LIST)).toBeUndefined();
   });
 
+  it('leaves too where an app update dropped its position', async () => {
+    landListSeed([line('row-1')]);
+    const store = heldReplica()!;
+    store.transaction(tx =>
+      markHeldWhole(tx, KIND, LIST, [SHOPPING_LIST_ITEM_TABLE.name]),
+    );
+    forgetPosition(LIST);
+    mockClient = clientOver({ scopes: () => listed([]) });
+
+    await run();
+
+    expect(heldLineIds(LIST, false)).toEqual([]);
+    expect(scopesWithoutPosition(store).size).toBe(0);
+  });
+
   it('stays through a fault reading what is reached', async () => {
     mockClient = clientOver({ scopes: () => fault() });
     hold(LIST, 'old');
@@ -630,11 +656,17 @@ describe('kinds read together', () => {
     ...scopes: Array<{ id: string; kind: SyncScopeKind }>
   ) => listed(scopes.map(scope => ({ ...scope, cursor })));
 
+  /** Today's plan and the reach, asked for together as a session starts. */
+  const ASKED_FIRST = ['TodaysPlan', 'FeedScopes'];
+  /** What was asked once the reach was read. */
+  const askedNext = () => sent.slice(ASKED_FIRST.length);
+
   /** Starts the engine with answers held, and answers the read of the reach. */
   const startHeld = async () => {
     holdAnswers();
     engine.start();
-    await whenSent(1);
+    await whenSent(ASKED_FIRST.length);
+    expect(sent).toEqual(ASKED_FIRST);
     await releaseAnswer('FeedScopes');
   };
 
@@ -655,12 +687,9 @@ describe('kinds read together', () => {
     });
 
     await startHeld();
-    await whenSent(3);
+    await whenSent(4);
     await sendingSettles();
-    expect(sent.slice(1)).toEqual([
-      'ListFeedSnapshot',
-      'ReferenceFeedSnapshot',
-    ]);
+    expect(askedNext()).toEqual(['ListFeedSnapshot', 'ReferenceFeedSnapshot']);
     await releaseAnswer('ListFeedSnapshot');
     await linesLand;
 
@@ -674,10 +703,10 @@ describe('kinds read together', () => {
     mockClient = clientOver({ scopes: () => movedTo('new', ...moved) });
 
     await startHeld();
-    await whenSent(4);
+    await whenSent(5);
     await sendingSettles();
 
-    expect(sent.slice(1)).toEqual([
+    expect(askedNext()).toEqual([
       'HomeReplicaChanges',
       'PantryReplicaChanges',
       'ListFeedChanges',
@@ -691,9 +720,9 @@ describe('kinds read together', () => {
     mockClient = clientOver({ scopes: () => movedTo('new', ...moved) });
 
     await startHeld();
-    await whenSent(5);
+    await whenSent(6);
     await sendingSettles();
-    expect(sent.slice(1)).toEqual([
+    expect(askedNext()).toEqual([
       'HomeReplicaChanges',
       'PantryReplicaChanges',
       'ListFeedChanges',
@@ -701,10 +730,49 @@ describe('kinds read together', () => {
     ]);
 
     await releaseAnswer('PantryReplicaChanges');
-    await whenSent(6);
+    await whenSent(7);
 
-    expect(sent[5]).toBe('UserFeedChanges');
+    expect(askedNext()[4]).toBe('UserFeedChanges');
     await answerHeld();
+  });
+
+  it('lands today’s plan before the reach is read, and reads it in full after', async () => {
+    const todaysMeals = [{ __typename: 'MealPlanItem', id: 'meal-1' }];
+    mockClient = clientOver({
+      scopes: () => movedTo('c-1', PLAN),
+      todaysPlan: () => aPlanToday(PLAN.id, todaysMeals),
+      planSnapshot: () =>
+        wholeList(
+          [{ __typename: 'MealPlan', id: PLAN.id, version: 1 }, ...todaysMeals],
+          { cursor: 'c-1' },
+        ),
+    });
+    holdAnswers();
+    engine.start();
+    await whenSent(ASKED_FIRST.length);
+
+    await releaseAnswer('TodaysPlan');
+    await sendingSettles();
+    expect(holdsPlan(PLAN.id)).toBe(true);
+    expect(positionOf(PLAN.id)).toBeUndefined();
+
+    await answerHeld();
+    await engine.whenSettled();
+    expect(sent).toContain('MealPlanFeedSnapshot');
+    expect(positionOf(PLAN.id)?.cursor).toBe('c-1');
+  });
+
+  it('lands no plan for a session that has ended', async () => {
+    mockClient = clientOver({ todaysPlan: () => aPlanToday(PLAN.id) });
+    holdAnswers();
+    engine.start();
+    await whenSent(ASKED_FIRST.length);
+
+    engine.stop();
+    await answerHeld();
+    await sendingSettles();
+
+    expect(holdsPlan(PLAN.id)).toBe(false);
   });
 
   it('lands the lists when the pantry’s read fails, and owes the pantry to the next pass', async () => {
@@ -750,6 +818,22 @@ describe('kinds read together', () => {
     await engine.whenSettled();
 
     expect(pulls.map(({ scopes }) => scopes.length)).toEqual([25]);
+  });
+
+  it('asks for nothing more on a wait the server tells the read of today’s plan', async () => {
+    mockClient = clientOver({
+      scopes: () => movedTo('c-1', THE_LIST),
+      todaysPlan: () => fault('RATE_LIMIT_EXCEEDED', { retryAfter: 30 }),
+    });
+    holdAnswers();
+    engine.start();
+    await whenSent(ASKED_FIRST.length);
+
+    await releaseAnswer('TodaysPlan');
+    await answerHeld();
+    await engine.whenSettled();
+
+    expect(askedNext()).toEqual([]);
   });
 
   it('keeps the earlier of two wakes', async () => {

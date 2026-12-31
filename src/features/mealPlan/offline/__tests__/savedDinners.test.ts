@@ -1,3 +1,4 @@
+import { theDislikedFoods } from '#/test-utils/builders/account';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
@@ -95,6 +96,7 @@ describe('the saved recipes a week is chosen from', () => {
         lastCookedOn: '2026-12-01',
         lastPlannedOn: '2026-12-10',
         expiringItemNames: [],
+        dislikedFoods: [],
         coverage: 0,
         mainKindId: 'chicken',
       },
@@ -186,6 +188,84 @@ describe('the saved recipes a week is chosen from', () => {
     expect(savedDinners(null)).toMatchObject([
       { coverage: 0, expiringItemNames: [] },
     ]);
+  });
+
+  it('names a disliked food once for its kinds, by the broadest, and never for an optional line', () => {
+    const portobello = {
+      id: 'portobello',
+      kindOf: { id: 'mushrooms' },
+    };
+    seedDevice(
+      aRecipe({
+        id: 'burger',
+        lines: [
+          { id: 'l1', name: 'Portobello', item: portobello },
+          { id: 'l2', name: 'Mushrooms', item: { id: 'mushrooms' } },
+          {
+            id: 'l3',
+            name: 'Olives, to serve',
+            isOptional: true,
+            item: { id: 'olives' },
+          },
+        ],
+      }),
+      theSaves({ recipeId: 'burger' }),
+      theDislikedFoods(
+        ME,
+        { id: 'portobello', name: 'Portobello' },
+        { id: 'mushrooms', name: 'Mushrooms' },
+        { id: 'olives', name: 'Olives' },
+      ),
+    );
+
+    expect(savedDinners()).toMatchObject([
+      { dislikedFoods: [{ id: 'mushrooms', name: 'Mushrooms' }] },
+    ]);
+  });
+
+  it('uses up expiring food the person does not like only in a dinner they gave 4 or 5 stars', () => {
+    const lines = (recipeId: string) =>
+      ['mushrooms', 'cream'].map(id => ({
+        id: `${recipeId}-${id}`,
+        name: id,
+        item: { id },
+      }));
+    seedDevice(
+      aRecipe({ id: 'risotto', lines: lines('risotto') }),
+      aRecipe({ id: 'soup', lines: lines('soup') }),
+      theSaves(
+        { recipeId: 'risotto', personalRating: 5 },
+        { recipeId: 'soup' },
+      ),
+      theDislikedFoods(ME, { id: 'mushrooms', name: 'Mushrooms' }),
+      aPantry({
+        id: 'pantry-1',
+        items: [
+          aPantryItem({
+            id: 's1',
+            item: { id: 'portobello' },
+            broaderFoodIds: ['mushrooms'],
+            name: 'Portobello',
+            expiresOn: '2026-12-18',
+          }),
+          aPantryItem({
+            id: 's2',
+            item: { id: 'cream' },
+            name: 'Cream',
+            expiresOn: '2026-12-18',
+          }),
+        ],
+      }),
+    );
+
+    expect(
+      Object.fromEntries(
+        savedDinners().map(({ recipe, expiringItemNames }) => [
+          recipe.id,
+          expiringItemNames,
+        ]),
+      ),
+    ).toEqual({ risotto: ['Portobello', 'Cream'], soup: ['Cream'] });
   });
 
   it('leaves out a save whose recipe the device has not read', () => {

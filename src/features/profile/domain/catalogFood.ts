@@ -1,5 +1,5 @@
-/** A catalog food the person can avoid, as the avoid search lists it. */
-export interface AvoidableFood {
+/** A catalog food the person can put on one of their lists, as a search lists it. */
+export interface CatalogFood {
   readonly id: string;
   readonly name: string;
   /** Where the catalog files it; null where it files it nowhere. */

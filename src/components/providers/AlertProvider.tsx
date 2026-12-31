@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, Platform, View } from 'react-native';
+import { Modal, Platform, ScrollView, View } from 'react-native';
 import { Pressable } from '#components/atoms/themedComponents';
 import { AppPressable } from '#components/atoms/AppPressable';
 import Animated, {
@@ -96,19 +96,22 @@ const AlertCard: React.FC<AlertCardProps> = ({
       ]}
       accessibilityViewIsModal={isTop}
     >
-      <Text
-        role="heading"
-        align="center"
-        style={styles.title}
-        accessibilityRole="header"
-      >
-        {entry.title}
-      </Text>
-      {entry.message ? (
-        <Text tone="secondary" align="center" style={styles.message}>
-          {entry.message}
+      {/* Scrolls at a large text size, so every button stays on screen */}
+      <ScrollView alwaysBounceVertical={false}>
+        <Text
+          role="heading"
+          align="center"
+          style={styles.title}
+          accessibilityRole="header"
+        >
+          {entry.title}
         </Text>
-      ) : null}
+        {entry.message ? (
+          <Text tone="secondary" align="center" style={styles.message}>
+            {entry.message}
+          </Text>
+        ) : null}
+      </ScrollView>
       <View
         style={[
           styles.buttonContainer,
@@ -320,7 +323,7 @@ export const AlertProvider: React.FC<AlertProviderProps> = ({ children }) => {
   );
 };
 
-const styles = StyleSheet.create(theme => ({
+const styles = StyleSheet.create((theme, rt) => ({
   stackContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -335,6 +338,10 @@ const styles = StyleSheet.create(theme => ({
     borderCurve: 'continuous',
     minWidth: 300,
     maxWidth: '85%',
+    // Centred on the whole screen, so it clears the larger inset at both ends.
+    maxHeight:
+      rt.screen.height -
+      2 * (Math.max(rt.insets.top, rt.insets.bottom) + theme.spacing.sm),
     margin: theme.spacing.mdPlus,
     padding: theme.spacing.mdPlus,
     borderRadius: theme.radii.lg,

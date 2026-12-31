@@ -537,6 +537,7 @@
     "peopleCount_other": "{{count}} veta",
     "usesExpiringSoon_one": "Përdor {{names}} para se të skadojë",
     "usesExpiringSoon_other": "Përdor {{names}} para se të skadojnë",
+    "needsDisliked": "Me diçka që nuk të pëlqen: {{names}}",
     "weekly": "Javore",
     "monthly": "Mujore",
     "all": "Të gjitha",
@@ -2020,6 +2021,13 @@
     "saved": {
       "scanAnother": "Skano një faturë tjetër"
     }
+  },
+  "suggestions": {
+    "dismissed": "{{name}} nuk do të sugjerohet më",
+    "dismissFailed": "Nuk u ndal sugjerimi i saj",
+    "undoFailed": "Nuk u zhbë",
+    "allowed": "{{name}} mund të sugjerohet përsëri",
+    "allowFailed": "Nuk u kthye dot te sugjerimet"
   },
   "recipes": {
     "dairyFree": "Pa bulmet",

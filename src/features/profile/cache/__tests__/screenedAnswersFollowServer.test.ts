@@ -11,6 +11,9 @@ import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerReci
 import { CatalogRecipesByIngredientsDocument } from '#features/recipes/hooks/useCatalogDiscovery.generated';
 import { UseRecipeMatches_RecipeFragmentDoc } from '#features/recipes/offline/recipeMatches.generated';
 import { AddDietaryRestrictionDocument } from '#operations/user/user.generated';
+import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
+import type { DislikedFoodFields } from '#entities/dislikedFood/dislikedFoodRows.generated';
+import { dislikeIdOf } from '#features/profile/offline/dislikedFoodRow';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { useStore } from '#store';
@@ -19,6 +22,7 @@ import {
   seedFragment,
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
+import { theDislikedFoods } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
@@ -38,6 +42,8 @@ const writes = () => {
   return held;
 };
 
+const WRITE_ID = 'write-1';
+
 /** A write as the queue sends it, its rows applied at once. */
 function begun(
   document: DocumentNode,
@@ -47,7 +53,7 @@ function begun(
   const operationName = operationNameOf(document);
   const variables = { input };
   const write: PendingWrite = {
-    id: 'write-1',
+    id: WRITE_ID,
     operationName,
     document,
     variables,
@@ -239,5 +245,66 @@ describe('what the server screened by the restrictions', () => {
       });
     });
     expect(screened(cache)).toEqual([]);
+  });
+});
+
+describe('what the server ranked by the foods not liked', () => {
+  const NOT_RANKED = ALL.filter(field => field !== 'recipeSuggestions');
+  const olives = { id: 'olives', name: 'Olives' };
+  const row: DislikedFoodFields = {
+    id: dislikeIdOf('user-1', olives.id),
+    itemId: olives.id,
+    food: { __typename: 'Item', ...olives, displayNames: [], version: 1 },
+    createdAt: '2026-11-10T00:00:00.000Z',
+  };
+  const landed = () => seedDevice(theDislikedFoods('user-1', olives));
+  const sent = (isDisliked: boolean) =>
+    begun(
+      UpdateFoodDislikeDocument,
+      { itemId: olives.id, isDisliked },
+      { userId: 'user-1', row: isDisliked ? row : undefined },
+    );
+  const taken = (isDisliked: boolean) => {
+    const answer = { itemId: olives.id, isDisliked };
+    writes().confirm(
+      WRITE_ID,
+      completeSeed(
+        UpdateFoodDislikeDocument,
+        { input: answer },
+        {
+          updateFoodDislike: {
+            __typename: 'UpdateFoodDislikePayload',
+            ...answer,
+          },
+        },
+      ),
+    );
+  };
+
+  it.each([
+    { name: 'the first food is added', isHeld: false },
+    { name: 'the last one is taken off', isHeld: true },
+  ])(
+    'waits for the server and then goes when $name, the rest staying',
+    ({ isHeld }) => {
+      if (isHeld) landed();
+      const cache = following();
+
+      act(() => {
+        sent(!isHeld);
+      });
+      expect(screened(cache)).toEqual(ALL);
+
+      act(() => taken(!isHeld));
+      expect(screened(cache)).toEqual(NOT_RANKED);
+    },
+  );
+
+  it('goes when another device’s dislike lands', () => {
+    const cache = following();
+
+    act(landed);
+
+    expect(screened(cache)).toEqual(NOT_RANKED);
   });
 });

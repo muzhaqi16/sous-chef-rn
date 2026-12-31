@@ -1,15 +1,27 @@
 import React from 'react';
-import { act, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import {
   anAccount,
+  dislikesNotRead,
+  theDislikedFoods,
   type DietaryProfileSeed,
+  type RestrictionSeed,
 } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome, noHomes } from '#/test-utils/builders/home';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
+  queueDrained,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { inLanguage } from '#/test-utils/inLanguage';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { kitTestIDs } from '#components/testIDs';
@@ -19,6 +31,14 @@ import {
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { profileTestIDs } from '#features/profile/testIDs';
+import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
+import {
+  CommonlyAvoidedFoodsDocument,
+  SearchCatalogFoodsDocument,
+} from '#features/profile/ui/useFoodSearch.generated';
+import { SEARCH_QUIET_MS } from '#features/profile/ui/FoodPicker';
 import { DietaryProfileScreen } from '../DietaryProfileScreen';
 
 const t = translateIn('profile');
@@ -30,7 +50,14 @@ interface Visit {
   /** False: a sign-in landed the account's row, its feed still unread. */
   accountHeld?: boolean;
   homes?: string[];
+  restrictions?: readonly RestrictionSeed[];
+  /** The foods the person doesn't like. */
+  disliked?: readonly { id: string; name: string }[];
+  /** False: an app update has just added the list of them. */
+  dislikesRead?: boolean;
   server?: EdgeServer;
+  /** Writes pass through the app's queue, which keeps one that never arrived. */
+  queued?: boolean;
 }
 
 /** The screen over a vegetarian's profile; the server answers as `server` does. */
@@ -38,7 +65,11 @@ async function openDietary({
   profile = PROFILE,
   accountHeld = true,
   homes = [],
+  restrictions = [{ id: 'r-veg', diet: 'VEGETARIAN' }],
+  disliked = [],
+  dislikesRead = true,
   server = new EdgeServer(),
+  queued = false,
 }: Visit = {}) {
   renderOnDevice(<DietaryProfileScreen />, {
     seed: [
@@ -47,15 +78,25 @@ async function openDietary({
         : [noHomes]),
       anAccount({
         dietaryProfile: profile,
-        restrictions: accountHeld ? [{ id: 'r-veg', diet: 'VEGETARIAN' }] : [],
+        restrictions: accountHeld ? restrictions : [],
         held: accountHeld,
       }),
+      theDislikedFoods('user-1', ...disliked),
+      ...(dislikesRead ? [] : [dislikesNotRead('user-1')]),
     ],
     link: server.link,
+    realLinks: queued,
   });
   await act(async () => undefined);
   return server;
 }
+
+/** As many foods as the list of those not liked holds. */
+const aFullList = () =>
+  Array.from({ length: 100 }, (_, index) => ({
+    id: `food-${index}`,
+    name: `Food ${index}`,
+  }));
 
 /** Presses a button of the last alert raised. */
 async function answerAlert(text: string) {
@@ -137,6 +178,10 @@ const SHEETS = [
   [
     t('labels.addNamed', { name: t('dietaryProfile.avoidTitle') }),
     'dietaryProfile.avoidSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('dislikedFoods.title') }),
+    'dislikedFoods.sheetTitle',
   ],
   [
     t('a11y.editNamed', { name: t('labels.cookingPreferences') }),
@@ -269,6 +314,510 @@ describe('a restriction', () => {
     );
     expect(
       screen.getByRole('button', { name: t('labels.done') }),
+    ).toBeVisible();
+  });
+});
+
+describe('an avoided food picked again', () => {
+  const PEANUTS = { id: 'peanuts', name: 'Peanuts' };
+  const avoided = {
+    id: 'r-peanuts',
+    item: PEANUTS,
+    severity: 'PREFERENCE',
+  } as const;
+
+  /** Finds peanuts, and takes a restriction off; adding is each case's own. */
+  const catalog = () =>
+    new EdgeServer()
+      .answers(SearchCatalogFoodsDocument, {
+        searchItemsConnection: { edges: [{ node: PEANUTS }] },
+      })
+      .answers(RemoveDietaryRestrictionDocument, {
+        removeRestriction: {
+          __typename: 'RemoveRestrictionPayload',
+          dietaryRestriction: { id: avoided.id },
+        },
+      });
+
+  /** Adds as the server does: a food it still holds is answered as held. */
+  const adding = (server = catalog()) =>
+    server.answersFrom(AddDietaryRestrictionDocument, ({ input }) => {
+      const held =
+        server.requestsFor(RemoveDietaryRestrictionDocument).length === 0;
+      return {
+        addRestriction: {
+          __typename: 'AddRestrictionPayload',
+          converged: held,
+          dietaryRestriction: {
+            id: held ? avoided.id : String(input.id),
+            diet: null,
+            intolerance: null,
+            healthGoal: null,
+            religiousDiet: null,
+            item: PEANUTS,
+            severity: held ? avoided.severity : input.severity,
+          },
+        },
+      };
+    });
+
+  /** Opens the avoid sheet, finds peanuts and picks them for `reason`. */
+  const pickPeanuts = async (server: EdgeServer, reason: string) => {
+    await press(t('labels.addNamed', { name: t('dietaryProfile.avoidTitle') }));
+    jest.useFakeTimers();
+    fireEvent.press(
+      within(screen.getByTestId(profileTestIDs.avoidSeverity)).getByText(
+        reason,
+      ),
+    );
+    fireEvent.changeText(
+      screen.getByTestId(profileTestIDs.foodSearchInput),
+      'peanuts',
+    );
+    await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    jest.useRealTimers();
+    await server.answered(SearchCatalogFoodsDocument);
+    await press(t('dietaryProfile.avoidNamed', { name: PEANUTS.name }));
+  };
+
+  const listed = () =>
+    screen
+      .queryAllByRole('button', { name: /^Remove Peanuts/ })
+      .map(chip => chip.props.accessibilityLabel);
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('is listed once, for the new reason', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: adding(),
+    });
+
+    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+    await server.answered(AddDietaryRestrictionDocument);
+
+    expect(listed()).toEqual([
+      t('a11y.removeNamed', {
+        name: t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
+      }),
+    ]);
+  });
+
+  describe('while its old reason waits to be taken off', () => {
+    /** The removal never arrives the first time; `then` answers its replay. */
+    const pickedUnreached = async (then = (server: EdgeServer) => server) => {
+      const server = await openDietary({
+        restrictions: [avoided],
+        server: then(
+          adding(
+            catalog().fails(
+              RemoveDietaryRestrictionDocument,
+              new NetworkRequestError('Network request failed'),
+              { times: 1 },
+            ),
+          ),
+        ),
+        queued: true,
+      });
+      await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+      await server.answered(RemoveDietaryRestrictionDocument);
+      return server;
+    };
+    const ALLERGY = t('a11y.removeNamed', {
+      name: t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
+    });
+
+    it('is listed for the new one, sent once the old one is off', async () => {
+      const server = await pickedUnreached();
+      expect(listed()).toEqual([ALLERGY]);
+      expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
+
+      await queueDrained();
+
+      expect(server.requestsFor(AddDietaryRestrictionDocument)).toMatchObject([
+        { input: { severity: 'ALLERGY' } },
+      ]);
+      expect(listed()).toEqual([ALLERGY]);
+    });
+
+    it('stays avoided for the old one when taking that off is refused', async () => {
+      const server = await pickedUnreached(edge =>
+        edge.fails(RemoveDietaryRestrictionDocument, aRefusal('FORBIDDEN')),
+      );
+
+      await queueDrained();
+
+      expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
+      expect(listed()).toEqual([t('a11y.removeNamed', { name: PEANUTS.name })]);
+    });
+  });
+
+  it('takes a milder reason only once that is confirmed', async () => {
+    const allergy = t('dietaryProfile.avoidAllergy', { name: PEANUTS.name });
+    const server = await openDietary({
+      restrictions: [{ ...avoided, severity: 'ALLERGY' }],
+      server: adding(),
+    });
+
+    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.preference'));
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      allergy,
+      t('dietaryProfile.milderReasonConfirm'),
+      expect.any(Array),
+    );
+    await answerAlert(t('labels.cancel'));
+    expect(listed()).toEqual([t('a11y.removeNamed', { name: allergy })]);
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+
+    await press(t('dietaryProfile.avoidNamed', { name: PEANUTS.name }));
+    await answerAlert(t('dietaryProfile.changeReason'));
+    await server.answered(AddDietaryRestrictionDocument);
+    expect(listed()).toEqual([t('a11y.removeNamed', { name: PEANUTS.name })]);
+  });
+
+  it('stays as it is for the same reason, with nothing sent', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: adding(),
+    });
+
+    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.preference'));
+
+    expect(listed()).toEqual([t('a11y.removeNamed', { name: PEANUTS.name })]);
+    expect(
+      screen.queryByTestId(profileTestIDs.avoidSheet),
+    ).not.toBeOnTheScreen();
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
+  });
+
+  it('is told as no longer avoided when the new reason is refused', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: catalog().fails(
+        AddDietaryRestrictionDocument,
+        aRefusal('VALIDATION_FAILED'),
+      ),
+    });
+
+    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+    await server.answered(AddDietaryRestrictionDocument);
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      t('dietaryProfile.reasonLostFood', { name: PEANUTS.name }),
+    );
+    expect(listed()).toEqual([]);
+  });
+});
+
+describe("a food the person doesn't like", () => {
+  const MUSHROOMS = { id: 'mushrooms', name: 'Mushrooms' };
+  const OLIVES = { id: 'olives', name: 'Olives' };
+  const LIST = t('dislikedFoods.title');
+  const NOTE = t('dislikedFoods.note', {
+    list: t('dietaryProfile.avoidTitle'),
+  });
+  const ADD = t('labels.addNamed', { name: LIST });
+  const FULL = t('dislikedFoods.full', { max: 100 });
+
+  /** Finds mushrooms, and records what it is sent. */
+  const catalog = () =>
+    new EdgeServer()
+      .answers(SearchCatalogFoodsDocument, {
+        searchItemsConnection: { edges: [{ node: MUSHROOMS }] },
+      })
+      .answersFrom(UpdateFoodDislikeDocument, ({ input }) => ({
+        updateFoodDislike: {
+          __typename: 'UpdateFoodDislikePayload',
+          itemId: input.itemId,
+          isDisliked: input.isDisliked,
+        },
+      }));
+
+  /** Opens the list's sheet, finds mushrooms and picks them. */
+  const pickMushrooms = async (server: EdgeServer) => {
+    await press(ADD);
+    jest.useFakeTimers();
+    fireEvent.changeText(
+      screen.getByTestId(profileTestIDs.foodSearchInput),
+      'mushrooms',
+    );
+    await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    jest.useRealTimers();
+    await server.answered(SearchCatalogFoodsDocument);
+    await press(
+      t('dislikedFoods.pickNamed', { name: MUSHROOMS.name, list: LIST }),
+    );
+  };
+
+  const chips = (name: string) =>
+    screen.queryAllByRole('button', { name: t('a11y.removeNamed', { name }) });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ['none', []],
+    ['one', [OLIVES]],
+  ])(
+    'reads as not downloaded offline until an update’s new list is read, with %s picked since',
+    async (_, disliked) => {
+      useStore.setState({ isOnline: false, apiReachable: false });
+      await openDietary({
+        disliked,
+        restrictions: [
+          {
+            id: 'r-peanut',
+            item: { id: 'peanut', name: 'Peanut' },
+            severity: 'ALLERGY',
+          },
+        ],
+        dislikesRead: false,
+      });
+
+      expect(screen.getByText(t('dataState.offlineBody'))).toBeVisible();
+      expect(chips(OLIVES.name)).toHaveLength(disliked.length);
+      expect(
+        screen.getByRole('button', {
+          name: t('a11y.removeNamed', {
+            name: t('dietaryProfile.avoidAllergy', { name: 'Peanut' }),
+          }),
+        }),
+      ).toBeVisible();
+    },
+  );
+
+  it('is found by a search, which offers nothing first and says where an allergy goes', async () => {
+    const server = await openDietary({ server: catalog() });
+
+    await press(ADD);
+
+    expect(
+      screen.getByText(
+        t('dislikedFoods.hint', { list: t('dietaryProfile.avoidTitle') }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(t('dietaryProfile.avoidSuggestionsTitle')),
+    ).not.toBeOnTheScreen();
+    expect(server.requestsFor(CommonlyAvoidedFoodsDocument)).toEqual([]);
+  });
+
+  it('is listed once picked, and stays avoided where it is avoided too', async () => {
+    const server = await openDietary({
+      restrictions: [{ id: 'r-mushrooms', item: MUSHROOMS }],
+      server: catalog(),
+    });
+    expect(chips(MUSHROOMS.name)).toHaveLength(1);
+
+    await pickMushrooms(server);
+    await server.answered(UpdateFoodDislikeDocument);
+
+    expect(chips(MUSHROOMS.name)).toHaveLength(2);
+    expect(server.requestsFor(UpdateFoodDislikeDocument)).toEqual([
+      { input: { itemId: MUSHROOMS.id, isDisliked: true } },
+    ]);
+  });
+
+  it('is taken off with no connection, once confirmed', async () => {
+    useStore.setState({ isOnline: false });
+    await openDietary({ disliked: [MUSHROOMS, OLIVES] });
+
+    await press(t('a11y.removeNamed', { name: MUSHROOMS.name }));
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.removeNamed', { name: MUSHROOMS.name }),
+      t('dislikedFoods.removeConfirm'),
+      expect.any(Array),
+    );
+    await answerAlert(t('labels.remove'));
+
+    expect(chips(MUSHROOMS.name)).toEqual([]);
+    expect(chips(OLIVES.name)).toHaveLength(1);
+  });
+
+  it.each([
+    ['none', []],
+    ['one', [MUSHROOMS]],
+  ])('comes with what the list does, with %s on it', async (_, disliked) => {
+    await openDietary({ disliked });
+
+    expect(screen.getByText(NOTE)).toBeVisible();
+  });
+
+  it('waits for one to be taken off a full list', async () => {
+    const server = await openDietary({
+      disliked: aFullList(),
+      server: catalog(),
+    });
+
+    expect(screen.getByText(FULL)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: `${ADD}, ${FULL}` }),
+    ).toBeDisabled();
+
+    await press(t('a11y.removeNamed', { name: 'Food 0' }));
+    await answerAlert(t('labels.remove'));
+    await server.answered(UpdateFoodDislikeDocument);
+
+    expect(screen.queryByText(FULL)).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: ADD })).toBeEnabled();
+  });
+
+  it("leaves the list when it is refused as full, told in the app's language", async () => {
+    const server = await openDietary({
+      server: catalog().answers(UpdateFoodDislikeDocument, {
+        updateFoodDislike: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          message: 'raw server English',
+          issues: [{ path: 'itemId' }],
+        },
+      }),
+    });
+
+    await pickMushrooms(server);
+    await server.answered(UpdateFoodDislikeDocument);
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      FULL,
+    );
+    expect(chips(MUSHROOMS.name)).toEqual([]);
+
+    await inLanguage('es', async () => {
+      await press(
+        t('dislikedFoods.pickNamed', {
+          name: MUSHROOMS.name,
+          list: t('dislikedFoods.title'),
+        }),
+      );
+      await server.answered(UpdateFoodDislikeDocument, 2);
+      expect(alertService.alert).toHaveBeenLastCalledWith(
+        t('labels.error'),
+        t('dislikedFoods.full', { max: 100 }),
+      );
+    });
+  });
+});
+
+describe('an avoided food moved to the foods not liked', () => {
+  const MUSHROOMS = { id: 'mushrooms', name: 'Mushrooms' };
+  const avoided = { id: 'r-mushrooms', item: MUSHROOMS } as const;
+  const LIST = t('dislikedFoods.title');
+  const MOVE = t('dislikedFoods.moveHere', { list: LIST });
+  const OFFERED = [
+    t('dietary.removeRestrictionConfirm'),
+    t('dislikedFoods.moveConfirm'),
+  ].join('\n\n');
+
+  /** Takes a food as disliked, then a restriction off. */
+  const taking = () =>
+    new EdgeServer()
+      .answers(UpdateFoodDislikeDocument, {
+        updateFoodDislike: {
+          __typename: 'UpdateFoodDislikePayload',
+          itemId: MUSHROOMS.id,
+          isDisliked: true,
+        },
+      })
+      .answers(RemoveDietaryRestrictionDocument, {
+        removeRestriction: {
+          __typename: 'RemoveRestrictionPayload',
+          dietaryRestriction: { id: avoided.id },
+        },
+      });
+
+  const chip = (name: string) => t('a11y.removeNamed', { name });
+
+  /** What the last question said, and the choices it gave. */
+  const asked = () => {
+    const [, text, buttons] =
+      jest.mocked(alertService.alert).mock.lastCall ?? [];
+    return { text, choices: buttons?.map(button => button.text) };
+  };
+
+  it('leaves the one list for the other, once what it changes is said', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: taking(),
+    });
+
+    await press(chip(MUSHROOMS.name));
+    expect(asked()).toEqual({
+      text: OFFERED,
+      choices: [MOVE, t('labels.remove'), t('labels.cancel')],
+    });
+    await answerAlert(MOVE);
+    await server.answered(RemoveDietaryRestrictionDocument);
+
+    expect(server.requestsFor(UpdateFoodDislikeDocument)).toEqual([
+      { input: { itemId: MUSHROOMS.id, isDisliked: true } },
+    ]);
+    // The one chip left is the other list's: its question says so.
+    await press(chip(MUSHROOMS.name));
+    expect(asked().text).toBe(t('dislikedFoods.removeConfirm'));
+  });
+
+  it('is not offered for an allergy', async () => {
+    await openDietary({
+      restrictions: [{ ...avoided, severity: 'ALLERGY' }],
+    });
+
+    await press(
+      chip(t('dietaryProfile.avoidAllergy', { name: MUSHROOMS.name })),
+    );
+
+    expect(asked()).toEqual({
+      text: t('dietary.removeRestrictionConfirm'),
+      choices: [t('labels.remove'), t('labels.cancel')],
+    });
+  });
+
+  it('stays avoided when it is refused, and says so', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      server: taking().fails(
+        UpdateFoodDislikeDocument,
+        aRefusal('VALIDATION_FAILED'),
+      ),
+    });
+
+    await press(chip(MUSHROOMS.name));
+    await answerAlert(MOVE);
+    await server.answered(UpdateFoodDislikeDocument);
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      t('dislikedFoods.moveFailed', { list: t('dietaryProfile.avoidTitle') }),
+    );
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    await press(chip(MUSHROOMS.name));
+    expect(asked().text).toBe(OFFERED);
+  });
+
+  it('stays avoided when the list is full, with nothing sent', async () => {
+    const server = await openDietary({
+      restrictions: [avoided],
+      disliked: aFullList(),
+      server: taking(),
+    });
+
+    await press(chip(MUSHROOMS.name));
+    await answerAlert(MOVE);
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      LIST,
+      t('dislikedFoods.full', { max: 100 }),
+    );
+    expect(server.requestsFor(UpdateFoodDislikeDocument)).toEqual([]);
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    expect(
+      screen.getByRole('button', { name: chip(MUSHROOMS.name) }),
     ).toBeVisible();
   });
 });

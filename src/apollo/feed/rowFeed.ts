@@ -5,9 +5,13 @@ import {
 } from '#graphql/generated/schemaTypes';
 import {
   deletePosition,
+  holdsKind,
+  holdsScope,
   lastCursorOf,
+  markHeldWhole,
   writePosition,
   writeReach,
+  type TableNames,
 } from '#replica/localReplica';
 import { isHeld } from '#replica/heldRows';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
@@ -68,6 +72,14 @@ function snapshotsPageOf(page: unknown): SnapshotsPage<unknown> | null {
   };
 }
 
+/** A scope an answer holds whole, read ahead of the feed. */
+export interface FirstScope {
+  readonly id: string;
+  readonly rows: readonly ServerRow[];
+  /** Run as the rows land, for what they are shown with. */
+  landing(): void;
+}
+
 /** What a scope's feed over the replica needs beside the engine's own work. */
 export interface RowFeedSpec {
   readonly kind: SyncScopeKind;
@@ -80,6 +92,15 @@ export interface RowFeedSpec {
   isOnScreen(scopeId: string): boolean;
   /** A scope no first screen waits on (`FeedAdapter.fillsLater`). */
   fillsLater?(store: RowStore, scopeId: string): boolean;
+  /** The scope a first screen shows (`FeedAdapter.readFirst`), every row of it in `tables`. */
+  readonly first?: {
+    readonly tables: TableNames;
+    read(
+      client: ApolloClient,
+      store: RowStore,
+      mayAsk: () => boolean,
+    ): Promise<FirstScope | null>;
+  };
   /** After the scope's rows left the device. */
   evicted?(scopeId: string): void;
   /**
@@ -202,7 +223,14 @@ function rowFeedAdapter(
   rows: RowWrites,
   store: RowStore,
 ): FeedAdapter {
-  const { fillsLater } = spec;
+  const { fillsLater, first } = spec;
+  /** The scope's held rows that `landed`, all of them the server has, leaves out. */
+  const leftOut = (id: string, landed: readonly ServerRow[]): RowKey[] => {
+    const kept = new Set(landed.map(({ table, row }) => `${table}:${row.id}`));
+    return spec
+      .rowsOf(store, id)
+      .filter(({ table, id: rowId }) => !kept.has(`${table}:${rowId}`));
+  };
   return {
     kind: spec.kind,
 
@@ -260,9 +288,6 @@ function rowFeedAdapter(
         error: answer.error,
         data: answer.data.map(({ id, status, cursor, rows: entries }) => {
           const landed = feedRowsOf(spec.tables, entries);
-          const kept = new Set(
-            landed.map(({ table, row }) => `${table}:${row.id}`),
-          );
           return {
             scopeId: id,
             status,
@@ -272,11 +297,7 @@ function rowFeedAdapter(
               rows.applyServer({
                 rows: landed,
                 reached: reachedIn.get(id),
-                removed: spec
-                  .rowsOf(store, id)
-                  .filter(
-                    ({ table, id: rowId }) => !kept.has(`${table}:${rowId}`),
-                  ),
+                removed: leftOut(id, landed),
                 readAt,
                 also: tx => {
                   if (cursor) {
@@ -289,6 +310,29 @@ function rowFeedAdapter(
         }),
       };
     },
+
+    ...(first && {
+      async readFirst(client, mayAsk) {
+        // The answer names no write its rows hold, so one waiting would land twice.
+        const writesWait = () => rows.pending().length > 0;
+        if (writesWait() || holdsKind(store, spec.kind, first.tables)) {
+          return null;
+        }
+        const readAt = replicaNow();
+        const scope = await first.read(client, store, mayAsk);
+        if (!scope) return null;
+        return () => {
+          if (writesWait() || holdsScope(store, scope.id, first.tables)) return;
+          scope.landing();
+          rows.applyServer({
+            rows: scope.rows,
+            removed: leftOut(scope.id, scope.rows),
+            readAt,
+            also: tx => markHeldWhole(tx, spec.kind, scope.id, first.tables),
+          });
+        };
+      },
+    }),
 
     evict(id) {
       rows.applyServer({
@@ -335,6 +379,10 @@ export function feedOnReplicaOnly(spec: RowFeedSpec): FeedAdapter {
         data: [],
         error: unopened,
       },
+    ...(spec.first && {
+      readFirst: async (client, mayAsk) =>
+        (await current()?.readFirst?.(client, mayAsk)) ?? null,
+    }),
     evict: id => current()?.evict(id),
     holds: id => current()?.holds(id) ?? false,
     isOnScreen: id => spec.isOnScreen(id),

@@ -18,10 +18,12 @@ import { dietGroup } from '#domain/dietary';
 import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
 import type { RestrictionSectionItem } from '#features/profile/components/RestrictionSection/RestrictionSection';
+import { DislikedFoodsSection } from '#features/profile/components/DislikedFoodsSection';
 import { DietarySharingSection } from '#features/profile/components/DietarySharingSection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import type { DietaryProfileSheet } from '#features/profile/components/dietaryProfileSheet';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
+import { useFoodDislikes } from '#features/profile/hooks/useFoodDislikes';
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
 import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
@@ -44,13 +46,32 @@ export const DietaryProfileScreen: React.FC = () => {
   } = useDietaryProfile();
   const sheets = useActiveSheet<DietaryProfileSheet>();
   const sharing = useDietarySharing();
+  const dislikes = useFoodDislikes();
   const withoutAccount = useUsesWithoutAccount();
 
   const handleRemoveRestriction = ({ id, label }: RestrictionSectionItem) => {
+    const held = profile?.restrictions.find(row => row.id === id);
+    // Only a food avoided by choice may be one the person merely dislikes.
+    const movable = held?.severity === 'PREFERENCE' ? held.item : null;
     alertService.alert(
       t('labels.removeNamed', { name: label }),
-      t('dietary.removeRestrictionConfirm'),
       [
+        t('dietary.removeRestrictionConfirm'),
+        ...(movable ? [t('dislikedFoods.moveConfirm')] : []),
+      ].join('\n\n'),
+      [
+        ...(movable
+          ? [
+              {
+                text: t('dislikedFoods.moveHere', {
+                  list: t('dislikedFoods.title'),
+                }),
+                onPress: () => {
+                  void dislikes.moveHere(movable, id);
+                },
+              },
+            ]
+          : []),
         {
           text: t('labels.remove'),
           style: 'destructive',
@@ -74,13 +95,14 @@ export const DietaryProfileScreen: React.FC = () => {
   const handleAddRestrictions = async (
     restrictions: RestrictionKind[],
     severity: RestrictionSeverity,
+    replacesId?: string,
   ) => {
     let allSucceeded = false;
     try {
       // Add all restrictions in sequence
       const results = await Promise.all(
         restrictions.map(restriction =>
-          addDietaryRestriction(restriction, severity),
+          addDietaryRestriction(restriction, severity, { replacesId }),
         ),
       );
       // Check if all succeeded
@@ -193,6 +215,7 @@ export const DietaryProfileScreen: React.FC = () => {
             existingRestrictions={profile.restrictions}
             onAdd={handleAddRestrictions}
             onRemove={handleRemoveRestriction}
+            onTakeOff={removeDietaryRestriction}
             onChangeDiets={handleChangeDiets}
             sheets={sheets}
           />
@@ -223,6 +246,15 @@ export const DietaryProfileScreen: React.FC = () => {
           </View>
         </Animated.View>
       )}
+      {/* Under "Shared with", so it doesn't read as one of the things shared */}
+      <Animated.View
+        entering={FadeIn.duration(motion.timing.SLOW).delay(50)}
+        layout={LinearTransition}
+      >
+        <View style={styles.sectionCard}>
+          <DislikedFoodsSection dislikes={dislikes} sheets={sheets} />
+        </View>
+      </Animated.View>
       {/* Cooking Preferences Section */}
       <Animated.View
         entering={FadeIn.duration(motion.timing.SLOW).delay(100)}

@@ -152,7 +152,9 @@ The feed, its positions and the shadows of pending writes play no part.
   whose hash moved starts empty: a copied row would hand its reader the old
   shape of a column whose name and SQL type held, and a column it lacked would
   read as null. Rows only the phone holds are carried over instead. Held data
-  survives an app update that leaves a table's shape
-  alone; a changed table reads in full once the server is reachable.
+  survives an app update that leaves a table's shape alone. The kinds with a
+  new or changed table read in full once the server is reachable; until then
+  their other tables still read as held, and that one as not held
+  (`kept_table`, `holdsKind`).
 - **The engine's API is narrow**: tables, transactions, watches and mutators,
   over a synchronous `RowDatabase` port, so a sync engine could replace it.

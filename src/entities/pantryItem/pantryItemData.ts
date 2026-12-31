@@ -511,7 +511,7 @@ export function usePantryItemsIn(
     key,
     (store, previous) => {
       if (!pantryId) return null;
-      if (!holdsScope(store, pantryId)) {
+      if (!holdsScope(store, pantryId, [PANTRY_ITEM_TABLE.name])) {
         const reach = reachOf(store, PANTRY_KIND);
         return reach !== null && !reach.has(pantryId) ? NO_MAPPED_ROWS : null;
       }
@@ -797,22 +797,6 @@ export function useOpenPantryItemBatch() {
   };
 
   return { openBatch };
-}
-
-/** The names of the stacks among `ids` the device holds, read once with no watcher. */
-export function pantryItemNamesNow(
-  ids: readonly string[],
-): ReadonlyMap<string, string> {
-  const store = heldReplica();
-  if (!store || ids.length === 0) return new Map();
-  return new Map(
-    rowDb(store)
-      .select({ id: pantryItemRows.id, name: pantryItemRows.itemName })
-      .from(pantryItemRows)
-      .where(inArray(pantryItemRows.id, [...ids]))
-      .all()
-      .map(row => [row.id, row.name]),
-  );
 }
 
 /** Whether the device holds the stack, read once with no watcher. */

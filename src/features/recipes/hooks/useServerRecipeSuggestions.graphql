@@ -28,6 +28,18 @@ query RecipeSuggestions(
       version
       id
     }
+    # The foods the person doesn't like that it needs, which put it later.
+    dislikedFoods {
+      item {
+        version
+        id
+        name
+        displayNames {
+          language
+          text
+        }
+      }
+    }
     # The held row wins: an online read of a recipe the device does not hold.
     # Its ratings are read from here.
     recipe {

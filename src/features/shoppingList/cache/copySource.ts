@@ -12,11 +12,13 @@ import { lineUnitIdOf } from '#entities/shoppingList/lineQuantity';
 import { estimatedPriceOf } from '#entities/shoppingList/listedLine';
 import { asc, eq } from 'drizzle-orm';
 import {
+  SHOPPING_LIST_ITEM_TABLE,
+  SHOPPING_LIST_TABLE,
   shoppingListItemRows,
   shoppingListRows,
 } from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
-import { holdsScope } from '#replica/localReplica';
+import { holdsScope, type TableNames } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
 import type { CollectionCoverage } from '#utils/connectionUtils';
 import { moneyOf } from '#entities/currency/moneyData';
@@ -26,11 +28,15 @@ type CopySource =
   | { coverage: 'complete'; list: CopyableList }
   | { coverage: Exclude<CollectionCoverage, 'complete'> };
 
+const COPIED_TABLES: TableNames = [
+  SHOPPING_LIST_TABLE.name,
+  SHOPPING_LIST_ITEM_TABLE.name,
+];
+
 /**
- * The list a copy starts from, as the device holds it: whole once the feed
- * has read it in full (it holds a position), its lines to buy first. One it
- * holds only part of comes back without its lines: a partial copy is worse
- * than none.
+ * The list a copy starts from, as the device holds it: whole once every line
+ * of it is held (`holdsScope`), its lines to buy first. One it holds only part
+ * of comes back without its lines: a partial copy is worse than none.
  */
 export function readCopyableList(id: string): CopySource {
   const store = heldReplica();
@@ -42,7 +48,7 @@ export function readCopyableList(id: string): CopySource {
     .where(eq(shoppingListRows.id, id))
     .get();
   if (!list) return { coverage: 'none' };
-  if (!holdsScope(store, id)) return { coverage: 'partial' };
+  if (!holdsScope(store, id, COPIED_TABLES)) return { coverage: 'partial' };
   const lines = db
     .select()
     .from(shoppingListItemRows)

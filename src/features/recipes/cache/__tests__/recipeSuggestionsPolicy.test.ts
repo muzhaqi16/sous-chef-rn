@@ -3,6 +3,7 @@ import {
   RecipeSuggestionsDocument,
   type RecipeSuggestionsQuery,
 } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { seedQuery } from '#/test-utils/apolloMockProvider';
 
 const ranking = (...ids: string[]): RecipeSuggestionsQuery => ({
@@ -13,6 +14,7 @@ const ranking = (...ids: string[]): RecipeSuggestionsQuery => ({
     missingIngredientCount: 0,
     usedIngredients: [],
     expiringStacks: [],
+    dislikedFoods: [],
     recipe: {
       __typename: 'Recipe',
       version: 1,
@@ -110,6 +112,39 @@ describe('Query.recipeSuggestions', () => {
     expect(read('home-a')).toEqual(['a']);
     expect(read('home-b')).toEqual(['b']);
     expect(read()).toEqual(['every']);
+  });
+
+  it('keeps a ranking per meal, and one for any meal', () => {
+    const cache = makeCache();
+    const forMeal = (mealType?: MealType) => ({
+      first: 20,
+      today: '2026-10-14',
+      homeId: 'home-a',
+      mealType,
+    });
+    const read = (mealType?: MealType) =>
+      idsIn(
+        cache.readQuery({
+          query: RecipeSuggestionsDocument,
+          variables: forMeal(mealType),
+        }),
+      );
+    seedQuery(cache, {
+      query: RecipeSuggestionsDocument,
+      variables: forMeal('BREAKFAST'),
+      data: ranking('scones'),
+    });
+
+    expect(read()).toBeUndefined();
+
+    seedQuery(cache, {
+      query: RecipeSuggestionsDocument,
+      variables: forMeal(),
+      data: ranking('lasagna'),
+    });
+
+    expect(read('BREAKFAST')).toEqual(['scones']);
+    expect(read()).toEqual(['lasagna']);
   });
 
   it('keeps a screened ranking apart from the unscreened one for the same day and home', () => {

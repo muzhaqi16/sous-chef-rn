@@ -4,36 +4,41 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
 import { SearchBar } from '#components/molecules/SearchBar';
+import type { CatalogFood } from '#features/profile/domain/catalogFood';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { AvoidFoodRow } from './AvoidFoodRow';
-import { useAvoidFoodSearch } from './useAvoidFoodSearch';
+import { FoodPickerRow } from './FoodPickerRow';
+import { useFoodSearch } from './useFoodSearch';
 import { RowGroup } from '#components/atoms/RowGroup';
 
 /** The API allows 30 food searches a minute, so the field waits for typing to pause. */
 export const SEARCH_QUIET_MS = 500;
 
-interface AvoidFoodSearchProps {
+interface FoodPickerProps {
   onPick: (food: { id: string; name: string }) => void;
   /** Resets the search when it becomes false, as a closing sheet does. */
-  active?: boolean;
-  /** Item ids already avoided, which the suggestions leave out. */
-  avoided?: ReadonlySet<string>;
+  active: boolean;
+  /** How a food's row is read aloud: what picking it does. */
+  rowLabel: (name: string) => string;
+  /**
+   * Lists the foods people commonly avoid before anything is typed, less
+   * these; left out, nothing is listed until a search.
+   */
+  suggestedWithout?: ReadonlySet<string>;
 }
 
-const NONE_AVOIDED: ReadonlySet<string> = new Set();
-
 /**
- * A search for catalog foods (never products) to avoid, with its results and
- * the reason when it can't answer; with nothing typed, the foods people
- * commonly avoid. The avoid sheet and onboarding share it.
+ * A search for catalog foods (never products), with its results and the reason
+ * when it can't answer. The sheets that pick a food to avoid, or one the person
+ * doesn't like, share it.
  */
-export const AvoidFoodSearch: React.FC<AvoidFoodSearchProps> = ({
+export const FoodPicker: React.FC<FoodPickerProps> = ({
   onPick,
-  active = true,
-  avoided = NONE_AVOIDED,
+  active,
+  rowLabel,
+  suggestedWithout,
 }) => {
   const { t } = useTranslation('profile');
-  const search = useAvoidFoodSearch({ active, avoided });
+  const search = useFoodSearch({ active, suggestedWithout });
   const { reset } = search;
 
   useEffect(() => {
@@ -43,19 +48,32 @@ export const AvoidFoodSearch: React.FC<AvoidFoodSearchProps> = ({
   const notice = search.unavailable
     ? t(
         search.unavailable === 'needsAccount'
-          ? 'dietaryProfile.avoidSearchNeedsAccount'
-          : 'dietaryProfile.avoidSearchNeedsConnection',
+          ? 'dietaryProfile.foodSearchNeedsAccount'
+          : 'dietaryProfile.foodSearchNeedsConnection',
       )
     : search.failure ??
       (search.noMatches
         ? t('empty.noResultsFor', { query: search.searchTerm })
         : null);
 
+  const rows = (foods: readonly CatalogFood[]) => (
+    <RowGroup>
+      {foods.map(food => (
+        <FoodPickerRow
+          key={food.id}
+          food={food}
+          onPress={onPick}
+          accessibilityLabel={rowLabel(food.name)}
+        />
+      ))}
+    </RowGroup>
+  );
+
   return (
     <>
       <SearchBar
-        testID={profileTestIDs.avoidSearchInput}
-        placeholder={t('dietaryProfile.avoidSearchPlaceholder')}
+        testID={profileTestIDs.foodSearchInput}
+        placeholder={t('dietaryProfile.foodSearchPlaceholder')}
         onChangeText={search.onSearchTermChange}
         debounceMs={SEARCH_QUIET_MS}
         autoCapitalize="words"
@@ -67,20 +85,10 @@ export const AvoidFoodSearch: React.FC<AvoidFoodSearchProps> = ({
           <Text role="label" tone="secondary" style={styles.listTitle}>
             {t('dietaryProfile.avoidSuggestionsTitle')}
           </Text>
-          <RowGroup>
-            {search.suggestions.map(food => (
-              <AvoidFoodRow key={food.id} food={food} onPress={onPick} />
-            ))}
-          </RowGroup>
+          {rows(search.suggestions)}
         </View>
       ) : null}
-      {search.foods.length > 0 ? (
-        <RowGroup>
-          {search.foods.map(food => (
-            <AvoidFoodRow key={food.id} food={food} onPress={onPick} />
-          ))}
-        </RowGroup>
-      ) : null}
+      {search.foods.length > 0 ? rows(search.foods) : null}
       {notice !== null && (
         <Text role="body" tone="secondary" align="center">
           {notice}

@@ -1,3 +1,4 @@
+import type { ApolloCache } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { heldReplica } from '#replica/heldReplica';
@@ -15,12 +16,14 @@ import type {
   RecipeSummaryReading,
   SavedDish,
 } from './domain/recipe';
+import type { NeverSuggestedReason } from './domain/ratings';
 import {
   readAuthored,
   readItemLines,
   readNeverSuggested,
   readSavedWhole,
   readSaves,
+  readWhyNeverSuggested,
   rowFirst,
   rowFirstNow,
   useRecipeStandings,
@@ -70,6 +73,19 @@ export const useRecipesNeverSuggested = (
     `never-suggested:${userId ?? ''}`,
     open => readNeverSuggested(open, userId ?? ''),
     NONE,
+  );
+
+/** Why a recipe is one of `useRecipesNeverSuggested`; null when it is not. */
+export const useWhyNeverSuggested = (
+  userId: string | undefined,
+  recipeId: string | undefined,
+): NeverSuggestedReason | null =>
+  useTableRead(
+    userId && recipeId ? heldReplica() : null,
+    NEVER_SUGGESTED_TABLES,
+    `why-never-suggested:${userId ?? ''}:${recipeId ?? ''}`,
+    open => readWhyNeverSuggested(open, userId ?? '', recipeId ?? ''),
+    null,
   );
 
 /** `useRecipesNeverSuggested`, read once outside React. */
@@ -152,6 +168,18 @@ export function useRecipeSummaries(
   });
 }
 
+/** Keeps a recipe's card for `useRecipeSummaries` until its row is held. */
+export function keepRecipeCard(
+  cache: ApolloCache,
+  card: RecipeSummary & { readonly version: number },
+): void {
+  cache.writeFragment({
+    fragment: UseRecipeSummaries_RecipeFragmentDoc,
+    fragmentName: 'useRecipeSummaries_recipe',
+    data: { __typename: 'Recipe', version: card.version, ...summaryOf(card) },
+  });
+}
+
 /**
  * A recipe as `useRecipeSummaries` names it, read now: for a handler naming a
  * recipe just picked or saved.
@@ -202,8 +230,7 @@ export const dishLineOf = ({
   isOptional,
   item: item && {
     id: item.id,
-    // Nearest first, so the last is the broadest.
-    kindId: item.ancestors[item.ancestors.length - 1]?.id ?? item.id,
+    broaderFoodIds: item.ancestors.map(({ id }) => id),
     // Frozen shrimp is a kind of shrimp, whichever department sells it.
     isMeatOrFish: [item, ...item.ancestors].some(
       ({ storeDepartment }) => storeDepartment === StoreDepartment.MeatSeafood,

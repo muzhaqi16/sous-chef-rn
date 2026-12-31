@@ -59,8 +59,11 @@ export const useDietaryProfile = () => {
   const { t } = useTranslation('profile');
   const user = useUser();
   const client = useApolloClient();
-  const part = useAccount().account?.dietaryProfile ?? null;
-  const { restrictions, held } = useDietaryRestrictions();
+  const { account } = useAccount();
+  const part = account?.dietaryProfile ?? null;
+  const { restrictions, held: restrictionsHeld } = useDietaryRestrictions();
+  // Without the account's row, the server's defaults would read as its targets.
+  const held = restrictionsHeld && account !== null;
   const nameOf = useCatalogName();
   const offline = useIsApiUnavailable();
   const stalled = useFeedStalled();
@@ -127,8 +130,16 @@ export const useDietaryProfile = () => {
   const addDietaryRestriction = async (
     restriction: RestrictionKind,
     severity: RestrictionSeverity,
-    notes?: string,
-    id: string = generateEntityId(),
+    {
+      notes,
+      id = generateEntityId(),
+      replacesId,
+    }: {
+      notes?: string;
+      id?: string;
+      /** The restriction on the same thing, taken off just before. */
+      replacesId?: string;
+    } = {},
   ) => {
     if (!(await ensureProfileExists())) return false;
     const settled = await addRestriction.send(
@@ -142,6 +153,7 @@ export const useDietaryProfile = () => {
       },
       {
         row: newRestrictionRow(client.cache, id, restriction, severity, notes),
+        replacesId,
       },
     );
     return settled.status !== 'failed';

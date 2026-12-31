@@ -94,8 +94,8 @@ server lists and pokes only a kind it is asked for.
 - **A full read** makes the scope's server rows exactly what it lists, including a row a pending write
   holds, and dates the position. It names no `applied`, so while writes wait it asks a pull from the
   scope's last cursor which of them its rows hold, before the rows land; one named at a newer version
-  than the row read is not in it. An update that changes a table's shape drops the positions and keeps
-  their cursors for this (`lapsed_cursor`). A scope never read has no cursor to ask from.
+  than the row read is not in it. An update that adds or changes a table drops the positions of its
+  kinds and keeps their cursors for this (`lapsed_cursor`). A scope never read has no cursor to ask from.
 - **What no first screen waits on fills after the pass** (`fillsLater`): a recipe no held plan or
   template names. A session's first `syncScopesConnection` read leaves out the kinds that have it, so a person
   with many recipes still gets the first screen's scopes in one page; their reach is read once the
@@ -105,19 +105,29 @@ server lists and pokes only a kind it is asked for.
   (`scheduleIdle`), a batch at a time, and its position is pulled by the next pass a signal starts, so
   a stuck `RESYNC_REQUIRED` costs a read a signal, never a loop. A read asked for by name (`refresh`)
   goes at once, and `whenSettled` waits for the pass alone.
+- **Today's plan goes ahead of the reach** (`readFirst`, `src/features/mealPlan/offline/todaysPlan.ts`).
+  A session that holds no plan covering today asks `currentMealPlan` beside its first
+  `syncScopesConnection` read, so Meals today waits on neither the reach nor the kinds ahead of it.
+  Every page is read before a row lands, each recipe's card with them, and the plan then reads as held
+  whole (`kept_table`). The answer dates no position, so the pass still reads the plan in full. It lands
+  nothing once the feed holds the plan, a write waits or the session has ended. A failed read costs
+  only the head start, and a wait it is told holds the pass's requests too.
 - **A full read is never a call per scope**: `syncSnapshots` reads up to 25 scopes of a kind a call,
   paged by rows across them at the server's size (no `first` is sent, so a larger page needs no
   release), and a scope's rows replace the held ones only on the page that completes
   it, with the cursor taken before them. A read that stops on a fault or a wait lands the scopes it
   finished (`readWholeScopes`); the rest stay owed.
 - **Eviction takes one of two answers**: `UNAVAILABLE`, or a held scope of a kind a `syncScopesConnection` read
-  named, missing from that read to its end. A fault, a partial answer or an unacknowledged create removes nothing, and only a
-  scope with a position counts as held. The scope's rows and its position leave in one transaction.
+  named, missing from that read to its end. A fault, a partial answer or an unacknowledged create removes nothing. A scope
+  with a position counts as held, and so does one whose tables are named whole without one: today's
+  plan read ahead, or a scope an update left without its position. The scope's rows and its position
+  leave in one transaction.
   Queued writes stay, and reach the changes not saved when their replay is refused.
 - **A scope with an unacknowledged create is not pulled** (`queueStore.holdsCreateFor`): its rows would
   race the pending copy. A drained queue catches it up.
 - **Not held reads as not held, never as none.** A kind is held once its reach is read and each scope
-  in it read in full (`holdsKind`, `src/replica/localReplica.ts`). Offline, a screen whose data the
+  in it read in full (`holdsKind`, `src/replica/localReplica.ts`). A read names the tables it reads, as an
+  update can empty one and leave the scope's others whole. Offline, a screen whose data the
   device does not hold says so (`HeldDataGate`).
 - **`Idempotency-Key` is `pendingWrite.id`**, quoted (an RFC 9651 String), stable across replays. A
   pull's `applied` settles a waiting write only when its write sets `settlesFromFeed` and it names

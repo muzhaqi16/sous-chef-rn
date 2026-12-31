@@ -15,6 +15,7 @@ import {
   savedRecipeRows,
 } from '#entities/recipe/savedRecipeRows.generated';
 import { dismissedSuggestionRows } from '#entities/dismissedSuggestion/dismissalRows.generated';
+import { dislikedFoodRows } from '#entities/dislikedFood/dislikedFoodRows.generated';
 import { storeRows, usualStoreRows } from '#entities/store/storeRows.generated';
 import {
   NotificationStatus,
@@ -101,6 +102,13 @@ const vote = {
   id: `user:${ME}:review-1`,
   reviewId: 'review-1',
   isHelpful: true,
+};
+
+const dislike = {
+  __typename: 'DislikedFood',
+  id: `user:${ME}:mushrooms`,
+  itemId: 'mushrooms',
+  food: { __typename: 'Item', id: 'mushrooms', name: 'Mushrooms' },
 };
 
 /** The person's own label, and the usual store naming it. */
@@ -201,10 +209,16 @@ describe('the account feed over the replica', () => {
     expect(entryIds()).toEqual([]);
   });
 
-  it('lands a save, a dismissal and a vote, and drops each the feed removes', async () => {
+  it('lands a save, a dismissal, a vote and a dislike, and drops each the feed removes', async () => {
     const client = openWith({
       accountSnapshot: () =>
-        wholeList([account(UnitSystem.Metric), saved, dismissal, vote]),
+        wholeList([
+          account(UnitSystem.Metric),
+          saved,
+          dismissal,
+          vote,
+          dislike,
+        ]),
       accountPull: () =>
         pulled([
           page(ME, {
@@ -212,6 +226,7 @@ describe('the account feed over the replica', () => {
               { entityType: 'SavedRecipe', id: saved.id },
               { entityType: 'DismissedSuggestion', id: dismissal.id },
               { entityType: 'ReviewHelpful', id: vote.id },
+              { entityType: 'DislikedFood', id: dislike.id },
             ],
           }),
         ]),
@@ -229,6 +244,10 @@ describe('the account feed over the replica', () => {
     expect(db().select().from(reviewHelpfulRows).get()?.reviewId).toBe(
       'review-1',
     );
+    expect(db().select().from(dislikedFoodRows).get()).toMatchObject({
+      itemId: 'mushrooms',
+      food: { name: 'Mushrooms' },
+    });
 
     const answer = await userFeedOnStore.pull(client, [
       { id: ME, cursor: 'c0' },
@@ -238,6 +257,7 @@ describe('the account feed over the replica', () => {
     expect(db().select().from(dismissedSuggestionRows).all()).toEqual([]);
     expect(db().select().from(reviewHelpfulRows).all()).toEqual([]);
     expect(db().select().from(savedRecipeRows).all()).toEqual([]);
+    expect(db().select().from(dislikedFoodRows).all()).toEqual([]);
   });
 
   it("lands the person's own stores, and drops a usual store the feed removes", async () => {

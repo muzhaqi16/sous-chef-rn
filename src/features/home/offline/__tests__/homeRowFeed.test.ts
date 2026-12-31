@@ -179,7 +179,7 @@ describe('the home feed over the replica', () => {
 
     homeFeedOnStore.reached?.([]);
 
-    expect(store && holdsKind(store, 'HOME')).toBe(true);
+    expect(store && holdsKind(store, 'HOME', ['home'])).toBe(true);
   });
 
   describe("a home's stores", () => {

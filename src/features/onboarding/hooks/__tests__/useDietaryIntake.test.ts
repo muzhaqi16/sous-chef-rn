@@ -9,6 +9,7 @@ import {
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
 import type { DietarySelection } from '#features/onboarding/domain/dietarySelection';
 import { useDietaryIntake } from '../useDietaryIntake';
@@ -33,9 +34,12 @@ function intake(
   {
     restrictions = [],
     religiousDiet = null,
+    queued = false,
   }: {
     restrictions?: readonly RestrictionSeed[];
     religiousDiet?: 'HALAL' | 'KOSHER' | null;
+    /** Writes pass through the app's queue, which keeps one that never arrived. */
+    queued?: boolean;
   } = {},
 ) {
   return renderHookOnDevice(() => useDietaryIntake(), {
@@ -47,6 +51,7 @@ function intake(
       }),
     ],
     link: server.link,
+    realLinks: queued,
   }).result;
 }
 
@@ -203,6 +208,32 @@ describe('useDietaryIntake', () => {
       restrictionKind: { intolerance: 'DAIRY' },
       severity: 'INTOLERANCE',
     });
+  });
+
+  it('holds the new severity back until the old one is off', async () => {
+    const server = new EdgeServer().fails(
+      RemoveDietaryRestrictionDocument,
+      new NetworkRequestError('Network request failed'),
+    );
+    const result = intake(server, {
+      restrictions: [
+        { id: 'r-dairy', intolerance: 'DAIRY', severity: 'ALLERGY' },
+      ],
+      queued: true,
+    });
+
+    const saved = await save(
+      result,
+      {
+        ...NONE,
+        allergens: [{ value: 'DAIRY', severity: 'INTOLERANCE' }],
+      },
+      { ...NONE, allergens: [{ value: 'DAIRY', severity: 'ALLERGY' }] },
+    );
+
+    expect(saved).toBe(true);
+    expect(removed(server)).toEqual([{ input: { id: 'r-dairy' } }]);
+    expect(added(server)).toEqual([]);
   });
 
   it('clears a religious diet only when the step showed it', async () => {

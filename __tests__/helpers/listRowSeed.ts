@@ -226,6 +226,29 @@ export function reachScopes(kind: string, ids: readonly string[]): void {
     ?.transaction(tx => writeReach(tx, kind, ids));
 }
 
+/**
+ * The scope as an app update leaves it until it is read again: whole in the
+ * tables the update `kept`, and unread in the rest of its kind's.
+ */
+export function leaveScopeUpdated(
+  kind: string,
+  id: string,
+  kept: readonly string[],
+): void {
+  const { deletePosition } = replica();
+  handle()
+    .heldReplica()
+    ?.transaction(tx => {
+      deletePosition(tx, id);
+      for (const table of kept) {
+        tx.read(
+          'INSERT INTO kept_table (scope_id, kind, table_name) VALUES (?, ?, ?)',
+          [id, kind, table],
+        );
+      }
+    });
+}
+
 /** A scope the replica holds, at the position it keeps for it. */
 export interface KeptPosition {
   id: string;

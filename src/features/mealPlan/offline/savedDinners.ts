@@ -1,3 +1,4 @@
+import { dislikedFoodsNow } from '#entities/dislikedFood/dislikedFoodData';
 import { lastPlannedDaysNow } from '#entities/mealPlan/mealPlanData';
 import { readPantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import {
@@ -32,6 +33,7 @@ export function savedDinnersNow({
 }): readonly DinnerCandidate[] {
   const store = heldReplica();
   const stacks = store && pantryId ? readPantryItemsIn(store, pantryId) : [];
+  const disliked = dislikedFoodsNow();
   const lastPlanned = lastPlannedDaysNow();
   const neverSuggested = recipesNeverSuggestedNow(userId);
   return savedDishesNow(userId)
@@ -42,6 +44,7 @@ export function savedDinnersNow({
     .map(dish =>
       savedDinner(dish, {
         stacks,
+        disliked,
         lastPlannedOn: lastPlanned.get(dish.recipe.id) ?? null,
         today,
       }),

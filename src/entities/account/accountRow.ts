@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
-import { holdsKind } from '#replica/localReplica';
+import { holdsKind, type TableNames } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
 import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useRowRead, useTableRead } from '#replica/useLiveRows';
@@ -37,15 +37,16 @@ export const useAccountRow = (userId: string | null): AccountRow | null =>
 const ACCOUNT_KIND: string = SyncScopeKind.User;
 
 /**
- * True once the account's feed has read it whole, restrictions and brand lists
- * included; the row a sign-in lands is not the whole account.
+ * True once the device holds all of the account's rows in `tables`; the row a
+ * sign-in lands is not the whole account. Its feed's read lands the account's
+ * own row, so that is watched: with no other row, nothing else moves.
  */
-export const useAccountHeld = (): boolean =>
+export const useAccountHeld = (tables: TableNames): boolean =>
   useTableRead(
     heldReplica(),
     [ACCOUNT_TABLE.name, REACH_TABLE],
-    'account-held',
-    open => holdsKind(open, ACCOUNT_KIND),
+    `account-held:${tables.join('+')}`,
+    open => holdsKind(open, ACCOUNT_KIND, tables),
     false,
   );
 

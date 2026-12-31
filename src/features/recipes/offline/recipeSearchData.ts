@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
-import { UseRecipeSummaries_RecipeFragmentDoc } from '#entities/recipe/recipeData.generated';
+import { keepRecipeCard } from '#entities/recipe/recipeData';
 import {
   RECIPE_TABLE,
   type RecipeRow,
@@ -213,14 +213,9 @@ export function useRecipeSearchPages() {
    * planning it names it before the server answers; none other is kept.
    */
   const notePicked = (recipeId: string): void => {
-    const held = heldRow(RECIPE_TABLE, recipeId);
-    const copy = held ? pickedCopyOf(held) : listed.current.get(recipeId);
-    if (!copy) return;
-    client.cache.writeFragment({
-      fragment: UseRecipeSummaries_RecipeFragmentDoc,
-      fragmentName: 'useRecipeSummaries_recipe',
-      data: { __typename: 'Recipe', ...copy },
-    });
+    const card =
+      heldRow(RECIPE_TABLE, recipeId) ?? listed.current.get(recipeId);
+    if (card) keepRecipeCard(client.cache, card);
   };
 
   return { textPage, ingredientPage, notePicked };

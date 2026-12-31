@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { theDislikedFoods } from '#/test-utils/builders/account';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
@@ -32,6 +33,7 @@ const suggestion = (
 ): Suggestion => ({
   coveragePercent: 0,
   expiringStacks: [],
+  dislikedFoods: [],
   ...rest,
   recipe: {
     id,
@@ -159,8 +161,49 @@ describe('the dinners the server suggests for a week', () => {
         lastCookedOn: null,
         lastPlannedOn: '2026-12-10',
         expiringItemNames: ['Spinach'],
+        dislikedFoods: [],
         coverage: 0.5,
         mainKindId: 'chicken',
+      },
+    ]);
+  });
+
+  it('takes the disliked foods the server names, and gives no reason to use them up', async () => {
+    const expiringStacks = [{ id: 's1' }, { id: 's2' }, { id: 's3' }];
+    const mushrooms = { id: 'mushrooms', name: 'Mushrooms', displayNames: [] };
+    const server = new EdgeServer().answers(DinnerSuggestionsDocument, {
+      recipeSuggestions: [
+        suggestion(
+          'risotto',
+          {},
+          { expiringStacks, dislikedFoods: [{ item: mushrooms }] },
+        ),
+        suggestion('favourite', {}, { expiringStacks }),
+      ],
+    });
+
+    const read = await suggestedDinners(server, [
+      theDislikedFoods(ME, { id: 'olives', name: 'Olives' }),
+      aPantry({
+        id: 'pantry-1',
+        items: [
+          aPantryItem({
+            id: 's1',
+            item: { id: 'portobello' },
+            broaderFoodIds: ['mushrooms'],
+            name: 'Portobello',
+          }),
+          aPantryItem({ id: 's2', item: { id: 'olives' }, name: 'Olives' }),
+          aPantryItem({ id: 's3', item: { id: 'cream' }, name: 'Cream' }),
+        ],
+      }),
+    ]);
+
+    expect(read).toMatchObject([
+      { dislikedFoods: [mushrooms], expiringItemNames: ['Cream'] },
+      {
+        dislikedFoods: [],
+        expiringItemNames: ['Portobello', 'Olives', 'Cream'],
       },
     ]);
   });

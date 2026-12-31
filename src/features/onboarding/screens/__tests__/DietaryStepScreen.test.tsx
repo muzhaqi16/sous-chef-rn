@@ -16,7 +16,7 @@ import {
 import { useStore } from '#store';
 import { lightTheme } from '#theme/themes';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { CommonlyAvoidedFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
+import { CommonlyAvoidedFoodsDocument } from '#features/profile/ui/useFoodSearch.generated';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { onboardingScreens } from '../registration';
 
@@ -304,7 +304,7 @@ describe('DietaryStepScreen', () => {
     await server.answered(CommonlyAvoidedFoodsDocument);
     await user.press(
       within(
-        screen.getByTestId(profileTestIDs.avoidCandidate('bacon')),
+        screen.getByTestId(profileTestIDs.foodCandidate('bacon')),
       ).getByText('Bacon'),
     );
     expect(primary()).toHaveTextContent('Save 1 choice');

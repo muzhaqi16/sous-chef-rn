@@ -44,6 +44,10 @@ const isDerivedFragment = name =>
 const readersFile = (type, dir, suffix = SUFFIX) =>
   join(dir, `${type[0].toLowerCase()}${type.slice(1)}${suffix}.graphql`);
 
+// Read through `rawQuery` for more than the rows it lands: what it selects past
+// them is kept elsewhere, and no reader of the entity's own field sees it.
+const NOT_READERS = new Set(['TodaysPlan']);
+
 // A selection tree: Map<type condition, Map<key, { name, args, sub, names }>>,
 // where the key is the field name plus its printed arguments and `names` the
 // response names documents give it.
@@ -234,7 +238,7 @@ export function computeReaders(schema, documents) {
   };
 
   for (const operation of operations) {
-    if (operation.kind !== 'query') continue;
+    if (operation.kind !== 'query' || NOT_READERS.has(operation.name)) continue;
     walk(schema.getQueryType(), operation.ast.selectionSet, new Set());
   }
   return readers;

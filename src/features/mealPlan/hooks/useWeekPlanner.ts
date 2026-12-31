@@ -37,7 +37,7 @@ import { savedDinnersNow } from '#features/mealPlan/offline/savedDinners';
 import { useSuggestedDinners } from '#features/mealPlan/offline/suggestedDinners';
 import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
-import { useDismissRecipe } from '#entities/recipe/recipeDismissalData';
+import { useRecipeDismissal } from '#entities/recipe/recipeDismissalData';
 import { useDataState } from '#hooks/app/useDataState';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useTranslation } from '#i18n';
@@ -90,10 +90,7 @@ export function useWeekPlanner(weekOf?: string) {
   const { addWeek } = useMealPlanCopies();
   const { generateShoppingList } = useGenerateShoppingList(null);
   const { restrictions, chooseScreened } = useScreenedWeek(homeId);
-  const { dismiss: dismissRecipe } = useDismissRecipe({
-    dismissFailed: t('weekPlanner.notForMeFailed'),
-    undoFailed: t('weekPlanner.notForMeUndoFailed'),
-  });
+  const { dismiss: dismissRecipe } = useRecipeDismissal();
   const readSuggested = useSuggestedDinners();
   const suggests = useFeatureFlag('pantrySuggestions');
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -171,21 +168,7 @@ export function useWeekPlanner(weekOf?: string) {
   const notForMe = (day: string) => {
     const night = proposal?.week.nights.find(each => each.day === day);
     if (night?.kind !== 'proposed') return;
-    const { recipe } = night.dinner;
-    const undo = dismissRecipe(recipe.id);
-    if (undo) {
-      toastService.success(
-        t('weekPlanner.notForMeDone', { name: recipe.name }),
-        {
-          action: {
-            label: t('labels.undo'),
-            onPress: () => {
-              void undo();
-            },
-          },
-        },
-      );
-    }
+    dismissRecipe(night.dinner.recipe);
     void swap(day);
   };
 

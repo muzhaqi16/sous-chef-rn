@@ -262,6 +262,24 @@ describe('server rows', () => {
     expect(shown('a')).toMatchObject({ version: 4, name: 'Oat', done: true });
   });
 
+  it("lands a column's record over the held copy of the same one, in place of another", () => {
+    const stated = (bought: Record<string, unknown>) =>
+      rows.confirm('none', {
+        line: { __typename: 'Line', id: 'a', version: 3, bought },
+      });
+    stated({ id: 'p1', at: 'Monday', by: 'Ana' });
+
+    stated({ id: 'p1', by: 'Ben' });
+    expect(shown('a')?.bought).toEqual({ id: 'p1', at: 'Monday', by: 'Ben' });
+
+    rows.begin(write('Rename', { id: 'a', name: 'Oat milk' }));
+    stated({ id: 'p1', at: 'Tuesday' });
+    expect(shown('a')?.bought).toEqual({ id: 'p1', at: 'Tuesday', by: 'Ben' });
+
+    stated({ id: 'p2', by: 'Ana' });
+    expect(shown('a')?.bought).toEqual({ id: 'p2', by: 'Ana' });
+  });
+
   it("lands under a pending write: the server's change shows with the write's", () => {
     rows.begin(write('Rename', { id: 'a', name: 'Oat milk' }));
 

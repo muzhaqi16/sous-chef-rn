@@ -1,6 +1,6 @@
 import { act, screen, userEvent, within } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
-import { anAccount } from '#/test-utils/builders/account';
+import { anAccount, theDislikedFoods } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import {
@@ -8,7 +8,7 @@ import {
   aPlannedMeal,
   noMealPlans,
 } from '#/test-utils/builders/mealPlan';
-import { aPantry } from '#/test-utils/builders/pantry';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import {
   aRefusal,
@@ -499,7 +499,7 @@ describe('the proposed week', () => {
       { recipeId: marked, isDismissed: true },
     ]);
     expect(toastService.success).toHaveBeenCalledWith(
-      t('weekPlanner.notForMeDone', { name: `Dinner ${marked ?? ''}` }),
+      t('suggestions.dismissed', { name: `Dinner ${marked ?? ''}` }),
       expect.anything(),
     );
 
@@ -535,6 +535,54 @@ describe('the proposed week', () => {
     expect(
       night(1).getByText(t('weekPlanner.reasonOwnStars', { count: 5 })),
     ).toBeOnTheScreen();
+  });
+
+  describe("with a dinner that needs a food the person doesn't like", () => {
+    const needsMushrooms: readonly Seed[] = [
+      ...['a', 'b', 'c'].map(id => dinner(id)),
+      theSaves(...['a', 'b', 'c'].map(recipeId => ({ recipeId }))),
+      theDislikedFoods(ME, { id: 'item-a', name: 'Mushrooms' }),
+      aPantry({
+        id: 'p1',
+        homeId: 'h1',
+        selected: true,
+        items: [
+          aPantryItem({
+            id: 's1',
+            item: { id: 'item-a' },
+            name: 'Mushrooms',
+            expiresOn: inDays(1),
+          }),
+        ],
+      }),
+    ];
+
+    it('proposes the others while they are enough', async () => {
+      openPlanner({ recipes: needsMushrooms });
+      const user = userEvent.setup();
+      await chooseNights(user, 1, 2);
+      await propose(user);
+
+      expect(shownOn(1, 2)).toEqual(['b', 'c']);
+    });
+
+    it('proposes it last when they are too few, offline too, and names the food but not as a reason', async () => {
+      useStore.setState({ apiReachable: false });
+      openPlanner({ recipes: needsMushrooms });
+      const user = userEvent.setup();
+      await chooseNights(user, 1, 2, 3);
+      await propose(user);
+
+      expect(shownOn(1, 2, 3)).toEqual(['b', 'c', 'a']);
+      expect(
+        night(3).getByText(t('labels.needsDisliked', { names: 'Mushrooms' })),
+      ).toBeOnTheScreen();
+      expect(
+        night(3).queryByText(
+          t('labels.usesExpiringSoon', { names: 'Mushrooms', count: 1 }),
+        ),
+      ).not.toBeOnTheScreen();
+    });
   });
 
   it('leaves a night open when nothing fits, to be picked by hand', async () => {

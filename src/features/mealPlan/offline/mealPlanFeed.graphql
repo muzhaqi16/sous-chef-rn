@@ -14,48 +14,12 @@ query MealPlanFeedChanges($input: SyncChangesInput!) {
       ... on MealPlan {
         id
         version
-        name
-        description
-        startsOn
-        endsOn
-        planType
-        planServings: servings
-        budgetAmount {
-          amount
-          currencyCode
-        }
-        homeId
-        user {
-          id
-        }
-        # A creator's card is not kept current here; a household plan's is
-        # the creator's membership row.
-        createdBy {
-          id
-        }
-        dietaryProfile {
-          id
-        }
-        createdAt
-        updatedAt
+        ...mealPlanFeed_plan
       }
       ... on MealPlanItem {
         id
         version
-        mealPlanId
-        plannedOn
-        mealType
-        customMealName
-        notes
-        servings
-        calories
-        isCompleted
-        completedAt
-        cookingLogId
-        recipe {
-          version
-          id
-        }
+        ...mealPlanFeed_meal
       }
     }
     removed {
@@ -85,50 +49,62 @@ query MealPlanFeedSnapshot($input: SyncSnapshotsInput!) {
         ... on MealPlan {
           id
           version
-          name
-          description
-          startsOn
-          endsOn
-          planType
-          planServings: servings
-          budgetAmount {
-            amount
-            currencyCode
-          }
-          homeId
-          user {
-            id
-          }
-          # A creator's card is not kept current here; a household plan's is
-          # the creator's membership row.
-          createdBy {
-            id
-          }
-          dietaryProfile {
-            id
-          }
-          createdAt
-          updatedAt
+          ...mealPlanFeed_plan
         }
         ... on MealPlanItem {
           id
           version
-          mealPlanId
-          plannedOn
-          mealType
-          customMealName
-          notes
-          servings
-          calories
-          isCompleted
-          completedAt
-          cookingLogId
-          recipe {
-            version
-            id
-          }
+          ...mealPlanFeed_meal
         }
       }
     }
+  }
+}
+
+fragment mealPlanFeed_plan on MealPlan {
+  id
+  version
+  name
+  description
+  startsOn
+  endsOn
+  planType
+  planServings: servings
+  budgetAmount {
+    amount
+    currencyCode
+  }
+  homeId
+  user {
+    id
+  }
+  # A creator's card is not kept current here; a household plan's is
+  # the creator's membership row.
+  createdBy {
+    id
+  }
+  dietaryProfile {
+    id
+  }
+  createdAt
+  updatedAt
+}
+
+fragment mealPlanFeed_meal on MealPlanItem {
+  id
+  version
+  mealPlanId
+  plannedOn
+  mealType
+  customMealName
+  notes
+  servings
+  calories
+  isCompleted
+  completedAt
+  cookingLogId
+  recipe {
+    version
+    id
   }
 }

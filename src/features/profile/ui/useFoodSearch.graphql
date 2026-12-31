@@ -1,6 +1,6 @@
-# Foods only: an avoid is stored as the item's root, which must be PUBLIC, so a
-# brand's product or a private item is never offered.
-query SearchAvoidableFoods($query: String!, $first: Int!) {
+# Foods only: the API avoids an item's root and dislikes only a food, either of
+# them PUBLIC, so a brand's product or a private item is never offered.
+query SearchCatalogFoods($query: String!, $first: Int!) {
   searchItemsConnection(
     query: $query
     first: $first

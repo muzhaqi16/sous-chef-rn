@@ -9,6 +9,7 @@ import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
   aPlannedMeal,
+  aPlanNotRead,
   noMealPlans,
 } from '#/test-utils/builders/mealPlan';
 import {
@@ -534,6 +535,14 @@ describe('the plan covering today', () => {
     await shows(result, overview => overview.meals.length > 0);
 
     expect(result.current.overview.meals.map(item => item.id)).toEqual(['mi1']);
+  });
+
+  it('is shown while the feed is still bringing the others', async () => {
+    const { result } = renderOverview({ more: [aPlanNotRead] });
+
+    await shows(result, overview => overview.meals.length > 0);
+
+    expect(result.current.overview.mealsState).toBe('ready');
   });
 
   it('plans nothing for today when no plan covers it', async () => {

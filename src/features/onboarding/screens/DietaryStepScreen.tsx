@@ -267,7 +267,7 @@ export const DietaryStepScreen = ({
       <AvoidFoodSheet
         visible={avoidSheetVisible}
         onDismiss={() => setAvoidSheetVisible(false)}
-        avoided={new Set(foods.map(food => food.id))}
+        avoided={new Map(foods.map(food => [food.id, food.severity]))}
         onPick={(food, severity) => {
           setFoods(current => [
             ...current.filter(picked => picked.id !== food.id),

@@ -74,6 +74,7 @@ export const recipesTestIDs = {
   folderButton: 'recipe-folder-button',
   heartButton: 'recipe-heart-button',
   reportButton: 'recipe-report-button',
+  suggestButton: 'recipe-suggest-button',
   reviewReportButton: (reviewId: string) => `review-report-${reviewId}`,
   /** The recipe page's note when the household's check could not run. */
   householdUnchecked: 'recipe-household-unchecked',

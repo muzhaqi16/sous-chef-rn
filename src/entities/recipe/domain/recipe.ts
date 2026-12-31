@@ -145,6 +145,13 @@ export interface RecipeIngredient {
   } | null;
 }
 
+/** The unit an ingredient's amount shows in: the reader's own, else as written. */
+export const shownUnitOf = ({
+  convertedQuantity,
+  unit,
+}: Pick<RecipeIngredient, 'convertedQuantity' | 'unit'>) =>
+  convertedQuantity ? convertedQuantity.unit : unit;
+
 /** A recipe's lines, as a list made from a plan adds them. */
 export type RecipeLines = Pick<Recipe, 'id' | 'name' | 'servings'> & {
   readonly lines: readonly Pick<
@@ -179,8 +186,8 @@ export interface DishLine {
   /** The catalog item it names; null for a line matched to none. */
   readonly item: {
     readonly id: string;
-    /** The broadest item it is a kind of, chicken for a chicken thigh, else itself. */
-    readonly kindId: string;
+    /** The foods it is a kind of, nearest first: chicken for a chicken thigh. */
+    readonly broaderFoodIds: readonly string[];
     readonly isMeatOrFish: boolean;
   } | null;
 }

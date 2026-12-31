@@ -292,7 +292,7 @@ describe('useDietaryProfile', () => {
       result.current.addDietaryRestriction(
         { intolerance: 'PEANUT' },
         'ALLERGY',
-        'No nuts',
+        { notes: 'No nuts' },
       ),
     );
 

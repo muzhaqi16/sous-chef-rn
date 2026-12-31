@@ -139,7 +139,9 @@ export const readUsualStores = (
   owner: StoreOwner,
 ): UsualStoreRow[] | null => {
   const scope = owner.ownerHomeId ?? owner.ownerUserId;
-  if (!scope || !holdsScope(store, scope)) return null;
+  if (!scope || !holdsScope(store, scope, [USUAL_STORE_TABLE.name])) {
+    return null;
+  }
   return withHeldStores(
     store,
     rowDb(store)

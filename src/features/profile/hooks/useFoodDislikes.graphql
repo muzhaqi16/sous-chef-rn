@@ -1,0 +1,23 @@
+# Puts a food on the person's "don't like" list, or takes it off: `isDisliked`
+# says which. The answer states no row, only the food as the catalog holds it
+# now and whether it is disliked.
+mutation UpdateFoodDislike($input: UpdateFoodDislikeInput!) {
+  updateFoodDislike(input: $input) {
+    __typename
+    ... on UpdateFoodDislikePayload {
+      converged
+      itemId
+      isDisliked
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}

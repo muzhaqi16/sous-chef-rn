@@ -177,9 +177,10 @@ const MealPlanMainInner: React.FC = () => {
   );
   const { onRefresh: handleRetryPlans } = usePullToRefresh(refetchPlans);
 
+  // Today's plan can be held ahead of the rest, and shows without them.
   const plansState = useDataState({
     loading: plansLoading,
-    hasResult: plansHasResult,
+    hasResult: plansHasResult || mealPlans.length > 0,
     skipped: plansSkipped,
     isEmpty: mealPlans.length === 0,
   });
@@ -255,6 +256,9 @@ const MealPlanMainInner: React.FC = () => {
     EMPTY_MEAL_PLAN_FILTERS,
   );
 
+  const unreadPlansNote = plansLoading
+    ? t('dataState.loading')
+    : t('dataState.partialTitle');
   const planConfig = useMealPlanSelectorConfig({
     plans: mealPlans,
     filters: planFilters,
@@ -267,7 +271,11 @@ const MealPlanMainInner: React.FC = () => {
     onCreateTemplate: () => toMealTemplateBuilder(),
     listHeader:
       mealPlans.length > 0 ? (
-        <MealPlanFilterBar filters={planFilters} onChange={setPlanFilters} />
+        <MealPlanFilterBar
+          filters={planFilters}
+          onChange={setPlanFilters}
+          note={plansHasResult ? undefined : unreadPlansNote}
+        />
       ) : undefined,
   });
 
@@ -295,9 +303,9 @@ const MealPlanMainInner: React.FC = () => {
     />
   );
 
-  // First launch, nothing held: the skeleton holds until the feed brings the
-  // plans, not a calendar for a plan that may not exist.
-  if (plansState === 'loading') {
+  // Nothing held to show: the skeleton holds until the feed brings the plan,
+  // not a calendar for one that may not exist.
+  if (plansState === 'loading' || planState === 'loading') {
     return <MealPlanMainFallback testID={mealPlanTestIDs.screen} />;
   }
 

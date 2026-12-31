@@ -279,7 +279,7 @@ describe('a low-stock alert', () => {
       screen.getByText(
         t('notifications.copy.message.lowStock', {
           itemName: 'Milk',
-          quantity: '1.5 cups',
+          quantity: '1 1/2 cups',
         }),
       ),
     ).toBeTruthy();
