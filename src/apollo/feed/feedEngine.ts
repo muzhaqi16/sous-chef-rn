@@ -321,7 +321,7 @@ export class FeedEngine {
   /**
    * Asks for what the first screen shows, beside the session's first read of
    * the reach. The pass neither waits for it nor fails with it: it reads the
-   * same scopes in its turn.
+   * same scopes in its turn, after any wait the server named to this one.
    */
   private readFirst(session: number): void {
     const client = requireApolloClient();
@@ -334,6 +334,7 @@ export class FeedEngine {
         })
         .catch((error: unknown) => {
           logger.warn('Feed: a first read stopped', error);
+          if (this.isCurrent(session)) this.holdAsTold(error);
         });
     }
   }
@@ -389,13 +390,7 @@ export class FeedEngine {
    */
   private paceAfter(error: unknown): void {
     this.passError ??= error ?? new Error('Feed: an answer held no data');
-    const wait = serverWaitMs(error);
-    if (wait !== null) {
-      this.waitError = error;
-      this.notBefore = Math.max(this.notBefore, Date.now() + withJitter(wait));
-      this.wakeIn(this.notBefore - Date.now());
-      return;
-    }
+    if (this.holdAsTold(error)) return;
     const { type, retryable } = classifyError(error);
     if (retryable && (type === 'network' || type === 'server')) {
       this.passFailed = true;
@@ -403,6 +398,16 @@ export class FeedEngine {
       return;
     }
     this.passRefused = true;
+  }
+
+  /** Holds every request for the wait a refusal names; false where it names none. */
+  private holdAsTold(error: unknown): boolean {
+    const wait = serverWaitMs(error);
+    if (wait === null) return false;
+    this.waitError = error;
+    this.notBefore = Math.max(this.notBefore, Date.now() + withJitter(wait));
+    this.wakeIn(this.notBefore - Date.now());
+    return true;
   }
 
   /** False leaves the read owed, and removes nothing. */

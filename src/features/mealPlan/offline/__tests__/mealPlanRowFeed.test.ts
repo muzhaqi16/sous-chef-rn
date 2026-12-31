@@ -131,7 +131,6 @@ describe('the plan covering today, read ahead of the feed', () => {
 
   it.each<[string, Partial<Server>]>([
     ['no plan covers today', {}],
-    ['the read fails', { todaysPlan: () => fault() }],
     [
       'another plan covers today by its next page',
       {
@@ -145,6 +144,19 @@ describe('the plan covering today, read ahead of the feed', () => {
     expect(await readFirst(openWith(server))).toBe(false);
 
     expect(mealIds()).toEqual([]);
+    expect(holdsPlan()).toBe(false);
+  });
+
+  // The feed holds its requests for the wait a refusal names.
+  it('lands nothing where the read fails, and hands on why', async () => {
+    const client = openWith({
+      todaysPlan: () => fault('RATE_LIMIT_EXCEEDED', { retryAfter: 30 }),
+    });
+
+    await expect(readFirst(client)).rejects.toMatchObject({
+      errors: [{ extensions: { code: 'RATE_LIMIT_EXCEEDED', retryAfter: 30 } }],
+    });
+
     expect(holdsPlan()).toBe(false);
   });
 

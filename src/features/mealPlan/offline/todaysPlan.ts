@@ -13,15 +13,21 @@ const planPage = async (
   today: string,
   after: string | null,
 ) => {
-  const { data } = await rawQuery(client, TodaysPlanDocument, { today, after });
-  return data?.currentMealPlan ?? null;
+  const { data, error } = await rawQuery(client, TodaysPlanDocument, {
+    today,
+    after,
+  });
+  if (data) return data.currentMealPlan ?? null;
+  throw error instanceof Error
+    ? error
+    : new Error("Today's plan was not read", { cause: error });
 };
 
 /**
  * The plan covering today, picked by the API and read whole: Today shows its
  * meals while the reach and the other kinds are still being read. Null where
- * none covers today, one is held already, or a page did not come: the feed's
- * own read brings it then.
+ * none covers today or one is held already; a page that fails throws. The
+ * feed's own read brings the plan either way.
  */
 export async function readTodaysPlan(
   client: ApolloClient,

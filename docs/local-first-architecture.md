@@ -110,8 +110,8 @@ server lists and pokes only a kind it is asked for.
   `syncScopesConnection` read, so Meals today waits on neither the reach nor the kinds ahead of it.
   Every page is read before a row lands, each recipe's card with them, and the plan then reads as held
   whole (`kept_table`). The answer dates no position, so the pass still reads the plan in full. It lands
-  nothing once the feed holds the plan, a write waits or the session has ended, and a failed read costs
-  only the head start.
+  nothing once the feed holds the plan, a write waits or the session has ended. A failed read costs
+  only the head start, and a wait it is told holds the pass's requests too.
 - **A full read is never a call per scope**: `syncSnapshots` reads up to 25 scopes of a kind a call,
   paged by rows across them at the server's size (no `first` is sent, so a larger page needs no
   release), and a scope's rows replace the held ones only on the page that completes

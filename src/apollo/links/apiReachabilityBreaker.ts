@@ -197,7 +197,10 @@ class ApiReachabilityBreaker {
       this.recordSuccess('/health probe');
       return;
     }
-    logger.warn(`🔌 /health probe failed (attempt ${this.probeAttempt})`);
+    // Only a scheduled probe is counted: one asked for leaves the backoff alone.
+    const attempt =
+      this.probeAttempt > 0 ? ` (attempt ${this.probeAttempt})` : '';
+    logger.warn(`🔌 /health probe failed${attempt}`);
     if (this.circuitState === 'open') {
       this.scheduleProbe();
       return;

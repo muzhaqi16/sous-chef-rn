@@ -820,6 +820,22 @@ describe('kinds read together', () => {
     expect(pulls.map(({ scopes }) => scopes.length)).toEqual([25]);
   });
 
+  it('asks for nothing more on a wait the server tells the read of today’s plan', async () => {
+    mockClient = clientOver({
+      scopes: () => movedTo('c-1', THE_LIST),
+      todaysPlan: () => fault('RATE_LIMIT_EXCEEDED', { retryAfter: 30 }),
+    });
+    holdAnswers();
+    engine.start();
+    await whenSent(ASKED_FIRST.length);
+
+    await releaseAnswer('TodaysPlan');
+    await answerHeld();
+    await engine.whenSettled();
+
+    expect(askedNext()).toEqual([]);
+  });
+
   it('keeps the earlier of two wakes', async () => {
     at(HOME.id, HOME.kind);
     hold(LIST, 'old');
