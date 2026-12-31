@@ -1,26 +1,11 @@
 import React from 'react';
-import {
-  StorageLocationForm,
-  type StorageLocationFormValues,
-} from '#features/catalog/ui/StorageLocationForm';
-import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import { StorageLocationForm } from '#features/catalog/ui/StorageLocationForm';
+import type {
+  StorageLocationFormValues,
+  StorageLocationInitialData,
+} from '#features/catalog/utils/storageLocationFormConfig';
 import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import { Sheet } from '#components/templates/Sheet';
-
-/** The location the sheet edits, as far as its form reads it. */
-export interface StorageLocationInitialData {
-  readonly id: string;
-  readonly name: string;
-  readonly type: StorageType;
-  readonly capacity?: number | null;
-  readonly capacityUnitText?: string | null;
-  readonly color?: string | null;
-  readonly description?: string | null;
-  readonly isClimateControlled?: boolean;
-  readonly isDefault?: boolean;
-  readonly parentLocationId?: string | null;
-  readonly storageState?: StorageState | null;
-}
 
 interface StorageLocationSheetProps {
   visible: boolean;

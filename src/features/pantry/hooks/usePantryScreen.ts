@@ -3,6 +3,7 @@ import { useTranslation } from '#i18n';
 import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
+import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
 import { filterByTerm, useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
@@ -26,6 +27,22 @@ export interface PantryItemsFailure {
   state: Extract<DataState, 'error' | 'offline'>;
   onRetry: () => void;
 }
+
+type PantryStep = 'getStarted' | 'chooseHome' | 'createPantry';
+
+const nextPantryStep = ({
+  noHomes,
+  noHomeSelected,
+  noPantries,
+}: {
+  noHomes: boolean;
+  noHomeSelected: boolean;
+  noPantries: boolean;
+}): PantryStep | null => {
+  if (noHomes) return 'getStarted';
+  if (noHomeSelected) return 'chooseHome';
+  return noPantries ? 'createPantry' : null;
+};
 
 /** Facade hook for PantryMain: the screen only renders and wires navigation. */
 export function usePantryScreen() {
@@ -146,6 +163,14 @@ export function usePantryScreen() {
   const pantriesHidden =
     noPantries && currentHome?.myMembership?.canViewPantry === false;
 
+  const permissions = usePantryPermissions();
+  const nextStep = nextPantryStep({ noHomes, noHomeSelected, noPantries });
+  const addRefusal = permissions.canAddItems
+    ? undefined
+    : currentHome?.name
+    ? t('moveToPantry.cannotAddBody', { home: currentHome.name })
+    : t('errors.codes.forbidden');
+
   // Classified on the FETCHED set: a failed read must not reach the
   // "add your first item" empty state, which invites duplicates.
   const itemsState = useDataState({
@@ -209,6 +234,13 @@ export function usePantryScreen() {
     noHomes,
     noPantries,
     pantriesHidden,
+    /** What gets a person a pantry to add to; null once there is one. */
+    nextStep,
+
+    // Rights
+    permissions,
+    /** Why the member may not add, naming the home whose people can let them. */
+    addRefusal,
 
     // Store state
     pantrySortOption,

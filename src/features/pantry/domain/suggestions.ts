@@ -21,3 +21,11 @@ export interface PantryItemSuggestion {
   /** The row's own context ("2 L left"), shown in place of its category. */
   readonly subtitle: string | null;
 }
+
+/** The stack a low-stock or expiring row names; an Add Again row's is removed. */
+export const heldStackOf = (
+  row: Pick<PantryItemSuggestion, 'source' | 'pantryItemId'>,
+): string | null =>
+  row.source === 'LOW_STOCK' || row.source === 'EXPIRING_SOON'
+    ? row.pantryItemId
+    : null;

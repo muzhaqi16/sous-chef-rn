@@ -38,6 +38,8 @@ import type { AmountGivenBy } from '../types';
 import {
   enteredBy,
   howManyIn,
+  packagesTyped,
+  piecesTyped,
   type StockCountValues,
 } from '#features/pantry/utils/stockCountFormConfig';
 
@@ -48,9 +50,6 @@ interface StockCountFieldsProps {
   onChange: (changed: Partial<StockCountValues>) => void;
   errors: FieldErrors<StockCountValues> | undefined;
 }
-
-/** Packages whose pieces are counted are counted whole: the open one's have their own field. */
-const digitsOf = (text: string) => text.replace(/\D/g, '');
 
 /**
  * A count of a stack: how much there is, and where any beyond the record came
@@ -178,7 +177,7 @@ const AmountField: React.FC<
             })
       }
       value={value}
-      onChangeText={text => give(isWhole ? digitsOf(text) : text, 'typed')}
+      onChangeText={text => give(isWhole ? packagesTyped(text) : text, 'typed')}
       notation={wholeOne === 1 ? 'decimal' : 'mixed'}
       unit={unitInfo}
       wholeOne={wholeOne}
@@ -211,13 +210,7 @@ const OpenPiecesField: React.FC<{
         unit: unitLabel(unit, { form: 'name', quantity: 2 }),
       })}
       value={shown}
-      onChangeText={text =>
-        give(
-          (parseFractionalInput(text) ?? 0) > each
-            ? formatQuantityForInput(each)
-            : text,
-        )
-      }
+      onChangeText={text => give(piecesTyped(text, each))}
       error={error}
       wholeOne={wholeOne}
       slider={{

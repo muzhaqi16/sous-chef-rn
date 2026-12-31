@@ -3,12 +3,10 @@ import { View } from 'react-native';
 import {
   Controller,
   useController,
-  useForm,
   type Control,
   type UseFormGetValues,
   useWatch,
 } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { AmountInput } from '#components/molecules/AmountInput';
@@ -17,10 +15,8 @@ import { Link } from '#components/atoms/Link';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { ConversionPreview } from '#features/pantry/components/ConversionPreview';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
-import {
-  useHeldUnitResolver,
-  useResolveUnit,
-} from '#features/catalog/hooks/useResolveUnit';
+import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
+import { useRestockForm } from '#features/pantry/hooks/useRestockForm';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityWithUnit, unitLabel } from '#utils/formatQuantity';
@@ -35,7 +31,6 @@ import {
   PantryActionModal,
 } from '#features/pantry/components/modals/PantryActionModal';
 import { Text } from '#components/atoms/Text';
-import { reportValidationErrors } from '#utils/validation/common';
 import {
   useCurrencyDecimals,
   usePreferredCurrency,
@@ -48,28 +43,22 @@ import type {
   PantryItemBatch,
   StackWithUnit,
 } from '#entities/pantryItem/domain/pantryItem';
-import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
-import { lastPurchaseOf } from '#features/pantry/domain/lastPurchase';
 import { countsOwnPackages } from '#features/pantry/domain/restock';
 import { unstatedDateText } from '#features/pantry/utils/expiryText';
 import {
   newPackage,
   restockAsLastTime,
-  statedRestock,
   totalAfterRestock,
 } from '#features/pantry/utils/restockAmounts';
 import { RestockPriceFields } from './RestockPriceFields';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import type {
   PantryActionSharedState,
   StatedRestock,
 } from '#features/pantry/types';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import {
-  restockDefaults,
-  restockSchema,
-  type RestockFormContext,
-  type RestockFormValues,
+import type {
+  RestockFormContext,
+  RestockFormValues,
 } from '#features/pantry/utils/restockFormConfig';
 
 interface RestockPantryItemModalProps {
@@ -127,62 +116,9 @@ const RestockForm: React.FC<RestockFormProps> = ({
   onConfirm,
 }) => {
   const { t } = useTranslation('pantry');
-  const asksCost = useBudgetAndPricesEnabled();
-  const [askingSize, setAskingSize] = useState(false);
-  // A size differs by its figure: the unit is the one the stack is sized in.
-  const askSize = () => {
-    const unit = stack?.portionUnit ?? stack?.netWeightUnit;
-    if (unit) {
-      setValue('sizeUnitDisplay', unitLabel(unit));
-      setValue('sizeUnitId', unit.id);
-      setValue('sizeUnitType', unit.type);
-    }
-    setAskingSize(true);
-  };
-  const countsPackages = countsOwnPackages(shared.selectedUnitInfo);
-  const units = useUnitIndex();
-  const {
-    control,
-    handleSubmit,
-    getValues,
-    setValue,
-    setError,
-    formState: { isDirty },
-  } = useForm<RestockFormValues, RestockFormContext>({
-    resolver: yupResolver(restockSchema),
-    defaultValues: restockDefaults,
-    context: { countsPackages, wholeOne: shared.wholeOne },
-  });
+  const { control, getValues, isDirty, last, askingSize, askSize, save } =
+    useRestockForm({ shared, stack, onDone: onClose, onConfirm });
   useSheetUnsavedInput(isDirty);
-  const last = lastPurchaseOf(usePantryItemBatches(stack?.id ?? null));
-
-  // A size unit typed and not picked goes as the unit it names; the API is
-  // asked for a spelling the device does not hold.
-  const { unitToAdopt } = useResolveUnit();
-  const adoptTypedSizeUnit = async () => {
-    const typed = getValues();
-    const sizeUnit = await unitToAdopt(typed.sizeUnitDisplay, typed.sizeUnitId);
-    if (!sizeUnit) return;
-    setValue('sizeUnitId', sizeUnit.id);
-    setValue('sizeUnitType', sizeUnit.type);
-    setValue('sizeUnitDisplay', sizeUnit.label);
-  };
-
-  const validate = handleSubmit(async values => {
-    const stated = statedRestock(values, { shared, units, asksCost, last });
-    if (!stated) return;
-    const answer = onConfirm(stated);
-    if (!stated.contents) {
-      onClose();
-      await answer;
-      return;
-    }
-    // The sheet closes on success; a refusal stays to say why on the field.
-    const refusal = await answer;
-    if (refusal !== null) {
-      setError('sizeInput', { type: 'server', message: refusal });
-    }
-  }, reportValidationErrors);
 
   return (
     <>
@@ -190,9 +126,7 @@ const RestockForm: React.FC<RestockFormProps> = ({
         title={t('jobs.boughtMore')}
         confirmLabel={t('labels.save')}
         onClose={onClose}
-        onConfirm={
-          stack ? () => adoptTypedSizeUnit().then(() => validate()) : null
-        }
+        onConfirm={stack ? save : null}
       />
       {stack ? (
         <RestockFields
@@ -201,7 +135,7 @@ const RestockForm: React.FC<RestockFormProps> = ({
           shared={shared}
           stack={stack}
           reason={reason}
-          last={asksCost ? last : undefined}
+          last={last}
           askingSize={askingSize}
           onAskSize={askSize}
         />

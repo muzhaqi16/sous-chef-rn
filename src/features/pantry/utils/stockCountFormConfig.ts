@@ -9,6 +9,7 @@ import {
 } from '#entities/pantryItem/domain/countEntry';
 import type { FoundStock } from '#entities/pantryItem/domain/stockCount';
 import { splitsOne } from '#domain/wholeOnes';
+import { formatQuantityForInput } from '#utils/formatQuantity';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   optionalMoneyRule,
@@ -24,6 +25,13 @@ const amountOf = (text: string | null): number | null => {
   const parsed = text === null ? null : parseFractionalInput(text);
   return parsed === null || Number.isNaN(parsed) || parsed < 0 ? null : parsed;
 };
+
+/** Packages whose pieces are counted are counted whole: the open one's have their own field. */
+export const packagesTyped = (text: string): string => text.replace(/\D/g, '');
+
+/** The pieces typed for the open package, never more than the `each` a full one holds. */
+export const piecesTyped = (text: string, each: number): string =>
+  (amountOf(text) ?? 0) > each ? formatQuantityForInput(each) : text;
 
 /** What a count's schema reads beyond the form (`useForm`'s `context`). */
 export interface CountContext {

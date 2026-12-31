@@ -42,3 +42,27 @@ export function possibleParents(
   }
   return locations.filter(location => !taken.has(location.id));
 }
+
+/** What keeps a location from being deleted; null when nothing does. */
+export type LocationInUse =
+  | { why: 'default' }
+  | { why: 'holds'; items: number; runOut: number; locations: number };
+
+/** The default stays, and so does one that holds food or another location. */
+export function locationInUse(
+  { id, isDefault, itemCount, runOutCount }: StorageLocation,
+  locations: readonly StorageLocation[],
+): LocationInUse | null {
+  if (isDefault) return { why: 'default' };
+  const inside = locations.filter(
+    ({ parentLocation }) => parentLocation?.id === id,
+  ).length;
+  return itemCount > 0 || runOutCount > 0 || inside > 0
+    ? {
+        why: 'holds',
+        items: itemCount,
+        runOut: runOutCount,
+        locations: inside,
+      }
+    : null;
+}

@@ -1,3 +1,4 @@
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { boolean, mixed, object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
 import type { KeyUnder } from '#i18n';
@@ -12,6 +13,7 @@ import {
 } from '#entities/storageLocation/domain/storageLocation';
 import { colors } from '#theme/foundations/colors';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { formatNumberForInput } from '#utils/formatters/number';
 import { textUpTo } from '#utils/validation/common';
 
 const tGlobal = translateIn('catalog');
@@ -55,6 +57,75 @@ export const storageLocationSchema: ObjectSchema<StorageLocationFields> =
     capacityUnitText: string().defined(),
     isDefault: boolean().defined(),
   });
+
+/** The location the form edits, as far as it reads it. */
+export interface StorageLocationInitialData {
+  readonly id: string;
+  readonly name: string;
+  readonly type: StorageType;
+  readonly capacity?: number | null;
+  readonly capacityUnitText?: string | null;
+  readonly color?: string | null;
+  readonly description?: string | null;
+  readonly isClimateControlled?: boolean;
+  readonly isDefault?: boolean;
+  readonly parentLocationId?: string | null;
+  readonly storageState?: StorageState | null;
+}
+
+/** What a location's form saves. */
+export interface StorageLocationFormValues {
+  name: string;
+  type: StorageType;
+  parentLocationId: string | null;
+  description: string | null;
+  storageState: StorageState | null;
+  color: string | null;
+  isClimateControlled: boolean | null;
+  capacity: number | null;
+  capacityUnitText: string | null;
+  /** Absent when editing the current default, which this form cannot unset. */
+  isDefault?: boolean | null;
+}
+
+/** The fields as the form opens; a blank stored colour reads as "no colour". */
+export const storageLocationDefaults = (
+  edited: StorageLocationInitialData | null | undefined,
+): StorageLocationFields => ({
+  name: edited?.name ?? '',
+  type: edited?.type ?? 'PANTRY_SHELF',
+  parentLocationId: edited?.parentLocationId ?? null,
+  description: edited?.description ?? '',
+  temperature: edited?.storageState ?? 'NONE',
+  color: firstNonBlank(edited?.color) ?? null,
+  isClimateControlled: edited?.isClimateControlled ?? false,
+  capacity: formatNumberForInput(edited?.capacity),
+  capacityUnitText: edited?.capacityUnitText ?? '',
+  isDefault: edited?.isDefault ?? false,
+});
+
+/** What the fields save over the location `edited`, if one is. */
+export function statedStorageLocation(
+  fields: StorageLocationFields,
+  edited: StorageLocationInitialData | null | undefined,
+): StorageLocationFormValues {
+  const capacity = parseDecimalInput(fields.capacity);
+  return {
+    name: fields.name,
+    type: fields.type,
+    parentLocationId: fields.parentLocationId,
+    description: fields.description.trim() || null,
+    storageState: fields.temperature !== 'NONE' ? fields.temperature : null,
+    color: fields.color,
+    // `null` reads as "unchanged" to the API, so an unticked box sends false.
+    isClimateControlled: fields.isClimateControlled,
+    capacity: capacity > 0 ? capacity : null,
+    capacityUnitText: fields.capacityUnitText || null,
+    // The API refuses unsetting the current default: it moves only by
+    // another location taking it, so the current default states nothing.
+    ...(edited?.isDefault ? {} : { isDefault: fields.isDefault }),
+  };
+}
 
 type FormKey = KeyUnder<'storageLocationForm', 'catalog'>;
 
