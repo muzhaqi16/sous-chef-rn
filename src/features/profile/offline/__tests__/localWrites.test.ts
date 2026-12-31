@@ -27,6 +27,7 @@ import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislik
 import {
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,
+  UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
 import { Diet, RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import {
@@ -274,6 +275,20 @@ describe('a dietary restriction', () => {
     answered(write, addAnswer);
 
     expect(restrictionIds()).toEqual(['held', 'minted']);
+  });
+
+  it('shows a new severity at once, and the old one when refused', () => {
+    const severity = () =>
+      db().select().from(dietaryRestrictionRows).get()?.severity;
+    const write = begun(UpdateDietaryRestrictionDocument, {
+      id: 'held',
+      severity: RestrictionSeverity.Allergy,
+    });
+    expect(severity()).toBe(RestrictionSeverity.Allergy);
+
+    writes().refuse(write.id);
+
+    expect(severity()).toBe(RestrictionSeverity.Preference);
   });
 
   it('takes a removed one off, and puts it back when refused', () => {

@@ -13,6 +13,7 @@ import {
   deleteRow,
   deleteWithChildren,
 } from '#apollo/pendingWrites/rowRemovals';
+import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import {
   accountPartMutator,
@@ -25,7 +26,6 @@ import {
   brandListEntryRows,
   type BrandListEntryFields,
   type BrandListFields,
-  type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
 import {
   DISLIKED_FOOD_TABLE,
@@ -37,7 +37,7 @@ import type { UpdateDietaryProfileInput } from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import type { PendingWrite } from '#replica/pendingWrite';
 import type { RowKey, RowMutator } from '#replica/rowWrites';
-import type { RowTable } from '#replica/rowTables';
+import { columnFieldsOf, type RowTable } from '#replica/rowTables';
 import { isRecord } from '#utils/isRecord';
 import {
   AddBrandToListDocument,
@@ -53,6 +53,7 @@ import {
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
+  UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
 
 /** A new row, put whole unless the device already holds it. */
@@ -63,13 +64,6 @@ const putsRow = <TRow, TFields extends { id: string }>(
     if (row && !edit.read(table, row.id)) edit.put(table, row);
   },
 });
-
-/** A food the device has never read has no name, so that row waits for its answer. */
-export type AddRestrictionInputs = {
-  row?: DietaryRestrictionFields;
-  /** The restriction on the same thing taken off for this one, to change its reason. */
-  replacesId?: string;
-};
 
 /** A profile change as the API names it: each macro target in grams. */
 export const dietaryProfileInputOf = ({
@@ -92,22 +86,33 @@ export const updateDietaryProfileWrite = defineRowWrite(
   },
 );
 
-const addRestrictionRows: RowMutator<AddRestrictionInputs> = putsRow(
-  DIETARY_RESTRICTION_TABLE,
-);
-
-/**
- * The API answers an add of a thing still restricted with the row it holds, so
- * one that replaces a restriction goes only once that one is known as gone.
- */
+/** A food the device has never read has no name, so its row waits for the answer. */
 export const addDietaryRestrictionWrite = defineRowWrite(
   AddDietaryRestrictionDocument,
-  {
-    subject: { mints: true },
-    orderedBy: ({ inputs: { replacesId } }) => replacesId,
-    restsOn: [RemoveDietaryRestrictionDocument],
-    rows: addRestrictionRows,
+  { subject: { mints: true }, rows: putsRow(DIETARY_RESTRICTION_TABLE) },
+);
+
+export type UpdateRestrictionInputs = {
+  /** What is restricted, for the list of changes not saved. */
+  fields?: { itemName: string };
+};
+
+const updateRestrictionRows: RowMutator<UpdateRestrictionInputs> = {
+  apply: (edit, { variables }) => {
+    const id = inputIdOf(variables);
+    const input: unknown = variables.input;
+    if (!id || !isRecord(input)) return;
+    edit.patch(
+      DIETARY_RESTRICTION_TABLE,
+      id,
+      columnFieldsOf(DIETARY_RESTRICTION_TABLE, input),
+    );
   },
+};
+
+export const updateDietaryRestrictionWrite = defineRowWrite(
+  UpdateDietaryRestrictionDocument,
+  { rows: updateRestrictionRows },
 );
 
 export type RemoveRestrictionInputs = {
@@ -236,6 +241,7 @@ export const removeBrandFromListWrite = defineRowWrite(
 export const PROFILE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updateDietaryProfileWrite,
   addDietaryRestrictionWrite,
+  updateDietaryRestrictionWrite,
   removeDietaryRestrictionWrite,
   updateFoodDislikeWrite,
   updateDietarySharingWrite,

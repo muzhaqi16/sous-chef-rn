@@ -116,7 +116,7 @@
     "changeReason": "Change the reason",
     "milderReasonConfirm": "With a milder reason, this food is flagged less strictly for you and the homes you share with.",
     "changeReasonFailed": "Couldn't change the reason. Try again.",
-    "reasonLostFood": "Couldn't save the new reason, so you no longer avoid {{name}}. Pick that food again to add it back.",
+    "reasonLostFood": "Couldn't save the new reason: you no longer avoid {{name}}. Pick that food again to add it back.",
     "religiousDietTitle": "Religious diet",
     "religiousDietPrivate": "Private: used only for your suggestions, never shown to your homes."
   },

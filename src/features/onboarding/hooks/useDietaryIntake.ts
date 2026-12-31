@@ -65,6 +65,7 @@ export function useDietaryIntake() {
     editableProfile,
     updateDietaryProfile,
     addDietaryRestriction,
+    changeRestrictionSeverity,
     removeDietaryRestriction,
   } = useDietaryProfile();
   // Whether this step set the religious diet, so it may clear it again.
@@ -120,17 +121,27 @@ export function useDietaryIntake() {
     }
 
     let ok = true;
-    const replaced = new Map<string, string>();
     for (const [key, own] of removable) {
-      if (wanted.get(key)?.severity === own.severity) continue;
+      const severity = wanted.get(key)?.severity;
+      if (severity === own.severity) continue;
       const id = existing.get(key)?.id ?? own.id;
-      if (await removeDietaryRestriction(id)) {
-        existing.delete(key);
-        replaced.set(key, id);
-        addedRef.current.delete(key);
-      } else {
+      if (severity) {
+        const change = await changeRestrictionSeverity(id, severity);
+        if (change === 'saved') {
+          addedRef.current.set(key, { id, severity });
+          continue;
+        }
+        if (change === 'failed') {
+          ok = false;
+          continue;
+        }
+        // Taken off elsewhere: the answer given here adds it again below.
+      } else if (!(await removeDietaryRestriction(id))) {
         ok = false;
+        continue;
       }
+      existing.delete(key);
+      addedRef.current.delete(key);
     }
 
     for (const [key, entry] of wanted) {
@@ -138,7 +149,6 @@ export function useDietaryIntake() {
       const id = generateEntityId();
       const added = await addDietaryRestriction(entry.kind, entry.severity, {
         id,
-        replacesId: replaced.get(key),
       });
       if (added) {
         addedRef.current.set(key, { id, severity: entry.severity });

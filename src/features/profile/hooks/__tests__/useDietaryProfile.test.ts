@@ -10,7 +10,9 @@ import {
   UpdateDietaryProfileDocument,
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,
+  UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
+import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { alertService } from '#services/alertService';
 import { useDietaryProfile } from '../useDietaryProfile';
 
@@ -352,6 +354,50 @@ describe('useDietaryProfile', () => {
       result.current.restrictions?.find(r => r.id === 'r-bacon')?.item,
     ).toMatchObject({ id: 'concept-bacon', name: 'Bacon' });
   });
+
+  // An add of what the server holds, as of a product whose food is avoided,
+  // answers the restriction held, whatever severity was sent.
+  it.each([
+    ['PREFERENCE', 'ALLERGY', 'ALLERGY'],
+    ['ALLERGY', 'PREFERENCE', 'ALLERGY'],
+  ] as const)(
+    'adds a food held as %s for %s: it ends as %s',
+    async (held, asked, ends) => {
+      const bacon = (severity: RestrictionSeverity) => ({
+        id: 'r-bacon',
+        diet: null,
+        intolerance: null,
+        healthGoal: null,
+        religiousDiet: null,
+        item: { id: 'concept-bacon', name: 'Bacon' },
+        severity,
+      });
+      const server = new EdgeServer()
+        .answers(AddDietaryRestrictionDocument, {
+          addRestriction: {
+            __typename: 'AddRestrictionPayload',
+            converged: true,
+            dietaryRestriction: bacon(held),
+          },
+        })
+        .answersFrom(UpdateDietaryRestrictionDocument, ({ input }) => ({
+          updateRestriction: {
+            __typename: 'UpdateRestrictionPayload',
+            dietaryRestriction: bacon(input.severity),
+          },
+        }));
+      const result = open(server);
+
+      const success = await act(() =>
+        result.current.addDietaryRestriction({ item: 'smoked-bacon' }, asked),
+      );
+
+      expect(success).toBe(true);
+      expect(
+        result.current.restrictions?.find(({ item }) => item)?.severity,
+      ).toBe(ends);
+    },
+  );
 
   // NOT_FOUND arrives top-level with no payload, or as the payload.
   const removals: Array<[string, () => EdgeServer]> = [
