@@ -54,6 +54,7 @@
     "completedToast": "“{{name}}” is completed and moved to Archived lists",
     "archivedToast": "“{{name}}” moved to Archived lists",
     "restoredToast": "“{{name}}” is back in your lists",
+    "backInArchiveToast": "“{{name}}” is back in Archived lists",
     "failedToComplete": "Failed to update list status",
     "failedToArchive": "Failed to archive list",
     "failedToRestore": "Failed to restore list",

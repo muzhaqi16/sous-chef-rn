@@ -54,6 +54,7 @@
     "completedToast": "“{{name}}” è completata e ora è in Liste archiviate",
     "archivedToast": "“{{name}}” ora è in Liste archiviate",
     "restoredToast": "“{{name}}” è di nuovo tra le tue liste",
+    "backInArchiveToast": "“{{name}}” è di nuovo in Liste archiviate",
     "failedToComplete": "Impossibile aggiornare lo stato della lista",
     "failedToArchive": "Impossibile archiviare la lista",
     "failedToRestore": "Impossibile ripristinare la lista",

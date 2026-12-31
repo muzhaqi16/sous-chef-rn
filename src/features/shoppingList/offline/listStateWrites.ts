@@ -35,11 +35,21 @@ export function useMarkListDefault(settle: WriteSettle) {
     );
 }
 
-/** `totalCost` is in the list's currency. */
+interface Completion {
+  /** In the list's currency. */
+  totalCost?: Money;
+  /** Now unless stated; null keeps the time the server recorded. */
+  completedAt?: string | null;
+}
+
 export function useCompleteList(settle: WriteSettle) {
   const { send, sending } = useHeldListWrite(completeShoppingListWrite, settle);
-  const complete = async (listId: string, totalCost?: Money) => {
-    const completedAt = new Date().toISOString();
+  const complete = async (
+    listId: string,
+    { totalCost, completedAt: statedAt }: Completion = {},
+  ) => {
+    const completedAt =
+      statedAt === undefined ? new Date().toISOString() : statedAt;
     const totalPrice = totalCost && currencyAmountInputOf(totalCost);
     return stands(
       await send(listId, list => ({

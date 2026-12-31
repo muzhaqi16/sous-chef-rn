@@ -486,6 +486,110 @@ describe('its status, repeats, reminder and template', () => {
     },
   );
 
+  const COMPLETED_ON = '2026-12-20T12:00:00.000Z';
+  it.each<
+    [
+      string,
+      Partial<ShoppingListSeed>,
+      {
+        control: TranslationKey<'shoppingList'>;
+        back: DocumentNode;
+        backInput: object;
+        said: string;
+        shown: string | null;
+      },
+    ]
+  >([
+    [
+      'a completed list kept as a template, completed when it was',
+      { status: ListStatus.Completed, completedAt: COMPLETED_ON },
+      {
+        control: 'labels.saveAsTemplate',
+        back: CompleteShoppingListDocument,
+        backInput: { id: 'sl1', completedAt: COMPLETED_ON },
+        said: t('shoppingListScreens.backInArchiveToast', NAMED),
+        shown: 'sl1',
+      },
+    ],
+    [
+      'an archived list kept as a template, archived',
+      { status: ListStatus.Archived },
+      {
+        control: 'labels.saveAsTemplate',
+        back: UpdateShoppingListDocument,
+        backInput: { id: 'sl1', status: ListStatus.Archived },
+        said: t('shoppingListScreens.backInArchiveToast', NAMED),
+        shown: 'sl1',
+      },
+    ],
+    [
+      'a paused list completed, paused',
+      { status: ListStatus.Paused },
+      {
+        control: 'shoppingListScreens.markComplete',
+        back: UpdateShoppingListDocument,
+        backInput: { id: 'sl1', status: ListStatus.Paused },
+        said: t('shoppingListScreens.restoredToast', NAMED),
+        shown: 'sl1',
+      },
+    ],
+    // No list to shop from, so the app shows another.
+    [
+      'a template archived, by its own name',
+      { status: ListStatus.Template, templateName: 'Staples' },
+      {
+        control: 'labels.archiveList',
+        back: MarkShoppingListAsTemplateDocument,
+        backInput: { id: 'sl1', templateName: 'Staples' },
+        said: t('shoppingListScreens.templateToast', { name: 'Staples' }),
+        shown: null,
+      },
+    ],
+  ])(
+    'is put back as it was by Undo: %s',
+    async (_label, list, { control, back, backInput, said, shown }) => {
+      const server = openSettings(list, { server: takingStatuses() });
+
+      fireEvent.press(screen.getByText(t(control)));
+      await settledInAct(() => undefined);
+      await settledInAct(pressUndo);
+      await server.answered(back, server.requestsFor(back).length > 1 ? 2 : 1);
+
+      expect(server.requestsFor(back).at(-1)).toMatchObject({
+        input: backInput,
+      });
+      expect(opened()).toBe(shown);
+      expect(toastService.success).toHaveBeenLastCalledWith(said);
+    },
+  );
+
+  it('stays off the screen when refused after the person opened another list', async () => {
+    const server = openSettings(
+      {},
+      {
+        server: new EdgeServer()
+          .answers(CompleteShoppingListDocument, {
+            completeShoppingList: FORBIDDEN,
+          })
+          .holds(CompleteShoppingListDocument),
+        also: [
+          aShoppingList({ id: 'sl2', name: 'Party', isDefault: true }),
+          aShoppingList({ id: 'sl3', name: 'Camping' }),
+        ],
+      },
+    );
+    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+    await server.receives(CompleteShoppingListDocument);
+    act(() => {
+      useStore.setState({ selectedShoppingListId: 'sl3' });
+    });
+
+    await server.release();
+
+    expect(opened()).toBe('sl3');
+    expect(toastService.error).toHaveBeenCalledTimes(1);
+  });
+
   it.each(TAKEN_OUT)(
     'is the list shown again when it may not be %s, and nothing says it was',
     async (_label, { control, sent, refuses }) => {
