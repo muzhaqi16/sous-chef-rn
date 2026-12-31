@@ -18,6 +18,7 @@ import {
   UpdateMealTemplateDocument,
   UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
+import type { TemplateMealOutcome } from '#features/mealPlan/domain/templateSlot';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { getVersionConflictMessage } from '#apollo/utils/versionConflict';
@@ -219,12 +220,12 @@ describe("a template's meals", () => {
   it('go back when an edit is refused as made elsewhere', async () => {
     const template = onTemplate(conflicting(UpdateMealTemplateItemDocument));
 
-    let stands: boolean | undefined;
+    let outcome: TemplateMealOutcome | undefined;
     await act(async () => {
-      stands = await template.current.updateMeal('item-1', { servings: 6 });
+      outcome = await template.current.updateMeal('item-1', { servings: 6 });
     });
 
-    expect(stands).toBe(false);
+    expect(outcome).toBe('failed');
     expect(template.current.meals[0]?.servings).toBe(2);
     expect(alertService.alert).toHaveBeenCalledWith(
       t('errors.changedElsewhereTitle'),
@@ -236,12 +237,12 @@ describe("a template's meals", () => {
     const server = new EdgeServer();
     const template = onTemplate(server);
 
-    let stands: boolean | undefined;
+    let outcome: TemplateMealOutcome | undefined;
     await act(async () => {
-      stands = await template.current.updateMeal('item-9', { servings: 6 });
+      outcome = await template.current.updateMeal('item-9', { servings: 6 });
     });
 
-    expect(stands).toBe(false);
+    expect(outcome).toBe('failed');
     expect(sent(server, UpdateMealTemplateItemDocument)).toEqual([]);
   });
 
@@ -252,34 +253,69 @@ describe("a template's meals", () => {
       }),
     );
 
-    let stands: boolean | undefined;
+    let outcome: TemplateMealOutcome | undefined;
     await act(async () => {
-      stands = await template.current.addMeal('tpl-1', {
+      outcome = await template.current.addMeal('tpl-1', {
         dayOffset: 2,
         mealType: 'BREAKFAST',
         meal: { customMealName: 'Oats' },
       });
     });
 
-    expect(stands).toBe(true);
+    expect(outcome).toBe('saved');
     expect(template.current.meals.map(meal => meal.customMealName)).toContain(
       'Oats',
     );
   });
 
+  it.each([
+    {
+      write: 'added',
+      send: ({ addMeal }: ReturnType<typeof useTemplateMealWrites>) =>
+        addMeal('tpl-1', {
+          dayOffset: 1,
+          mealType: 'DINNER',
+          meal: { customMealName: 'Oats' },
+        }),
+    },
+    {
+      write: 'moved',
+      send: ({ updateMeal }: ReturnType<typeof useTemplateMealWrites>) =>
+        updateMeal('item-1', { dayOffset: 1 }),
+    },
+  ])(
+    'are not $write where the template holds a meal of that day and type as it sends',
+    async ({ send }) => {
+      const server = new EdgeServer();
+      const template = onTemplate(server);
+
+      let outcome: TemplateMealOutcome | undefined;
+      await act(async () => {
+        outcome = await send(template.current);
+      });
+
+      expect(outcome).toBe('slotTaken');
+      expect(server.received).toEqual([]);
+      expect(template.current.meals.map(meal => meal.id)).toEqual([
+        'item-1',
+        'item-2',
+      ]);
+    },
+  );
+
   it('are taken back off when an add is refused', async () => {
     const template = onTemplate(forbidding(CreateMealTemplateItemDocument));
 
-    let stands: boolean | undefined;
+    let outcome: TemplateMealOutcome | undefined;
     await act(async () => {
-      stands = await template.current.addMeal('tpl-1', {
+      outcome = await template.current.addMeal('tpl-1', {
         dayOffset: 2,
         mealType: 'BREAKFAST',
         meal: { customMealName: 'Oats' },
       });
     });
 
-    expect(stands).toBe(false);
+    expect(outcome).toBe('failed');
     expect(template.current.meals.map(meal => meal.id)).toEqual([
       'item-1',
       'item-2',

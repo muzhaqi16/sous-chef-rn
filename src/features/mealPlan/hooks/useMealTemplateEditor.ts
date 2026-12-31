@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRecipeSummaryReader } from '#entities/recipe/recipeData';
-import { isSlotTaken } from '#features/mealPlan/domain/templateSlot';
+import {
+  isSlotTaken,
+  type TemplateMealOutcome,
+} from '#features/mealPlan/domain/templateSlot';
 import { useMealRemoved } from '#features/mealPlan/hooks/useMealRemoved';
 import { useMealTemplateForEdit } from '#features/mealPlan/hooks/useMealTemplateForEdit';
 import { useSayLeftOut } from '#features/mealPlan/hooks/useSayLeftOut';
@@ -26,9 +29,6 @@ import {
 import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import { generateId } from '#utils/generateId';
 
-/** What became of a meal; `slotTaken` when another holds its day and meal type. */
-export type TemplateMealOutcome = 'saved' | 'slotTaken' | 'failed';
-
 /**
  * The template a person builds, and the saves of it. A saved template's meals
  * are written one by one; a new one's are held here until it is made with them.
@@ -40,9 +40,14 @@ export function useMealTemplateEditor(templateId: string | undefined) {
   const { addMeal, updateMeal, removeMeal } = useTemplateMealWrites();
   const { template, items, recipeNameOf, state, refetch } =
     useMealTemplateForEdit(templateId);
-  const { sayRemoved } = useMealRemoved();
+  const { sayRemoved, saySlotTaken } = useMealRemoved();
   const sayLeftOut = useSayLeftOut();
   const [drafts, setDrafts] = useState<BuilderMeal[]>([]);
+  // What a toast's Undo reads: it is tapped renders after it was offered.
+  const draftsNow = useRef(drafts);
+  useEffect(() => {
+    draftsNow.current = drafts;
+  }, [drafts]);
 
   const meals: BuilderMeal[] = templateId
     ? items.map(item => ({
@@ -63,10 +68,9 @@ export function useMealTemplateEditor(templateId: string | undefined) {
     editingKey: string | null,
   ): Promise<TemplateMealOutcome> => {
     const stated = templateMealOf(values);
-    const others = meals.filter(meal => meal.key !== editingKey);
-    if (isSlotTaken(others, stated)) return 'slotTaken';
-
     if (!templateId) {
+      const others = drafts.filter(meal => meal.key !== editingKey);
+      if (isSlotTaken(others, stated)) return 'slotTaken';
       // An id of its own: an index would repeat once a meal is removed.
       const draft = builderMealOf(
         values,
@@ -80,30 +84,32 @@ export function useMealTemplateEditor(templateId: string | undefined) {
       return 'saved';
     }
 
-    const landed =
-      editingKey === null
-        ? await addMeal(templateId, stated)
-        : await updateMeal(
-            editingKey,
-            templateMealChanges(
-              values,
-              dirty,
-              meals.find(meal => meal.key === editingKey),
-            ),
-          );
-    return landed ? 'saved' : 'failed';
+    return editingKey === null
+      ? addMeal(templateId, stated)
+      : updateMeal(
+          editingKey,
+          templateMealChanges(
+            values,
+            dirty,
+            meals.find(meal => meal.key === editingKey),
+          ),
+        );
   };
 
   const removeSavedMeal = async (ofTemplate: string, key: string) => {
     const item = items.find(({ id }) => id === key);
     if (!(await removeMeal(key)) || !item) return;
+    const { dayOffset } = item;
     const restated = restatedMeal(item);
+    const putBack = async (meal: NonNullable<typeof restated>) => {
+      const outcome = await addMeal(ofTemplate, { dayOffset, ...meal });
+      if (outcome === 'slotTaken') saySlotTaken(item);
+    };
     sayRemoved(
       item,
       restated
         ? () => {
-            const { dayOffset } = item;
-            void addMeal(ofTemplate, { dayOffset, ...restated });
+            void putBack(restated);
           }
         : undefined,
     );
@@ -114,12 +120,15 @@ export function useMealTemplateEditor(templateId: string | undefined) {
     if (!draft) return;
     setDrafts(held => held.filter(meal => meal !== draft));
     const { mealType, customMealName, recipeId } = draft;
-    sayRemoved(
-      { mealType, customMealName, recipe: recipeId ? { id: recipeId } : null },
-      // Its day and meal type may have been taken since, by one that stays.
-      () =>
-        setDrafts(held => (isSlotTaken(held, draft) ? held : [...held, draft])),
-    );
+    const named = {
+      mealType,
+      customMealName,
+      recipe: recipeId ? { id: recipeId } : null,
+    };
+    sayRemoved(named, () => {
+      if (isSlotTaken(draftsNow.current, draft)) saySlotTaken(named);
+      else setDrafts(held => [...held, draft]);
+    });
   };
 
   const removeMealAt = (key: string) => {

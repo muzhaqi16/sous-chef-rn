@@ -12,6 +12,12 @@ import type {
   NewTemplateMeal,
   TemplateMealChanges,
 } from '#entities/mealPlan/domain/mealTemplate';
+import { heldTemplateNow } from '#entities/mealPlan/mealTemplateData';
+import {
+  isSlotTaken,
+  type TemplateMealOutcome,
+  type TemplateSlot,
+} from '#features/mealPlan/domain/templateSlot';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
 import {
@@ -75,6 +81,13 @@ export function useUpdateMealTemplate() {
   return { updateTemplate, updating: update.sending };
 }
 
+/** Whether another meal holds the slot as the write is made: the server refuses a second. */
+const isSlotHeld = (templateId: string, slot: TemplateSlot, id?: string) =>
+  isSlotTaken(
+    (heldTemplateNow(templateId)?.meals ?? []).filter(meal => meal.id !== id),
+    slot,
+  );
+
 /** A template's meals: added and removed by id, edited at the version held. */
 export function useTemplateMealWrites() {
   const { t } = useTranslation('mealPlan');
@@ -90,28 +103,36 @@ export function useTemplateMealWrites() {
     removal: true,
   });
 
-  /** Each resolves whether the change stands or waits to be sent. */
+  /** `saved` once the meal stands or waits to be sent. */
   const addMeal = async (
     templateId: string,
     meal: NewTemplateMeal,
-  ): Promise<boolean> => {
+  ): Promise<TemplateMealOutcome> => {
+    if (isSlotHeld(templateId, meal)) return 'slotTaken';
     const item = { ...meal, templateId, id: meal.id ?? generateEntityId() };
     const inputs: CreateTemplateItemInputs = { item };
     const settled = await add.send({ input: item }, inputs);
-    return settled.status !== 'failed';
+    return settled.status === 'failed' ? 'failed' : 'saved';
   };
 
   const updateMeal = async (
     id: string,
     { meal, ...same }: TemplateMealChanges,
-  ): Promise<boolean> => {
+  ): Promise<TemplateMealOutcome> => {
     const held = heldTemplateMeal(id);
     if (!held) {
       await unread('MealTemplateItem', {
         ...updateSettle,
         document: updateMealTemplateItemWrite.document,
       });
-      return false;
+      return 'failed';
+    }
+    const slot = {
+      dayOffset: same.dayOffset ?? held.dayOffset,
+      mealType: same.mealType ?? held.mealType,
+    };
+    if (isSlotHeld(held.templateId, slot, id)) {
+      return 'slotTaken';
     }
     // A meal is named by its recipe or by itself, and the row holds both, so
     // both are written: the other would keep the value it replaces.
@@ -127,9 +148,10 @@ export function useTemplateMealWrites() {
         ofId: held.templateId,
       },
     );
-    return settled.status !== 'failed';
+    return settled.status === 'failed' ? 'failed' : 'saved';
   };
 
+  /** Resolves whether the meal is off, or its removal waits to be sent. */
   const removeMeal = async (id: string): Promise<boolean> => {
     const settled = await remove.send(
       { input: { id } },

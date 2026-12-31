@@ -220,7 +220,8 @@
     "savedRecipe": "Saved recipe",
     "chooseRecipe": "Choose a saved recipe",
     "changeRecipe": "Change recipe",
-    "slotTaken": "That day already has a meal of this type. Pick another day or meal type."
+    "slotTaken": "That day already has a meal of this type. Pick another day or meal type.",
+    "notPutBack": "{{name}} wasn't put back: that day already has a meal of this type."
   },
   "mealPlanSelector": {
     "title": "Select meal plan",

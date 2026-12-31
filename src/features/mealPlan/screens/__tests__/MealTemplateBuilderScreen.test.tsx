@@ -577,6 +577,60 @@ describe('an edited template', () => {
     expect(screen.getByText('Lasagna')).toBeTruthy();
   });
 
+  it.each([
+    { of: 'a new template', template: null },
+    {
+      of: 'a saved one',
+      template: aMealTemplate({
+        id: 'tpl-1',
+        name: 'Week A',
+        meals: [
+          aTemplateMeal({
+            id: 'item-1',
+            mealType: 'BREAKFAST',
+            customMealName: 'Toast',
+          }),
+        ],
+      }),
+    },
+  ])(
+    'keeps the meal given a removed one’s day and type, and says so on Undo: $of',
+    async ({ template }) => {
+      openBuilder({
+        template,
+        server: new EdgeServer()
+          .holds(CreateMealTemplateItemDocument)
+          .answers(DeleteMealTemplateItemDocument, {
+            deleteMealTemplateItem: null,
+          }),
+      });
+      const user = userEvent.setup();
+      const addOnFirstDay = async (name: string) => {
+        setCounter(t('mealTemplateBuilder.dayNumber'), '1');
+        await user.type(
+          screen.getByTestId(mealPlanTestIDs.templateItemNameInput),
+          name,
+        );
+        await user.press(
+          screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
+        );
+      };
+      if (!template) await addOnFirstDay('Toast');
+
+      await user.press(
+        screen.getByLabelText(t('a11y.removeNamed', { name: 'Toast' })),
+      );
+      await addOnFirstDay('Porridge');
+      await tapUndo();
+
+      expect(toastService.info).toHaveBeenCalledWith(
+        t('mealTemplateBuilder.notPutBack', { name: 'Toast' }),
+      );
+      expect(screen.getByText('Porridge')).toBeOnTheScreen();
+      expect(screen.queryByText('Toast')).toBeNull();
+    },
+  );
+
   // A blank form here would save over the template it could not read.
   it('says offline in place of a blank form, and fills once the feed brings it', async () => {
     useStore.setState({ apiReachable: false });

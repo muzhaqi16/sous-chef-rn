@@ -6,6 +6,9 @@ export interface TemplateSlot {
   readonly mealType: MealType;
 }
 
+/** What became of a meal; `slotTaken` when another holds its day and meal type. */
+export type TemplateMealOutcome = 'saved' | 'slotTaken' | 'failed';
+
 export const isSlotTaken = (
   meals: readonly TemplateSlot[],
   { dayOffset, mealType }: TemplateSlot,
