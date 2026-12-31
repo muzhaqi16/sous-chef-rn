@@ -50,6 +50,8 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A tab root's chrome sits above its list, never inside `ListHeaderComponent` and never as an overlay; Plan's calendar scrolls with the meals in a window under 480 dp tall (`useShortWindow`).
 - A tab gives its `+` its add actions with `useTabBarAddMenu(actions)`.
 - Disabled, never hidden: an action that cannot run carries a `disabledReason`.
+- An action says what it did when the screen can't show it (a list completed, archived or deleted leaves the screen): a toast, with Undo where the write can be undone ([Snackbar actions](https://developer.android.com/training/snackbar/action)). A toast goes away, so what was archived can also be viewed and restored from a place of its own.
+- A press and hold is a shortcut: what it starts has a visible control too.
 - A screen shows each count once.
 - A miss offline is never an answer: data the device does not hold is `useDataState`'s `offline`, never "none", "not found" or empty days; a search with no held match says so through `useNoMatchCopy`.
 - A tip shown unasked waits for a clear screen; a guide the user started passes `startedByUser`.
