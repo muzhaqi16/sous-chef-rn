@@ -937,6 +937,10 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
   (mealPlanId, date, mealType, recipeId). The answer lands as that row and the minted one goes with
   the write, which has no `commit`; `reconcileCreateMealPlanItemReplay` moves the writes queued behind
   the minted id.
+- **Copied meals converge on a computed id.** A plan's copy is one `CreateMealPlan` naming its source
+  (`copyMealsFrom`), so no request states a meal's id: the device and the server each compute it from
+  the new plan's id and the source meal's (`copiedMealId`). A change to a copied meal, queued behind the
+  copy, names the row the server made.
 - **Replay parity holds by construction.** `commit` runs for a foreground answer and a replay's alike,
   so `REPLAY_RECONCILERS` is left with what only a replay has: moving the writes queued behind a merged
   row onto the survivor. A queueable mutation takes no `update` of its own, which no replay would run

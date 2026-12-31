@@ -21,6 +21,7 @@ import { kitTestIDs } from '#components/testIDs';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { isRecord } from '#utils/isRecord';
 import {
   CreateMealTemplateItemDocument,
@@ -339,6 +340,46 @@ describe('a new template', () => {
       ],
     });
     expect(alertService.alert).toHaveBeenCalledTimes(1);
+    expect(tabs()).toBeVisible();
+  });
+
+  it('says which meal it was made without, and why, then is left', async () => {
+    const server = new EdgeServer().answersFrom(
+      CreateMealTemplateDocument,
+      variables => ({
+        createMealTemplate: {
+          __typename: 'CreateMealTemplatePayload',
+          mealTemplate: { id: mintedIdOf(variables) },
+          unsavedMeals: (isRecord(variables.input)
+            ? [variables.input.items].flat()
+            : []
+          ).map(input => ({
+            mealTemplateItemId: mintedIdOf({ input }),
+            failure: { code: 'NOT_FOUND', issues: [] },
+          })),
+        },
+      }),
+    );
+    openBuilder({ server });
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByTestId(mealPlanTestIDs.templateItemNameInput),
+      'Toast',
+    );
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
+    );
+    await user.type(
+      screen.getByTestId(mealPlanTestIDs.templateNameInput),
+      'Week B',
+    );
+
+    await save();
+    await server.answered(CreateMealTemplateDocument);
+
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('leftOutMeals.recipeGone', { count: 1, names: 'Toast' }),
+    );
     expect(tabs()).toBeVisible();
   });
 

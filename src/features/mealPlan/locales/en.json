@@ -90,9 +90,20 @@
     "newNameLabel": "New plan name",
     "newNamePlaceholder": "Enter plan name",
     "infoText": "All meals will be copied to the new date range with the same structure.",
-    "endDateSubtext": "to {{date}}",
-    "someSkipped_one": "{{count}} meal was left out because it names neither a recipe nor itself.",
-    "someSkipped_other": "{{count}} meals were left out because they name neither a recipe nor themselves."
+    "endDateSubtext": "to {{date}}"
+  },
+  "leftOutMeals": {
+    "unnamed_one": "{{names}} was left out: it names neither a recipe nor itself.",
+    "unnamed_other": "{{names}} were left out: they name neither a recipe nor themselves.",
+    "slotTaken_one": "{{names}} was left out: a template keeps one meal per day and meal type.",
+    "slotTaken_other": "{{names}} were left out: a template keeps one meal per day and meal type.",
+    "recipeGone_one": "{{names}} was left out: its recipe is gone.",
+    "recipeGone_other": "{{names}} were left out: their recipes are gone.",
+    "recipeNotShared_one": "{{names}} was left out: its recipe can't be shared with the home.",
+    "recipeNotShared_other": "{{names}} were left out: their recipes can't be shared with the home.",
+    "refused_one": "{{names}} was left out: it can't be planned there.",
+    "refused_other": "{{names}} were left out: they can't be planned there.",
+    "of": "{{name}}: {{leftOut}}"
   },
   "generateShoppingList": {
     "generate": "Generate",
@@ -224,8 +235,6 @@
     "savedAsTemplate": "Meal plan saved as template!",
     "templateDeleted": "Template deleted",
     "templateDuplicated": "Template duplicated!",
-    "crowdedOut_one": "{{count}} meal was left out: a template keeps one meal per day and meal type.",
-    "crowdedOut_other": "{{count}} meals were left out: a template keeps one meal per day and meal type.",
     "deleteFailed": "Failed to delete template"
   },
   "weekPlanner": {

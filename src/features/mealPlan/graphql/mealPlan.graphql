@@ -11,6 +11,16 @@ mutation CreateMealPlan($input: CreateMealPlanInput!) {
         id
         ...MealPlanReaders
       }
+      uncopiedMeals {
+        mealPlanItemId
+        failure {
+          code
+          disposition
+          issues {
+            path
+          }
+        }
+      }
     }
     ... on Error {
       code

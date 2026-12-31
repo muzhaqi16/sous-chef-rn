@@ -90,9 +90,20 @@
     "newNameLabel": "Nome nuovo piano",
     "newNamePlaceholder": "Inserisci il nome del piano",
     "infoText": "Tutti i pasti verranno copiati nel nuovo intervallo di date con la stessa struttura.",
-    "endDateSubtext": "al {{date}}",
-    "someSkipped_one": "{{count}} pasto è stato escluso perché non indica né una ricetta né un nome.",
-    "someSkipped_other": "{{count}} pasti sono stati esclusi perché non indicano né una ricetta né un nome."
+    "endDateSubtext": "al {{date}}"
+  },
+  "leftOutMeals": {
+    "unnamed_one": "È stato escluso {{names}}: non indica né una ricetta né un nome.",
+    "unnamed_other": "Sono stati esclusi {{names}}: non indicano né una ricetta né un nome.",
+    "slotTaken_one": "È stato escluso {{names}}: un modello conserva un solo pasto per giorno e tipo di pasto.",
+    "slotTaken_other": "Sono stati esclusi {{names}}: un modello conserva un solo pasto per giorno e tipo di pasto.",
+    "recipeGone_one": "È stato escluso {{names}}: la sua ricetta non esiste più.",
+    "recipeGone_other": "Sono stati esclusi {{names}}: le loro ricette non esistono più.",
+    "recipeNotShared_one": "È stato escluso {{names}}: la sua ricetta non può essere condivisa con la casa.",
+    "recipeNotShared_other": "Sono stati esclusi {{names}}: le loro ricette non possono essere condivise con la casa.",
+    "refused_one": "È stato escluso {{names}}: non può essere pianificato lì.",
+    "refused_other": "Sono stati esclusi {{names}}: non possono essere pianificati lì.",
+    "of": "{{name}}: {{leftOut}}"
   },
   "generateShoppingList": {
     "generate": "Genera",
@@ -224,8 +235,6 @@
     "savedAsTemplate": "Piano dei pasti salvato come modello!",
     "templateDeleted": "Modello eliminato",
     "templateDuplicated": "Modello duplicato!",
-    "crowdedOut_one": "{{count}} pasto è stato escluso: un modello ne conserva uno solo per giorno e tipo di pasto.",
-    "crowdedOut_other": "{{count}} pasti sono stati esclusi: un modello ne conserva uno solo per giorno e tipo di pasto.",
     "deleteFailed": "Impossibile eliminare il modello"
   },
   "weekPlanner": {

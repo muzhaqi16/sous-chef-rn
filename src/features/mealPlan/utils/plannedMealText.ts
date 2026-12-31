@@ -1,5 +1,8 @@
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import type { NamedMeal } from '#features/mealPlan/domain/leftOutMeal';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { Translate } from '#i18n/types';
+import { MEAL_TYPE_LABEL_KEYS } from './mealPlanEnumLabels';
 
 /** A planned meal's recipe as the device can show it. */
 interface ShownRecipe {
@@ -24,6 +27,15 @@ export function plannedMealName(
   if (gone || !recipe) return t('mealPlanItem.recipeUnavailable');
   return t('labels.loading');
 }
+
+/** What a meal is called in a message: its recipe's name, else its own, else its meal type. */
+export const mealName = (
+  { recipe, customMealName, mealType }: NamedMeal,
+  recipeNameOf: (id: string) => string | undefined,
+  t: Translate<'mealPlan'>,
+): string =>
+  firstNonBlank(recipe && recipeNameOf(recipe.id), customMealName) ??
+  t(MEAL_TYPE_LABEL_KEYS[mealType]);
 
 /** "Dinner · 25 min · 4 servings · 520 cal", each only where it is known. */
 export function plannedMealDetails(

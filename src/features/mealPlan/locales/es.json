@@ -90,9 +90,20 @@
     "newNameLabel": "Nombre del nuevo plan",
     "newNamePlaceholder": "Introduce el nombre del plan",
     "infoText": "Todas las comidas se copiarán al nuevo rango de fechas con la misma estructura.",
-    "endDateSubtext": "hasta {{date}}",
-    "someSkipped_one": "Se omitió {{count}} comida porque no indica ni receta ni nombre.",
-    "someSkipped_other": "Se omitieron {{count}} comidas porque no indican ni receta ni nombre."
+    "endDateSubtext": "hasta {{date}}"
+  },
+  "leftOutMeals": {
+    "unnamed_one": "Se omitió {{names}}: no indica ni receta ni nombre.",
+    "unnamed_other": "Se omitieron {{names}}: no indican ni receta ni nombre.",
+    "slotTaken_one": "Se omitió {{names}}: una plantilla guarda una sola comida por día y tipo de comida.",
+    "slotTaken_other": "Se omitieron {{names}}: una plantilla guarda una sola comida por día y tipo de comida.",
+    "recipeGone_one": "Se omitió {{names}}: su receta ya no existe.",
+    "recipeGone_other": "Se omitieron {{names}}: sus recetas ya no existen.",
+    "recipeNotShared_one": "Se omitió {{names}}: su receta no se puede compartir con el hogar.",
+    "recipeNotShared_other": "Se omitieron {{names}}: sus recetas no se pueden compartir con el hogar.",
+    "refused_one": "Se omitió {{names}}: no se puede planificar ahí.",
+    "refused_other": "Se omitieron {{names}}: no se pueden planificar ahí.",
+    "of": "{{name}}: {{leftOut}}"
   },
   "generateShoppingList": {
     "generate": "Generar",
@@ -224,8 +235,6 @@
     "savedAsTemplate": "¡Plan de comidas guardado como plantilla!",
     "templateDeleted": "Plantilla eliminada",
     "templateDuplicated": "¡Plantilla duplicada!",
-    "crowdedOut_one": "Se omitió {{count}} comida: una plantilla guarda una sola por día y tipo de comida.",
-    "crowdedOut_other": "Se omitieron {{count}} comidas: una plantilla guarda una sola por día y tipo de comida.",
     "deleteFailed": "No se pudo eliminar la plantilla"
   },
   "weekPlanner": {

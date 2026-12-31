@@ -88,7 +88,7 @@ describe('createMealPlan', () => {
         created = await plans.current.createMealPlan(weekPlan('Week Plan'));
       });
 
-      expect(created).toEqual({ status });
+      expect(created).toEqual({ status, leftOut: [] });
       expect(alertService.alert).not.toHaveBeenCalled();
     },
   );

@@ -1,5 +1,6 @@
 import type { TemplateCut } from '#features/mealPlan/utils/templateFromPlan';
 import type { PlanLaying } from '#features/mealPlan/utils/planFromTemplate';
+import { useSayLeftOut } from '#features/mealPlan/hooks/useSayLeftOut';
 import { useMealPlanCopies } from '#features/mealPlan/offline/mealPlanCopies';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
@@ -32,17 +33,7 @@ export function useMealTemplateActions() {
     removal: true,
   });
 
-  const reportSkipped = (skipped: number, crowdedOut = 0) => {
-    const said = [
-      ...(skipped > 0
-        ? [t('duplicatePlan.someSkipped', { count: skipped })]
-        : []),
-      ...(crowdedOut > 0
-        ? [t('mealTemplateActions.crowdedOut', { count: crowdedOut })]
-        : []),
-    ];
-    if (said.length > 0) toastService.info(said.join(' '));
-  };
+  const sayLeftOut = useSayLeftOut();
 
   const createPlanFromTemplate = async ({
     templateId,
@@ -55,14 +46,8 @@ export function useMealTemplateActions() {
     }
     if (laid.status === 'failed') return null;
 
-    // One message for the batch: the plan exists, so a meal that did not land
-    // replaces the success toast rather than following it.
-    if (laid.failedMeal) {
-      toastService.error(laid.failedMeal.body);
-    } else {
-      toastService.success(t('mealTemplateActions.planCreated'));
-    }
-    reportSkipped(laid.skipped);
+    toastService.success(t('mealTemplateActions.planCreated'));
+    sayLeftOut(laid.leftOut);
     Telemetry.trackEvent('meal_plan_created_from_template', {
       template_id: templateId,
       copied_meals: laid.copied,
@@ -82,7 +67,7 @@ export function useMealTemplateActions() {
     if (made.status === 'failed') return null;
 
     toastService.success(t('mealTemplateActions.savedAsTemplate'));
-    reportSkipped(made.skipped, made.crowdedOut);
+    sayLeftOut(made.leftOut);
     Telemetry.trackEvent('template_created_from_meal_plan', {
       meal_plan_id: mealPlanId,
       copied_meals: made.copied,
@@ -107,7 +92,7 @@ export function useMealTemplateActions() {
     if (copy.status === 'failed') return null;
 
     toastService.success(t('mealTemplateActions.templateDuplicated'));
-    reportSkipped(copy.skipped);
+    sayLeftOut(copy.leftOut);
     return { mealTemplateId: copy.id };
   };
 

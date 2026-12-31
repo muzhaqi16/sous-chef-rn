@@ -1,4 +1,5 @@
 import { generateEntityId } from '#utils/generateEntityId';
+import type { LeftOutMeal } from '#features/mealPlan/domain/leftOutMeal';
 import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealTemplate,
@@ -27,10 +28,7 @@ export interface DerivedTemplate {
     readonly id: string;
     readonly meals: readonly NewTemplateMeal[];
   };
-  readonly skipped: ReadonlyArray<{
-    readonly sourceId: string;
-    readonly reason: 'meal-has-no-reference' | 'slot-taken';
-  }>;
+  readonly leftOut: readonly LeftOutMeal[];
 }
 
 /**
@@ -42,13 +40,13 @@ export function duplicateTemplate(
   options: { newName: string; mintId?: () => string },
 ): DerivedTemplate {
   const mint = options.mintId ?? generateEntityId;
-  const skipped: Array<DerivedTemplate['skipped'][number]> = [];
+  const leftOut: LeftOutMeal[] = [];
   const copies: Array<NewTemplateMeal & { id: string }> = [];
 
   for (const meal of meals) {
     const restated = restatedMeal(meal);
     if (!restated) {
-      skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
+      leftOut.push({ meal, reason: 'unnamed' });
       continue;
     }
     copies.push({
@@ -72,6 +70,6 @@ export function duplicateTemplate(
       }),
       ...(template.homeId != null && { homeId: template.homeId }),
     },
-    skipped,
+    leftOut,
   };
 }

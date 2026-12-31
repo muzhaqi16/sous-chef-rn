@@ -97,8 +97,6 @@ export interface NewMealPlan {
   readonly budget?: Money;
   readonly dietaryProfileId?: string;
   readonly homeId?: string;
-  /** The template it is laid from: the server counts the template's use. */
-  readonly templateId?: string;
 }
 
 /** A meal put on a plan, as its maker states it. */

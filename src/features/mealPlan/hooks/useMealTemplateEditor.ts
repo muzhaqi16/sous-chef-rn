@@ -3,6 +3,7 @@ import { useRecipeSummaryReader } from '#entities/recipe/recipeData';
 import { isSlotTaken } from '#features/mealPlan/domain/templateSlot';
 import { useMealRemoved } from '#features/mealPlan/hooks/useMealRemoved';
 import { useMealTemplateForEdit } from '#features/mealPlan/hooks/useMealTemplateForEdit';
+import { useSayLeftOut } from '#features/mealPlan/hooks/useSayLeftOut';
 import { useCreateMealTemplate } from '#features/mealPlan/offline/mealPlanCreates';
 import {
   useTemplateMealWrites,
@@ -40,6 +41,7 @@ export function useMealTemplateEditor(templateId: string | undefined) {
   const { template, items, recipeNameOf, state, refetch } =
     useMealTemplateForEdit(templateId);
   const { sayRemoved } = useMealRemoved();
+  const sayLeftOut = useSayLeftOut();
   const [drafts, setDrafts] = useState<BuilderMeal[]>([]);
 
   const meals: BuilderMeal[] = templateId
@@ -141,10 +143,11 @@ export function useMealTemplateEditor(templateId: string | undefined) {
         onLatestShown,
       );
     }
-    const madeId = await createTemplate(
+    const made = await createTemplate(
       newMealTemplate(values, drafts.map(newMealOf)),
     );
-    return madeId !== null;
+    if (made) sayLeftOut(made.leftOut);
+    return made !== null;
   };
 
   /** The held row's name, else the copy a pick left; empty with neither. */

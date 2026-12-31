@@ -1,17 +1,16 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { addDaysToKey } from '#domain/dateKey';
+import type { LeftOutMeal } from '#features/mealPlan/domain/leftOutMeal';
+import { copiedMealId } from '#features/mealPlan/utils/copiedMealId';
 import { restatedMeal } from '#features/mealPlan/utils/mealReference';
-import type {
-  MealPlanType,
-  NewPlannedMeal,
-} from '#entities/mealPlan/domain/mealPlan';
+import type { MealPlanType } from '#entities/mealPlan/domain/mealPlan';
 import type {
   MealTemplate,
   TemplateMeal,
 } from '#entities/mealPlan/domain/mealTemplate';
 import type { Money } from '#domain/money';
-import type { DerivedPlan } from './duplicatePlan';
+import type { CopiedMeal, DerivedPlan } from './duplicatePlan';
 import { templateSpan } from './templateSpan';
 
 /** A meal as a plan laid from its template, or the template's copy, reads it. */
@@ -58,8 +57,8 @@ export function planFromTemplate(
   { template, meals }: TemplateToPlan,
   options: Options,
 ): DerivedPlan {
-  const mint = options.mintId ?? generateEntityId;
-  const planId = mint();
+  const planId = (options.mintId ?? generateEntityId)();
+  const servings = options.servings ?? template.servings;
   // Inclusive, so a one-day template starts and ends on the same date.
   const span = Math.max(templateSpan(template.durationDays, meals), 1) - 1;
 
@@ -69,9 +68,7 @@ export function planFromTemplate(
     startsOn: options.startsOn,
     endsOn: addDaysToKey(options.startsOn, span),
     planType: options.planType,
-    // The server counts the template's use with the plan it was made into.
-    templateId: template.id,
-    servings: options.servings ?? template.servings,
+    servings,
     ...(template.description != null && {
       description: template.description,
     }),
@@ -82,22 +79,24 @@ export function planFromTemplate(
     ...(template.homeId != null && { homeId: template.homeId }),
   };
 
-  const laid: Array<NewPlannedMeal & { id: string }> = [];
-  const skipped: Array<DerivedPlan['skipped'][number]> = [];
+  const laid: CopiedMeal[] = [];
+  const leftOut: LeftOutMeal[] = [];
 
   for (const meal of meals) {
     const restated = restatedMeal(meal);
     if (!restated) {
-      skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
+      leftOut.push({ meal, reason: 'unnamed' });
       continue;
     }
     laid.push({
-      id: mint(),
+      id: copiedMealId(planId, meal.id),
       mealPlanId: planId,
       plannedOn: addDaysToKey(options.startsOn, meal.dayOffset),
+      // A template's meal that states no servings takes the plan's.
+      servings,
       ...restated,
     });
   }
 
-  return { plan, meals: laid, skipped };
+  return { plan, source: { templateId: template.id }, meals: laid, leftOut };
 }

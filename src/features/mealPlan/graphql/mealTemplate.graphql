@@ -56,6 +56,16 @@ mutation CreateMealTemplate(
           }
         }
       }
+      unsavedMeals {
+        mealTemplateItemId
+        failure {
+          code
+          disposition
+          issues {
+            path
+          }
+        }
+      }
     }
     ... on Error {
       code

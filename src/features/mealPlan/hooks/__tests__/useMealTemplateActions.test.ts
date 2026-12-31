@@ -8,8 +8,10 @@ import {
   aPlannedMeal,
   aTemplateMeal,
 } from '#/test-utils/builders/mealPlan';
+import { aRecipe } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
+  queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { aFeedSnapshot } from '#/test-utils/builders/feed';
@@ -20,18 +22,18 @@ import {
   useHeldMealTemplates,
   useTemplateMeals,
 } from '#entities/mealPlan/mealTemplateData';
-import {
-  CreateMealPlanDocument,
-  CreateMealPlanItemDocument,
-} from '#features/mealPlan/graphql/mealPlan.generated';
+import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import {
   CreateMealTemplateDocument,
   DeleteMealTemplateDocument,
+  DeleteMealTemplateItemDocument,
+  UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import {
   MealTemplateFeedSnapshotDocument,
   type MealTemplateFeedSnapshotQuery,
 } from '#features/mealPlan/offline/mealTemplateFeed.generated';
+import { useTemplateMealWrites } from '#features/mealPlan/offline/mealTemplateWrites';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
@@ -93,7 +95,7 @@ const thisWeek = aMealPlan({
 function onTemplates(
   server: EdgeServer,
   seed: readonly Seed[] = [],
-  { feed = false } = {},
+  { feed = false, realLinks = false } = {},
 ) {
   return renderHookOnDevice(
     () => {
@@ -113,12 +115,24 @@ function onTemplates(
           id,
           date,
         })),
+        ...useTemplateMealWrites(),
         ...useMealTemplateActions(),
       };
     },
-    { seed: [anAccount({ id: 'user-1' }), ...seed], link: server.link, feed },
+    {
+      seed: [
+        anAccount({ id: 'user-1' }),
+        aRecipe({ id: 'recipe-1', name: 'Harira' }),
+        ...seed,
+      ],
+      link: server.link,
+      feed,
+      realLinks,
+    },
   ).result;
 }
+
+type Templates = ReturnType<typeof onTemplates>;
 
 /** The input of each template create the client sent. */
 const inputsSent = (server: EdgeServer) =>
@@ -136,7 +150,6 @@ const mintedId = (server: EdgeServer, document: DocumentNode): string =>
 const queueing = () =>
   new EdgeServer()
     .answers(CreateMealPlanDocument, { createMealPlan: null })
-    .answers(CreateMealPlanItemDocument, { createMealPlanItem: null })
     .answers(CreateMealTemplateDocument, { createMealTemplate: null });
 
 /** The template a create's input states, as the server has it. */
@@ -171,10 +184,17 @@ const rowsIn = (input: unknown): SnapshotRow[] => [
   ),
 ];
 
-/** The server taking each template create, answering the first page of its meals. */
-const takingTemplates = () =>
+/**
+ * The server taking each template create, without the meals of a deleted
+ * recipe, answering the first page of the rest.
+ */
+const takingTemplates = (deletedRecipe = '') =>
   new EdgeServer().answersFrom(CreateMealTemplateDocument, ({ input }) => {
-    const meals = mealsIn(input);
+    const gone = (isRecord(input) ? [input.items].flat() : [])
+      .filter(isRecord)
+      .filter(({ meal }) => isRecord(meal) && meal.recipeId === deletedRecipe)
+      .map(idIn);
+    const meals = mealsIn(input).filter(meal => !gone.includes(idIn(meal)));
     return {
       createMealTemplate: {
         __typename: 'CreateMealTemplatePayload',
@@ -186,6 +206,10 @@ const takingTemplates = () =>
             pageInfo: { hasNextPage: meals.length > MEALS_PAGE_SIZE },
           },
         },
+        unsavedMeals: gone.map(mealTemplateItemId => ({
+          mealTemplateItemId,
+          failure: { code: 'NOT_FOUND', issues: [] },
+        })),
       },
     };
   });
@@ -195,7 +219,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  useStore.setState({ apiReachable: true });
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 describe('laying a template onto dates', () => {
@@ -214,13 +238,13 @@ describe('laying a template onto dates', () => {
 
     expect(laid).toBeNull();
     expect(server.requestsFor(CreateMealPlanDocument)).toEqual([]);
-    expect(server.requestsFor(CreateMealPlanItemDocument)).toEqual([]);
     expect(toastService.error).toHaveBeenCalledWith(
       t('mealPlan.needsTheTemplate'),
     );
   });
 
-  it('creates the plan over the template days, naming the template it came from', async () => {
+  it('sends one create over the template days, naming the template, and holds each meal offset from the start', async () => {
+    useStore.setState({ apiReachable: false });
     const server = queueing();
     const templates = onTemplates(server, [weeknights]);
 
@@ -235,7 +259,13 @@ describe('laying a template onto dates', () => {
     });
 
     const planId = mintedId(server, CreateMealPlanDocument);
+    act(() => templates.current.show(planId));
     expect(laid).toEqual({ mealPlanId: planId });
+    expect(templates.current.planMeals.map(meal => meal.date)).toEqual([
+      '2026-01-30',
+      '2026-02-01',
+    ]);
+    expect(server.received).toHaveLength(1);
     expect(server.requestsFor(CreateMealPlanDocument)).toEqual([
       {
         input: {
@@ -245,8 +275,8 @@ describe('laying a template onto dates', () => {
           startsOn: '2026-01-30',
           endsOn: '2026-02-01',
           planType: 'WEEKLY',
-          // The server counts the template's use with the plan made from it.
-          templateId: TEMPLATE_ID,
+          // The server plans its meals, and counts its use.
+          copyMealsFrom: { templateId: TEMPLATE_ID },
           description: 'Quick dinners',
           servings: 6,
           homeId: 'home-1',
@@ -254,34 +284,44 @@ describe('laying a template onto dates', () => {
       },
     ]);
   });
+});
 
-  it('lays each template meal on the new plan, offset from the start, and holds them while queued offline', async () => {
-    useStore.setState({ apiReachable: false });
-    const server = queueing();
-    const templates = onTemplates(server, [weeknights]);
+describe('laying a template with a change to it still on its way', () => {
+  it.each([
+    [
+      'an edit',
+      UpdateMealTemplateItemDocument,
+      ({ current }: Templates) => current.updateMeal('ti-2', { servings: 5 }),
+    ],
+    [
+      'a removal',
+      DeleteMealTemplateItemDocument,
+      ({ current }: Templates) => current.removeMeal('ti-2'),
+    ],
+  ])('waits for %s of its meals', async (_what, document, change) => {
+    const server = queueing()
+      .answers(DeleteMealTemplateItemDocument, { deleteMealTemplateItem: null })
+      .answers(UpdateMealTemplateItemDocument, { updateMealTemplateItem: null })
+      .holds(document);
+    const templates = onTemplates(server, [weeknights], { realLinks: true });
 
-    await act(async () => {
-      await templates.current.createPlanFromTemplate({
+    act(() => {
+      void change(templates);
+    });
+    await server.receives(document);
+    act(() => {
+      void templates.current.createPlanFromTemplate({
         templateId: TEMPLATE_ID,
         startsOn: '2026-02-02',
       });
     });
-    const planId = mintedId(server, CreateMealPlanDocument);
-    act(() => templates.current.show(planId));
+    await act(async () => undefined);
+    expect(server.requestsFor(CreateMealPlanDocument)).toEqual([]);
 
-    expect(templates.current.planMeals.map(meal => meal.date)).toEqual([
-      '2026-02-02',
-      '2026-02-04',
-    ]);
-    expect(server.requestsFor(CreateMealPlanItemDocument)).toEqual(
-      templates.current.planMeals.map(meal => ({
-        input: expect.objectContaining({
-          id: meal.id,
-          plannedOn: meal.date,
-          mealPlanId: planId,
-        }),
-      })),
-    );
+    await server.release(document);
+    await server.receives(CreateMealPlanDocument);
+
+    expect(server.requestsFor(CreateMealPlanDocument)).toHaveLength(1);
   });
 });
 
@@ -350,10 +390,54 @@ describe('cutting a template from a plan', () => {
         templateCategory: 'CUSTOM',
         defaultServings: 4,
         homeId: 'home-1',
+        shouldSkipRefusedMeals: true,
       },
     ]);
     expect(toastService.success).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['as it is made', false],
+    ['once it is sent, made offline', true],
+  ])(
+    'makes the template without a meal the server refuses, saying which and why, %s',
+    async (_when, offline) => {
+      const templates = onTemplates(takingTemplates('recipe-1'), [thisWeek], {
+        realLinks: true,
+      });
+      if (offline) useStore.setState({ isOnline: false, apiReachable: null });
+
+      const cut = await act(() =>
+        templates.current.createTemplateFromPlan({
+          mealPlanId: 'plan-1',
+          name: 'Cut',
+          category: 'CUSTOM',
+          tags: ['quick'],
+        }),
+      );
+      act(() => templates.current.show(cut?.mealTemplateId ?? null));
+      if (offline) {
+        expect(templates.current.templateMeals).toHaveLength(2);
+        expect(toastService.info).not.toHaveBeenCalled();
+        act(() => {
+          useStore.setState({ isOnline: true, apiReachable: true });
+        });
+        await queueDrained();
+      }
+
+      expect(templates.current.name).toBe('Cut');
+      expect(
+        templates.current.templateMeals.map(meal => meal.dayOffset),
+      ).toEqual([2]);
+      const leftOut = t('leftOutMeals.recipeGone', {
+        count: 1,
+        names: 'Harira',
+      });
+      expect(jest.mocked(toastService.info).mock.calls).toEqual([
+        [offline ? t('leftOutMeals.of', { name: 'Cut', leftOut }) : leftOut],
+      ]);
+    },
+  );
 });
 
 describe('duplicating a template', () => {

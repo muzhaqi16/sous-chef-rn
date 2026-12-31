@@ -471,15 +471,32 @@ through `useAddShoppingRows` — all local-first.
 - **Plan from template** — `TemplateBrowserSheet` (search and category chips over the
   held templates) → `TemplatePreviewSheet` (plan name, start date, servings, day-by-day
   preview, or `DataStateView` while the template is not held) →
-  `createPlanFromTemplate`, which creates a `WEEKLY` plan and one `CreateMealPlanItem`
-  per template meal (`utils/planFromTemplate.ts`).
+  `createPlanFromTemplate`, which creates a `WEEKLY` plan copied from the template
+  (`utils/planFromTemplate.ts`, § Copies).
 - **Author / edit** — `MealTemplateBuilderScreen` (`templateId` param for edit): template
   metadata plus a sub-form adding meals by day offset, meal type, custom name and
   servings. In create mode meals are drafts sent with `CreateMealTemplate`; in edit mode
   each change is its own template-item mutation.
 
-Derived copies skip a meal that names neither a recipe nor a custom name and report the
-count in a toast.
+### Copies
+
+A copy is one request, whatever it holds. A plan made from a plan or a template sends
+`CreateMealPlan` with `copyMealsFrom` naming its source, and the server reads the meals; a
+template made from a plan or a template sends them in `CreateMealTemplate`. The device holds the
+copy whole at once, offline too:
+
+- A copied meal's id is computed from the new plan's id and its source's
+  (`utils/copiedMealId.ts`), as the server computes it, so a change made to it before the copy is
+  sent finds it.
+- The copy keeps its place among the writes on its source (`orderedBy`): it holds what was changed
+  before it, and nothing changed after.
+- The answer states no copied meal. The write lands them (`createPlanRows.commit`), and the plan's
+  feed scope is then read in full for what the server made of each.
+
+A meal can be left out: it names neither a recipe nor itself, another holds its day and meal type
+(a template keeps one), its recipe is gone, or its recipe can't be shared with the home. The copy
+is made without it and a toast names it and says why (`utils/leftOutMealsText.ts`), as the queue
+sends it for a copy made offline.
 
 ### Plan settings and duplicate
 
@@ -490,9 +507,8 @@ tracking (when the user has a dietary profile) and delete (if `canDelete`, confi
 alert). It also lists the plan's generated shopping lists, from the figures.
 
 `DuplicatePlanSheet` proposes "Copy of …" starting the day after the plan ends with the
-same duration. `useDuplicateMealPlan` reads the held plan and its meals, creates the
-new plan, then fires one `CreateMealPlanItem` per meal with dates shifted by the same
-offset.
+same duration. `useDuplicateMealPlan` copies the held plan with every date shifted by the
+same offset (§ Copies).
 
 ### Plan selector
 

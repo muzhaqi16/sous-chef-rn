@@ -372,6 +372,11 @@ const changeFeed = {
       '#hooks/apollo/useChangeFeed',
     ).useChangeFeed;
   },
+  get feedEngine() {
+    return jest.requireActual<typeof import('#apollo/feed/feedEngine')>(
+      '#apollo/feed/feedEngine',
+    ).feedEngine;
+  },
 };
 
 /** What the app mounts for a signed-in person's feed. */
@@ -388,7 +393,8 @@ function SignedInFeed() {
 
 /**
  * The device's feed is about to run against `link`'s server, which answers
- * the reach the device holds until the test states it.
+ * the reach the device holds until the test states it. It owes no read an
+ * earlier test's device asked for with no feed to make it.
  */
 function prepareFeed(link: ApolloLink): void {
   const server = PlainEdgeServer.serving(link);
@@ -397,6 +403,7 @@ function prepareFeed(link: ApolloLink): void {
       "A device's feed runs against an EdgeServer: pass its link",
     );
   }
+  changeFeed.feedEngine.stop();
   answerHeldReach(server);
 }
 

@@ -1,5 +1,6 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { daysBetweenKeys } from '#domain/dateKey';
+import type { LeftOutMeal } from '#features/mealPlan/domain/leftOutMeal';
 import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlan,
@@ -33,19 +34,19 @@ export function templateFromPlan(
   options: TemplateCut & { mintId?: () => string },
 ): DerivedTemplate {
   const mint = options.mintId ?? generateEntityId;
-  const skipped: Array<DerivedTemplate['skipped'][number]> = [];
+  const leftOut: LeftOutMeal[] = [];
   const cut: Array<NewTemplateMeal & { id: string }> = [];
   const taken = new Set<string>();
 
   for (const meal of meals) {
     const restated = restatedMeal(meal);
     if (!restated) {
-      skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
+      leftOut.push({ meal, reason: 'unnamed' });
       continue;
     }
     const slot = `${meal.plannedOn}:${meal.mealType}`;
     if (taken.has(slot)) {
-      skipped.push({ sourceId: meal.id, reason: 'slot-taken' });
+      leftOut.push({ meal, reason: 'slotTaken' });
       continue;
     }
     taken.add(slot);
@@ -72,6 +73,6 @@ export function templateFromPlan(
       ...(options.tags != null && { tags: options.tags }),
       ...(plan.homeId != null && { homeId: plan.homeId }),
     },
-    skipped,
+    leftOut,
   };
 }

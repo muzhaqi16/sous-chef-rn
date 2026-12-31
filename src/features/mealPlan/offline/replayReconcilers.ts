@@ -1,7 +1,16 @@
 /**
  * A meal replay the server answered with a row other than the one it named,
- * and deletes of rows the server does not have.
+ * deletes of rows the server does not have, and what a plan or template sent
+ * from the queue was made without.
  */
+import type { ApolloCache } from '@apollo/client';
+import { recipeSummaryNow } from '#entities/recipe/recipeData';
+import type { NamedMeal } from '#features/mealPlan/domain/leftOutMeal';
+import { leftOutMealsText } from '#features/mealPlan/utils/leftOutMealsText';
+import { translateIn } from '#i18n';
+import { toastService } from '#services/toastService';
+import { leftOutIn } from './leftOutMeals';
+import { heldPlanMeal, heldTemplateMeal } from './useRowMealPlans';
 import { heldUnder } from '#replica/heldRows';
 import { settleGone, settleGoneRow } from '#apollo/pendingWrites/rowRemovals';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
@@ -38,6 +47,29 @@ export const reconcileCreateMealPlanItemReplay: ReplayReconcilerTable[string] =
       version: typeof item.version === 'number' ? item.version : undefined,
     });
   };
+
+const t = translateIn('mealPlan');
+
+/**
+ * Tells the person which meals a plan or template of theirs was made without,
+ * as its queued create is answered: its rows still show them.
+ */
+const tellLeftOut =
+  (mealOf: (id: string) => NamedMeal | null): ReplayReconcilerTable[string] =>
+  (cache: ApolloCache, { input }, data) => {
+    const leftOut = leftOutMealsText(
+      leftOutIn(data, mealOf),
+      id => recipeSummaryNow(cache, id).recipe?.name,
+      t,
+    );
+    if (!leftOut) return;
+    const name =
+      isRecord(input) && typeof input.name === 'string' && input.name;
+    toastService.info(name ? t('leftOutMeals.of', { name, leftOut }) : leftOut);
+  };
+
+export const tellLeftOutOfPlan = tellLeftOut(heldPlanMeal);
+export const tellLeftOutOfTemplate = tellLeftOut(heldTemplateMeal);
 
 /** A plan's row and its meals', the server's copies a pending write shadows included. */
 export const rowsOfMealPlan = (store: RowStore, id: string): RowKey[] => [

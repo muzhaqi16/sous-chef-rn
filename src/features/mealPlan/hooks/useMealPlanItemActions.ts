@@ -90,7 +90,10 @@ export function useMealPlanItemActions() {
   /** Resolves whether the meal is off its plan; says so, with Undo. */
   const deleteItem = async (id: string): Promise<boolean> => {
     const meal = heldMealNow(id);
-    const settled = await removeItem.send({ input: { id } });
+    const settled = await removeItem.send(
+      { input: { id } },
+      { ofId: meal?.mealPlanId },
+    );
     if (settled.failure) return false;
     if (meal) sayRemoved(meal, undoOf(meal));
     return true;
