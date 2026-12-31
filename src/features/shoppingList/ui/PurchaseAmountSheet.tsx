@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
+import React from 'react';
+import { Controller } from 'react-hook-form';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
@@ -20,33 +19,18 @@ import { Label } from '#components/atoms/Label';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { AmountInput } from '#components/molecules/AmountInput';
 import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
-import { formatQuantityForInput, labelInUnit } from '#utils/formatQuantity';
-import { parseFractionalInput } from '#utils/fractionUtils';
+import { labelInUnit } from '#utils/formatQuantity';
 import {
   currencySymbol,
   formatNumberForInput,
   localizeNumericHint,
 } from '#utils/formatters/number';
-import {
-  shownUnitPrice,
-  totalFromUnitPrice,
-  unitPriceFromTotal,
-} from '#entities/shoppingList/domain/purchasePrice';
 import type { PurchaseStore } from '#entities/shoppingList/domain/purchase';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import {
-  parseMoneyInput,
-  reportValidationErrors,
-  withinQuantityCap,
-} from '#utils/validation/common';
-import { purchaseAmountSchema } from '#features/shoppingList/utils/purchaseAmountFormConfig';
-import {
-  useCurrencyDecimals,
-  useFormatCurrency,
-} from '#hooks/settings/useMoney';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
+import { usePurchaseAmountForm } from '#features/shoppingList/hooks/usePurchaseAmountForm';
+import { useFormatCurrency } from '#hooks/settings/useMoney';
 
 interface PurchaseAmountSheetItem {
   id: string;
@@ -83,14 +67,6 @@ interface PurchaseAmountSheetProps {
   /** False on a list that does not ask for prices: the amount alone. */
   askPrice?: boolean;
 }
-
-/** A quantity the form accepts, or null while it holds none. */
-const usableQuantity = (input: string): number | null => {
-  const quantity = parseFractionalInput(input);
-  return quantity !== null && quantity > 0 && withinQuantityCap(input)
-    ? quantity
-    : null;
-};
 
 /**
  * Empty string when unknown, so the input shows its placeholder rather than
@@ -186,49 +162,24 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
   const money = useFormatCurrency();
   const { unitNamedBy } = useHeldUnitResolver();
 
-  // The seed is read back by the parsers, so it must carry the device's
-  // separator; a period reads as grouping on a comma device.
-  const { control, handleSubmit, formState } = useForm({
-    resolver: yupResolver(purchaseAmountSchema),
-    defaultValues: {
-      quantity: formatQuantityForInput(item.requestedQuantity),
-      totalPaid: '',
-    },
-  });
-  const [picked, setPicked] = useState<PurchaseStore | null>(null);
-  useSheetUnsavedInput(formState.isDirty || picked !== null);
-  const boughtAt = picked ?? store;
-
-  // The estimate is the field's hint, never its value: confirmed unread, it
-  // would record a guess as the price paid, which the API never counts. With
-  // prices off the sheet suggests no price at all.
-  const showPrices = useBudgetAndPricesEnabled();
-  const decimalsOf = useCurrencyDecimals();
-  const estimatedTotal = showPrices
-    ? totalFromUnitPrice(
-        item.estimatedPrice,
-        item.requestedQuantity,
-        currency ? decimalsOf(currency) : undefined,
-      )
-    : null;
-
-  const [quantityInput, priceInput] = useWatch({
+  const {
     control,
-    name: ['quantity', 'totalPaid'],
+    hasInput,
+    showPrices,
+    estimatedTotal,
+    perUnitPrice,
+    priceNote,
+    boughtAt,
+    pickStore,
+    confirm,
+  } = usePurchaseAmountForm({
+    item,
+    currency,
+    store,
+    describePrice,
+    onConfirm,
   });
-  const parsedQty = usableQuantity(quantityInput);
-  const parsedTotal = parseMoneyInput(priceInput);
-  const perUnitPrice = shownUnitPrice(parsedTotal, parsedQty);
-  const priceNote =
-    showPrices && describePrice && parsedQty != null && parsedTotal != null
-      ? describePrice(unitPriceFromTotal(parsedTotal, parsedQty) ?? parsedTotal)
-      : null;
-
-  const confirm = handleSubmit(values => {
-    const quantity = parseFractionalInput(values.quantity);
-    if (quantity === null) return;
-    onConfirm(quantity, parseMoneyInput(values.totalPaid) ?? null, picked);
-  }, reportValidationErrors);
+  useSheetUnsavedInput(hasInput);
 
   return (
     <>
@@ -317,7 +268,7 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
             store={boughtAt}
             homeId={homeId}
             canChange
-            onPick={setPicked}
+            onPick={pickStore}
             testID={shoppingListTestIDs.purchaseStore}
             fieldTestID={shoppingListTestIDs.purchaseStoreField}
           />

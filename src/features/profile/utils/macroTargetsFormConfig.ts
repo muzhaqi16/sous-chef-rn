@@ -40,19 +40,22 @@ export const macroTargetsSchema: ObjectSchema<MacroTargetsFormValues> = object({
   fat: inRange('fat'),
 });
 
-export const macroTargetsDefaults = (): MacroTargetsFormValues => ({
-  calories: '',
-  protein: '',
-  carbs: '',
-  fat: '',
-});
-
 export interface MacroTargetUpdates {
   calorieTarget?: number | null;
   proteinTarget?: number | null;
   carbsTarget?: number | null;
   fatTarget?: number | null;
 }
+
+/** The form as it opens on the targets held; blank where there is none. */
+export const macroTargetsDefaults = (
+  held: MacroTargetUpdates = {},
+): MacroTargetsFormValues => ({
+  calories: held.calorieTarget?.toString() ?? '',
+  protein: held.proteinTarget?.toString() ?? '',
+  carbs: held.carbsTarget?.toString() ?? '',
+  fat: held.fatTarget?.toString() ?? '',
+});
 
 /**
  * A filled field sends its target. A blank one sends nothing, so saving one

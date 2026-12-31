@@ -25,15 +25,8 @@ interface MacroTargetsSheetProps {
   onClose: () => void;
   /** A target emptied from a stored one arrives as null, which clears it. */
   onSave: (values: MacroTargetUpdates) => Promise<boolean>;
-  initialValues?: {
-    calorieTarget?: number | null;
-    proteinTarget?: number | null;
-    carbsTarget?: number | null;
-    fatTarget?: number | null;
-  };
+  initialValues?: MacroTargetUpdates;
 }
-
-type MacroTargetsInitial = MacroTargetsSheetProps['initialValues'];
 
 export const MacroTargetsSheet: React.FC<MacroTargetsSheetProps> = ({
   visible,
@@ -67,14 +60,6 @@ export const MacroTargetsSheet: React.FC<MacroTargetsSheetProps> = ({
   );
 };
 
-const seedOf = (initial: MacroTargetsInitial): MacroTargetsFormValues => ({
-  ...macroTargetsDefaults(),
-  calories: initial?.calorieTarget?.toString() ?? '',
-  protein: initial?.proteinTarget?.toString() ?? '',
-  carbs: initial?.carbsTarget?.toString() ?? '',
-  fat: initial?.fatTarget?.toString() ?? '',
-});
-
 /** One opening's form, seeded once from the targets it opened on. */
 const MacroTargetsForm: React.FC<
   Pick<MacroTargetsSheetProps, 'onClose' | 'onSave' | 'initialValues'>
@@ -87,7 +72,7 @@ const MacroTargetsForm: React.FC<
     formState: { isDirty },
   } = useForm<MacroTargetsFormValues>({
     resolver: yupResolver(macroTargetsSchema),
-    defaultValues: seedOf(initialValues),
+    defaultValues: macroTargetsDefaults(initialValues),
   });
   useSheetUnsavedInput(isDirty);
   const [saving, setSaving] = useState(false);

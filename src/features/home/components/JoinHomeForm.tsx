@@ -11,7 +11,7 @@ import { Button } from '#components/molecules/Button';
 import {
   codeEntrySchema,
   type CodeEntryFormValues,
-} from '#components/organisms/codeEntryFormConfig';
+} from '#utils/validation/codeEntry';
 import type { ShareLinkPreview } from '#features/home/domain/shareLink';
 import { reportValidationErrors } from '#utils/validation/common';
 
