@@ -28,12 +28,13 @@ export function useMealPlans() {
   });
   // Today's plan can be held ahead of the rest, and is shown without them.
   const early = useHeldPlanCovering(hasViewer && !plans ? today : null);
-  const mealPlans = plans ?? NO_PLANS;
+  const mealPlans = plans ?? (early ? [early] : NO_PLANS);
   return {
+    /** Those held: today's alone until the rest are (`hasResult`). */
     mealPlans,
     /** The plan covering today, else the nearest upcoming; none past that. */
-    todaysPlan: early ?? resolveCurrentMealPlan(mealPlans, today),
-    currentPlan: early ?? planToOpen(mealPlans, today),
+    todaysPlan: resolveCurrentMealPlan(mealPlans, today),
+    currentPlan: planToOpen(mealPlans, today),
     /** Not every plan the person reaches is held yet, and the server can be asked. */
     loading,
     /** Every plan the person reaches is held: none is an answer. */

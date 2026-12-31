@@ -39,7 +39,7 @@ describe('useMealPlans', () => {
     expect(result.current.mealPlans).toEqual([]);
   });
 
-  it('names today’s plan while the feed is still bringing the others', () => {
+  it('gives today’s plan alone while the feed is still bringing the others', () => {
     const { result } = renderPlans(
       signedIn,
       plan('active', YESTERDAY, TOMORROW),
@@ -50,7 +50,7 @@ describe('useMealPlans', () => {
     expect(result.current.currentPlan?.id).toBe('active');
     expect(result.current.loading).toBe(true);
     expect(result.current.hasResult).toBe(false);
-    expect(result.current.mealPlans).toEqual([]);
+    expect(result.current.mealPlans.map(({ id }) => id)).toEqual(['active']);
   });
 
   it('is not loading offline, where nothing more can come', () => {

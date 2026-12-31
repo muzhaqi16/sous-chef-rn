@@ -48,6 +48,7 @@ import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { refreshedTogether } from '#utils/refreshOutcome';
+import { Text } from '#components/atoms/Text';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
@@ -177,9 +178,10 @@ const MealPlanMainInner: React.FC = () => {
   );
   const { onRefresh: handleRetryPlans } = usePullToRefresh(refetchPlans);
 
+  // Today's plan can be held ahead of the rest, and shows without them.
   const plansState = useDataState({
     loading: plansLoading,
-    hasResult: plansHasResult,
+    hasResult: plansHasResult || mealPlans.length > 0,
     skipped: plansSkipped,
     isEmpty: mealPlans.length === 0,
   });
@@ -267,7 +269,16 @@ const MealPlanMainInner: React.FC = () => {
     onCreateTemplate: () => toMealTemplateBuilder(),
     listHeader:
       mealPlans.length > 0 ? (
-        <MealPlanFilterBar filters={planFilters} onChange={setPlanFilters} />
+        <>
+          <MealPlanFilterBar filters={planFilters} onChange={setPlanFilters} />
+          {!plansHasResult && (
+            <Text role="caption" tone="secondary">
+              {plansLoading
+                ? t('dataState.loading')
+                : t('dataState.partialTitle')}
+            </Text>
+          )}
+        </>
       ) : undefined,
   });
 
@@ -295,9 +306,9 @@ const MealPlanMainInner: React.FC = () => {
     />
   );
 
-  // First launch, nothing held: the skeleton holds until the feed brings the
-  // plans, not a calendar for a plan that may not exist.
-  if (plansState === 'loading') {
+  // Nothing held to show: the skeleton holds until the feed brings the plan,
+  // not a calendar for one that may not exist.
+  if (plansState === 'loading' || planState === 'loading') {
     return <MealPlanMainFallback testID={mealPlanTestIDs.screen} />;
   }
 

@@ -16,6 +16,7 @@ import {
   aMealPlan,
   aMealTemplate,
   aPlannedMeal,
+  aPlanNotRead,
   noMealPlans,
 } from '#/test-utils/builders/mealPlan';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
@@ -703,6 +704,21 @@ describe('the meal plan tab', () => {
     expect(toastService.info).toHaveBeenCalledWith(t('mealPlan.needsThePlan'));
     expect(screen.queryByTestId(mealPlanTestIDs.createScreen)).toBeNull();
   });
+
+  it.each([
+    ['are still being read', true, 'dataState.loading'],
+    ['are not on the device offline', false, 'dataState.partialTitle'],
+  ] as const)(
+    "shows today's plan while the others %s, and its picker says so",
+    async (_, apiReachable, said) => {
+      useStore.setState({ apiReachable });
+      await openPlans(new EdgeServer(), { seed: [aPlanNotRead] });
+
+      expect(screen.getByText('Lasagna')).toBeVisible();
+      await userEvent.setup().press(screen.getByText('This week'));
+      expect(await screen.findByText(t(said))).toBeVisible();
+    },
+  );
 
   it('leaves the nutrition out without an account', async () => {
     await openPlans(new EdgeServer());
