@@ -2,14 +2,12 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import type { Translate } from '#i18n/types';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
 import { AmountInput } from '#components/molecules/AmountInput';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
-import { readingOf, type Amount, type ReadingSystem } from '#domain/measure';
 import { takesParts } from '#domain/partLevels';
 import {
   deductionLevelOf,
@@ -19,38 +17,22 @@ import {
   withItsUnit,
   type PantryItem,
 } from '#entities/pantryItem/domain/pantryItem';
-import {
-  insideAtShare,
-  purchasesOf,
-} from '#entities/pantryItem/domain/packages';
-import { leftAsRead } from '#entities/pantryItem/domain/stockDisplay';
-import { stockLeft } from '#entities/pantryItem/domain/stockLeft';
 import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
 import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
 import { useEstimateWords } from '#features/pantry/hooks/useEstimateWords';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import {
-  allLeftTaken,
   amountEntryOf,
-  drawsOf,
-  insideUsed,
   type CookLine,
   type LineChange,
   type StackOption,
 } from '#features/recipes/domain/cookReview';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import { remainingAfter, takenOf } from '#features/recipes/utils/cookLineText';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import { parseFractionalInput } from '#utils/fractionUtils';
-import {
-  formatQuantityDisplay,
-  formatQuantityForDisplay,
-  formatQuantityForInput,
-  formatQuantityWithUnit,
-  formatReading,
-  resolveQuantityNotation,
-  unitLabel,
-} from '#utils/formatQuantity';
+import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 
 interface IngredientMatchRowProps {
   line: CookLine;
@@ -63,75 +45,6 @@ interface IngredientMatchRowProps {
   /** Opens the pantry to pick another item; absent with nothing in it. */
   onChooseItem?: () => void;
 }
-
-interface Shown {
-  units: UnitIndex;
-  system: ReadingSystem;
-  aboutWords: ReturnType<typeof useEstimateWords>;
-}
-
-/** What the line takes, in one sentence: the cook does what this says. */
-const takenOf = (
-  line: CookLine,
-  t: Translate<'recipes'>,
-  { units, system, aboutWords }: Shown,
-): string => {
-  const worded = ({ quantity, unitId }: Amount) => {
-    const unit = units.get(unitId);
-    // Half a jar reads as a fraction, whatever its unit says of itself.
-    return unit?.type === 'COUNT'
-      ? formatQuantityWithUnit(quantity, unit)
-      : formatQuantityDisplay(quantity, unit);
-  };
-  // A part of a package reads as the pantry's rows do: 3/4 jar, not 0.906.
-  const asLeft = ({ quantity, unitId }: Amount) =>
-    worded({
-      quantity: leftAsRead(quantity, units.get(unitId)?.type),
-      unitId,
-    });
-  const { ingredient, needed, option, amount, substitute } = line;
-  if (substitute) {
-    // The parts drawn: one the pantry holds none of is not.
-    const swap = substitute.parts.map(({ text }) => text).join(', ');
-    return t('cookSheet.takesInstead', { swap });
-  }
-  const takes = drawsOf(line).length > 0;
-  if (takes && option && amount) {
-    const { name } = option.stack;
-    const left = allLeftTaken(line);
-    if (left) {
-      return t('cookSheet.takesAllLeft', { name, amount: asLeft(left) });
-    }
-    const inside = insideUsed(line, units);
-    if (line.isEstimated && needed) {
-      const about = aboutWords(amount, inside);
-      return about
-        ? t('cookSheet.takesAbout', { name, amount: worded(needed), about })
-        : t('cookSheet.takesLittle', { name, amount: worded(needed) });
-    }
-    const insideText = inside && formatReading(readingOf(inside, system));
-    const taken =
-      amount.unitId === needed?.unitId ? worded(amount) : asLeft(amount);
-    return insideText
-      ? t('cookSheet.takesInside', { name, amount: taken, inside: insideText })
-      : t('cookSheet.takes', { name, amount: taken });
-  }
-  const isAsked = line.place === 'look' || line.isIncluded;
-  if (needed && isAsked && !option) {
-    return t('cookSheet.notInPantry', { amount: worded(needed) });
-  }
-  if (needed && isAsked && option && !option.held) {
-    return t('cookSheet.howMuch', {
-      name: option.stack.name,
-      amount: worded(needed),
-    });
-  }
-  return t(
-    ingredient.isOptional
-      ? 'cookSheet.optionalNotTaken'
-      : 'cookSheet.takesNothing',
-  );
-};
 
 /** One ingredient of the cook: what it takes, and what changes that. */
 export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
@@ -309,17 +222,6 @@ const AmountEntryField: React.FC<AmountEntryFieldProps> = ({
   const level =
     counted &&
     deductionLevelOf(quantity, takenFromStack(counted, batches, { all, unit }));
-  const remainingOf = (): string | null => {
-    if (!counted) return null;
-    const share = Math.max(0, 1 - (quantity ?? 0) / all);
-    const inside = insideAtShare(counted, share, purchasesOf(counted, batches));
-    const left = stockLeft(counted, inside);
-    const notation = resolveQuantityNotation(left.isDisplayedAsFraction);
-    return t('amountInput.remainingAfter', {
-      amount: formatQuantityForDisplay(left.quantity, { notation }),
-      unit: unitLabel(left.unit, { quantity: left.quantity, notation }),
-    });
-  };
   return (
     <>
       <AmountInput
@@ -335,7 +237,15 @@ const AmountEntryField: React.FC<AmountEntryFieldProps> = ({
         // Blank over an estimate, which the line words; else nothing is taken.
         placeholder={quantity === null ? '0' : ''}
         unit={unit}
-        says={remainingOf()}
+        says={
+          counted
+            ? remainingAfter(
+                counted,
+                { taken: quantity ?? 0, all, purchases: batches },
+                t,
+              )
+            : null
+        }
         slider={
           level
             ? {

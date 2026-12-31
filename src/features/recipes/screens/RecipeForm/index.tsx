@@ -1,52 +1,28 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from '#i18n';
-import { alertService } from '#services/alertService';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { FormScreen } from '#components/templates/FormScreen';
 import { SubScreen } from '#components/templates/SubScreen';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
-import {
-  useRecipeFormWrites,
-  type RecipeWriteFailure,
-} from '#features/recipes/hooks/useRecipeFormWrites';
+import { useRecipeEditSession } from '#features/recipes/hooks/useRecipeEditSession';
 import { useRecipeForm } from '#features/recipes/hooks/useRecipeForm';
 import { RecipeBasicFields } from '#features/recipes/components/recipeForm/RecipeBasicFields';
 import { RecipeCategoryFields } from '#features/recipes/components/recipeForm/RecipeCategoryFields';
 import { RecipeIngredientList } from '#features/recipes/components/recipeForm/RecipeIngredientList';
-import { useCaptureDraft } from '#features/recipes/hooks/useCaptureDraft';
 import { useCaptureReview } from '#features/recipes/hooks/useCaptureReview';
 import { useCaptureSources } from '#features/recipes/hooks/useCaptureSources';
-import { useRecipeCaptureActions } from '#features/recipes/store/recipeCaptureStore';
 import { useIngredientPasteSheet } from './useIngredientPasteSheet';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/RecipeIngredientEditor';
 import { RecipeStepList } from '#features/recipes/components/recipeForm/RecipeStepList';
 import { RecipeStepEditor } from '#features/recipes/components/recipeForm/RecipeStepEditor';
 import { RecipeTagsSection } from '#features/recipes/components/recipeForm/RecipeTagsSection';
-import type {
-  IngredientFormState,
-  RecipeFormState,
-  StepFormState,
-} from '../../types';
-import { localizedErrorMessage } from '#services/errorService';
+import type { IngredientFormState, StepFormState } from '../../types';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { recipesTestIDs } from '#features/recipes/testIDs';
-import { reportValidationErrors } from '#utils/validation/common';
-import { presentFailure } from '#utils/errors/presentFailure';
-
-/** The fields whose sections render their own validation message. */
-const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof RecipeFormState> = [
-  'name',
-  'description',
-  'ingredients',
-  'steps',
-  'tips',
-  'tags',
-  'originalAuthor',
-];
 
 export const RecipeFormScreen: React.FC<
   StaticScreenProps<{ recipeId?: string; captureId?: string } | undefined>
@@ -68,113 +44,10 @@ export const RecipeFormScreen: React.FC<
 
   const form = useRecipeForm();
 
-  const {
-    editable,
-    recipeState,
-    retryRecipe,
-    reloadRecipe,
-    createRecipe,
-    updateRecipe,
-    saving,
-  } = useRecipeFormWrites(recipeId);
-
-  // The form fills once the recipe is read, and again only when asked to: a
-  // row that changes while the person edits leaves what they typed.
-  const { populateFromRecipe } = form;
-  const [fillRound, setFillRound] = useState(0);
-  const filledRound = useRef<number | null>(null);
-  useEffect(() => {
-    if (!editable || filledRound.current === fillRound) return;
-    filledRound.current = fillRound;
-    populateFromRecipe(editable);
-  }, [editable, fillRound, populateFromRecipe]);
-
-  // An incomplete capture fills a new recipe once, when its draft is read.
-  const {
-    draft: captureDraft,
-    link: captureLink,
-    draftState,
-    retry: retryDraft,
-  } = useCaptureDraft(captureId);
-  const { populateFromCapture } = form;
-  const filledFrom = useRef<string | null>(null);
-  useEffect(() => {
-    if (!captureId || !captureDraft || filledFrom.current === captureId) return;
-    filledFrom.current = captureId;
-    populateFromCapture(captureDraft, captureLink);
-  }, [captureId, captureDraft, captureLink, populateFromCapture]);
-  const { settle: settleCapture } = useRecipeCaptureActions();
-
   const { unsavedChanges, leave } = useFormScreenExit(form.isDirty);
 
-  // A refusal naming a field the form renders a message for lands on it. An
-  // edit made elsewhere since the form loaded offers to reload the form from it.
-  const reportFailure = (failure: RecipeWriteFailure) => {
-    const field = FIELDS_WITH_MESSAGES.find(name => name === failure.field);
-    if (field) {
-      form.setError(
-        field,
-        { type: 'server', message: failure.body },
-        { shouldFocus: true },
-      );
-      return;
-    }
-    presentFailure(failure, {
-      onConflictRefresh: () => {
-        void reloadRecipe().then(read => {
-          if (read && !read.error) {
-            setFillRound(round => round + 1);
-            return;
-          }
-          // The form keeps what was typed: resetting it to the copy the save
-          // was refused against would lose the edit and conflict again.
-          alertService.alert(
-            t('recipes.loadFailed'),
-            t('errors.codes.genericRetry'),
-          );
-        });
-      },
-    });
-  };
-
-  const onValid = async () => {
-    // The save body is a local runner so the try holds one plain call: a
-    // `?.`/`??`/ternary inside a try body bails the component out of the React
-    // Compiler.
-    const runSave = async () => {
-      if (isEditMode && recipeId) {
-        const outcome = await updateRecipe(recipeId, form.buildRecipeEdit());
-        if (outcome.status === 'ok') {
-          leave();
-          return;
-        }
-        reportFailure(outcome.failure);
-        return;
-      }
-
-      const outcome = await createRecipe(form.buildNewRecipe());
-      if (outcome.status === 'ok') {
-        // The capture it finished leaves the Recipes tab.
-        if (captureId) settleCapture(captureId);
-        leave();
-        return;
-      }
-      reportFailure(outcome.failure);
-    };
-
-    try {
-      await runSave();
-    } catch (err: unknown) {
-      alertService.alert(
-        t('labels.error'),
-        localizedErrorMessage(err, t('recipes.unexpectedError')),
-      );
-    }
-  };
-
-  // A field the user can fix is reported ON the field: the list sections carry
-  // their own message, and the basic fields render theirs under the input.
-  const handleSave = form.handleSubmit(onValid, reportValidationErrors);
+  const { save, saving, recipeState, retryRecipe, draftState, retryDraft } =
+    useRecipeEditSession({ form, recipeId, captureId, onSaved: leave });
 
   // Ingredient handlers
   const handleEditIngredient = (ingredient: IngredientFormState) => {
@@ -254,7 +127,7 @@ export const RecipeFormScreen: React.FC<
       <FormScreen
         title={isEditMode ? t('recipes.editRecipe') : t('recipes.createRecipe')}
         onClose={goBack}
-        onSave={handleSave}
+        onSave={save}
         loading={saving}
         unsavedChanges={unsavedChanges}
         testID={recipesTestIDs.recipeFormScreen}

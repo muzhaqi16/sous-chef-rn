@@ -52,6 +52,21 @@ export const httpUrl = (key: TranslationKey<'recipes'>) =>
     })
     .max(2048, () => t(key));
 
+/** The fields the form shows a message on; a refusal of any other is alerted. */
+const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof RecipeFormState> = [
+  'name',
+  'description',
+  'ingredients',
+  'steps',
+  'tips',
+  'tags',
+  'originalAuthor',
+];
+
+/** The form's field a refusal names, where the form can show it there. */
+export const refusedRecipeField = (field: string | null) =>
+  FIELDS_WITH_MESSAGES.find(name => name === field);
+
 /** What a new recipe serves when its servings are left blank. */
 export const DEFAULT_SERVINGS = 4;
 

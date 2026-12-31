@@ -1,46 +1,14 @@
 import React from 'react';
 import { View } from 'react-native';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import type { RecipeStatus } from '#entities/recipe/domain/recipe';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
+import { macroRows } from '#features/recipes/utils/recipePageText';
 import { useUsesWithoutAccount } from '#store/useAppStore';
-
-type MacroField = Exclude<keyof RecipeNutritionFacts, 'calories'>;
-
-// The macros under the calories, in order, with the unit each is stated in.
-const MACROS: {
-  field: MacroField;
-  labelKey: TranslationKey<'recipes'>;
-  unit: string;
-}[] = [
-  { field: 'protein', labelKey: 'labels.protein', unit: 'g' },
-  { field: 'totalCarbs', labelKey: 'recipes.macroCarbohydrates', unit: 'g' },
-  { field: 'totalFat', labelKey: 'recipes.macroFat', unit: 'g' },
-  { field: 'dietaryFiber', labelKey: 'recipes.macroFiber', unit: 'g' },
-  { field: 'totalSugars', labelKey: 'recipes.macroSugar', unit: 'g' },
-  { field: 'sodium', labelKey: 'recipes.macroSodium', unit: 'mg' },
-];
-
-interface NutrientRow {
-  labelKey: TranslationKey<'recipes'>;
-  value: string;
-}
-
-function macroRows(
-  nutrition: RecipeNutritionFacts | null | undefined,
-): NutrientRow[] {
-  if (!nutrition) return [];
-  return MACROS.flatMap(({ field, labelKey, unit }) => {
-    const amount = nutrition[field];
-    return amount === null
-      ? []
-      : [{ labelKey, value: `${Math.round(amount)} ${unit}` }];
-  });
-}
 
 // One item to a screen reader, label first, though the value shows above it.
 function NutrientCell({ label, value }: { label: string; value: string }) {
