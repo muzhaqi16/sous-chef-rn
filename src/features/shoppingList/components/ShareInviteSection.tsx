@@ -10,7 +10,9 @@ import { EmailInput } from '#components/molecules/EmailInput';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { useInviteCollaborator } from '#features/shoppingList/hooks/useInviteCollaborator';
 import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
-import { ROLE_PERMISSIONS } from '#features/shoppingList/components/collaboratorRoles';
+import { ROLE_ICONS } from '#features/shoppingList/components/collaboratorRoles';
+import { firstInviteRole } from '#features/shoppingList/domain/shoppingListPermissions';
+import { formatRoleDisplay } from '#features/shoppingList/utils/ownershipHelpers';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import type { Translate } from '#i18n/types';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
@@ -28,8 +30,8 @@ const buildRoleOptions = (
 ) =>
   roles.map(role => ({
     key: role,
-    icon: ROLE_PERMISSIONS[role].icon,
-    label: t(ROLE_PERMISSIONS[role].labelKey),
+    icon: ROLE_ICONS[role],
+    label: formatRoleDisplay(role, t),
   }));
 
 interface ShareInviteSectionProps {
@@ -50,8 +52,8 @@ export const ShareInviteSection: React.FC<ShareInviteSectionProps> = ({
     resolver: yupResolver(shareInviteSchema),
     defaultValues: shareInviteDefaults(),
   });
-  const [selectedRole, setSelectedRole] = useState<CollaboratorRole>(
-    roles.includes('CONTRIBUTOR') ? 'CONTRIBUTOR' : roles[0] ?? 'VIEWER',
+  const [selectedRole, setSelectedRole] = useState(() =>
+    firstInviteRole(roles),
   );
   const [sharing, setSharing] = useState(false);
 

@@ -39,6 +39,7 @@ import {
   priorityOptionOf,
   priorityLabelKey,
 } from '#features/shoppingList/utils/priority';
+import { addedFromText } from '#features/shoppingList/utils/lineOriginText';
 import { totalFromUnitPrice } from '#entities/shoppingList/domain/purchasePrice';
 import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
@@ -49,36 +50,7 @@ import { useUserId, useUsesWithoutAccount } from '#store/useAppStore';
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
-import type { LineOrigin } from '#entities/shoppingList/domain/listLine';
-import type { TranslationKey } from '#i18n';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
-
-/**
- * The flow that put a line on the list. Null for a line someone typed, for a
- * meal-plan line (its own row says so) and for a context this build predates.
- */
-function addedFromSourceKey(
-  context: LineOrigin,
-): TranslationKey<'shoppingList'> | null {
-  switch (context) {
-    case 'EXPIRING':
-      return 'shoppingListScreens.addedFromSource.expiring';
-    case 'LOW_STOCK':
-      return 'shoppingListScreens.addedFromSource.lowStock';
-    case 'PANTRY_MISSING':
-      return 'shoppingListScreens.addedFromSource.pantryMissing';
-    case 'FROM_RECIPE':
-      return 'shoppingListScreens.addedFromSource.recipe';
-    case 'RECURRING':
-      return 'shoppingListScreens.addedFromSource.recurring';
-    case 'SUGGESTED':
-      return 'shoppingListScreens.addedFromSource.suggested';
-    case 'FROM_MEAL_PLAN':
-    case 'MANUAL':
-    default:
-      return null;
-  }
-}
 
 type RouteParams = {
   listId: string;
@@ -212,7 +184,7 @@ const ShoppingListItemDetailContent: React.FC<
   // Purchase History — the lightweight summary (count / last date); the full
   // list is fetched on demand by the PurchaseHistory screen.
   const purchaseHistory = item.purchaseHistory;
-  const addedFromKey = addedFromSourceKey(item.origin);
+  const addedFrom = addedFromText(item.origin, t);
 
   const handleViewHistory = () => {
     toPurchaseHistory({
@@ -475,9 +447,9 @@ const ShoppingListItemDetailContent: React.FC<
               <Text role="label">{formatDate(item.updatedAt)}</Text>
             </DetailRow>
           )}
-          {addedFromKey !== null && (
+          {!!addedFrom && (
             <DetailRow label={t('shoppingListScreens.addedFrom')}>
-              <Text role="label">{t(addedFromKey)}</Text>
+              <Text role="label">{addedFrom}</Text>
             </DetailRow>
           )}
           {!!item.fromMealPlan && (

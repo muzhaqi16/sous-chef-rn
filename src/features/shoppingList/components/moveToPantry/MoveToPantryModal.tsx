@@ -27,7 +27,7 @@ import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import type { StoreCorrecting } from '#features/shoppingList/hooks/useStoreCorrection';
 import { Sheet } from '#components/templates/Sheet';
 import { Controller } from 'react-hook-form';
-import type { MoveTarget } from '#features/shoppingList/utils/moveTargets';
+import type { MoveTarget } from '#features/shoppingList/domain/moveTargets';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
   useMoveToPantryForm,

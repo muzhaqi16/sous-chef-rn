@@ -9,7 +9,7 @@ import {
   getShoppingListPermissions,
   getShoppingListPermissionsWithOwner,
   type CollaboratorInviter,
-} from '../shoppingListPermissions';
+} from '#features/shoppingList/domain/shoppingListPermissions';
 
 const FULL = {
   canAddItems: true,

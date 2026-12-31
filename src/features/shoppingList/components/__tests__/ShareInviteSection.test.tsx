@@ -10,7 +10,7 @@ import { AddCollaboratorDocument } from '#features/shoppingList/graphql/shopping
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { ShareInviteSection } from '../ShareInviteSection';
-import { INVITE_ROLES } from '../collaboratorRoles';
+import { INVITE_ROLES } from '#features/shoppingList/domain/shoppingListPermissions';
 
 const t = translateIn('shoppingList');
 

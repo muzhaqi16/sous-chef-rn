@@ -9,7 +9,7 @@ import {
   initialMoveTarget,
   moveTargets,
   type MoveTarget,
-} from '#features/shoppingList/utils/moveTargets';
+} from '#features/shoppingList/domain/moveTargets';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { useMoveToPantry } from './useMoveToPantry';
 import type { StoreCorrecting } from './useStoreCorrection';

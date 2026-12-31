@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useTranslation, type TranslateFn } from '#i18n';
+import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -10,31 +10,10 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { formatRelativeToNow } from '#utils/formatters/date';
 import { StoreRow } from '#features/catalog/ui/StoreRow';
-import {
-  useListSavings,
-  type SavingsStore,
-} from '#features/shoppingList/hooks/useListSavings';
+import { useListSavings } from '#features/shoppingList/hooks/useListSavings';
+import { storeSavingText } from '#features/shoppingList/utils/savingsText';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { RowGroup } from '#components/atoms/RowGroup';
-
-/** The list's store; else not enough prices; else the saving, or none. */
-const statusOf = (
-  store: SavingsStore,
-  t: TranslateFn<'shoppingList'>,
-): string | null => {
-  if (store.isTarget) return t('listSavings.listStore');
-  if (store.total === null) return t('listSavings.notEnoughPrices');
-  const { saving } = store;
-  if (!saving) return null;
-  const count = saving.coveredLines;
-  if (saving.kind === 'aboutTheSame') {
-    return t('listSavings.aboutTheSameOnItems', { count });
-  }
-  const { amount } = saving;
-  return saving.kind === 'save'
-    ? t('listSavings.saveOnItems', { amount, count })
-    : t('listSavings.moreOnItems', { amount, count });
-};
 
 /**
  * Could you save? The list at its store and the household's usual stores:
@@ -73,7 +52,7 @@ export const ListSavingsSection: React.FC<{
     return (
       <RowGroup>
         {savings.stores.map(store => {
-          const status = statusOf(store, t);
+          const status = storeSavingText(store, t);
           return (
             <StoreRow
               key={store.option.key}

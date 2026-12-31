@@ -4,6 +4,7 @@ import { useTranslation } from '#i18n';
 import type { StaticScreenProps } from '@react-navigation/native';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
 import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
+import { purchaseSpend } from '#features/shoppingList/domain/purchaseSpend';
 import { useItemPurchaseHistory } from '#features/shoppingList/hooks/useItemPurchaseHistory';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon, type IconName } from '#components/atoms/Icon';
@@ -13,7 +14,7 @@ import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
-import { moneyByCurrency, resolveCurrency, type Money } from '#domain/money';
+import { moneyByCurrency, type Money } from '#domain/money';
 import {
   useFormatCurrency,
   useMoney,
@@ -52,38 +53,6 @@ const formatPrice = (
   // totals below, so suppressing its own row would disagree with them.
   if (price == null) return null;
   return money(price);
-};
-
-/**
- * Spend and the average purchase per currency (never summed across), in order
- * of first appearance. Priced purchases only: a NULL price is unknown, not zero,
- * while a RECORDED zero was entered and counts.
- */
-const spendByCurrency = (
-  purchases: readonly ItemPurchase[],
-  preferredCurrency: string,
-) => {
-  const tallies = new Map<string, { total: number; count: number }>();
-  for (const { totalPrice } of purchases) {
-    if (totalPrice == null) continue;
-    const code = resolveCurrency(totalPrice.currencyCode, preferredCurrency);
-    const tally = tallies.get(code) ?? { total: 0, count: 0 };
-    tallies.set(code, {
-      total: tally.total + totalPrice.amount,
-      count: tally.count + 1,
-    });
-  }
-  const entries = [...tallies];
-  return {
-    totals: entries.map(([currencyCode, { total }]) => ({
-      currencyCode,
-      amount: total,
-    })),
-    averages: entries.map(([currencyCode, { total, count }]) => ({
-      currencyCode,
-      amount: total / count,
-    })),
-  };
 };
 
 /** One fact about a purchase on a line of its own: its icon, label and value. */
@@ -268,10 +237,7 @@ export const PurchaseHistoryScreen: React.FC<
 
   // With no priced purchase the spend is unknown, never zero. The API states no
   // money totals, so they stay unknown until every page is loaded.
-  const spend = spendByCurrency(
-    hasNextPage ? [] : purchases,
-    preferredCurrency,
-  );
+  const spend = purchaseSpend(hasNextPage ? [] : purchases, preferredCurrency);
   const totalSpent = moneyByCurrency(spend.totals, money) ?? UNKNOWN_AMOUNT;
   const averageSpent = moneyByCurrency(spend.averages, money) ?? UNKNOWN_AMOUNT;
 

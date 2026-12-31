@@ -1,6 +1,7 @@
 import type {
   CollaboratorRole,
   CollaboratorStatus,
+  ListCollaborator,
 } from '#entities/shoppingList/domain/collaborator';
 import type { MembershipRole } from '#entities/home/domain/home';
 
@@ -225,6 +226,42 @@ const ROLE_FLAGS: Record<CollaboratorRole, readonly CollaboratorFlag[]> = {
   VIEWER: [],
 };
 
+/** What a role allows on a list, as its description states it. */
+export type ListRight = 'canView' | Exclude<CollaboratorFlag, 'canEdit'>;
+
+const LIST_RIGHTS: readonly ListRight[] = [
+  'canView',
+  'canAddItems',
+  'canEditItems',
+  'canRemoveItems',
+  'canMarkPurchased',
+  'canInviteOthers',
+];
+
+/** Every right, those `role` grants first. */
+export function roleRights(
+  role: CollaboratorRole,
+): { right: ListRight; isGranted: boolean }[] {
+  const rights = LIST_RIGHTS.map(right => ({
+    right,
+    // Every role reads the list.
+    isGranted: right === 'canView' || ROLE_FLAGS[role].includes(right),
+  }));
+  return [
+    ...rights.filter(({ isGranted }) => isGranted),
+    ...rights.filter(({ isGranted }) => !isGranted),
+  ];
+}
+
+/** The roles an invite can carry: a list is never shared as its owner. */
+export const INVITE_ROLES: readonly CollaboratorRole[] = [
+  'VIEWER',
+  'SHOPPER',
+  'CONTRIBUTOR',
+  'EDITOR',
+  'ADMIN',
+];
+
 // SHOPPER ranks with VIEWER: what it adds is the canMarkPurchased flag.
 const ROLE_RANK: Record<CollaboratorRole, number> = {
   VIEWER: 1,
@@ -250,6 +287,70 @@ export function getInvitableCollaboratorRoles(
       ROLE_RANK[role] <= ROLE_RANK[inviter.role] &&
       ROLE_FLAGS[role].every(flag => inviter[flag]),
   );
+}
+
+/** Sharing is the owner's; a collaborator invites only as far as their own row allows. */
+export function invitableRoles(
+  isOwner: boolean,
+  self: ListCollaborator | undefined,
+): readonly CollaboratorRole[] {
+  if (isOwner) return INVITE_ROLES;
+  if (self?.status !== 'ACTIVE') return [];
+  return getInvitableCollaboratorRoles(self, INVITE_ROLES);
+}
+
+/** The role an invite starts on, of those the viewer may give. */
+export function firstInviteRole(
+  roles: readonly CollaboratorRole[],
+): CollaboratorRole {
+  return roles.includes('CONTRIBUTOR') ? 'CONTRIBUTOR' : roles[0] ?? 'VIEWER';
+}
+
+/** The viewer's own row among a list's collaborators. */
+export function ownCollaborator(
+  collaborators: readonly ListCollaborator[],
+  viewer: { id: string; email?: string | null } | null | undefined,
+): ListCollaborator | undefined {
+  if (!viewer) return undefined;
+  // An invite names only an address. Two missing ones are not a match, which
+  // would take someone else's row for the viewer's.
+  return collaborators.find(
+    ({ email, collaboratorId }) =>
+      (!!viewer.email && email === viewer.email) ||
+      collaboratorId === viewer.id,
+  );
+}
+
+/**
+ * Whether the viewer may remove a member: the list's owner may, except an
+ * owner, themselves (they leave instead) and a home's member, who goes with
+ * the home.
+ */
+export function canRemoveCollaborator({
+  viewerManages,
+  isHomeLinked,
+  isOwner,
+  isSelf,
+}: {
+  viewerManages: boolean;
+  isHomeLinked: boolean;
+  isOwner: boolean;
+  isSelf: boolean;
+}): boolean {
+  return viewerManages && !isHomeLinked && !isOwner && !isSelf;
+}
+
+/** Whether the viewer may leave a list: not its owner, nor a home's member. */
+export function canLeaveList({
+  self,
+  isOwner,
+  isHomeLinked,
+}: {
+  self: ListCollaborator | undefined;
+  isOwner: boolean;
+  isHomeLinked: boolean;
+}): boolean {
+  return !!self && !isOwner && !isHomeLinked;
 }
 
 /**

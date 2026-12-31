@@ -1,5 +1,8 @@
 import type { MembershipRole } from '#entities/home/domain/home';
-import { initialMoveTarget, moveTargets } from '../moveTargets';
+import {
+  initialMoveTarget,
+  moveTargets,
+} from '#features/shoppingList/domain/moveTargets';
 
 const home = (
   id: string,

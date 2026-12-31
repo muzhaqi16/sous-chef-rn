@@ -1,7 +1,7 @@
 import {
   getShoppingListPermissionsWithOwner,
   type ShoppingListPermissionFlags,
-} from '#features/shoppingList/utils/shoppingListPermissions';
+} from '#features/shoppingList/domain/shoppingListPermissions';
 import { useRowListPeople } from '#features/shoppingList/offline/useRowListReads';
 import {
   isInArchive,

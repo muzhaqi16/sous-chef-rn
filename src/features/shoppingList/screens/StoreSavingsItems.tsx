@@ -2,7 +2,8 @@ import React from 'react';
 import { View } from 'react-native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useTranslation, type TranslateFn } from '#i18n';
+import { useTranslation } from '#i18n';
+import type { Translate } from '#i18n/types';
 import type { BadgeContent } from '#components/atoms/Badge';
 import { StatusLine } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
@@ -16,50 +17,23 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { rowType } from '#theme/foundations/type';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { describeStoreOption } from '#utils/formatters/storeOption';
+import type { SavingsLine } from '#features/shoppingList/domain/savings';
+import { useStoreSavingsLines } from '#features/shoppingList/hooks/useListSavings';
 import {
-  useStoreSavingsLines,
-  type SavingsLine,
-} from '#features/shoppingList/hooks/useListSavings';
+  priceKindText,
+  savingsLineFacts,
+} from '#features/shoppingList/utils/savingsText';
 import { useShopHere } from '#features/shoppingList/screens/useShopHere';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
 const badgeOf = (
-  line: SavingsLine,
-  t: TranslateFn<'shoppingList'>,
+  { kind }: SavingsLine,
+  t: Translate<'shoppingList'>,
 ): BadgeContent | undefined => {
-  switch (line.kind) {
-    case 'similar':
-      return { text: t('listSavings.similar'), variant: 'primary' };
-    case 'estimated':
-      return { text: t('listSavings.estimated') };
-    case 'same':
-    case 'none':
-      return undefined;
-  }
+  const text = priceKindText(kind, t);
+  if (!text) return undefined;
+  return kind === 'similar' ? { text, variant: 'primary' } : { text };
 };
-
-/** The list store's price for the line, and the gap where both are on the shelf. */
-const comparisonOf = (
-  line: SavingsLine,
-  t: TranslateFn<'shoppingList'>,
-): string | null => {
-  if (!line.atListStore) return null;
-  const there = t('listSavings.atListStore', { price: line.atListStore });
-  if (!line.difference) return there;
-  const gap =
-    line.difference.kind === 'cheaper'
-      ? t('listSavings.cheaperBy', { amount: line.difference.amount })
-      : t('listSavings.dearerBy', { amount: line.difference.amount });
-  return `${there} · ${gap}`;
-};
-
-/** A line's facts, one to a row line: the product, why it's estimated, the gap, its age. */
-const detailsOf = (line: SavingsLine, t: TranslateFn<'shoppingList'>) => ({
-  product: line.product,
-  estimated: line.kind === 'estimated' ? t('listSavings.estimatedHint') : null,
-  comparison: comparisonOf(line, t),
-  lastSeen: line.lastSeen,
-});
 
 /**
  * One store's prices for the list's unbought lines, against the list's store,
@@ -114,7 +88,7 @@ export const StoreSavingsItems: React.FC<
       <ItemList
         items={(store?.lines ?? []).map(line => {
           const badge = badgeOf(line, t);
-          const details = detailsOf(line, t);
+          const details = savingsLineFacts(line, t);
           const price = line.price ?? t('listSavings.noPrice');
           const shown = Object.values(details).some(Boolean);
           return {

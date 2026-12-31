@@ -7,7 +7,7 @@ import {
 } from '#entities/shoppingList/domain/shoppingList';
 import { requirePlatform } from '#platform/install';
 import { isShoppingListOwner } from '#features/shoppingList/utils/ownershipHelpers';
-import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';
+import { canDeleteShoppingList } from '#features/shoppingList/domain/shoppingListPermissions';
 import { useViewerHomeRoles } from '#features/home/hooks/useViewerMembership';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { scheduleIdle } from '#utils/scheduleIdle';

@@ -5,7 +5,7 @@ import { useNavigationIntents } from '#platform/screen';
 import { useDataState } from '#hooks/app/useDataState';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
-import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';
+import { canDeleteShoppingList } from '#features/shoppingList/domain/shoppingListPermissions';
 import { useSetSelectedShoppingListId, useUser } from '#store/useAppStore';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { formatMonthDayYear } from '#utils/formatters/date';

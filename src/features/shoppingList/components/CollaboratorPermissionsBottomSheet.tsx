@@ -20,10 +20,16 @@ import {
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { useTranslation, type TranslationKey } from '#i18n';
+import { ROLE_ICONS } from '#features/shoppingList/components/collaboratorRoles';
 import {
   INVITE_ROLES,
-  ROLE_PERMISSIONS,
-} from '#features/shoppingList/components/collaboratorRoles';
+  roleRights,
+} from '#features/shoppingList/domain/shoppingListPermissions';
+import {
+  rightText,
+  roleDescription,
+} from '#features/shoppingList/utils/collaboratorText';
+import { formatRoleDisplay } from '#features/shoppingList/utils/ownershipHelpers';
 import { getCollaboratorDisplayName } from '#utils/formatters/memberFormatters';
 import { Text } from '#components/atoms/Text';
 
@@ -212,7 +218,6 @@ const CollaboratorPermissions: React.FC<
 
       <View style={styles.rolesContainer}>
         {INVITE_ROLES.map(role => {
-          const roleInfo = ROLE_PERMISSIONS[role];
           const isSelected = selectedRole === role;
 
           return (
@@ -225,18 +230,18 @@ const CollaboratorPermissions: React.FC<
               <View style={styles.roleHeader}>
                 <View style={styles.roleTitle}>
                   <Icon
-                    name={roleInfo.icon}
+                    name={ROLE_ICONS[role]}
                     size="md"
                     tone={isSelected ? 'primary' : 'textSecondary'}
                   />
                   <View>
-                    <Text role="bodyStrong">{t(roleInfo.labelKey)}</Text>
+                    <Text role="bodyStrong">{formatRoleDisplay(role, t)}</Text>
                     <Text
                       role="caption"
                       tone="secondary"
                       style={styles.roleDescription}
                     >
-                      {t(roleInfo.descriptionKey)}
+                      {roleDescription(role, t)}
                     </Text>
                   </View>
                 </View>
@@ -250,20 +255,18 @@ const CollaboratorPermissions: React.FC<
                     {t('collaboratorRoles.permissionsTitle')}
                   </Text>
                   <View style={styles.permissionsList}>
-                    {roleInfo.permissions.map((permission, index) => (
-                      <View key={index} style={styles.permissionItem}>
+                    {roleRights(role).map(({ right, isGranted }) => (
+                      <View key={right} style={styles.permissionItem}>
                         <Icon
-                          name={permission.granted ? 'checkmark' : 'close'}
+                          name={isGranted ? 'checkmark' : 'close'}
                           size="2xsPlus"
-                          tone={
-                            permission.granted ? 'success' : 'textSecondary'
-                          }
+                          tone={isGranted ? 'success' : 'textSecondary'}
                         />
                         <Text
                           role="caption"
-                          style={!permission.granted && styles.permissionDenied}
+                          style={!isGranted && styles.permissionDenied}
                         >
-                          {t(permission.labelKey)}
+                          {rightText(right, t)}
                         </Text>
                       </View>
                     ))}
