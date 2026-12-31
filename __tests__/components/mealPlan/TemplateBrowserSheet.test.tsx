@@ -1,5 +1,5 @@
 import React from 'react';
-import { screen } from '@testing-library/react-native';
+import { screen, userEvent } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aMealTemplate, noMealTemplates } from '#/test-utils/builders/mealPlan';
 import {
@@ -24,11 +24,26 @@ const openBrowser = (seed: Seed[], server = new EdgeServer()) =>
   );
 
 describe('TemplateBrowserSheet', () => {
-  it('lists the templates the device holds, under its title and search', () => {
-    openBrowser([aMealTemplate({ id: 't1', name: 'Weeknights' })]);
+  it('lists the templates the device holds, all of them or one category', async () => {
+    openBrowser([
+      aMealTemplate({ id: 't1', name: 'Weeknights', category: 'WEEKLY' }),
+    ]);
 
     expect(screen.getByText('Browse templates')).toBeTruthy();
     expect(screen.getByPlaceholderText('Search templates...')).toBeTruthy();
+    const all = screen.getByRole('button', {
+      name: t('templateBrowser.categoryAll'),
+    });
+    const monthly = screen.getByRole('button', { name: t('labels.monthly') });
+    expect(all).toBeSelected();
+    expect(screen.getByText('Weeknights')).toBeTruthy();
+
+    await userEvent.press(monthly);
+    expect(monthly).toBeSelected();
+    expect(all).not.toBeSelected();
+    expect(screen.queryByText('Weeknights')).toBeNull();
+
+    await userEvent.press(all);
     expect(screen.getByText('Weeknights')).toBeTruthy();
   });
 

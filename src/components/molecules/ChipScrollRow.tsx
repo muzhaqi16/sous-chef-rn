@@ -17,7 +17,10 @@ import Animated from 'react-native-reanimated';
 // `animatedRef`. RNGH's ScrollView, for horizontal scrolling inside a sheet.
 const AnimatedChipScrollView = Animated.createAnimatedComponent(ScrollView);
 
-export interface ChipOption<T> {
+/** What names a chip: never undefined, which `selected` reads as none. */
+type ChipKey = string | null;
+
+export interface ChipOption<T extends ChipKey> {
   key: T;
   label: string;
   /** A second line under the label, such as a plan's dates. */
@@ -27,7 +30,7 @@ export interface ChipOption<T> {
   testID?: string;
 }
 
-interface ChipScrollRowProps<T> {
+interface ChipScrollRowProps<T extends ChipKey> {
   options: ChipOption<T>[];
   /**
    * One choice, or each filter that is on when several can be. Omitted where a
@@ -47,7 +50,7 @@ interface ChipScrollRowProps<T> {
   trailing?: ReactNode;
 }
 
-export function ChipScrollRow<T>({
+export function ChipScrollRow<T extends ChipKey>({
   options,
   selected,
   onSelect,

@@ -33,6 +33,8 @@ import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { TEMPLATE_CATEGORY_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 
+const ALL_CATEGORIES = 'ALL';
+
 const keyExtractor = (item: MealTemplate) => item.id;
 
 const TemplateBrowserRenderItemComponent: React.FC<{
@@ -81,8 +83,8 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
   onSelectTemplate,
 }) => {
   const { t } = useTranslation('mealPlan');
-  const categories: ChipOption<TemplateCategory | undefined>[] = [
-    { key: undefined, label: t('templateBrowser.categoryAll') },
+  const categories: ChipOption<TemplateCategory | typeof ALL_CATEGORIES>[] = [
+    { key: ALL_CATEGORIES, label: t('templateBrowser.categoryAll') },
     ...TEMPLATE_CATEGORIES.map(key => ({
       key,
       label: t(TEMPLATE_CATEGORY_LABEL_KEYS[key]),
@@ -131,8 +133,10 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
           {/* Category chips */}
           <ChipScrollRow
             options={categories}
-            selected={selectedCategory}
-            onSelect={setSelectedCategory}
+            selected={selectedCategory ?? ALL_CATEGORIES}
+            onSelect={key =>
+              setSelectedCategory(key === ALL_CATEGORIES ? undefined : key)
+            }
             style={styles.chipScroll}
             contentContainerStyle={styles.chipRowContent}
             edgeFadeColor="surface"
