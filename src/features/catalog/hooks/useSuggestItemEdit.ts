@@ -36,7 +36,10 @@ export type ItemEditResult =
   | { status: 'duplicate' }
   | { status: 'updated' }
   | { status: 'imagesOnly' }
+  /** Nothing to suggest, which the person was told. */
   | { status: 'noChanges' }
+  /** Nothing changed on an item they write themselves: it is saved as it is. */
+  | { status: 'unchanged' }
   | { status: 'readOnly' }
   /** The item changed since the form opened; the caller offers a refresh. */
   | { status: 'conflict'; failure: SettledFailure }
@@ -130,6 +133,7 @@ export function useSuggestItemEdit() {
     // ValidationError *and* spends one of only 10 suggestions per hour.
     if (!hasChanges) {
       if (images.length === 0) {
+        if (writesItemDirectly(original)) return { status: 'unchanged' };
         alertService.alert(
           t('suggestItemEdit.noChangesTitle'),
           t('suggestItemEdit.noChangesBody'),
