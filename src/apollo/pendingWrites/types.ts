@@ -19,8 +19,12 @@ export interface WriteSubject {
    * choice it states, and that this one mints.
    */
   mints?: true | string;
-  /** The write deletes it, as a `Delete*Input` does. */
-  deletes?: true;
+  /**
+   * The write deletes it, as a `Delete*Input` does, in place of the unsent
+   * writes to it; `afterChanges` for one that goes behind them, as it states
+   * what they leave.
+   */
+  deletes?: true | 'afterChanges';
   /** Whose version the input states, where not its own: the row `orderedBy` names. */
   versionOf?: 'orderedBy';
 }

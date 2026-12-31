@@ -70,8 +70,13 @@ export const deletesItsSubject = ({
 }: {
   mutation: DocumentNode;
 }): boolean =>
-  subjectOf(mutation).deletes === true ||
+  subjectOf(mutation).deletes !== undefined ||
   (inputTypeNameOf(mutation)?.startsWith('Delete') ?? false);
+
+/** Whether a queued delete goes in place of the unsent writes to its rows. */
+export const supersedesChanges = (entry: { mutation: DocumentNode }): boolean =>
+  deletesItsSubject(entry) &&
+  subjectOf(entry.mutation).deletes !== 'afterChanges';
 
 /** The API's name for a write of one entity: `Create|Update|Delete<Type>Input`. */
 const ENTITY_WRITE_INPUT = /^(?:Create|Update|Delete)([A-Z][A-Za-z]*)Input$/;

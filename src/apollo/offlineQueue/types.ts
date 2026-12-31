@@ -217,8 +217,8 @@ export type ReplayReconciler = (
 export type ReplayReconcilerTable = Record<string, ReplayReconciler>;
 
 /**
- * Some elements of a batch as a write of their own. `mutation` names
- * another document where they cannot go on as the first: a list create's lines
+ * What is left of a write to send, as a write of its own. `mutation` names
+ * another document where it cannot go on as the first: a list create's lines
  * become an add to the list it made, as a create resent for it is refused.
  */
 export type NarrowedEntry = Pick<
@@ -236,4 +236,15 @@ export type NarrowedEntry = Pick<
 export type BatchNarrower = (
   mutation: QueuedMutation,
   places: ReadonlySet<number>,
+) => NarrowedEntry | null;
+
+/**
+ * What a replay's answer leaves to send of what was asked, such as the severity
+ * of a restriction the server held already. Null when nothing is left. Read
+ * while the device's rows still show what the person asked for since. IDEMPOTENT:
+ * a replay a killed app sends again leaves it again.
+ */
+export type ReplayFollowUp = (
+  mutation: QueuedMutation,
+  data: unknown,
 ) => NarrowedEntry | null;

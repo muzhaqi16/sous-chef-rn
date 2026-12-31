@@ -29,6 +29,7 @@ import { goingOutAs, heldAsSent, prepareReplay } from './prepareReplay';
 import type { FeedApplied } from '#apollo/feed/types';
 import { lastCleanAnswerAt } from './serverAnswers';
 import {
+  followUpOf,
   narrowToPlaces,
   narrowToRefusedRows,
   overwritesMergedQuantity,
@@ -118,7 +119,7 @@ const isSameInput = (
   other: OperationVariables | undefined,
 ): boolean => JSON.stringify(one) === JSON.stringify(other);
 
-/** The entry a batch becomes once narrowed to the rows that failed. */
+/** The entry a write becomes once only what is left of it goes. */
 const narrowedTo = (
   entry: QueuedMutation,
   { mutation = entry.mutation, ...rest }: NarrowedEntry,
@@ -128,6 +129,27 @@ const narrowedTo = (
   mutation,
   operationName: operationNameOf(mutation),
 });
+
+/** What `replayed` left to send, as a write that never went out, in its place. */
+const followUpEntry = (
+  replayed: QueuedMutation,
+  left: NarrowedEntry,
+): QueuedMutation => {
+  const now = Date.now();
+  return {
+    ...narrowedTo(replayed, left),
+    id: generateId(),
+    status: QueueStatus.PENDING,
+    agedFrom: now,
+    updatedAt: now,
+    retryCount: 0,
+    sent: undefined,
+    lastError: undefined,
+    faults: undefined,
+    overwrites: undefined,
+    conflictResends: undefined,
+  };
+};
 
 /** The refused entry that holds a row `ids` names, if one does. */
 type HolderOf = (ids: readonly string[]) => string | undefined;
@@ -190,6 +212,8 @@ export class QueueManager {
   private rewrittenThisDrain = new Map<string, OperationVariables>();
   /** Entries an adoption dropped or withdrew this drain, still in its snapshot. */
   private settledByAdoption = new Set<string>();
+  /** What the last replay left to send, which this drain sends next. */
+  private followUps: QueuedMutation[] = [];
 
   constructor(config: Partial<QueueConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -315,6 +339,7 @@ export class QueueManager {
     this.staleReferenceRetried.clear();
     this.rewrittenThisDrain.clear();
     this.settledByAdoption.clear();
+    this.followUps = [];
 
     // Recover entries a killed process left mid-replay: drains are serialized
     // by isProcessing, so any PROCESSING entry visible here is stranded debris,
@@ -369,7 +394,8 @@ export class QueueManager {
         .flatMap(held => this.orderedRowsOf(held)),
     );
     let refusedRows = queueStore.getRefusedRows(userId);
-    for (const queued of mutations) {
+    const toSend = [...mutations];
+    for (let queued = toSend.shift(); queued; queued = toSend.shift()) {
       // An adoption earlier in this drain settled it (a dropped removal, a
       // withdrawn overwrite); the snapshot still lists it.
       if (this.settledByAdoption.has(queued.id)) continue;
@@ -413,6 +439,7 @@ export class QueueManager {
 
       try {
         const result = await this.processMutation(mutation);
+        toSend.unshift(...this.followUps.splice(0));
         if (result.success) succeeded++;
         else failed++;
 
@@ -671,6 +698,9 @@ export class QueueManager {
       );
     }
 
+    // Decided before the later writes to its rows follow a merge below, as they
+    // tell what the person asked for since.
+    const left = followUpOf(mutation, data);
     // A replay runs with no `update` callback, so a server answer naming a
     // DIFFERENT row than the local write is settled here; the foreground path's
     // reconciliation returned when the call classified as `'queued'`.
@@ -678,6 +708,7 @@ export class QueueManager {
       this.adoptSurvivingRow(mutation, adoption),
     );
     if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data, sentAt);
+    if (left) this.keepFollowUp(mutation, left);
 
     // A resend under this key answers a failed element as it failed, so the
     // failed ones go on as a write of their own, under a key of its own.
@@ -699,6 +730,20 @@ export class QueueManager {
     // Still to send, so its rows show until it lands.
     if (narrowed) this.reopenNarrowed(narrowedTo(mutation, narrowed));
     throw new BatchRowDeferredError(mutation.operationName, failedRowCode);
+  }
+
+  /**
+   * Keeps what the answer left to send right behind the entry it is for, so it
+   * goes before the later writes to its rows, in this drain or a killed app's
+   * next. Its rows show until it lands.
+   */
+  private keepFollowUp(replayed: QueuedMutation, left: NarrowedEntry): void {
+    const stored = queueStore.getMutation(replayed.id);
+    if (!stored) return;
+    const next = followUpEntry(replayed, left);
+    queueStore.part(replayed.id, [stored, next]);
+    this.reopenNarrowed(next);
+    this.followUps.push(next);
   }
 
   private async handleMutationError(

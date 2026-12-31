@@ -103,6 +103,7 @@
       "PantryItemBatch": "package",
       "Purchase": "purchase",
       "Store": "store",
+      "DietaryRestriction": "dietary restriction",
       "BrandList": "brand list",
       "SavedRecipe": "saved recipe",
       "MealTemplateItem": "template meal",

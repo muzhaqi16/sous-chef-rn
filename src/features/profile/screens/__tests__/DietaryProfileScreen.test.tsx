@@ -568,6 +568,11 @@ describe('an avoided food picked again', () => {
       'NOT_FOUND',
       t('dietaryProfile.reasonLostFood', { name: PEANUTS.name }),
     ],
+    [
+      'changed on another device',
+      'VERSION_CONFLICT',
+      t('errors.changedElsewhereLatestShown'),
+    ],
     ['refused', 'FORBIDDEN', t('dietaryProfile.changeReasonFailed')],
   ] as const)(
     'says what became of a new reason for one %s',

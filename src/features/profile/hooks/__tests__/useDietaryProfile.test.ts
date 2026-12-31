@@ -1,12 +1,15 @@
 import { act } from '@testing-library/react-native';
 import { inLanguage } from '#/test-utils/inLanguage';
 import { anAccount } from '#/test-utils/builders/account';
+import { relaunch } from '#/test-utils/builders/deviceClient';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
+  queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import {
+  holdingRestrictions,
   restrictionSaves,
   restrictionsAnswered,
 } from '#/test-utils/builders/restrictions';
@@ -19,6 +22,7 @@ import {
 } from '#operations/user/user.generated';
 import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { alertService } from '#services/alertService';
+import { useStore } from '#store';
 import { useDietaryProfile } from '../useDietaryProfile';
 
 const PROFILE = {
@@ -370,11 +374,18 @@ describe('useDietaryProfile', () => {
   // An add of what the server holds, as of a product whose food is avoided,
   // answers the restriction held, whatever severity was sent.
   it.each([
-    ['PREFERENCE', 'ALLERGY', 'ALLERGY'],
-    ['ALLERGY', 'PREFERENCE', 'ALLERGY'],
+    ['PREFERENCE', 'ALLERGY', 'ALLERGY', [{ severity: 'ALLERGY' }]],
+    // Raised only from what it was held as: one made stricter since stands.
+    [
+      'PREFERENCE',
+      'INTOLERANCE',
+      'INTOLERANCE',
+      [{ severity: 'INTOLERANCE', expectedSeverity: 'PREFERENCE' }],
+    ],
+    ['ALLERGY', 'PREFERENCE', 'ALLERGY', []],
   ] as const)(
     'adds a food held as %s for %s: it ends as %s',
-    async (held, asked, ends) => {
+    async (held, asked, ends, raises) => {
       const bacon = (severity: RestrictionSeverity) => ({
         id: 'r-bacon',
         diet: null,
@@ -415,6 +426,94 @@ describe('useDietaryProfile', () => {
       expect(
         result.current.restrictions?.find(({ item }) => item)?.severity,
       ).toBe(ends);
+      expect(server.requestsFor(UpdateDietaryRestrictionDocument)).toEqual(
+        raises.map(raise => ({ input: { id: 'r-bacon', ...raise } })),
+      );
+    },
+  );
+
+  // With no connection nothing says it is held already until the queue's answer.
+  it.each([
+    ['alone', []],
+    ['with another in one request', ['SESAME']],
+  ] as const)(
+    'adds with no connection an allergy held as an intolerance, %s: it ends as an allergy',
+    async (_, others) => {
+      const server = new EdgeServer();
+      const held = holdingRestrictions(server, [
+        { id: 'r-peanut', intolerance: 'PEANUT', severity: 'INTOLERANCE' },
+      ]);
+      const device = { link: server.link, realLinks: true };
+      useStore.setState({ isOnline: false });
+      const { result, unmount } = renderHookOnDevice(
+        () => useDietaryProfile(),
+        { seed: [holding()], ...device },
+      );
+      await act(() =>
+        result.current.saveRestrictions(
+          (['PEANUT', ...others] as const).map(intolerance => ({
+            type: 'add',
+            id: `r-new-${intolerance}`,
+            restriction: { intolerance },
+            severity: 'ALLERGY',
+          })),
+        ),
+      );
+      unmount();
+      await act(() => relaunch());
+      useStore.setState({ isOnline: true });
+      await queueDrained();
+
+      expect([...held.values()]).toMatchObject([
+        { id: 'r-peanut', severity: 'ALLERGY' },
+        ...others.map(intolerance => ({
+          id: `r-new-${intolerance}`,
+          severity: 'ALLERGY',
+        })),
+      ]);
+      expect(restrictionSaves(server)).toHaveLength(2);
+      expect(restrictionSaves(server)[1]).toEqual([
+        { severityChange: { id: 'r-peanut', severity: 'ALLERGY' } },
+      ]);
+    },
+  );
+
+  // What the account holds already was never on this screen, so what the person
+  // makes of their own add since never lowers it or takes it off.
+  it.each([
+    ['takes off', { type: 'remove' }],
+    ['makes milder', { type: 'severity', severity: 'PREFERENCE' }],
+  ] as const)(
+    'leaves an intolerance as the account holds it when the person %s the allergy they added with no connection',
+    async (_, since) => {
+      const server = new EdgeServer();
+      const held = holdingRestrictions(server, [
+        { id: 'r-peanut', intolerance: 'PEANUT', severity: 'INTOLERANCE' },
+      ]);
+      useStore.setState({ isOnline: false });
+      const { result } = renderHookOnDevice(() => useDietaryProfile(), {
+        seed: [holding()],
+        link: server.link,
+        realLinks: true,
+      });
+      const add = {
+        type: 'add',
+        id: 'r-new',
+        restriction: { intolerance: 'PEANUT' },
+        severity: 'ALLERGY',
+      } as const;
+      await act(() => result.current.saveRestrictions([add]));
+      await act(() =>
+        result.current.saveRestrictions([{ ...since, id: 'r-new' }]),
+      );
+      useStore.setState({ isOnline: true });
+      await queueDrained();
+
+      const kept = { id: 'r-peanut', severity: 'INTOLERANCE' };
+      expect([...held.values()]).toMatchObject([kept]);
+      expect(
+        result.current.restrictions?.filter(row => row.intolerance),
+      ).toMatchObject([kept]);
     },
   );
 

@@ -2,6 +2,7 @@ import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import type {
   BatchNarrower,
+  ReplayFollowUp,
   ReplayReconciler,
 } from '#apollo/offlineQueue/types';
 import type { ReplayPreparer } from '#apollo/offlineQueue/replayPreparation';
@@ -72,6 +73,8 @@ export interface ReplayHooks {
   gone?: ReplayReconciler;
   /** A batch whose refused rows become a write of their own. */
   refusedRows?: BatchNarrower;
+  /** What the answer leaves to send, which goes before what waits on its rows. */
+  followUp?: ReplayFollowUp;
   /**
    * Overwrites the quantity a merged create combined, so moved onto the
    * surviving row it is withdrawn as a conflict: always, or only when its
@@ -133,6 +136,7 @@ export const defineRowWrite = <
     converged,
     gone,
     refusedRows,
+    followUp,
     overwritesQuantity,
     refused,
     ...queue
@@ -148,6 +152,7 @@ export const defineRowWrite = <
     converged,
     gone,
     refusedRows,
+    followUp,
     overwritesQuantity,
     refused,
   },

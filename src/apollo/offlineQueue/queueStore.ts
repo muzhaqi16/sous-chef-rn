@@ -10,12 +10,12 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
 import { QueueCapacityError, QueueStatus } from './types';
 import { logger } from '#utils/environment';
 import {
-  deletesItsSubject,
   dependencyIdsOf,
   holdsBack,
   localWriteOf,
   pendingWriteOf,
   queuedSubject,
+  supersedesChanges,
   withoutSubjects,
 } from './queuedSubject';
 import { heldAsSent } from './prepareReplay';
@@ -239,7 +239,7 @@ export class QueueStore {
     const queue = this.loadQueue();
 
     if (
-      deletesItsSubject(mutation) &&
+      supersedesChanges(mutation) &&
       this.supersedeByDelete(queue, mutation)
     ) {
       return;
@@ -420,7 +420,7 @@ export class QueueStore {
     });
   }
 
-  /** A batch as the entries it parts into, saved at once: a killed app loses no row. */
+  /** An entry as those it becomes, saved at once: a killed app loses none. */
   part(mutationId: string, parts: readonly QueuedMutation[]): void {
     this.saveQueue(
       this.loadQueue().flatMap(m => (m.id === mutationId ? parts : [m])),

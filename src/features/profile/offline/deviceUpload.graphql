@@ -8,3 +8,20 @@ query HeldReligiousDiet {
     }
   }
 }
+
+# What the account restricts, read before the upload raises one it holds milder.
+query HeldRestrictions {
+  me {
+    id
+    dietaryProfile {
+      id
+      restrictions {
+        id
+        diet
+        healthGoal
+        intolerance
+        severity
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@ import {
   deletesItsSubject,
   queuedSubject,
   subjectTypeOf,
+  supersedesChanges,
   withoutSubjects,
 } from '../queuedSubject';
 import type {
@@ -25,6 +26,7 @@ import {
 import {
   AddDietaryRestrictionDocument,
   BulkUpdateDietaryRestrictionsDocument,
+  RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
@@ -332,6 +334,15 @@ describe('deletesItsSubject', () => {
     ['an update', UpdateShoppingListItemDocument, false],
   ])('reads %s', (_label, mutation, expected) => {
     expect(deletesItsSubject({ mutation })).toBe(expected);
+  });
+
+  it('keeps the unsent writes before a removal that states what they left', () => {
+    const removal = { mutation: RemoveDietaryRestrictionDocument };
+    expect(deletesItsSubject(removal)).toBe(true);
+    expect(supersedesChanges(removal)).toBe(false);
+    expect(supersedesChanges({ mutation: DeletePantryItemDocument })).toBe(
+      true,
+    );
   });
 });
 

@@ -31,6 +31,10 @@ import {
   UpdateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import {
+  AddDietaryRestrictionDocument,
+  UpdateDietaryRestrictionDocument,
+} from '#operations/user/user.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
@@ -868,6 +872,152 @@ describe("a merged create's queued writes", () => {
 // naming it lands on the survivor, which the answer names; the rest of the
 // queue follows the user's rule: deltas move, sets do not. (A removal queued
 // after a use collapses into the removal before any replay.)
+/** Peanuts restricted as an allergy, which the account held as an intolerance. */
+describe('what a merged add leaves to send', () => {
+  const RAISE = {
+    restrictionChanges: [
+      { severityChange: { id: 'held', severity: 'ALLERGY' } },
+    ],
+  };
+  const restriction = (severity: string) => ({
+    __typename: 'DietaryRestriction',
+    id: 'held',
+    severity,
+  });
+  const answers = {
+    add: {
+      data: {
+        addRestriction: {
+          __typename: 'AddRestrictionPayload',
+          dietaryRestriction: restriction('INTOLERANCE'),
+        },
+      },
+    },
+    raise: (failure: { code: string } | null) => ({
+      data: {
+        bulkUpdateRestrictions: {
+          __typename: 'BulkUpdateRestrictionsPayload',
+          results: [
+            {
+              index: 0,
+              didSucceed: !failure,
+              failure: failure && { ...failure, disposition: 'FAIL' },
+              dietaryRestriction: failure ? null : restriction('ALLERGY'),
+            },
+          ],
+        },
+      },
+    }),
+    change: {
+      data: {
+        updateRestriction: {
+          __typename: 'UpdateRestrictionPayload',
+          dietaryRestriction: restriction('PREFERENCE'),
+        },
+      },
+    },
+  };
+
+  const queueAdd = () =>
+    queueStore.addMutation(
+      makeQueuedMutation({
+        id: 'add',
+        ...queuedMutationFor(AddDietaryRestrictionDocument),
+        variables: {
+          input: {
+            id: 'minted',
+            restrictionKind: { intolerance: 'PEANUT' },
+            severity: 'ALLERGY',
+          },
+        },
+        pendingWrite: {
+          id: 'held-add',
+          inputs: { fields: { itemName: 'Peanuts' } },
+        },
+        createdAt: NOW,
+      }),
+    );
+
+  /** What the person made of it after. */
+  const queueChange = () =>
+    queueStore.addMutation(
+      makeQueuedMutation({
+        id: 'change',
+        ...queuedMutationFor(UpdateDietaryRestrictionDocument),
+        variables: {
+          input: {
+            id: 'minted',
+            severity: 'PREFERENCE',
+            expectedSeverity: 'ALLERGY',
+          },
+        },
+        pendingWrite: { id: 'held-change', inputs: {} },
+        createdAt: NOW + 1,
+      }),
+    );
+
+  it('goes before the later writes to its row, under a key of its own', async () => {
+    queueAdd();
+    queueChange();
+    mockClient.mutate
+      .mockResolvedValueOnce(answers.add)
+      .mockResolvedValueOnce(answers.raise(null))
+      .mockResolvedValueOnce(answers.change);
+
+    await new QueueManager().processQueue();
+
+    expect(sentInputs().slice(1)).toEqual([
+      RAISE,
+      { id: 'held', severity: 'PREFERENCE', expectedSeverity: 'ALLERGY' },
+    ]);
+    const keys = mockClient.mutate.mock.calls.map(
+      ([{ context }]) => context.pendingWriteId,
+    );
+    expect(new Set(keys).size).toBe(3);
+    expect(queueStore.getPendingMutationsForUser('user-1')).toEqual([]);
+  });
+
+  it('is kept when the app is killed as it goes, and still goes first', async () => {
+    queueAdd();
+    queueChange();
+    mockClient.mutate.mockResolvedValueOnce(answers.add);
+    await new Promise<void>(sending => {
+      mockClient.mutate.mockImplementationOnce(() => {
+        sending();
+        return new Promise(() => {});
+      });
+      void new QueueManager().processQueue();
+    });
+    mockClient.mutate.mockClear();
+    queueStore.invalidateCache();
+    mockClient.mutate
+      .mockResolvedValueOnce(answers.raise(null))
+      .mockResolvedValueOnce(answers.change);
+
+    await new QueueManager().processQueue();
+
+    expect(sentInputs()).toEqual([
+      RAISE,
+      { id: 'held', severity: 'PREFERENCE', expectedSeverity: 'ALLERGY' },
+    ]);
+  });
+
+  it('is kept for the person when the server refuses it, named as they added it', async () => {
+    queueAdd();
+    mockClient.mutate
+      .mockResolvedValueOnce(answers.add)
+      .mockResolvedValueOnce(answers.raise({ code: ErrorCode.Forbidden }));
+    const manager = new QueueManager();
+    manager.setFailureHandler(handleQueueFailure);
+
+    await manager.processQueue();
+
+    expect(queueStore.getRefused()).toMatchObject([
+      { variables: { input: RAISE }, name: 'Peanuts' },
+    ]);
+  });
+});
+
 describe('a delta queued against a stack merged since', () => {
   const useOnMerged = {
     data: {

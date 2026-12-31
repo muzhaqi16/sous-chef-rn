@@ -5,6 +5,13 @@ import type {
   RestrictionSeverity,
 } from '#entities/account/domain/dietaryRestriction';
 
+/** A restriction the person changes, as they saw it. */
+export interface SeenRestriction {
+  readonly id: string;
+  /** The severity it showed; left out, the one the profile holds now. */
+  readonly seen?: RestrictionSeverity;
+}
+
 interface NewRestriction {
   readonly type: 'add';
   /** Minted on the device. */
@@ -12,22 +19,24 @@ interface NewRestriction {
   readonly restriction: RestrictionKind;
   readonly severity: RestrictionSeverity;
   readonly notes?: string;
-  /** The restriction that goes once this one stands, by its id. */
-  readonly replaces?: string;
+  /** The restriction that goes once this one stands. */
+  readonly replaces?: SeenRestriction;
 }
 
 /** One change to what a person restricts. */
 export type RestrictionChange =
   | NewRestriction
-  | {
+  | (SeenRestriction & {
       readonly type: 'severity';
-      readonly id: string;
       readonly severity: RestrictionSeverity;
-    }
-  | { readonly type: 'remove'; readonly id: string };
+    })
+  | (SeenRestriction & { readonly type: 'remove' });
 
-/** What became of a change: `gone` when its restriction was taken off elsewhere. */
-export type RestrictionOutcome = 'saved' | 'gone' | 'failed';
+/**
+ * What became of a change. Its restriction was taken off elsewhere: `gone`; or
+ * was changed there: `changed`, the profile showing it as it is.
+ */
+export type RestrictionOutcome = 'saved' | 'gone' | 'changed' | 'failed';
 
 /**
  * `changes` with each diet dropped for another of its group made one change
@@ -37,9 +46,12 @@ export function replacingDiets(
   changes: readonly RestrictionChange[],
   held: readonly { readonly id: string; readonly diet?: Diet | null }[],
 ): RestrictionChange[] {
-  const dropped = held.filter(({ id }) =>
-    changes.some(change => change.type === 'remove' && change.id === id),
-  );
+  const dropped = changes.flatMap(change => {
+    const row = held.find(({ id }) => id === change.id);
+    return change.type === 'remove' && row
+      ? [{ id: row.id, diet: row.diet, seen: change.seen }]
+      : [];
+  });
   const replaced = new Set<string>();
   const paired = changes.map((change): RestrictionChange => {
     if (change.type !== 'add') return change;
@@ -53,7 +65,7 @@ export function replacingDiets(
     );
     if (!old) return change;
     replaced.add(old.id);
-    return { ...change, replaces: old.id };
+    return { ...change, replaces: { id: old.id, seen: old.seen } };
   });
   return paired.filter(
     change => change.type !== 'remove' || !replaced.has(change.id),

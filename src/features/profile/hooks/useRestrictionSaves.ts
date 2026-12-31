@@ -159,12 +159,12 @@ export function useRestrictionSaves({
       }
       const change = await onChangeSeverity(held.id, severity);
       if (change === 'saved') return true;
-      alertService.alert(
-        t('labels.error'),
-        change === 'gone'
-          ? t('dietaryProfile.reasonLostFood', { name: food.name })
-          : t('dietaryProfile.changeReasonFailed'),
-      );
+      const told = {
+        gone: t('dietaryProfile.reasonLostFood', { name: food.name }),
+        changed: t('errors.changedElsewhereLatestShown'),
+        failed: t('dietaryProfile.changeReasonFailed'),
+      };
+      alertService.alert(t('labels.error'), told[change]);
       return false;
     },
   };

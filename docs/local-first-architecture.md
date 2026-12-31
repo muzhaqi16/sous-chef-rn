@@ -202,22 +202,24 @@ hook (`useAddShoppingRows`). `registry.data.ts` lists the writes, and `localWrit
 `LOCAL_WRITES`, `ROW_MUTATORS`, `REFUSED_WRITES` and the replay tables from them, keyed by operation name,
 because a write restored from the queue carries a deserialized document.
 
-| Part                          | Member                                                                                          | Does                                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Queue settings (`LocalWrite`) | `subject`                                                                                       | Names the row, where it is not the input's `id`, and whether it is minted or deleted  |
-|                               | `orderedBy`                                                                                     | Names what the write stays in order behind, beyond the rows it names                  |
-|                               | `restsOn`                                                                                       | Names the writes whose refusal, on a row its input names, keeps that row back unsent  |
-|                               | `recoverable`, `conflict`, `settlesFromFeed`                                                    | How a refusal, a stale write, a feed pull and a resend settle it                      |
-| Row mutator (`RowMutator`)    | `capture`                                                                                       | Once, as the write is made: reads from the rows what its caller did not pass          |
-|                               | `apply`                                                                                         | When made, over every newer server copy, after a restart: shows the change            |
-|                               | `removes`, `leftOut`                                                                            | Names the rows the write takes away, or its answer leaves out                         |
-|                               | `commit`                                                                                        | Once, as the answer lands: lands what the answer does not state                       |
-| Replay hooks (`ReplayHooks`)  | `prepare`, `mergeReporter`, `settled`, `converged`, `gone`, `refusedRows`, `overwritesQuantity` | How a replay is restated and settled                                                  |
-|                               | `refused`                                                                                       | The server refused it for good, on the field given: settles what lies beyond the rows |
+| Part                          | Member                                                                                                      | Does                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Queue settings (`LocalWrite`) | `subject`                                                                                                   | Names the row, where it is not the input's `id`, and whether it is minted or deleted  |
+|                               | `orderedBy`                                                                                                 | Names what the write stays in order behind, beyond the rows it names                  |
+|                               | `restsOn`                                                                                                   | Names the writes whose refusal, on a row its input names, keeps that row back unsent  |
+|                               | `recoverable`, `conflict`, `settlesFromFeed`                                                                | How a refusal, a stale write, a feed pull and a resend settle it                      |
+| Row mutator (`RowMutator`)    | `capture`                                                                                                   | Once, as the write is made: reads from the rows what its caller did not pass          |
+|                               | `apply`                                                                                                     | When made, over every newer server copy, after a restart: shows the change            |
+|                               | `removes`, `leftOut`                                                                                        | Names the rows the write takes away, or its answer leaves out                         |
+|                               | `commit`                                                                                                    | Once, as the answer lands: lands what the answer does not state                       |
+| Replay hooks (`ReplayHooks`)  | `prepare`, `mergeReporter`, `settled`, `converged`, `gone`, `refusedRows`, `followUp`, `overwritesQuantity` | How a replay is restated and settled                                                  |
+|                               | `refused`                                                                                                   | The server refused it for good, on the field given: settles what lies beyond the rows |
 
 Unstated, a subject is the input's `id`, minted by a `Create*Input` and deleted by a `Delete*Input`
 (`queuedSubject.ts`). A batch names its list with `key`; where an entry is an `@oneOf`, `mints` names
-the choice that mints, as `newRestriction` does in a save of several restrictions. Replay behaviour keeps its own registries, keyed by the same operation
+the choice that mints, as `newRestriction` does in a save of several restrictions. A delete takes the
+place of the unsent writes to its row, unless its subject says `deletes: 'afterChanges'`: a restriction's
+removal states the severity the changes before it left, so it goes behind them. Replay behaviour keeps its own registries, keyed by the same operation
 (`preparationRegistry.ts`, `replayRegistry.ts`): it loads unit lookups and reconcilers, and
 `LOCAL_WRITES` is on the launch path.
 
@@ -745,6 +747,13 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   row's own code and field (`QueueError.rows`), so a list of adds can say what is wrong with each. A delete of several rows settles as one of those
   the server took, so a refused row comes back with all that was under it, and one the server did not
   find counts as gone (`refusedElementsOf`).
+- **An answer can leave part of a write to send.** An add of something the person restricts already
+  answers the restriction as the account holds it, so a stricter severity asked for is still to land.
+  The write's `followUp` (`FOLLOW_UPS`) makes that a write of its own, saved behind its entry before
+  the entry settles and sent next, ahead of the later writes to its row. It reads the rows before those
+  writes move to the surviving row: one the person has since taken off, or made milder than the account
+  holds it, is not raised. Sent online, `useRestrictionWrites` raises it, and a guest's data going to
+  an existing account does in its upload, all by one rule (`restrictionRaises.ts`).
 - **A replay refused because its row is gone can settle silently.** A write that declares `gone`
   (collected into `GONE_REPLAYS`, `replayRegistry.ts`) treats a replayed `NotFoundError` as settled:
   its reconciler removes the row and what sits under it locally, and the entry dequeues with no

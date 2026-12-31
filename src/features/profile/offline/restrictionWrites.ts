@@ -2,16 +2,13 @@ import { useApolloClient } from '@apollo/client/react';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { isGoneCode } from '#apollo/utils/settleMutation';
 import { isVersionConflictCode } from '#apollo/utils/versionConflict';
-import {
-  isMilderSeverity,
-  restrictionLabel,
-  restrictionLabelKey,
-} from '#domain/dietary';
+import { restrictionLabel, restrictionLabelKey } from '#domain/dietary';
 import type { DietaryRestrictionFields } from '#entities/account/accountRows.generated';
 import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import type {
   RestrictionChange,
   RestrictionOutcome,
+  SeenRestriction,
 } from '#features/profile/domain/restrictionChange';
 import type {
   AddRestrictionInput,
@@ -29,6 +26,7 @@ import {
   removeDietaryRestrictionWrite,
   updateDietaryRestrictionWrite,
 } from './localWrites';
+import { raisesLeft, severityChangeInput } from './restrictionRaises';
 import { newRestrictionRow, restrictionKindInputOf } from './restrictionRow';
 
 /** The API's cap on the changes one request makes. */
@@ -73,10 +71,13 @@ const refusedAs = (code: string | null = null): Answer => ({
   refusal: { code },
 });
 
-/** Another device changed the restriction, or took it off, unseen here. */
-const isStale = ({ refusal }: Answer): boolean =>
-  !!refusal &&
-  (isGoneCode(refusal.code) || isVersionConflictCode(refusal.code));
+/** Another device took the restriction off, unseen here. */
+const isGone = ({ refusal }: Answer): boolean =>
+  !!refusal && isGoneCode(refusal.code);
+
+/** Another device changed the restriction, unseen here. */
+const isChanged = ({ refusal }: Answer): boolean =>
+  !!refusal && isVersionConflictCode(refusal.code);
 
 /**
  * Sends changes to what the person restricts: one as its own write, several in
@@ -106,25 +107,22 @@ export function useRestrictionWrites(held: readonly HeldRestriction[]) {
     present: 'none',
   });
 
-  // What is removed or held less strictly is so only as the person saw it: an
-  // allergy another device made of it since stands.
-  const asSeen = (id: string): RemoveRestrictionInput => ({
-    id,
-    expectedSeverity: held.find(row => row.id === id)?.severity,
+  // A restriction is changed or removed only as the person saw it: an allergy
+  // another device made of it since stands.
+  const seenOf = ({ id, seen }: SeenRestriction) =>
+    seen ?? held.find(row => row.id === id)?.severity;
+  const asSeen = (change: SeenRestriction): RemoveRestrictionInput => ({
+    id: change.id,
+    expectedSeverity: seenOf(change),
   });
 
   const readied = (change: RestrictionChange): ReadyChange => {
     if (change.type !== 'add') {
-      const { id } = change;
-      const changed = held.find(row => row.id === id);
+      const changed = held.find(({ id }) => id === change.id);
       const itemName = changed && restrictionLabel(changed, t);
-      if (change.type === 'remove') return { itemName, removal: asSeen(id) };
-      const { severity } = change;
-      const isMilder = changed && isMilderSeverity(severity, changed.severity);
-      return {
-        itemName,
-        change: { ...(isMilder ? asSeen(id) : { id }), severity },
-      };
+      return change.type === 'remove'
+        ? { itemName, removal: asSeen(change) }
+        : { itemName, change: severityChangeInput(change, seenOf(change)) };
     }
     const { id, restriction, severity, notes, replaces } = change;
     const row = newRestrictionRow(
@@ -146,7 +144,7 @@ export function useRestrictionWrites(held: readonly HeldRestriction[]) {
         restrictionKind: restrictionKindInputOf(restriction),
         severity,
         notes,
-        replaces: replaces === undefined ? undefined : asSeen(replaces),
+        replaces: replaces && asSeen(replaces),
       },
     };
   };
@@ -214,24 +212,34 @@ export function useRestrictionWrites(held: readonly HeldRestriction[]) {
   ): Promise<RestrictionOutcome[]> => {
     const ready = changes.map(readied);
     const answers = await send(ready);
-    // What is restricted already, as by a product's food, answers as held: a
-    // stricter severity is then a change of that one.
-    const raises = answers.flatMap(({ stands }, at) => {
-      const asked = ready[at];
-      if (!stands || !asked || !('add' in asked)) return [];
-      const { severity } = asked.add;
-      if (!isMilderSeverity(stands.severity, severity)) return [];
-      const { itemName } = asked;
-      return [{ at, raise: { itemName, change: { id: stands.id, severity } } }];
-    });
-    const raised = await send(raises.map(({ raise }) => raise));
-    const unraised = new Set(
-      raises.flatMap(({ at }, place) => (raised[place]?.refusal ? [at] : [])),
+    // A write still queued has no answer: its replay raises what is left.
+    const raises = raisesLeft(
+      answers.flatMap(({ stands }, at) => {
+        const sent = ready[at];
+        return stands && sent && 'add' in sent
+          ? [{ at, asked: sent.add, stands, itemName: sent.itemName }]
+          : [];
+      }),
     );
-    if ([...answers, ...raised].some(isStale)) void readFeedAgain();
-    return answers.map(({ refusal }, at) => {
-      if (!refusal) return unraised.has(at) ? 'failed' : 'saved';
-      return changes[at]?.type === 'severity' && isGoneCode(refusal.code)
+    const raised = await send(
+      raises.map(({ input, adds: [{ itemName }] }) => ({
+        itemName,
+        change: input,
+      })),
+    );
+    const settled = answers.map(
+      (answer, at) =>
+        raised.find(
+          ({ refusal }, place) =>
+            refusal && raises[place]?.adds.some(add => add.at === at),
+        ) ?? answer,
+    );
+    const isStale = settled.some(answer => isGone(answer) || isChanged(answer));
+    const latest = isStale ? await readFeedAgain() : null;
+    return settled.map((answer, at) => {
+      if (!answer.refusal) return 'saved';
+      if (isChanged(answer) && !latest?.error) return 'changed';
+      return changes[at]?.type === 'severity' && isGone(answer)
         ? 'gone'
         : 'failed';
     });

@@ -15,7 +15,7 @@ import {
   type AccountFields,
   type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
-import { restrictionLabel } from '#domain/dietary';
+import { isMilderSeverity, restrictionLabel } from '#domain/dietary';
 import {
   RestrictionSeverity,
   type RestrictionKindInput,
@@ -31,8 +31,13 @@ import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generat
 import {
   AddDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
+  UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
-import { HeldReligiousDietDocument } from './deviceUpload.generated';
+import {
+  HeldReligiousDietDocument,
+  HeldRestrictionsDocument,
+} from './deviceUpload.generated';
+import { severityChangeInput } from './restrictionRaises';
 
 const t = translateIn('profile');
 
@@ -155,6 +160,40 @@ const restrictionKindOf = ({
     : null;
 
 /**
+ * An account that restricts the same thing answers an add with its own, which
+ * is then still to take the severity stated on the phone, where stricter.
+ */
+const raisedToStated = ({
+  diet,
+  healthGoal,
+  intolerance,
+  severity,
+}: DietaryRestrictionFields): UploadSend =>
+  sendAtHeldVersion(
+    () => {
+      const client = requireApolloClient();
+      return rawQuery(client, HeldRestrictionsDocument, {});
+    },
+    UpdateDietaryRestrictionDocument,
+    ({ me }) => {
+      const held = me?.dietaryProfile?.restrictions.find(
+        other =>
+          other.diet === diet &&
+          other.healthGoal === healthGoal &&
+          other.intolerance === intolerance,
+      );
+      return held && isMilderSeverity(held.severity, severity)
+        ? {
+            input: severityChangeInput(
+              { id: held.id, severity },
+              held.severity,
+            ),
+          }
+        : null;
+    },
+  );
+
+/**
  * A new account takes the phone's settings, and an existing one keeps its own.
  * Both take what the person can't eat, which nothing may drop without a word.
  */
@@ -202,7 +241,7 @@ export const PROFILE_DEVICE_UPLOADS = {
       religiousDiet: 'The dietary profile states it',
     },
     after: ['account'],
-    sends: restriction => {
+    sends: (restriction, { account: receiving }) => {
       const restrictionKind = restrictionKindOf(restriction);
       if (!restrictionKind) return NOTHING_SENT;
       return {
@@ -214,7 +253,7 @@ export const PROFILE_DEVICE_UPLOADS = {
             notes: restriction.notes,
           },
         }),
-        details: [],
+        details: receiving === 'existing' ? [raisedToStated(restriction)] : [],
       };
     },
     label: restriction => restrictionLabel(restriction, t),

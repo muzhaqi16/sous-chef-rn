@@ -1,6 +1,7 @@
 import { errorService } from '#services/errorService';
 import {
   CONVERGED_REPLAYS,
+  FOLLOW_UPS,
   GONE_REPLAYS,
   MERGE_REPORTERS,
   MERGED_QUANTITY_OVERWRITES,
@@ -101,32 +102,56 @@ export const narrowToRefusedRows = (
   );
 
 /**
- * A batch's elements at `places`, as the entry they become, named for them;
- * null where the operation keeps the entry whole or the narrowing failed.
+ * What `leaves` makes of `entry`, named for what it changes; null for nothing
+ * left. Never throws: a failure is reported, and nothing is taken as left.
+ */
+function entryLeftOf(
+  entry: QueuedMutation,
+  what: string,
+  leaves: () => NarrowedEntry | null,
+): NarrowedEntry | null {
+  try {
+    const left = leaves();
+    const client = getApolloClient();
+    if (!left || !client) return left;
+    const { name: _whole, ...rest } = entry;
+    const name = nameOfEntry(client.cache, {
+      ...rest,
+      ...left,
+      mutation: left.mutation ?? entry.mutation,
+    });
+    return name ? { ...left, name } : left;
+  } catch (error) {
+    errorService.reportError(error, {
+      operation: `Queue ${what} failed for ${entry.operationName}`,
+    });
+    return null;
+  }
+}
+
+/**
+ * A batch's elements at `places`, as the entry they become; null where the
+ * operation keeps the entry whole or the narrowing failed.
  */
 export function narrowToPlaces(
   entry: QueuedMutation,
   places: ReadonlySet<number>,
 ): NarrowedEntry | null {
   const narrow = REFUSED_ROW_NARROWERS[entry.operationName];
-  if (!narrow) return null;
-  try {
-    const narrowed = narrow(entry, places);
-    const client = getApolloClient();
-    if (!narrowed || !client) return narrowed;
-    const { name: _whole, ...rest } = entry;
-    const name = nameOfEntry(client.cache, {
-      ...rest,
-      ...narrowed,
-      mutation: narrowed.mutation ?? entry.mutation,
-    });
-    return name ? { ...narrowed, name } : narrowed;
-  } catch (error) {
-    errorService.reportError(error, {
-      operation: `Queue batch narrowing failed for ${entry.operationName}`,
-    });
-    return null;
-  }
+  return narrow
+    ? entryLeftOf(entry, 'batch narrowing', () => narrow(entry, places))
+    : null;
+}
+
+/** What an accepted replay's answer leaves to send of what `entry` asked. */
+export function followUpOf(
+  entry: QueuedMutation,
+  data: unknown,
+): NarrowedEntry | null {
+  const followUp = FOLLOW_UPS[entry.operationName];
+  return followUp
+    ? entryLeftOf(entry, 'follow-up', () => followUp(entry, data))
+    : null;
 }
 
 /** Whether a queued write overwrites the quantity a merged create combined. */
