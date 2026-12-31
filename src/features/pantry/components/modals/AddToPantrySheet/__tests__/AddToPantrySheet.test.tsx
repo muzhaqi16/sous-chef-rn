@@ -284,8 +284,7 @@ async function search(server: EdgeServer, text: string) {
   await server.requested(ItemSuggestionsDocument, searches);
   await server.answered(ItemSuggestionsDocument, searches);
 }
-const result = (name: string) =>
-  screen.getByLabelText(t('a11y.quickAdd', { name }));
+const result = (name: string) => screen.getByText(name);
 
 /** Presses `label` on the alert last raised, as the person answers it. */
 const answerAlert = (label: string) => {

@@ -1325,9 +1325,7 @@ describe('the + menu', () => {
     await addFrom(t('labels.searchToAdd'));
     await addSheetOpened();
     await server.answered(ItemSuggestionsDocument);
-    fireEvent.press(
-      screen.getByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
-    );
+    fireEvent.press(screen.getByText('Milk'));
     await server.answered(AddItemToShoppingListDocument);
 
     expect(server.requestsFor(ItemSuggestionsDocument)).toContainEqual({

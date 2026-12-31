@@ -16,6 +16,8 @@ export interface SuggestionListItemProps {
   onDismiss?: () => void;
   /** When false, the row shows no photo even when it has one */
   showImage?: boolean;
+  /** Names the row's + for e2e. */
+  quickAddTestID?: string;
 }
 
 /** A suggestion row: the whole row and its + add the item. */
@@ -26,6 +28,7 @@ export const SuggestionListItem = ({
   onQuickAdd,
   onDismiss,
   showImage = true,
+  quickAddTestID,
 }: SuggestionListItemProps) => {
   const { t } = useTranslation('catalog');
   const addLabel = t('labels.addNamed', { name: title });
@@ -57,6 +60,7 @@ export const SuggestionListItem = ({
             <QuickAddButton
               onPress={onQuickAdd}
               accessibilityLabel={addLabel}
+              testID={quickAddTestID}
             />
           </>
         }
