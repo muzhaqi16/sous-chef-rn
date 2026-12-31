@@ -1,6 +1,6 @@
 import React from 'react';
-import { View } from 'react-native';
-import Slider from '@callstack/slider';
+import { Platform, View } from 'react-native';
+import Slider, { type ThumbProps } from '@callstack/slider';
 import { StyleSheet, withUnistyles } from 'react-native-unistyles';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
@@ -19,6 +19,15 @@ const ThemedSlider = withUnistyles(Slider, theme => ({
   minimumTrackColor: theme.colors.primary,
   maximumTrackColor: theme.colors.surfaceVariant,
 }));
+
+const Handle = ({ disabled = false }: ThumbProps) => {
+  const variantStyles = styles.useVariants({ disabled });
+  return <View style={variantStyles.handle} />;
+};
+
+// Android's own handle takes Material's purple and no other colour.
+// (@callstack/slider 6.0.0)
+const HANDLE = Platform.OS === 'android' ? Handle : undefined;
 
 const marksEvery = (step: number): readonly number[] =>
   PART_LEVELS.map((_, level) => level).filter(level => level % step === 0);
@@ -111,6 +120,7 @@ export const PartSlider: React.FC<PartSliderProps> = ({
           value={level}
           onValueChange={set}
           disabled={disabled}
+          thumb={HANDLE}
         />
       </View>
       <View style={styles.marks}>
@@ -147,6 +157,18 @@ export const PartSlider: React.FC<PartSliderProps> = ({
 const styles = StyleSheet.create(theme => ({
   slider: {
     height: theme.sizes.touchTarget.min,
+  },
+  // The size of the handle it stands in for, which its place on the track assumes.
+  handle: {
+    width: 4,
+    height: 44,
+    borderRadius: theme.radii.full,
+    variants: {
+      disabled: {
+        true: { backgroundColor: theme.colors.textTertiary },
+        false: { backgroundColor: theme.colors.primary },
+      },
+    },
   },
   // The words sit at the top of their targets, whose slack below takes no room.
   marks: {
