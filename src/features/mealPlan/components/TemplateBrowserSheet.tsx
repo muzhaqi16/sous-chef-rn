@@ -21,6 +21,7 @@ import {
   type ChipOption,
 } from '#components/molecules/ChipScrollRow';
 import { useMealTemplates } from '#features/mealPlan/hooks/useMealTemplates';
+import { useReadMealTemplateUsage } from '#features/mealPlan/hooks/useMealTemplateUsage';
 import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
 import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -71,6 +72,25 @@ const renderTemplate = ({ item }: { item: MealTemplate }) => (
 );
 
 const getTemplateItemType = () => 'item';
+
+/** The cards, with how often each template was used read for all of them once. */
+function TemplateList({ templates }: { templates: readonly MealTemplate[] }) {
+  useReadMealTemplateUsage();
+  return (
+    <FlashList
+      renderScrollComponent={BottomSheetScrollable}
+      data={templates}
+      maintainVisibleContentPosition={MVCP_DISABLED}
+      renderItem={renderTemplate}
+      keyExtractor={keyExtractor}
+      getItemType={getTemplateItemType}
+      {...FLASHLIST_DEFAULTS.bottomSheet}
+      style={styles.list}
+      contentContainerStyle={styles.listContent}
+      showsVerticalScrollIndicator={false}
+    />
+  );
+}
 
 interface TemplateBrowserSheetProps {
   visible: boolean;
@@ -151,18 +171,7 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
           />
         ) : (
           <TemplateBrowserProvider actions={{ onSelectTemplate }}>
-            <FlashList
-              renderScrollComponent={BottomSheetScrollable}
-              data={templates}
-              maintainVisibleContentPosition={MVCP_DISABLED}
-              renderItem={renderTemplate}
-              keyExtractor={keyExtractor}
-              getItemType={getTemplateItemType}
-              {...FLASHLIST_DEFAULTS.bottomSheet}
-              style={styles.list}
-              contentContainerStyle={styles.listContent}
-              showsVerticalScrollIndicator={false}
-            />
+            <TemplateList templates={templates} />
           </TemplateBrowserProvider>
         )}
       </View>

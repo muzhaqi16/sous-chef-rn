@@ -94,7 +94,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useDuplicateMealPlan`                                            | Recreates a held plan under new dates                                                        |
 | `useGenerateShoppingList`                                         | Derives a shopping list from the plan, its recipes and the pantry, and writes it local-first |
 | `useMealTemplates` / `useMealTemplate` / `useMealTemplateForEdit` | Held templates (search + category), one template grouped by day, the builder's edit read     |
-| `useMealTemplateUsage` / `usePlannedRecipe`                       | A template's usage counters, read online, and a planned meal's recipe card, row first        |
+| `useMealTemplateUsage` / `usePlannedRecipe`                       | Every template's use in one online read; a planned meal's recipe card, row first             |
 | `useMealTemplateActions`                                          | Plan from template, template from plan, delete template, duplicate template                  |
 | `useMealTemplateEditor`                                           | The template being built: its meals, a new one's held until it is saved, and every save      |
 | `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Don't suggest", and accepting it           |
