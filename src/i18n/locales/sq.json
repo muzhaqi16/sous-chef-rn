@@ -771,7 +771,8 @@
     "resetCrop": "Rivendos prerjen",
     "notificationSettings": "Cilësimet e njoftimeve",
     "requiredField": "{{label}}, i detyrueshëm",
-    "fieldError": "Gabim: {{error}}"
+    "fieldError": "Gabim: {{error}}",
+    "pageWithError": "{{label}}, ka diçka për të korrigjuar"
   },
   "toasts": {
     "mealUpdateFailed": "Përditësimi i vaktit dështoi",

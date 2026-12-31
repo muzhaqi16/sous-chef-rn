@@ -2,12 +2,14 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
+import { useTranslation } from '#i18n';
+import { Icon } from '#components/atoms/Icon';
 import { Text, type TextTone } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 
 export interface PageIndicatorItem {
   label: string;
-  /** When true, renders an error accent on the dot + label. */
+  /** When true, the dot is an alert mark and the label says it needs fixing. */
   hasError?: boolean;
 }
 
@@ -26,11 +28,9 @@ const normalize = (
   return { label: page.label, hasError: !!page.hasError };
 };
 
-type DotState = 'error' | 'selected' | 'idle';
+type DotState = 'selected' | 'idle';
 
-// A page with errors is flagged, not described, so its label is not error copy.
 const LABEL_TONE: Record<DotState, TextTone> = {
-  error: 'danger',
   selected: 'accent',
   idle: 'secondary',
 };
@@ -42,8 +42,9 @@ const PageIndicatorItemRow: React.FC<{
   hasError: boolean;
   onPress: () => void;
 }> = ({ label, testID, selected, hasError, onPress }) => {
-  const state: DotState = hasError ? 'error' : selected ? 'selected' : 'idle';
+  const state: DotState = selected ? 'selected' : 'idle';
   const variantStyles = styles.useVariants({ state });
+  const { t } = useTranslation('common');
 
   return (
     <AppPressable
@@ -52,15 +53,22 @@ const PageIndicatorItemRow: React.FC<{
       testID={testID}
       onPress={onPress}
       accessibilityRole="tab"
-      accessibilityLabel={label}
+      accessibilityLabel={hasError ? t('a11y.pageWithError', { label }) : label}
       accessibilityState={{ selected }}
       style={variantStyles.item}
     >
-      <View style={variantStyles.dot} />
+      {hasError ? (
+        <View style={variantStyles.mark}>
+          <Icon name="alert-circle" size={MARK_SIZE} tone="danger" />
+        </View>
+      ) : (
+        <View style={variantStyles.dot} />
+      )}
       <Text
         size="sm"
         weight={selected ? 'semibold' : 'regular'}
-        tone={LABEL_TONE[state]}
+        // Flagged, not described: the label is no error copy.
+        tone={hasError ? 'danger' : LABEL_TONE[state]}
       >
         {label}
       </Text>
@@ -96,6 +104,8 @@ export const PageIndicator: React.FC<PageIndicatorProps> = ({
 
 /** The dot's side, as drawn. */
 const DOT = 8;
+/** The alert mark's size, on the icon scale. */
+const MARK_SIZE = '2xsPlus';
 
 const styles = StyleSheet.create(theme => {
   // A page's dot and label are shorter than the platform floor, and a short
@@ -134,11 +144,17 @@ const styles = StyleSheet.create(theme => {
       borderRadius: theme.radii.full,
       variants: {
         state: {
-          error: { backgroundColor: theme.colors.error },
           selected: { backgroundColor: theme.colors.primary },
           idle: { backgroundColor: theme.colors.border },
         },
       },
+    },
+    // Bigger than the dot, pulled to take its space: no label moves.
+    mark: {
+      width: theme.sizes.icon[MARK_SIZE],
+      height: theme.sizes.icon[MARK_SIZE],
+      margin: (DOT - theme.sizes.icon[MARK_SIZE]) / 2,
+      justifyContent: 'center',
     },
   };
 });

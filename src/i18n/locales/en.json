@@ -771,7 +771,8 @@
     "resetCrop": "Reset crop",
     "notificationSettings": "Notification settings",
     "requiredField": "{{label}}, required",
-    "fieldError": "Error: {{error}}"
+    "fieldError": "Error: {{error}}",
+    "pageWithError": "{{label}}, needs fixing"
   },
   "toasts": {
     "mealUpdateFailed": "Failed to update meal",

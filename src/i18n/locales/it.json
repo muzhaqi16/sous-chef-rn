@@ -771,7 +771,8 @@
     "resetCrop": "Reimposta ritaglio",
     "notificationSettings": "Impostazioni notifiche",
     "requiredField": "{{label}}, obbligatorio",
-    "fieldError": "Errore: {{error}}"
+    "fieldError": "Errore: {{error}}",
+    "pageWithError": "{{label}}, c'è qualcosa da correggere"
   },
   "toasts": {
     "mealUpdateFailed": "Impossibile aggiornare il pasto",

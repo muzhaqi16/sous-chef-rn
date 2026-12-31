@@ -771,7 +771,8 @@
     "resetCrop": "Restablecer recorte",
     "notificationSettings": "Ajustes de notificaciones",
     "requiredField": "{{label}}, obligatorio",
-    "fieldError": "Error: {{error}}"
+    "fieldError": "Error: {{error}}",
+    "pageWithError": "{{label}}, hay algo que corregir"
   },
   "toasts": {
     "mealUpdateFailed": "No se pudo actualizar la comida",
