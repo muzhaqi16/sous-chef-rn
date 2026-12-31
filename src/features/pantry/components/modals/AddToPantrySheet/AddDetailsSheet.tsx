@@ -183,6 +183,11 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     setField('sizeUnitId', named.id);
     setField('sizeUnitType', named.type);
   };
+  const setAlertLevel = (typed: string) => {
+    setField('minQuantity', typed);
+    // The stock-up rule reads this level and reports on its own field.
+    if (isSubmitted) void trigger('restockQuantity');
+  };
   const [resolvingUnits, setResolvingUnits] = useState(false);
   const adoptTypedUnits = async () => {
     const typed = getValues();
@@ -332,6 +337,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
         {/* Page 4: Stock Settings */}
         <StockSettingsPage
           control={control}
+          onAlertLevelChange={setAlertLevel}
           levelUnit={unitNamedBy(unitId, unit) ?? null}
           storeName={storeName}
           setStoreName={setStoreName}

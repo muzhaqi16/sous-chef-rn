@@ -36,6 +36,7 @@ function Reporting() {
         movesTo={heldUnit(OUNCE)}
         levelUnit={heldUnit(OUNCE)}
         onUnitSelected={jest.fn()}
+        onAlertLevelChange={jest.fn()}
       />
       <SaveButton
         onPress={() => {

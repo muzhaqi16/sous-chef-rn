@@ -14,7 +14,11 @@ import {
   type StorageState,
 } from '#entities/pantryItem/domain/pantryItem';
 import { ITEM_CONDITION_OPTIONS } from '#features/pantry/utils/itemEnumLabels';
-import { stockLevelRule } from '#features/pantry/utils/stockLevelRule';
+import {
+  stockLevelRule,
+  stocksPastAlert,
+  stockUpBelowAlert,
+} from '#features/pantry/utils/stockLevelRule';
 import { fromDateKey, toDateKey } from '#domain/dateKey';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
@@ -29,7 +33,7 @@ import {
 // Pages, order and label keys are the ADD form's, declared once in the catalog's
 // `domain/`. `PageName` is an IDENTIFIER, never a tab label — resolve it
 // through `PAGE_LABEL_KEYS`. Only `TAB_FIELDS` below is this form's own.
-import type { PageName } from '#features/catalog/domain/itemForm';
+import { PAGES, type PageName } from '#features/catalog/domain/itemForm';
 import { parseFractionalInput } from '#utils/fractionUtils';
 
 const t = translateIn('pantry');
@@ -85,6 +89,17 @@ export const TAB_FIELDS: Record<PageName, readonly FieldName[]> = {
   Inventory: ['quantityInput', 'unit', 'minQuantity', 'restockQuantity'],
 };
 
+/**
+ * The tab to show once a save is refused over `fields`: the one open, where it
+ * holds one of them, else the first that does.
+ */
+export function tabToFix(fields: readonly string[], open: number): number {
+  const refused = PAGES.flatMap((page, index) =>
+    TAB_FIELDS[page].some(name => fields.includes(name)) ? [index] : [],
+  );
+  return refused.includes(open) ? open : refused[0] ?? open;
+}
+
 // The SAME message keys as `addPantryItemFormConfig.ts`, so the two cannot drift.
 export const editItemSchema = object({
   itemName: itemNameText(() => t('errors.itemNameRequired')),
@@ -100,7 +115,12 @@ export const editItemSchema = object({
   unit: string(), // Tracking unit
   unitId: string(),
   minQuantity: stockLevelRule,
-  restockQuantity: stockLevelRule,
+  restockQuantity: stockLevelRule.test(
+    'stocks-past-alert',
+    stockUpBelowAlert,
+    (value, context: { parent: Pick<PantryItemFormValues, 'minQuantity'> }) =>
+      stocksPastAlert(value, context.parent.minQuantity),
+  ),
   // All-or-nothing: `usePantryItemSubmission` drops the weight unless BOTH a
   // value and a resolved unit id are present, so not refusing the half-filled
   // pair discards what the user typed with nothing reported.

@@ -26,6 +26,8 @@ import { useUsesWithoutAccount } from '#store/useAppStore';
 export interface StockSettingsPageProps {
   /** The levels and the cost hand their `ref` over, so a failed submit focuses the first in error. */
   control: Control<AddPantryItemFormData>;
+  /** Writes the alert level, which the stock-up level is held to. */
+  onAlertLevelChange: (typed: string) => void;
   /** The unit both levels are in: the one the amount is counted in. */
   levelUnit: ShownUnit | null;
   storeName: string;
@@ -41,6 +43,7 @@ export interface StockSettingsPageProps {
 
 export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
   control,
+  onAlertLevelChange,
   levelUnit,
   storeName,
   setStoreName,
@@ -84,7 +87,7 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
               label={labelInUnit(t('labels.alertDownTo'), levelUnit)}
               error={fieldState.error?.message}
               value={field.value}
-              onChangeText={field.onChange}
+              onChangeText={onAlertLevelChange}
               placeholder={t('labels.eG2')}
               keyboardType="decimal-pad"
             />

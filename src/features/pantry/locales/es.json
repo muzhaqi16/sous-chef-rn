@@ -261,7 +261,9 @@
     "title": "Corregir el tamaño",
     "correct": "Corregir",
     "netWeightPrefix": "Tamaño del paquete: ",
-    "reasonPlaceholder": "¿Por qué se corrige el tamaño?"
+    "reasonPlaceholder": "¿Por qué se corrige el tamaño?",
+    "sizeNow": "El tamaño del paquete ahora es {{size}}",
+    "undoReason": "Corrección deshecha"
   },
   "addToPantry": {
     "amountLeft_one": "Queda {{amount}}",
@@ -445,7 +447,8 @@
     "editTitle": "Editar artículo de la despensa",
     "saved": "Guardado: {{name}}",
     "quantityStock": "Cantidad y existencias",
-    "placeholderBrand": "p. ej., Kellogg’s"
+    "placeholderBrand": "p. ej., Kellogg’s",
+    "stockUpBelowAlert": "No puede ser menor que el nivel de aviso"
   },
   "unitType": {
     "AREA": "Área",

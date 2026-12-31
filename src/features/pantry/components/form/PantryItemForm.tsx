@@ -22,6 +22,7 @@ import { NetWeightSection } from './NetWeightSection';
 import { tagFieldList, tagFieldText } from '#utils/validation/common';
 import {
   TAB_FIELDS,
+  tabToFix,
   type PantryItemFormValues,
 } from '#features/pantry/utils/pantryItemFormConfig';
 import {
@@ -69,12 +70,12 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     selectStorageLocation,
     selectNetWeightUnit,
     selectUnit,
+    setAlertLevel,
     saving,
     save,
   } = usePantryItemForm({
     itemId,
-    onFieldRefused: field =>
-      setCurrentPage(PAGES.findIndex(page => TAB_FIELDS[page].includes(field))),
+    onFieldsRefused: fields => setCurrentPage(open => tabToFix(fields, open)),
   });
   const { unsavedChanges, leave } = useFormScreenExit(isDirty);
 
@@ -142,7 +143,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     },
   ];
 
-  // Drives the red dot on PageIndicator.
+  // Marks the tab on PageIndicator.
   const tabHasError = (page: PageName) =>
     TAB_FIELDS[page].some(name => !!errors[name]);
   // `page` is the identifier, not the copy — resolve it to a label key.
@@ -196,6 +197,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
             pantryItemId={itemId}
             movesTo={movesTo}
             onUnitSelected={selectUnit}
+            onAlertLevelChange={setAlertLevel}
             levelUnit={levelUnit}
           />
 

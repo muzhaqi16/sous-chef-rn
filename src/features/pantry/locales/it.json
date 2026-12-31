@@ -261,7 +261,9 @@
     "title": "Correggi la dimensione",
     "correct": "Correggi",
     "netWeightPrefix": "Dimensione della confezione: ",
-    "reasonPlaceholder": "Perché stai correggendo la dimensione?"
+    "reasonPlaceholder": "Perché stai correggendo la dimensione?",
+    "sizeNow": "La dimensione della confezione ora è {{size}}",
+    "undoReason": "Correzione annullata"
   },
   "addToPantry": {
     "amountLeft_one": "Rimane {{amount}}",
@@ -445,7 +447,8 @@
     "editTitle": "Modifica articolo della dispensa",
     "saved": "Salvato: {{name}}",
     "quantityStock": "Quantità e scorte",
-    "placeholderBrand": "es., Kellogg’s"
+    "placeholderBrand": "es., Kellogg’s",
+    "stockUpBelowAlert": "Non può essere inferiore al livello di avviso"
   },
   "unitType": {
     "AREA": "Area",

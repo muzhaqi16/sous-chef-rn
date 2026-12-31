@@ -21,7 +21,11 @@ import {
   isWholeWhenSized,
   packageContentsFields,
 } from '#features/catalog/hooks/packageContentsRules';
-import { stockLevelRule } from '#features/pantry/utils/stockLevelRule';
+import {
+  stockLevelRule,
+  stocksPastAlert,
+  stockUpBelowAlert,
+} from '#features/pantry/utils/stockLevelRule';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 
 const t = translateIn('pantry');
@@ -125,7 +129,12 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
   condition: mixed<ItemCondition>().oneOf(ITEM_CONDITION_OPTIONS).defined(),
   tags: string().defined(),
   minQuantity: stockLevelRule,
-  restockQuantity: stockLevelRule,
+  restockQuantity: stockLevelRule.test(
+    'stocks-past-alert',
+    stockUpBelowAlert,
+    (value, context: { parent: AddPantryItemFormData }) =>
+      stocksPastAlert(value, context.parent.minQuantity),
+  ),
   storeName: string().defined(),
   storeId: string().nullable().defined(),
   costPerUnit: optionalMoneyRule(() => t('errors.invalidAmountPaid')),

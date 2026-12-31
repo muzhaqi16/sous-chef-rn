@@ -24,21 +24,18 @@ import {
 import { useSelectedHomeId, useSelectedPantryId } from '#store/useAppStore';
 import { reportValidationErrors } from '#utils/validation/common';
 import { usePantryItemFormData } from './usePantryItemFormData';
-import {
-  usePantryItemFormSubmit,
-  type RefusedField,
-} from './usePantryItemFormSubmit';
+import { usePantryItemFormSubmit } from './usePantryItemFormSubmit';
 
 interface PantryItemFormOptions {
   itemId: string;
-  /** A save was refused over this field, which says why. */
-  onFieldRefused: (field: RefusedField) => void;
+  /** A save was refused over these fields, each of which says why. */
+  onFieldsRefused: (fields: readonly string[]) => void;
 }
 
 /** A stack as its edit form holds it, and its save. */
 export function usePantryItemForm({
   itemId,
-  onFieldRefused,
+  onFieldsRefused,
 }: PantryItemFormOptions) {
   const {
     existingPantryItem: stack,
@@ -101,6 +98,12 @@ export function usePantryItemForm({
     if (isSubmitted) void trigger(['netWeightUnit', 'netWeight']);
   };
 
+  const setAlertLevel = (typed: string) => {
+    setField('minQuantity', typed);
+    // The stock-up rule reads this level and reports on its own field.
+    if (isSubmitted) void trigger(['minQuantity', 'restockQuantity']);
+  };
+
   const { handleSave, amountIn } = usePantryItemFormSubmit({
     itemId,
     currentPantryId,
@@ -109,7 +112,7 @@ export function usePantryItemForm({
     dirtyFields,
     resolveUnitId,
     reportFieldError: (field, message) => {
-      onFieldRefused(field);
+      onFieldsRefused([field]);
       setError(field, { type: 'server', message }, { shouldFocus: false });
     },
   });
@@ -140,7 +143,10 @@ export function usePantryItemForm({
     setSaving(true);
     await handleSubmit(
       typed => handleSave(typed, onSaved),
-      reportValidationErrors,
+      refused => {
+        onFieldsRefused(Object.keys(refused));
+        reportValidationErrors(refused);
+      },
     )();
     setSaving(false);
   };
@@ -165,6 +171,7 @@ export function usePantryItemForm({
     selectStorageLocation,
     selectNetWeightUnit,
     selectUnit,
+    setAlertLevel,
     saving,
     save,
   };

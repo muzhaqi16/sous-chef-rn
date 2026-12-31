@@ -261,7 +261,9 @@
     "title": "Correct the size",
     "correct": "Correct",
     "netWeightPrefix": "Package size: ",
-    "reasonPlaceholder": "Why is the size being corrected?"
+    "reasonPlaceholder": "Why is the size being corrected?",
+    "sizeNow": "Package size is now {{size}}",
+    "undoReason": "Correction undone"
   },
   "addToPantry": {
     "amountLeft_one": "{{amount}} left",
@@ -445,7 +447,8 @@
     "editTitle": "Edit pantry item",
     "saved": "Saved {{name}}",
     "quantityStock": "Quantity & stock",
-    "placeholderBrand": "e.g., Kellogg's"
+    "placeholderBrand": "e.g., Kellogg's",
+    "stockUpBelowAlert": "Can't be lower than the alert level"
   },
   "unitType": {
     "AREA": "Area",

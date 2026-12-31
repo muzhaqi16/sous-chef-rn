@@ -261,7 +261,9 @@
     "title": "Korrigjo madhësinë",
     "correct": "Korrigjo",
     "netWeightPrefix": "Madhësia e paketimit: ",
-    "reasonPlaceholder": "Pse po korrigjohet madhësia?"
+    "reasonPlaceholder": "Pse po korrigjohet madhësia?",
+    "sizeNow": "Madhësia e paketimit tani është {{size}}",
+    "undoReason": "Korrigjimi u zhbë"
   },
   "addToPantry": {
     "amountLeft_one": "Mbetet {{amount}}",
@@ -445,7 +447,8 @@
     "editTitle": "Ndrysho artikullin e qilarit",
     "saved": "U ruajt: {{name}}",
     "quantityStock": "Sasia dhe stoku",
-    "placeholderBrand": "p.sh., Kellogg’s"
+    "placeholderBrand": "p.sh., Kellogg’s",
+    "stockUpBelowAlert": "Nuk mund të jetë më i ulët se niveli i sinjalizimit"
   },
   "unitType": {
     "AREA": "Sipërfaqe",

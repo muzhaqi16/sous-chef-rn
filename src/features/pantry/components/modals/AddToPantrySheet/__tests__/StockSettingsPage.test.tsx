@@ -16,6 +16,7 @@ const Page = () => {
   return (
     <StockSettingsPage
       control={control}
+      onAlertLevelChange={jest.fn()}
       levelUnit={{ symbol: 'kg' }}
       storeName=""
       setStoreName={jest.fn()}
