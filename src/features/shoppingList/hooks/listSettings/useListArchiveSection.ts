@@ -13,6 +13,7 @@ import {
 interface ListArchiveOptions {
   listId: string | undefined;
   shoppingList: ListDetail | null;
+  isOwner: boolean;
   /** Leaves the screen, and the list, for the lists the person shops from. */
   closeSettings: () => void;
 }
@@ -21,6 +22,7 @@ interface ListArchiveOptions {
 export function useListArchiveSection({
   listId,
   shoppingList,
+  isOwner,
   closeSettings,
 }: ListArchiveOptions) {
   const { t } = useTranslation('shoppingList');
@@ -44,8 +46,13 @@ export function useListArchiveSection({
       ? t('shoppingListScreens.listStatusTemplate')
       : t('shoppingListScreens.listStatusActive');
 
+  const beforeChange = (list: ListDetail) => ({
+    ...list,
+    isMyDefault: isOwner && list.isDefault,
+  });
+
   const finishShop = async (list: ListDetail) => {
-    if (!(await complete(list))) return;
+    if (!(await complete(beforeChange(list)))) return;
     Telemetry.trackEvent('shop_finished', {
       from: 'list',
       bought: list.completedItems,
@@ -78,7 +85,7 @@ export function useListArchiveSection({
     },
     handleArchive: () => {
       if (!shoppingList) return;
-      void archive(shoppingList);
+      void archive(beforeChange(shoppingList));
       closeSettings();
     },
     handleRestore: () => {
@@ -88,7 +95,7 @@ export function useListArchiveSection({
     handleSaveAsTemplate: (name: string) => {
       if (!shoppingList) return;
       void keepAsTemplate(
-        shoppingList,
+        beforeChange(shoppingList),
         name.trim() || t('shoppingListScreens.thisList'),
       );
       closeSettings();

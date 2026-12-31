@@ -85,6 +85,7 @@ export const useListSettings = (listId: string | undefined) => {
   const archive = useListArchiveSection({
     listId,
     shoppingList,
+    isOwner: membership.isOwner,
     closeSettings,
   });
 

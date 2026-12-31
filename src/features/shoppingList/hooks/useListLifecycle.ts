@@ -5,6 +5,7 @@ import {
   type ListStatus,
 } from '#entities/shoppingList/domain/shoppingList';
 import { useCompleteShoppingList } from '#features/shoppingList/hooks/mutations/useCompleteShoppingList';
+import { useSetDefaultShoppingList } from '#features/shoppingList/hooks/mutations/useSetDefaultShoppingList';
 import { useMarkListTemplate } from '#features/shoppingList/offline/listStateWrites';
 import { useEditList } from '#features/shoppingList/offline/listWrites';
 import { showListAgain } from '#features/shoppingList/offline/shownList';
@@ -14,7 +15,11 @@ import { useSetSelectedShoppingListId } from '#store/useAppStore';
 type KeptList = Pick<ListDetail, 'id' | 'name' | 'status'>;
 
 /** A list as it stands before a change of its status, which Undo puts back. */
-type ListBefore = KeptList & Pick<ListDetail, 'completedAt' | 'templateName'>;
+type ListBefore = KeptList &
+  Pick<ListDetail, 'completedAt' | 'totalCost' | 'templateName'> & {
+    /** The default the viewer marked, which only an owner may. */
+    isMyDefault: boolean;
+  };
 
 /**
  * Takes a list out of the lists to shop from, and brings it back. Each says
@@ -25,6 +30,7 @@ export function useListLifecycle() {
   const { setStatus } = useEditList();
   const { completeList, reactivateList, completing, reactivating } =
     useCompleteShoppingList();
+  const { setAsDefault } = useSetDefaultShoppingList();
   const { markTemplate, sending: marking } = useMarkListTemplate({
     fallback: t('shoppingListScreens.failedToSaveTemplate'),
     present: 'toast',
@@ -44,8 +50,10 @@ export function useListLifecycle() {
 
   /** Puts `list` in the status it states, from `now`; whether it stands. */
   const putIn = (list: ListBefore, now: ListStatus): Promise<boolean> => {
-    const { id, name, status, completedAt, templateName } = list;
-    if (status === 'COMPLETED') return completeList(id, { completedAt });
+    const { id, name, status, completedAt, totalCost, templateName } = list;
+    if (status === 'COMPLETED') {
+      return completeList(id, { completedAt, totalCost });
+    }
     if (status === 'TEMPLATE') return markTemplate(id, templateName ?? name);
     return status === 'ACTIVE' && now === 'COMPLETED'
       ? reactivateList(id)
@@ -69,6 +77,10 @@ export function useListLifecycle() {
     // A template is no list to show.
     if (list.status !== 'TEMPLATE') setSelectedShoppingListId(list.id);
     toastService.success(putBackToast(list));
+    // The server passes the mark on as a list leaves ACTIVE and never gives it
+    // back. Offline the row still holds it, so only `list` says it was there.
+    const isToShopFrom = list.status !== 'TEMPLATE' && !isInArchive(list);
+    if (list.isMyDefault && isToShopFrom) await setAsDefault(list.id);
   };
 
   /** `write` shows at once, so the List moves off it; a refusal goes back to it. */
@@ -99,7 +111,15 @@ export function useListLifecycle() {
     /** To shop from again, whatever it was before it was put away. */
     restore: ({ id, name, status }: KeptList) =>
       putBack(
-        { id, name, status: 'ACTIVE', completedAt: null, templateName: null },
+        {
+          id,
+          name,
+          status: 'ACTIVE',
+          completedAt: null,
+          totalCost: null,
+          templateName: null,
+          isMyDefault: false,
+        },
         status,
       ),
     /** Each resolves whether the list was taken out. */

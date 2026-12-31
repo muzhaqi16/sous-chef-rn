@@ -36,8 +36,8 @@ export function useMarkListDefault(settle: WriteSettle) {
 }
 
 interface Completion {
-  /** In the list's currency. */
-  totalCost?: Money;
+  /** What was spent, in the list's currency; nothing is recorded without it. */
+  totalCost?: Money | null;
   /** Now unless stated; null keeps the time the server recorded. */
   completedAt?: string | null;
 }

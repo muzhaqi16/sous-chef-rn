@@ -82,7 +82,6 @@ export function useDeleteShoppingList() {
       await deleteInto(gone, ids);
     } catch {
       toastService.error(t('shoppingListSelector.deleteFailed'));
-      return gone;
     }
     if (gone.size > 0) {
       toastService.success(

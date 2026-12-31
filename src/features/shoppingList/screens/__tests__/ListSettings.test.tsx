@@ -454,6 +454,9 @@ const takingStatuses = () =>
     .answers(UpdateShoppingListDocument, { updateShoppingList: null })
     .answers(MarkShoppingListAsTemplateDocument, {
       markShoppingListAsTemplate: null,
+    })
+    .answers(MarkShoppingListAsDefaultDocument, {
+      markShoppingListAsDefault: null,
     });
 
 describe('its status, repeats, reminder and template', () => {
@@ -483,8 +486,51 @@ describe('its status, repeats, reminder and template', () => {
       expect(toastService.success).toHaveBeenLastCalledWith(
         t('shoppingListScreens.restoredToast', NAMED),
       );
+      expect(server.requestsFor(MarkShoppingListAsDefaultDocument)).toEqual([]);
     },
   );
+
+  // The server passes the mark to another list as this one leaves.
+  it.each(TAKEN_OUT)(
+    'is the default again, for its owner, when Undo brings it back once %s',
+    async (_label, { control, back }) => {
+      const server = openSettings(
+        { isDefault: true },
+        { server: takingStatuses() },
+      );
+
+      fireEvent.press(screen.getByText(t(control)));
+      await settledInAct(() => undefined);
+      await settledInAct(pressUndo);
+      await server.answered(MarkShoppingListAsDefaultDocument);
+
+      expect(server.requestsFor(back)).not.toEqual([]);
+      expect(
+        server.requestsFor(MarkShoppingListAsDefaultDocument),
+      ).toMatchObject([{ input: { id: 'sl1' } }]);
+    },
+  );
+
+  it('leaves the default to its owner when an editor takes it back', async () => {
+    const server = openSettings(
+      {
+        isDefault: true,
+        owner: ALEX,
+        collaborators: [
+          { personId: USER_ID, role: CollaboratorRole.Editor, canEdit: true },
+        ],
+      },
+      { server: takingStatuses() },
+    );
+
+    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+    await settledInAct(() => undefined);
+    await settledInAct(pressUndo);
+    await server.answered(MarkShoppingListAsActiveDocument);
+
+    expect(opened()).toBe('sl1');
+    expect(server.requestsFor(MarkShoppingListAsDefaultDocument)).toEqual([]);
+  });
 
   const COMPLETED_ON = '2026-12-20T12:00:00.000Z';
   it.each<
@@ -501,12 +547,20 @@ describe('its status, repeats, reminder and template', () => {
     ]
   >([
     [
-      'a completed list kept as a template, completed when it was',
-      { status: ListStatus.Completed, completedAt: COMPLETED_ON },
+      'a completed list kept as a template, completed when it was with what it cost',
+      {
+        status: ListStatus.Completed,
+        completedAt: COMPLETED_ON,
+        totalCost: { amount: 42.5, currencyCode: 'USD' },
+      },
       {
         control: 'labels.saveAsTemplate',
         back: CompleteShoppingListDocument,
-        backInput: { id: 'sl1', completedAt: COMPLETED_ON },
+        backInput: {
+          id: 'sl1',
+          completedAt: COMPLETED_ON,
+          totalPrice: { amount: '42.5', currencyCode: 'USD' },
+        },
         said: t('shoppingListScreens.backInArchiveToast', NAMED),
         shown: 'sl1',
       },
