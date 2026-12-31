@@ -254,8 +254,9 @@ input AddRestrictionInput {
   notes: String
   """
   The restriction this one takes the place of, removed in the same write as
-  removeRestriction removes it. It goes only when this one stands, added or already
-  held: refused, for either, both are left as they were.
+  removeRestriction removes it. It goes only when this one stands: refused, for
+  either, both are left as they were. Where the profile holds another of the same
+  thing, that one stands in its place, at the stricter of the two severities.
   """
   replaces: RemoveRestrictionInput
   """What the restriction restricts"""
@@ -2837,7 +2838,9 @@ input CreateMealPlanInput {
   name: String!
   """The period the plan is organised by"""
   planType: MealPlanType!
-  """The servings the plan is made for; 1 when omitted"""
+  """
+  The servings the plan is made for. Omitted, the defaultServings of the template it is made from, else 1
+  """
   servings: Int
   """
   The first day the plan covers, as YYYY-MM-DD: the caller's own calendar date
@@ -2962,12 +2965,18 @@ input CreateMealTemplateInput {
   """
   id: ID
   """
-  Initial items to add to the template. One it can't hold is left out and
-  answered in unsavedMeals; the template is made with the rest.
+  Initial items to add to the template. One it can't hold refuses the template,
+  unless shouldSkipRefusedMeals leaves it out.
   """
   items: [MealTemplateItemInput!]
   """Display name, 1 to 255 characters after trimming"""
   name: String!
+  """
+  Make the template without the meals it can't hold, and answer each in
+  unsavedMeals; false when omitted or null. An id another row holds refuses the
+  template either way.
+  """
+  shouldSkipRefusedMeals: Boolean
   """
   Free-form labels: at most 20, each 1 to 50 characters after trimming. Omitted or null stores none
   """
@@ -3044,7 +3053,7 @@ type CreateMealTemplatePayload implements MutationPayload {
   """The template created, with its meals"""
   mealTemplate: MealTemplate!
   """
-  The meals of items the template was made without, in input order; empty when it has them all
+  The meals of items shouldSkipRefusedMeals left out, in input order; empty when the template has them all
   """
   unsavedMeals: [UnsavedMeal!]!
 }
@@ -9607,7 +9616,7 @@ input MealSourceInput @oneOf {
   """
   mealPlanId: ID
   """
-  A template. Each meal is planned at its dayOffset from the new plan's first day. It counts the template's use, as templateId does
+  A template. Each meal is planned at its dayOffset from the new plan's first day, one with no servings of its own at the plan's. It counts the template's use, as templateId does
   """
   templateId: ID
 }
@@ -10540,7 +10549,7 @@ type Mutation {
   """
   Add a dietary restriction to the user's profile. One the profile already holds
   answers as it stands, converged, whatever severity is sent: change that with
-  updateRestriction.
+  updateRestriction. Sent with replaces, it holds the stricter severity instead.
   """
   addRestriction(
     """The restriction to add: what it restricts and how strictly"""
@@ -10814,7 +10823,8 @@ type Mutation {
   ): CreateMealPlanItemResult!
   """
   Create a new meal template with its meals, in one request. A meal it can't
-  hold is left out and answered in unsavedMeals.
+  hold refuses it, or with shouldSkipRefusedMeals is left out and answered in
+  unsavedMeals.
   """
   createMealTemplate(
     """The template to create, with any initial meals"""
@@ -21477,7 +21487,7 @@ type UncopiedMeal {
   """
   Why it can't be planned: NOT_FOUND when its recipe is gone or the caller can't
   see it, VALIDATION_FAILED when the recipe can't be shared with the plan's home or
-  the meal falls after the plan's last day.
+  the meal falls outside the plan's days.
   """
   failure: BatchElementFailure!
   """The id the copied meal would have had, which nothing holds"""
