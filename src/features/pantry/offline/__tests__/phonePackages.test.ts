@@ -19,7 +19,11 @@ import {
   usePantryItemDetail,
   usePantryItemsIn,
 } from '#entities/pantryItem/pantryItemData';
-import { countOfPieces } from '#entities/pantryItem/domain/stockCount';
+import {
+  countOfPieces,
+  type FoundStock,
+  WITH_THE_REST,
+} from '#entities/pantryItem/domain/stockCount';
 import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
 import { useWastePantryItemBatch } from '#features/pantry/hooks/mutations/useWastePantryItemBatch';
@@ -378,18 +382,18 @@ describe('recounting a stack', () => {
   type Recount = (
     phone: Phone,
     counted: number,
-    expiresOn?: string | null,
+    found?: FoundStock,
   ) => Promise<unknown>;
-  const adjust: Recount = (phone, counted, expiresOn = null) =>
+  const adjust: Recount = (phone, counted, found = WITH_THE_REST) =>
     phone.current.countStock('eggs', {
       count: { packages: countOfPieces(counted) },
-      expiresOn,
+      found,
     });
   const RECOUNTS: [string, Recount][] = [
     ['an adjustment', adjust],
     [
       'a stock check',
-      (phone, counted, expiresOn = null) => {
+      (phone, counted, found = WITH_THE_REST) => {
         const [stack] = phone.current.toCheck;
         return phone.current.recordCheck('p1', [
           {
@@ -399,8 +403,11 @@ describe('recounting a stack', () => {
             stillGood: null,
             choice: {
               answer: 'SOME_LEFT',
-              count: { packages: countOfPieces(counted) },
-              expiresOn,
+              counted: {
+                count: { packages: countOfPieces(counted) },
+                found,
+                bought: null,
+              },
             },
           },
         ]);
@@ -421,7 +428,7 @@ describe('recounting a stack', () => {
       );
 
       await act(async () => {
-        await recount(phone, 8, dated);
+        await recount(phone, 8, { from: 'here', expiresOn: dated });
       });
 
       expect(stackOn(phone)).toMatchObject({ quantity: 8, expiresOn: SOON });
@@ -436,6 +443,39 @@ describe('recounting a stack', () => {
         totalPrice: null,
         totalCost: dollars(1),
       });
+    },
+  );
+
+  it.each(
+    RECOUNTS.flatMap(([where, recount]) => [
+      { where, recount, counted: 8, left: 2, worth: 4 },
+      // They come whole, so the open one is of those, and half of it is gone.
+      { where, recount, counted: 7.5, left: 1.5, worth: 3 },
+    ]),
+  )(
+    'puts what $where finds just bought in a purchase of its own, $left of 2 left',
+    async ({ recount, counted, left, worth }) => {
+      const phone = onThePhone(eggs([SIX_SOON]));
+
+      await act(async () => {
+        await recount(phone, counted, { from: 'bought', paid: dollars(4) });
+      });
+
+      expect(stackOn(phone)).toMatchObject({
+        quantity: counted,
+        expiresOn: SOON,
+      });
+      expect(phone.current.packages).toHaveLength(2);
+      expect(phone.current.packages).toContainEqual(
+        expect.objectContaining({
+          quantity: left,
+          expiresOn: null,
+          isOpened: left < 2,
+          unitPrice: expect.objectContaining({ money: dollars(2) }),
+          totalPrice: dollars(4),
+          totalCost: dollars(worth),
+        }),
+      );
     },
   );
 
@@ -516,7 +556,7 @@ describe('recounting a stack', () => {
             open: { value: 250, of: 'contents' },
           },
         },
-        expiresOn: null,
+        found: WITH_THE_REST,
       });
     });
 

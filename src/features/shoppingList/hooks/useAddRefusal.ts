@@ -9,12 +9,12 @@ import type { ShoppingListPermissions } from './useShoppingListPermissions';
 export function useAddRefusal({
   canAddItems,
   resolved,
+  inArchive,
 }: ShoppingListPermissions): string | undefined {
   const { t } = useTranslation('shoppingList');
-  if (canAddItems) return undefined;
-  return resolved
-    ? t('shoppingListScreen.noAddPermission')
-    : t('labels.loading');
+  if (!resolved) return t('labels.loading');
+  if (!canAddItems) return t('shoppingListScreen.noAddPermission');
+  return inArchive ? t('shoppingListScreen.restoreToAdd') : undefined;
 }
 
 /** Why the person cannot edit the list's items, as `useAddRefusal` says it. */

@@ -38,7 +38,7 @@ import {
   scannedProductSchema,
   type ScannedProductFormContext,
   type ScannedProductFormValues,
-} from './scannedProductFormConfig';
+} from '#features/barcode/utils/scannedProductFormConfig';
 
 interface ScannedProductFormProps {
   row: ListedProduct;

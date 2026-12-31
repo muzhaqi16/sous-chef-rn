@@ -12,7 +12,7 @@ import {
   aShoppingList,
   type ShoppingListLineSeed,
 } from '#/test-utils/builders/shoppingList';
-import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
+import { getDeviceDecimalSeparator } from '#i18n/deviceLocale';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
@@ -22,8 +22,8 @@ import { useQuantityEditModal } from '../useQuantityEditModal';
 const t = translateIn('shoppingList');
 
 // The device's decimal separator is the device's.
-jest.mock('#utils/deviceLocale', () => ({
-  ...jest.requireActual('#utils/deviceLocale'),
+jest.mock('#i18n/deviceLocale', () => ({
+  ...jest.requireActual('#i18n/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 

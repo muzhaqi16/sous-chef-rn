@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import type { IconName } from '#components/atoms/Icon';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -29,7 +30,7 @@ import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/Spo
 import { InlineTourHint } from '#components/molecules/InlineTourHint';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useTutorialSession } from '#hooks/ui/tutorialSession';
+import { useTutorialSession } from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import {
   useHasOwnRecipe,
@@ -38,7 +39,11 @@ import {
 import { useUnavailableReason, useUserId } from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
-import { useRecipeScreen } from '#features/recipes/screens/useRecipeScreen';
+import {
+  useRecipeScreen,
+  type RecipeSearchMode,
+  type RecipeEmptyReason,
+} from '#features/recipes/hooks/useRecipeScreen';
 import { useSuggestionCounts } from '#features/recipes/hooks/useSuggestionCounts';
 import { RecipeFilterSheet } from '#features/recipes/components/RecipeFilterSheet';
 import { ActiveFilterChipsRow } from '#features/recipes/components/ActiveFilterChipsRow';
@@ -51,11 +56,17 @@ import { getRecipeTutorialSteps } from '#features/recipes/components/recipeTutor
 import { RecipeSearchInput } from '#features/recipes/components/RecipeSearchInput';
 import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
 
-type RecipeSearchMode = 'name' | 'ingredients';
 const SEARCH_MODES: readonly RecipeSearchMode[] = ['name', 'ingredients'];
 const SEARCH_MODE_LABEL: Record<RecipeSearchMode, TranslationKey<'recipes'>> = {
   name: 'recipes.searchByName',
   ingredients: 'recipes.searchByIngredients',
+};
+
+const EMPTY_ICON: Record<RecipeEmptyReason, IconName> = {
+  offline: 'cloud-offline-outline',
+  unfinished: 'alert-circle-outline',
+  noMatch: 'search-outline',
+  idle: 'restaurant-outline',
 };
 
 // ── Inner component (thin — delegates to useRecipeScreen facade) ──
@@ -141,8 +152,6 @@ const RecipeMainInner: React.FC = () => {
   );
   const unavailable = useUnavailableReason();
   const withoutAccount = unavailable === 'needsAccount';
-  // The server matches a pantry's food to recipes.
-  const canSearchByPantry = screen.hasPantryItems && !withoutAccount;
   const cookGuide = useTutorialSequence({
     tourId: GUIDE_TOURS.cook,
     steps: [
@@ -163,7 +172,7 @@ const RecipeMainInner: React.FC = () => {
         title: t('recipes.cookWithPantry'),
         subtitle: t('recipes.cookWithPantrySubtitle'),
         rectKey: 'pantryButton',
-        when: () => canSearchByPantry,
+        when: () => screen.canSearchByPantry,
       },
       // A recipe is cooked from the meal plan: the guide waits for that cook,
       // of whichever recipe the user opened and planned.
@@ -191,7 +200,7 @@ const RecipeMainInner: React.FC = () => {
     steps: getRecipeTutorialSteps(t, {
       hasSaved: () => hasSaved,
       hasOwnRecipe: () => hasOwnRecipe,
-      hasPantryItems: () => canSearchByPantry,
+      hasPantryItems: () => screen.canSearchByPantry,
     }),
     targetRects: {
       savedButton: buttonRects.savedButton ?? null,
@@ -254,20 +263,7 @@ const RecipeMainInner: React.FC = () => {
     toRecipeDetail(row.target);
   };
 
-  // Two ways to search: by name, or by what the pantry holds. The API cannot
-  // combine them, so they are modes; the filters narrow either.
   const filtersIngredients = useFeatureFlag('ingredientSearchFilters');
-  const [chosenSearchMode, setSearchMode] = useState<RecipeSearchMode>('name');
-  const searchMode: RecipeSearchMode = canSearchByPantry
-    ? chosenSearchMode
-    : 'name';
-  // A search belongs to the mode that ran it, so switching modes drops it and
-  // the list returns to suggestions. The picked ingredients stay picked.
-  const switchSearchMode = (mode: RecipeSearchMode) => {
-    if (mode === searchMode) return;
-    screen.clearSearch();
-    setSearchMode(mode);
-  };
 
   // The badge is a child of the labelled button, so the label carries its count.
   const filterAccessory: SearchBarAction = {
@@ -283,6 +279,13 @@ const RecipeMainInner: React.FC = () => {
           })
         : t('recipes.dietaryRestrictions'),
     badge: screen.activeFilterCount,
+  };
+
+  const emptyState = screen.emptyStateConfig && {
+    icon: EMPTY_ICON[screen.emptyStateConfig.reason],
+    title: screen.emptyStateConfig.title,
+    description: screen.emptyStateConfig.description,
+    action: screen.emptyStateConfig.action,
   };
 
   const ingredientNames = [...screen.selectedIngredients].join(', ');
@@ -369,11 +372,11 @@ const RecipeMainInner: React.FC = () => {
       <ListWithControls
         controls={
           <>
-            {canSearchByPantry ? (
+            {screen.canSearchByPantry ? (
               <ModeTabs<RecipeSearchMode>
                 options={SEARCH_MODES}
-                value={searchMode}
-                onChange={switchSearchMode}
+                value={screen.searchMode}
+                onChange={screen.switchSearchMode}
                 formatLabel={mode => t(SEARCH_MODE_LABEL[mode])}
                 tabTestID={recipesTestIDs.searchModeTab}
                 onTabLayout={(mode, rect) => {
@@ -382,7 +385,7 @@ const RecipeMainInner: React.FC = () => {
                 }}
               />
             ) : null}
-            {searchMode === 'name' ? (
+            {screen.searchMode === 'name' ? (
               <RecipeSearchInput
                 key={searchFieldKey}
                 onSearch={screen.handleTextSearch}
@@ -427,7 +430,7 @@ const RecipeMainInner: React.FC = () => {
             refreshing={screen.refreshing}
             onRefresh={screen.handleRefresh}
             emptyState={
-              screen.emptyStateConfig ?? (
+              emptyState ?? (
                 <NeedsAccountState
                   description={t('errors.searchNeedsAccount')}
                   {...(!screen.searchPerformed && {
@@ -517,7 +520,7 @@ const RecipeMainInner: React.FC = () => {
           onNext={cookGuide.advanceInPlace}
           onTargetPress={() => {
             if (cookGuide.currentStep?.featureId === 'recipe_tutorial_pantry') {
-              switchSearchMode('ingredients');
+              screen.switchSearchMode('ingredients');
               openIngredientSelector();
             }
             cookGuide.advance();
@@ -545,7 +548,7 @@ const RecipeMainInner: React.FC = () => {
                 toMyRecipes();
                 break;
               case 'recipe_tutorial_pantry':
-                switchSearchMode('ingredients');
+                screen.switchSearchMode('ingredients');
                 openIngredientSelector();
                 break;
               default:

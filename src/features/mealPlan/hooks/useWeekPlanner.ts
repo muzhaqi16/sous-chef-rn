@@ -9,6 +9,7 @@ import {
   acceptedWeek,
   plansToMake,
 } from '#features/mealPlan/domain/acceptedWeek';
+import type { DietaryVerdicts } from '#features/mealPlan/domain/dietaryFit';
 import {
   pickDinner,
   proposeWeek,
@@ -24,10 +25,7 @@ import {
 import { getMealPlanPermissions } from '#features/mealPlan/domain/mealPlanPermissions';
 import { useDinnersAround } from '#features/mealPlan/hooks/useDinnersAround';
 import { useGenerateShoppingList } from '#features/mealPlan/hooks/useGenerateShoppingList';
-import {
-  useScreenedWeek,
-  type Verdicts,
-} from '#features/mealPlan/hooks/useScreenedWeek';
+import { useScreenedWeek } from '#features/mealPlan/hooks/useScreenedWeek';
 import { useMealPlanCopies } from '#features/mealPlan/offline/mealPlanCopies';
 import {
   filledNightsNow,
@@ -66,7 +64,7 @@ interface Proposal {
   readonly basis: WeekBasis;
   readonly answers: PlannerAnswers;
   /** What the server found in the ingredients of each dinner considered. */
-  readonly verdicts: Verdicts;
+  readonly verdicts: DietaryVerdicts;
   /** The server's suggestions could not be read, so only saved recipes were chosen from. */
   readonly savedOnly: boolean;
 }

@@ -9,11 +9,10 @@ import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { TextRecognition } from '#native/TextRecognition';
-import { uploadTogether } from '#utils/uploadTogether';
+import { uploadTogether } from '#services/uploadTogether';
 import type { PreparedPhoto } from '#types/textRecognition';
+import { MAX_CAPTURE_PHOTOS } from '#features/recipes/domain/recipeLimits';
 
-/** The pages one capture reads, as `createRecipeCapture` takes them. */
-export const MAX_CAPTURE_PHOTOS = 3;
 /** Past this the upload is abandoned and the pages kept for another try. */
 const PHOTO_SEND_LIMIT_MS = 45_000;
 

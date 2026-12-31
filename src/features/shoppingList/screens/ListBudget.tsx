@@ -7,7 +7,7 @@ import { CostSummary } from '#features/shoppingList/components/listBudget/CostSu
 import { ListSavingsSection } from '#features/shoppingList/components/listBudget/ListSavingsSection';
 import { ListPriceSettings } from '#features/shoppingList/components/listBudget/ListPriceSettings';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { useListBudget } from './useListBudget';
+import { useListBudget } from '#features/shoppingList/hooks/useListBudget';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 

@@ -3,6 +3,7 @@ import type { DocumentNode } from 'graphql';
 import { anAccount, theDislikedFoods } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
+import { recipesAsked } from '#/test-utils/recipesAsked';
 import {
   aMealPlan,
   aPlannedMeal,
@@ -35,6 +36,7 @@ import {
   CreateMealPlanDocument,
   CreateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
+import { DinnersDietaryCheckDocument } from '#features/mealPlan/offline/dietaryCheck.generated';
 import { RecipeDietaryAlertsDocument } from '#features/recipes/hooks/useRecipeDietaryAlerts.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
@@ -579,7 +581,7 @@ describe('the proposed week', () => {
       ).toBeOnTheScreen();
       expect(
         night(3).queryByText(
-          t('labels.usesExpiringSoon', { names: 'Mushrooms', count: 1 }),
+          t('weekPlanner.reasonUsesExpiring', { names: 'Mushrooms', count: 1 }),
         ),
       ).not.toBeOnTheScreen();
     });
@@ -668,55 +670,64 @@ describe('what the household cannot eat', () => {
   const findingPeanutsIn = (
     recipeIds: readonly string[],
     { byName = false, ...options }: AnswerOptions & { byName?: boolean } = {},
-  ) =>
-    making().answersFrom(
-      RecipeDietaryAlertsDocument,
-      ({ recipeId }): AnswerOf<typeof RecipeDietaryAlertsDocument> => ({
-        recipe: {
-          id: recipeId,
-          pantryMatch: {
+  ) => {
+    const lineOf = (recipeId: string) => ({
+      id: `line-${recipeId}`,
+      dietaryAlerts:
+        !byName && recipeIds.includes(recipeId)
+          ? [{ state: 'CONTAINS' as const }]
+          : [],
+    });
+    return making()
+      .answersFrom(
+        DinnersDietaryCheckDocument,
+        variables => ({
+          recipePantryMatches: recipesAsked(variables).map(({ recipeId }) => ({
             hasDietaryConflict: byName && recipeIds.includes(recipeId),
+            ingredientMatches: [{ ingredient: lineOf(recipeId) }],
+          })),
+        }),
+        options,
+      )
+      .answersFrom(
+        RecipeDietaryAlertsDocument,
+        ({ recipeId }): AnswerOf<typeof RecipeDietaryAlertsDocument> => ({
+          recipe: {
+            id: recipeId,
+            ingredientsConnection: { edges: [{ node: lineOf(recipeId) }] },
           },
-          ingredientsConnection: {
-            edges: [
-              {
-                node: {
-                  id: `line-${recipeId}`,
-                  dietaryAlerts:
-                    !byName && recipeIds.includes(recipeId)
-                      ? [{ restriction: { id: 'allergy' } }]
-                      : [],
-                },
-              },
-            ],
-          },
-        },
-      }),
-      options,
-    );
+        }),
+        options,
+      );
+  };
+  const thePantry = aPantry({ id: 'p1', homeId: 'h1', selected: true });
 
-  it.each<[string, Parameters<typeof findingPeanutsIn>[1]]>([
-    ['', {}],
+  it.each<[string, Parameters<typeof findingPeanutsIn>[1], ...Seed[]]>([
+    ['', {}, thePantry],
     [
       ', where only the recipe as a whole breaks a restriction',
       { byName: true },
+      thePantry,
     ],
     [
       ', found beside a failure too',
       {
-        errors: ({ recipeId }) =>
-          recipeId === 'a' || recipeId === 'c' ? FAILED : [],
+        errors: variables =>
+          recipesAsked(variables).some(({ recipeId }) =>
+            ['a', 'c'].includes(recipeId),
+          )
+            ? FAILED
+            : [],
       },
+      thePantry,
     ],
+    [', in a home with no pantry', {}],
   ])(
     'is left out of the week, and of what a swap brings%s',
-    async (_, options) => {
+    async (_, options, ...pantry) => {
       openPlanner({
         server: findingPeanutsIn(['a', 'c'], options),
-        recipes: [
-          ...saved('a', 'b', 'c', 'd'),
-          aPantry({ id: 'p1', homeId: 'h1', selected: true }),
-        ],
+        recipes: [...saved('a', 'b', 'c', 'd'), ...pantry],
         home: withAllergy,
       });
       const user = userEvent.setup();
@@ -735,26 +746,53 @@ describe('what the household cannot eat', () => {
     },
   );
 
-  it.each([
-    ['offline', () => useStore.setState({ apiReachable: false }), making()],
+  it.each<[string, () => EdgeServer, ...Seed[]]>([
+    [
+      'offline',
+      () => {
+        useStore.setState({ apiReachable: false });
+        return making();
+      },
+      thePantry,
+    ],
     [
       'when the server cannot say',
-      () => undefined,
-      making().fails(
-        RecipeDietaryAlertsDocument,
-        new Error('Network request failed'),
-      ),
+      () =>
+        making().fails(
+          DinnersDietaryCheckDocument,
+          new Error('Network request failed'),
+        ),
+      thePantry,
+    ],
+    [
+      'when the server cannot say, in a home with no pantry',
+      () =>
+        making().fails(
+          RecipeDietaryAlertsDocument,
+          new Error('Network request failed'),
+        ),
+    ],
+    [
+      'when the server can read none of them',
+      () =>
+        making().answersFrom(DinnersDietaryCheckDocument, variables => ({
+          recipePantryMatches: recipesAsked(variables).map(() => null),
+        })),
+      thePantry,
     ],
     [
       'when the server finds nothing beside a failure',
-      () => undefined,
-      findingPeanutsIn([], { errors: FAILED }),
+      () => findingPeanutsIn([], { errors: () => FAILED }),
+      thePantry,
     ],
   ])(
     'is said not to have been checked on each dinner %s',
-    async (_, goThere, server) => {
-      goThere();
-      openPlanner({ server, home: withAllergy });
+    async (_, reach, ...pantry) => {
+      openPlanner({
+        server: reach(),
+        recipes: [...saved('a', 'b', 'c'), ...pantry],
+        home: withAllergy,
+      });
       const user = userEvent.setup();
       await chooseNights(user, 1, 2);
       await propose(user);
@@ -767,6 +805,23 @@ describe('what the household cannot eat', () => {
     },
   );
 
+  it('is asked of the server once for all the dinners proposed', async () => {
+    const server = openPlanner({
+      server: findingPeanutsIn([]),
+      recipes: [...saved('a', 'b', 'c'), thePantry],
+      home: withAllergy,
+    });
+    const user = userEvent.setup();
+    await chooseNights(user, 1, 2);
+    await propose(user);
+
+    expect(
+      server
+        .requestsFor(DinnersDietaryCheckDocument)
+        .map(asked => recipesAsked(asked).map(({ recipeId }) => recipeId)),
+    ).toEqual([shownOn(1, 2)]);
+  });
+
   it('asks nothing of the server for a household with no restrictions', async () => {
     const server = openPlanner();
     const user = userEvent.setup();
@@ -774,6 +829,7 @@ describe('what the household cannot eat', () => {
     await propose(user);
 
     expect(shownOn(1)).toEqual(['a']);
+    expect(server.requestsFor(DinnersDietaryCheckDocument)).toEqual([]);
     expect(server.requestsFor(RecipeDietaryAlertsDocument)).toEqual([]);
     expect(
       screen.queryByText(t('weekPlanner.notChecked')),

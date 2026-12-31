@@ -15,21 +15,9 @@ import { shownTags } from '#features/recipes/domain/recipeTags';
 import type { RecipeRowHint } from '#features/recipes/domain/recipeTarget';
 import { nameKey } from '#domain/nameKey';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
-import type { DataAttributionValue } from '#types/attribution';
+import type { RecipeDetails } from '#features/recipes/domain/recipeContent';
+import type { DataAttributionValue } from '#domain/attribution';
 import type { RefreshOutcome } from '#utils/refreshOutcome';
-
-/**
- * How much of a recipe there is to show. A catalog recipe the API has not
- * fetched carries only its name and image: `pending` until a save brings the
- * rest in, `unavailable` when its provider does not have it. Offline, one never
- * opened on this device is `held`: what the row showed.
- */
-export type RecipeDetails =
-  | 'complete'
-  | 'opening'
-  | 'pending'
-  | 'unavailable'
-  | 'held';
 
 const DETAILS_BY_FETCH: Record<CatalogFetchStatus, RecipeDetails> = {
   SYNCED: 'complete',

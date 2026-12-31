@@ -1,6 +1,7 @@
 import type { Amount, UnitType } from '#domain/measure';
 import type { ExpiryKind } from '#domain/expiry';
 import { firstNonBlank } from '#domain/firstNonBlank';
+import type { Money } from '#domain/money';
 import { lastOneOf, PART_LEVELS } from '#domain/partLevels';
 import { isSameQuantity } from '#domain/quantityText';
 import {
@@ -267,19 +268,6 @@ function recordedPackages(counted: CountedBy): CountOfPackages | null {
   }
 }
 
-/** Whether a package count says what is recorded, so nothing is to be saved. */
-export const isAsRecorded = (
-  counted: CountedBy,
-  { full, part }: CountedPackages,
-): boolean => {
-  const recorded = recordedPackages(counted);
-  return (
-    recorded !== null &&
-    full === recorded.full &&
-    snapStock(part - recorded.part) === 0
-  );
-};
-
 /** The packages counted beyond the record, an open one among them whole. */
 export function packagesBeyond(
   counted: CountedBy,
@@ -293,38 +281,12 @@ export function packagesBeyond(
 
 /**
  * Where stock counted beyond the record came from: it was here, dated as given
- * or with the rest where no date is, or it was just bought.
+ * or with the rest where no date is, or it was just bought, for `paid` where
+ * that is known.
  */
 export type FoundStock =
   | { readonly from: 'here'; readonly expiresOn: string | null }
-  | { readonly from: 'bought' };
+  | { readonly from: 'bought'; readonly paid: Money | null };
 
-/** Extra packages that were bought: what was there is counted, they are restocked. */
-export interface BoughtBeyond {
-  /** Whole packages, or pieces, to restock. */
-  readonly bought: number;
-  /** What is counted before them; null where the record was right. */
-  readonly before: CountOfPackages | null;
-  /** What is counted after them: the open one of a stack that held none. */
-  readonly after: CountOfPackages | null;
-}
-
-/**
- * A count whose extra packages were just bought. A purchase arrives whole, so
- * an open one is of what was there; where nothing was, it is one of those bought.
- */
-export function boughtBeyond(
-  counted: CountedBy,
-  count: CountOfPackages,
-): BoughtBeyond {
-  const bought = packagesBeyond(counted, count);
-  if (startedIn(count) === bought) {
-    return { bought, before: null, after: count.part > 0 ? count : null };
-  }
-  const before = { ...count, full: count.full - bought };
-  return {
-    bought,
-    before: isAsRecorded(counted, before) ? null : before,
-    after: null,
-  };
-}
+/** Where stock beyond the record goes when nobody says. */
+export const WITH_THE_REST: FoundStock = { from: 'here', expiresOn: null };

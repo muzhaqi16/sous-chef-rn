@@ -30,7 +30,7 @@ import {
 import {
   GetHomeInviteByTokenDocument,
   GetShoppingListInviteByTokenDocument,
-} from '../AcceptInvite.generated';
+} from '#features/shoppingList/hooks/useInviteByToken.generated';
 import { AcceptInvite } from '../AcceptInvite';
 
 const t = translateIn('shoppingList');

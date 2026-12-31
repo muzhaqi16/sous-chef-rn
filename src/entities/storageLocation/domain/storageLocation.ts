@@ -57,6 +57,17 @@ export interface StorageLocation {
   readonly runOutCount: number;
 }
 
+/**
+ * The state food takes when it is put there; null leaves it as chosen, since
+ * `NONE` is "not applicable".
+ */
+export const storageStateSetBy = (
+  location: { readonly storageState?: StorageState | null } | null,
+): StorageState | null =>
+  location?.storageState && location.storageState !== 'NONE'
+    ? location.storageState
+    : null;
+
 /** A capacity and its unit change together: an edit states both or neither. */
 type CapacityChange =
   | { readonly capacity?: undefined; readonly capacityUnitText?: undefined }

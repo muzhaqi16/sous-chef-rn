@@ -1,0 +1,668 @@
+import { act } from '@testing-library/react-native';
+import {
+  aPantry,
+  aPantryItem,
+  aUnit,
+  type CountedUnitSeed,
+  type PantryItemSeed,
+  type UnitSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
+import { saidRecorded } from '#/test-utils/stockMessages';
+import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
+import type { AlertButton } from '#platform/presenters';
+import { translateIn } from '#i18n';
+import { addDaysToKey, fromDateKey } from '#domain/dateKey';
+import { todayKey } from '#utils/dateUtils';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
+import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import {
+  ChangePantryItemUnitDocument,
+  PantryItemUnitChangePreviewDocument,
+} from '#features/pantry/hooks/usePantryUnitChange.generated';
+import type { PantryItemFormValues } from '#features/pantry/utils/pantryItemFormConfig';
+import {
+  usePantryItemFormSubmit,
+  type UsePantryItemFormSubmitParams,
+} from '../usePantryItemFormSubmit';
+
+const t = translateIn('pantry');
+
+type Params = UsePantryItemFormSubmitParams;
+
+const LITRE: UnitSeed = { symbol: 'L', type: 'VOLUME' };
+const KG: UnitSeed = { symbol: 'kg', type: 'WEIGHT' };
+const PIECE: UnitSeed = { symbol: 'pc' };
+const DOZEN: CountedUnitSeed = { symbol: 'doz', of: 'pc', factor: 12 };
+
+/** A unit's id, as the form holds the one picked. */
+const picked = (unit: UnitSeed) => aUnit(unit).id;
+
+/** A unit as a unit change's preview names it: by id. */
+const previewUnit = ({ symbol }: UnitSeed) => ({ id: aUnit({ symbol }).id });
+
+/** The units a change moves to, beside the milk's own. */
+const CHANGED_TO: readonly UnitSeed[] = [
+  KG,
+  { symbol: 'stick' },
+  { symbol: 'oz', type: 'WEIGHT' },
+];
+
+/** Two litres of milk, as the device holds it. */
+const milk = (over: Partial<PantryItemSeed> = {}) =>
+  aPantryItem({
+    id: 'milk',
+    name: 'Milk',
+    quantity: 2,
+    unit: LITRE,
+    ...over,
+  });
+
+/** The form as it opens on that milk. */
+const FORM: PantryItemFormValues = {
+  itemName: 'Milk',
+  quantityInput: '',
+  unit: 'L',
+  storageState: 'AMBIENT',
+  condition: 'GOOD',
+  location: '',
+  notes: '',
+  brand: '',
+  netWeight: '',
+  netWeightUnit: '',
+  netWeightUnitId: '',
+};
+
+/** A server that takes the edit, queued. */
+const taking = () =>
+  new EdgeServer().answers(UpdatePantryItemDocument, {
+    updatePantryItem: null,
+  });
+
+/**
+ * A server that previews moving `from` as held onto `to`, read at version 7,
+ * as an exact route to `after` (or one refused on `refusedField`), makes the
+ * change at version 8, and takes the writes after it.
+ */
+const changing = (
+  from: { quantity: number; unit: UnitSeed },
+  to: UnitSeed,
+  {
+    after = from.quantity,
+    refusedField,
+  }: { after?: number; refusedField?: string } = {},
+) =>
+  taking()
+    .answers(PantryItemUnitChangePreviewDocument, {
+      pantryItemUnitChangePreview: {
+        version: 7,
+        method: refusedField ? null : 'CONVERSION',
+        isExact: refusedField ? null : true,
+        willIgnoreQuantity: false,
+        fromUnit: previewUnit(from.unit),
+        toUnit: previewUnit(to),
+        quantityBefore: {
+          value: from.quantity,
+          unitId: previewUnit(from.unit).id,
+        },
+        quantityAfter: refusedField
+          ? null
+          : { value: after, unitId: previewUnit(to).id },
+        batches: [],
+        minQuantityAfter: null,
+        willDropNetWeight: false,
+        willDropPortions: false,
+        willDropThresholds: false,
+        conflictingPantryItemId: null,
+        displayAmountAfter: null,
+        refusal: refusedField
+          ? { code: 'VALIDATION_FAILED', fieldName: refusedField }
+          : null,
+      },
+    })
+    .answers(ChangePantryItemUnitDocument, {
+      changePantryItemUnit: {
+        __typename: 'ChangePantryItemUnitPayload',
+        pantryItem: { id: 'milk', version: 8 },
+      },
+    });
+
+/** The milk moved onto kilograms, which the server takes as it is. */
+const milkToKg = () => changing({ quantity: 2, unit: LITRE }, KG);
+
+interface Setup extends Partial<Params> {
+  stack?: Partial<PantryItemSeed>;
+  server?: EdgeServer;
+  /** What a typed unit resolves to, by what was typed. */
+  units?: Record<string, string>;
+  /** The unit the form holds picked: the milk's own unless stated. */
+  unitId?: string;
+  netWeightUnitId?: string;
+}
+
+function renderSave({
+  stack,
+  server = taking(),
+  units = {},
+  unitId = picked(LITRE),
+  netWeightUnitId = '',
+  ...over
+}: Setup = {}) {
+  const fakes = {
+    resolveUnitId: jest.fn(
+      async (_id: string | null, typed: string) => units[typed] ?? null,
+    ),
+    reportFieldError: jest.fn(),
+    onSaved: jest.fn(),
+  };
+  const { result } = renderHookOnDevice(
+    () =>
+      usePantryItemFormSubmit({
+        itemId: 'milk',
+        currentPantryId: 'p1',
+        existingPantryItem: withItsUnit(usePantryItem('milk')),
+        dirtyFields: {},
+        resolveUnitId: fakes.resolveUnitId,
+        reportFieldError: fakes.reportFieldError,
+        ...over,
+      }),
+    {
+      seed: [
+        aPantry({
+          id: 'p1',
+          locations: [{ id: 'loc-1', name: 'Chest freezer' }],
+          items: [milk(stack)],
+        }),
+        theReference({ units: CHANGED_TO.map(unit => ({ ...aUnit(unit) })) }),
+      ],
+      link: server.link,
+    },
+  );
+  /** Starts a save, as the Save button does. */
+  const start = (values: Partial<PantryItemFormValues> = {}) =>
+    result.current.handleSave(
+      { ...FORM, unitId, netWeightUnitId, ...values },
+      fakes.onSaved,
+    );
+  return {
+    ...fakes,
+    server,
+    start,
+    /** Saves and waits for the outcome. */
+    save: async (values: Partial<PantryItemFormValues> = {}) => {
+      await act(async () => {
+        await start(values);
+      });
+    },
+  };
+}
+
+/** Resolves with the next alert, as the user sees it. */
+const nextAlert = () =>
+  new Promise<{ message?: string; buttons: AlertButton[] }>(resolve => {
+    jest
+      .spyOn(alertService, 'alert')
+      .mockImplementationOnce((_title, message, buttons = []) =>
+        resolve({ message, buttons }),
+      );
+  });
+const pressed = (buttons: AlertButton[], style: 'cancel' | 'confirm') =>
+  buttons
+    .find(button => (style === 'cancel') === (button.style === 'cancel'))
+    ?.onPress?.();
+
+/** The operations the server received, oldest first. */
+const sent = (server: EdgeServer) =>
+  server.received.map(request => request.operation);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('refusing to save', () => {
+  it('says so with no pantry, and sends nothing', async () => {
+    const form = renderSave({
+      currentPantryId: null,
+      dirtyFields: { notes: true },
+    });
+
+    await form.save({ notes: 'Top shelf' });
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('labels.error'),
+      t('itemForm.noPantrySelected'),
+    );
+    expect(form.server.received).toEqual([]);
+  });
+
+  it('says so with no stack, and sends nothing', async () => {
+    const form = renderSave({
+      existingPantryItem: null,
+      dirtyFields: { notes: true },
+    });
+
+    await form.save({ notes: 'Top shelf' });
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('labels.error'),
+      t('errors.itemNotFound'),
+    );
+    expect(form.server.received).toEqual([]);
+  });
+});
+
+describe('the other fields', () => {
+  it('are saved with what was picked, never the unit', async () => {
+    const form = renderSave({
+      dirtyFields: {
+        notes: true,
+        unit: true,
+        location: true,
+        locationId: true,
+        brand: true,
+        brandId: true,
+      },
+    });
+
+    await form.save({
+      notes: 'Top shelf',
+      location: 'Chest freezer',
+      locationId: 'loc-1',
+      brand: 'Sunrise',
+      brandId: 'brand-1',
+    });
+
+    expect(sent(form.server)).toEqual(['UpdatePantryItem']);
+    expect(form.server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: {
+          id: 'milk',
+          version: 1,
+          storage: {
+            storageLocation: { id: 'loc-1' },
+            storageNotes: 'Top shelf',
+          },
+          brand: { id: 'brand-1' },
+        },
+      }),
+    ]);
+    expect(form.onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  // react-hook-form marks an edited list with a flag per entry.
+  it('count an edited list as a change', async () => {
+    const form = renderSave({ dirtyFields: { tags: [true, false] } });
+
+    await form.save({ tags: ['dairy'] });
+
+    expect(form.server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({ tags: ['dairy'] }),
+      }),
+    ]);
+  });
+
+  it('keep the form open when refused', async () => {
+    const form = renderSave({
+      server: new EdgeServer().answers(UpdatePantryItemDocument, {
+        updatePantryItem: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          message: 'The server’s own words',
+          issues: [],
+        },
+      }),
+      dirtyFields: { notes: true },
+    });
+
+    await form.save({ notes: 'Top shelf' });
+
+    expect(sent(form.server)).toEqual(['UpdatePantryItem']);
+    expect(form.onSaved).not.toHaveBeenCalled();
+    expect(saidRecorded()).toEqual([]);
+  });
+
+  it('close the form when nothing changed, sending nothing', async () => {
+    const form = renderSave();
+
+    await form.save();
+
+    expect(form.onSaved).toHaveBeenCalledTimes(1);
+    expect(form.server.received).toEqual([]);
+    expect(saidRecorded()).toEqual([]);
+  });
+
+  it.each<[string, Partial<Params>, Partial<PantryItemFormValues>, string]>([
+    [
+      'a new date',
+      { dirtyFields: { expirationDate: true } },
+      { expirationDate: fromDateKey(addDaysToKey(todayKey(), 14)) },
+      'Saved Milk | Expires in 14 days',
+    ],
+    [
+      'no date',
+      { dirtyFields: { expirationDate: true } },
+      { expirationDate: undefined },
+      'Saved Milk',
+    ],
+    [
+      'a new name',
+      { dirtyFields: { itemName: true } },
+      { itemName: 'Oat milk' },
+      'Saved Oat milk',
+    ],
+  ])('say the food was saved, with %s', async (_, over, values, said) => {
+    const form = renderSave({
+      stack: { expiresOn: addDaysToKey(todayKey(), -3) },
+      ...over,
+    });
+
+    await form.save(values);
+
+    expect(saidRecorded()).toEqual([said]);
+  });
+
+  it('send a typed net-weight unit by the id it resolves to', async () => {
+    const form = renderSave({
+      dirtyFields: { netWeight: true },
+      units: { oz: 'unit-oz' },
+    });
+
+    await form.save({ netWeight: '12', netWeightUnit: 'oz' });
+
+    expect(form.server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          packageSize: { value: 12, unit: { id: 'unit-oz' } },
+        }),
+      }),
+    ]);
+  });
+
+  it('report a net-weight unit it cannot resolve on its field, saving nothing', async () => {
+    const form = renderSave({ dirtyFields: { netWeight: true } });
+
+    await form.save({ netWeight: '12', netWeightUnit: 'ozz' });
+
+    expect(form.reportFieldError).toHaveBeenCalledWith(
+      'netWeightUnit',
+      t('errors.unknownUnit'),
+    );
+    expect(form.server.received).toEqual([]);
+  });
+});
+
+it('says a save failed when a step breaks, and keeps the form open', async () => {
+  const form = renderSave({ dirtyFields: { netWeight: true } });
+  form.resolveUnitId.mockRejectedValueOnce(new Error('boom'));
+
+  await form.save({ netWeight: '12', netWeightUnit: 'oz' });
+
+  expect(alertService.alert).toHaveBeenCalledWith(
+    t('labels.error'),
+    t('itemForm.updateFailed'),
+  );
+  expect(form.onSaved).not.toHaveBeenCalled();
+});
+
+describe('a unit change', () => {
+  /** Saves, waits for the change to be asked, and answers it. */
+  async function saveAnswering(
+    form: ReturnType<typeof renderSave>,
+    values: Partial<PantryItemFormValues>,
+    answer: 'cancel' | 'confirm' = 'confirm',
+  ) {
+    const asked = nextAlert();
+    const saving = form.start(values);
+    const { message, buttons } = await asked;
+    await act(async () => {
+      pressed(buttons, answer);
+      await saving;
+    });
+    return message;
+  }
+
+  it('is previewed at the amount given, and closes once made', async () => {
+    const form = renderSave({
+      server: changing({ quantity: 2, unit: LITRE }, KG, { after: 1 }),
+      unitId: picked(KG),
+      dirtyFields: { unit: true },
+    });
+
+    await saveAnswering(form, { unit: 'kg', quantityInput: '1' });
+
+    const setToOne = {
+      trackingUnit: { id: 'unit-kg' },
+      resolution: 'RECOUNT',
+      quantity: { value: 1, unit: { id: 'unit-kg' } },
+    };
+    expect(
+      form.server.requestsFor(PantryItemUnitChangePreviewDocument),
+    ).toContainEqual({ input: { id: 'milk', ...setToOne } });
+    // Made at the version the confirmed preview read, and nothing else sent.
+    expect(form.server.requestsFor(ChangePantryItemUnitDocument)).toEqual([
+      {
+        input: {
+          id: 'milk',
+          ...setToOne,
+          version: 7,
+        },
+      },
+    ]);
+    expect(sent(form.server)).toEqual([
+      'PantryItemUnitChangePreview',
+      'PantryItemUnitChangePreview',
+      'ChangePantryItemUnit',
+    ]);
+    expect(form.onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the net weight as one package when the server asks for it', async () => {
+    const form = renderSave({
+      server: changing({ quantity: 2, unit: LITRE }, KG, {
+        refusedField: 'packageSize',
+      }),
+      unitId: picked(KG),
+      dirtyFields: { unit: true },
+      netWeightUnitId: 'unit-oz',
+    });
+
+    await form.save({ unit: 'kg', netWeight: '32', netWeightUnit: 'oz' });
+
+    expect(
+      form.server.requestsFor(PantryItemUnitChangePreviewDocument),
+    ).toContainEqual({
+      input: {
+        id: 'milk',
+        trackingUnit: { id: 'unit-kg' },
+        packageSize: { value: 32, unit: { id: 'unit-oz' } },
+      },
+    });
+  });
+
+  it('asks against how the stack reads now', async () => {
+    const form = renderSave({
+      stack: {
+        quantity: 12,
+        unit: PIECE,
+        displayUnit: DOZEN,
+        displayAmount: { value: 1, unit: 'doz' },
+      },
+      server: changing({ quantity: 12, unit: PIECE }, PIECE),
+      unitId: picked(PIECE),
+      dirtyFields: { unit: true },
+    });
+
+    const asked = await saveAnswering(form, {
+      unit: 'pc',
+      quantityInput: '12',
+    });
+
+    expect(asked).toContain(
+      t('unitChange.beforeAfter', { before: '1 doz', after: '12 pc' }),
+    );
+  });
+
+  // 11 pc reads "11 pc", though the stack can be shown in dozens.
+  it('counts pieces in the dozen they can be shown in, where a count is given', async () => {
+    const form = renderSave({
+      stack: { quantity: 11, unit: PIECE, displayUnit: DOZEN },
+      server: changing({ quantity: 11, unit: PIECE }, PIECE),
+      unitId: picked(DOZEN),
+      dirtyFields: { unit: true },
+    });
+
+    await form.save({ unit: 'doz' });
+    expect(form.server.received).toEqual([]);
+
+    await saveAnswering(form, { unit: 'doz', quantityInput: '1' });
+    expect(form.server.requestsFor(ChangePantryItemUnitDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          resolution: 'RECOUNT',
+          quantity: { value: 1, unit: { id: 'unit-doz' } },
+        }),
+      }),
+    ]);
+  });
+
+  // The server moves the version on every write and refuses a stale one, so
+  // the edit locks at the version the change's answer left.
+  it('saves the other edits once made, never the unit itself', async () => {
+    const form = renderSave({
+      server: milkToKg(),
+      unitId: picked(KG),
+      dirtyFields: { unit: true, notes: true },
+    });
+
+    await saveAnswering(form, { unit: 'kg', notes: 'Top shelf' });
+
+    expect(form.server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: {
+          id: 'milk',
+          version: 8,
+          storage: { storageNotes: 'Top shelf' },
+        },
+      }),
+    ]);
+  });
+
+  // The change converts the levels the stack holds, whatever unit they are in.
+  it('saves a low-stock level first, in the unit it was asked in', async () => {
+    const form = renderSave({
+      server: milkToKg(),
+      unitId: picked(KG),
+      dirtyFields: { unit: true, minQuantity: true },
+    });
+
+    await saveAnswering(form, { unit: 'kg', minQuantity: '1' });
+
+    expect(sent(form.server)).toEqual([
+      'UpdatePantryItem',
+      'PantryItemUnitChangePreview',
+      'ChangePantryItemUnit',
+    ]);
+    expect(form.server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          thresholds: { minQuantity: { value: 1, unit: { id: 'unit-L' } } },
+        }),
+      }),
+    ]);
+  });
+
+  it('saves nothing else, and keeps the form open, when not made', async () => {
+    const form = renderSave({
+      server: milkToKg(),
+      unitId: picked(KG),
+      dirtyFields: { unit: true, notes: true },
+    });
+
+    await saveAnswering(form, { unit: 'kg', notes: 'Top shelf' }, 'cancel');
+
+    expect(sent(form.server)).toEqual(['PantryItemUnitChangePreview']);
+    expect(form.onSaved).not.toHaveBeenCalled();
+  });
+
+  it('resolves a typed unit before changing to it', async () => {
+    const form = renderSave({
+      server: changing({ quantity: 2, unit: LITRE }, { symbol: 'stick' }),
+      unitId: '',
+      units: { sticks: 'unit-stick' },
+    });
+
+    await saveAnswering(form, { unit: 'sticks' });
+
+    expect(
+      form.server.requestsFor(PantryItemUnitChangePreviewDocument),
+    ).toContainEqual({
+      input: { id: 'milk', trackingUnit: { id: 'unit-stick' } },
+    });
+  });
+
+  it('reports a typed unit it cannot resolve on its field, sending nothing', async () => {
+    const form = renderSave({
+      unitId: '',
+    });
+
+    await form.save({ unit: 'sticks of' });
+
+    expect(form.reportFieldError).toHaveBeenCalledWith(
+      'unit',
+      t('errors.unknownUnit'),
+    );
+    expect(form.server.received).toEqual([]);
+  });
+});
+
+describe('taking food out of the freezer', () => {
+  it.each<{
+    why: string;
+    from: 'FROZEN' | 'REFRIGERATED';
+    to: 'AMBIENT' | 'FROZEN' | 'REFRIGERATED';
+    quantity?: number;
+    told: boolean;
+  }>([
+    { why: 'into the fridge', from: 'FROZEN', to: 'REFRIGERATED', told: true },
+    { why: 'onto the shelf', from: 'FROZEN', to: 'AMBIENT', told: true },
+    { why: 'never frozen', from: 'REFRIGERATED', to: 'AMBIENT', told: false },
+    {
+      why: 'nothing left',
+      from: 'FROZEN',
+      to: 'REFRIGERATED',
+      quantity: 0,
+      told: false,
+    },
+  ])(
+    'says to eat it soon after thawing, $why: $told',
+    async ({ from, to, quantity = 2, told }) => {
+      const info = jest.spyOn(toastService, 'info').mockImplementation();
+      const form = renderSave({
+        stack: { storageState: from, quantity },
+        dirtyFields: { storageState: true },
+      });
+
+      await form.save({ storageState: to });
+
+      expect(form.onSaved).toHaveBeenCalledTimes(1);
+      expect(info.mock.calls).toEqual(
+        told
+          ? [
+              [
+                t('freeze.thawed', { name: 'Milk' }),
+                { detail: t('freeze.thawedTip') },
+              ],
+            ]
+          : [],
+      );
+      expect(saidRecorded()).toEqual(told ? [] : ['Saved Milk']);
+    },
+  );
+});

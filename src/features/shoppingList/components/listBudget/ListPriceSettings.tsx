@@ -16,7 +16,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
   listPriceSettingsSchema,
   type ListPriceSettingsValues,
-} from './listPriceSettingsFormConfig';
+} from '#features/shoppingList/utils/listPriceSettingsFormConfig';
 
 type Store = { id: string; name: string };
 

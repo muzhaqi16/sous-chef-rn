@@ -21,6 +21,6 @@ Review rules; lint and `check-compiler-bailouts` hold the rest. Why:
 - Clear store state from an effect with a store action, not a `useState` setter; a re-run stays idempotent by re-reading the store.
 - A SharedValue is not React state: keep it for the worklet and a `useState` for React, updated together in one helper. (react-native-reanimated 4.9.0)
 - `InteractionManager` is gone from React Native (reading it throws in development): use `requestIdleCallback`. (react-native 0.88.2)
-- In a feature, a hook that renders, picks an icon or reaches a device sits beside its UI, and a shape both layers read goes in the feature's `types.ts`.
+- In a feature, a hook that renders, picks an icon, opens a screen or reaches a device sits beside its UI, every other in `hooks/`, and a shape both layers read goes in the feature's `types.ts`.
 - Every member a hook returns is read by production code; an unread one is wired or deleted, never allowlisted.
 - A core hook navigates with `useNavigationIntents()` and `useScreenFocusEffect()`; a UI component uses `useAppNavigation`.

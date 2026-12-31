@@ -2,7 +2,7 @@ import type { StateCreator } from 'zustand';
 import type { RootState } from '../index';
 import type { TelemetryConfig } from '#services/telemetry/types';
 import { Environment } from '#utils/environment';
-import { getDeviceTimezone } from '#utils/deviceLocale';
+import { getDeviceTimezone } from '#i18n/deviceLocale';
 import { deviceRegion } from '#domain/regionCurrency';
 import { usageConsentRequiresOptIn } from '#domain/usageConsentRegion';
 

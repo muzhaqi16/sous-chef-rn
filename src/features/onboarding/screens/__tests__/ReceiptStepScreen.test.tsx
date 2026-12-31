@@ -18,7 +18,7 @@ import { CreateHomeDocument } from '#operations/home/home.generated';
 import { useStore } from '#store';
 import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import {
-  CreatePantryItemDocument,
+  BulkCreatePantryItemsDocument,
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -30,7 +30,7 @@ import {
   type OnboardingSetupStatus,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
-import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/hooks/useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
 
 const t = translateIn('onboarding');
@@ -63,7 +63,7 @@ const answering = () =>
         pageInfo: { hasNextPage: false, endCursor: null },
       },
     })
-    .answers(CreatePantryItemDocument, { createPantryItem: null })
+    .answers(BulkCreatePantryItemsDocument, { bulkCreatePantryItems: null })
     .answers(DeletePantryItemDocument, { deletePantryItem: null })
     .answers(GetMyPendingInvitesDocument, {
       me: { id: 'user-1', pendingHomeInvitesConnection: { edges: [] } },
@@ -166,15 +166,19 @@ describe('ReceiptStepScreen', () => {
 
     await press(user, 'Milk');
     await press(user, t('onBoarding.addItemSingular', { count: 1 }));
-    await server.answered(CreatePantryItemDocument);
+    await server.answered(BulkCreatePantryItemsDocument);
     await act(async () => undefined);
 
-    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+    expect(server.requestsFor(BulkCreatePantryItemsDocument)).toEqual([
       {
-        input: expect.objectContaining({
-          pantryId: 'pantry-1',
-          item: { id: 'milk' },
-        }),
+        input: {
+          items: [
+            expect.objectContaining({
+              pantryId: 'pantry-1',
+              item: { id: 'milk' },
+            }),
+          ],
+        },
       },
     ]);
     expectSummary();
@@ -203,7 +207,7 @@ describe('ReceiptStepScreen', () => {
 
     await press(user, t('labels.continue'));
 
-    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+    expect(server.requestsFor(BulkCreatePantryItemsDocument)).toEqual([]);
     expectSummary();
   });
 
@@ -244,7 +248,7 @@ describe('ReceiptStepScreen', () => {
     });
     await press(user, t('labels.continue'));
 
-    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+    expect(server.requestsFor(BulkCreatePantryItemsDocument)).toEqual([]);
     expectSummary();
   });
 
@@ -269,7 +273,7 @@ describe('ReceiptStepScreen', () => {
     await skip(user);
 
     expectSummary();
-    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+    expect(server.requestsFor(BulkCreatePantryItemsDocument)).toEqual([]);
   });
 
   describe('before setup has made the pantry', () => {

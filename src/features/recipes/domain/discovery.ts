@@ -51,8 +51,6 @@ export interface RecipeSuggestion {
   readonly missingIngredientCount: number;
   /** How many of its ingredients the pantries hold. */
   readonly usedIngredientCount: number;
-  /** The stock about to expire that it uses, as the pantry's rows name it. */
-  readonly expiringItemNames: readonly string[];
   /** The foods it needs that the person doesn't like, in the app's language. */
   readonly dislikedFoodNames: readonly string[];
   /** The mean of its reviews, 1 to 5; null with none. */

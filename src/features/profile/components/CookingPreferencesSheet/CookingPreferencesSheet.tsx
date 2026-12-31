@@ -15,7 +15,7 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
   cookingPreferencesSchema,
   type CookingPreferencesFormValues,
-} from './cookingPreferencesFormConfig';
+} from '#features/profile/utils/cookingPreferencesFormConfig';
 
 interface CookingPreferencesSheetProps {
   visible: boolean;

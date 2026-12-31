@@ -2,6 +2,7 @@ import type { TranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import type { MembershipRole } from '#entities/home/domain/home';
+import { knownEntry } from '#utils/closedEnum';
 import { personName } from '#utils/formatters/memberFormatters';
 /**
  * Ownership, roles and user info for shopping lists and homes. An owner is
@@ -245,5 +246,7 @@ export function formatRoleDisplay(
   role: CollaboratorRole | MembershipRole | null,
   translate: Translate<'shoppingList'>,
 ): string {
-  return role ? translate(ROLE_LABEL_KEYS[role]) : translate('labels.unknown');
+  return translate(
+    (role && knownEntry(ROLE_LABEL_KEYS, role)) ?? 'labels.unknown',
+  );
 }

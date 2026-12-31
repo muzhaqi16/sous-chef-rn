@@ -15,7 +15,7 @@ import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import {
   buildCapacityUnitOptions,
   type StorageLocationFields,
-} from '#features/catalog/components/storageLocationFormConfig';
+} from '#features/catalog/utils/storageLocationFormConfig';
 import { motion } from '#theme/motion';
 
 interface StorageLocationAdvancedSectionProps {

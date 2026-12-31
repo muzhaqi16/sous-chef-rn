@@ -1,4 +1,5 @@
-import { skipToken, useQuery } from '@apollo/client/react';
+import { useEffect } from 'react';
+import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
 import { useNutritionTargetsChange } from '#entities/account/accountData';
 import { moneyOf } from '#entities/currency/moneyData';
 import type {
@@ -9,6 +10,9 @@ import type {
 } from '#entities/mealPlan/domain/planFigures';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/app/useDataState';
+import { fetchPage } from '#hooks/utils/fetchPage';
+import { errorService } from '#services/errorService';
+import { isApiUnavailable } from '#store/networkAccessors';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import {
   usePlanServerChange,
@@ -69,6 +73,7 @@ const goalProgressOf = (goals: GoalsRead | null): NutritionGoals | null =>
  * not before the server holds the plan.
  */
 export function useMealPlanFigures(planId: string | null) {
+  const client = useApolloClient();
   const held = useServerHoldsPlan(planId);
   const asked = !!planId && held;
   const result = useQuery(
@@ -82,7 +87,7 @@ export function useMealPlanFigures(planId: string | null) {
   );
   useApolloErrorLogger(MealPlanFiguresDocument, result.error);
 
-  const { refetch } = result;
+  const { loading, observable, refetch } = result;
   // From none held, the query starts by itself.
   usePlanServerChange(planId, () => {
     void refetch();
@@ -92,12 +97,26 @@ export function useMealPlanFigures(planId: string | null) {
   });
 
   const figures = result.data?.mealPlan ?? null;
+  const { hasNextPage = false, endCursor = null } =
+    figures?.mealPlanItemsConnection.pageInfo ?? {};
+  // A full month holds more meals than a page. `loading` re-runs this after
+  // each read of the first page, so a page asked before a change is asked again.
+  useEffect(() => {
+    if (loading || !hasNextPage || !endCursor) return;
+    fetchPage(client, observable, { after: endCursor }).catch(
+      (error: unknown) => {
+        if (isApiUnavailable()) return;
+        errorService.reportError(error, { operation: 'MealPlanFigures.page' });
+      },
+    );
+  }, [client, observable, loading, hasNextPage, endCursor]);
+
   const mealFigures = (mealId: string) =>
     figures?.mealPlanItemsConnection.edges.find(
       ({ node }) => node.id === mealId,
     )?.node;
   const state = useDataState({
-    loading: result.loading && !result.data,
+    loading: loading && !result.data,
     error: result.error,
     hasResult: !!figures,
     isEmpty: false,

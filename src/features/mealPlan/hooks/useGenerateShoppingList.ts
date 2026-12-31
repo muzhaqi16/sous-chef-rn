@@ -197,14 +197,16 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
       );
       return null;
     }
-    // A recipe the device removed adds nothing, and is asked about nowhere.
+    // A recipe the device removed, or one with no lines, adds nothing and is
+    // asked about nowhere: the server answers both as it does one it can't read.
     const held = new Map(
       recipes.flatMap((recipe): [string, HeldRecipe][] =>
         recipe ? [[recipe.id, recipe]] : [],
       ),
     );
+    const hasLines = (id: string) => !!held.get(id)?.ingredients.length;
     const { check, coverOf } = await lookInPantry(
-      meals.filter(({ recipeId }) => recipeId !== null && held.has(recipeId)),
+      meals.filter(({ recipeId }) => recipeId !== null && hasLines(recipeId)),
       checkPantry,
     );
     return {

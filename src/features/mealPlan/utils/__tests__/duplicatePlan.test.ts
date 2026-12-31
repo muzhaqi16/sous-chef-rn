@@ -19,6 +19,7 @@ beforeEach(() => {
 /** A week: a recipe dinner on its first day, leftovers for lunch on its third. */
 const source: SourcePlan = {
   plan: {
+    id: 'plan-1',
     description: 'A week of food',
     planType: 'WEEKLY',
     servings: 4,
@@ -48,9 +49,10 @@ const nextWeek = {
 };
 
 describe('duplicating a meal plan the device holds', () => {
-  it('carries the plan settings over under the new name and dates', () => {
+  it('carries the plan settings over under the new name and dates, naming its source', () => {
     const result = duplicatePlan(source, nextWeek);
 
+    expect(result.source).toEqual({ mealPlanId: 'plan-1' });
     expect(result.plan).toEqual({
       id: 'minted-1',
       name: 'Week Two',
@@ -149,38 +151,47 @@ describe('duplicating a meal plan the device holds', () => {
     ]);
   });
 
-  it('parents every meal to the minted plan and mints its own id', () => {
-    const result = duplicatePlan(source, nextWeek);
+  // The ids the API's guide states for this plan and this meal.
+  it('parents every meal to the minted plan, under the id the server gives its copy', () => {
+    const result = duplicatePlan(
+      { ...source, meals: [{ ...dinner!, id: 'pfh0haxfpzowht3oi213cqos' }] },
+      { ...nextWeek, mintId: () => 'tz4a98xxat96iws9zmbrgj3a' },
+    );
 
-    expect(result.meals.map(i => i.mealPlanId)).toEqual([
-      'minted-1',
-      'minted-1',
+    expect(result.meals).toEqual([
+      expect.objectContaining({
+        mealPlanId: 'tz4a98xxat96iws9zmbrgj3a',
+        id: 'meaf1e292fa767db2e59b119e8e122ca',
+      }),
     ]);
-    expect(result.meals.map(i => i.id)).toEqual(['minted-2', 'minted-3']);
   });
 
-  it('omits a meal that names neither a recipe nor itself', () => {
+  it('leaves out a meal that names neither a recipe nor itself', () => {
+    const unnamed = { ...dinner!, recipe: null, customMealName: null };
+
     const result = duplicatePlan(
-      {
-        ...source,
-        meals: [{ ...dinner!, recipe: null, customMealName: null }, lunch!],
-      },
+      { ...source, meals: [unnamed, lunch!] },
       nextWeek,
     );
 
     // A meal is sent naming one or the other: there is nothing to send.
     expect(result.meals).toHaveLength(1);
-    expect(result.skipped).toEqual([
-      { sourceId: 'mpi-1', reason: 'meal-has-no-reference' },
-    ]);
+    expect(result.leftOut).toEqual([{ meal: unnamed, reason: 'unnamed' }]);
   });
 
-  it('leaves an absent servings or note unstated', () => {
-    const result = duplicatePlan(source, nextWeek);
+  it('keeps what a meal states of its servings, note and calories, and no more', () => {
+    const result = duplicatePlan(
+      { ...source, meals: [{ ...dinner!, calories: 640 }, lunch!] },
+      nextWeek,
+    );
 
+    expect(result.meals[0]).toMatchObject({
+      servings: 2,
+      notes: 'double the sauce',
+      calories: 640,
+    });
     expect(result.meals[1]).not.toHaveProperty('servings');
     expect(result.meals[1]).not.toHaveProperty('notes');
-    expect(result.meals[0]?.servings).toBe(2);
-    expect(result.meals[0]?.notes).toBe('double the sauce');
+    expect(result.meals[1]).not.toHaveProperty('calories');
   });
 });

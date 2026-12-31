@@ -1,36 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { View } from 'react-native';
-import {
-  Controller,
-  useController,
-  useForm,
-  type Control,
-} from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
+import { Controller, useController, type Control } from 'react-hook-form';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import { CollapsibleChipPicker } from '#features/pantry/components/CollapsibleChipPicker';
 import { DeductionAmount } from '#features/pantry/components/DeductionAmount';
-import {
-  deductionCap,
-  estimatedDrawOf,
-  judgeDeduction,
-  takesAllAsHeld,
-} from '#features/pantry/utils/judgeDeduction';
-import { actionLevelOf } from '#features/pantry/utils/deductionLevel';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
+import { useWasteForm } from '#features/pantry/hooks/useWasteForm';
 import {
   PantryActionHeader,
   PantryActionModal,
 } from '#features/pantry/components/modals/PantryActionModal';
 import { Text } from '#components/atoms/Text';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { reportValidationErrors } from '#utils/validation/common';
-import { Telemetry } from '#services/telemetry';
 import type {
   AmountGivenBy,
   PantryActionSharedState,
@@ -40,10 +26,8 @@ import type {
 import { WASTE_REASON_OPTIONS } from '#features/pantry/utils/wasteReasons';
 import {
   untypedAmount,
-  wasteDefaults,
-  wasteSchema,
   type WasteFormValues,
-} from './wasteFormConfig';
+} from '#features/pantry/utils/wasteFormConfig';
 
 interface RecordWastePantryItemModalProps {
   visible: boolean;
@@ -96,68 +80,12 @@ const WasteForm: React.FC<WasteFormProps> = ({
   onConfirm,
 }) => {
   const { t } = useTranslation('pantry');
-  // Once sent, the stock as it was: the waste is already off the live one, which
-  // would count it twice while the sheet closes.
-  const [sentFrom, setSentFrom] = useState<PantryActionSharedState | null>(
-    null,
-  );
-  const stock = sentFrom ?? shared;
-  const {
-    control,
-    handleSubmit,
-    trigger,
-    formState: { isDirty, isSubmitted },
-  } = useForm<WasteFormValues>({
-    resolver: yupResolver(wasteSchema),
-    defaultValues: wasteDefaults,
-    context: { shared: stock },
+  const { control, isDirty, stock, save } = useWasteForm({
+    shared,
+    fromBatch,
+    onConfirm,
   });
   useSheetUnsavedInput(isDirty);
-  // A refusal shown stays true to the stock: a conversion landing or the stock
-  // moving checks the amount again.
-  const cap = deductionCap(stock);
-  useEffect(() => {
-    if (isSubmitted) void trigger('amountInput');
-  }, [cap, isSubmitted, trigger]);
-
-  // A refusal puts the stock back and says why, the sheet already closed.
-  const submit = handleSubmit(
-    async ({
-      amountInput,
-      givenBy,
-      wasteReason,
-      isComposted,
-      isRecycled,
-      notes,
-    }) => {
-      const judged = judgeDeduction(
-        amountInput ?? untypedAmount(shared),
-        shared,
-        'waste',
-      );
-      if (!judged.ok) return;
-      setSentFrom(shared);
-      const level = actionLevelOf(judged.amount, shared);
-      const quantity = level?.amount ?? judged.amount;
-      if (level?.of === 'package') {
-        Telemetry.trackEvent('package_amount_stated', {
-          where: 'waste',
-          by: givenBy,
-        });
-      }
-      await onConfirm({
-        quantity,
-        all: takesAllAsHeld(quantity, shared, fromBatch),
-        wasteReason,
-        isComposted,
-        isRecycled,
-        notes,
-        usageUnitId: shared.activeUnitId,
-        estimate: estimatedDrawOf(quantity, shared),
-      });
-    },
-    reportValidationErrors,
-  );
 
   const wasteReasonOptions = WASTE_REASON_OPTIONS.map(
     ({ labelKey, value }) => ({
@@ -172,7 +100,7 @@ const WasteForm: React.FC<WasteFormProps> = ({
         title={t('jobs.throwOut')}
         confirmLabel={t('labels.save')}
         onClose={onClose}
-        onConfirm={ready ? () => submit() : null}
+        onConfirm={ready ? save : null}
       />
       {ready ? (
         <WasteFields

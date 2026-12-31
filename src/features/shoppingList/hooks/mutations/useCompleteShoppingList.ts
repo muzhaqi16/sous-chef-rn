@@ -12,11 +12,14 @@ import {
 
 export function useCompleteShoppingList() {
   const { t } = useTranslation('shoppingList');
+  // Toasted rather than alerted: the list goes back to how it was.
   const complete = useCompleteList({
     fallback: t('shoppingListScreens.failedToComplete'),
+    present: 'toast',
   });
   const reactivate = useReactivateList({
-    fallback: t('shoppingListScreens.failedToReactivate'),
+    fallback: t('shoppingListScreens.failedToRestore'),
+    present: 'toast',
   });
 
   return {

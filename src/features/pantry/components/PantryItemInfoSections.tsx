@@ -14,7 +14,7 @@ import { PantryUsageHistory } from '#features/pantry/components/PantryUsageHisto
 import { useBatchUse } from '#features/pantry/hooks/useBatchUse';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { formatPackageBreakdownFull } from '#features/pantry/hooks/usePantryItemTransformation';
-import type { PantryItemDetailData } from '#features/pantry/screens/usePantryItemDetailData';
+import type { PantryItemDetailData } from '#features/pantry/hooks/usePantryItemDetailData';
 import {
   ownPackageSizeText,
   packageSizeText,

@@ -12,7 +12,7 @@ import {
   usePantryItemsIn,
 } from '#entities/pantryItem/pantryItemData';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { addPantryItemDefaults } from '#features/pantry/components/modals/AddToPantrySheet/addPantryItemFormConfig';
+import { addPantryItemDefaults } from '#features/pantry/utils/addPantryItemFormConfig';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';

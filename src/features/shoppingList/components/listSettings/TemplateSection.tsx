@@ -13,7 +13,7 @@ interface TemplateSectionProps {
   canEdit: boolean;
   isTemplate: boolean;
   listId: string | undefined;
-  marking: boolean;
+  busy: boolean;
   name: string;
   templateName: string | null;
 }
@@ -26,7 +26,7 @@ export const TemplateSection: React.FC<TemplateSectionProps> = ({
   canEdit,
   isTemplate,
   listId,
-  marking,
+  busy,
   name,
   templateName,
 }) => {
@@ -53,8 +53,9 @@ export const TemplateSection: React.FC<TemplateSectionProps> = ({
         <SettingPressRow
           icon="bookmark-outline"
           title={t('labels.saveAsTemplate')}
+          description={t('shoppingListScreens.saveAsTemplateDesc')}
           onPress={handleSaveAsTemplate}
-          disabled={marking}
+          disabled={busy}
         />
       )}
     </SettingsSection>

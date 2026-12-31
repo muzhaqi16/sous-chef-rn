@@ -8,7 +8,7 @@ import { emitTutorialEvent } from '#domain/tutorialEvents';
 import {
   startTutorialSession,
   tutorialSession,
-} from '#hooks/ui/tutorialSession';
+} from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
 import { hintKey } from '#entities/account/domain/tutorialProgress';

@@ -107,10 +107,13 @@ export const dateOnceOpened = (
 
 /**
  * Whether the API discards a package of this date with its stack's expired
- * stock: a guess goes on its day of grace too, as the person has asked.
+ * stock: a guess goes on its day of grace too, as the person has asked. An
+ * undated one stays.
  */
-export const isDiscardedOn = (expiresOn: string, today: string): boolean =>
-  daysUntilExpiry(expiresOn, today) < 0;
+export const isDiscardedOn = (
+  expiresOn: string | null,
+  today: string,
+): boolean => expiresOn !== null && daysUntilExpiry(expiresOn, today) < 0;
 
 /**
  * Whether a date is past, as the API marks food expired: a stated one from the
@@ -201,6 +204,22 @@ export const expiryLabel = (
       ? t('labels.expiresTomorrow')
       : t('labels.expiresInDays', { count: days });
   return estimated(reading, text, t);
+};
+
+/**
+ * What a row says of its date: one that alerts, as the counts take it in, or a
+ * guess that asks for a check. Any other date is noise on a list.
+ */
+export const expiryStatus = (
+  reading: ExpiryReading | null,
+  t: Translate<'common'>,
+): { tone: 'error' | 'warning' | 'neutral'; text: string } | null => {
+  const alert = expiryAlert(reading);
+  if (!reading || (!alert && reading.state !== 'check')) return null;
+  return {
+    tone: alert === 'danger' ? 'error' : alert ?? 'neutral',
+    text: expiryLabel(reading, t),
+  };
 };
 
 /**

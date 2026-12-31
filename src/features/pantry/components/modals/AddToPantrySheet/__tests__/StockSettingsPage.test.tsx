@@ -6,7 +6,7 @@ import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { translateIn } from '#i18n';
-import { addPantryItemDefaults } from '../addPantryItemFormConfig';
+import { addPantryItemDefaults } from '#features/pantry/utils/addPantryItemFormConfig';
 import { StockSettingsPage } from '../StockSettingsPage';
 
 const t = translateIn('pantry');
@@ -16,6 +16,7 @@ const Page = () => {
   return (
     <StockSettingsPage
       control={control}
+      onAlertLevelChange={jest.fn()}
       levelUnit={{ symbol: 'kg' }}
       storeName=""
       setStoreName={jest.fn()}

@@ -227,9 +227,11 @@ describe('PendingWrites', () => {
       await create.result;
       await new Promise(resolve => setImmediate(resolve));
 
-      expect(clear.sent[0]?.variables.input).toMatchObject({
-        ids: ['row-1'],
-      });
+      const [sent] = clear.sent;
+      expect(sent?.variables.input).toMatchObject({ ids: ['row-1'] });
+      expect(
+        pending.get(sent?.context.pendingWriteId ?? '')?.variables.input,
+      ).toMatchObject({ ids: ['row-1'] });
       clear.answer(applied({ bulkRemoveItemsFromShoppingList: {} }));
       await clear.result;
     });

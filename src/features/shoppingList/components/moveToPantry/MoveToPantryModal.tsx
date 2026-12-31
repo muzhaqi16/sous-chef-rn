@@ -10,14 +10,15 @@ import { FormInput } from '#components/atoms/FormInput';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useOpening } from '#hooks/ui/useOpening';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
-import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
+import { useExpiryPlaceholder } from '#features/catalog/hooks/useExpiryPlaceholder';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { Text } from '#components/atoms/Text';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
-import { useMoveToPantryItem } from '#features/shoppingList/components/moveToPantry/useMoveToPantryItem';
+import { useMoveToPantryItem } from '#features/shoppingList/hooks/useMoveToPantryItem';
 import { PantrySelector } from './PantrySelector';
 import { StorageStateControl } from '#features/catalog/ui/StorageStateControl';
 import { localizeNumericHint } from '#utils/formatters/number';
@@ -26,12 +27,12 @@ import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import type { StoreCorrecting } from '#features/shoppingList/hooks/useStoreCorrection';
 import { Sheet } from '#components/templates/Sheet';
 import { Controller } from 'react-hook-form';
-import type { MoveTarget } from '#features/shoppingList/utils/moveTargets';
+import type { MoveTarget } from '#features/shoppingList/domain/moveTargets';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
   useMoveToPantryForm,
   type LoadedMoveItem,
-} from './useMoveToPantryForm';
+} from '#features/shoppingList/hooks/useMoveToPantryForm';
 
 interface MoveToPantryModalProps {
   visible: boolean;
@@ -87,6 +88,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
     onClose,
   });
   const { control } = form;
+  useSheetUnsavedInput(form.isDirty);
   // A missing or zero requested quantity reads as one.
   const lineQuantity =
     purchasedQuantity ?? ((shoppingListItem.quantity ?? 0) || 1);

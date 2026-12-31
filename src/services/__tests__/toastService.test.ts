@@ -1,6 +1,6 @@
 jest.unmock('../toastService');
 jest.unmock('../alertService');
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import { alertService } from '../alertService';
 import {
   _resetToastMoments,

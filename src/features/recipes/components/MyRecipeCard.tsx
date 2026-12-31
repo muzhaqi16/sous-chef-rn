@@ -6,7 +6,7 @@ import {
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 import type { Recipe } from '#entities/recipe/domain/recipe';
 import type { MatchVerdict } from '#features/recipes/domain/pantryMatch';
-import { matchCard } from '#features/recipes/ui/matchCard';
+import { matchCard } from '#features/recipes/utils/matchCard';
 import { useTranslation } from '#i18n';
 import { RecipeCardView } from './RecipeCardView';
 import { recipeTotalMinutes } from '#features/recipes/utils/recipeTime';
@@ -51,7 +51,7 @@ export const MyRecipeCard: React.FC<MyRecipeCardProps> = ({
       onPress={() => onPress(recipe.id)}
       actions={[
         editAction(t('labels.edit'), () => onEdit(recipe.id)),
-        deleteAction(t('labels.delete'), onDelete),
+        { ...deleteAction(t('labels.delete'), onDelete), haptic: false },
       ]}
       onSwipeableWillOpen={onSwipeableWillOpen}
     />

@@ -17,7 +17,7 @@ import {
   RotateHomeJoinCodeDocument,
   UpdateMembershipDocument,
 } from '#operations/home/home.generated';
-import { HomeInviteSurfaceDocument } from '#features/home/components/useHomeInviteSurface.generated';
+import { HomeInviteSurfaceDocument } from '#features/home/hooks/useHomeInviteSurface.generated';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import {

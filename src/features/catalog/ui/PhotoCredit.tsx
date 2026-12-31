@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Link } from '#components/atoms/Link';
 import { Text } from '#components/atoms/Text';
-import type { PhotoCreditValue } from '#types/attribution';
+import type { PhotoCreditValue } from '#domain/attribution';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 
 interface PhotoCreditProps {

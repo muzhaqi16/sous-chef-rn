@@ -14,7 +14,7 @@ import {
 import { seedDevice } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
-import { ItemSuggestionsDocument } from '#operations/item/item.generated';
+import { ItemSuggestionsDocument } from '#features/catalog/hooks/useItemAutocomplete.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { Text } from '#components/atoms/Text';
@@ -25,8 +25,11 @@ import type {
   BaseSuggestionItem,
   SuggestionsHookResult,
 } from '#features/catalog/types';
-import type { AddItemSheetConfig } from '../types';
-import { AddItemSheet, AddItemSheetContent } from '../AddItemSheet';
+import {
+  AddItemSheet,
+  AddItemSheetContent,
+  type AddItemSheetConfig,
+} from '../AddItemSheet';
 
 const t = translateIn('catalog');
 
@@ -308,9 +311,7 @@ describe('without an account', () => {
 
     act(() => seedDevice(aDeviceProfile()));
 
-    expect(
-      screen.getByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
-    ).toBeVisible();
+    expect(screen.getByText('Milk')).toBeVisible();
     expect(screen.queryByLabelText(t('reportItem.footer'))).toBeNull();
   });
 });
@@ -326,9 +327,7 @@ describe('its search', () => {
     expect(server.requestsFor(ItemSuggestionsDocument)).toEqual([
       { input: { query: 'mi', first: 10 } },
     ]);
-    expect(
-      screen.getByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
-    ).toBeTruthy();
+    expect(screen.getByText('Milk')).toBeTruthy();
   });
 
   // The query goes out a timer after the term lands; read as "nothing found"
@@ -355,7 +354,7 @@ describe('its search', () => {
     expect(screen.getByText('Eggs')).toBe(row);
   });
 
-  it('adds a result picked, and clears for the next, typing not yet searched included', async () => {
+  it('adds the result whose row is pressed, and clears for the next, typing not yet searched included', async () => {
     const server = finding('Milk');
     await openSheet({}, server);
     await search(server, 'milk');
@@ -364,16 +363,12 @@ describe('its search', () => {
       'milk and',
     );
 
-    await userEvent
-      .setup()
-      .press(screen.getByLabelText(t('a11y.quickAdd', { name: 'Milk' })));
+    await userEvent.setup().press(screen.getByText('Milk'));
 
     expect(props.onQuickAddSearchSuggestion).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'found-Milk', name: 'Milk' }),
     );
-    expect(
-      screen.queryByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
-    ).not.toBeOnTheScreen();
+    expect(screen.queryByText('Milk')).not.toBeOnTheScreen();
     expect(
       screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
     ).toHaveDisplayValue('');

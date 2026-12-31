@@ -27,9 +27,8 @@ import {
 } from '#apollo/offlineQueue/failedElements';
 import type { RowEdit, RowKey, RowMutator, RowRead } from '#replica/rowWrites';
 import {
-  elementResultsOf,
   extractMutationPayload,
-  isRefusedElement,
+  refusedElementsOf,
 } from '#apollo/utils/mutationPayload';
 import {
   reconcileBatchMoveReplay,
@@ -63,7 +62,9 @@ import {
 } from '#entities/shoppingList/localWrites';
 import {
   AddItemToShoppingListDocument,
+  BulkDeleteShoppingListsDocument,
   BulkRemoveItemsFromShoppingListDocument,
+  BulkUpdateShoppingListItemNotesDocument,
   CancelShoppingListRecurrenceDocument,
   CompleteShoppingListDocument,
   CorrectPurchasedItemsStoreDocument,
@@ -94,6 +95,7 @@ import {
   type ShoppingListItemRow,
   type ShoppingListRow,
 } from '#entities/shoppingList/listRows.generated';
+import { inputIdsOf } from '#apollo/pendingWrites/inputId';
 import { settleGone, settleGoneRow } from '#apollo/pendingWrites/rowRemovals';
 import { rowsOfShoppingList } from './listRowFeed';
 import {
@@ -269,15 +271,6 @@ function addLines(
 const inputOf = (variables: OperationVariables): Record<string, unknown> =>
   isRecord(variables.input) ? variables.input : {};
 
-/** The lines a write names: one `id`, or a batch's `ids`. */
-function lineIdsOf(variables: OperationVariables): string[] {
-  const { id, ids } = inputOf(variables);
-  if (typeof id === 'string') return [id];
-  return Array.isArray(ids)
-    ? ids.filter((entry: unknown) => typeof entry === 'string')
-    : [];
-}
-
 const addRowsMutator: RowMutator<AddRowsInputs & CompletedLines> = {
   captures: ['lines'],
   capture: (read, _variables, { given, cache, ownsRows }) => ({
@@ -369,12 +362,12 @@ const updateRowMutator: RowMutator<UpdateRowInputs> = {
 
 const removeRowsMutator: RowMutator<RemoveRowsInputs> = {
   removes: ({ variables }) =>
-    lineIdsOf(variables).map(id => ({
+    inputIdsOf(variables).map(id => ({
       table: SHOPPING_LIST_ITEM_TABLE.name,
       id,
     })),
   apply: (edit, { variables, inputs: { listId } }) => {
-    const lines = lineIdsOf(variables).flatMap(id => {
+    const lines = inputIdsOf(variables).flatMap(id => {
       const line = edit.read(SHOPPING_LIST_ITEM_TABLE, id);
       return line ? [line] : [];
     });
@@ -390,11 +383,10 @@ const removeRowsMutator: RowMutator<RemoveRowsInputs> = {
 
 /** The lines a batch's answer refused. */
 const refusedLineIds = (data: unknown): string[] =>
-  elementResultsOf(extractMutationPayload(data))
-    .filter(isRefusedElement)
-    .flatMap(({ shoppingListItemId: id }) =>
+  refusedElementsOf(extractMutationPayload(data)).flatMap(
+    ({ result: { shoppingListItemId: id } }) =>
       typeof id === 'string' ? [id] : [],
-    );
+  );
 
 /**
  * Bought lines not yet in the pantry were bought at another store: what was
@@ -402,7 +394,7 @@ const refusedLineIds = (data: unknown): string[] =>
  */
 const correctStoreMutator: RowMutator<CorrectStoreInputs> = {
   apply: (edit, { variables, inputs: { store } }) => {
-    for (const id of lineIdsOf(variables)) {
+    for (const id of inputIdsOf(variables)) {
       const line = edit.read(SHOPPING_LIST_ITEM_TABLE, id);
       if (line && awaitsPantry(line)) {
         edit.patch(SHOPPING_LIST_ITEM_TABLE, id, {
@@ -413,7 +405,7 @@ const correctStoreMutator: RowMutator<CorrectStoreInputs> = {
   },
   commit: ({ read }, { variables, inputs: { store } }, data) => {
     const refused = refusedLineIds(data);
-    return lineIdsOf(variables).flatMap(id => {
+    return inputIdsOf(variables).flatMap(id => {
       const line = refused.includes(id)
         ? null
         : read(SHOPPING_LIST_ITEM_TABLE, id);
@@ -426,6 +418,30 @@ const correctStoreMutator: RowMutator<CorrectStoreInputs> = {
           ]
         : [];
     });
+  },
+};
+
+/** The note each line of a batch takes, as its input states it. */
+const lineNotesOf = (
+  variables: OperationVariables,
+): { id: string; notes: string }[] => {
+  const { lineNotes } = inputOf(variables);
+  return Array.isArray(lineNotes)
+    ? lineNotes.flatMap((entry: unknown) =>
+        isRecord(entry) &&
+        typeof entry.id === 'string' &&
+        typeof entry.notes === 'string'
+          ? [{ id: entry.id, notes: entry.notes }]
+          : [],
+      )
+    : [];
+};
+
+const lineNotesMutator: RowMutator = {
+  apply: (edit, { variables }) => {
+    for (const { id, notes } of lineNotesOf(variables)) {
+      edit.patch(SHOPPING_LIST_ITEM_TABLE, id, { notes });
+    }
   },
 };
 
@@ -463,8 +479,6 @@ const createListMutator: RowMutator<CreateListInputs & CompletedList> = {
 type DeleteListInputs = {
   /** The rows are only on this phone, so the next default is its to choose. */
   ownsRows?: boolean;
-  lineIds?: readonly string[];
-  collaboratorIds?: readonly string[];
 };
 
 /** The list changed last, which the app opens on with no default. */
@@ -478,55 +492,35 @@ const latestOf = (
         b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id),
     )[0];
 
-const rowsOfList = (read: RowRead, listId: string) => ({
-  lineIds: read
-    .select(shoppingListItemRows, eq(shoppingListItemRows.listId, listId))
-    .map(line => line.id),
-  collaboratorIds: read
-    .select(
-      shoppingListCollaboratorRows,
-      eq(shoppingListCollaboratorRows.listId, listId),
-    )
-    .map(collaborator => collaborator.id),
-});
-
-/** A list goes with its lines and collaborators; its answer names only the list. */
-const deleteListMutator: RowMutator<DeleteListInputs> = {
-  captures: ['lineIds', 'collaboratorIds'],
-  capture: (read, variables, { ownsRows }) => {
-    const { id } = inputOf(variables);
-    return typeof id === 'string' ? { ownsRows, ...rowsOfList(read, id) } : {};
-  },
+/** Each list goes with its lines and collaborators, which its answer leaves out. */
+const deleteListsMutator: RowMutator<DeleteListInputs> = {
+  capture: (_read, _variables, { ownsRows }) => ({ ownsRows }),
   apply: (edit, { variables, inputs: { ownsRows } }) => {
-    const { id } = inputOf(variables);
-    if (typeof id !== 'string') return;
-    const removed = edit.read(SHOPPING_LIST_TABLE, id);
-    const { lineIds, collaboratorIds } = rowsOfList(edit, id);
-    lineIds.forEach(lineId => edit.remove(SHOPPING_LIST_ITEM_TABLE, lineId));
-    collaboratorIds.forEach(collaboratorId =>
-      edit.remove(SHOPPING_LIST_COLLABORATOR_TABLE, collaboratorId),
+    const ids = inputIdsOf(variables);
+    const tookDefault = ids.some(
+      id => edit.read(SHOPPING_LIST_TABLE, id)?.isDefault,
     );
-    edit.remove(SHOPPING_LIST_TABLE, id);
+    for (const id of ids) {
+      edit
+        .select(shoppingListItemRows, eq(shoppingListItemRows.listId, id))
+        .forEach(line => edit.remove(SHOPPING_LIST_ITEM_TABLE, line.id));
+      edit
+        .select(
+          shoppingListCollaboratorRows,
+          eq(shoppingListCollaboratorRows.listId, id),
+        )
+        .forEach(collaborator =>
+          edit.remove(SHOPPING_LIST_COLLABORATOR_TABLE, collaborator.id),
+        );
+      edit.remove(SHOPPING_LIST_TABLE, id);
+    }
     // With a server the next default is its to choose, and its feed's to state.
-    if (!ownsRows || !removed?.isDefault) return;
+    if (!ownsRows || !tookDefault) return;
     const next = latestOf(edit.select(shoppingListRows));
     if (next) edit.patch(SHOPPING_LIST_TABLE, next.id, { isDefault: true });
   },
-  removes: ({ variables, inputs: { lineIds = [], collaboratorIds = [] } }) => {
-    const { id } = inputOf(variables);
-    if (typeof id !== 'string') return [];
-    return [
-      { table: SHOPPING_LIST_TABLE.name, id },
-      ...lineIds.map(lineId => ({
-        table: SHOPPING_LIST_ITEM_TABLE.name,
-        id: lineId,
-      })),
-      ...collaboratorIds.map(collaboratorId => ({
-        table: SHOPPING_LIST_COLLABORATOR_TABLE.name,
-        id: collaboratorId,
-      })),
-    ];
-  },
+  removes: ({ variables }) =>
+    inputIdsOf(variables).map(id => ({ table: SHOPPING_LIST_TABLE.name, id })),
 };
 
 /** Fields on one list row: settings, completion, template, recurrence, reminders. */
@@ -656,7 +650,15 @@ export const createShoppingListWrite = defineRowWrite(
 );
 export const deleteShoppingListWrite = defineRowWrite(
   DeleteShoppingListDocument,
-  { rows: deleteListMutator, gone: settleGone(rowsOfShoppingList) },
+  { rows: deleteListsMutator, gone: settleGone(rowsOfShoppingList) },
+);
+export const bulkDeleteShoppingListsWrite = defineRowWrite(
+  BulkDeleteShoppingListsDocument,
+  {
+    subject: { key: 'ids', deletes: true },
+    rows: deleteListsMutator,
+    refusedRows: keepElements('ids', inputs => inputs),
+  },
 );
 export const updateShoppingListItemWrite = defineRowWrite(
   UpdateShoppingListItemDocument,
@@ -692,6 +694,14 @@ export const correctPurchasedItemsStoreWrite = defineRowWrite(
     subject: { key: 'ids' },
     rows: correctStoreMutator,
     refusedRows: keepElements('ids', inputs => inputs),
+  },
+);
+export const bulkUpdateShoppingListItemNotesWrite = defineRowWrite(
+  BulkUpdateShoppingListItemNotesDocument,
+  {
+    subject: { key: 'lineNotes' },
+    rows: lineNotesMutator,
+    refusedRows: keepElements('lineNotes', inputs => inputs),
   },
 );
 export const updateShoppingListWrite = defineRowWrite(
@@ -920,10 +930,12 @@ export const LIST_ROW_WRITES: readonly RegisteredRowWrite[] = [
   addItemToShoppingListWrite,
   createShoppingListWrite,
   deleteShoppingListWrite,
+  bulkDeleteShoppingListsWrite,
   updateShoppingListItemWrite,
   removeItemFromShoppingListWrite,
   bulkRemoveItemsFromShoppingListWrite,
   correctPurchasedItemsStoreWrite,
+  bulkUpdateShoppingListItemNotesWrite,
   updateShoppingListWrite,
   completeShoppingListWrite,
   markShoppingListAsActiveWrite,

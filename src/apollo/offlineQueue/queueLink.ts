@@ -21,13 +21,8 @@ import {
   goingOutAs,
   hasReplayPreparation,
 } from './prepareReplay';
-import {
-  dependencyIdsOf,
-  holdsBack,
-  queuedSubject,
-  subjectTypeOf,
-} from './queuedSubject';
-import { nameOfChange, nameOfHeldRow, nameOfRows } from './changeName';
+import { dependencyIdsOf, holdsBack } from './queuedSubject';
+import { nameOfEntry } from './changeName';
 import { OfflineRejectedError } from './OfflineRejectedError';
 import { QUEUE_FULL_CODE, QueueCapacityError } from './types';
 import type { QueuedMutation } from './types';
@@ -257,17 +252,7 @@ function entryFor(
     const orderedBy = orderOf(operation);
     if (orderedBy) queuedMutation.orderedBy = orderedBy;
   }
-  const { cache } = operation.client;
-  const { orderedBy } = queuedMutation;
-  const name =
-    nameOfChange(queuedMutation) ??
-    nameOfRows(
-      cache,
-      queuedSubject(queuedMutation).subjectIds,
-      subjectTypeOf(queuedMutation),
-    ) ??
-    // A batch has no name of its own: its stack's says what it is.
-    (orderedBy ? nameOfHeldRow(orderedBy) : undefined);
+  const name = nameOfEntry(operation.client.cache, queuedMutation);
   if (name) queuedMutation.name = name;
   return queuedMutation;
 }

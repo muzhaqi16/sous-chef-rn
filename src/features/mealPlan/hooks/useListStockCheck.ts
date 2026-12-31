@@ -79,7 +79,7 @@ export function useListStockCheck({ listId, toBuyIds, inView }: ListToCheck) {
   const today = useToday();
   const units = useUnitIndex();
   const system = useReadingSystem();
-  const { takeOff, rewriteNote } = useCheckedListLines();
+  const { takeOff, rewriteNotes } = useCheckedListLines();
   const made = useMadeList(listId);
   const [round, setRound] = useState<Round | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -154,7 +154,7 @@ export function useListStockCheck({ listId, toBuyIds, inView }: ListToCheck) {
       checkedListId,
       kept => kept && withFoodFound(kept, off, inDoubt),
     );
-    for (const { lineId, note } of notes) void rewriteNote(lineId, note);
+    void rewriteNotes(checkedListId, notes);
     const isTakenOff =
       off.length === 0 ||
       (await takeOff(

@@ -24,10 +24,10 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { HOME_DEFAULTS } from '#entities/home/homeRows.generated';
-import { useHomeCard } from '../../components/useHomeCard';
+import { useHomeCard } from '#features/home/hooks/useHomeCard';
 import { useHomeDietaryNeedsRead } from '../../hooks/useHomeDietaryNeedsRead';
-import { HomeInviteSurfaceDocument } from '../../components/useHomeInviteSurface.generated';
-import { useHomeDetailRead } from '../../screens/useHomeDetailRead';
+import { HomeInviteSurfaceDocument } from '#features/home/hooks/useHomeInviteSurface.generated';
+import { useHomeDetailRead } from '#features/home/hooks/useHomeDetailRead';
 
 /**
  * With the replica open, one home's readers answer from its rows: the card,

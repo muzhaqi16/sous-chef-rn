@@ -1,31 +1,21 @@
 import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
-import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { useTranslation } from '#i18n';
 import { Button } from '#components/molecules/Button';
 import { StyleSheet } from 'react-native-unistyles';
 import { Dialog, DialogBody, DialogFooter } from '#components/templates/Dialog';
-import { alertService } from '#services/alertService';
 import { Icon } from '#components/atoms/Icon';
-import { toastService } from '#services/toastService';
 import {
-  useInvitationActions,
-  type InvitationFailure,
-} from '#features/notifications/hooks/useInvitationActions';
+  useInvitationAnswer,
+  type InvitationAnswerHandlers,
+} from '#features/notifications/hooks/useInvitationAnswer';
 import type { InvitationData } from '#features/notifications/types';
-import { useToday } from '#hooks/app/useToday';
-import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
-import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
-import { destructiveConfirm } from '#services/destructiveConfirm';
 
-interface InvitationAcceptanceModalProps {
+interface InvitationAcceptanceModalProps extends InvitationAnswerHandlers {
   visible: boolean;
   invitation: InvitationData | null;
-  onClose: () => void;
-  onAccept?: (invitation: InvitationData) => void;
-  onReject?: (invitation: InvitationData) => void;
 }
 
 export const InvitationAcceptanceModal: React.FC<
@@ -51,10 +41,9 @@ export const InvitationAcceptanceModal: React.FC<
   );
 };
 
-type InvitationDetailsProps = Omit<
-  InvitationAcceptanceModalProps,
-  'visible' | 'invitation'
-> & { invitation: InvitationData };
+interface InvitationDetailsProps extends InvitationAnswerHandlers {
+  invitation: InvitationData;
+}
 
 const InvitationDetails: React.FC<InvitationDetailsProps> = ({
   invitation,
@@ -63,111 +52,17 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
   onReject,
 }) => {
   const { t } = useTranslation('notifications');
-  const { requireVerifiedEmail } = useVerifiedEmailGate();
-  const today = useToday();
-  const [accepting, setAccepting] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
-
-  const { token, acceptHome, acceptList, declineHome, declineList } =
-    useInvitationActions(invitation);
-
-  const reportFailure = (failure: InvitationFailure) => {
-    onClose();
-    // The invite stays PENDING for a reader signed in as somebody else, which
-    // no retry fixes, so it is explained rather than toasted.
-    if (failure.forAnotherAccount) {
-      alertService.alert(failure.title, failure.body);
-      return;
-    }
-    toastService.error(failure.body);
-  };
-
-  const handleAccept = () => {
-    if (!token) return;
-    // The API refuses an accept from an unverified email; the gate says so and
-    // offers the way to verify, with the invite still pending afterwards.
-    if (!requireVerifiedEmail()) return;
-
-    setAccepting(true);
-    void executeAsyncWithCleanup(
-      async () => {
-        const outcome =
-          invitation.type === 'HOME_INVITE'
-            ? await acceptHome(token)
-            : await acceptList(token);
-
-        if (outcome.status === 'failed') {
-          reportFailure(outcome.failure);
-          return;
-        }
-
-        // The homeId travels with the invitation so the handler can select it.
-        onAccept?.(
-          outcome.acceptedHomeId
-            ? { ...invitation, acceptedHomeId: outcome.acceptedHomeId }
-            : invitation,
-        );
-        onClose();
-      },
-      () => setAccepting(false),
-      () => {
-        onClose();
-        toastService.error(t('invitationAcceptance.acceptFailed'));
-      },
-    );
-  };
-
-  const handleReject = async () => {
-    // Show confirmation alert
-    alertService.alert(
-      t('confirmations.declineInvitationTitle'),
-      t('confirmations.declineInvitation', {
-        entityName: invitation.entityName,
-      }),
-      destructiveConfirm(t('labels.decline'), () => {
-        if (!token) return;
-        setRejecting(true);
-        void executeAsyncWithCleanup(
-          async () => {
-            const outcome =
-              invitation.type === 'HOME_INVITE'
-                ? await declineHome(token)
-                : await declineList(token);
-
-            if (outcome.status === 'failed') {
-              reportFailure(outcome.failure);
-              return;
-            }
-
-            toastService.success(
-              t('success.invitationDeclinedTo', {
-                entityName: invitation.entityName,
-              }),
-            );
-            onReject?.(invitation);
-            onClose();
-          },
-          () => setRejecting(false),
-          () => {
-            onClose();
-            toastService.error(t('invitationAcceptance.declineFailed'));
-          },
-        );
-      }),
-    );
-  };
-
-  const copy = getNotificationCopy(
-    {
-      type:
-        invitation.type === 'HOME_INVITE'
-          ? 'HOME_INVITATION'
-          : 'COLLABORATION_INVITE',
-      data: invitation.data,
-    },
-    t,
-    today,
-  );
+  const {
+    isHome,
+    title,
+    message,
+    canAnswer,
+    accepting,
+    rejecting,
+    accept,
+    confirmReject,
+  } = useInvitationAnswer(invitation, { onClose, onAccept, onReject });
+  const icon = isHome ? 'home' : 'cart';
 
   return (
     <>
@@ -175,14 +70,10 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.iconContainer}>
-            <Icon
-              name={invitation.type === 'HOME_INVITE' ? 'home' : 'cart'}
-              size="lg"
-              tone="onPrimaryLight"
-            />
+            <Icon name={icon} size="lg" tone="onPrimaryLight" />
           </View>
           <Text role="heading" accessibilityRole="header" style={styles.title}>
-            {copy.title}
+            {title}
           </Text>
           <IconButton
             name="close"
@@ -196,7 +87,7 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
 
         {/* Content */}
         <View style={styles.content}>
-          <Text role="body">{copy.message}</Text>
+          <Text role="body">{message}</Text>
 
           <View style={styles.meta}>
             {!!invitation.inviterName && (
@@ -213,11 +104,7 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
             )}
 
             <View style={styles.metaLine}>
-              <Icon
-                name={invitation.type === 'HOME_INVITE' ? 'home' : 'cart'}
-                size="xs"
-                tone="textSecondary"
-              />
+              <Icon name={icon} size="xs" tone="textSecondary" />
               <Text role="label" tone="secondary" style={styles.entityText}>
                 {invitation.entityName}
               </Text>
@@ -228,7 +115,7 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
       <DialogFooter>
         {/* Actions. A notification that carries no invite has nothing to send,
               so it says where the invite can be opened. */}
-        {!token ? (
+        {!canAnswer ? (
           <Text role="caption" tone="secondary">
             {t('invitationAcceptance.unavailableHere')}
           </Text>
@@ -238,7 +125,7 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
               variant="secondary"
               icon="close"
               title={t('labels.reject')}
-              onPress={handleReject}
+              onPress={confirmReject}
               loading={rejecting}
               disabled={accepting}
               fullWidth
@@ -246,7 +133,7 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
             <Button
               icon="checkmark"
               title={t('labels.accept')}
-              onPress={handleAccept}
+              onPress={accept}
               loading={accepting}
               disabled={rejecting}
               fullWidth

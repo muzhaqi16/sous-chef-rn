@@ -1,12 +1,10 @@
 import { FULL_LEVEL } from '#domain/partLevels';
 import type { PantryItemBatch } from '../pantryItem';
 import {
-  boughtBeyond,
   countOfOnes,
   countOfPortions,
   type CountedBy,
   type CountOfPackages,
-  isAsRecorded,
   packagesBeyond,
   stockRecordOf,
 } from '../stockCount';
@@ -292,33 +290,6 @@ it.each<[string, Stack, CountedBy, PantryItemBatch[]?]>([
 ])('asks for %s', (_stack, stack, expected, batches = []) => {
   expect(countedBy(stack, batches)).toEqual(expected);
 });
-
-it('records nothing for a count left as it opened', () => {
-  const by = countedBy(holding(2.3));
-
-  expect(isAsRecorded(by, ones(by, 2.3))).toBe(true);
-  expect(isAsRecorded(by, ones(by, 2))).toBe(false);
-  expect(isAsRecorded(by, ones(by, 3))).toBe(false);
-});
-
-it.each([
-  ['the open one right', holding(2), 4, null, null],
-  ['the open one wrong too', holding(2), 3.5, [1, 0.5], null],
-  ['nothing there before', holding(0), 2, null, null],
-  ['nothing there before, and one opened', holding(0), 1.5, null, [1, 0.5]],
-])(
-  'restocks what was bought beyond the record: %s',
-  (_case, stack, amount, before, after) => {
-    const by = countedBy(stack);
-    const counts = (count: CountOfPackages | null) =>
-      count && [count.full, count.part];
-    const restocked = boughtBeyond(by, ones(by, amount));
-
-    expect(restocked.bought).toBe(2);
-    expect(counts(restocked.before)).toEqual(before);
-    expect(counts(restocked.after)).toEqual(after);
-  },
-);
 
 describe('the stock a find joins', () => {
   const opened = bought({ id: 'open', isOpened: true, expiresOn: JAN_5 });

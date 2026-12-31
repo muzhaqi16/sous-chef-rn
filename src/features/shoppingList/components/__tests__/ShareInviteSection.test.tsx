@@ -7,9 +7,12 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import { AddCollaboratorDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { ShareInviteSection } from '../ShareInviteSection';
-import { INVITE_ROLES } from '../collaboratorRoles';
+import { INVITE_ROLES } from '#features/shoppingList/domain/shoppingListPermissions';
+
+const t = translateIn('shoppingList');
 
 const EMAIL = 'friend@example.com';
 
@@ -73,8 +76,13 @@ describe('ShareInviteSection', () => {
 
     await sendInvite(server);
 
-    expect(screen.queryByDisplayValue(EMAIL)).toBeNull();
+    const user = userEvent.setup();
+    const field = screen.getByPlaceholderText('e.g. john@example.com');
+    expect(field.props.value).toBe('');
     expect(alertService.alert).not.toHaveBeenCalled();
+    // The next address is a new one: nothing is said of it before it is sent.
+    await user.type(field, 'j');
+    expect(screen.queryByText(t('commonValidation.emailInvalid'))).toBeNull();
   });
 
   // A collaborator below the role they would confer is refused by the API,

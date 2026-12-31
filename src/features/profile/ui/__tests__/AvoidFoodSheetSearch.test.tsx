@@ -15,7 +15,7 @@ import { profileTestIDs } from '#features/profile/testIDs';
 import {
   CommonlyAvoidedFoodsDocument,
   SearchCatalogFoodsDocument,
-} from '#features/profile/ui/useFoodSearch.generated';
+} from '#features/profile/hooks/useFoodSearch.generated';
 import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import { AvoidFoodSheet } from '../AvoidFoodSheet';
 import { SEARCH_QUIET_MS } from '../FoodPicker';

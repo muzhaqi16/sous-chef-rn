@@ -18,16 +18,17 @@ interface ListMembershipOptions {
   listId: string | undefined;
   details: ReturnType<typeof useShoppingListDetails>;
   /** Leaves the screen once the list is gone for this person. */
-  leaveGoneList: () => void;
+  closeSettings: () => void;
 }
 
 /** Who holds the list, in what role, and leaving it. */
 export function useListMembershipSection({
   listId,
   details: { shoppingList, isShared, collaborators, ownerships, refetch },
-  leaveGoneList,
+  closeSettings,
 }: ListMembershipOptions) {
   const { t } = useTranslation('shoppingList');
+  const name = shoppingList?.name ?? t('shoppingListScreens.thisList');
   const user = useUser();
   const { leaveList, leaving } = useRemoveCollaborator();
 
@@ -70,7 +71,7 @@ export function useListMembershipSection({
     !currentUserCollaborator &&
     !isHomeMember;
   useScreenFocusEffect(() => {
-    if (hasLostListAccess) leaveGoneList();
+    if (hasLostListAccess) closeSettings();
   });
 
   return {
@@ -89,9 +90,7 @@ export function useListMembershipSection({
     handleLeaveList: () => {
       alertService.alert(
         t('shoppingListScreens.leaveListTitle'),
-        t('shoppingListScreens.leaveListMessage', {
-          name: shoppingList?.name ?? t('shoppingListScreens.thisList'),
-        }),
+        t('shoppingListScreens.leaveListMessage', { name }),
         destructiveConfirm(t('labels.leaveList'), () => {
           if (!currentUserCollaborator?.id) {
             toastService.error(
@@ -100,7 +99,12 @@ export function useListMembershipSection({
             return;
           }
           void leaveList(currentUserCollaborator.id, {
-            onSuccess: leaveGoneList,
+            onSuccess: () => {
+              closeSettings();
+              toastService.success(
+                t('shoppingListScreens.leftToast', { name }),
+              );
+            },
             onError: () =>
               toastService.error(t('shoppingListScreens.failedToLeave')),
           });

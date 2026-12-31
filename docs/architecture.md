@@ -79,31 +79,31 @@ is every other production file in `src/`: the app shell (`app`, `assets`,
 and each feature's screens, components, `ui`, `context`, `manifest.ts` and
 `testIDs.ts`.
 
-| Core                  | Paths under `src/`                                                                                                                                                                                                                 |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| platform              | `platform/**`                                                                                                                                                                                                                      |
-| apollo                | `apollo/**`                                                                                                                                                                                                                        |
-| replica               | `replica/**`                                                                                                                                                                                                                       |
-| bootstrap             | `bootstrap/**`                                                                                                                                                                                                                     |
-| domain                | `domain/**`                                                                                                                                                                                                                        |
-| entities              | `entities/**`                                                                                                                                                                                                                      |
-| graphql               | `graphql/**`                                                                                                                                                                                                                       |
-| i18n                  | `i18n/**`                                                                                                                                                                                                                          |
-| config                | `config/**`                                                                                                                                                                                                                        |
-| store                 | `store/**`                                                                                                                                                                                                                         |
-| types                 | `types/**`                                                                                                                                                                                                                         |
-| utils                 | `utils/**`                                                                                                                                                                                                                         |
-| services/auth         | `services/auth/**`, `services/authService.ts`                                                                                                                                                                                      |
-| services              | `services/subscriptions/**`, `services/telemetry/**`, `services/alertService.ts`, `services/destructiveConfirm.ts`, `services/errorService.ts`, `services/toastService.ts`                                                         |
-| hooks                 | `hooks/apollo/**`, `hooks/auth/**`, `hooks/data/**`, `hooks/deepLink/**`, `hooks/search/**`, `hooks/settings/**`, `hooks/utils/**`                                                                                                 |
-| hooks/session         | `hooks/app/**`, `hooks/offline/**`, `hooks/subscriptions/**`                                                                                                                                                                       |
-| theme/foundations     | `theme/foundations/**`                                                                                                                                                                                                             |
-| features/utils        | `features/*/utils/**`                                                                                                                                                                                                              |
-| features/domain       | `features/*/domain/**`                                                                                                                                                                                                             |
-| features/graphql      | `features/*/graphql/**`                                                                                                                                                                                                            |
-| features/cache        | `features/*/cache/**`                                                                                                                                                                                                              |
-| features/data         | `features/*/hooks/**`, `features/*/offline/**`, `features/*/store/**`, `features/*/locales/**`, `features/*/constants/**`                                                                                                          |
-| features/declarations | `features/*/manifest.static.ts`, `features/*/types.ts`, `features/*/pushCopy.ts`, `features/registry.static.ts`, `features/registry.cache.ts`, `features/registry.data.ts`, `features/registry.feed.ts`, `features/staticTypes.ts` |
+| Core                  | Paths under `src/`                                                                                                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform              | `platform/**`                                                                                                                                                                                                                          |
+| apollo                | `apollo/**`                                                                                                                                                                                                                            |
+| replica               | `replica/**`                                                                                                                                                                                                                           |
+| bootstrap             | `bootstrap/**`                                                                                                                                                                                                                         |
+| domain                | `domain/**`                                                                                                                                                                                                                            |
+| entities              | `entities/**`                                                                                                                                                                                                                          |
+| graphql               | `graphql/**`                                                                                                                                                                                                                           |
+| i18n                  | `i18n/**`                                                                                                                                                                                                                              |
+| config                | `config/**`                                                                                                                                                                                                                            |
+| store                 | `store/**`                                                                                                                                                                                                                             |
+| types                 | `types/**`                                                                                                                                                                                                                             |
+| utils                 | `utils/**`                                                                                                                                                                                                                             |
+| services/auth         | `services/auth/**`, `services/authService.ts`                                                                                                                                                                                          |
+| services              | `services/subscriptions/**`, `services/telemetry/**`, `services/alertService.ts`, `services/destructiveConfirm.ts`, `services/errorService.ts`, `services/presentFailure.ts`, `services/toastService.ts`, `services/uploadTogether.ts` |
+| hooks                 | `hooks/apollo/**`, `hooks/auth/**`, `hooks/data/**`, `hooks/deepLink/**`, `hooks/search/**`, `hooks/settings/**`, `hooks/utils/**`                                                                                                     |
+| hooks/session         | `hooks/app/**`, `hooks/offline/**`, `hooks/subscriptions/**`                                                                                                                                                                           |
+| theme/foundations     | `theme/foundations/**`                                                                                                                                                                                                                 |
+| features/utils        | `features/*/utils/**`                                                                                                                                                                                                                  |
+| features/domain       | `features/*/domain/**`                                                                                                                                                                                                                 |
+| features/graphql      | `features/*/graphql/**`                                                                                                                                                                                                                |
+| features/cache        | `features/*/cache/**`                                                                                                                                                                                                                  |
+| features/data         | `features/*/hooks/**`, `features/*/offline/**`, `features/*/store/**`, `features/*/locales/**`, `features/*/constants/**`                                                                                                              |
+| features/declarations | `features/*/manifest.static.ts`, `features/*/types.ts`, `features/*/pushCopy.ts`, `features/registry.static.ts`, `features/registry.cache.ts`, `features/registry.data.ts`, `features/registry.feed.ts`, `features/staticTypes.ts`     |
 
 **Classify by folder; move only what mixes.** A file takes its layer from where
 it sits, so a new file needs no registration, and a new folder is mobile until
@@ -117,6 +117,24 @@ lint holds, and a file it does not name is mobile, so no file is in neither
 layer or in both. A change to the core list or to the platform services updates
 the table above or the services table below (`.claude/rules/platform.md`).
 
+**The core is six parts, in an order.** Each part imports only itself and the
+ones above it in this table, a type included, so a part can become a package by
+moving its folders:
+
+| Part     | Holds                                                                                                       | May use                 |
+| -------- | ----------------------------------------------------------------------------------------------------------- | ----------------------- |
+| ground   | `platform`, `types`, `config`, `i18n`                                                                       | itself                  |
+| domain   | `domain`, and the `domain/` of each entity and feature                                                      | ground                  |
+| helpers  | `utils`, `theme/foundations`                                                                                | ground, domain          |
+| data     | `replica`, `apollo`, `graphql`, `store`, `services`, `entities`, `hooks`                                    | ground, domain, helpers |
+| features | the rest of each feature's core folders (`hooks`, `utils`, `offline`, `cache`, `graphql`, `store`, copy, …) | all of the above        |
+| start-up | `bootstrap`                                                                                                 | all of the above        |
+
+A few files below the features list every one of them, so that a feature
+registers nothing by hand: those `FEATURE_LISTS` names in `eslint/boundaries.js`,
+and the generated list of mutations, which lint skips. Inside the data part
+there is no order: sync, the stored rows and sign-in need each other.
+
 The core is held three ways:
 
 - **Lint** (`eslint/boundaries.js`). A `core` file, matched by path, may not
@@ -124,7 +142,9 @@ The core is held three ways:
   packages it imports only `CORE_EXTERNALS`, and it names no host-only global
   (`window`, `navigator`, …), so `globalThis` it is, and none of Node's
   (`process`, `Buffer`, `require`, …), so build values come through the
-  `environment` port. `__tests__/lint/layerPolicies.test.ts` pins what is blocked.
+  `environment` port. `CORE_PARTS` in the same file is the parts' order, and a
+  core folder in none of them fails lint. `__tests__/lint/layerPolicies.test.ts`
+  pins what is blocked.
 - **Types** (`tsconfig.core.json`, part of `npm run typecheck`). Every core
   file, checked with no host's ambient types (`types: []`) and React Native's
   language level plus the DOM's, so a React Native or Node global, or a
@@ -290,13 +310,14 @@ The rule arrived after most of the code, so the code reaches it in steps
 
 The larger pieces start when something calls for them, each as its own change:
 
-| Piece                                                                                                                                                            | Starts when                                                                               |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| The outbox saves commands in the app's words, in SQLite, in the same transaction as the row change; one translator per API sends, pulls and answers online reads | the next API contract change that forces a queue migration, or reuse against a second API |
-| Repository contracts and their injection                                                                                                                         | a second implementation exists                                                            |
-| Online reads leave hooks for the data layer                                                                                                                      | another client or REST is chosen, or a converted hook's online read is in the way         |
-| The kit, the copy engine and start-up apart from Sous Chef, and the native ids generated (§ Starting another app from this code)                                 | a second app is being built                                                               |
-| A feature converted whole                                                                                                                                        | little of it is left to convert                                                           |
+| Piece                                                                                                                                                              | Starts when                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| The outbox saves commands in the app's words, in SQLite, in the same transaction as the row change; one translator per API sends, pulls and answers online reads   | the next API contract change that forces a queue migration, or reuse against a second API |
+| Repository contracts and their injection                                                                                                                           | a second implementation exists                                                            |
+| Online reads leave hooks for the data layer                                                                                                                        | another client or REST is chosen, or a converted hook's online read is in the way         |
+| The kit, the copy engine and start-up apart from Sous Chef, and the native ids generated (§ Starting another app from this code)                                   | a second app is being built                                                               |
+| The core as packages: ground, domain and helpers in one (the rules and the look, with no database or network), data, features and start-up in the other (§ Layers) | the web app is being built                                                                |
+| A feature converted whole                                                                                                                                          | little of it is left to convert                                                           |
 
 Where a decision could go either way, take the one closer to that end state.
 
@@ -308,23 +329,39 @@ Everything user-facing lives in a self-contained module under `src/features/`:
 
 ```
 src/features/pantry/
-├── screens/       # Navigation entry points, and the hooks only they use
-├── components/    # Feature UI, and the hooks only it uses
+├── screens/       # Navigation entry points, and the hooks tied to the phone
+├── components/    # Feature UI, and the hooks tied to the phone
+├── domain/        # The app's types and pure rules (core)
 ├── hooks/         # Data + behavior (core)
 │   └── mutations/ # Internal mutation primitives
 ├── graphql/       # Operations and shared fragments
 ├── context/       # Feature-scoped React context
-├── utils/         # Feature-specific helpers
+├── utils/         # Wording and helpers, and each form's `*FormConfig.ts` (core)
 ├── types.ts       # Shapes the core produces and the UI renders
 └── manifest.ts    # What this feature contributes to navigation
 ```
 
-A feature splits along the layers too (§ Layers). `hooks/` is core, so a hook
-that renders, picks an icon, shapes FlashList rows or reaches a device API sits
-beside the screen or component that uses it, and runs that UI's display query
-there (`COLOCATED_DATA_HOOKS` in `eslint/boundaries.js`). A shape both sides
-read, such as a form's values or a unit a picker lists, is declared in the
-feature's `types.ts`, never in the component that renders it.
+A feature splits along the layers too (§ Layers). `hooks/` is core, and holds
+every hook that reads data, its query beside it. A hook that renders, picks an
+icon, shapes FlashList rows, opens a screen or reaches a device API sits beside
+the screen or component that uses it. A shape both sides read, such as a unit a
+picker lists, is declared in the feature's `types.ts`, never in the component
+that renders it.
+
+One question decides where a piece goes: **would a second screen doing the same
+job have to give the same answer?** If so it is core:
+
+| It is                                                                                              | It goes to                                             |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| A decision about the data                                                                          | `domain/`, or `src/domain/` when two features share it |
+| The words for a fact, given the translator                                                         | `utils/`                                               |
+| A form's values, schema, defaults and what it saves                                                | its `*FormConfig.ts` in `utils/`                       |
+| Reading data, a form's behaviour, or a save of several steps                                       | `hooks/`                                               |
+| Drawing, icons, colours, gestures, menus, the camera, tours, which sheet is open, opening a screen | stays with the phone                                   |
+
+The core says what, and the phone picks how it looks: a rule returns the facts,
+never a component's props. A short press handler that calls one command and
+tells how it went stays in its screen.
 
 Each feature declares itself through a **manifest**, and
 `src/features/registry.ts` holds the canonical list. Navigation iterates the
@@ -397,9 +434,9 @@ count):
 - **Internal:** `context/`, `utils/`, `components/`, `cache/`,
   `hooks/mutations/` and `graphql/`. A component two features want is a kit component; an operation
   another feature needs is sent through the owner's hook, never copied.
-- **The offline queue's only:** `offline/`. A feature's replay preparers and
-  reconcilers say what its queued mutation means; the kernel imports them, other
-  features may not.
+- **The data layer's only:** `offline/`. A feature's replay preparers and
+  reconcilers say what its queued mutation means; the queue takes them from the
+  feature lists (§ Layers), and other features may not import them.
 - **Public:** everything else — `screens/`, top-level `hooks/`, `ui/`,
   `store/`, `testIDs.ts`, `manifest.ts`, `types.ts`, and the types of
   `*Fragments.generated.ts`. A feature store MUST call
@@ -496,12 +533,11 @@ document, or carry a file named after a domain. Only the import direction has a
 gate; the `.graphql` and naming halves are held by review.
 
 The **kernel** (`src/apollo/`, `src/store/`, `src/utils/`, …) carries no module
-NAMED after a feature either. Its feature IMPORTS are load-bearing — the offline
-queue replays every feature's writes, i18n bundles every feature's copy, the
-change feed lands every feature's scopes — and are governed by the same
-`eslint/boundaries.js` policies: `graphql/` and `offline/` stay open to it,
-`context/`, `utils/`, `components/`, `cache/` and `hooks/mutations/` do not. The per-feature navigation stacks in
-`src/navigation/stacks/` are exempt by design.
+NAMED after a feature either. The offline queue replays every feature's writes,
+i18n bundles every feature's copy and the change feed lands every feature's
+scopes, so it reaches the features through their lists alone (§ Layers), and
+their `domain/`. The per-feature navigation stacks in `src/navigation/stacks/`
+are exempt by design.
 
 **A module in the shared layers is there because more than one feature uses it.**
 Reach counts TRANSITIVELY — a hook used only by an atom that only pantry renders
@@ -523,15 +559,11 @@ Every feature has the same shape:
 `screens/registration.ts`. A `.graphql` document beside its consumer is the
 convention, not a deviation — see § Fragments.
 
-One asymmetry in those zones is deliberate: `graphql/` is absent from the
-shared-layer zone (while feature-to-feature zones do block it). The offline
-queue replays every feature's queued mutations, so it can't move into a
-feature, and listing `graphql/` would excuse more than it forbids. Generated
-operation documents are typed and side-effect-free; treating them as a
-feature's data contract is the honest reading. `context/`, `utils/` and
-`hooks/mutations/` carry behaviour and stay private. Tests are exempt — a cache test has to
-import the fragment it exercises. The rules block NEW reach-across imports;
-migrating working code is not required.
+A phone service may import a feature's `offline/` and `graphql/`: a push is
+shown from what its feature holds, and a generated document is typed and free of
+side effects. `context/`, `utils/` and `hooks/mutations/` carry behaviour and
+stay private. Tests are exempt — a cache test has to import the fragment it
+exercises.
 
 `src/screens/` holds only `SplashScreen` and `NotFoundScreen` — the two the app
 shows before any feature is reachable. Auth and onboarding are features like
@@ -568,8 +600,7 @@ one by deleting features, in this order:
 4. **Edit the wiring** that names them: `FEATURE_ORDER` and the file lists in
    `eslint/`, the registries in `src/features/`, `src/navigation/`,
    `src/i18n/localeTypes.ts`, `src/store/sessionScopedStores.ts`, `App.tsx`,
-   `src/bootstrap/`, `src/graphql/operations/` (`item` uses `catalog`'s
-   fragments), and `src/services/` for sign-in and push.
+   `src/bootstrap/`, and `src/services/` for sign-in and push.
 5. **Remove the links.** Delete each gone route's method in
    `src/hooks/navigation/`, and the compiler lists its callers. It cannot list a
    button that opens a part navigation fills in: a recipe's calendar button

@@ -14,7 +14,7 @@ import {
 import type { Recipe } from '#entities/recipe/domain/recipe';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
-import { useRecipeManagement } from './useRecipeManagement';
+import { useRecipeManagement } from '#features/recipes/hooks/useRecipeManagement';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { SubScreen } from '#components/templates/SubScreen';
 import { ListWithControls } from '#components/templates/ListWithControls';

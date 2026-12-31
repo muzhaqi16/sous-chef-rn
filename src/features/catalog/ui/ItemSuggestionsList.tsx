@@ -2,16 +2,13 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { Icon } from '#components/atoms/Icon';
-import { RowCard } from '#components/atoms/RowCard';
-import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { Text } from '#components/atoms/Text';
-import { ListItem } from '#components/molecules/ListItem';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useTranslation } from '#i18n';
 import type { ItemSuggestion } from '#domain/items/itemSuggestion';
+import { SuggestionListItem } from '#features/catalog/components/SuggestionListItem';
 import { AddManuallyOption } from '#features/catalog/ui/AddManuallyOption';
-import { QuickAddButton } from '#components/atoms/QuickAddButton';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 
 interface ItemSuggestionsListProps {
@@ -33,43 +30,6 @@ interface ItemSuggestionsListProps {
    *  Only shown when there are results — with none there is nothing to report. */
   onReportItem?: () => void;
 }
-
-interface SuggestionRowProps {
-  item: ItemSuggestion;
-  onSelectSuggestion: (item: ItemSuggestion) => void;
-  showBrands: boolean;
-  showImages: boolean;
-  quickAddTestID: string;
-}
-
-const SuggestionRow = ({
-  item,
-  onSelectSuggestion,
-  showBrands,
-  showImages,
-  quickAddTestID,
-}: SuggestionRowProps) => {
-  const { t } = useTranslation('catalog');
-
-  return (
-    <RowCard>
-      <ListItem
-        title={item.name}
-        subtitle={showBrands ? item.brands[0]?.name : undefined}
-        leftElement={
-          showImages ? <RowThumbnail uri={resolveImageUrl(item)} /> : null
-        }
-        trailingActions={
-          <QuickAddButton
-            onPress={() => onSelectSuggestion(item)}
-            accessibilityLabel={t('a11y.quickAdd', { name: item.name })}
-            testID={quickAddTestID}
-          />
-        }
-      />
-    </RowCard>
-  );
-};
 
 // Secondary tone throughout so it doesn't compete with the accent-toned
 // "Add manually" call to action.
@@ -129,13 +89,14 @@ export const ItemSuggestionsList = ({
         testIDPrefix={testIDPrefix}
       />
       {suggestions.map((item, index) => (
-        <SuggestionRow
+        <SuggestionListItem
           key={item.id}
-          item={item}
+          title={item.name}
+          subtitle={showBrands ? item.brands[0]?.name : undefined}
+          imageUrl={resolveImageUrl(item)}
+          showImage={showImages}
+          onQuickAdd={() => onSelectSuggestion(item)}
           quickAddTestID={catalogTestIDs.quickAddResult(testIDPrefix, index)}
-          onSelectSuggestion={onSelectSuggestion}
-          showBrands={showBrands}
-          showImages={showImages}
         />
       ))}
       {!!showReportOption && <ReportItemOption onPress={onReportItem} />}

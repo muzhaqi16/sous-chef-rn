@@ -9,42 +9,18 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { UnitPicker } from '#features/pantry/components/UnitPicker';
 import { PackageSizeSheet } from '#features/pantry/ui/PackageSizeSheet';
-import {
-  useOperationUnits,
-  type SelectedUnitInfo,
-  PantryOperation,
-} from '#features/pantry/hooks/useOperationUnits';
-import { useConvertAvailableQuantity } from '#features/pantry/hooks/useConvertAvailableQuantity';
+import type { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
+import { usePantryActionState } from '#features/pantry/hooks/usePantryActionState';
 import { useOpening } from '#hooks/ui/useOpening';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
-import type { UnitLabelSource } from '#utils/formatQuantity';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { StackWithUnit } from '#entities/pantryItem/domain/pantryItem';
-import { usePantryActionItem } from '#features/pantry/components/modals/usePantryActionItem';
-import {
-  areOneSize,
-  insideAfter,
-  insideAtShare,
-  type PackageInside,
-} from '#entities/pantryItem/domain/packages';
-import {
-  stackAmountIn,
-  wholeOneIn,
-  stackHeldIn,
-  stackMeasure,
-  withEstimate,
-} from '#entities/pantryItem/domain/stackAmount';
-import { useUnitIndex } from '#entities/unit/unitData';
-import { stockLeft } from '#entities/pantryItem/domain/stockLeft';
-import { isPackaged, openOneOf } from '#entities/pantryItem/domain/openPackage';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import type {
-  ConvertHere,
   PantryActionSharedState,
-  ShownQuantity,
   UsedBatch,
 } from '#features/pantry/types';
 
@@ -109,10 +85,7 @@ type PantryActionFrameProps = Omit<
   'visible' | 'pantryItemId' | 'onClose'
 > & { pantryItemId: string };
 
-/**
- * One opening: the stack, read live so a write to it reaches the open sheet,
- * and the unit the action is measured in, around the action's form.
- */
+/** One opening: the stack and the unit it is measured in, around the action's form. */
 const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
   pantryItemId,
   currentQuantityLabel,
@@ -122,193 +95,13 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
 }) => {
   const { t } = useTranslation('pantry');
   const readingSystem = useReadingSystem();
-  const units = useUnitIndex();
-  const resolvedCurrentQuantityLabel =
-    currentQuantityLabel ?? t('pantryAction.availableDefault');
-  const {
-    pantryItem,
-    stock,
-    packages,
-    purchases,
-    state: itemState,
-    retry: retryItem,
-  } = usePantryActionItem(pantryItemId, batch);
-
-  const [selectedUnitInfo, setSelectedUnitInfo] =
-    useState<SelectedUnitInfo | null>(null);
   const [isSizing, setIsSizing] = useState(false);
-
-  // A row created offline holds a neutral unit with an empty id, which names
-  // no unit: an amount picked in none is stated in the stack's own.
-  const placeholderOrUnitId = pantryItem?.unit.id;
-  const trackingUnitId =
-    placeholderOrUnitId === '' ? undefined : placeholderOrUnitId;
-
-  const {
-    groups,
-    allUnits,
-    defaultUnit,
-    defaultIncrement,
-    loading: unitsLoading,
-  } = useOperationUnits({
-    pantryItemId: pantryItem?.id,
-    trackingUnitId,
-    trackingUnitType: pantryItem?.unit.type,
-    consumeUnitId: pantryItem?.consumeUnitId,
+  const { pantryItem, shared, units, state, retry } = usePantryActionState({
+    pantryItemId,
+    batch,
     operation,
+    onEnterSize: () => setIsSizing(true),
   });
-
-  // The ranked default once it is read, kept until another unit is picked: a
-  // later ranking never moves an amount already typed to another unit.
-  if (selectedUnitInfo === null && defaultUnit !== null) {
-    setSelectedUnitInfo(defaultUnit);
-  }
-
-  // Matches the API's lazy init: quantity × netWeight.
-  const effectiveNetWeight =
-    stock?.remainingNetWeight ??
-    (stock?.netWeight != null ? stock.quantity * stock.netWeight : null);
-  const isDualTracked =
-    effectiveNetWeight != null && pantryItem?.netWeightUnit != null;
-
-  const trackingQuantity = stock?.quantity ?? 0;
-  const trackingUnit: UnitLabelSource = pantryItem?.unit ?? {};
-
-  const fallbackUnit = pantryItem?.netWeightUnit ?? trackingUnit;
-  const fallbackUnitId = pantryItem?.netWeightUnit?.id ?? trackingUnitId;
-  const activeUnit = selectedUnitInfo?.unit ?? fallbackUnit;
-  const activeUnitId = selectedUnitInfo?.unitId ?? fallbackUnitId;
-  const isConvertedUnit =
-    selectedUnitInfo != null && !selectedUnitInfo.isTrackingUnit;
-
-  // The selected unit's ranked metadata: increment, fractions, dozen factor
-  const selectedRankedUnit = allUnits.find(
-    u => u.unitId === selectedUnitInfo?.unitId,
-  );
-  const countFactor = selectedRankedUnit?.countFactor ?? null;
-  const estimate = selectedRankedUnit?.estimate ?? null;
-  const ownFactor =
-    activeUnitId !== undefined && activeUnitId === trackingUnitId
-      ? 1
-      : countFactor;
-  const exactFactor = isDualTracked ? null : ownFactor;
-
-  const inOwnUnit = (quantity: number): ShownQuantity => ({
-    quantity,
-    unit: trackingUnit,
-    isDisplayedAsFraction: null,
-  });
-  const leftAfter = (
-    drawn: number,
-    each?: PackageInside | null,
-  ): ShownQuantity =>
-    stock
-      ? stockLeft(stock, insideAfter(stock, drawn, purchases, each))
-      : inOwnUnit(-drawn);
-  const leftAtShare = (share: number): ShownQuantity =>
-    stock
-      ? stockLeft(stock, insideAtShare(stock, share, purchases))
-      : inOwnUnit(0);
-
-  const packagesOfNetWeight = (amount: number) =>
-    stock?.netWeight ? amount / stock.netWeight : null;
-
-  const recorded = stock
-    ? stackMeasure({
-        unitId: stock.unitId,
-        size:
-          stock.netWeight !== null && stock.netWeightUnit
-            ? { value: stock.netWeight, unitId: stock.netWeightUnit.id }
-            : null,
-        portions: stock.portionsPerTrackingUnit,
-        portionUnitId: stock.portionUnitId,
-      })
-    : null;
-  // The selected unit's estimate stands in for the fact that would convert it.
-  const measure =
-    recorded && estimate && activeUnitId
-      ? withEstimate(recorded, { unitId: activeUnitId, takes: estimate }, units)
-      : recorded;
-  const convertHere: ConvertHere = (amount, unitId) =>
-    measure ? stackAmountIn(amount, unitId, measure, units) : null;
-  // What is bought by weight is taken as weighed.
-  const comesWeighed =
-    operation === PantryOperation.Restock &&
-    units.get(activeUnitId ?? '')?.type !== 'COUNT';
-  const wholeOne =
-    pantryItem && recorded && activeUnitId && !comesWeighed
-      ? wholeOneIn(pantryItem.wholeOnlyUnitId, activeUnitId, recorded, units)
-      : null;
-
-  const { availableInSelectedUnit, availableLoading, conversionUnavailable } =
-    useConvertAvailableQuantity({
-      pantryItemId: pantryItem?.id,
-      selectedUnitId: activeUnitId,
-      trackingUnitId,
-      availableInTrackingUnit: trackingQuantity,
-      heldHere:
-        stock && activeUnitId ? stackHeldIn(stock, activeUnitId, units) : null,
-      convertHere,
-      remainingNetWeight: effectiveNetWeight,
-      netWeightUnitId: pantryItem?.netWeightUnit?.id,
-    });
-
-  const openPackage =
-    stock && packages && stock.unit.type === 'COUNT'
-      ? openOneOf(stock, packages)
-      : null;
-
-  const displayAsFractionOf = (unitId: string | undefined) => {
-    const ranked = allUnits.find(unit => unit.unitId === unitId);
-    const [unit, type] =
-      unitId === trackingUnitId
-        ? [pantryItem?.unit, pantryItem?.unit.type]
-        : [ranked, ranked?.unitType];
-    // A count reads in fractions whatever its unit says, as on the item's page.
-    return type === 'COUNT' || (unit?.isDisplayedAsFraction ?? null);
-  };
-
-  const shared: PantryActionSharedState = {
-    selectedUnitInfo,
-    setSelectedUnitInfo,
-    trackingQuantity,
-    trackingUnit,
-    trackingUnitId,
-    displayAsFractionOf,
-    activeUnit,
-    activeUnitId,
-    activeUnitInfo: units.get(activeUnitId ?? '') ?? null,
-    isConvertedUnit,
-    exactFactor,
-    ownFactor,
-    isOneSize: !stock || areOneSize(stock, purchases),
-    leftAfter,
-    leftAtShare,
-    convertHere,
-    packagesOfNetWeight,
-    pantryItemId: pantryItem?.id,
-    defaultUnit,
-    defaultUnitIncrement: defaultIncrement,
-    availableInSelectedUnit,
-    availableLoading,
-    conversionUnavailable,
-    estimate,
-    wholeOne,
-    // A size is what one package holds, so only packages with none are asked.
-    onEnterSize:
-      estimate &&
-      pantryItem?.netWeight === null &&
-      pantryItem.unit.type === 'COUNT'
-        ? () => setIsSizing(true)
-        : null,
-    remainingNetWeight: effectiveNetWeight,
-    netWeightUnit: pantryItem?.netWeightUnit ?? undefined,
-    netWeightUnitId: pantryItem?.netWeightUnit?.id,
-    isDualTracked,
-    portionUnitId: pantryItem?.portionUnitId ?? null,
-    openPackage,
-    isPackaged: !!stock && isPackaged(stock),
-  };
 
   return (
     <>
@@ -321,11 +114,14 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
             </Text>
             <View style={commonStyles.bottomSheetItemRow}>
               <Text role="body" tone="secondary">
-                {resolvedCurrentQuantityLabel}{' '}
+                {currentQuantityLabel ?? t('pantryAction.availableDefault')}{' '}
               </Text>
               <Text role="bodyStrong">
                 {batch
-                  ? t('pantryAction.availableAmount', shownParts(leftAfter(0)))
+                  ? t(
+                      'pantryAction.availableAmount',
+                      shownParts(shared.leftAfter(0)),
+                    )
                   : formatAmountLeft(pantryItem, readingSystem)}
               </Text>
             </View>
@@ -334,11 +130,11 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
           {/* Unit Picker */}
           <UnitPicker
             label={t('pantryAction.countIn')}
-            ranked={allUnits}
-            groups={groups}
-            selectedUnitId={selectedUnitInfo?.unitId}
-            onSelect={setSelectedUnitInfo}
-            loading={unitsLoading}
+            ranked={units.ranked}
+            groups={units.groups}
+            selectedUnitId={shared.selectedUnitInfo?.unitId}
+            onSelect={shared.setSelectedUnitInfo}
+            loading={units.loading}
           />
         </>
       )}
@@ -349,8 +145,8 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
         onClose={() => setIsSizing(false)}
       />
 
-      {itemState === 'error' || itemState === 'offline' ? (
-        <DataStateView state={itemState} onRetry={retryItem} />
+      {state === 'error' || state === 'offline' ? (
+        <DataStateView state={state} onRetry={retry} />
       ) : null}
     </>
   );

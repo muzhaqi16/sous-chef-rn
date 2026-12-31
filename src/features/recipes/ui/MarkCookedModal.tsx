@@ -18,7 +18,7 @@ import {
   cookedServings,
   plannedMealCookedSchema,
   type MarkCookedFormValues,
-} from './markCookedFormConfig';
+} from '#features/recipes/utils/markCookedFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 interface MarkCookedModalProps {

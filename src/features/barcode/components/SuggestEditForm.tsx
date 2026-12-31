@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
@@ -7,17 +7,8 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { ErrorState } from '#components/molecules/ErrorState';
 import AddItemForm from '#features/catalog/ui/AddItemForm/AddItemForm';
-import type { AddItemSubmitPayload } from '#features/catalog/types';
-import { useItemForEdit } from '#features/catalog/hooks/useItemForEdit';
-import { useSuggestItemEdit } from '#features/catalog/hooks/useSuggestItemEdit';
-import {
-  buildInitialDataFromSnapshot,
-  withScannedPack,
-  type ScannedPack,
-} from '#domain/items/suggestItemChanges';
-import { writesItemDirectly } from '#domain/itemWriteAccess';
-import type { Seen } from '#domain/seen';
-import { presentFailure } from '#utils/errors/presentFailure';
+import type { ScannedPack } from '#domain/items/suggestItemChanges';
+import { useScannedItemEdit } from '#features/barcode/hooks/useScannedItemEdit';
 
 interface SuggestEditFormProps {
   itemId: string;
@@ -29,7 +20,7 @@ interface SuggestEditFormProps {
 }
 
 /**
- * Edit sheet for a scanned catalog item. Separate so `useItemForEdit` gets a
+ * Edit sheet for a scanned catalog item. Separate so `useScannedItemEdit` gets a
  * real id unconditionally and AddItemForm mounts only once the snapshot is in:
  * react-hook-form reads `defaultValues` on mount, so prefilling later is inert.
  */
@@ -41,44 +32,11 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation('barcode');
-  const { snapshot, loading, error, refetch } = useItemForEdit(itemId);
-  const { submitEdit, loading: submitting } = useSuggestItemEdit();
-  // The item as the form opened on it. The snapshot is live, so a write that
-  // lands while the sheet is open must not stand in for what the user saw.
-  const [opened, setOpened] = useState<Seen | null>(null);
-  if (snapshot && opened === null) setOpened(snapshot.seen);
-
-  // A suggestion from a scan corrects the pack the scan showed, so it opens on,
-  // and is diffed against, that pack. A direct edit writes the item, and stays
-  // on the item's own figures.
-  const original =
-    snapshot && scan && snapshot.canSuggest
-      ? withScannedPack(snapshot, scan)
-      : snapshot;
-
-  const handleSubmit = async (formData: AddItemSubmitPayload) => {
-    if (!original) return;
-    const result = await submitEdit(
-      { ...original, seen: opened ?? original.seen },
-      formData,
-    );
-    if (result.status === 'conflict') {
-      // Refresh closes the sheet over a refetch, so it reopens on the latest;
-      // Cancel keeps the user's edits in front of them.
-      presentFailure(result.failure, {
-        onConflictRefresh: () => {
-          refetch();
-          onClose();
-        },
-      });
-      return;
-    }
-    // Keep the sheet open when there's nothing to send or the send failed, so
-    // the user's edits survive and they can correct and retry.
-    if (result.status !== 'failed' && result.status !== 'noChanges') {
-      onClose();
-    }
-  };
+  const { edit, failed, retry, submit, submitting } = useScannedItemEdit({
+    itemId,
+    scan,
+    onDone: onClose,
+  });
 
   // Without the snapshot there is nothing to diff against, so the form can't be
   // shown at all. Failing here has to say so — the alternative is a spinner that
@@ -90,14 +48,14 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
     </SheetHeaderSlot>
   );
 
-  if (!snapshot && error && !loading) {
+  if (failed) {
     return (
       <>
         {bar}
         <ErrorState
           title={t('suggestItemEdit.loadFailedTitle')}
           message={t('suggestItemEdit.loadFailedBody')}
-          onRetry={refetch}
+          onRetry={retry}
           retryLabel={t('labels.tryAgain')}
           secondaryAction={{ label: t('labels.cancel'), onPress: onClose }}
           style={styles.error}
@@ -106,21 +64,19 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
     );
   }
 
-  if (!snapshot) {
+  if (!edit) {
     return (
       <>
         {bar}
         <View style={styles.loading}>
-          <DataStateView state="loading" onRetry={refetch} />
+          <DataStateView state="loading" onRetry={retry} />
         </View>
       </>
     );
   }
 
-  // Neither write path is open — a PRIVATE item this user doesn't own. Catches
-  // a scan result whose flags were stale; the form would only be rejected on
-  // submit.
-  if (!snapshot.canEdit && !snapshot.canSuggest) {
+  // Reached from a scan result whose own flags were stale.
+  if (edit.isReadOnly) {
     return (
       <>
         {bar}
@@ -138,9 +94,9 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
     <AddItemForm
       barcode={barcode}
       format={format}
-      mode={writesItemDirectly(snapshot) ? 'directEdit' : 'edit'}
-      initialData={buildInitialDataFromSnapshot(original ?? snapshot)}
-      onSubmit={handleSubmit}
+      mode={edit.mode}
+      initialData={edit.initialData}
+      onSubmit={submit}
       onClose={onClose}
       loading={submitting}
     />

@@ -10,7 +10,7 @@ import {
   UpdateFavoriteRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
 import { useRecipeSavedMetadata } from '#features/recipes/hooks/useRecipeSavedMetadata';
-import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
+import { useSavedRecipes } from '../useSavedRecipes';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import { getNotFoundMessage } from '#utils/errors/notFoundMessage';

@@ -22,7 +22,7 @@ import {
   ShoppingListModalsProvider,
   useShoppingListModalActions,
 } from '#features/shoppingList/context/ShoppingListModalsContext';
-import { useStoreMode } from '#features/shoppingList/screens/useStoreMode';
+import { useStoreMode } from '#features/shoppingList/hooks/useStoreMode';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { HeldDataGate } from '#components/templates/HeldDataGate';

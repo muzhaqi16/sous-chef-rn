@@ -17,3 +17,11 @@ export function lineUnitFields(
   if (!unit) return undefined;
   return unitLabel ? { unit, unitLabel } : { unit };
 }
+
+/** A line's own word as its unit, which goes before its item's: "3 cans" of pieces. */
+export function ownWordUnit(
+  unitLabel: string | null | undefined,
+): { symbol: string } | null {
+  const word = firstNonBlank(unitLabel);
+  return word ? { symbol: word } : null;
+}

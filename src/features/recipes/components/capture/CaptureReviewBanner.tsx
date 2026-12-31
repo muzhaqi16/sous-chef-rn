@@ -30,14 +30,8 @@ export const CaptureReviewBanner: React.FC<CaptureReviewBannerProps> = ({
   const { review } = useCaptureReview(recipeId);
   if (!review) return null;
 
-  const unmatched = ingredients.filter(
-    ingredient =>
-      !ingredient.item &&
-      review.candidatesFor(ingredient.originalText).length > 0,
-  ).length;
-  const notes = [review.measures, ...review.warnings].filter(
-    (note): note is string => !!note,
-  );
+  const { notes } = review;
+  const unmatched = review.unmatchedIn(ingredients);
   // An empty block would still take a gap in the screen's stack.
   if (notes.length === 0 && unmatched === 0) return null;
 

@@ -47,6 +47,8 @@ interface SwipeRowListProps<Row> {
   /** Scrolls with the rows, above and under them. */
   header?: React.ReactElement;
   footer?: React.ReactElement;
+  /** Shown with no rows, once the last has slid out. */
+  empty?: React.ReactElement;
   /** False where the list starts the page, with no `ListWithControls` over it. */
   belowControls?: boolean;
   /** Its rows hold fields, not swipes: a focused one stays above the keyboard. */
@@ -69,6 +71,7 @@ export function SwipeRowList<Row>({
   onRefresh,
   header,
   footer,
+  empty,
   belowControls = true,
   takesInput = false,
   testID,
@@ -131,6 +134,7 @@ export function SwipeRowList<Row>({
           renderItem={renderItem}
           ListHeaderComponent={header}
           ListFooterComponent={footer}
+          ListEmptyComponent={empty}
           refreshControl={
             onRefresh ? (
               <ThemedRefreshControl

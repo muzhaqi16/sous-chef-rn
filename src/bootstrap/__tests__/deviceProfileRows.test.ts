@@ -11,7 +11,7 @@ import { useAccount } from '#entities/account/accountData';
 import { useCategories } from '#entities/category/categoryData';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { useUnits } from '#entities/unit/unitData';
-import { addPantryItemDefaults } from '#features/pantry/components/modals/AddToPantrySheet/addPantryItemFormConfig';
+import { addPantryItemDefaults } from '#features/pantry/utils/addPantryItemFormConfig';
 import { usePantryItemSubmission } from '#features/pantry/hooks/usePantryItemSubmission';
 import {
   prepareDeviceProfileRows,

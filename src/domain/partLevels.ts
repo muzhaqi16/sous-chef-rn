@@ -73,3 +73,13 @@ export type PartOf = 'package' | 'one' | 'all';
 /** Whether a part of one of the unit is an amount: half a jar, never half a gram. */
 export const takesParts = (unit: AmountUnit | null): boolean =>
   unit === null || unit.step < 1;
+
+/** An amount whose last one is at `level`, in whole ones of what is never split: 1/6 of a dozen eggs, not 1/8. */
+export function amountAtLevel(
+  others: number,
+  level: number,
+  wholeOne: number | null,
+): number {
+  const amount = others + (PART_LEVELS[level] ?? 0);
+  return wholeOne === null ? amount : toWholeOnes(amount, wholeOne);
+}

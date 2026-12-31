@@ -6,7 +6,7 @@ import { useCurrencyDecimals, useMoney } from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useTranslation } from '#i18n';
 import { formatNetWeightDisplay, unitLabel } from '#utils/formatQuantity';
-import { useShoppingListItemDetail } from './useShoppingListItemDetail';
+import { useShoppingListItemDetail } from '#features/shoppingList/hooks/useShoppingListItemDetail';
 import { useTypicalForLabel } from '#hooks/settings/useTypicalForLabel';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { Icon } from '#components/atoms/Icon';
@@ -17,7 +17,7 @@ import { GalleryHero } from '#features/catalog/ui/GalleryHero';
 import { ItemPhotoViewer } from '#features/catalog/ui/ItemPhotoViewer/ItemPhotoViewer';
 import { FormattedItemSubtitle } from '#components/molecules/FormattedItemSubtitle';
 import { resolveImageUrl } from '#utils/imageUtils';
-import { entryGallery } from '#features/catalog/ui/entryGallery';
+import { entryGallery } from '#features/catalog/domain/entryGallery';
 import { hasNutritionData } from '#domain/nutrition';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
@@ -35,11 +35,10 @@ import { Text } from '#components/atoms/Text';
 import { DetailSection } from '#components/molecules/DetailSection';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { DetailTitleRow } from '#components/atoms/DetailTitleRow';
-import {
-  priorityOptionOf,
-  priorityLabelKey,
-} from '#features/shoppingList/utils/priority';
-import { totalFromUnitPrice } from '#entities/shoppingList/domain/purchasePrice';
+import { linePaid } from '#features/shoppingList/domain/linePaid';
+import { ownWordUnit } from '#features/shoppingList/utils/lineUnit';
+import { priorityText } from '#features/shoppingList/utils/priority';
+import { addedFromText } from '#features/shoppingList/utils/lineOriginText';
 import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { formatMonthDayYear } from '#utils/formatters/date';
@@ -47,38 +46,8 @@ import { purchaseDay } from '#domain/dateKey';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useUserId, useUsesWithoutAccount } from '#store/useAppStore';
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
-import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
-import type { LineOrigin } from '#entities/shoppingList/domain/listLine';
-import type { TranslationKey } from '#i18n';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
-
-/**
- * The flow that put a line on the list. Null for a line someone typed, for a
- * meal-plan line (its own row says so) and for a context this build predates.
- */
-function addedFromSourceKey(
-  context: LineOrigin,
-): TranslationKey<'shoppingList'> | null {
-  switch (context) {
-    case 'EXPIRING':
-      return 'shoppingListScreens.addedFromSource.expiring';
-    case 'LOW_STOCK':
-      return 'shoppingListScreens.addedFromSource.lowStock';
-    case 'PANTRY_MISSING':
-      return 'shoppingListScreens.addedFromSource.pantryMissing';
-    case 'FROM_RECIPE':
-      return 'shoppingListScreens.addedFromSource.recipe';
-    case 'RECURRING':
-      return 'shoppingListScreens.addedFromSource.recurring';
-    case 'SUGGESTED':
-      return 'shoppingListScreens.addedFromSource.suggested';
-    case 'FROM_MEAL_PLAN':
-    case 'MANUAL':
-    default:
-      return null;
-  }
-}
 
 type RouteParams = {
   listId: string;
@@ -212,7 +181,7 @@ const ShoppingListItemDetailContent: React.FC<
   // Purchase History — the lightweight summary (count / last date); the full
   // list is fetched on demand by the PurchaseHistory screen.
   const purchaseHistory = item.purchaseHistory;
-  const addedFromKey = addedFromSourceKey(item.origin);
+  const addedFrom = addedFromText(item.origin, t);
 
   const handleViewHistory = () => {
     toPurchaseHistory({
@@ -227,47 +196,28 @@ const ShoppingListItemDetailContent: React.FC<
           label: t('shoppingListScreens.timesPurchased'),
           value: purchaseHistory.purchaseCount,
         },
-        {
-          label: t('shoppingListScreens.mostRecentPurchase'),
-          value: purchaseHistory.lastPurchasedAt
-            ? formatMonthDayYear(purchaseDay(purchaseHistory.lastPurchasedAt))
-            : 'N/A',
-        },
+        ...(purchaseHistory.lastPurchasedAt
+          ? [
+              {
+                label: t('shoppingListScreens.mostRecentPurchase'),
+                value: formatMonthDayYear(
+                  purchaseDay(purchaseHistory.lastPurchasedAt),
+                ),
+              },
+            ]
+          : []),
       ]
     : [];
 
-  // The line's own label first: a counted line reads "3 cans" of pieces.
-  const lineLabel = firstNonBlank(item.unitLabel);
-  const lineUnit = lineLabel ? { symbol: lineLabel } : item.item?.displayUnit;
-
-  // Priority is stored as an Int (0 low, 1 medium, 2 high); map it back to the
-  // localized label so the detail matches the form's segmented control instead
-  // of showing the raw number.
-  const priorityOption = priorityOptionOf(item.priority);
-  const priorityLabel = priorityOption
-    ? t(priorityLabelKey(priorityOption))
-    : null;
+  const lineUnit = ownWordUnit(item.unitLabel) ?? item.item?.displayUnit;
+  const priorityLabel = priorityText(item.priority, t);
 
   const estimatedPrice = showPrices ? item.estimatedPrice : null;
   const preferredStoreName = item.preferredStore?.name;
 
-  // The API stores the price PER UNIT; the shopper entered the total. Show the
-  // total they paid, with the split beneath it when it is not the same number.
   const purchaseInfo = item.purchaseInfo;
-  const purchasedQuantity = purchaseInfo.purchasedQuantity;
-  const paid = purchaseInfo.isPurchased ? purchaseInfo.purchasedPrice : null;
-  const perUnitPaid = paid?.amount ?? null;
-  const purchasedTotal =
-    showPrices && purchasedQuantity != null
-      ? totalFromUnitPrice(
-          perUnitPaid,
-          purchasedQuantity,
-          paid ? decimalsOf(paid.currencyCode) : undefined,
-        )
-      : null;
-  // At quantity 1 the per-unit price IS the total; repeating it reads as noise.
-  const perUnitSubline =
-    purchasedQuantity != null && purchasedQuantity !== 1 ? perUnitPaid : null;
+  const { purchasedQuantity } = purchaseInfo;
+  const paid = showPrices ? linePaid(purchaseInfo, decimalsOf) : null;
   const lastEditorName = personName(item.lastEditedBy);
 
   return (
@@ -363,15 +313,13 @@ const ShoppingListItemDetailContent: React.FC<
               />
             </DetailRow>
           )}
-          {purchasedTotal != null && (
+          {!!paid && (
             <DetailRow label={t('labels.totalPaid')}>
               <View style={styles.paidCell}>
-                <Text role="label">
-                  {money(purchasedTotal, paid?.currencyCode)}
-                </Text>
-                {perUnitSubline != null && (
+                <Text role="label">{money(paid.total, paid.currencyCode)}</Text>
+                {paid.perUnit !== null && (
                   <PerUnitHint
-                    price={money(perUnitSubline, paid?.currencyCode)}
+                    price={money(paid.perUnit, paid.currencyCode)}
                     unit={unitLabel(lineUnit)}
                   />
                 )}
@@ -475,9 +423,9 @@ const ShoppingListItemDetailContent: React.FC<
               <Text role="label">{formatDate(item.updatedAt)}</Text>
             </DetailRow>
           )}
-          {addedFromKey !== null && (
+          {!!addedFrom && (
             <DetailRow label={t('shoppingListScreens.addedFrom')}>
-              <Text role="label">{t(addedFromKey)}</Text>
+              <Text role="label">{addedFrom}</Text>
             </DetailRow>
           )}
           {!!item.fromMealPlan && (

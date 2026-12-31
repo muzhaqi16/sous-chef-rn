@@ -48,7 +48,7 @@ import {
 import {
   startTutorialSession,
   tutorialSession,
-} from '#hooks/ui/tutorialSession';
+} from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import {
   DEFAULT_START_DELAY_MS,

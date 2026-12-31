@@ -35,7 +35,7 @@ import { rowDb } from '#replica/rowDb';
 import { RowStore } from '#replica/rowStore';
 import { schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
-import { MEAL_PLAN_ROW_WRITES } from '../localWrites';
+import { MEAL_PLAN_ROW_WRITES, type CreatePlanInputs } from '../localWrites';
 
 /**
  * Each plan and template write's change in the replica: it shows at once,
@@ -135,7 +135,7 @@ beforeEach(() => {
 });
 
 describe('CreateMealPlan', () => {
-  const create = (creatorId?: string) =>
+  const create = (creatorId?: string, copied?: CreatePlanInputs['copied']) =>
     writeOf(
       CreateMealPlanDocument,
       {
@@ -157,6 +157,7 @@ describe('CreateMealPlan', () => {
         },
         creatorId,
         now: NOW,
+        ...(copied && { copied }),
       },
     );
 
@@ -203,6 +204,40 @@ describe('CreateMealPlan', () => {
     });
 
     expect(plan('plan-2')).toMatchObject({ name: 'Next week', version: 2 });
+    expect(shadowCount()).toBe(0);
+  });
+
+  // One that had landed before says nothing of the meals, which may have
+  // changed since: the plan's full read brings them.
+  it.each([
+    ['keeps the meals it was copied with, once made', false, true],
+    ['leaves its meals to be read, had it landed before', true, false],
+  ])('%s', (_does, converged, keeps) => {
+    const write = create('user-1', {
+      sourceId: 'plan-1',
+      meals: [
+        {
+          id: 'copy-1',
+          mealPlanId: 'plan-2',
+          plannedOn: '2026-11-10',
+          mealType: MealType.Dinner,
+          meal: { recipeId: 'recipe-1' },
+        },
+      ],
+    });
+    rows.begin(write);
+    expect(meal('copy-1')).toMatchObject({ mealPlanId: 'plan-2' });
+
+    rows.confirm(write.id, {
+      createMealPlan: {
+        __typename: 'CreateMealPlanPayload',
+        converged,
+        mealPlan: serverPlan('plan-2'),
+        uncopiedMeals: [],
+      },
+    });
+
+    expect(meal('copy-1') !== undefined).toBe(keeps);
     expect(shadowCount()).toBe(0);
   });
 });

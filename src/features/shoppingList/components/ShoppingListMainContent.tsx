@@ -27,12 +27,12 @@ import {
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
-import type { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
+import type { useShoppingListScreen } from '#features/shoppingList/hooks/useShoppingListScreen';
 import { useShoppingListActions } from '#features/shoppingList/hooks/useShoppingListActions';
+import { useListLifecycle } from '#features/shoppingList/hooks/useListLifecycle';
+import { ArchivedListNotice } from '#features/shoppingList/components/ArchivedListNotice';
 import type { ListShareOffer } from '#features/shoppingList/hooks/useListShareOffer';
-import { useBatchMoveToPantry } from '#features/shoppingList/hooks/useBatchMoveToPantry';
-import { useStoreCorrection } from '#features/shoppingList/hooks/useStoreCorrection';
-import type { StoreCorrection } from '#features/shoppingList/domain/boughtByStore';
+import { useMoveAllToPantry } from '#features/shoppingList/hooks/useMoveAllToPantry';
 import { useShoppingListSelectorModal } from '#features/shoppingList/components/useShoppingListSelectorModal';
 import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
 import {
@@ -44,14 +44,12 @@ import {
   useAnyShoppingListSheetVisible,
 } from '#features/shoppingList/context/ShoppingListModalsContext';
 import { ListLeftOffContext } from '#features/shoppingList/context/ListLeftOffContext';
-import { useUser, useIsApiUnavailable } from '#store/useAppStore';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useNewFeatureTour } from '#features/shoppingList/hooks/useNewFeatureTour';
 import { FIRST_SHOP_STEP } from '#features/shoppingList/context/useFirstShopTour';
 
 // Utils
-import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEnabled';
 import { Telemetry } from '#services/telemetry';
@@ -59,12 +57,9 @@ import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useAddRefusal } from '#features/shoppingList/hooks/useAddRefusal';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
-import { useDataState } from '#hooks/app/useDataState';
-import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import type { BarAction } from '#components/molecules/BarActions';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { awaitsPantry } from '#entities/shoppingList/domain/listLine';
 
 /** When store mode reached production (4.8.1). */
 const STORE_MODE_RELEASED = '2026-10-20T00:00:00Z';
@@ -90,21 +85,21 @@ export const ShoppingListMainContent: React.FC<
   const { t } = useTranslation('shoppingList');
   const {
     state: {
-      lists,
       listDataWithOwnership,
+      archivedLists,
       currentList,
       currentListDetails,
       currentListId,
+      inArchive,
       unpurchasedItems,
       purchasedItems,
       rawUnpurchasedItems,
       rawPurchasedItems,
       isLoadingInitial,
-      loading,
-      detailsLoading,
-      listsLoading,
-      listsError,
-      listsHasResult,
+      listsState,
+      hasNoList,
+      unreadable,
+      permissions,
       searchQuery,
       totalCountUnpurchased,
       totalCountPurchased,
@@ -113,7 +108,6 @@ export const ShoppingListMainContent: React.FC<
       hasMorePurchased,
       isLoadingMorePurchased,
       isTransitioning,
-      error,
       showImages,
     },
     actions: {
@@ -194,9 +188,7 @@ export const ShoppingListMainContent: React.FC<
   });
   useFocusEffect(onScreenFocus);
 
-  // Get current user for permission calculations
-  const user = useUser();
-  const permissions = useShoppingListPermissions(currentListDetails, user?.id);
+  const { restore, busy: restoring } = useListLifecycle();
 
   // --- Actions Hook ---
   const { handleTogglePurchase, handleDeleteItem, handleClearLines } =
@@ -223,26 +215,13 @@ export const ShoppingListMainContent: React.FC<
     void handleTogglePurchase(itemId);
   };
 
-  // --- Batch Move to Pantry Hook ---
-  const toPutAway = rawPurchasedItems.filter(awaitsPantry);
-  const { batchMoveToPantry, loading: batchMoveToPantryLoading } =
-    useBatchMoveToPantry({
-      currentListId,
-      purchasedItems: toPutAway,
+  const { toPutAway, moveAll, moving, homeId, canCorrect } = useMoveAllToPantry(
+    {
+      listId: currentListId,
+      boughtLines: rawPurchasedItems,
       canRemoveItems: permissions.canRemoveItems,
-    });
-
-  const storeCorrection = useStoreCorrection(currentListId);
-  // A store refused stops here, before anything moves, and the sheet stays open.
-  const handleMoveAll = async (corrections: readonly StoreCorrection[]) => {
-    for (const correction of corrections) {
-      const { lineIds, store } = correction;
-      if (!(await storeCorrection.correct(lineIds, store))) return correction;
-    }
-    setMoveAllOpen(false);
-    await batchMoveToPantry();
-    return null;
-  };
+    },
+  );
 
   // --- Selector Hook ---
   const {
@@ -253,6 +232,7 @@ export const ShoppingListMainContent: React.FC<
     handleOverlayClose,
   } = useShoppingListSelectorModal({
     listDataWithOwnership,
+    archivedLists,
     currentListId,
     setSelectedShoppingListId,
   });
@@ -271,25 +251,6 @@ export const ShoppingListMainContent: React.FC<
 
   const { refreshing, onRefresh: handleRefresh } =
     usePullToRefresh(refetchItems);
-
-  // Classified on the LIST query, not the items query: with no lists there is
-  // no list to have items for, so the question is only whether the list fetch
-  // succeeded, failed, or was never attempted.
-  const listsState = useDataState({
-    loading: listsLoading,
-    error: listsError,
-    hasResult: listsHasResult,
-    isEmpty: lists.length === 0,
-  });
-
-  // A failed item read with nothing cached is not an empty list, and saying so
-  // invites re-adding what is already on it.
-  const itemsFailure = useOfflineAwareError(
-    error,
-    rawUnpurchasedItems.length > 0 || rawPurchasedItems.length > 0,
-  );
-
-  const networkWithheld = useIsApiUnavailable();
 
   // One declaration of this screen's tab header. The no-lists branch has no list
   // to name, so it shows the generic one.
@@ -365,8 +326,23 @@ export const ShoppingListMainContent: React.FC<
         onChangeText={setSearchQuery}
         placeholder={t('shoppingListScreen.searchPlaceholder')}
       />
+      <Reveal open={inArchive}>
+        <View style={styles.aboveTabs}>
+          <ArchivedListNotice
+            list={currentList}
+            onRestore={
+              permissions.canEditList && currentList
+                ? () => {
+                    void restore(currentList);
+                  }
+                : undefined
+            }
+            restoring={restoring}
+          />
+        </View>
+      </Reveal>
       <Reveal open={shareOffer.open} onRest={onShareOfferRest}>
-        <View style={styles.shareOffer}>
+        <View style={styles.aboveTabs}>
           <AlertBanner
             title={t('shoppingListScreen.shareOfferTitle')}
             subtitle={t('shoppingListScreen.shareOfferBody')}
@@ -406,14 +382,14 @@ export const ShoppingListMainContent: React.FC<
     loading: isLoadingInitial,
     disabled: !!searchQuery.trim(),
     isTransitioning,
-    batchMoveToPantryLoading,
+    batchMoveToPantryLoading: moving,
     toPutAwayCount: toPutAway.length,
     // Data
     unpurchasedItems,
     purchasedItems,
     toBuyHeader: searchQuery.trim() ? null : stockCheck,
     toBuyFooter:
-      currentListId && !searchQuery.trim()
+      currentListId && !inArchive && !searchQuery.trim()
         ? drawLeftOff({
             listId: currentListId,
             toBuyIds: unpurchasedItems.map(({ id }) => id),
@@ -504,15 +480,12 @@ export const ShoppingListMainContent: React.FC<
     />
   );
 
-  // No lists on screen. Only a fetch that actually succeeded and returned
-  // nothing may offer to create one — after a failure we do not know whether
-  // this person already has lists, and "Create a list" would duplicate them.
-  // The remembered list's lines can land first: they stay up meanwhile.
-  if (!isLoadingInitial && listsState !== 'loading' && lists.length === 0) {
+  if (hasNoList) {
+    const hasArchived = archivedLists.length > 0;
     return (
       <Screen
         testID={shoppingListTestIDs.screen}
-        header={tabHeader}
+        header={hasArchived ? selectedListHeader : tabHeader}
         scroll="list"
         gutter="none"
       >
@@ -527,21 +500,21 @@ export const ShoppingListMainContent: React.FC<
               label: t('shoppingListScreen.noListsAction'),
               onPress: () => toListSettings(),
             },
+            secondaryAction: hasArchived
+              ? {
+                  label: t('shoppingListScreen.viewArchived'),
+                  onPress: handleOpenSelector,
+                  testID: shoppingListTestIDs.viewArchivedButton,
+                }
+              : undefined,
           }}
         />
+        {hasArchived ? listSelector : null}
       </Screen>
     );
   }
 
-  // With permissions unknown (the detail request failed, or was never cached)
-  // this offers a retry: read-only would claim a refusal never sent. Gated on the
-  // DETAIL query's loading; the item flags settle first and would flash this.
-  if (
-    !detailsLoading &&
-    !isLoadingInitial &&
-    !loading &&
-    !permissions.resolved
-  ) {
+  if (unreadable) {
     return (
       <Screen
         testID={shoppingListTestIDs.screen}
@@ -549,32 +522,7 @@ export const ShoppingListMainContent: React.FC<
         scroll="list"
         gutter="none"
       >
-        <DataStateView
-          state={networkWithheld ? 'offline' : 'error'}
-          onRetry={handleRefresh}
-        />
-        {listSelector}
-      </Screen>
-    );
-  }
-
-  if (
-    !isLoadingInitial &&
-    rawUnpurchasedItems.length === 0 &&
-    rawPurchasedItems.length === 0 &&
-    (itemsFailure.offline || itemsFailure.error)
-  ) {
-    return (
-      <Screen
-        testID={shoppingListTestIDs.screen}
-        header={selectedListHeader}
-        scroll="list"
-        gutter="none"
-      >
-        <DataStateView
-          state={itemsFailure.offline ? 'offline' : 'error'}
-          onRetry={handleRefresh}
-        />
+        <DataStateView state={unreadable} onRetry={handleRefresh} />
         {listSelector}
       </Screen>
     );
@@ -583,9 +531,9 @@ export const ShoppingListMainContent: React.FC<
   const emptyStateConfig = {
     icon: 'cart-outline',
     title: t('shoppingListScreen.emptyTitle'),
-    description: permissions.canAddItems
-      ? t('shoppingListScreen.emptyDescription')
-      : undefined,
+    description: addDisabledReason
+      ? undefined
+      : t('shoppingListScreen.emptyDescription'),
     action: {
       label: t('labels.addItem'),
       icon: 'add',
@@ -744,17 +692,19 @@ export const ShoppingListMainContent: React.FC<
       <MoveAllSheet
         visible={moveAllOpen}
         lines={toPutAway}
-        homeId={storeCorrection.homeId}
-        canCorrect={storeCorrection.canCorrect}
+        homeId={homeId}
+        canCorrect={canCorrect}
         onClose={() => setMoveAllOpen(false)}
-        onConfirm={handleMoveAll}
+        onConfirm={corrections =>
+          moveAll(corrections, () => setMoveAllOpen(false))
+        }
       />
     </Screen>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  shareOffer: {
+  aboveTabs: {
     paddingTop: theme.layout.stackGap,
   },
 }));

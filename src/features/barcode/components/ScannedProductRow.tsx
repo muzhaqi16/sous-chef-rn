@@ -20,7 +20,7 @@ import { useIsApiUnavailable } from '#store/useAppStore';
 import { rowType } from '#theme/foundations/type';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { PackageCount } from './PackageCount';
-import { useScannedRowCopy } from './useScannedRowCopy';
+import { useScannedRowCopy } from '#features/barcode/hooks/useScannedRowCopy';
 
 interface ScannedProductRowProps {
   row: ListedProduct;

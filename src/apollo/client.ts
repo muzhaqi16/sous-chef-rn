@@ -27,8 +27,8 @@ import { storage } from '#store/deviceStorage';
 import { CLIENT_NAME, clientVersion } from './clientIdentity';
 import { APOLLO_DEFAULT_OPTIONS } from './defaultOptions';
 import { createRefetchEventManager } from './refetchEvents';
-import { emitHistogram } from '#utils/emitHistogram';
-import { launchStage } from '#utils/launchStage';
+import { emitHistogram } from '#services/telemetry/emitHistogram';
+import { launchStage } from '#services/telemetry/launchStage';
 
 // Load Apollo dev messages in development for better error reporting
 if (__DEV__) {

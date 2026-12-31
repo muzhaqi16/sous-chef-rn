@@ -1,22 +1,7 @@
 import type { LocalInputs } from '#replica/pendingWrite';
 import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
-import {
-  elementResultsOf,
-  isRefusedElement,
-} from '#apollo/utils/mutationPayload';
 import type { BatchNarrower } from './types';
-
-/** The places in the request of the elements a batch answer failed. */
-export function failedPlaces(payload: unknown): ReadonlySet<number> {
-  return new Set(
-    elementResultsOf(payload).flatMap((result: unknown, at: number) =>
-      isRefusedElement(result)
-        ? [typeof result.index === 'number' ? result.index : at]
-        : [],
-    ),
-  );
-}
 
 /** What a narrowed batch keeps: its elements, and their places in the first. */
 export interface KeptElements {

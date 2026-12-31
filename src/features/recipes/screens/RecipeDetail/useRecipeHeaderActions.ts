@@ -5,13 +5,14 @@ import { useWhyNeverSuggested } from '#entities/recipe/recipeData';
 import { useRecipeDismissal } from '#entities/recipe/recipeDismissalData';
 import type { IconName } from '#components/atoms/Icon';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
+import { recipeRights } from '#features/recipes/domain/recipeRights';
 import { useForkRecipe } from '#features/recipes/hooks/useForkRecipe';
 import { usePublishRecipe } from '#features/recipes/offline/recipeEdits';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { DEFAULT_RECIPE_FOLDER } from '#features/recipes/utils/folders';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
-import type { RecipeDetailState } from './useRecipeDetail';
+import type { RecipeDetailState } from '#features/recipes/hooks/useRecipeDetail';
 import type { RecipeSheet } from '#features/recipes/components/recipeDetail/RecipeDetailSheets';
 
 /** Submit a draft, withdraw one in review, unpublish a published one. */
@@ -61,27 +62,22 @@ export function useRecipeHeaderActions(
   const isInOtherFolder =
     isSaved && !!savedFolder && savedFolder !== DEFAULT_RECIPE_FOLDER;
 
-  // A catalog recipe has no author, so nobody owns it and it offers a fork,
-  // once fetched: a fork of a stub copies only its name and image.
-  const isOwner = !!user && backendRecipe?.createdBy?.id === user.id;
-  const canFork =
-    !!backendRecipe && !isOwner && displayData?.details === 'complete';
-  // Another user's recipe only: a catalog recipe has no author to report.
-  const author = backendRecipe?.createdBy;
+  const { isOwner, canFork, canSave, reportedAuthorId } = recipeRights({
+    recipe: backendRecipe,
+    viewerId: user?.id,
+    isSaved,
+    isComplete: displayData?.details === 'complete',
+  });
   const reportTarget =
-    user && backendRecipe && author && author.id !== user.id
+    backendRecipe && reportedAuthorId
       ? {
-          reportedUserId: author.id,
+          reportedUserId: reportedAuthorId,
           contentType: ModerationContentType.Recipe,
           contentId: backendRecipe.id,
         }
       : null;
   const status: RecipeStatus = displayData?.status ?? 'DRAFT';
 
-  // A home's meal plan shows its members each other's unpublished recipes; the
-  // API refuses to save one, and a save made before stays manageable.
-  const canSave =
-    isSaved || !reportTarget || backendRecipe?.status === 'PUBLISHED';
   const saveRefusal = canSave ? undefined : t('recipes.saveOncePublished');
   const showHeartIcon = isInFavorites || !savedFolder;
   const showFolderIcon = isInOtherFolder || !savedFolder;

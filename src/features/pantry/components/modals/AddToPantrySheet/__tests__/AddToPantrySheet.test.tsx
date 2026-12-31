@@ -21,10 +21,8 @@ import { holds, saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import {
-  ItemSuggestionsDocument,
-  UpdateSuggestionDismissalDocument,
-} from '#operations/item/item.generated';
+import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
+import { ItemSuggestionsDocument } from '#features/catalog/hooks/useItemAutocomplete.generated';
 import {
   CreatePantryItemDocument,
   GetPantryItemSuggestionsDocument,
@@ -284,8 +282,7 @@ async function search(server: EdgeServer, text: string) {
   await server.requested(ItemSuggestionsDocument, searches);
   await server.answered(ItemSuggestionsDocument, searches);
 }
-const result = (name: string) =>
-  screen.getByLabelText(t('a11y.quickAdd', { name }));
+const result = (name: string) => screen.getByText(name);
 
 /** Presses `label` on the alert last raised, as the person answers it. */
 const answerAlert = (label: string) => {

@@ -11,10 +11,7 @@ import { Text } from '#components/atoms/Text';
 import { ListItem } from '#components/molecules/ListItem';
 import { fromDateKey } from '#domain/dateKey';
 import type { DinnerCandidate } from '#features/mealPlan/domain/dinnerCandidate';
-import {
-  dinnerReason,
-  type DinnerReason,
-} from '#features/mealPlan/domain/dinnerScore';
+import { dinnerReason } from '#features/mealPlan/domain/dinnerScore';
 import type {
   PickedDinner,
   WeekNight,
@@ -22,8 +19,8 @@ import type {
 import { useDislikedNames } from '#features/mealPlan/hooks/useDislikedNames';
 import { usePlannedRecipe } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { dinnerReasonText } from '#features/mealPlan/utils/weekPlannerText';
 import { useTranslation } from '#i18n';
-import type { Translate } from '#i18n/types';
 import { formatRating } from '#utils/formatters/number';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { formatWeekdayMonthDay } from '#utils/formatters/date';
@@ -40,28 +37,6 @@ interface PlannerNightCardProps {
   onNotForMe: (day: string) => void;
   /** Opens the sheet a dinner is picked from by hand. */
   onPick: (day: string) => void;
-}
-
-function reasonText(reason: DinnerReason, t: Translate<'mealPlan'>): string {
-  switch (reason.kind) {
-    case 'usesExpiring':
-      return t('labels.usesExpiringSoon', {
-        names: reason.itemNames.join(', '),
-        count: reason.itemNames.length,
-      });
-    case 'ownStars':
-      return t('weekPlanner.reasonOwnStars', { count: reason.stars });
-    case 'cookedAgain':
-      return t('weekPlanner.reasonCookedAgain', { count: reason.times });
-    case 'inPantry':
-      return t('weekPlanner.reasonInPantry');
-    case 'saved':
-      return t('weekPlanner.reasonSaved');
-    case 'wellRated':
-      return t('weekPlanner.reasonWellRated');
-    case 'new':
-      return t('weekPlanner.reasonNew');
-  }
 }
 
 interface DinnerRowProps {
@@ -90,7 +65,7 @@ const ProposedDinner: React.FC<
     ? t('labels.min', { count: recipe.totalTimeMinutes })
     : null;
   const rating = averageRating === null ? null : formatRating(averageRating);
-  const reason = reasonText(dinnerReason(dinner), t);
+  const reason = dinnerReasonText(dinnerReason(dinner), t);
   const dislikedNames = useDislikedNames(dinner);
   const disliked =
     dislikedNames.length > 0

@@ -412,9 +412,7 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
     draw calls;
   - `BreakdownPieChart`, which hands colours to the chart library as data;
   - `SortableList`, which puts theme colours into one context for every row;
-  - `EdgeFade`, which passes colours into SVG gradient stops;
-  - `FilteredPantryItems`' loading skeleton, which counts a screenful of rows
-    from `theme.layout` and `theme.sizes` in JS.
+  - `EdgeFade`, which passes colours into SVG gradient stops.
 - **`useCurrentTheme` from `#hooks/ui/useCurrentTheme`** colours a native view
   through React in step with the page. `UnistylesRuntime.setTheme` changes the
   runtime's theme at once and queues the rest: a later task recolours the
@@ -756,8 +754,8 @@ The rules are in `ui.md` § Rows; the mechanisms:
   with builders in `SwipeableItem/commonActions.ts`. A domain-flavoured action
   belongs to its feature (`src/features/pantry/components/pantrySwipeActions.ts`).
 - **`SwipeRowList`** (`src/components/organisms/SwipeRowList.tsx`) is the page of
-  things a person keeps: own and saved recipes, storage locations, a brand list.
-  It holds RNGH's scroll view, one row open at a time, the slide-out of a removed
+  things a person keeps: own and saved recipes, storage locations, a brand list,
+  the food each of Today's counts opens. It holds RNGH's scroll view, one row open at a time, the slide-out of a removed
   row and the page gutter, and hands each row what it needs of them (`ListedRow`).
 - **`removesRow: true`** hands the action to the list with its row
   (`resolveRowActions` → `onRemoveRow(id, commit)`), which runs it at the tap
@@ -823,11 +821,10 @@ The rules are in `ui.md` § Forms; the mechanisms:
   tap in the iOS title bar, Save included, scrolls the page to its top.
 - **A cap in the resolver's `context`** (what a stack holds, what a batch can
   give): `trigger` re-runs the field when the cap moves after a submit, so a
-  shown message follows it (`ConsumePantryItemModal`,
-  `RecordWastePantryItemModal`).
+  shown message follows it (`useConsumeForm`, `useWasteForm`).
 - **A form over data it reads** passes the seeded object as `values`, with
   `resetOptions: { keepDirtyValues: true }`, so a later read restates every
-  field the user has not touched (`PantryItemForm`, `PantrySettings`).
+  field the user has not touched (`usePantryItemForm`, `usePantrySettingsForm`).
 - **Lazy messages** (`const msg = key => () => t(key)`, pattern in
   `src/utils/validation/common.ts`). A schema is built once at module scope,
   so an eagerly-resolved message freezes whichever language was active at

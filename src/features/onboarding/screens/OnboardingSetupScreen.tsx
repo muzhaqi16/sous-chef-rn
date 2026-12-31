@@ -15,7 +15,7 @@ import {
 } from '#features/onboarding/hooks/useOnboardingSetup';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { useOnboardingNavigation } from './useOnboardingNavigation';
-import { useOnboardingInvites } from './useOnboardingInvites';
+import { useOnboardingInvites } from '#features/onboarding/hooks/useOnboardingInvites';
 
 const OnboardingSetupScreenComponent = () => {
   const { t } = useTranslation('onboarding');

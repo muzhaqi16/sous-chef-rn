@@ -11,17 +11,12 @@ import { AmountInput } from '#components/molecules/AmountInput';
 import type { PartSliderProps } from '#components/molecules/PartSlider';
 import { RadioRow } from '#components/molecules/RadioRow';
 import { fromDateKey, toDateKey } from '#domain/dateKey';
-import { EMPTY_LEVEL, FULL_LEVEL, partLevelOf } from '#domain/partLevels';
-import { toWholeOnes } from '#domain/wholeOnes';
+import { partLevelOf } from '#domain/partLevels';
 import type {
   CountEntered,
   CountOpening,
   CountUnit,
 } from '#entities/pantryItem/domain/countEntry';
-import {
-  contentsAtLevel,
-  sealed,
-} from '#entities/pantryItem/domain/openPackage';
 import { useUnitIndex } from '#entities/unit/unitData';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useLastOne } from '#hooks/ui/useLastOne';
@@ -33,13 +28,20 @@ import {
 } from '#utils/formatQuantity';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { parseFractionalInput } from '#utils/fractionUtils';
+import {
+  countSliderOver,
+  heldAtLevel,
+  heldInLast,
+} from '../domain/countSlider';
 import { pantryTestIDs } from '../testIDs';
 import type { AmountGivenBy } from '../types';
 import {
   enteredBy,
   howManyIn,
+  packagesTyped,
+  piecesTyped,
   type StockCountValues,
-} from './stockCountFormConfig';
+} from '#features/pantry/utils/stockCountFormConfig';
 
 interface StockCountFieldsProps {
   /** The stack as recorded, which every part left alone shows. */
@@ -48,9 +50,6 @@ interface StockCountFieldsProps {
   onChange: (changed: Partial<StockCountValues>) => void;
   errors: FieldErrors<StockCountValues> | undefined;
 }
-
-/** Packages whose pieces are counted are counted whole: the open one's have their own field. */
-const digitsOf = (text: string) => text.replace(/\D/g, '');
 
 /**
  * A count of a stack: how much there is, and where any beyond the record came
@@ -105,31 +104,6 @@ export const StockCountFields: React.FC<StockCountFieldsProps> = ({
   );
 };
 
-/** What the one the slider is over holds; null unsized, or with only whole ones held. */
-function heldInLast(
-  { counted, insideUnit }: CountOpening,
-  { count }: CountEntered,
-  { others, level }: { others: number; level: number },
-): { held: number; unit: CountUnit } | null {
-  if (counted.by !== 'ones' || !count.packages || !insideUnit) return null;
-  const { value: size = null } = counted.open.size ?? {};
-  const isWhole = level === EMPTY_LEVEL || (level === FULL_LEVEL && others > 0);
-  if (size === null || isWhole) return null;
-  return { held: (count.packages.part || 1) * size, unit: insideUnit };
-}
-
-/** What a package or a stock holds at a level of its slider, as its field reads it. */
-const heldAtLevel = (
-  held: { value: number; step: number },
-  level: number,
-  wholeOne: number | null,
-): string => {
-  const contents = contentsAtLevel(sealed(held), level) ?? 0;
-  return formatQuantityForInput(
-    wholeOne === null ? contents : toWholeOnes(contents, wholeOne),
-  );
-};
-
 /** How many there are, a part-used one as its part, or the one amount there is. */
 const AmountField: React.FC<
   Pick<StockCountFieldsProps, 'opening' | 'values' | 'onChange'> & {
@@ -158,28 +132,35 @@ const AmountField: React.FC<
 
   const sliderOf = (): Omit<PartSliderProps, 'says'> | null => {
     const testID = pantryTestIDs.packageLevel;
-    if (counted.by === 'portions') return null;
-    if (counted.by === 'ones') {
-      if (wholeOne === 1) return null;
-      return {
-        label: t(last.others > 0 ? 'partSlider.leftInOpen' : 'partSlider.left'),
-        isLabelShown: last.others > 0 && says === null,
-        level: last.level,
-        of: isPackaged ? 'package' : 'one',
-        onChange: last.onChange,
-        testID,
-      };
+    switch (countSliderOver(opening)) {
+      case null:
+        return null;
+      case 'last':
+        return {
+          label: t(
+            last.others > 0 ? 'partSlider.leftInOpen' : 'partSlider.left',
+          ),
+          isLabelShown: last.others > 0 && says === null,
+          level: last.level,
+          of: isPackaged ? 'package' : 'one',
+          onChange: last.onChange,
+          testID,
+        };
+      case 'all': {
+        const all = { value: recorded, step: unitInfo?.step ?? 0 };
+        return {
+          label: t('partSlider.left'),
+          level: partLevelOf((parseFractionalInput(value) ?? 0) / recorded),
+          of: 'all',
+          onChange: level =>
+            give(
+              formatQuantityForInput(heldAtLevel(all, level, wholeOne)),
+              'level',
+            ),
+          testID,
+        };
+      }
     }
-    // One amount has no last one: the slider is over what is recorded.
-    if (recorded <= 0) return null;
-    const all = { value: recorded, step: unitInfo?.step ?? 0 };
-    return {
-      label: t('partSlider.left'),
-      level: partLevelOf((parseFractionalInput(value) ?? 0) / recorded),
-      of: 'all',
-      onChange: level => give(heldAtLevel(all, level, wholeOne), 'level'),
-      testID,
-    };
   };
 
   const isMeasured =
@@ -196,7 +177,7 @@ const AmountField: React.FC<
             })
       }
       value={value}
-      onChangeText={text => give(isWhole ? digitsOf(text) : text, 'typed')}
+      onChangeText={text => give(isWhole ? packagesTyped(text) : text, 'typed')}
       notation={wholeOne === 1 ? 'decimal' : 'mixed'}
       unit={unitInfo}
       wholeOne={wholeOne}
@@ -229,13 +210,7 @@ const OpenPiecesField: React.FC<{
         unit: unitLabel(unit, { form: 'name', quantity: 2 }),
       })}
       value={shown}
-      onChangeText={text =>
-        give(
-          (parseFractionalInput(text) ?? 0) > each
-            ? formatQuantityForInput(each)
-            : text,
-        )
-      }
+      onChangeText={text => give(piecesTyped(text, each))}
       error={error}
       wholeOne={wholeOne}
       slider={{
@@ -243,7 +218,11 @@ const OpenPiecesField: React.FC<{
         level: partLevelOf(pieces / each),
         of: 'package',
         onChange: level =>
-          give(heldAtLevel({ value: each, step: 1 }, level, wholeOne)),
+          give(
+            formatQuantityForInput(
+              heldAtLevel({ value: each, step: 1 }, level, wholeOne),
+            ),
+          ),
         testID: pantryTestIDs.packageLevel,
       }}
       testID={pantryTestIDs.countLeft}

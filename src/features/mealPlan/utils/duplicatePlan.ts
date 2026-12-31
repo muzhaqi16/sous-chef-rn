@@ -1,6 +1,9 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { addDaysToKey, daysBetweenKeys } from '#domain/dateKey';
-import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
+import type { LeftOutMeal } from '#features/mealPlan/domain/leftOutMeal';
+import { sameLengthFrom } from '#features/mealPlan/domain/planSpan';
+import { copiedMealId } from '#features/mealPlan/utils/copiedMealId';
+import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlan,
   NewMealPlan,
@@ -15,6 +18,7 @@ export type SourceMeal = Pick<
   | 'plannedOn'
   | 'mealType'
   | 'servings'
+  | 'calories'
   | 'notes'
   | 'customMealName'
   | 'recipe'
@@ -24,6 +28,7 @@ export type SourceMeal = Pick<
 export interface SourcePlan {
   readonly plan: Pick<
     MealPlan,
+    | 'id'
     | 'description'
     | 'planType'
     | 'servings'
@@ -35,14 +40,26 @@ export interface SourcePlan {
   readonly meals: readonly SourceMeal[];
 }
 
-/** A new plan and its meals, each minted here: the meals name the plan. */
+/** The plan or template a new plan's meals are copied from. */
+export type MealSource =
+  | { readonly mealPlanId: string }
+  | { readonly templateId: string };
+
+/** A meal of a copy, as the server makes it: under its id, with its nutrition. */
+export interface CopiedMeal extends NewPlannedMeal {
+  readonly id: string;
+  readonly calories?: number;
+}
+
+/**
+ * A new plan with the meals of `source`. The server is sent the source alone
+ * and copies its meals; these show meanwhile.
+ */
 export interface DerivedPlan {
   readonly plan: NewMealPlan & { readonly id: string };
-  readonly meals: ReadonlyArray<NewPlannedMeal & { readonly id: string }>;
-  readonly skipped: ReadonlyArray<{
-    readonly sourceId: string;
-    readonly reason: 'meal-has-no-reference';
-  }>;
+  readonly source: MealSource;
+  readonly meals: readonly CopiedMeal[];
+  readonly leftOut: readonly LeftOutMeal[];
 }
 
 interface DuplicateOptions {
@@ -52,21 +69,19 @@ interface DuplicateOptions {
   mintId?: () => string;
 }
 
-/** Recreates a plan from another first day, as the primitives it decomposes into. */
+/** A plan recreated from another first day. */
 export function duplicatePlan(
   { plan: source, meals }: SourcePlan,
   options: DuplicateOptions,
 ): DerivedPlan {
-  const mint = options.mintId ?? generateEntityId;
   // Days are `LocalDate` keys: counted as calendar days, never as instants.
   const shift = daysBetweenKeys(source.startsOn, options.newStartDate);
-  const planId = mint();
+  const planId = (options.mintId ?? generateEntityId)();
 
   const plan = {
     id: planId,
     name: options.newName,
-    startsOn: options.newStartDate,
-    endsOn: addDaysToKey(source.endsOn, shift),
+    ...sameLengthFrom(source, options.newStartDate),
     planType: source.planType,
     servings: source.servings,
     ...(source.description != null && { description: source.description }),
@@ -75,26 +90,24 @@ export function duplicatePlan(
     ...(source.homeId != null && { homeId: source.homeId }),
   };
 
-  const copies: Array<NewPlannedMeal & { id: string }> = [];
-  const skipped: Array<DerivedPlan['skipped'][number]> = [];
+  const copies: CopiedMeal[] = [];
+  const leftOut: LeftOutMeal[] = [];
 
   for (const meal of meals) {
-    const reference = mealReferenceOf(meal);
-    if (!reference) {
-      skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
+    const restated = restatedMeal(meal);
+    if (!restated) {
+      leftOut.push({ meal, reason: 'unnamed' });
       continue;
     }
 
     copies.push({
-      id: mint(),
+      id: copiedMealId(planId, meal.id),
       mealPlanId: planId,
       plannedOn: addDaysToKey(meal.plannedOn, shift),
-      mealType: meal.mealType,
-      meal: reference,
-      ...(meal.servings != null && { servings: meal.servings }),
-      ...(meal.notes != null && { notes: meal.notes }),
+      ...restated,
+      ...(meal.calories != null && { calories: meal.calories }),
     });
   }
 
-  return { plan, meals: copies, skipped };
+  return { plan, source: { mealPlanId: source.id }, meals: copies, leftOut };
 }

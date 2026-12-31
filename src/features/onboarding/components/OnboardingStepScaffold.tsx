@@ -9,10 +9,8 @@ import { Text } from '#components/atoms/Text';
 import { ProgressBar } from '#components/atoms/ProgressBar';
 import { Button } from '#components/molecules/Button';
 import { motion } from '#theme/motion';
-import {
-  onboardingProgress,
-  useOnboardingStepContext,
-} from '#features/onboarding/screens/useOnboardingNavigation';
+import { onboardingProgress } from '#features/onboarding/domain/onboardingSteps';
+import { useOnboardingStepContext } from '#features/onboarding/hooks/useOnboardingStepContext';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 
 /** A step's main button, described rather than built, so each looks the same. */

@@ -6,15 +6,11 @@
 import type { OperationVariables } from '@apollo/client';
 import type { Money } from '#domain/money';
 import { and, eq, ne } from 'drizzle-orm';
-import { inputIdOf } from '#apollo/pendingWrites/inputId';
+import { inputIdOf, inputIdsOf } from '#apollo/pendingWrites/inputId';
 import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import type { ConflictRead } from '#apollo/pendingWrites/types';
 import type { CaptureContext, LocalInputs } from '#replica/pendingWrite';
-import {
-  BatchStatus,
-  type ExpiryKind,
-  type WasteReason,
-} from '#graphql/generated/schemaTypes';
+import { BatchStatus, type WasteReason } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
 import { todayKey } from '#utils/dateUtils';
 import { generateEntityId } from '#utils/generateEntityId';
@@ -38,13 +34,18 @@ import {
   keptIds,
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
-import { adoptAnsweredStack } from '#entities/pantryItem/answeredStack';
+import {
+  adoptAnsweredStack,
+  adoptAnsweredStacks,
+} from '#entities/pantryItem/answeredStack';
 import {
   preparePantryItemCreate,
   retryCountAsItStands,
 } from './replayPreparers';
 import {
   AdjustPantryItemQuantityDocument,
+  BulkCreatePantryItemsDocument,
+  BulkDeletePantryItemsDocument,
   ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
   CreatePantryItemDocument,
@@ -113,6 +114,7 @@ import {
   endPackages,
   ensurePackaged,
   landStack,
+  landStacks,
   recountPackages,
   repackPackages,
   restatePackages,
@@ -120,6 +122,7 @@ import {
 } from '#entities/pantryItem/packageRows';
 import {
   datesOnceMoved,
+  datesOnceVouched,
   freezerDateBeside,
   goodAgain,
   NO_STILL_GOOD,
@@ -127,6 +130,7 @@ import {
   packageOnceMoved,
   showMovedDates,
   type DateFields,
+  type VouchedMove,
 } from '#entities/pantryItem/storageMoves';
 import { figureIn, unitRef } from '#entities/unit/unitData';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
@@ -135,6 +139,7 @@ import {
   soonestDated,
 } from '#entities/pantryItem/domain/packages';
 import { isInFreezer } from '#entities/pantryItem/domain/pantryItem';
+import type { FoundStock } from '#entities/pantryItem/domain/stockCount';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import { takingDefault } from '#replica/oneDefault';
 import { columnFieldsOf } from '#replica/rowTables';
@@ -167,6 +172,11 @@ type PackageInputs = { ownsRows?: boolean; packageId?: string };
 
 export type CreateItemInputs = { row: LocalPantryItem; now: string };
 
+export type CreateItemsInputs = {
+  rows: (LocalPantryItem & { id: string })[];
+  now: string;
+};
+
 /** What a count states, as its rows keep it. */
 export type CountInputs = {
   /**
@@ -178,8 +188,8 @@ export type CountInputs = {
   readonly remainingNetWeight?: number;
   /** Counted package by package, over both. */
   readonly packages?: CountedPackages;
-  /** The date of what is beyond the record; null for the rest's. */
-  readonly found?: { readonly expiresOn: string | null };
+  /** Where what is beyond the record goes. */
+  readonly found?: FoundStock;
 };
 
 export type SetStockInputs = PackageInputs &
@@ -198,8 +208,10 @@ export type StockCheckInputs = PackageInputs & {
     itemName: string;
     /** The package stock found on this phone goes in (`PackageInputs`). */
     packageId?: string;
-    /** A Still good on a date that has come: where it moves, from `today`. */
-    stillGood?: { today: string; expiresOn: string; expiryKind: ExpiryKind };
+    /** A Still good on a date that has come. */
+    stillGood?: VouchedMove;
+    /** It was frozen: how it is kept once the rest of the answer stands. */
+    frozen?: { today: string; fields: Partial<PantryItemFields> };
   })[];
   now: string;
 };
@@ -549,6 +561,28 @@ const createItemRows: RowMutator<CreateItemInputs & CompletedStack> = {
   },
 };
 
+const createItemsRows: RowMutator<
+  CreateItemsInputs & { stackRows?: PantryItemFields[]; ownsRows?: boolean }
+> = {
+  captures: ['stackRows'],
+  capture: (read, _variables, context) => {
+    const { rows = [], now } = context.given;
+    return {
+      ownsRows: context.ownsRows,
+      stackRows: now
+        ? completeLocalStacks(
+            read,
+            context,
+            rows.map(({ id, ...row }) => ({ id, row })),
+            now,
+          )
+        : [],
+    };
+  },
+  apply: (edit, { inputs: { stackRows = [], ownsRows } }) =>
+    landStacks(edit, stackRows, { ownsRows }),
+};
+
 /** A figure and the unit it is in, as an edit states them. */
 const sizeIn = (stated: unknown) =>
   isRecord(stated) &&
@@ -602,6 +636,32 @@ function repackOwned(
   );
 }
 
+/** A picked location as its home row holds it; null for one the device lacks. */
+function locationHeld(
+  read: RowRead,
+  picked: unknown,
+): Pick<PantryItemFields, 'storageLocation'> | null {
+  const location =
+    isRecord(picked) && typeof picked.id === 'string'
+      ? heldStorageLocation(read, picked.id)
+      : null;
+  return location && { storageLocation: location };
+}
+
+/** Shows the dates a stack takes where it went into or out of the freezer since `before`. */
+function showMove(
+  edit: RowEdit,
+  before: PantryItemFields,
+  today: string | undefined,
+): void {
+  const { id } = before;
+  const stack = edit.read(PANTRY_ITEM_TABLE, id);
+  if (!stack) return;
+  const active = activePackagesOf(edit, id);
+  const moved = datesOnceMoved(before, stack, active, today);
+  if (moved) showMovedDates(edit, id, moved);
+}
+
 // A date edit moves the date of the batches it names, else of every active one,
 // with the stack's, and the answer restates the batches.
 const updateItemRows: RowMutator<PantryRowInputs> = {
@@ -633,15 +693,8 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
       ...repackedFields(edit, before, fields),
     });
     if (ownsRows) repackOwned(edit, before, fields);
-    // A picked location shows as its home row holds it.
-    const picked = fields.storageLocation;
-    const location =
-      isRecord(picked) && typeof picked.id === 'string'
-        ? heldStorageLocation(edit, picked.id)
-        : null;
-    if (location) {
-      edit.patch(PANTRY_ITEM_TABLE, entity.id, { storageLocation: location });
-    }
+    const location = locationHeld(edit, fields.storageLocation);
+    if (location) edit.patch(PANTRY_ITEM_TABLE, entity.id, location);
     const stack = edit.read(PANTRY_ITEM_TABLE, entity.id);
     if (!stack) return;
     if (datesBefore) {
@@ -652,12 +705,11 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
       return;
     }
     const expiresOn = expiryOf(variables);
-    const active = activePackagesOf(edit, entity.id);
     if (expiresOn === undefined) {
-      const moved = datesOnceMoved(before, stack, active, today);
-      if (moved) showMovedDates(edit, entity.id, moved);
+      showMove(edit, before, today);
       return;
     }
+    const active = activePackagesOf(edit, entity.id);
     const wasFrozen = isInFreezer(storageOf(before));
     const isFrozen = isInFreezer(storageOf(stack));
     const seen = datedBatchesOf(variables);
@@ -708,24 +760,38 @@ const countedIn = ({
     ? { held, remainingNetWeight, found }
     : null;
 
+/** Sets a stack to what a count found of it. */
+function recountRows(
+  edit: RowEdit,
+  id: string,
+  count: CountInputs,
+  {
+    shown,
+    now,
+    ownsRows,
+    packageId,
+  }: Pick<SetStockInputs, 'shown' | 'now' | 'ownsRows' | 'packageId'>,
+): void {
+  const stack = edit.read(PANTRY_ITEM_TABLE, id);
+  const counted = countedIn(count);
+  if (!stack || !counted) return;
+  if (ownsRows && packageId) {
+    recountPackages(edit, id, { ...counted, packageId }, now);
+    return;
+  }
+  edit.patch(
+    PANTRY_ITEM_TABLE,
+    id,
+    countedStockFields(edit, stack, counted, now, shown),
+  );
+  endPackages(edit, id, now);
+}
+
 const setStockRows: RowMutator<SetStockInputs> = {
   capture: capturePackages,
   apply: (edit, { variables, inputs }) => {
-    const { shown, now, ownsRows, packageId } = inputs;
     const id = stackIdOf(variables);
-    const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
-    const counted = countedIn(inputs);
-    if (!id || !stack || !counted) return;
-    if (ownsRows && packageId) {
-      recountPackages(edit, id, { ...counted, packageId }, now);
-      return;
-    }
-    edit.patch(
-      PANTRY_ITEM_TABLE,
-      id,
-      countedStockFields(edit, stack, counted, now, shown),
-    );
-    endPackages(edit, id, now);
+    if (id) recountRows(edit, id, inputs, inputs);
   },
 };
 
@@ -758,34 +824,21 @@ const correctPackageRows: RowMutator<CorrectPackageInputs & PackageInputs> = {
   },
 };
 
-/** The batches a Still good moves, and the date their stack keeps after. */
-function stillGoodRows(
+/** Shows a stack kept as `fields` say, in the freezer or out of it. */
+function keepRows(
   edit: RowEdit,
-  stack: PantryItemFields,
-  move: NonNullable<StockCheckInputs['rows'][number]['stillGood']>,
+  id: string,
+  { today, fields }: NonNullable<StockCheckInputs['rows'][number]['frozen']>,
+  ownsRows: boolean | undefined,
 ): void {
-  const packages = activePackagesOf(edit, stack.id).map(batch => {
-    if (!batch.expiresOn || batch.expiresOn > move.today) return batch;
-    edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-      expiresOn: move.expiresOn,
-      isExpiryManual: false,
-      expiryKind: move.expiryKind,
-      wasPastDateWhenFrozen: false,
-    });
-    return {
-      ...batch,
-      expiresOn: move.expiresOn,
-      expiryKind: move.expiryKind,
-    };
+  const before = edit.read(PANTRY_ITEM_TABLE, id);
+  if (!before) return;
+  if (ownsRows) ensurePackaged(edit, id, before.updatedAt);
+  edit.patch(PANTRY_ITEM_TABLE, id, {
+    ...columnFieldsOf(PANTRY_ITEM_TABLE, fields),
+    ...locationHeld(edit, fields.storageLocation),
   });
-  const dated = soonestDated(packages) ?? move;
-  edit.patch(PANTRY_ITEM_TABLE, stack.id, {
-    expiresOn: dated.expiresOn,
-    expiryKind: dated.expiryKind,
-    earliestBatchExpiresOn: dated.expiresOn,
-    wasPastDateWhenFrozen: false,
-    ...goodAgain(stack),
-  });
+  showMove(edit, before, today);
 }
 
 const stockCheckRows: RowMutator<StockCheckInputs> = {
@@ -796,24 +849,17 @@ const stockCheckRows: RowMutator<StockCheckInputs> = {
     }),
   }),
   apply: (edit, { inputs: { rows, now, ownsRows } }) => {
+    // The order the server applies one answer in: its date, its count, its move.
     for (const row of rows) {
-      const { pantryItemId, stillGood, packageId } = row;
-      const counted = countedIn(row);
-      const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
+      const { pantryItemId: id, stillGood, packageId, frozen } = row;
+      const stack = edit.read(PANTRY_ITEM_TABLE, id);
       if (!stack) continue;
-      if (stillGood) stillGoodRows(edit, stack, stillGood);
-      if (!counted) continue;
-      if (ownsRows && packageId) {
-        recountPackages(edit, pantryItemId, { ...counted, packageId }, now);
-        continue;
+      if (stillGood) {
+        const active = activePackagesOf(edit, id);
+        showMovedDates(edit, id, datesOnceVouched(stack, active, stillGood));
       }
-      const after = edit.read(PANTRY_ITEM_TABLE, pantryItemId) ?? stack;
-      edit.patch(
-        PANTRY_ITEM_TABLE,
-        pantryItemId,
-        countedStockFields(edit, after, counted, now),
-      );
-      endPackages(edit, pantryItemId, now);
+      recountRows(edit, id, row, { now, ownsRows, packageId });
+      if (frozen) keepRows(edit, id, frozen, ownsRows);
     }
   },
 };
@@ -926,15 +972,13 @@ const discardExpiredRows: RowMutator<DiscardExpiredInputs> = {
 
 const removeItemRows: RowMutator<RemoveItemInputs> = {
   apply: (edit, { variables }) => {
-    const id = stackIdOf(variables);
-    if (!id) return;
-    removeBatchesOf(edit, id);
-    edit.remove(PANTRY_ITEM_TABLE, id);
+    for (const id of inputIdsOf(variables)) {
+      removeBatchesOf(edit, id);
+      edit.remove(PANTRY_ITEM_TABLE, id);
+    }
   },
-  removes: ({ variables }) => {
-    const id = stackIdOf(variables);
-    return id ? [{ table: PANTRY_ITEM_TABLE.name, id }] : [];
-  },
+  removes: ({ variables }) =>
+    inputIdsOf(variables).map(id => ({ table: PANTRY_ITEM_TABLE.name, id })),
 };
 
 const firstByName = <TPantry extends { id: string; name: string }>(
@@ -990,6 +1034,23 @@ export const createPantryItemWrite = defineRowWrite(CreatePantryItemDocument, {
   // another member added meanwhile absorbs it under its own id.
   mergeReporter: adoptAnsweredStack('id'),
 });
+export const bulkCreatePantryItemsWrite = defineRowWrite(
+  BulkCreatePantryItemsDocument,
+  {
+    subject: { key: 'items', mints: true },
+    rows: createItemsRows,
+    prepare: withCurrentUnits,
+    mergeReporter: adoptAnsweredStacks,
+    refusedRows: keepElements('items', (inputs, { kept }) => {
+      const ids = keptIds(kept, 'id');
+      return {
+        ...inputs,
+        rows: rowsAmong(inputs.rows, ids),
+        stackRows: rowsAmong(inputs.stackRows, ids),
+      };
+    }),
+  },
+);
 export const updatePantryItemWrite = defineRowWrite(UpdatePantryItemDocument, {
   conflict: pantryRowConflict,
   rows: updateItemRows,
@@ -1037,6 +1098,14 @@ export const deletePantryItemWrite = defineRowWrite(DeletePantryItemDocument, {
   prepare: asQueued,
   gone: settleGone(rowsOfStack),
 });
+export const bulkDeletePantryItemsWrite = defineRowWrite(
+  BulkDeletePantryItemsDocument,
+  {
+    subject: { key: 'ids', deletes: true },
+    rows: removeItemRows,
+    refusedRows: keepElements('ids', inputs => inputs),
+  },
+);
 // A delta queued against a stack the server has since merged into another
 // (USM-3) lands on the survivor: deltas move with it, while a set or a
 // removal is withdrawn, as for a merged create.
@@ -1109,12 +1178,14 @@ export const markPantryAsDefaultWrite = defineRowWrite(
 /** The pantry writes, for the kernel's list. */
 export const PANTRY_ROW_WRITES: readonly RegisteredRowWrite[] = [
   createPantryItemWrite,
+  bulkCreatePantryItemsWrite,
   updatePantryItemWrite,
   updatePantryItemQuantityWrite,
   adjustPantryItemQuantityWrite,
   recordPantryStockCheckWrite,
   recordPantryAccuracyWrite,
   deletePantryItemWrite,
+  bulkDeletePantryItemsWrite,
   createPantryItemUsageWrite,
   restockPantryItemWrite,
   convertExpiredToWasteWrite,

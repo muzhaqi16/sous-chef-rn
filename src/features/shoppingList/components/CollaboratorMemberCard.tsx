@@ -4,32 +4,19 @@ import { View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { RowCard } from '#components/atoms/RowCard';
 import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
-import { ROLE_PERMISSIONS } from '#features/shoppingList/components/collaboratorRoles';
-import { knownEntry } from '#utils/closedEnum';
+import { canRemoveCollaborator } from '#features/shoppingList/domain/shoppingListPermissions';
+import { shareStatusText } from '#features/shoppingList/utils/collaboratorText';
+import { formatRoleDisplay } from '#features/shoppingList/utils/ownershipHelpers';
 import { commonStyles } from '#styles/commonStyles';
 import { rowType } from '#theme/foundations/type';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
 import { getCollaboratorDisplayName } from '#utils/formatters/memberFormatters';
-import type { Translate } from '#i18n/types';
-import { formatShortDate } from '#utils/formatters/date';
 import type {
   CollaboratorStatus,
   ListCollaborator,
 } from '#entities/shoppingList/domain/collaborator';
-
-const getFormatStatus =
-  (t: Translate<'shoppingList'>) => (status: CollaboratorStatus) => {
-    switch (status) {
-      case 'ACTIVE':
-        return t('shoppingListScreens.statusActive');
-      case 'PENDING':
-        return t('shoppingListScreens.statusInvited');
-      case 'REMOVED':
-        return t('shoppingListScreens.statusRemoved');
-    }
-  };
 
 /** An invite waits on an answer; every other status is a plain fact. */
 const statusTone = (status: CollaboratorStatus): StatusTone =>
@@ -60,32 +47,20 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
   onRemove,
 }) => {
   const { t } = useTranslation('shoppingList');
-  const formatStatus = getFormatStatus(t);
 
   const roleText = isOwner
     ? t('shoppingListScreens.owner')
-    : t(
-        knownEntry(ROLE_PERMISSIONS, member.role)?.labelKey ?? 'labels.unknown',
-      );
-  const invitedOn = member.sentAt
-    ? t('shoppingListScreens.invitedOn', {
-        date: formatShortDate(new Date(member.sentAt)),
-      })
-    : null;
-  // A waiting invite's date already says it is one.
-  const statusText =
-    member.status === 'PENDING' && invitedOn
-      ? invitedOn
-      : [formatStatus(member.status), invitedOn].filter(Boolean).join(' · ');
+    : formatRoleDisplay(member.role, t);
   const displayName = getCollaboratorDisplayName(member, t, currentUserId);
   const memberEmail = member.collaborator?.email ?? member.email ?? '';
   const showEmailRow = !!memberEmail && memberEmail !== displayName;
 
-  // The owner can't be removed, and you leave the list via the dedicated Leave
-  // button rather than removing your own row here.
-  const isCurrentUser =
-    !!currentUserId && member.collaboratorId === currentUserId;
-  const canRemove = canManage && !isHomeLinked && !isOwner && !isCurrentUser;
+  const canRemove = canRemoveCollaborator({
+    viewerManages: canManage,
+    isHomeLinked,
+    isOwner,
+    isSelf: !!currentUserId && member.collaboratorId === currentUserId,
+  });
 
   return (
     // The remove control sits beside the card's press: inside it, the press
@@ -112,11 +87,11 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
               {roleText}
             </Text>
             <StatusLine tone={statusTone(member.status)}>
-              {statusText}
+              {shareStatusText(member, t)}
             </StatusLine>
           </View>
         </AppPressable>
-        {!!canRemove && (
+        {canRemove ? (
           <IconButton
             name="close"
             size="sm"
@@ -124,7 +99,7 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
             onPress={onRemove}
             accessibilityLabel={t('shoppingListScreens.removeMemberA11y')}
           />
-        )}
+        ) : null}
       </View>
     </RowCard>
   );

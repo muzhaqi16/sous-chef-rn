@@ -13,13 +13,13 @@ import {
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
-import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
+import { getDeviceDecimalSeparator } from '#i18n/deviceLocale';
 import { isRecord } from '#utils/isRecord';
 import { usePaginatedShoppingItems } from '../../usePaginatedShoppingItems';
 import { useAddShoppingItem } from '../useAddShoppingItem';
 
-jest.mock('#utils/deviceLocale', () => ({
-  ...jest.requireActual('#utils/deviceLocale'),
+jest.mock('#i18n/deviceLocale', () => ({
+  ...jest.requireActual('#i18n/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 

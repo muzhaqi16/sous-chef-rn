@@ -34,10 +34,10 @@ export function useStockCart({ rows, skip = false }: Options) {
     skip ? undefined : selectedListId ?? undefined,
   );
   const permissions = useShoppingListPermissions(shoppingList, user?.id);
-  const { addToList } = useAddPantryItemToShoppingList();
+  const { addToList, addAllToList } = useAddPantryItemToShoppingList();
   const { lists, state, refetch } = useShoppingListsLite({ skip });
   const picker = useLowStockListPicker({
-    addToList,
+    addAllToList,
     rows,
     homeId: homeId ?? undefined,
   });

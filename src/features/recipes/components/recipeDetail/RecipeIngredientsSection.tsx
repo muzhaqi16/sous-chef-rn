@@ -6,7 +6,7 @@ import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import type { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDietaryAlerts';
-import type { RecipeDetailState } from '#features/recipes/screens/RecipeDetail/useRecipeDetail';
+import type { RecipeDetailState } from '#features/recipes/hooks/useRecipeDetail';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { IngredientTile } from './IngredientTile';
 
@@ -15,6 +15,7 @@ type IngredientShopping = Pick<
   | 'addingToList'
   | 'listedIngredients'
   | 'missingIngredients'
+  | 'listOffer'
   | 'handleAddAll'
   | 'handleAddMissing'
   | 'handleAddSingleIngredient'
@@ -46,14 +47,12 @@ export const RecipeIngredientsSection: React.FC<
       <SectionHeaderRow
         title={t('itemPhotos.perspective.ingredient_list')}
         action={
-          // Nothing left to buy: what the pantry lacks is on the list.
-          !shopping || missing?.size === 0
+          !shopping?.listOffer
             ? undefined
-            : // The pantry holds some of it: add only the rest.
-            missing && missing.size < ingredients.length
+            : shopping.listOffer.type === 'missing'
             ? {
                 label: addLabel(
-                  t('recipes.addMissing', { count: missing.size }),
+                  t('recipes.addMissing', { count: shopping.listOffer.count }),
                 ),
                 onPress: shopping.handleAddMissing,
                 disabled: shopping.addingToList,

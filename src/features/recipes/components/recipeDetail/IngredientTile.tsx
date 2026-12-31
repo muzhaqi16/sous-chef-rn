@@ -14,11 +14,8 @@ import { Text } from '#components/atoms/Text';
 import { useTextScale } from '#hooks/ui/useTextEnlarged';
 import { householdAlertSummary, type HouseholdAlert } from '#domain/dietary';
 import { HouseholdAlertBadge } from '#features/profile/ui/HouseholdAlertBadge';
-import {
-  shownUnitOf,
-  type RecipeIngredient,
-} from '#entities/recipe/domain/recipe';
-import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
+import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
+import { ingredientTileText } from '#features/recipes/utils/ingredientRowText';
 import { radii } from '#theme/foundations/radii';
 import { sizes } from '#theme/foundations/sizes';
 import { type } from '#theme/foundations/type';
@@ -63,17 +60,6 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
 }) => {
   const { t } = useTranslation('recipes');
   const money = useMoney();
-  const name = ingredient.name || t('labels.unknown');
-  // The server converts to the reader's own system; the stored pair is the
-  // fallback when no unit of that system shares the ingredient's dimension.
-  const converted = ingredient.convertedQuantity;
-  const value = converted?.value ?? ingredient.quantity;
-  // No amount ("salt, to taste"), or a legacy zero standing for none: show none.
-  const quantity = value ? formatQuantityForDisplay(value) : null;
-  const unit = unitLabel(shownUnitOf(ingredient), {
-    quantity: value ?? null,
-  });
-  const amount = [quantity, unit].filter(Boolean).join(' ');
   // US dollars, null until the recipe is first saved. Never derived from the name.
   const price =
     showPrice && ingredient.estimatedPrice != null
@@ -81,6 +67,11 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
       : null;
   const { imageUrl } = ingredient;
   const summary = householdAlertSummary(alerts, t);
+  const { name, amount, spoken } = ingredientTileText(
+    ingredient,
+    { price, alertSummary: summary, isAdded, isMissing },
+    t,
+  );
   const textScale = useTextScale();
   const variantStyles = styles.useVariants({
     corner: isAdded ? 'added' : 'add',
@@ -98,19 +89,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
       }
       onPress={onPress}
       disabled={isAdded ? !summary : false}
-      accessibilityLabel={[
-        name,
-        amount,
-        price,
-        summary,
-        isAdded
-          ? t('labels.onYourList')
-          : isMissing
-          ? t('labels.missing')
-          : null,
-      ]
-        .filter(Boolean)
-        .join(', ')}
+      accessibilityLabel={spoken}
       accessibilityHint={
         !onPress
           ? undefined

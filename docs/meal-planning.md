@@ -21,11 +21,15 @@ template's usage) is read online beside the rows and never held.
   `screens/registration.ts`, the tab stack is `src/navigation/stacks/MealPlanStack.tsx`.
 - `src/features/mealPlan/components/` — sheets, calendar, rows, nutrition cards.
 - `src/features/mealPlan/hooks/` — data and write hooks (colocated `.graphql`).
+- `src/features/mealPlan/domain/` — the rules, as pure functions: a plan's span and
+  limits, who may do what, the shopping-list derive, the week planner's choice.
 - `src/features/mealPlan/graphql/` — the plan and template mutations.
 - `src/features/mealPlan/offline/` — the feeds (`mealPlanRowFeed.ts`), the row reads
   (`useRowMealPlans.ts`) and one `defineRowWrite` per write (`localWrites.ts`).
-- `src/features/mealPlan/utils/` — pure derivations (plan ↔ template, duplicate,
-  shopping-list derive, permissions).
+- `src/features/mealPlan/cache/` — how Apollo joins the pages of a plan's figures.
+- `src/features/mealPlan/utils/` — each form's values, schema, defaults and what it
+  saves (`*FormConfig.ts`), plan ↔ template and duplicates, and the words a plan, a
+  meal or a held food is shown with.
 
 ## MealPlanMain
 
@@ -86,14 +90,17 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealPlanCalendar`                                             | Selected date, week/month mode, week navigation clamped to the plan's range                  |
 | `useDailyMeals`                                                   | Filters items to the selected day, groups by `MealType`, sorts by name                       |
 | `useMealPlanItemActions`                                          | Local-first create / toggle-completed / delete of meals                                      |
-| `useMealPlanActions`                                              | Local-first create / update / delete of plans                                                |
+| `useMealAdd`                                                      | Whether a meal can be added to the plan on screen, and why not                               |
+| `useMealPlanItemHandlers`                                         | Adds a meal on the day in view; opens a planned meal's recipe, ticks, cooks or deletes it    |
+| `useSaveNewMealPlan`                                              | Saves the new plan's form, handing back a refusal that belongs on a field                    |
+| `useMealPlanActions`                                              | Local-first update / delete of plans                                                         |
 | `useAddRecipeToMealPlan`                                          | Adds a recipe to a chosen or current plan on a date clamped into its range                   |
 | `useDuplicateMealPlan`                                            | Recreates a held plan under new dates                                                        |
 | `useGenerateShoppingList`                                         | Derives a shopping list from the plan, its recipes and the pantry, and writes it local-first |
 | `useMealTemplates` / `useMealTemplate` / `useMealTemplateForEdit` | Held templates (search + category), one template grouped by day, the builder's edit read     |
-| `useMealTemplateUsage` / `usePlannedRecipe`                       | A template's usage counters, read online, and a planned meal's recipe card, row first        |
+| `useMealTemplateUsage` / `usePlannedRecipe`                       | Every template's use in one online read; a planned meal's recipe card, row first             |
 | `useMealTemplateActions`                                          | Plan from template, template from plan, delete template, duplicate template                  |
-| `useMealTemplateEditor`                                           | Builder writes: create/update template, add/update/remove template items                     |
+| `useMealTemplateEditor`                                           | The template being built: its meals, a new one's held until it is saved, and every save      |
 | `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Don't suggest", and accepting it           |
 | `useWeekPlannerOffer`                                             | Whether the Plan tab offers the planner for the week in view                                 |
 | `useMealPlanPermissions`                                          | `canEdit`, `canDelete`, `canDuplicate`, `canGenerateShoppingList`, `canSaveAsTemplate`       |
@@ -116,8 +123,10 @@ NotFoundError | ValidationError`); hooks settle them with `settleMutation` /
 **Read online, never held.** `MealPlanFigures` (nutrition, goal progress, spend, used
 pantry items, generated lists) is read at the server's largest page of meals
 (`MEALS_PAGE_SIZE`, a variable: a literal `first` multiplies the server's cost limit),
-and read again when a feed page or a write's answer lands a row of the plan.
-`MealTemplateUsage` is read on each card.
+with the later pages after it, as a full month has more meals than one. All of it is
+read again when a feed page or a write's answer lands a row of the plan; until a page
+lands, its meals keep their last figures (`cache/typePolicies.ts`).
+`MealTemplateUsage` is read once for every card when the template browser shows them.
 
 **A planned recipe is held.** Every recipe a held plan or template names is in its
 planner's RECIPE reach, so a meal's recipe card and the list derive read its rows. Until
@@ -167,10 +176,10 @@ they hold a meal.
 `CreateMealPlanScreen` (a `FormScreen`, react-hook-form + yup in
 `createMealPlanFormConfig.ts`): name, description, plan type (weekly/monthly; the end
 date is derived), start date, servings, budget, "track nutrition" (links the user's
-dietary profile), and personal vs a home. It calls `useMealPlanActions().createMealPlan`,
-which mints the id, writes the plan row and marks the create unconfirmed until the
-server answers. A refusal naming `name` or `startsOn` is set on that field; others alert. The
-screen can also start from a template.
+dietary profile), and personal vs a home. Its save is `useSaveNewMealPlan`, which mints
+the id, writes the plan row and marks the create unconfirmed until the server answers.
+It hands back a refusal naming `name`, `description` or `startsOn`, which the screen
+sets on that field; others alert. The screen can also start from a template.
 
 Entry points: the empty state, and the plan selector's actions (create, create from
 template, new template).
@@ -178,21 +187,21 @@ template, new template).
 ### Adding a meal on the Meal Plan tab
 
 1. Pick a date on `WeekStrip` / `MonthCalendar`.
-2. Open `AddMealSheet` from the tab-bar add button (defaults to `DINNER`), a section's
+2. Open `AddMealSheet` from the tab-bar add button (defaults to the meal for the time of day), a section's
    "+" (pre-selects that type), or `EmptyDayState`.
 3. The sheet shows:
    - meal-type chips;
    - a `SearchBar` (500 ms debounce);
-   - the user's saved recipes from `useSavedRecipes`, paginated on scroll (`hasMore` /
-     `loadMore`) while the query is empty and filtered client-side by name with
-     `filterByTerm`;
+   - the user's own recipes from `useRecipePicker`: their saves, then the ones they
+     wrote, all held on the device and narrowed by name as they type;
    - once the query is non-empty, an "add custom" row that calls `onAddCustomMeal`;
-   - at 3+ characters, the first page of `searchRecipesConnection` (`useRecipeTextSearch`; a newer
-     query supersedes the one in flight), leaving out saved recipes already listed. A
+   - at 3+ characters, once they ask, the first page of `searchRecipesConnection`
+     (`useRecipeTextSearch`; a newer query supersedes the one in flight), leaving out
+     recipes of theirs already listed. A
      held recipe is added by id; a catalog one is first opened through
      `upsertExternalRecipe`, then the recipe it returns is added;
    - `EmptyState` for no saved recipes or no results.
-4. `MealPlanMain` calls `createItem` with `meal: { recipeId }` or
+4. `useMealPlanItemHandlers` calls `createItem` with `meal: { recipeId }` or
    `meal: { customMealName }` and the selected date.
 
 ### Adding a recipe from RecipeDetail
@@ -247,9 +256,10 @@ dismissed it or rated it 1 or 2 stars, on the save or in a review (`isBadlyRated
 `readNeverSuggested` in `src/entities/recipe/heldRecipes.ts`).
 
 **Dietary needs.** With restrictions held for the person or the home, a recipe whose
-tags break one is left out, and the server reads the ingredients of each one chosen
-(`RecipeDietaryAlerts`, `useScreenedWeek`); one it flags is chosen again. A dinner
-whose ingredients could not be read says so.
+tags break one is left out, and the server reads the ingredients of those chosen, all in
+one request against the selected pantry (`DinnersDietaryCheck`, `useScreenedWeek`); a home
+with no pantry is asked about each recipe alone (`RecipeDietaryAlerts`). One it flags is
+chosen again. A dinner whose ingredients could not be read says so.
 
 **Changing it.** Swap replaces one night's dinner and keeps the recipe out of the rest
 of this plan. "Don't suggest" dismisses the recipe, swaps it and offers Undo. The recipe's
@@ -343,13 +353,13 @@ and one with no catalog item is listed by its name.
 
 - The pantry is the selected one, or for a plan of another home that home's default
   (`usePlanPantry`): the API lets a home's plan draw on that home's pantries alone.
-- Online, `usePlanPantryMatches` asks `recipeIngredientMatches` once for each recipe
-  and number of servings, so two products of one food match. Its `stock.stacks` names
-  every stack that serves a line, in the order a cook draws them, each in the line's
-  unit, so a stack the device cannot compare (a loaf against grams) still counts. A line
-  whose `stock.state` is `UNTRACKED_BASIC` (salt, oil, with no stack of it) is named to
-  check rather than listed.
-- With the API out of reach, or when any of those reads fails, the whole list uses the
+- Online, `usePlanPantryMatches` asks `recipePantryMatches` about every recipe, once for
+  each number of servings, in one request per 100, so two products of one food match.
+  Each line's `stock.stacks` names every stack that serves it, in the order a cook draws
+  them, each in the line's unit, so a stack the device cannot compare (a loaf against
+  grams) still counts. A line whose `stock.state` is `UNTRACKED_BASIC` (salt, oil, with
+  no stack of it) is named to check rather than listed.
+- With the API out of reach, or when any recipe can't be read, the whole list uses the
   device's own match: the stacks of the item a line names, or of another product that
   stands in for it (`standsInFor`), and the same basics (`isPantryBasic`,
   `src/domain/pantryBasics.ts`: the API's list). It can't match a line that names one
@@ -461,15 +471,32 @@ through `useAddShoppingRows` — all local-first.
 - **Plan from template** — `TemplateBrowserSheet` (search and category chips over the
   held templates) → `TemplatePreviewSheet` (plan name, start date, servings, day-by-day
   preview, or `DataStateView` while the template is not held) →
-  `createPlanFromTemplate`, which creates a `WEEKLY` plan and one `CreateMealPlanItem`
-  per template meal (`utils/planFromTemplate.ts`).
+  `createPlanFromTemplate`, which creates a `WEEKLY` plan copied from the template
+  (`utils/planFromTemplate.ts`, § Copies).
 - **Author / edit** — `MealTemplateBuilderScreen` (`templateId` param for edit): template
   metadata plus a sub-form adding meals by day offset, meal type, custom name and
   servings. In create mode meals are drafts sent with `CreateMealTemplate`; in edit mode
   each change is its own template-item mutation.
 
-Derived copies skip a meal that names neither a recipe nor a custom name and report the
-count in a toast.
+### Copies
+
+A copy is one request, whatever it holds. A plan made from a plan or a template sends
+`CreateMealPlan` with `copyMealsFrom` naming its source, and the server reads the meals; a
+template made from a plan or a template sends them in `CreateMealTemplate`. The device holds the
+copy whole at once, offline too:
+
+- A copied meal's id is computed from the new plan's id and its source's
+  (`utils/copiedMealId.ts`), as the server computes it, so a change made to it before the copy is
+  sent finds it.
+- The copy keeps its place among the writes on its source (`orderedBy`): it holds what was changed
+  before it, and nothing changed after.
+- The answer states no copied meal. The write lands them (`createPlanRows.commit`), and the plan's
+  feed scope is then read in full for what the server made of each.
+
+A meal can be left out: it names neither a recipe nor itself, another holds its day and meal type
+(a template keeps one), its recipe is gone, or its recipe can't be shared with the home. The copy
+is made without it and a toast names it and says why (`utils/leftOutMealsText.ts`), as the queue
+sends it for a copy made offline.
 
 ### Plan settings and duplicate
 
@@ -480,9 +507,8 @@ tracking (when the user has a dietary profile) and delete (if `canDelete`, confi
 alert). It also lists the plan's generated shopping lists, from the figures.
 
 `DuplicatePlanSheet` proposes "Copy of …" starting the day after the plan ends with the
-same duration. `useDuplicateMealPlan` reads the held plan and its meals, creates the
-new plan, then fires one `CreateMealPlanItem` per meal with dates shifted by the same
-offset.
+same duration. `useDuplicateMealPlan` copies the held plan with every date shifted by the
+same offset (§ Copies).
 
 ### Plan selector
 
@@ -494,10 +520,6 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 
 - **A planned meal cannot be edited.** Its servings, notes, date and meal type are set
   when it is added; changing one means deleting the meal and adding it again.
-- **Saved-recipe search in `AddMealSheet` covers loaded pages only.** Filtering is
-  client-side and pagination is suspended while a query is entered.
-- **The template builder authors custom meals only.** It has no recipe picker, and
-  saving an edited item sends `meal: { customMealName }`.
 
 ## Key files
 
@@ -516,7 +538,7 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 | `src/features/mealPlan/domain/acceptedWeek.ts`                       | The plans and meals an accepted week writes              |
 | `src/features/mealPlan/hooks/useMealPlanItemActions.ts`              | Local-first meal writes                                  |
 | `src/features/mealPlan/hooks/useMealPlanActions.ts`                  | Local-first plan writes                                  |
-| `src/features/mealPlan/screens/useActiveMealPlan.ts`                 | Active plan resolution                                   |
+| `src/features/mealPlan/hooks/useActiveMealPlan.ts`                   | Active plan resolution                                   |
 | `src/features/mealPlan/hooks/useGenerateShoppingList.ts`             | Client-derived shopping list                             |
 | `src/features/mealPlan/hooks/useMealTemplateActions.ts`              | Plan ↔ template conversions                              |
 | `src/features/mealPlan/graphql/mealPlan.graphql`                     | Plan and meal mutations                                  |
@@ -525,6 +547,6 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 | `src/features/mealPlan/offline/mealPlanRowFeed.ts`                   | The plan and template feeds over the rows                |
 | `src/features/mealPlan/offline/useRowMealPlans.ts`                   | Row reads of plans, templates and their meals            |
 | `src/features/mealPlan/hooks/useMealPlanFigures.ts`                  | The plan's figures, read online                          |
-| `src/features/recipes/screens/useSavedRecipes.ts`                    | Saved recipes (paginated), read by `AddMealSheet`        |
+| `src/features/recipes/hooks/useRecipePicker.ts`                      | The recipes a meal is picked from, for `AddMealSheet`    |
 | `src/features/recipes/screens/RecipeMain.tsx`                        | Recipe discovery and search                              |
 | `src/features/recipes/screens/RecipeDetail/index.tsx`                | Recipe detail, incl. "Add to meal plan"                  |

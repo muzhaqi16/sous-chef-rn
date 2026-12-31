@@ -7,15 +7,8 @@ import { useShoppingListTemplate } from '#features/shoppingList/hooks/mutations/
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { useShoppingListTemplates } from '#features/shoppingList/hooks/useShoppingListTemplates';
 import { useEditList } from '#features/shoppingList/offline/listWrites';
+import type { ListSettingsValues } from '#features/shoppingList/utils/listSettingsFormConfig';
 import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
-
-/** What the settings form saves; a new list also takes its home and template. */
-export interface ListSettingsValues {
-  name: string;
-  isDefault: boolean;
-  homeId: string | null;
-  templateId: string | null;
-}
 
 interface ListDetailsOptions {
   listId: string | undefined;
@@ -48,8 +41,7 @@ export function useListDetailsSection({
   } = useLazyHomeData();
   const { saveDetails } = useEditList();
   const { setAsDefault } = useSetDefaultShoppingList();
-  const { markAsTemplate, createFromTemplate, marking, creating } =
-    useShoppingListTemplate();
+  const { createFromTemplate, creating } = useShoppingListTemplate();
   const { createShoppingList } = useCreateShoppingList(
     t('errors.createListFailed'),
   );
@@ -115,18 +107,8 @@ export function useListDetailsSection({
     setShowTemplatePicker,
     isTemplate: shoppingList?.status === 'TEMPLATE',
     templateName: shoppingList?.templateName ?? null,
-    marking,
     creating,
-    // Templates take the name as typed, saved or not: this list kept as a
-    // reusable template (with its items), or a new list made from it.
-    handleSaveAsTemplate: (name: string) => {
-      if (listId) {
-        void markAsTemplate(
-          listId,
-          name.trim() || t('shoppingListScreens.thisList'),
-        );
-      }
-    },
+    // A new list made from this one, under the name as typed, saved or not.
     handleCreateFromTemplate: (name: string) => {
       if (!listId) return;
       void runSaving(async () => {

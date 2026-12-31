@@ -1,14 +1,24 @@
-import { useQuery } from '@apollo/client/react';
+import { useFragment, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { MealTemplateUsageDocument } from './useMealTemplateUsage.generated';
+import {
+  MealTemplateUsageDocument,
+  UseMealTemplateUsage_MealTemplateFragmentDoc,
+} from './useMealTemplateUsage.generated';
 
-/** How many plans were made from the template; null until the server answers. */
-export function useMealTemplateUsage(templateId: string): number | null {
-  const { data, error } = useQuery(MealTemplateUsageDocument, {
-    variables: { id: templateId },
+/** Reads how often each template was used, for the cards that show it. */
+export function useReadMealTemplateUsage(): void {
+  const { error } = useQuery(MealTemplateUsageDocument, {
     fetchPolicy: 'cache-and-network',
     refetchOn: false,
   });
   useApolloErrorLogger(MealTemplateUsageDocument, error);
-  return data?.mealTemplate?.usageCount ?? null;
+}
+
+/** How many plans were made from the template; null until the server answers. */
+export function useMealTemplateUsage(templateId: string): number | null {
+  const { data, complete } = useFragment({
+    fragment: UseMealTemplateUsage_MealTemplateFragmentDoc,
+    from: { __typename: 'MealTemplate', id: templateId },
+  });
+  return complete ? data.usageCount : null;
 }

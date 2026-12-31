@@ -9,7 +9,10 @@ import { StyleSheet } from 'react-native-unistyles';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
-import type { LocationFilter } from '#features/pantry/utils/pantryFilters';
+import {
+  getDefaultPantryTabs,
+  type LocationFilter,
+} from '#features/pantry/utils/pantryFilters';
 import { DEFAULT_PANTRY_SORT } from '#features/pantry/domain/pantrySort';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
@@ -21,7 +24,7 @@ import {
   PantryActionsProvider,
   type PantryItemActions,
 } from './PantryActionsContext';
-import { usePantrySorting } from './hooks/usePantrySorting';
+import { usePantrySorting } from '#features/pantry/hooks/usePantrySorting';
 import { usePantryImagePreload } from '#features/pantry/components/usePantryImagePreload';
 import { useOverlayBackdropPresence } from '#components/providers/OverlayBackdropProvider';
 import { useCommitTracking } from '#hooks/performance/useCommitTracking';
@@ -35,7 +38,7 @@ import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTrac
 import { useListStartsAtTop } from '#hooks/ui/useListStartsAtTop';
 
 import { MVCP_DISABLED } from '#constants/flashListDefaults';
-import { DRAW_DISTANCE, getDefaultPantryTabs } from './pantryDisplay/constants';
+import { DRAW_DISTANCE } from './pantryDisplay/constants';
 import {
   renderItem,
   pantryListKeyExtractor,
@@ -44,7 +47,7 @@ import {
 import { PantryEmptyState } from './PantryEmptyState';
 import { PantryListSkeletonOverlay } from './PantryListSkeletonOverlay';
 import { StockCheckEntry } from '../ui/StockCheckEntry';
-import { useStockCheckEntry } from './useStockCheckEntry';
+import { useStockCheckEntry } from '#features/pantry/hooks/useStockCheckEntry';
 import { StockCheckSheet } from '../ui/StockCheckSheet';
 import { UnsavedScansEntry } from '../ui/UnsavedScansEntry';
 import { useScanList } from '#features/pantry/hooks/useScanList';
@@ -166,7 +169,7 @@ export const PantryContent = ({
   const itemActions: PantryItemActions = {
     onItemPress,
     onItemEdit,
-    // Saved at the tap; the row slides out in its place.
+    // Saved once the row's question is answered; the row slides out in its place.
     onItemDelete: onItemDelete
       ? (id: string) => {
           presence.slideOut(id);

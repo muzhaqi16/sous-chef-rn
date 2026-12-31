@@ -9,7 +9,7 @@ import {
   DeleteRecipeDocument,
   GetRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { useRecipeManagement } from '#features/recipes/screens/useRecipeManagement';
+import { useRecipeManagement } from '../useRecipeManagement';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { useRecipeData } from '../useRecipeData';

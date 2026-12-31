@@ -1,6 +1,8 @@
+import type { SettledFailure } from '#apollo/utils/settleMutation';
 import type {
   NewPantryItem,
   NewPantryItemPreview,
+  PantryAdd,
 } from '#entities/pantryItem/domain/newPantryItem';
 import {
   answeredStackNow,
@@ -9,11 +11,13 @@ import {
 import { useStockMessage } from '#features/catalog/hooks/useStockMessage';
 import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
 import {
+  STACKS_PER_ADD,
   unitIdStatedIn,
   useSendPantryIntake,
 } from '#features/pantry/offline/pantryIntake';
 import { useTranslation } from '#i18n';
 import { useUsesWithoutAccount } from '#store/useAppStore';
+import { chunked } from '#utils/chunked';
 import { generateEntityId } from '#utils/generateEntityId';
 
 /**
@@ -29,6 +33,21 @@ export type AddPantryItemOutcome =
    */
   | { status: 'rejected'; reason: string; field?: string };
 
+const ADDED: AddPantryItemOutcome = { status: 'added' };
+
+/** A nested field by its whole path, as its last name alone (`unit`) names no part. */
+function rejectedFor(
+  failure: SettledFailure | undefined,
+  fallback: string,
+): AddPantryItemOutcome {
+  const field = failure?.fieldPath ?? failure?.field;
+  return {
+    status: 'rejected',
+    reason: failure?.body ?? fallback,
+    ...(field && { field }),
+  };
+}
+
 interface AddItemOptions {
   /** What the row shows before the server answers, over what the add states. */
   local?: NewPantryItemPreview;
@@ -36,8 +55,6 @@ interface AddItemOptions {
   present?: 'alert' | 'none';
   /** The refusal copy when nothing more specific describes it. */
   fallback?: string;
-  /** Leaves saying what was added to the caller, which adds several at once. */
-  quiet?: boolean;
   /** The id the stack is added under, where it had one before: sent twice, it is added once. */
   id?: string;
 }
@@ -82,7 +99,6 @@ export function usePantryIntake(pantryId: string | undefined) {
       local,
       present = 'none',
       fallback = t('errors.addItemFailedRetry'),
-      quiet = false,
       id = generateEntityId(),
     }: AddItemOptions = {},
   ): Promise<AddPantryItemOutcome> => {
@@ -93,29 +109,44 @@ export function usePantryIntake(pantryId: string | undefined) {
     // A refusal naming a field reads as its localized `errors.field.*` copy.
     const send = () =>
       create.send(id, pantryId, itemName, stack, local, { fallback, present });
-    const settled = await (quiet
-      ? send()
-      : tellAdded({ id, expiresOn: stack.expiresOn ?? null }, send));
-    let outcome: AddPantryItemOutcome = { status: 'added' };
+    const settled = await tellAdded(
+      { id, expiresOn: stack.expiresOn ?? null },
+      send,
+    );
     if (settled.status === 'failed') {
-      // A nested field by its whole path (`stockAmountMeasuredUnit`): its last
-      // segment alone (`unit`) does not say which part of the amount it is.
-      const field =
-        settled.failure?.fieldPath ?? settled.failure?.field ?? undefined;
-      outcome = {
-        status: 'rejected',
-        reason: settled.failure?.body ?? fallback,
-        ...(field ? { field } : {}),
-      };
-    } else {
-      setLevels(answeredStackNow(settled.data)?.id ?? id, stack);
+      return rejectedFor(settled.failure, fallback);
     }
+    setLevels(answeredStackNow(settled.data)?.id ?? id, stack);
+    return ADDED;
+  };
 
-    return outcome;
+  /**
+   * Adds several stacks, told to nobody: what became of each, in the order
+   * given. One refused leaves the rest added.
+   */
+  const addItems = async (
+    adds: readonly PantryAdd[],
+  ): Promise<AddPantryItemOutcome[]> => {
+    const fallback = t('errors.addItemFailedRetry');
+    if (!pantryId) return adds.map(() => rejectedFor(undefined, fallback));
+    const outcomes: AddPantryItemOutcome[] = [];
+    for (const page of chunked(adds, STACKS_PER_ADD)) {
+      const settled = await create.sendMany(pantryId, page);
+      const refusedAll = settled.status === 'failed';
+      page.forEach((_, at) => {
+        const failure = refusedAll
+          ? settled.failure
+          : settled.refusedElements?.get(at);
+        outcomes.push(
+          refusedAll || failure ? rejectedFor(failure, fallback) : ADDED,
+        );
+      });
+    }
+    return outcomes;
   };
 
   /** The unit this pantry holds `itemId` in, a counted stack first; null if none. */
   const heldUnitOf = (itemId: string) => readHeldStackUnit(pantryId, itemId);
 
-  return { addItem, adding: create.sending, heldUnitOf };
+  return { addItem, addItems, adding: create.sending, heldUnitOf };
 }

@@ -16,8 +16,8 @@ import { isRecord } from '#utils/isRecord';
 import { CreateRecipeCaptureDocument } from '../useRecipeCapture.generated';
 import { useRecipeCapture, type CaptureStart } from '../useRecipeCapture';
 
-jest.mock('#utils/deviceLocale', () => ({
-  ...jest.requireActual('#utils/deviceLocale'),
+jest.mock('#i18n/deviceLocale', () => ({
+  ...jest.requireActual('#i18n/deviceLocale'),
   getDeviceLocale: () => 'en-AU',
 }));
 

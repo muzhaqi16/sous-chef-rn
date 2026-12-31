@@ -16,13 +16,13 @@ import { CreateHomeDocument } from '#operations/home/home.generated';
 import { useStore } from '#store';
 import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/hooks/useOnboardingInvites.generated';
 import {
   initialOnboardingProgress,
   useOnboardingProgressStore,
   useOnboardingSetupStore,
 } from '#features/onboarding/store/onboardingProgressStore';
-import { routesToResume } from '#features/onboarding/screens/useOnboardingNavigation';
+import { routesToResume } from '#features/onboarding/hooks/useOnboardingStepContext';
 import { OnboardingSetupRunner } from '../OnboardingSetupRunner';
 
 const USER = {

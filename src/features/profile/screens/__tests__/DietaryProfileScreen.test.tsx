@@ -21,6 +21,10 @@ import {
   queueDrained,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import {
+  restrictionSaves,
+  restrictionsAnswered,
+} from '#/test-utils/builders/restrictions';
 import { inLanguage } from '#/test-utils/inLanguage';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
@@ -28,6 +32,7 @@ import { kitTestIDs } from '#components/testIDs';
 import { alertService } from '#services/alertService';
 import {
   AddDietaryRestrictionDocument,
+  BulkUpdateDietaryRestrictionsDocument,
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
   UpdateDietaryRestrictionDocument,
@@ -39,7 +44,7 @@ import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislik
 import {
   CommonlyAvoidedFoodsDocument,
   SearchCatalogFoodsDocument,
-} from '#features/profile/ui/useFoodSearch.generated';
+} from '#features/profile/hooks/useFoodSearch.generated';
 import { SEARCH_QUIET_MS } from '#features/profile/ui/FoodPicker';
 import { DietaryProfileScreen } from '../DietaryProfileScreen';
 
@@ -279,8 +284,8 @@ describe('a restriction', () => {
     await answerAlert(t('labels.remove'));
     await server.receives(RemoveDietaryRestrictionDocument);
 
-    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toMatchObject([
-      { input: { id: 'r-veg' } },
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([
+      { input: { id: 'r-veg', expectedSeverity: 'PREFERENCE' } },
     ]);
   });
 
@@ -299,24 +304,90 @@ describe('a restriction', () => {
     );
   });
 
-  it('reads as not added when one of several fails, keeping its sheet open', async () => {
-    const server = await openDietary({
-      server: failing(AddDietaryRestrictionDocument),
+  describe('picked with others', () => {
+    const PICKED = [t('recipes.diet.GLUTEN_FREE'), t('labels.lowFodmap')];
+    const listed = () =>
+      PICKED.filter(name =>
+        screen.queryByRole('button', { name: t('a11y.removeNamed', { name }) }),
+      );
+
+    /** Takes every new restriction but a low-FODMAP one. */
+    const refusingLowFodmap = (server = new EdgeServer()) =>
+      server.answersFrom(BulkUpdateDietaryRestrictionsDocument, ({ input }) =>
+        restrictionsAnswered(input, ({ newRestriction }) =>
+          newRestriction?.restrictionKind.diet === 'LOW_FODMAP'
+            ? 'VALIDATION_FAILED'
+            : null,
+        ),
+      );
+
+    it('is saved with them in one request, the sheet closing on it', async () => {
+      const server = await openDietary({
+        server: new EdgeServer().answersFrom(
+          BulkUpdateDietaryRestrictionsDocument,
+          ({ input }) => restrictionsAnswered(input),
+        ),
+      });
+
+      await pickIn(t('dietaryProfile.constraintsTitle'), PICKED);
+      await server.answered(BulkUpdateDietaryRestrictionsDocument);
+
+      expect(restrictionSaves(server)).toMatchObject([
+        [
+          { newRestriction: { restrictionKind: { diet: 'GLUTEN_FREE' } } },
+          { newRestriction: { restrictionKind: { diet: 'LOW_FODMAP' } } },
+        ],
+      ]);
+      expect(listed()).toEqual(PICKED);
+      expect(
+        screen.queryByRole('button', { name: t('labels.done') }),
+      ).not.toBeOnTheScreen();
     });
 
-    await pickIn(t('dietaryProfile.constraintsTitle'), [
-      t('recipes.diet.GLUTEN_FREE'),
-      t('labels.lowFodmap'),
-    ]);
-    await server.answered(AddDietaryRestrictionDocument);
+    it('is told when refused, the rest saved, and goes alone on another Done', async () => {
+      const server = await openDietary({
+        server: refusingLowFodmap().holds(AddDietaryRestrictionDocument),
+      });
 
-    expect(alertService.alert).toHaveBeenLastCalledWith(
-      t('labels.error'),
-      t('dietaryProfile.addConstraintsFailed'),
-    );
-    expect(
-      screen.getByRole('button', { name: t('labels.done') }),
-    ).toBeVisible();
+      await pickIn(t('dietaryProfile.constraintsTitle'), PICKED);
+      await server.answered(BulkUpdateDietaryRestrictionsDocument);
+
+      expect(alertService.alert).toHaveBeenLastCalledWith(
+        t('labels.error'),
+        t('dietaryProfile.addConstraintsFailed'),
+      );
+      expect(listed()).toEqual(PICKED.slice(0, 1));
+
+      await press(t('labels.done'));
+      await server.receives(AddDietaryRestrictionDocument);
+      expect(restrictionSaves(server).slice(1)).toMatchObject([
+        [{ newRestriction: { restrictionKind: { diet: 'LOW_FODMAP' } } }],
+      ]);
+    });
+
+    it('is kept by itself, told by name, when its replay is refused', async () => {
+      const server = await openDietary({
+        server: refusingLowFodmap(
+          new EdgeServer().fails(
+            BulkUpdateDietaryRestrictionsDocument,
+            new NetworkRequestError('Network request failed'),
+            { times: 1 },
+          ),
+        ),
+        queued: true,
+      });
+      await pickIn(t('dietaryProfile.constraintsTitle'), PICKED);
+      await server.answered(BulkUpdateDietaryRestrictionsDocument);
+      expect(listed()).toEqual(PICKED);
+
+      await queueDrained();
+
+      expect(listed()).toEqual(PICKED.slice(0, 1));
+      expect(toastService.error).toHaveBeenLastCalledWith(
+        t('errors.queuedChangeKeptNamed', { name: t('labels.lowFodmap') }),
+        undefined,
+      );
+    });
   });
 });
 
@@ -830,21 +901,71 @@ describe('an avoided food moved to the foods not liked', () => {
 });
 
 describe('a diet change', () => {
-  it('keeps the old diet when the new one cannot be added, and says so', async () => {
+  const chip = (name: string) =>
+    screen.queryByRole('button', { name: t('a11y.removeNamed', { name }) });
+
+  it('puts the new diet in the place of the old one, which stays when it is refused', async () => {
     const server = await openDietary({
-      server: failing(AddDietaryRestrictionDocument).holds(
-        RemoveDietaryRestrictionDocument,
-      ),
+      server: new EdgeServer().holds(AddDietaryRestrictionDocument),
     });
 
     await pickIn(t('labels.diet'), [t('labels.vegan')]);
-    await server.answered(AddDietaryRestrictionDocument);
+    await server.receives(AddDietaryRestrictionDocument);
+
+    expect(restrictionSaves(server)).toMatchObject([
+      [
+        {
+          newRestriction: {
+            restrictionKind: { diet: 'VEGAN' },
+            replaces: { id: 'r-veg', expectedSeverity: 'PREFERENCE' },
+          },
+        },
+      ],
+    ]);
+    expect(chip(t('labels.vegan'))).toBeOnTheScreen();
+    expect(chip(t('labels.vegetarian'))).not.toBeOnTheScreen();
+
+    server.fails(AddDietaryRestrictionDocument, aRefusal('FORBIDDEN'));
+    await server.release(AddDietaryRestrictionDocument);
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
       t('dietaryProfile.updateDietFailed'),
     );
-    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    expect(chip(t('labels.vegan'))).not.toBeOnTheScreen();
+    expect(chip(t('labels.vegetarian'))).toBeOnTheScreen();
+  });
+
+  it('keeps one of several diets dropped that the server would not remove, and says so', async () => {
+    const server = await openDietary({
+      restrictions: [
+        { id: 'r-veg', diet: 'VEGETARIAN' },
+        { id: 'r-keto', diet: 'KETO' },
+      ],
+      server: new EdgeServer().answersFrom(
+        BulkUpdateDietaryRestrictionsDocument,
+        ({ input }) =>
+          restrictionsAnswered(input, ({ removal }) =>
+            removal?.id === 'r-keto' ? 'VERSION_CONFLICT' : null,
+          ),
+      ),
+    });
+
+    await press(t('labels.addNamed', { name: t('labels.diet') }));
+    for (const name of [t('labels.vegetarian'), t('recipes.diet.KETO')]) {
+      await userEvent
+        .setup()
+        .press(screen.getByRole('button', { name, selected: true }));
+    }
+    await press(t('labels.done'));
+    await server.answered(BulkUpdateDietaryRestrictionsDocument);
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      t('dietary.removeRestrictionFailed'),
+    );
+    expect(chip(t('labels.vegetarian'))).not.toBeOnTheScreen();
+    expect(chip(t('recipes.diet.KETO'))).toBeOnTheScreen();
   });
 
   it('says so when the old diet cannot be removed', async () => {

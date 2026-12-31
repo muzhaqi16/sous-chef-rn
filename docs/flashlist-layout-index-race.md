@@ -102,7 +102,7 @@ in flight **and** a shrink, so reading the delete path alone shows no cause.
 - `src/features/pantry/components/PantryContent.tsx` — `sortedItems` goes to FlashList
   whole, through `useRowPresence`.
 - `src/components/organisms/ItemList.tsx` — `items` passed directly.
-- `src/features/shoppingList/screens/useShoppingListScreen.ts` — the transform output is
+- `src/features/shoppingList/hooks/useShoppingListScreen.ts` — the transform output is
   returned as-is.
 
 Each site carries a comment with the mechanism so the deferral is not re-added for

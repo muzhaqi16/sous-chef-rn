@@ -12,9 +12,10 @@ import type {
   ListCollaborator,
   ListOwnership,
 } from '#entities/shoppingList/domain/collaborator';
-import type {
-  ListDetail,
-  ListSummary,
+import {
+  isInArchive,
+  type ListDetail,
+  type ListSummary,
 } from '#entities/shoppingList/domain/shoppingList';
 import {
   SHOPPING_LIST_COLLABORATOR_TABLE,
@@ -58,6 +59,8 @@ const listedOf = (
 ): ListSummary => ({
   id: list.id,
   name: list.name,
+  status: list.status,
+  completedAt: list.completedAt,
   isDefault: list.isDefault,
   totalItems: list.totalItems,
   completedItems: list.completedItems,
@@ -187,12 +190,13 @@ export function watchListGone(listId: string, gone: () => void): () => void {
  * They are `held` once the reach is read and every list in it read in full:
  * short of that, what the store holds is not every list, so an empty read is
  * not "no lists". Not held, they are loading while the server can be reached.
+ * `lists` are those to shop from; the archived ones come apart.
  */
 export function useRowShoppingLists(active: boolean) {
   const store = heldReplica();
   const offline = useIsApiUnavailable();
   const stalled = useFeedStalled();
-  const lists = useTableRead(
+  const all = useTableRead(
     store,
     [SHOPPING_LIST_TABLE.name, HOME_TABLE.name],
     'lists',
@@ -207,7 +211,8 @@ export function useRowShoppingLists(active: boolean) {
     false,
   );
   return {
-    lists: active ? lists : NO_LISTS,
+    lists: active ? all.filter(list => !isInArchive(list)) : NO_LISTS,
+    archivedLists: active ? all.filter(isInArchive) : NO_LISTS,
     held: !active || held,
     loading: active && heldReadLoading({ held, offline, stalled }),
     refetch: readFeedAgain,

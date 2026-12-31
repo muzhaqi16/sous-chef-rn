@@ -9,6 +9,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import { tapUndo } from '#/test-utils/undo';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { usePlannedMeals } from '#entities/mealPlan/mealPlanData';
 import {
@@ -324,7 +325,48 @@ describe('deleteItem', () => {
     expect(days(plan)).toEqual([['mpi-2', '2026-09-22']]);
   });
 
-  it('counts a meal that is already gone as deleted, saying nothing', async () => {
+  it('names the meal it took off, and Undo plans it again as it was', async () => {
+    const server = queueing();
+    const soup = {
+      recipe: null,
+      customMealName: 'Soup',
+      mealType: 'LUNCH' as const,
+      servings: 3,
+      notes: 'No cream',
+    };
+    const plan = onPlan(server, [week([held(soup)])]);
+
+    await act(async () => {
+      await plan.current.deleteItem('mpi-1');
+    });
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('mealPlanItem.removed', { name: 'Soup' }),
+      expect.anything(),
+    );
+    await tapUndo();
+
+    expect(plan.current.meals).toEqual([
+      held({ ...soup, id: mintedId(server) }),
+    ]);
+    expect(mintedId(server)).toMatch(MINTED);
+  });
+
+  // Planned again as completed, it would take from the pantry a second time.
+  it('offers no Undo for a completed meal', async () => {
+    const plan = onPlan(queueing(), [week([held({ isCompleted: true })])]);
+
+    await act(async () => {
+      await plan.current.deleteItem('mpi-1');
+    });
+
+    expect(toastService.success).toHaveBeenCalledTimes(1);
+    expect(toastService.success).toHaveBeenCalledWith(
+      expect.any(String),
+      undefined,
+    );
+  });
+
+  it('counts a meal that is already gone as deleted', async () => {
     const server = new EdgeServer().answers(DeleteMealPlanItemDocument, {
       deleteMealPlanItem: { __typename: 'NotFoundError', code: 'NOT_FOUND' },
     });

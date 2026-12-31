@@ -11,6 +11,7 @@ import { Sheet } from '#components/templates/Sheet';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { useOpening } from '#hooks/ui/useOpening';
 import { Telemetry } from '#services/telemetry';
 import { commonStyles } from '#styles/commonStyles';
@@ -30,7 +31,7 @@ import {
   type FixCountValues,
   type CountContext,
   type StockCountValues,
-} from '../stockCountFormConfig';
+} from '#features/pantry/utils/stockCountFormConfig';
 
 /**
  * Fix the count: what a stack holds now, from what it is recorded to. The app
@@ -76,6 +77,7 @@ const FixCountForm: React.FC<FixCountFormProps> = ({
   const { t } = useTranslation('pantry');
   const stack = useStackCount(pantryItemId);
   const recordCount = useRecordCount();
+  const currency = usePreferredCurrency();
   const { canEditItems } = usePantryPermissions(stack?.pantryId);
   const {
     control,
@@ -101,15 +103,14 @@ const FixCountForm: React.FC<FixCountFormProps> = ({
   const submit = handleSubmit(values => {
     if (!stack) return;
     onClose();
-    const { paid, ...recorded } = recordedBy(stack.opening, values.count);
+    const recorded = recordedBy(stack.opening, values.count, currency);
     Telemetry.trackEvent('stock_counted', {
       where: 'item',
       ...countEvent(stack.opening, values.count),
     });
-    void recordCount(pantryItemId, recorded, {
-      note: values.note ?? undefined,
-      paid,
-    });
+    if (recorded) {
+      void recordCount(pantryItemId, recorded, values.note ?? undefined);
+    }
   }, reportValidationErrors);
   const save = () => {
     if (stack) setValue('count', onlyAsked(stack.opening, getValues('count')));

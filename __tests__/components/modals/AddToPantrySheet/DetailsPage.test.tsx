@@ -2,7 +2,7 @@ import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { useForm } from 'react-hook-form';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { addPantryItemDefaults } from '#features/pantry/components/modals/AddToPantrySheet/addPantryItemFormConfig';
+import { addPantryItemDefaults } from '#features/pantry/utils/addPantryItemFormConfig';
 import { DetailsPage } from '#features/pantry/components/modals/AddToPantrySheet/DetailsPage';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 

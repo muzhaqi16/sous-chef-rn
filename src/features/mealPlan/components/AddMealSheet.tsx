@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { View } from 'react-native';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { RowGroup } from '#components/atoms/RowGroup';
 import { TextLink } from '#components/atoms/TextLink';
@@ -20,27 +20,20 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { useOpening } from '#hooks/ui/useOpening';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
-import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
+import {
+  DIET_TAG_LABEL_KEYS,
+  MEAL_TYPE_LABEL_KEYS,
+} from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
-import { useYourRecipes } from '#features/recipes/screens/useYourRecipes';
 import type { RecipeCard } from '#entities/recipe/domain/recipe';
 import { SavedRecipeRow } from './SavedRecipeRow';
 import { RecipePickerRow } from './RecipePickerRow';
 import { RecipePreviewSheet } from './RecipePreviewSheet';
 import { SearchBar, type SearchBarRef } from '#components/molecules/SearchBar';
 import { MAX_RECIPE_QUERY_LENGTH } from '#domain/catalogRecipes';
-import { useOpenCatalogRecipe } from '#features/recipes/hooks/useOpenCatalogRecipe';
+import { useRecipePicker } from '#features/recipes/hooks/useRecipePicker';
 import { useOpenedRecipeId } from '#features/recipes/store/openedCatalogRecipes';
-import {
-  MIN_QUERY_LENGTH,
-  useRecipeTextSearch,
-  type PickerDietTag,
-  type PickerRecipe,
-} from '#features/recipes/hooks/useRecipeTextSearch';
-import { toastService } from '#services/toastService';
-import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
-import { useLocalSearch } from '#hooks/search/useLocalSearch';
-import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
+import type { PickerRecipe } from '#features/recipes/hooks/useRecipeTextSearch';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -55,13 +48,6 @@ interface AddMealSheetProps {
   onAddRecipe: (recipeId: string, mealType: MealType) => void;
   onAddCustomMeal: (name: string, mealType: MealType) => void;
 }
-
-const DIET_TAG_LABEL_KEYS: Record<PickerDietTag, TranslationKey<'mealPlan'>> = {
-  vegan: 'recipes.diet.VEGAN',
-  vegetarian: 'recipes.diet.VEGETARIAN',
-  glutenFree: 'recipes.diet.GLUTEN_FREE',
-  dairyFree: 'recipes.dairyFree',
-};
 
 /** The recipe a row opened: a saved one, or a search result. */
 type Previewed =
@@ -90,50 +76,29 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   const [pickedMealType, setSelectedMealType] = useState<MealType | null>(
     initialMealType ?? null,
   );
-  const selectedMealType = pickedMealType ?? mealTypeNow ?? 'DINNER';
-  const [searchQuery, setSearchQuery] = useState('');
-  const hasQuery = searchQuery.trim().length > 0;
-  // A catalog search can be a metered Spoonacular call under a hard cap, so it
-  // runs when the user asks; typing only narrows their own.
-  const [searchedQuery, setSearchedQuery] = useState('');
-  const catalogSearched =
-    searchedQuery !== '' && searchedQuery === searchQuery.trim();
-  const canSearchCatalog = searchQuery.trim().length >= MIN_QUERY_LENGTH;
+  const selectedMealType = pickedMealType ?? mealTypeNow;
   const {
-    recipes: yourRecipes,
-    dataState: yourRecipesState,
-    refetch: readYourRecipesAgain,
-  } = useYourRecipes();
-
-  const {
-    results: searchResults,
-    searching: searchingApi,
-    search: searchRecipes,
-    clear: clearSearchResults,
-    pick: pickSearchResult,
-  } = useRecipeTextSearch();
-  const [loadingItemKey, setLoadingItemKey] = useState<string | null>(null);
+    words,
+    setQuery,
+    searchAll,
+    clearSearch,
+    yours,
+    yoursState,
+    readYoursAgain,
+    others,
+    canSearchAll,
+    searchingAll,
+    noMatch,
+    openingKey,
+    withRecipeId,
+  } = useRecipePicker();
+  const hasQuery = words !== '';
   const [previewed, setPreviewed] = useState<Previewed | null>(null);
 
-  const { openCatalogRecipe } = useOpenCatalogRecipe();
-
   const searchBarRef = useRef<SearchBarRef>(null);
-
-  const handleSearchCatalog = () => {
-    // The field's own value: the debounce may not have reported it yet.
-    const text = searchBarRef.current?.getValue() ?? searchQuery;
-    const trimmed = text.trim();
-    if (trimmed.length < MIN_QUERY_LENGTH) return;
-    setSearchQuery(text);
-    setSearchedQuery(trimmed);
-    searchRecipes(trimmed);
-  };
-
-  const handleClearSearch = () => {
-    setSearchQuery('');
-    setSearchedQuery('');
-    clearSearchResults();
-  };
+  // The field's own value: the debounce may not have reported it yet.
+  const typed = () => searchBarRef.current?.getValue();
+  const handleSearchAll = () => searchAll(typed());
 
   const handleSelectRecipe = (recipeId: string) => {
     setPreviewed(null);
@@ -142,36 +107,14 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   };
 
   const handleAddCustomMeal = () => {
-    // Read immediate value from ref to avoid debounce-lag edge case
-    const trimmed = (searchBarRef.current?.getValue() ?? searchQuery).trim();
-    if (!trimmed) return;
-    onAddCustomMeal(trimmed, selectedMealType);
+    const name = typed()?.trim() ?? words;
+    if (!name) return;
+    onAddCustomMeal(name, selectedMealType);
     onClose();
   };
 
   const handleSelectSearchResult = (item: PickerRecipe) => {
-    const target = pickSearchResult(item);
-    if ('recipeId' in target) {
-      handleSelectRecipe(target.recipeId);
-      return;
-    }
-    setLoadingItemKey(item.key);
-
-    void executeAsyncWithCleanup(
-      async () => {
-        // Planning asks the API for whatever the recipe still lacks.
-        const result = await openCatalogRecipe(target.catalog);
-        if (!result.opened) {
-          toastService.error(result.failure);
-          return;
-        }
-        handleSelectRecipe(result.recipeId);
-      },
-      () => setLoadingItemKey(null),
-      () => {
-        toastService.error(t('addMealSheet.addRecipeFailed'));
-      },
-    );
+    void withRecipeId(item, handleSelectRecipe);
   };
 
   // The preview opened a catalog recipe to show it, so its id is held.
@@ -185,22 +128,6 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
     else if (previewedOpenedId) handleSelectRecipe(previewedOpenedId);
     else if (previewed) handleSelectSearchResult(previewed.result);
   };
-
-  // Filtering moved up from the row so the list's item count matches what is
-  // actually rendered — a virtualized list can't absorb rows that return null.
-  const filteredRecipes = useLocalSearch(yourRecipes, searchQuery, ['name']);
-  // One of theirs the search also finds is listed once: with theirs when its
-  // name matches, else with the results, which the API matches by more than
-  // the name.
-  const listedIds = new Set(filteredRecipes.map(recipe => recipe.id));
-  const otherResults = catalogSearched
-    ? searchResults.filter(
-        item =>
-          !('recipeId' in item.target) || !listedIds.has(item.target.recipeId),
-      )
-    : [];
-  const searchingCatalog = catalogSearched && searchingApi;
-  const noMatch = useNoMatchCopy(searchQuery.trim());
 
   const mealTypeOptions: ChipOption<MealType>[] = MEAL_TYPE_ORDER.map(type => ({
     key: type,
@@ -238,11 +165,11 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
             ref={searchBarRef}
             placeholder={t('addMealSheet.searchPlaceholder')}
             testID={mealPlanTestIDs.addMealSearchInput}
-            onChangeText={setSearchQuery}
-            onSubmitEditing={handleSearchCatalog}
+            onChangeText={setQuery}
+            onSubmitEditing={handleSearchAll}
             returnKeyType="search"
-            onClear={handleClearSearch}
-            isLoading={searchingCatalog}
+            onClear={clearSearch}
+            isLoading={searchingAll}
             debounceMs={500}
             autoCapitalize="none"
             maxLength={MAX_RECIPE_QUERY_LENGTH}
@@ -255,7 +182,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
             item type. */}
       <FlashList
         renderScrollComponent={BottomSheetScrollable}
-        data={filteredRecipes}
+        data={yours}
         maintainVisibleContentPosition={MVCP_DISABLED}
         keyExtractor={keyExtractor}
         getItemType={getItemType}
@@ -280,12 +207,12 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
           FLASHLIST_DEFAULTS.bottomSheet.maxItemsInRecyclePool
         }
         ListHeaderComponent={
-          hasQuery || filteredRecipes.length > 0 ? (
+          hasQuery || yours.length > 0 ? (
             <View style={styles.listHeader}>
               {hasQuery ? (
                 <TextLink
                   label={t('addMealSheet.addCustom', {
-                    query: searchQuery.trim(),
+                    query: words,
                   })}
                   onPress={handleAddCustomMeal}
                 />
@@ -294,7 +221,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
                   During a search it separates their matches from the API
                   results that follow; with no matches there's no section to
                   label, so it drops out. */}
-              {filteredRecipes.length > 0 ? (
+              {yours.length > 0 ? (
                 <SectionHeader variant="overline">
                   {t('addMealSheet.yourRecipes')}
                 </SectionHeader>
@@ -304,16 +231,16 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
         }
         ListFooterComponent={
           <View style={styles.listFooter}>
-            {canSearchCatalog && !catalogSearched && !noMatch.heldOnly ? (
+            {canSearchAll ? (
               <TextLink
                 label={t('addMealSheet.searchAllRecipes', {
-                  query: searchQuery.trim(),
+                  query: words,
                 })}
-                onPress={handleSearchCatalog}
+                onPress={handleSearchAll}
               />
             ) : null}
 
-            {hasQuery && unavailable && filteredRecipes.length > 0 ? (
+            {hasQuery && unavailable && yours.length > 0 ? (
               <Text role="caption" tone="secondary" align="center">
                 {t(
                   unavailable === 'needsAccount'
@@ -323,16 +250,16 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
               </Text>
             ) : null}
 
-            {hasQuery && searchingCatalog ? (
+            {hasQuery && searchingAll ? (
               <View style={styles.centeredSpinner}>
                 <ThemedActivityIndicator size="small" />
               </View>
             ) : null}
 
             {/* Additional search results */}
-            {hasQuery && otherResults.length > 0 ? (
+            {hasQuery && others.length > 0 ? (
               <RowGroup>
-                {otherResults.map(item => (
+                {others.map(item => (
                   <RecipePickerRow
                     key={item.key}
                     title={item.title}
@@ -347,7 +274,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
                       setPreviewed({ source: 'search', result: item })
                     }
                     onAdd={() => handleSelectSearchResult(item)}
-                    adding={loadingItemKey === item.key}
+                    adding={openingKey === item.key}
                   />
                 ))}
               </RowGroup>
@@ -356,9 +283,9 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
             {/* Theirs not held yet, unreadable, or none */}
             {!hasQuery ? (
               <DataStateView
-                state={yourRecipesState}
+                state={yoursState}
                 onRetry={() => {
-                  void readYourRecipesAgain();
+                  void readYoursAgain();
                 }}
                 empty={{
                   size: 'compact',
@@ -369,10 +296,10 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
             ) : null}
 
             {hasQuery &&
-            (catalogSearched || !canSearchCatalog || noMatch.heldOnly) &&
-            filteredRecipes.length === 0 &&
-            !searchingCatalog &&
-            otherResults.length === 0 ? (
+            !canSearchAll &&
+            yours.length === 0 &&
+            !searchingAll &&
+            others.length === 0 ? (
               <EmptyState
                 size="compact"
                 title={
@@ -388,8 +315,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
       <RecipePreviewSheet
         recipe={previewedRecipe}
         adding={
-          previewed?.source === 'search' &&
-          loadingItemKey === previewed.result.key
+          previewed?.source === 'search' && openingKey === previewed.result.key
         }
         onClose={() => setPreviewed(null)}
         onAdd={handleAddPreviewed}

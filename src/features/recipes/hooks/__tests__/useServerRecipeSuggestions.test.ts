@@ -1,5 +1,4 @@
 import { act } from '@testing-library/react-native';
-import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { aRecipe, aRemovedRecipe } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
@@ -13,11 +12,9 @@ import { useServerRecipeSuggestions } from '../useServerRecipeSuggestions';
 import { RecipeSuggestionsDocument } from '../useServerRecipeSuggestions.generated';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 
-// `expiringStacks`, `dislikedFoods` and `usedIngredients` are stated even when
-// empty: left out, the SDL fills entries.
+// `dislikedFoods` and `usedIngredients` are stated even when empty: left out,
+// the SDL fills entries.
 interface SuggestionSeed {
-  /** The stacks about to expire that it uses, by id. */
-  expiring?: string[];
   /** The foods the person doesn't like that it needs, by name. */
   disliked?: string[];
   /** The items its held ingredients name. */
@@ -31,7 +28,6 @@ const suggestion = (
   id: string,
   coverage: number,
   {
-    expiring = [],
     disliked = [],
     uses = [],
     missing = 0,
@@ -44,7 +40,6 @@ const suggestion = (
   usedIngredients: uses.map((name, index) => ({
     id: `line-${id}-${name}-${index}`,
   })),
-  expiringStacks: expiring.map(stackId => ({ id: stackId })),
   dislikedFoods: disliked.map(name => ({
     item: { id: `food-${name}`, name, displayNames: [] },
   })),
@@ -111,7 +106,6 @@ describe('useServerRecipeSuggestions', () => {
       },
       missingIngredientCount: 2,
       usedIngredientCount: 2,
-      expiringItemNames: [],
       dislikedFoodNames: ['Mushrooms'],
       averageRating: 4.5,
       likes: 900,
@@ -150,30 +144,6 @@ describe('useServerRecipeSuggestions', () => {
       ]);
     },
   );
-
-  it('names the stock about to expire that a suggestion uses, by its pantry row', async () => {
-    const server = ranking(
-      suggestion('r-1', 70, { expiring: ['stack-1', 'stack-2', 'stack-gone'] }),
-    );
-    const { result } = renderSuggestions(server, {
-      seed: [
-        aPantry({
-          id: 'pantry-1',
-          items: [
-            aPantryItem({ id: 'stack-1', name: 'Spinach' }),
-            aPantryItem({ id: 'stack-2', name: 'Milk' }),
-          ],
-        }),
-      ],
-    });
-
-    await server.answered(RecipeSuggestionsDocument);
-
-    const [row] = result.current.rows;
-    expect(
-      row?.source === 'suggestion' && row.suggestion.expiringItemNames,
-    ).toEqual(['Spinach', 'Milk']);
-  });
 
   it('lists a recipe the device holds as its row, and one it removed nowhere', async () => {
     const server = ranking(

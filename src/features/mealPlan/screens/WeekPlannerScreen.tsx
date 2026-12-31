@@ -15,7 +15,6 @@ import { SubScreen } from '#components/templates/SubScreen';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import { PlannerAnswersForm } from '#features/mealPlan/components/WeekPlanner/PlannerAnswersForm';
 import { PlannerNightCard } from '#features/mealPlan/components/WeekPlanner/PlannerNightCard';
-import type { PlannerAnswers } from '#features/mealPlan/domain/dinnerWeek';
 import { useWeekPlanner } from '#features/mealPlan/hooks/useWeekPlanner';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -24,16 +23,9 @@ import { useTranslation } from '#i18n';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   weekPlannerSchema,
+  weekPlannerValues,
   type WeekPlannerFormValues,
-} from './weekPlannerFormConfig';
-
-const formValues = ({
-  nights,
-  ...answers
-}: PlannerAnswers): WeekPlannerFormValues => ({
-  ...answers,
-  nights: [...nights],
-});
+} from '#features/mealPlan/utils/weekPlannerFormConfig';
 
 /** `weekOf`, a `LocalDate` key, names the week to plan; today's unless set. */
 type WeekPlannerProps = StaticScreenProps<{ weekOf?: string } | undefined>;
@@ -51,7 +43,7 @@ export const WeekPlannerScreen: React.FC<WeekPlannerProps> = ({ route }) => {
 
   // The profile and the plans can land after the screen opened: they fill only
   // what the person has not answered.
-  const startingValues = formValues(planner.startingAnswers);
+  const startingValues = weekPlannerValues(planner.startingAnswers);
   const { control, handleSubmit } = useForm<WeekPlannerFormValues>({
     resolver: yupResolver(weekPlannerSchema),
     defaultValues: startingValues,

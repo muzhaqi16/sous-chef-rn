@@ -1,7 +1,4 @@
-import {
-  DensityPreference,
-  FontScalePreference,
-} from '#store/slices/preferenceTypes';
+import { DensityPreference, FontScalePreference } from '#types/preferenceTypes';
 import type { TranslationKey } from '#i18n';
 import { MAX_FONT_SCALE } from './type';
 

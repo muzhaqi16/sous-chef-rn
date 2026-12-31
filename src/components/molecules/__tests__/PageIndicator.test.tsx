@@ -1,7 +1,10 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { lightTheme } from '#theme/themes';
+import { translateIn } from '#i18n';
 import { PageIndicator } from '../PageIndicator/PageIndicator';
+
+const t = translateIn('common');
 
 describe('PageIndicator', () => {
   it('opens the page pressed', async () => {
@@ -19,6 +22,20 @@ describe('PageIndicator', () => {
     await user.press(screen.getByRole('tab', { name: 'Details' }));
 
     expect(onPagePress).toHaveBeenCalledWith(1);
+  });
+
+  it('says which page needs fixing', () => {
+    render(
+      <PageIndicator
+        pages={['Basic', { label: 'Details', hasError: true }]}
+        currentPage={0}
+        onPagePress={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getAllByRole('tab').map(tab => tab.props.accessibilityLabel),
+    ).toEqual(['Basic', t('a11y.pageWithError', { label: 'Details' })]);
   });
 
   // A page's dot and label are drawn shorter than the floor; what takes the

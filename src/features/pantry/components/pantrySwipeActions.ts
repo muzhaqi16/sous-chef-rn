@@ -84,7 +84,11 @@ export const pantrySwipeActions = ({
 
   const right: SwipeAction[] = [];
   if (onEdit) right.push(editAction(t('labels.edit'), onEdit));
-  if (onDelete) right.push(deleteAction(t('labels.delete'), onDelete));
+  if (onDelete)
+    right.push({
+      ...deleteAction(t('labels.delete'), onDelete),
+      haptic: false,
+    });
 
   return { left, right };
 };

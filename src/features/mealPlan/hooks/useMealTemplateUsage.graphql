@@ -1,10 +1,22 @@
-# How many plans were made from a template. The server counts it without
-# stepping the template's version, so it is read online each time a card shows,
-# never held (`docs/data-tiers.md`).
-query MealTemplateUsage($id: ID!) {
-  mealTemplate(id: $id) {
-    version
-    id
-    usageCount
+# How many plans were made from each template. The server counts it without
+# stepping the template's version, so it is read online each time the browser
+# opens, for every card at once, never held (`docs/data-tiers.md`).
+query MealTemplateUsage {
+  mealTemplatesConnection(first: 100) {
+    edges {
+      node {
+        id
+        ...useMealTemplateUsage_mealTemplate
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
   }
+}
+
+fragment useMealTemplateUsage_mealTemplate on MealTemplate {
+  version
+  id
+  usageCount
 }

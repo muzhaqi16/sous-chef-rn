@@ -1,6 +1,5 @@
 import React from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
+import { Controller } from 'react-hook-form';
 import { View } from 'react-native';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Icon } from '#components/atoms/Icon';
@@ -28,13 +27,8 @@ import { SectionHeader } from '#components/atoms/SectionHeader';
 import { SettingPressRow } from '#components/molecules/SettingPressRow';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { DangerZone } from '#components/organisms/DangerZone';
-import { reportValidationErrors } from '#utils/validation/common';
-import type { ListSettingsValues } from '#features/shoppingList/hooks/listSettings/useListDetailsSection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
-import {
-  EMPTY_LIST_SETTINGS,
-  listSettingsSchema,
-} from './listSettingsFormConfig';
+import { useListSettingsForm } from '#features/shoppingList/hooks/listSettings/useListSettingsForm';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 const ListSettingsContent: React.FC<
@@ -71,9 +65,7 @@ const ListSettingsContent: React.FC<
       setShowTemplatePicker,
       isTemplate,
       templateName,
-      marking,
       creating,
-      handleSaveAsTemplate,
       handleCreateFromTemplate,
     },
     recurrence: {
@@ -109,59 +101,19 @@ const ListSettingsContent: React.FC<
     },
     archive: {
       statusDisplay,
-      isCompleted,
-      isArchived,
+      inArchive,
       completedAt,
-      completing,
-      reactivating,
-      handleToggleComplete,
-      handleArchiveToggle,
+      busy,
+      handleComplete,
+      handleArchive,
+      handleRestore,
+      handleSaveAsTemplate,
       handleDelete,
     },
   } = useListSettings(route.params?.listId);
 
-  const readValues: ListSettingsValues | undefined =
-    listId && shoppingList
-      ? {
-          name: shoppingList.name,
-          isDefault: shoppingList.isDefault,
-          homeId: null,
-          templateId: null,
-        }
-      : undefined;
-  const { control, handleSubmit, setValue, getValues } =
-    useForm<ListSettingsValues>({
-      resolver: yupResolver(listSettingsSchema),
-      // `values` lands in an effect after the first render, so a list cached
-      // at mount seeds the defaults too.
-      defaultValues: readValues ?? EMPTY_LIST_SETTINGS,
-      // The list as read, whenever it changes; a field the user has touched
-      // keeps what they typed.
-      values: readValues,
-      resetOptions: { keepDirtyValues: true },
-    });
-  const [name, isDefault, homeId, templateId] = useWatch({
-    control,
-    name: ['name', 'isDefault', 'homeId', 'templateId'],
-  });
-  const selectedTemplate = templates.find(tpl => tpl.id === templateId) ?? null;
-
-  // What Save would write differs from the list; a new list has nothing to compare.
-  const hasChanges = listId
-    ? name.trim() !== shoppingList?.name || isDefault !== shoppingList.isDefault
-    : undefined;
-
-  // Picking a template names the new list after it, unless the user typed
-  // their own name.
-  const handleSelectTemplate = (value: string) => {
-    setShowTemplatePicker(false);
-    const next = templates.find(tpl => tpl.id === value) ?? null;
-    setValue('templateId', next?.id ?? null);
-    const typed = getValues('name');
-    if (!typed.trim() || typed === selectedTemplate?.displayName) {
-      setValue('name', next?.displayName ?? '');
-    }
-  };
+  const form = useListSettingsForm({ listId, shoppingList, templates, save });
+  const { control, name, isDefault, homeId, selectedTemplate } = form;
 
   // Ownership decides the whole screen — its title, its Save action and six
   // sections — so an unresolved answer waits rather than rendering the viewer's
@@ -195,11 +147,9 @@ const ListSettingsContent: React.FC<
                   : !listId
                   ? t('labels.create')
                   : t('labels.save'),
-                onPress: () => {
-                  void handleSubmit(save, reportValidationErrors)();
-                },
+                onPress: form.submit,
                 variant: 'primary',
-                hasChanges,
+                hasChanges: form.hasChanges,
                 disabled: saving,
               },
             ]
@@ -309,7 +259,7 @@ const ListSettingsContent: React.FC<
               <BaseSwitch
                 accessibilityLabel={t('shoppingListScreens.defaultList')}
                 value={isDefault}
-                onValueChange={next => setValue('isDefault', next)}
+                onValueChange={form.setIsDefault}
               />
             </View>
           )}
@@ -349,15 +299,15 @@ const ListSettingsContent: React.FC<
 
       <ListStatusSection
         completedAt={completedAt}
-        completing={completing}
         formatDate={formatDate}
-        handleArchiveToggle={handleArchiveToggle}
-        handleToggleComplete={handleToggleComplete}
-        isArchived={isArchived}
-        isCompleted={isCompleted}
+        handleArchive={handleArchive}
+        handleComplete={handleComplete}
+        handleRestore={handleRestore}
+        inArchive={inArchive}
+        isShared={isShared || !!linkedHomeId}
         canEdit={canEdit}
         listId={listId}
-        reactivating={reactivating}
+        busy={busy}
         statusDisplay={statusDisplay}
       />
 
@@ -378,13 +328,13 @@ const ListSettingsContent: React.FC<
       <TemplateSection
         creating={creating}
         handleCreateFromTemplate={() =>
-          handleCreateFromTemplate(getValues('name'))
+          handleCreateFromTemplate(form.typedName())
         }
-        handleSaveAsTemplate={() => handleSaveAsTemplate(getValues('name'))}
+        handleSaveAsTemplate={() => handleSaveAsTemplate(form.typedName())}
         canEdit={canEdit}
         isTemplate={isTemplate}
         listId={listId}
-        marking={marking}
+        busy={busy}
         name={name}
         templateName={templateName}
       />
@@ -475,7 +425,7 @@ const ListSettingsContent: React.FC<
         }
         selected={homeId ?? ''}
         onSelect={value => {
-          setValue('homeId', value || null);
+          form.pickHome(value || null);
           setShowHomePicker(false);
         }}
         onCancel={() => setShowHomePicker(false)}
@@ -491,8 +441,11 @@ const ListSettingsContent: React.FC<
             value: tpl.id,
           })),
         ]}
-        selected={templateId ?? ''}
-        onSelect={handleSelectTemplate}
+        selected={selectedTemplate?.id ?? ''}
+        onSelect={value => {
+          form.pickTemplate(value || null);
+          setShowTemplatePicker(false);
+        }}
         onCancel={() => setShowTemplatePicker(false)}
       />
 

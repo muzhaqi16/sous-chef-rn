@@ -146,6 +146,28 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
   }
 }
 
+# A restriction's whole row, which each write of one answers: the device pulls
+# nothing for its own write.
+fragment restatedRestriction_row on DietaryRestriction {
+  id
+  diet
+  intolerance
+  healthGoal
+  religiousDiet
+  item {
+    version
+    id
+    name
+    displayNames {
+      language
+      text
+    }
+  }
+  severity
+  notes
+  createdAt
+}
+
 mutation AddDietaryRestriction($input: AddRestrictionInput!) {
   addRestriction(input: $input) {
     __typename
@@ -153,22 +175,8 @@ mutation AddDietaryRestriction($input: AddRestrictionInput!) {
       converged
       dietaryRestriction {
         id
-        diet
-        intolerance
-        healthGoal
-        religiousDiet
-        item {
-          version
-          id
-          name
-          displayNames {
-            language
-            text
-          }
-        }
         severity
-        notes
-        createdAt
+        ...restatedRestriction_row
       }
     }
     ... on Error {
@@ -195,22 +203,8 @@ mutation UpdateDietaryRestriction($input: UpdateRestrictionInput!) {
       converged
       dietaryRestriction {
         id
-        diet
-        intolerance
-        healthGoal
-        religiousDiet
-        item {
-          version
-          id
-          name
-          displayNames {
-            language
-            text
-          }
-        }
         severity
-        notes
-        createdAt
+        ...restatedRestriction_row
       }
     }
     ... on Error {
@@ -238,6 +232,45 @@ mutation RemoveDietaryRestriction($input: RemoveRestrictionInput!) {
       converged
       dietaryRestriction {
         id
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
+mutation BulkUpdateDietaryRestrictions($input: BulkUpdateRestrictionsInput!) {
+  bulkUpdateRestrictions(input: $input) {
+    __typename
+    ... on BulkUpdateRestrictionsPayload {
+      converged
+      results {
+        index
+        didSucceed
+        failure {
+          code
+          disposition
+          issues {
+            path
+          }
+        }
+        dietaryRestriction {
+          id
+          severity
+          ...restatedRestriction_row
+        }
       }
     }
     ... on Error {

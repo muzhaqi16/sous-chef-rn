@@ -265,6 +265,18 @@ export const parseCommaTags = (raw: string): string[] =>
     .map(tag => tag.trim())
     .filter(Boolean);
 
+/** The text a tag field shows, whether it holds its list or what was typed. */
+export const tagFieldText = (value: unknown): string => {
+  if (Array.isArray(value)) return value.join(', ');
+  return typeof value === 'string' ? value : '';
+};
+
+/** The tags a tag field holds: a list as it is, typed text split. */
+export const tagFieldList = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((tag): tag is string => typeof tag === 'string')
+    : parseCommaTags(tagFieldText(value));
+
 /** A comma-separated tag field, held to the API's count and length. */
 export const commaTagsRule = (max: number) =>
   string()

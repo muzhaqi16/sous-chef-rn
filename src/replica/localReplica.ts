@@ -5,8 +5,8 @@ import type { RowDatabaseOpening } from '#platform/ports';
 import { errorService } from '#services/errorService';
 import { phoneOwnsRows, rowsOwnerUnknown } from '#store/deviceProfile';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
-import { emitHistogram } from '#utils/emitHistogram';
-import { launchStage } from '#utils/launchStage';
+import { emitHistogram } from '#services/telemetry/emitHistogram';
+import { launchStage } from '#services/telemetry/launchStage';
 import { markDuration } from '#utils/measureMarks';
 import {
   REACH_TABLE,

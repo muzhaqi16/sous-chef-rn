@@ -16,10 +16,12 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { tapUndo } from '#/test-utils/undo';
 import { kitTestIDs } from '#components/testIDs';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { isRecord } from '#utils/isRecord';
 import {
   CreateMealTemplateItemDocument,
@@ -190,7 +192,7 @@ describe('a new template', () => {
     expect(counter(t('labels.servings')).props.value).toBe('3');
   });
 
-  it('holds its meals as drafts: added, edited in place, and removed', async () => {
+  it('holds its meals as drafts: added, edited in place, removed, and put back', async () => {
     openBuilder();
     const user = userEvent.setup();
     expect(screen.getByText(t('mealTemplateBuilder.noMeals'))).toBeTruthy();
@@ -219,6 +221,9 @@ describe('a new template', () => {
       screen.getByLabelText(t('a11y.removeNamed', { name: 'French toast' })),
     );
     expect(screen.getByText(t('mealTemplateBuilder.noMeals'))).toBeTruthy();
+
+    await tapUndo();
+    expect(screen.getByText('French toast')).toBeTruthy();
   });
 
   it('holds one meal per day and meal type, offering the next free day after each', async () => {
@@ -236,6 +241,13 @@ describe('a new template', () => {
     };
     await addMeal('Toast');
     expect(dayField().props.value).toBe('2');
+    // The next meal is a new one: nothing is said of it before its own Add.
+    const nameField = screen.getByTestId(mealPlanTestIDs.templateItemNameInput);
+    await user.type(nameField, 'P');
+    await user.clear(nameField);
+    expect(
+      screen.queryByText(t('mealTemplateBuilder.itemNameRequiredMessage')),
+    ).toBeNull();
 
     setCounter(t('mealTemplateBuilder.dayNumber'), '1');
     await addMeal('Porridge');
@@ -328,6 +340,46 @@ describe('a new template', () => {
       ],
     });
     expect(alertService.alert).toHaveBeenCalledTimes(1);
+    expect(tabs()).toBeVisible();
+  });
+
+  it('says which meal it was made without, and why, then is left', async () => {
+    const server = new EdgeServer().answersFrom(
+      CreateMealTemplateDocument,
+      variables => ({
+        createMealTemplate: {
+          __typename: 'CreateMealTemplatePayload',
+          mealTemplate: { id: mintedIdOf(variables) },
+          unsavedMeals: (isRecord(variables.input)
+            ? [variables.input.items].flat()
+            : []
+          ).map(input => ({
+            mealTemplateItemId: mintedIdOf({ input }),
+            failure: { code: 'NOT_FOUND', issues: [] },
+          })),
+        },
+      }),
+    );
+    openBuilder({ server });
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByTestId(mealPlanTestIDs.templateItemNameInput),
+      'Toast',
+    );
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
+    );
+    await user.type(
+      screen.getByTestId(mealPlanTestIDs.templateNameInput),
+      'Week B',
+    );
+
+    await save();
+    await server.answered(CreateMealTemplateDocument);
+
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('leftOutMeals.recipeGone', { count: 1, names: 'Toast' }),
+    );
     expect(tabs()).toBeVisible();
   });
 
@@ -467,10 +519,12 @@ describe('an edited template', () => {
     expect(screen.getByText(t('mealTemplateBuilder.addMeal'))).toBeTruthy();
   });
 
-  it('adds a meal on the day typed, and removes a saved one', async () => {
+  it('adds a meal on the day typed, and removes a saved one, which Undo adds again', async () => {
     const server = new EdgeServer()
       .holds(CreateMealTemplateItemDocument)
-      .holds(DeleteMealTemplateItemDocument);
+      .answers(DeleteMealTemplateItemDocument, {
+        deleteMealTemplateItem: null,
+      });
     openBuilder({ template: weekA(), server });
     const user = userEvent.setup();
 
@@ -505,10 +559,22 @@ describe('an edited template', () => {
     await user.press(
       screen.getByLabelText(t('a11y.removeNamed', { name: 'Lasagna' })),
     );
-    await server.requested(DeleteMealTemplateItemDocument);
+    await server.answered(DeleteMealTemplateItemDocument);
     expect(sentInput(server, DeleteMealTemplateItemDocument)).toEqual({
       id: 'item-1',
     });
+
+    await tapUndo();
+    await server.requested(CreateMealTemplateItemDocument, 2);
+    expect(
+      server.requestsFor(CreateMealTemplateItemDocument).at(-1)?.input,
+    ).toMatchObject({
+      templateId: 'tpl-1',
+      dayOffset: 1,
+      servings: 4,
+      meal: { recipeId: 'recipe-1' },
+    });
+    expect(screen.getByText('Lasagna')).toBeTruthy();
   });
 
   // A blank form here would save over the template it could not read.

@@ -8,7 +8,6 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { StyleSheet } from 'react-native-unistyles';
-import { addDays, differenceInDays, parseISO } from 'date-fns';
 import { FormInput } from '#components/atoms/FormInput';
 import { Icon } from '#components/atoms/Icon';
 import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
@@ -18,32 +17,19 @@ import {
   formatMonthDayYear,
   formatWeekdayMonthDay,
 } from '#utils/formatters/date';
-import { toDateKey } from '#domain/dateKey';
+import { fromDateKey } from '#domain/dateKey';
+import { copySpan } from '#features/mealPlan/domain/planSpan';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
+  duplicatePlanDefaults,
   duplicatePlanSchema,
   type DuplicatePlanFormValues,
-} from './duplicatePlanFormConfig';
+} from '#features/mealPlan/utils/duplicatePlanFormConfig';
 
 /** What the sheet reads of the plan it copies. */
 type CopiedPlan = Pick<MealPlan, 'id' | 'name' | 'startsOn' | 'endsOn'>;
-
-/** The copy's first and last day: as many days as the plan, after it ends. */
-const copyRange = (mealPlan: CopiedPlan, offset: number) => {
-  const duration =
-    !mealPlan.startsOn || !mealPlan.endsOn
-      ? 7
-      : differenceInDays(
-          parseISO(mealPlan.endsOn),
-          parseISO(mealPlan.startsOn),
-        );
-  const start = mealPlan.endsOn
-    ? addDays(parseISO(mealPlan.endsOn), 1 + offset)
-    : new Date();
-  return { start, end: addDays(start, duration) };
-};
 
 interface DuplicatePlanSheetProps {
   visible: boolean;
@@ -75,23 +61,20 @@ const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
     formState: { isDirty },
   } = useForm<DuplicatePlanFormValues>({
     resolver: yupResolver(duplicatePlanSchema),
-    defaultValues: {
-      name: t('labels.copyOfName', { name: mealPlan.name }),
-      startDateOffset: 0,
-    },
+    defaultValues: duplicatePlanDefaults(mealPlan.name),
   });
   useSheetUnsavedInput(isDirty);
   const { field: offset } = useController({
     control,
     name: 'startDateOffset',
   });
-  const { start, end } = copyRange(mealPlan, offset.value);
+  const copy = copySpan(mealPlan, offset.value);
 
   const duplicate = handleSubmit(({ name, startDateOffset }) => {
     onDuplicate({
       mealPlanId: mealPlan.id,
       newName: name,
-      newStartDate: toDateKey(copyRange(mealPlan, startDateOffset).start),
+      newStartDate: copySpan(mealPlan, startDateOffset).startsOn,
     });
   }, reportValidationErrors);
 
@@ -111,17 +94,15 @@ const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
         />
       </SheetHeaderSlot>
 
-      {!!mealPlan.startsOn && !!mealPlan.endsOn && (
-        <View style={styles.currentInfo}>
-          <Text role="caption" tone="secondary" style={styles.currentLabel}>
-            {t('duplicatePlan.currentPlanLabel')}
-          </Text>
-          <Text role="bodyStrong">
-            {formatMonthDay(parseISO(mealPlan.startsOn))} -{' '}
-            {formatMonthDayYear(parseISO(mealPlan.endsOn))}
-          </Text>
-        </View>
-      )}
+      <View style={styles.currentInfo}>
+        <Text role="caption" tone="secondary" style={styles.currentLabel}>
+          {t('duplicatePlan.currentPlanLabel')}
+        </Text>
+        <Text role="bodyStrong">
+          {formatMonthDay(fromDateKey(mealPlan.startsOn))} -{' '}
+          {formatMonthDayYear(fromDateKey(mealPlan.endsOn))}
+        </Text>
+      </View>
 
       <Controller
         control={control}
@@ -156,10 +137,12 @@ const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
             pulled="start"
           />
           <View style={styles.dateDisplay}>
-            <Text role="bodyStrong">{formatWeekdayMonthDay(start)}</Text>
+            <Text role="bodyStrong">
+              {formatWeekdayMonthDay(fromDateKey(copy.startsOn))}
+            </Text>
             <Text role="caption" tone="secondary" style={styles.dateSubtext}>
               {t('duplicatePlan.endDateSubtext', {
-                date: formatWeekdayMonthDay(end),
+                date: formatWeekdayMonthDay(fromDateKey(copy.endsOn)),
               })}
             </Text>
           </View>

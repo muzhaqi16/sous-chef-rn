@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
 import { StockCheckSheet } from '#features/pantry/ui/StockCheckSheet';
 import { InvitationAcceptanceModal } from './InvitationAcceptanceModal';
-import { useReminderStockCheck } from './useReminderStockCheck';
+import { useReminderStockCheck } from '#features/notifications/hooks/useReminderStockCheck';
 import type { InvitationData } from '#features/notifications/types';
 import {
   reminderStackIds,

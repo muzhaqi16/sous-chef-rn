@@ -12,6 +12,7 @@ import type {
   ItemCondition,
   StorageState,
 } from '#entities/pantryItem/domain/pantryItem';
+import { storageStateSetBy } from '#entities/storageLocation/domain/storageLocation';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import { keptCategory } from '#entities/pantryItem/domain/keptCategory';
 import { useCategories } from '#entities/category/categoryData';
@@ -37,7 +38,7 @@ import {
   addPantryItemSchema,
   addPantryItemDefaults,
   FIELD_PAGE,
-} from './addPantryItemFormConfig';
+} from '#features/pantry/utils/addPantryItemFormConfig';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useUsesWithoutAccount } from '#store/useAppStore';
@@ -182,6 +183,11 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     setField('sizeUnitId', named.id);
     setField('sizeUnitType', named.type);
   };
+  const setAlertLevel = (typed: string) => {
+    setField('minQuantity', typed);
+    // The stock-up rule reads this level and reports on its own field.
+    if (isSubmitted) void trigger('restockQuantity');
+  };
   const [resolvingUnits, setResolvingUnits] = useState(false);
   const adoptTypedUnits = async () => {
     const typed = getValues();
@@ -206,10 +212,8 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     location: StorageLocationOption | null,
   ) => {
     setSelectedStorageLocationId(locationId);
-    // `NONE` is "not applicable", so it leaves the chosen state alone.
-    if (location?.storageState && location.storageState !== 'NONE') {
-      setStorageState(location.storageState);
-    }
+    const kept = storageStateSetBy(location);
+    if (kept) setStorageState(kept);
   };
 
   // Handle page change
@@ -333,6 +337,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
         {/* Page 4: Stock Settings */}
         <StockSettingsPage
           control={control}
+          onAlertLevelChange={setAlertLevel}
           levelUnit={unitNamedBy(unitId, unit) ?? null}
           storeName={storeName}
           setStoreName={setStoreName}

@@ -1,5 +1,10 @@
 import { addDaysToKey } from '#domain/dateKey';
-import { daysUntilExpiry, estimateKindOf, isPastDate } from '#domain/expiry';
+import {
+  daysUntilExpiry,
+  estimateKindOf,
+  isPastDate,
+  type StillGoodMove,
+} from '#domain/expiry';
 import { ItemCondition } from '#graphql/generated/schemaTypes';
 import { absentFieldsOf } from '#replica/rowTables';
 import type { RowEdit } from '#replica/rowWrites';
@@ -137,6 +142,44 @@ interface MovedDates {
     readonly id: string;
     readonly dates: Partial<PantryItemBatchFields>;
   }[];
+}
+
+/** Where a Still good moves the dates that have come by `today`. */
+export type VouchedMove = Pick<StillGoodMove, 'expiresOn' | 'expiryKind'> & {
+  readonly today: string;
+};
+
+/**
+ * The dates `stack` and its `active` packages take once vouched for: each due
+ * package's moves on, and the stack keeps the soonest.
+ */
+export function datesOnceVouched(
+  stack: Pick<PantryItemFields, 'condition'>,
+  active: readonly PantryItemBatchFields[],
+  { today, expiresOn, expiryKind }: VouchedMove,
+): MovedDates {
+  const dates = {
+    expiresOn,
+    expiryKind,
+    isExpiryManual: false,
+    wasPastDateWhenFrozen: false,
+  };
+  const isDue = (batch: PantryItemBatchFields) =>
+    !!batch.expiresOn && batch.expiresOn <= today;
+  const soonest =
+    soonestDated(
+      active.map(batch => (isDue(batch) ? { ...batch, ...dates } : batch)),
+    ) ?? dates;
+  return {
+    packages: active.filter(isDue).map(({ id }) => ({ id, dates })),
+    stack: {
+      expiresOn: soonest.expiresOn,
+      expiryKind: soonest.expiryKind,
+      earliestBatchExpiresOn: soonest.expiresOn,
+      wasPastDateWhenFrozen: false,
+      ...goodAgain(stack),
+    },
+  };
 }
 
 function stackOnceFrozen(

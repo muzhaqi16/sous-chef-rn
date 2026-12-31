@@ -5,45 +5,7 @@ import type {
   SwipeableRef,
   SwipeAction,
 } from '#components/organisms/SwipeableItem/types';
-import type { Aisle } from '#entities/shoppingList/domain/aisle';
-
-export type Positions = Record<number, number>;
-
-export interface GroupBoundary {
-  startIndex: number;
-  endIndex: number;
-  startY: number;
-  endY: number;
-}
-
-/**
- * Row wrapper for the shopping-list FlashList: only the primitives the list
- * itself needs. The cell reads the rest from its line's row by `id`.
- */
-export interface ShoppingListRowItem {
-  id: string;
-  /** Forced to match the active tab, so the cell is correct before the toggle
-   * propagates through the cache. */
-  isPurchased: boolean;
-  positionKey: string | null;
-  /** The aisle Store mode groups it under, as the server names it. */
-  storeDepartment: string;
-}
-
-/** The heading over one aisle's lines in Store mode. */
-export interface AisleHeaderRow {
-  id: string;
-  department: Aisle;
-  /** How many lines the aisle holds. */
-  count: number;
-}
-
-/** One cell of the shopping list: a line, or an aisle's heading. */
-export type ShoppingListEntry = ShoppingListRowItem | AisleHeaderRow;
-
-export const isAisleHeader = (
-  entry: ShoppingListEntry,
-): entry is AisleHeaderRow => 'department' in entry;
+import type { ShoppingListEntry } from '#features/shoppingList/domain/listRow';
 
 export interface SortableShoppingListProps
   extends Omit<ScrollViewProps, 'data' | 'renderItem' | 'keyExtractor'> {
@@ -82,9 +44,4 @@ export interface SortableShoppingListProps
   onFirstContentLayout?: () => void;
   /** The name its render and scroll measurements report under. */
   perfName?: string;
-}
-
-export interface SortOrderUpdate {
-  id: string;
-  positionKey: string; // fractional index
 }

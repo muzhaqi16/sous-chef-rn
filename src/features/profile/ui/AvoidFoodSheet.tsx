@@ -10,7 +10,7 @@ import { Sheet } from '#components/templates/Sheet';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { commonStyles } from '#styles/commonStyles';
 import { alertService } from '#services/alertService';
-import { avoidedLabel } from '#features/profile/ui/avoidedLabel';
+import { avoidedLabel } from '#features/profile/utils/avoidedLabel';
 import { FoodPicker } from '#features/profile/ui/FoodPicker';
 import { useOpening } from '#hooks/ui/useOpening';
 

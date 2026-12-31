@@ -2,7 +2,7 @@ import React from 'react';
 import { act, render } from '@testing-library/react-native';
 import { WindowBackground } from '#native/WindowBackground';
 import { useDisplayStore } from '#store/displayStore';
-import { ThemePreference } from '#store/slices/preferenceTypes';
+import { ThemePreference } from '#types/preferenceTypes';
 import { ThemedStatusBar } from '../ThemedStatusBar';
 
 jest.mock('#native/WindowBackground', () => ({

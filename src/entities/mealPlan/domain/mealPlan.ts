@@ -12,13 +12,6 @@ export type MealType =
 /** How long a plan runs. */
 export type MealPlanType = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM';
 
-export const MEAL_PLAN_TYPES: readonly MealPlanType[] = [
-  'DAILY',
-  'WEEKLY',
-  'MONTHLY',
-  'CUSTOM',
-];
-
 /** What a template is for: a span, a meal of the day, or an occasion. */
 export type TemplateCategory =
   | 'WEEKLY'
@@ -104,8 +97,6 @@ export interface NewMealPlan {
   readonly budget?: Money;
   readonly dietaryProfileId?: string;
   readonly homeId?: string;
-  /** The template it is laid from: the server counts the template's use. */
-  readonly templateId?: string;
 }
 
 /** A meal put on a plan, as its maker states it. */

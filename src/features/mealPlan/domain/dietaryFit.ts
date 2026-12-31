@@ -54,3 +54,6 @@ export const suitsByTags = (
  * something a restriction avoids, or no answer, which is never "nothing".
  */
 export type DietaryVerdict = 'clear' | 'flagged' | 'unchecked';
+
+/** What was found in each recipe considered, by recipe id. */
+export type DietaryVerdicts = ReadonlyMap<string, DietaryVerdict>;

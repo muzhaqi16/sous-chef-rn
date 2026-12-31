@@ -53,6 +53,11 @@ const toPlannedMeal = (row: MealPlanItemRow): PlannedMeal => ({
   cookingLogId: row.cookingLogId,
 });
 
+const toPlacedMeal = (row: MealPlanItemRow): PlacedMeal => ({
+  ...toPlannedMeal(row),
+  mealPlanId: row.mealPlanId,
+});
+
 /**
  * The person's meal plans the device holds, newest first; undefined until it
  * holds every plan the person reaches.
@@ -136,7 +141,7 @@ export function useMealsOnDays({
           .orderBy(asc(mealPlanItemRows.plannedOn), asc(mealPlanItemRows.id))
           .all(),
         previous,
-        row => ({ ...toPlannedMeal(row), mealPlanId: row.mealPlanId }),
+        toPlacedMeal,
       ),
     NO_MAPPED_ROWS,
   ).values;
@@ -160,9 +165,9 @@ export function heldPlanNow(
 }
 
 /** A meal the device holds now, outside React; null when it holds none. */
-export function heldMealNow(id: string): PlannedMeal | null {
+export function heldMealNow(id: string): PlacedMeal | null {
   const row = heldRow(MEAL_PLAN_ITEM_TABLE, id);
-  return row ? toPlannedMeal(row) : null;
+  return row ? toPlacedMeal(row) : null;
 }
 
 /**

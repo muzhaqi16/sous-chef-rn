@@ -10,6 +10,8 @@ function createList(
 ): ListSummary {
   return {
     name: `List ${overrides.id}`,
+    status: 'ACTIVE',
+    completedAt: null,
     isDefault: false,
     totalItems: 0,
     completedItems: 0,
@@ -24,10 +26,13 @@ function createList(
 const selected = (listId: string) =>
   useStore.getState().setSelectedShoppingListId(listId);
 
-/** The selection over `lists`, and the list the app holds selected. */
-const renderSelection = (lists: ListSummary[]) =>
+/** The selection over the lists, and the list the app holds selected. */
+const renderSelection = (
+  lists: ListSummary[],
+  archivedLists: ListSummary[] = [],
+) =>
   renderHook(() => ({
-    ...useShoppingListSelection(lists),
+    ...useShoppingListSelection(lists, archivedLists),
     held: useSelectedShoppingListId(),
   }));
 
@@ -113,10 +118,17 @@ describe('useShoppingListSelection', () => {
     expect(result.current.currentList?.id).toBe('list-1');
   });
 
-  it('does not auto-select when lists array is empty', () => {
-    const { result } = renderSelection([]);
+  it('shows an archived list once picked, and never picks one itself', () => {
+    const archived = createList({ id: 'list-9', status: 'COMPLETED' });
+    const { result } = renderSelection([], [archived]);
 
     expect(result.current.held).toBeNull();
+    expect(result.current.currentList).toBeUndefined();
+
+    act(() => selected('list-9'));
+
+    expect(result.current.held).toBe('list-9');
+    expect(result.current.currentList?.id).toBe('list-9');
   });
 
   it('switches to a list picked by hand', () => {

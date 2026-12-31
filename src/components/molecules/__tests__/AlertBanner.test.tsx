@@ -53,6 +53,26 @@ describe('AlertBanner', () => {
     expect(screen.queryByRole('button', close)).toBeNull();
   });
 
+  it('offers what to do about it, which waits while it cannot be done', async () => {
+    const user = userEvent.setup();
+    const onPress = jest.fn();
+    const { rerender } = render(
+      <AlertBanner title="Archived" action={{ label: 'Restore', onPress }} />,
+    );
+    const restore = () => screen.getByRole('button', { name: 'Restore' });
+
+    await user.press(restore());
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <AlertBanner
+        title="Archived"
+        action={{ label: 'Restore', onPress, disabled: true }}
+      />,
+    );
+    expect(restore()).toBeDisabled();
+  });
+
   it('applies testID to container', () => {
     render(<AlertBanner title="Test" testID="alert-banner" />);
     expect(screen.getByTestId('alert-banner')).toBeTruthy();

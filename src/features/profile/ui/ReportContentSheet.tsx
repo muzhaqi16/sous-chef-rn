@@ -24,7 +24,7 @@ import {
   reportContentDefaults,
   reportContentSchema,
   type ReportContentFormValues,
-} from './reportContentFormConfig';
+} from '#features/profile/utils/reportContentFormConfig';
 import { useOpening } from '#hooks/ui/useOpening';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 

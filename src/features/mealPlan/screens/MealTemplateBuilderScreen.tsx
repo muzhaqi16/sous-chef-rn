@@ -28,46 +28,30 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useMealTemplateEditor } from '#features/mealPlan/hooks/useMealTemplateEditor';
-import { useMealTemplateForEdit } from '#features/mealPlan/hooks/useMealTemplateForEdit';
+import {
+  nextFreeSlot,
+  type TemplateSlot,
+} from '#features/mealPlan/domain/templateSlot';
 import { useCooksFor } from '#features/profile/hooks/useCooksFor';
-import { generateId } from '#utils/generateId';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { reportValidationErrors } from '#utils/validation/common';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import {
-  mealRefOf,
-  newMealTemplate,
-  templateChanges,
   templateDefaults,
   templateFormValues,
   templateItemDefaults,
+  templateItemFormValues,
   templateItemSchema,
-  templateMealChanges,
   templateMealOf,
   templateSchema,
+  type BuilderMeal,
   type TemplateFormValues,
   type TemplateItemFormValues,
-} from './mealTemplateBuilderFormConfig';
-import { DEFAULT_PLAN_SERVINGS } from './createMealPlanFormConfig';
+} from '#features/mealPlan/utils/mealTemplateBuilderFormConfig';
+import { DEFAULT_PLAN_SERVINGS } from '#features/mealPlan/utils/createMealPlanFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
-
-interface MealSlot {
-  dayOffset: number;
-  mealType: MealType;
-}
-
-// A meal held in the builder before it becomes a server item (create mode) or
-// mirrored from a loaded template item (edit mode; `serverId` is set).
-interface DraftItem extends MealSlot {
-  key: string;
-  serverId?: string;
-  customMealName: string;
-  recipeId: string | null;
-  recipeName: string;
-  servings: number;
-}
 
 type MealTemplateBuilderProps = StaticScreenProps<
   { templateId?: string } | undefined
@@ -82,30 +66,22 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
   const isEdit = !!templateId;
 
   const {
-    createTemplate,
-    updateTemplate,
-    addMeal,
-    updateMeal,
+    template,
+    meals,
+    holdsDrafts,
+    state,
+    refetch,
+    saveMeal,
     removeMeal,
+    saveTemplate,
     readRecipeName,
-    creating,
-    updating,
-  } = useMealTemplateEditor();
-
-  // Edit mode writes each item as it is saved; create mode holds drafts until
-  // the template itself is created.
-  const {
-    template: loaded,
-    items: loadedItems,
-    recipeNameOf,
-    state: loadState,
-    refetch: reloadTemplate,
-  } = useMealTemplateForEdit(templateId);
+    saving,
+  } = useMealTemplateEditor(templateId);
 
   // Two forms on one screen: the template's own metadata, and the sub-form that
   // adds one meal to it.
   const cooksFor = useCooksFor();
-  const readValues = loaded ? templateFormValues(loaded) : undefined;
+  const readValues = template ? templateFormValues(template) : undefined;
   const templateForm = useForm<TemplateFormValues>({
     resolver: yupResolver(templateSchema),
     defaultValues: readValues ?? templateDefaults('WEEKLY', cooksFor),
@@ -117,9 +93,6 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
   const { dirtyFields: templateDirty, isDirty: templateEdited } =
     templateForm.formState;
 
-  // Draft items (create mode). In edit mode the list comes from the loaded template's meals.
-  const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
-
   const itemForm = useForm<TemplateItemFormValues>({
     resolver: yupResolver(templateItemSchema),
     defaultValues: templateItemDefaults('BREAKFAST', cooksFor),
@@ -129,10 +102,10 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     isDirty: itemEdited,
     isSubmitted: itemSubmitted,
   } = itemForm.formState;
-  // A meal added to a new template is held here until the template saves.
   const { unsavedChanges, leave } = useFormScreenExit(
-    templateEdited || itemEdited || draftItems.length > 0,
+    templateEdited || itemEdited || holdsDrafts,
   );
+  /** The meal the form edits; null while it adds one. */
   const [editingKey, setEditingKey] = useState<string | null>(null);
   // The profile can answer after the forms mounted: it fills the servings a
   // new template and a new meal start with, only while the user has not
@@ -149,61 +122,28 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
       itemForm.setValue('itemServings', String(cooksFor));
     }
   }, [cooksFor, isEdit, editingKey, templateForm, itemForm]);
-  const [editingServerId, setEditingServerId] = useState<string | null>(null);
   const [recipePickerVisible, setRecipePickerVisible] = useState(false);
   const [itemRecipeId, itemRecipeName, itemMealType] = useWatch({
     control: itemForm.control,
     name: ['itemRecipeId', 'itemRecipeName', 'itemMealType'],
   });
 
-  const items: DraftItem[] = isEdit
-    ? loadedItems.map(item => ({
-        key: item.id,
-        serverId: item.id,
-        dayOffset: item.dayOffset,
-        mealType: item.mealType,
-        customMealName: item.customMealName ?? '',
-        recipeId: item.recipe?.id ?? null,
-        recipeName: item.recipe ? recipeNameOf(item.recipe.id) : '',
-        servings: item.servings ?? loaded?.servings ?? DEFAULT_PLAN_SERVINGS,
-      }))
-    : draftItems;
-
-  /** The meal holding a day and meal type, the one being edited aside. */
-  const mealIn = ({ dayOffset, mealType }: MealSlot) =>
-    items.find(
-      item =>
-        item.key !== editingKey &&
-        item.dayOffset === dayOffset &&
-        item.mealType === mealType,
-    );
-
-  /** Clears the meal's form; after an add, for the same meal on its next free day. */
-  const resetItemForm = (added?: MealSlot) => {
-    const next = { dayOffset: 0, mealType: added?.mealType ?? 'BREAKFAST' };
-    if (added) {
-      next.dayOffset = added.dayOffset + 1;
-      while (mealIn(next)) next.dayOffset += 1;
-    }
+  const resetItemForm = (
+    { dayOffset, mealType }: TemplateSlot = {
+      dayOffset: 0,
+      mealType: 'BREAKFAST',
+    },
+  ) => {
     itemForm.reset({
-      ...templateItemDefaults(next.mealType, cooksFor),
-      itemDay: String(next.dayOffset + 1),
+      ...templateItemDefaults(mealType, cooksFor),
+      itemDay: String(dayOffset + 1),
     });
     setEditingKey(null);
-    setEditingServerId(null);
   };
 
-  const loadItemIntoForm = (item: DraftItem) => {
-    itemForm.reset({
-      itemDay: String(item.dayOffset + 1),
-      itemMealType: item.mealType,
-      itemName: item.customMealName,
-      itemRecipeId: item.recipeId ?? '',
-      itemRecipeName: item.recipeName,
-      itemServings: String(item.servings),
-    });
-    setEditingKey(item.key);
-    setEditingServerId(item.serverId ?? null);
+  const editMeal = (meal: BuilderMeal) => {
+    itemForm.reset(templateItemFormValues(meal));
+    setEditingKey(meal.key);
   };
 
   // The name's rule reads the recipe: a meal is a recipe or a name of its own.
@@ -232,95 +172,48 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     recheckItemName();
   };
 
-  // Reaching here means the sub-form's schema passed, so the missing-name rule
-  // has already reported itself on the name field.
   const onValidItem = async (values: TemplateItemFormValues) => {
-    const { dayOffset, mealType, servings } = templateMealOf(values);
-    const slot = { dayOffset, mealType };
-    // A template holds one meal per day and meal type.
-    if (mealIn(slot)) {
+    const outcome = await saveMeal(values, itemDirty, editingKey);
+    if (outcome === 'slotTaken') {
       itemForm.setError('itemMealType', {
         message: t('mealTemplateBuilder.slotTaken'),
       });
-      return;
     }
-    const added = editingKey === null ? slot : undefined;
-
-    if (templateId) {
-      const original = items.find(it => it.serverId === editingServerId);
-      const ok = editingServerId
-        ? await updateMeal(
-            editingServerId,
-            templateMealChanges(values, itemDirty, original),
-          )
-        : await addMeal(templateId, templateMealOf(values));
-      if (ok) resetItemForm(added);
-      return;
-    }
-
-    setDraftItems(prev => {
-      const next: DraftItem = {
-        // A unique id, not an index-derived key: prev.length repeats after a
-        // remove-then-add, colliding with an existing row's key (duplicate
-        // React keys, and removing one row would filter out both).
-        key: editingKey ?? `draft-${generateId()}`,
-        dayOffset,
-        mealType,
-        customMealName: values.itemRecipeId ? '' : values.itemName.trim(),
-        recipeId: values.itemRecipeId || null,
-        recipeName: values.itemRecipeName,
-        servings,
-      };
-      return editingKey
-        ? prev.map(it => (it.key === editingKey ? next : it))
-        : [...prev, next];
-    });
-    resetItemForm(added);
+    return outcome === 'saved' ? values : undefined;
   };
 
-  const handleRemoveItem = (item: DraftItem) => {
-    if (isEdit && item.serverId) {
-      void removeMeal(item.serverId);
-    } else {
-      setDraftItems(prev => prev.filter(it => it.key !== item.key));
-    }
-    if (editingKey === item.key) resetItemForm();
-  };
-
-  // Reaching here means the template schema passed, so the missing-name rule
-  // has already reported itself on the name field.
-  const onValidTemplate = async (values: TemplateFormValues) => {
-    if (templateId) {
-      const ok = await updateTemplate(
-        templateId,
-        templateChanges(values, templateDirty),
-        // The template as held, over what the refused save changed: the
-        // form's own reset keeps typed values.
-        () => templateForm.reset(undefined, { keepDirtyValues: false }),
-      );
-      if (ok) leave();
-      return;
-    }
-
-    const newId = await createTemplate(
-      newMealTemplate(
-        values,
-        draftItems.map(item => ({
-          dayOffset: item.dayOffset,
-          mealType: item.mealType,
-          meal: mealRefOf({
-            itemRecipeId: item.recipeId ?? '',
-            itemName: item.customMealName,
-          }),
-          servings: item.servings,
-        })),
-      ),
+  // The submit marks the form submitted as it ends, so a reset inside it is
+  // undone, and the next meal shows its messages before its own Add.
+  const submitItem = async () => {
+    const saved = await itemForm.handleSubmit(
+      onValidItem,
+      reportValidationErrors,
+    )();
+    if (!saved) return;
+    // After an add, the same meal on its next free day.
+    resetItemForm(
+      editingKey === null
+        ? nextFreeSlot(meals, templateMealOf(saved))
+        : undefined,
     );
-    if (newId) leave();
+  };
+
+  const handleRemoveMeal = (key: string) => {
+    removeMeal(key);
+    if (editingKey === key) resetItemForm();
+  };
+
+  const onValidTemplate = async (values: TemplateFormValues) => {
+    const saved = await saveTemplate(values, templateDirty, () =>
+      // The template as held, over what the refused save changed: the form's
+      // own reset keeps typed values.
+      templateForm.reset(undefined, { keepDirtyValues: false }),
+    );
+    if (saved) leave();
   };
 
   // A blank form here would save over the template it failed to read.
-  if (loadState === 'error' || loadState === 'offline') {
+  if (state === 'error' || state === 'offline') {
     return (
       <SubScreen
         title={t('labels.editTemplate')}
@@ -328,9 +221,9 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         scroll="none"
       >
         <DataStateView
-          state={loadState}
+          state={state}
           onRetry={() => {
-            void reloadTemplate();
+            void refetch();
           }}
         />
       </SubScreen>
@@ -345,7 +238,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         onValidTemplate,
         reportValidationErrors,
       )}
-      loading={creating || updating}
+      loading={saving}
       unsavedChanges={unsavedChanges}
       testID={mealPlanTestIDs.templateBuilderScreen}
     >
@@ -437,12 +330,12 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
           {t('mealTemplateBuilder.mealsSection')}
         </SectionHeader>
 
-        {items.length === 0 ? (
+        {meals.length === 0 ? (
           <Text role="caption" tone="secondary">
             {t('mealTemplateBuilder.noMeals')}
           </Text>
         ) : (
-          items.map(item => {
+          meals.map(item => {
             const mealName = item.recipeId
               ? item.recipeName || t('mealTemplateBuilder.savedRecipe')
               : item.customMealName;
@@ -450,7 +343,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
               <View key={item.key} style={styles.itemRow}>
                 <Pressable
                   style={styles.itemInfo}
-                  onPress={() => loadItemIntoForm(item)}
+                  onPress={() => editMeal(item)}
                   testID={mealPlanTestIDs.templateItemRow(item.key)}
                 >
                   <View style={styles.itemTitle}>
@@ -473,7 +366,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
                   tone="error"
                   // Its start stays whole beside the meal's press.
                   pulled="end"
-                  onPress={() => handleRemoveItem(item)}
+                  onPress={() => handleRemoveMeal(item.key)}
                   accessibilityLabel={t('a11y.removeNamed', {
                     name: mealName || t(MEAL_TYPE_LABEL_KEYS[item.mealType]),
                   })}
@@ -598,7 +491,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
               : t('mealTemplateBuilder.addMeal')
           }
           onPress={() => {
-            void itemForm.handleSubmit(onValidItem, reportValidationErrors)();
+            void submitItem();
           }}
           testID={mealPlanTestIDs.templateSubmitItemButton}
         />

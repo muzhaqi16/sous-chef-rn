@@ -4,7 +4,7 @@ import { RecommendedRecipeCard } from './RecommendedRecipeCard';
 import {
   RECOMMENDED_RECIPES_SHOWN,
   useRecommendedRecipes,
-} from './useRecommendedRecipes';
+} from '#features/recipes/hooks/useRecommendedRecipes';
 import { RowGroup } from '#components/atoms/RowGroup';
 
 interface RecommendedRecipeListProps {

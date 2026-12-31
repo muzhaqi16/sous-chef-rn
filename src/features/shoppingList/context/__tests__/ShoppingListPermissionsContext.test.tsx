@@ -15,6 +15,7 @@ const VIEWER: ShoppingListPermissions = {
   canEditItems: false,
   canMarkPurchased: false,
   canEditList: false,
+  inArchive: false,
   resolved: true,
 };
 

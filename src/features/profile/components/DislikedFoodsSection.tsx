@@ -4,7 +4,7 @@ import type { useFoodDislikes } from '#features/profile/hooks/useFoodDislikes';
 import { DislikeFoodSheet } from '#features/profile/ui/DislikeFoodSheet';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { alertService } from '#services/alertService';
-import type { DietaryProfileSheet } from './dietaryProfileSheet';
+import type { DietaryProfileSheet } from './DietaryRestrictionSelector';
 import {
   RestrictionSection,
   type RestrictionSectionItem,

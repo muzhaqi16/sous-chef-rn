@@ -28,7 +28,7 @@ import { kitTestIDs } from '#components/testIDs';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
-import { tutorialSession } from '#hooks/ui/tutorialSession';
+import { tutorialSession } from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import {
@@ -45,8 +45,11 @@ import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
 import { useSuggestionCounts } from '#features/recipes/hooks/useSuggestionCounts';
 import { todayTestIDs } from '#features/today/testIDs';
 import { useMarkFullyDrawn } from './useMarkFullyDrawn';
-import { useReportTodayReady } from './useReportTodayReady';
-import { SUGGESTION_PREVIEW, useTodayOverview } from './useTodayOverview';
+import { useReportTodayReady } from '#features/today/hooks/useReportTodayReady';
+import {
+  SUGGESTION_PREVIEW,
+  useTodayOverview,
+} from '#features/today/hooks/useTodayOverview';
 
 /** The app's first tab: the household's overview and its app-wide controls. */
 export const TodayMain: React.FC = () => {
@@ -373,7 +376,6 @@ export const TodayMain: React.FC = () => {
                     id={suggestion.id}
                     title={suggestion.title}
                     {...recipeRowText(suggestion)}
-                    badge={suggestion.badge}
                     leftElement={<RowThumbnail uri={suggestion.imageUrl} />}
                     onPress={() => {
                       countSuggestionOpened(suggestion.target);

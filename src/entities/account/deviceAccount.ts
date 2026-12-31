@@ -6,7 +6,7 @@ import {
 } from '#domain/serverSettings';
 import { UnitSystem } from '#graphql/generated/schemaTypes';
 import { heldReplicaWrites } from '#replica/heldReplica';
-import { getDeviceTimezone } from '#utils/deviceLocale';
+import { getDeviceTimezone } from '#i18n/deviceLocale';
 import { heldAccountRow } from './accountRow';
 import { ACCOUNT_DEFAULTS, ACCOUNT_TABLE } from './accountRows.generated';
 

@@ -81,10 +81,16 @@ const CASES: Case[] = [
     blocked: true,
   },
   {
-    // `offline/` exists for the queue, and the queue IS shared code.
+    // The queue sits below the features: it takes these from `registry.data`.
     label: 'the offline queue importing a feature’s replay preparers',
     filePath: 'src/apollo/offlineQueue/preparationRegistry.ts',
     code: `import { x } from '#features/pantry/offline/replayPreparers';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'a phone service importing what a feature holds offline',
+    filePath: 'src/services/push/pushNotificationRouting.ts',
+    code: `import { x } from '#features/notifications/offline/notificationData';\n${VALUE_USE}`,
     blocked: false,
   },
   {
@@ -107,9 +113,9 @@ const CASES: Case[] = [
     blocked: true,
   },
   {
-    // A display query belongs to its UI, and so does the hook that runs it.
-    label: 'a data hook beside the UI whose query it runs',
-    filePath: 'src/features/profile/screens/useMyReports.ts',
+    // A hook that needs the phone stays beside its screen, its writes with it.
+    label: 'a hook beside its screen that writes',
+    filePath: 'src/features/receipts/screens/useReceiptScan.ts',
     code: `import { x } from '#apollo/utils/settleMutation';\n${VALUE_USE}`,
     blocked: false,
   },
@@ -204,7 +210,7 @@ const CASES: Case[] = [
   },
   {
     label: 'device storage from a screen',
-    filePath: 'src/features/profile/screens/useMyReports.ts',
+    filePath: 'src/features/profile/screens/MyReportsScreen.tsx',
     code: `import { x } from '#store/deviceStorage';\n${VALUE_USE}`,
     blocked: true,
   },

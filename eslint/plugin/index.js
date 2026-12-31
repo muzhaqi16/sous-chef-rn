@@ -42,6 +42,7 @@ module.exports = {
     'presentation-imports': require('./rules/presentation-imports'),
     'view-model-imports': require('./rules/view-model-imports'),
     'support-imports': require('./rules/support-imports'),
+    'phone-folder-needs-phone': require('./rules/phone-folder-needs-phone'),
     'exposes-no-generated-type': require('./rules/exposes-no-generated-type'),
     'no-version-outside-data': require('./rules/no-version-outside-data'),
     'store-access': require('./rules/store-access'),

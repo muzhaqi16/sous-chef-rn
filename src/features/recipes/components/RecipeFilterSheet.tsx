@@ -10,7 +10,7 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import type { Diet } from '#domain/diet';
-import { withDietPicked } from '#domain/dietary';
+import { withDietToggled } from '#domain/dietary';
 import {
   type RecipeFilters,
   DEFAULT_FILTERS,
@@ -18,9 +18,9 @@ import {
   CONSTRAINT_DIET_OPTIONS,
   INTOLERANCE_OPTIONS,
   MEAL_TYPES,
+  COOK_TIMES,
+  sameFilters,
 } from '#features/recipes/utils/recipeFilterOptions';
-
-const COOK_TIMES = [15, 30, 45, 60];
 
 // ── Props ──
 
@@ -70,29 +70,17 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
     });
   };
 
-  const hasDraftChanges =
-    draftFilters.diet.length !== activeFilters.diet.length ||
-    draftFilters.intolerances.length !== activeFilters.intolerances.length ||
-    draftFilters.mealType !== activeFilters.mealType ||
-    draftFilters.maxReadyTime !== activeFilters.maxReadyTime ||
-    draftFilters.diet.some(d => !activeFilters.diet.includes(d)) ||
-    draftFilters.intolerances.some(
-      i => !activeFilters.intolerances.includes(i),
-    );
+  const hasDraftChanges = !sameFilters(draftFilters, activeFilters);
 
   const handleChange = (index: number) => {
     if (index < 0 && hasDraftChanges) onApplyFilters(draftFilters);
     onSheetChange(index);
   };
 
-  // A pick replaces only the diet of its group it rules out (Vegan replaces
-  // Vegetarian; Keto sits beside it); constraints stack.
   const toggleDiet = (value: Diet) => {
     setDraftFilters(prev => ({
       ...prev,
-      diet: prev.diet.includes(value)
-        ? prev.diet.filter(d => d !== value)
-        : withDietPicked(prev.diet, value),
+      diet: withDietToggled(prev.diet, value),
     }));
   };
 

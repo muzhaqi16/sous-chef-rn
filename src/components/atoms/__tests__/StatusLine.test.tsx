@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react-native';
 import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
 import { TONE_COLOR } from '#components/atoms/Text';
 import { useDisplayStore } from '#store/displayStore';
-import { FontScalePreference } from '#store/slices/preferenceTypes';
+import { FontScalePreference } from '#types/preferenceTypes';
 import { lightTheme } from '#theme/themes';
 
 const STATUS = 'Expires tomorrow';

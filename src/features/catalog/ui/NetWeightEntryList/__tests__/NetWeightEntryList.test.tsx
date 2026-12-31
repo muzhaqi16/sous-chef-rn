@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { NetWeightEntryList, type NetWeightEntry } from '../NetWeightEntryList';
+import type { NetWeightEntry } from '#features/catalog/utils/addItemFormConfig';
+import { NetWeightEntryList } from '../NetWeightEntryList';
 
 const reported = jest.fn<void, [NetWeightEntry[]]>();
 

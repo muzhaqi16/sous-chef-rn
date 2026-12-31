@@ -7,10 +7,8 @@ import {
 import type { FlashListProps } from '@shopify/flash-list';
 import { StyleSheet } from 'react-native-unistyles';
 import { SortableShoppingList } from '../SortableShoppingList/SortableList';
-import type {
-  ShoppingListRowItem,
-  SortableShoppingListProps,
-} from '../SortableShoppingList/types';
+import type { SortableShoppingListProps } from '../SortableShoppingList/types';
+import type { ShoppingListRowItem } from '#features/shoppingList/domain/listRow';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { useIsApiUnavailable } from '#store/useAppStore';

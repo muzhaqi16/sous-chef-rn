@@ -216,7 +216,8 @@ because a write restored from the queue carries a deserialized document.
 |                               | `refused`                                                                                       | The server refused it for good, on the field given: settles what lies beyond the rows |
 
 Unstated, a subject is the input's `id`, minted by a `Create*Input` and deleted by a `Delete*Input`
-(`queuedSubject.ts`). Replay behaviour keeps its own registries, keyed by the same operation
+(`queuedSubject.ts`). A batch names its list with `key`; where an entry is an `@oneOf`, `mints` names
+the choice that mints, as `newRestriction` does in a save of several restrictions. Replay behaviour keeps its own registries, keyed by the same operation
 (`preparationRegistry.ts`, `replayRegistry.ts`): it loads unit lookups and reconcilers, and
 `LOCAL_WRITES` is on the launch path.
 
@@ -525,6 +526,9 @@ row's absolute count ahead of the answer:
 - **A different amount** (`SOME_LEFT`) counts the stack in the fields Fix the count uses (`StockCountFields`): how
   many, how full the open package is where it can be judged by eye (`openPackageOf`), and where any
   beyond the record came from. A count left as recorded is Still have, and none at all is Gone.
+  What was just bought goes in the same entry (`found.newStock`), as it does in Fix the count's one
+  request: the server records the purchase whole, then the count.
+- **Froze it** adds its move to the row's entry (`storage`), applied after its answer and count.
 - **Gone** (`USED_UP`) and **Threw it out** (`THREW_OUT`) set zero.
   A count stated with what the packages hold (CHECK-04: one carton holding 40 fl oz) sets at once what
   the server records for it: the packages as stated, what they hold, and what is held as that over the
@@ -736,7 +740,11 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   `itemResults` (`elementResultsOf`; codegen writes `ELEMENT_RESULT_FIELDS` from the schema).
   Rows answering only `RETRY` reopen that write and defer the entry (`BatchRowDeferredError`); any
   other refused row sends it to the changes not saved (`BatchRowRefusedError`). Online, a batch's
-  first refused row is `Settled.refusedElement`, which the sending hook tells the person.
+  first refused row is `Settled.refusedElement`, which the sending hook tells the person, and
+  `refusedElements` holds each by its place in the request. A write refused after waiting keeps each
+  row's own code and field (`QueueError.rows`), so a list of adds can say what is wrong with each. A delete of several rows settles as one of those
+  the server took, so a refused row comes back with all that was under it, and one the server did not
+  find counts as gone (`refusedElementsOf`).
 - **A replay refused because its row is gone can settle silently.** A write that declares `gone`
   (collected into `GONE_REPLAYS`, `replayRegistry.ts`) treats a replayed `NotFoundError` as settled:
   its reconciler removes the row and what sits under it locally, and the entry dequeues with no
@@ -929,6 +937,10 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
   (mealPlanId, date, mealType, recipeId). The answer lands as that row and the minted one goes with
   the write, which has no `commit`; `reconcileCreateMealPlanItemReplay` moves the writes queued behind
   the minted id.
+- **Copied meals converge on a computed id.** A plan's copy is one `CreateMealPlan` naming its source
+  (`copyMealsFrom`), so no request states a meal's id: the device and the server each compute it from
+  the new plan's id and the source meal's (`copiedMealId`). A change to a copied meal, queued behind the
+  copy, names the row the server made.
 - **Replay parity holds by construction.** `commit` runs for a foreground answer and a replay's alike,
   so `REPLAY_RECONCILERS` is left with what only a replay has: moving the writes queued behind a merged
   row onto the survivor. A queueable mutation takes no `update` of its own, which no replay would run

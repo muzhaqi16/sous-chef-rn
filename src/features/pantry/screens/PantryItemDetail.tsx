@@ -6,7 +6,7 @@ import { useTranslation } from '#i18n';
 import {
   usePantryItemDetailData,
   type PantryItemDetailData,
-} from './usePantryItemDetailData';
+} from '#features/pantry/hooks/usePantryItemDetailData';
 import { pantryItemHeaderActions } from './pantryItemHeaderActions';
 import {
   useSelectedShoppingListId,
@@ -21,7 +21,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { GalleryHero } from '#features/catalog/ui/GalleryHero';
 import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail';
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
-import { entryGallery } from '#features/catalog/ui/entryGallery';
+import { entryGallery } from '#features/catalog/domain/entryGallery';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
@@ -40,7 +40,7 @@ import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { solePackage } from '#entities/pantryItem/domain/packages';
 import { PantryItemJobs } from '#features/pantry/components/PantryItemJobs';
 import { PantryJobSheets } from '#features/pantry/components/modals/PantryJobSheets';
-import { openedLabel } from '#features/pantry/components/openedLabel';
+import { openedLabel } from '#features/pantry/utils/openedLabel';
 import { usePantryJobs } from '#features/pantry/hooks/usePantryJobs';
 
 type PantryItemDetailProps = StaticScreenProps<{ itemId: string }> & {

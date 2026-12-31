@@ -1,6 +1,7 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { daysBetweenKeys } from '#domain/dateKey';
-import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
+import type { LeftOutMeal } from '#features/mealPlan/domain/leftOutMeal';
+import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlan,
   TemplateCategory,
@@ -33,29 +34,26 @@ export function templateFromPlan(
   options: TemplateCut & { mintId?: () => string },
 ): DerivedTemplate {
   const mint = options.mintId ?? generateEntityId;
-  const skipped: Array<DerivedTemplate['skipped'][number]> = [];
+  const leftOut: LeftOutMeal[] = [];
   const cut: Array<NewTemplateMeal & { id: string }> = [];
   const taken = new Set<string>();
 
   for (const meal of meals) {
-    const reference = mealReferenceOf(meal);
-    if (!reference) {
-      skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
+    const restated = restatedMeal(meal);
+    if (!restated) {
+      leftOut.push({ meal, reason: 'unnamed' });
       continue;
     }
     const slot = `${meal.plannedOn}:${meal.mealType}`;
     if (taken.has(slot)) {
-      skipped.push({ sourceId: meal.id, reason: 'slot-taken' });
+      leftOut.push({ meal, reason: 'slotTaken' });
       continue;
     }
     taken.add(slot);
     cut.push({
       id: mint(),
       dayOffset: daysBetweenKeys(plan.startsOn, meal.plannedOn),
-      mealType: meal.mealType,
-      meal: reference,
-      ...(meal.servings != null && { servings: meal.servings }),
-      ...(meal.notes != null && { notes: meal.notes }),
+      ...restated,
     });
   }
 
@@ -75,6 +73,6 @@ export function templateFromPlan(
       ...(options.tags != null && { tags: options.tags }),
       ...(plan.homeId != null && { homeId: plan.homeId }),
     },
-    skipped,
+    leftOut,
   };
 }

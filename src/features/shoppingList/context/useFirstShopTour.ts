@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
-import { useTutorialSession } from '#hooks/ui/tutorialSession';
+import { useTutorialSession } from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS, type TourStepId } from '#domain/guides';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 

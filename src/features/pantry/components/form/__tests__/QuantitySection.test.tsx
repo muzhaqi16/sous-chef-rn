@@ -5,7 +5,7 @@ import { heldUnit, OUNCE } from '#/test-utils/builders/measuringUnits';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Text as SaveButton } from '#components/atoms/Text';
 import { QuantitySection } from '../QuantitySection';
-import type { PantryItemFormValues } from '../pantryItemFormConfig';
+import type { PantryItemFormValues } from '#features/pantry/utils/pantryItemFormConfig';
 
 // A save reports a refusal with `setError` while the submit runs: the resolver
 // has just replaced `errors`, and `setError` then updates that object in
@@ -36,6 +36,7 @@ function Reporting() {
         movesTo={heldUnit(OUNCE)}
         levelUnit={heldUnit(OUNCE)}
         onUnitSelected={jest.fn()}
+        onAlertLevelChange={jest.fn()}
       />
       <SaveButton
         onPress={() => {

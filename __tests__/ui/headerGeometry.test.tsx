@@ -15,7 +15,7 @@ import {
   type BarAction,
 } from '#components/molecules/BarActions';
 import { applyAppearanceToRuntime } from '#theme/applyAppearance';
-import { DensityPreference } from '#store/slices/preferenceTypes';
+import { DensityPreference } from '#types/preferenceTypes';
 import { TabScreenHeader } from '#components/molecules/TabScreenHeader';
 import { kitTestIDs } from '#components/testIDs';
 import { Screen } from '#components/templates/Screen';

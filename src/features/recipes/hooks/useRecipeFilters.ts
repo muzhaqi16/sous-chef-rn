@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   type RecipeFilters,
+  type RemovableFilterKind,
   DEFAULT_FILTERS,
 } from '#features/recipes/utils/recipeFilterOptions';
 
@@ -53,10 +54,7 @@ export function useRecipeFilters({
     onApplyFilters(next);
   };
 
-  const removeFilter = (
-    kind: 'diet' | 'intolerance' | 'mealType' | 'maxReadyTime',
-    value?: string,
-  ) => {
+  const removeFilter = (kind: RemovableFilterKind, value?: string) => {
     const next: RecipeFilters = {
       diet:
         kind === 'diet'

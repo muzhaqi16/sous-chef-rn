@@ -1,6 +1,7 @@
 /**
  * What each meal plan and template write changes in the replica's rows. Their
- * answers land as rows, so none has a `commit`.
+ * answers land as rows, all but the meals a plan was copied with, which its
+ * answer does not state.
  */
 import { and, eq } from 'drizzle-orm';
 import {
@@ -14,6 +15,7 @@ import {
   mealPlanItemRows,
   type MealPlanFields,
   type MealPlanItemFields,
+  type MealPlanItemRow,
 } from '#entities/mealPlan/mealPlanRows.generated';
 import {
   MEAL_TEMPLATE_ITEM_TABLE,
@@ -22,6 +24,7 @@ import {
   mealTemplateItemRows,
   type MealTemplateFields,
   type MealTemplateItemFields,
+  type MealTemplateItemRow,
 } from '#entities/mealPlan/mealTemplateRows.generated';
 import {
   TemplateCategory,
@@ -31,12 +34,17 @@ import {
   type MealRefInput,
   type MealTemplateItemInput,
 } from '#graphql/generated/schemaTypes';
-import { entityFieldsMutator } from '#replica/entityFieldsMutator';
+import {
+  entityFieldsMutator,
+  type EntityFieldsInputs,
+} from '#replica/entityFieldsMutator';
 import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 import {
   deleteRow,
   deleteWithChildren,
 } from '#apollo/pendingWrites/rowRemovals';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
+import { isRecord } from '#utils/isRecord';
 import type { RowMutator, RowRead } from '#replica/rowWrites';
 import {
   CreateMealPlanDocument,
@@ -54,12 +62,15 @@ import {
   UpdateMealTemplateDocument,
   UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
+import { leftOutReasonsIn } from './leftOutMeals';
 import {
   reconcileCreateMealPlanItemReplay,
   settleGoneMealPlan,
   settleGoneMealPlanItem,
   settleGoneMealTemplate,
   settleGoneMealTemplateItem,
+  tellLeftOutOfPlan,
+  tellLeftOutOfTemplate,
 } from './replayReconcilers';
 
 /** A meal's recipe as its row names it; the recipe's own version arrives with the answer. */
@@ -73,6 +84,11 @@ export type CreatePlanInputs = {
   /** Absent with no auth identity: nobody would own the plan, so none is shown. */
   creatorId?: string;
   now: string;
+  /** What it is copied from, a plan or a template, with each meal it is to hold. */
+  copied?: {
+    sourceId: string;
+    meals: ReadonlyArray<CreateMealPlanItemInput & { id: string }>;
+  };
 };
 
 /** A plan a create makes, whole: its creator owns it. */
@@ -105,14 +121,6 @@ const planRow = ({
   };
 };
 
-const createPlanRows: RowMutator<CreatePlanInputs> = {
-  apply: (edit, { inputs }) => {
-    const { creatorId } = inputs;
-    if (!creatorId || edit.read(MEAL_PLAN_TABLE, inputs.plan.id)) return;
-    edit.put(MEAL_PLAN_TABLE, planRow({ ...inputs, creatorId }));
-  },
-};
-
 export type CreatePlanItemInputs = { item: CreateMealPlanItemInput };
 
 /** A meal a create makes, whole, on its plan. */
@@ -133,6 +141,35 @@ const planItemRow = (
   completedAt: null,
   cookingLogId: null,
 });
+
+/**
+ * A plan, with every meal it is copied with. The answer states the plan and
+ * the meals it was made without, so the others land beside it; a create that
+ * had landed before says nothing of them, as they may have changed since.
+ */
+const createPlanRows: RowMutator<CreatePlanInputs> = {
+  apply: (edit, { inputs }) => {
+    const { creatorId, copied } = inputs;
+    if (!creatorId || edit.read(MEAL_PLAN_TABLE, inputs.plan.id)) return;
+    edit.put(MEAL_PLAN_TABLE, planRow({ ...inputs, creatorId }));
+    for (const meal of copied?.meals ?? []) {
+      edit.put(MEAL_PLAN_ITEM_TABLE, planItemRow(meal));
+    }
+  },
+  commit: (server, { inputs: { copied } }, data) => {
+    const payload: unknown = appliedPayload(data);
+    if (!copied || !isRecord(payload) || payload.converged !== false) return [];
+    const leftOut = leftOutReasonsIn(data);
+    return copied.meals
+      .filter(
+        ({ id }) => !leftOut.has(id) && !server.read(MEAL_PLAN_ITEM_TABLE, id),
+      )
+      .map(meal => ({
+        table: MEAL_PLAN_ITEM_TABLE.name,
+        row: { ...planItemRow(meal) },
+      }));
+  },
+};
 
 /** Whether the plan holds the recipe on that day and meal; a custom meal may repeat. */
 const isRecipePlanned = (
@@ -236,8 +273,29 @@ const createTemplateItemRows: RowMutator<CreateTemplateItemInputs> = {
   },
 };
 
+/**
+ * A write on a meal names the meal alone. It keeps its place among the writes
+ * on its plan or template, so a copy of either holds what was changed before
+ * it, and a change to a copied meal waits for the copy.
+ */
+type MealOf = { ofId?: string };
+const withItsMeals = ({ inputs: { ofId } }: { inputs: MealOf }) => ofId;
+
+const planMealFields: RowMutator<EntityFieldsInputs<MealPlanItemRow> & MealOf> =
+  entityFieldsMutator(MEAL_PLAN_ROW_TABLES);
+const templateMealFields: RowMutator<
+  EntityFieldsInputs<MealTemplateItemRow> & MealOf
+> = entityFieldsMutator(MEAL_TEMPLATE_ROW_TABLES);
+const planMealRemoval: RowMutator<MealOf> = deleteRow(MEAL_PLAN_ITEM_TABLE);
+const templateMealRemoval: RowMutator<MealOf> = deleteRow(
+  MEAL_TEMPLATE_ITEM_TABLE,
+);
+
 export const createMealPlanWrite = defineRowWrite(CreateMealPlanDocument, {
   rows: createPlanRows,
+  // Ahead of what is changed on its source from then on.
+  orderedBy: ({ inputs: { copied } }) => copied?.sourceId,
+  settled: tellLeftOutOfPlan,
 });
 export const updateMealPlanWrite = defineRowWrite(UpdateMealPlanDocument, {
   rows: entityFieldsMutator(MEAL_PLAN_ROW_TABLES),
@@ -260,15 +318,19 @@ export const createMealPlanItemWrite = defineRowWrite(
 );
 export const updateMealPlanItemWrite = defineRowWrite(
   UpdateMealPlanItemDocument,
-  { rows: entityFieldsMutator(MEAL_PLAN_ROW_TABLES) },
+  { orderedBy: withItsMeals, rows: planMealFields },
 );
 export const deleteMealPlanItemWrite = defineRowWrite(
   DeleteMealPlanItemDocument,
-  { rows: deleteRow(MEAL_PLAN_ITEM_TABLE), gone: settleGoneMealPlanItem },
+  {
+    orderedBy: withItsMeals,
+    rows: planMealRemoval,
+    gone: settleGoneMealPlanItem,
+  },
 );
 export const createMealTemplateWrite = defineRowWrite(
   CreateMealTemplateDocument,
-  { rows: createTemplateRows },
+  { rows: createTemplateRows, settled: tellLeftOutOfTemplate },
 );
 export const updateMealTemplateWrite = defineRowWrite(
   UpdateMealTemplateDocument,
@@ -294,12 +356,13 @@ export const createMealTemplateItemWrite = defineRowWrite(
 );
 export const updateMealTemplateItemWrite = defineRowWrite(
   UpdateMealTemplateItemDocument,
-  { rows: entityFieldsMutator(MEAL_TEMPLATE_ROW_TABLES) },
+  { orderedBy: withItsMeals, rows: templateMealFields },
 );
 export const deleteMealTemplateItemWrite = defineRowWrite(
   DeleteMealTemplateItemDocument,
   {
-    rows: deleteRow(MEAL_TEMPLATE_ITEM_TABLE),
+    orderedBy: withItsMeals,
+    rows: templateMealRemoval,
     gone: settleGoneMealTemplateItem,
   },
 );

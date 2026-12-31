@@ -18,7 +18,7 @@ import { inOneBatch } from '#/test-utils/inOneBatch';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
-import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
+import { getDeviceDecimalSeparator } from '#i18n/deviceLocale';
 import { ErrorCode, Priority, UnitType } from '#graphql/generated/schemaTypes';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import {
@@ -30,12 +30,12 @@ import {
   SHOPPING_ITEM_DEFAULTS,
   shoppingItemSchema,
   type ShoppingItemFormData,
-} from '#features/shoppingList/hooks/shoppingItemFormConfig';
+} from '#features/shoppingList/utils/shoppingItemFormConfig';
 import {
   CategorySuggestionsDocument,
-  ItemSuggestionsDocument,
   SearchBrandsDocument,
 } from '#operations/item/item.generated';
+import { ItemSuggestionsDocument } from '#features/catalog/hooks/useItemAutocomplete.generated';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { AddEditItem } from '../AddEditItem';
@@ -46,8 +46,8 @@ const t = translateIn('shoppingList');
 const tCatalog = translateIn('catalog');
 
 // The keypad's decimal separator is the device's.
-jest.mock('#utils/deviceLocale', () => ({
-  ...jest.requireActual('#utils/deviceLocale'),
+jest.mock('#i18n/deviceLocale', () => ({
+  ...jest.requireActual('#i18n/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 

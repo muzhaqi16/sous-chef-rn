@@ -12,7 +12,7 @@ import { useUsesWithoutAccount } from '#store/useAppStore';
 import type { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { useMealPlanCalendar } from '#features/mealPlan/hooks/useMealPlanCalendar';
-import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
+import type { MealPlanItemHandlers } from '#features/mealPlan/hooks/useMealPlanItemHandlers';
 
 interface MealPlanDayViewProps {
   /** What the server computes over the plan, read online. */

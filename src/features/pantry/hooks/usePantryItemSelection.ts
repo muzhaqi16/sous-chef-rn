@@ -1,4 +1,3 @@
-import type { NewPantryItem } from '#entities/pantryItem/domain/newPantryItem';
 import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
@@ -53,11 +52,11 @@ export function usePantryItemSelection(pantryId: string | null | undefined) {
     skipped: !pantryId,
   });
 
-  const { removeItem } = usePantryItemMutations({
+  const { removeItems } = usePantryItemMutations({
     pantryId: pantryId ?? undefined,
   });
 
-  const intake = usePantryIntake(pantryId ?? undefined);
+  const { addItems } = usePantryIntake(pantryId ?? undefined);
 
   const stacks = usePantryItems((data?.items ?? []).map(({ id }) => id));
   const { existingItemMap, existingCatalogIds } = buildIndex(stacks);
@@ -70,10 +69,8 @@ export function usePantryItemSelection(pantryId: string | null | undefined) {
     hasLoaded: !!data,
     state,
     refetch,
-    /** Several go in at a tap, so none is said on its own. */
-    addItem: (itemName: string, stack: NewPantryItem) =>
-      intake.addItem(itemName, stack, { quiet: true }),
-    /** Local-first: the row goes before the delete is sent. */
-    removeItem,
+    addItems,
+    /** Local-first: the rows go before the delete is sent. */
+    removeItems,
   };
 }

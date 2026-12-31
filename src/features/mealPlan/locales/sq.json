@@ -31,8 +31,7 @@
     "yourRecipes": "Recetat e tua",
     "noSavedRecipes": "Ende nuk ka receta",
     "typeANameInstead": "Shkruaj emrin e një vakti te kërkimi për ta shtuar pa recetë.",
-    "noResults": "Asnjë recetë nuk përputhet me kërkimin tënd",
-    "addRecipeFailed": "Shtimi i recetës dështoi. Provo sërish."
+    "noResults": "Asnjë recetë nuk përputhet me kërkimin tënd"
   },
   "emptyDay": {
     "title": "Asnjë vakt i planifikuar",
@@ -56,6 +55,7 @@
     "recipeUnavailable": "Receta nuk është e disponueshme",
     "recipeNotHeld": "Receta shfaqet kur të jesh online",
     "pantryUpdated": "Qilari u përditësua",
+    "removed": "U hoq: {{name}}",
     "calories": "{{count}} kal"
   },
   "mealPlanSettings": {
@@ -90,9 +90,20 @@
     "newNameLabel": "Emri i ri i planit",
     "newNamePlaceholder": "Fut emrin e planit",
     "infoText": "Të gjitha vaktet do të kopjohen në intervalin e ri të datave me të njëjtën strukturë.",
-    "endDateSubtext": "deri më {{date}}",
-    "someSkipped_one": "{{count}} vakt u la jashtë sepse nuk emërton as recetë as veten.",
-    "someSkipped_other": "{{count}} vakte u lanë jashtë sepse nuk emërtojnë as recetë as veten."
+    "endDateSubtext": "deri më {{date}}"
+  },
+  "leftOutMeals": {
+    "unnamed_one": "{{names}} u la jashtë: nuk emërton as recetë as veten.",
+    "unnamed_other": "{{names}} u lanë jashtë: nuk emërtojnë as recetë as veten.",
+    "slotTaken_one": "{{names}} u la jashtë: një model mban vetëm një vakt për çdo ditë dhe lloj vakti.",
+    "slotTaken_other": "{{names}} u lanë jashtë: një model mban vetëm një vakt për çdo ditë dhe lloj vakti.",
+    "recipeGone_one": "{{names}} u la jashtë: receta e tij nuk ekziston më.",
+    "recipeGone_other": "{{names}} u lanë jashtë: recetat e tyre nuk ekzistojnë më.",
+    "recipeNotShared_one": "{{names}} u la jashtë: receta e tij nuk mund të ndahet me shtëpinë.",
+    "recipeNotShared_other": "{{names}} u lanë jashtë: recetat e tyre nuk mund të ndahen me shtëpinë.",
+    "refused_one": "{{names}} u la jashtë: nuk mund të planifikohet atje.",
+    "refused_other": "{{names}} u lanë jashtë: nuk mund të planifikohen atje.",
+    "of": "{{name}}: {{leftOut}}"
   },
   "generateShoppingList": {
     "generate": "Gjenero",
@@ -224,8 +235,6 @@
     "savedAsTemplate": "Plani i vakteve u ruajt si model!",
     "templateDeleted": "Modeli u fshi",
     "templateDuplicated": "Modeli u dyfishua!",
-    "crowdedOut_one": "{{count}} vakt u la jashtë: një model mban vetëm një për çdo ditë dhe lloj vakti.",
-    "crowdedOut_other": "{{count}} vakte u lanë jashtë: një model mban vetëm një për çdo ditë dhe lloj vakti.",
     "deleteFailed": "Fshirja e modelit dështoi"
   },
   "weekPlanner": {
@@ -259,6 +268,8 @@
     "reasonCookedAgain_other": "E ke gatuar {{count}} herë",
     "reasonInPantry": "Përdor çfarë ke në qilar",
     "reasonSaved": "Nga recetat e tua të ruajtura",
+    "reasonUsesExpiring_one": "Përdor {{names}} para se të skadojë",
+    "reasonUsesExpiring_other": "Përdor {{names}} para se të skadojnë",
     "reasonWellRated": "E vlerësuar mirë",
     "reasonNew": "Diçka e re për të provuar",
     "notChecked": "Përbërësit nuk u kontrolluan"

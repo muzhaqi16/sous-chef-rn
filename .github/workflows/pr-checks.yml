@@ -513,6 +513,7 @@ jobs:
         with:
           name: reassure-${{ github.event.pull_request.number }}
           path: .reassure/
+          include-hidden-files: true
           retention-days: 30
 
   # PR status check

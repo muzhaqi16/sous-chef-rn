@@ -32,7 +32,7 @@ import {
   ingredientSchema,
   valuesOf,
   type IngredientFormValues,
-} from './ingredientFormConfig';
+} from '#features/recipes/utils/ingredientFormConfig';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
 interface RecipeIngredientEditorProps {

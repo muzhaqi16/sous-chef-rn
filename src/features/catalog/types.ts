@@ -1,3 +1,4 @@
+import type { TranslationKey } from '#i18n';
 import type { DataState } from '#hooks/app/useDataState';
 import type { ImageFile } from '#types/media';
 import type { AddItemFormData } from '#domain/items/createItemMapping';
@@ -50,4 +51,20 @@ export interface SuggestionsHookResult<
   /** A failed or offline read is its own state, never "No suggestions yet". */
   state: DataState;
   refetch: () => void;
+}
+
+/** One source of suggestions, as an add sheet lists it. */
+export interface SuggestionGroupConfig<
+  T extends BaseSuggestionItem = BaseSuggestionItem,
+> {
+  key: string;
+  titleKey: TranslationKey<'catalog'>;
+  accessor: (grouped: Record<string, T[]>) => T[];
+  /** Lower renders first. */
+  priority: number;
+  /**
+   * Shows a ✕ on each row. Only valid for sources the API can suppress (Add
+   * Again / Favorites / Popular), not Low Stock / Expiring Soon.
+   */
+  dismissible?: boolean;
 }

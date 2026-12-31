@@ -3,15 +3,13 @@ import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { errorCopy } from '#services/errorService';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { useCapturePhotos } from '#features/recipes/components/capture/useCapturePhotos';
-import type {
-  CaptureRequest,
-  CaptureStart,
-} from '#features/recipes/hooks/useRecipeCapture';
+import type { CaptureRequest } from '#features/recipes/domain/capture';
+import type { CaptureStart } from '#features/recipes/hooks/useRecipeCapture';
+import { captureRefusal } from '#features/recipes/utils/recipeCaptureOutcome';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { CaptureFormFrame, CaptureSheetShell } from './CaptureSheetShell';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -51,24 +49,8 @@ const PhotoForm: React.FC<PhotoFormProps> = ({ onSend, sending, onClose }) => {
       return;
     }
     const outcome = await onSend({ source: 'photo', photoKeys: keys });
-    switch (outcome.kind) {
-      case 'started':
-        onClose();
-        return;
-      case 'limited':
-        setFailure(t('recipes.captureLimited'));
-        return;
-      case 'refused':
-        setFailure(
-          outcome.field === 'photos'
-            ? t('recipes.capturePhotosRefused')
-            : errorCopy(
-                outcome.error,
-                t,
-                t('recipes.captureFailedUnavailable'),
-              ),
-        );
-    }
+    if (outcome.kind === 'started') onClose();
+    else setFailure(captureRefusal(outcome, t).message);
   };
 
   return (

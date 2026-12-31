@@ -19,7 +19,7 @@ import {
   type DensityPreference,
   type FontScalePreference,
   type ThemePreference,
-} from './slices/preferenceTypes';
+} from '#types/preferenceTypes';
 
 export interface DisplaySettings {
   theme: ThemePreference;

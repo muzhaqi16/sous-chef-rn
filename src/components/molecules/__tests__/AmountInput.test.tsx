@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { AmountInput } from '../AmountInput';
 import { EMPTY_LEVEL } from '#domain/partLevels';
-import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
+import { getDeviceDecimalSeparator } from '#i18n/deviceLocale';
 
 jest.mock('@react-native-vector-icons/ionicons', () => ({
   __esModule: true,
@@ -16,8 +16,8 @@ jest.mock('@react-native-vector-icons/ionicons', () => ({
   Ionicons: 'Icon',
 }));
 
-jest.mock('#utils/deviceLocale', () => ({
-  ...jest.requireActual('#utils/deviceLocale'),
+jest.mock('#i18n/deviceLocale', () => ({
+  ...jest.requireActual('#i18n/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 

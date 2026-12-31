@@ -15,6 +15,14 @@ export const shoppingListTestIDs = {
   searchInput: 'shopping-list-search-input',
   /** The offer to share a list nobody else sees. */
   shareOffer: 'shopping-list-share-offer',
+  /** The notice on a completed or archived list, and its Restore. */
+  archivedNotice: 'shopping-list-archived-notice',
+  restoreList: 'shopping-list-restore',
+  /** The selector's archived group, and the no-lists screen's way to it. */
+  archivedListsToggle: 'shopping-list-archived-toggle',
+  viewArchivedButton: 'shopping-list-view-archived',
+  /** The selector's bin, which starts picking lists to delete. */
+  deleteListsButton: 'shopping-list-delete-lists',
   batchMoveToPantryButton: 'shopping-list-batch-move-pantry',
   moveToPantryQuantity: 'move-to-pantry-quantity',
   moveToPantryPackageSizeUnit: 'move-to-pantry-package-size-unit',

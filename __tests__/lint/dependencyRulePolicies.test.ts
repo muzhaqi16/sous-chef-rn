@@ -19,7 +19,7 @@ const DOMAIN_FILE = 'src/domain/money.ts';
 const DOMAIN = 'sous-chef/domain-imports';
 const COMPONENT_FILE = 'src/features/pantry/components/BatchListItem.tsx';
 const HOOK_BESIDE_COMPONENT =
-  'src/features/pantry/components/modals/usePantryActionItem.ts';
+  'src/features/pantry/components/usePantryImagePreload.ts';
 const PRESENTATION = 'sous-chef/presentation-imports';
 const VIEW_MODEL = 'sous-chef/view-model-imports';
 const VERSION = 'sous-chef/no-version-outside-data';
@@ -133,7 +133,7 @@ const CASES: Case[] = [
   },
   {
     label: 'a row type, from a kit hook',
-    filePath: 'src/hooks/ui/tutorialSession.ts',
+    filePath: 'src/hooks/app/tutorialSession.ts',
     code: "import type { PantryItemRow as X } from '#entities/pantryItem/pantryRows.generated';\nexport type Y = X;\n",
     rule: VIEW_MODEL,
     blocked: true,

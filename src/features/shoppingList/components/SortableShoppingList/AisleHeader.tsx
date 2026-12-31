@@ -5,7 +5,7 @@ import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { useTranslation } from '#i18n';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import type { AisleHeaderRow } from './types';
+import type { AisleHeaderRow } from '#features/shoppingList/domain/listRow';
 
 /** The heading over one aisle's lines, with how many it holds. */
 export const AisleHeader: React.FC<{ aisle: AisleHeaderRow }> = ({ aisle }) => {

@@ -11,7 +11,7 @@ import { inLanguage } from '#/test-utils/inLanguage';
 import { translateIn } from '#i18n';
 import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { SearchCatalogFoodsDocument } from '#features/profile/ui/useFoodSearch.generated';
+import { SearchCatalogFoodsDocument } from '#features/profile/hooks/useFoodSearch.generated';
 import { AvoidFoodSheet } from '../AvoidFoodSheet';
 import { SEARCH_QUIET_MS } from '../FoodPicker';
 

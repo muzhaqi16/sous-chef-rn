@@ -29,7 +29,13 @@ mutation DeleteMealTemplate($input: DeleteMealTemplateInput!) {
   }
 }
 
-mutation CreateMealTemplate($input: CreateMealTemplateInput!) {
+# The meals it was created with land with it, up to the server's largest page:
+# the feed brings none of this device's own write. `$itemsFirst` defaults, so a
+# create queued without it still replays.
+mutation CreateMealTemplate(
+  $input: CreateMealTemplateInput!
+  $itemsFirst: Int = 100
+) {
   createMealTemplate(input: $input) {
     __typename
     ... on CreateMealTemplatePayload {
@@ -37,6 +43,28 @@ mutation CreateMealTemplate($input: CreateMealTemplateInput!) {
       mealTemplate {
         id
         ...MealTemplateReaders
+        itemsConnection(first: $itemsFirst) {
+          edges {
+            node {
+              id
+              ...MealTemplateItemReaders
+            }
+          }
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
+        }
+      }
+      unsavedMeals {
+        mealTemplateItemId
+        failure {
+          code
+          disposition
+          issues {
+            path
+          }
+        }
       }
     }
     ... on Error {

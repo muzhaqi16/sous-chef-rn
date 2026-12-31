@@ -1,6 +1,7 @@
 import type { ApolloCache, OperationVariables } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import {
+  deletesItsSubject,
   dependencyIdsOf,
   inputOnSurvivingRow,
   queuedSubject,
@@ -10,6 +11,10 @@ import {
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import type { RowAdoption } from '#apollo/offlineQueue/types';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import {
+  extractMutationPayload,
+  refusedElementsOf,
+} from '#apollo/utils/mutationPayload';
 import { returnedVersionOf } from '#apollo/utils/returnedVersion';
 import type { Settled } from '#apollo/utils/settleMutation';
 import { generateId } from '#utils/generateId';
@@ -283,6 +288,10 @@ export class PendingWrites {
         outcome = { settled: refused.settled, data: undefined };
         return { ...refused.settled, data: undefined };
       }
+      // It is the write of what it sends, whose answer names rows by place.
+      if (remaining && remaining !== current) {
+        this.holderOf(write.id)?.follow(new Map([[write.id, remaining]]), []);
+      }
 
       let data: unknown;
       const { input } = remaining ?? current;
@@ -413,9 +422,31 @@ export class PendingWrites {
    * answered gone; `sentAt` is when the request carrying it was sent.
    */
   confirm(id: string, data?: unknown, sentAt?: number): void {
-    const holder = this.holderOf(id);
     this.queued.delete(id);
-    holder?.confirm(id, data, sentAt);
+    this.leaveRefusedRows(id, data);
+    this.holderOf(id)?.confirm(id, data, sentAt);
+  }
+
+  /**
+   * A delete of several rows is settled as one of those the server took, so a
+   * row it refused comes back with all that was under it.
+   */
+  private leaveRefusedRows(id: string, data: unknown): void {
+    const holder = this.holderOf(id);
+    const write = holder?.get(id);
+    if (!holder || !write) return;
+    const named = { mutation: write.document, variables: write.variables };
+    if (!deletesItsSubject(named)) return;
+    const { subjectIds } = queuedSubject(named);
+    const refused = new Set(
+      refusedElementsOf(extractMutationPayload(data), {
+        removal: true,
+      }).flatMap(({ at }) => subjectIds[at] ?? []),
+    );
+    if (refused.size === 0) return;
+    const taken = withoutSubjects(named, refused);
+    if (taken) holder.follow(new Map([[id, taken]]), []);
+    else this.drop(id);
   }
 
   /** A create the server merged: the writes held behind it go to the surviving row. */

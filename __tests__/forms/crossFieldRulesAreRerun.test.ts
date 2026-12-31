@@ -118,26 +118,24 @@ function crossFieldRules(
  * to vouch for one that did not.
  */
 const FORM_OWNERS: Record<string, string> = {
-  editItemSchema: 'src/features/pantry/components/form/PantryItemForm.tsx',
+  editItemSchema: 'src/features/pantry/hooks/usePantryItemForm.ts',
   addPantryItemSchema:
     'src/features/pantry/components/modals/AddToPantrySheet/AddDetailsSheet.tsx',
   shoppingItemSchema:
     'src/features/shoppingList/hooks/useShoppingListItemForm.ts',
-  moveToPantrySchema:
-    'src/features/shoppingList/components/moveToPantry/useMoveToPantryForm.ts',
+  moveToPantrySchema: 'src/features/shoppingList/hooks/useMoveToPantryForm.ts',
   resetPasswordSchema: 'src/features/auth/screens/ResetPasswordScreen.tsx',
   changePasswordSchema: 'src/features/profile/screens/ChangePasswordScreen.tsx',
   templateItemSchema:
     'src/features/mealPlan/screens/MealTemplateBuilderScreen.tsx',
   // Resolved by ScannedProductSheet; its fields are written and re-run here.
   scannedProductSchema: 'src/features/barcode/components/ScanAmountFields.tsx',
-  receiptLineSchema: 'src/features/receipts/components/ReceiptLineSheet.tsx',
+  receiptLineSchema: 'src/features/receipts/hooks/useReceiptLineForm.ts',
   restockSchema:
     'src/features/pantry/components/modals/RestockPantryItemModal.tsx',
   generateShoppingListSchema:
     'src/features/mealPlan/components/GenerateShoppingListSheet.tsx',
-  correctWeightSchema:
-    'src/features/pantry/components/modals/CorrectPackageSizeModal.tsx',
+  correctWeightSchema: 'src/features/pantry/hooks/useCorrectSizeForm.ts',
   packageSizeSchema: 'src/features/pantry/ui/PackageSizeSheet.tsx',
   reportContentSchema: 'src/features/profile/ui/ReportContentSheet.tsx',
 };

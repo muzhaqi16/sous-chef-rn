@@ -10,8 +10,8 @@ import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import { useIngredientPaste } from '../useIngredientPaste';
 
-jest.mock('#utils/deviceLocale', () => ({
-  ...jest.requireActual('#utils/deviceLocale'),
+jest.mock('#i18n/deviceLocale', () => ({
+  ...jest.requireActual('#i18n/deviceLocale'),
   getDeviceLocale: () => 'en-AU',
 }));
 

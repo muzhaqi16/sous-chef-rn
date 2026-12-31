@@ -9,7 +9,7 @@ import {
   RemoveRecipeFromFavoritesDocument,
   UpdateFavoriteRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
+import { useSavedRecipes } from '../useSavedRecipes';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
@@ -184,7 +184,6 @@ const suggestingR1 = (server: EdgeServer) =>
       coveragePercent: 0,
       missingIngredientCount: 0,
       usedIngredients: [],
-      expiringStacks: [],
       recipe: { id, name: `Recipe ${id}` },
     })),
   });

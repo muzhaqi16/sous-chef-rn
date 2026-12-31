@@ -7,7 +7,7 @@ import { alertService } from '#services/alertService';
 import { StyleSheet } from 'react-native-unistyles';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useHomeDetailManagement } from '#features/home/screens/useHomeDetailManagement';
+import { useHomeDetailManagement } from '#features/home/hooks/useHomeDetailManagement';
 
 import { SubScreen } from '#components/templates/SubScreen';
 import { DetailSection } from '#components/molecules/DetailSection';

@@ -17,6 +17,7 @@ describe('SortableShoppingList', () => {
           canEditItems: true,
           canMarkPurchased: true,
           canEditList: true,
+          inArchive: false,
           resolved: true,
         }}
       >

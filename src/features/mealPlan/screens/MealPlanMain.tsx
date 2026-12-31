@@ -22,8 +22,9 @@ import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useWeekPlannerOffer } from '#features/mealPlan/hooks/useWeekPlannerOffer';
 import { useMealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useSetNutritionGoals } from '#features/mealPlan/screens/useSetNutritionGoals';
-import { useActiveMealPlan } from './useActiveMealPlan';
-import { useMealPlanItemHandlers } from './useMealPlanItemHandlers';
+import { useActiveMealPlan } from '#features/mealPlan/hooks/useActiveMealPlan';
+import { useMealAdd } from '#features/mealPlan/hooks/useMealAdd';
+import { useMealPlanItemHandlers } from '#features/mealPlan/hooks/useMealPlanItemHandlers';
 import { useMealPlanGuide } from './useMealPlanGuide';
 import { useMealPlanCalendar } from '#features/mealPlan/hooks/useMealPlanCalendar';
 import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
@@ -198,12 +199,8 @@ const MealPlanMainInner: React.FC = () => {
   const permissions = useMealPlanPermissions(activeMealPlan);
 
   const calendar = useMealPlanCalendar({
-    minDate: activeMealPlan?.startsOn
-      ? parseISO(activeMealPlan.startsOn)
-      : undefined,
-    maxDate: activeMealPlan?.endsOn
-      ? parseISO(activeMealPlan.endsOn)
-      : undefined,
+    minDate: activeMealPlan ? parseISO(activeMealPlan.startsOn) : undefined,
+    maxDate: activeMealPlan ? parseISO(activeMealPlan.endsOn) : undefined,
   });
   const day = useDailyMeals(meals, calendar.selectedDate);
   // The week the strip shows; in the month, the selected day's.
@@ -218,32 +215,24 @@ const MealPlanMainInner: React.FC = () => {
   const itemHandlers = useMealPlanItemHandlers({
     plan,
     selectedDate: calendar.selectedDate,
-    sheets,
   });
 
   const createPlan = () => toCreateMealPlan();
 
   // Always registered, so the `+` says why it cannot add rather than doing
-  // nothing. Until the plan is known the add waits, as one Today handed over
-  // does; with no plan it starts one, whose form hands the add back.
-  const mealNeedsPlan = plansState === 'empty';
-  const mealAdd = (() => {
-    if (permissions.canEdit || mealNeedsPlan) return { pending: false };
-    if (activeMealPlan) {
-      return { disabledReason: t('mealPlan.noAddPermission'), pending: false };
-    }
-    if (plansState === 'error' || plansState === 'offline') {
-      return { disabledReason: t('mealPlan.needsThePlan'), pending: false };
-    }
-    return { disabledReason: t('labels.loading'), pending: true };
-  })();
+  // nothing. With no plan it starts one, whose form hands the add back.
+  const { needsPlan, ...mealAdd } = useMealAdd({
+    canEdit: permissions.canEdit,
+    isPlanHeld: !!activeMealPlan,
+    plansState,
+  });
   useTabBarAddMenu([
     {
       key: 'meal',
       label: t('mealTemplateBuilder.addMeal'),
       icon: 'add',
       onPress: () => {
-        if (mealNeedsPlan) toCreateMealPlan({ thenAddMeal: true });
+        if (needsPlan) toCreateMealPlan({ thenAddMeal: true });
         else openAddMeal();
       },
       ...mealAdd,

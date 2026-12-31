@@ -42,6 +42,7 @@ export interface HeldHome {
   /** Pantry rights other than the role's, and whether the viewer shares their diet. */
   rights?: Partial<
     Record<
+      | 'canViewPantry'
       | 'canEditPantry'
       | 'canAddItems'
       | 'canRemoveItems'

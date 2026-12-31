@@ -23,8 +23,8 @@ import {
   useOnboardingProgressStore,
   useOnboardingSetupStore,
 } from '#features/onboarding/store/onboardingProgressStore';
-import { routesToResume } from '../useOnboardingNavigation';
-import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
+import { routesToResume } from '#features/onboarding/hooks/useOnboardingStepContext';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/hooks/useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
 
 const t = translateIn('onboarding');

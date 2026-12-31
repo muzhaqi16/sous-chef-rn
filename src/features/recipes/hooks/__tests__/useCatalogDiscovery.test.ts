@@ -15,7 +15,9 @@ import {
   ExternalSource,
   Intolerance,
 } from '#graphql/generated/schemaTypes';
+import { addDaysToKey } from '#domain/dateKey';
 import { useStore } from '#store';
+import { todayKey } from '#utils/dateUtils';
 import { useCatalogDiscovery } from '../useCatalogDiscovery';
 import {
   CatalogRecipesByIngredientsDocument,
@@ -54,10 +56,13 @@ const matches = (count: number, isCatalogAvailable = true) => ({
   },
 });
 
-/** The person's home with one pantry holding `names`, and out of `ranOut`. */
+type Food = Parameters<typeof aPantryItem>[0];
+
+/** The person's home, its one pantry holding `names` and `foods`, out of `ranOut`. */
 const pantryHolding = (
   names: readonly string[],
   ranOut: readonly string[] = [],
+  foods: readonly Food[] = [],
 ) => [
   anAccount({ id: 'user-1' }),
   aHome({ id: 'home-1', pantries: ['pantry-1'] }),
@@ -71,12 +76,15 @@ const pantryHolding = (
       ...ranOut.map(name =>
         aPantryItem({ id: `empty-${name}`, name, quantity: 0 }),
       ),
+      ...foods.map(aPantryItem),
     ],
   }),
 ];
 
 interface DiscoveryOptions {
   names?: readonly string[];
+  /** Foods held with more to them than a name. */
+  foods?: readonly Food[];
   /** The foods the pantry lists and has none of. */
   ranOut?: readonly string[];
   /** Null until the person's dietary profile has answered. */
@@ -86,11 +94,17 @@ interface DiscoveryOptions {
 
 const renderDiscovery = (
   server: EdgeServer,
-  { names = [], ranOut, diet = DIET, enabled = true }: DiscoveryOptions = {},
+  {
+    names = [],
+    foods,
+    ranOut,
+    diet = DIET,
+    enabled = true,
+  }: DiscoveryOptions = {},
 ) =>
   renderHookOnDevice(() => useCatalogDiscovery(diet, { enabled }), {
     link: server.link,
-    seed: pantryHolding(names, ranOut),
+    seed: pantryHolding(names, ranOut, foods),
   });
 
 const listed = (rows: readonly RecipeResult[]) =>
@@ -175,9 +189,42 @@ describe('useCatalogDiscovery', () => {
     expect(listed(result.current.rows)).toEqual(['1']);
     expect(result.current.hasPantryItems).toBe(true);
     expect(result.current.pantryItems).toEqual(
-      expect.arrayContaining([{ id: 'stack-0', name: 'Beans, black' }]),
+      expect.arrayContaining([
+        { id: 'stack-0', name: 'Beans, black', expiry: null },
+      ]),
     );
     expect(result.current.pantryItems).toHaveLength(4);
+  });
+
+  it('offers the foods to use soon first, and each name once', () => {
+    const dated = (id: string, name: string, days: number): Food => ({
+      id,
+      name,
+      expiresOn: addDaysToKey(todayKey(), days),
+      expiryKind: 'LABEL',
+    });
+    const { result } = renderDiscovery(new EdgeServer(), {
+      enabled: false,
+      foods: [
+        dated('1', 'Ham', -3),
+        dated('2', 'Milk', 20),
+        dated('3', 'Milk', 2),
+        { id: '4', name: 'Rice' },
+        dated('5', 'Spinach', 0),
+      ],
+    });
+
+    expect(
+      result.current.pantryItems.map(({ name, expiry }) => [
+        name,
+        expiry?.days,
+      ]),
+    ).toEqual([
+      ['Spinach', 0],
+      ['Milk', 2],
+      ['Ham', -3],
+      ['Rice', undefined],
+    ]);
   });
 
   it("names at most 20 of the pantry's items, as the API refuses more", async () => {
@@ -367,7 +414,7 @@ describe('useCatalogDiscovery: switched off', () => {
       mode: 'none',
       loading: false,
       rows: [],
-      pantryItems: [{ id: 'stack-0', name: 'tomato' }],
+      pantryItems: [{ id: 'stack-0', name: 'tomato', expiry: null }],
       hasPantryItems: true,
     });
   });

@@ -5,10 +5,21 @@
  */
 
 import type { RemoveItemInputs } from '#features/pantry/offline/localWrites';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { useFinishedFood } from '#features/pantry/hooks/useFinishedFood';
+import {
+  useLocalWrite,
+  type WriteSettle,
+} from '#apollo/pendingWrites/useLocalWrite';
+import { finishedStacksOf } from '#features/pantry/hooks/finishedFood';
 import { useTranslation } from '#i18n';
-import { deletePantryItemWrite } from '#features/pantry/offline/localWrites';
+import {
+  bulkDeletePantryItemsWrite,
+  deletePantryItemWrite,
+} from '#features/pantry/offline/localWrites';
+import { chunked } from '#utils/chunked';
+import { presentFailure } from '#services/presentFailure';
+
+/** The API's cap on one bulk delete. */
+const STACKS_PER_DELETE = 100;
 
 interface UsePantryItemMutationsOptions {
   pantryId: string | undefined;
@@ -18,32 +29,46 @@ export function usePantryItemMutations({
   pantryId,
 }: UsePantryItemMutationsOptions) {
   const { t } = useTranslation('pantry');
-  const { stacksOf } = useFinishedFood();
 
-  const deleteItem = useLocalWrite(deletePantryItemWrite, {
+  const settle: WriteSettle = {
     fallback: t('errors.deleteItemFailed'),
     removal: true,
-  });
+  };
+  const deleteOne = useLocalWrite(deletePantryItemWrite, settle);
+  const deleteMany = useLocalWrite(bulkDeletePantryItemsWrite, settle);
+
+  /** Deletes the stacks and returns how many went; a refusal is told as it comes. */
+  const removeItems = async (ids: readonly string[]): Promise<number> => {
+    const [first] = ids;
+    if (!pantryId || first === undefined) return 0;
+    const inputs: RemoveItemInputs = { pantryId };
+    if (ids.length === 1) {
+      const { status } = await deleteOne.send({ input: { id: first } }, inputs);
+      return status === 'failed' ? 0 : 1;
+    }
+    let count = 0;
+    for (const page of chunked(ids, STACKS_PER_DELETE)) {
+      const { status, refusedElement, refusedElements } = await deleteMany.send(
+        { input: { ids: page } },
+        inputs,
+      );
+      if (refusedElement) presentFailure(refusedElement);
+      if (status !== 'failed') {
+        count += page.length - (refusedElements?.size ?? 0);
+      }
+    }
+    return count;
+  };
 
   /**
    * Deletes a stack, and with a finished one the rest of its food.
    * @returns whether it is all gone — false when the server refused any.
    */
   const removeItem = async (itemId: string): Promise<boolean> => {
-    if (!pantryId) {
-      return false;
-    }
-
-    const inputs: RemoveItemInputs = { pantryId };
-    const others = stacksOf(itemId).filter(({ id }) => id !== itemId);
-    // Its own row goes last: until then it stands for the others in the list.
-    const settled = await Promise.all(
-      [...others.map(({ id }) => id), itemId].map(id =>
-        deleteItem.send({ input: { id } }, inputs),
-      ),
-    );
-    return settled.every(({ status }) => status !== 'failed');
+    const stacks = finishedStacksOf(itemId);
+    const ids = stacks.length < 2 ? [itemId] : stacks.map(({ id }) => id);
+    return (await removeItems(ids)) === ids.length;
   };
 
-  return { removeItem };
+  return { removeItem, removeItems };
 }

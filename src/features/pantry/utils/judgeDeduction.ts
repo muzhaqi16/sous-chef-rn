@@ -93,7 +93,7 @@ function exceeds(
   };
 }
 
-type DeductionVerb = 'consume' | 'waste';
+export type DeductionVerb = 'consume' | 'waste';
 
 /** The amount a deduction takes, or why the stock cannot give it. */
 type DeductionJudgement =

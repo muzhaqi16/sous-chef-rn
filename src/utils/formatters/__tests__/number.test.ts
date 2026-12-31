@@ -13,7 +13,7 @@ import {
   resetNumberFormatterCache,
 } from '../number';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
-import { resetDeviceLocaleCache } from '#utils/deviceLocale';
+import { resetDeviceLocaleCache } from '#i18n/deviceLocale';
 
 const realNumberFormat = Intl.NumberFormat;
 

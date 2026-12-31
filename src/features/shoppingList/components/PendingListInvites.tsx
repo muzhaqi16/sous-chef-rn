@@ -7,12 +7,11 @@ import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { commonStyles } from '#styles/commonStyles';
 import { rowType } from '#theme/foundations/type';
-import { ROLE_PERMISSIONS } from '#features/shoppingList/components/collaboratorRoles';
+import { formatRoleDisplay } from '#features/shoppingList/utils/ownershipHelpers';
 import {
   usePendingListInvites,
   type PendingListInvitesOptions,
 } from '#features/shoppingList/hooks/usePendingListInvites';
-import { knownEntry } from '#utils/closedEnum';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SelectorSectionHeader } from './SelectorSectionHeader';
 import { RowGroup } from '#components/atoms/RowGroup';
@@ -34,10 +33,7 @@ export const PendingListInvites: React.FC<
       />
       <RowGroup>
         {invites.map(invite => {
-          const role = t(
-            knownEntry(ROLE_PERMISSIONS, invite.role)?.labelKey ??
-              'labels.unknown',
-          );
+          const role = formatRoleDisplay(invite.role, t);
           const inFlight =
             answering?.inviteId === invite.id ? answering.answer : null;
           return (

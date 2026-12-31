@@ -33,7 +33,7 @@ import {
   cookMealSchema,
   servingsShown,
   type CookMealFormValues,
-} from './cookMealFormConfig';
+} from '#features/recipes/utils/cookMealFormConfig';
 
 /** The planned meal the sheet cooks and completes. */
 interface CookedMeal {

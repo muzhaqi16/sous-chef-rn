@@ -13,7 +13,6 @@ const ranking = (...ids: string[]): RecipeSuggestionsQuery => ({
     coveragePercent: 50,
     missingIngredientCount: 0,
     usedIngredients: [],
-    expiringStacks: [],
     dislikedFoods: [],
     recipe: {
       __typename: 'Recipe',

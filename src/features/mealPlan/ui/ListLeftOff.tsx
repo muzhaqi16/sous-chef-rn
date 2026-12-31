@@ -10,26 +10,17 @@ import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { useUnitIndex } from '#entities/unit/unitData';
-import {
-  linesForLeftOff,
-  type LeftOffFood,
-} from '#features/mealPlan/domain/deriveShoppingListFromMealPlan';
-import {
-  withFoodLeftOff,
-  withFoodListed,
-  type LeftOffGroup,
-  type MadeList,
+import type { LeftOffFood } from '#features/mealPlan/domain/deriveShoppingListFromMealPlan';
+import type {
+  LeftOffGroup,
+  MadeList,
 } from '#features/mealPlan/domain/madeList';
-import {
-  updateMadeList,
-  useMadeList,
-} from '#features/mealPlan/store/madeLists';
+import { useAddLeftOffFood } from '#features/mealPlan/hooks/useAddLeftOffFood';
+import { useMadeList } from '#features/mealPlan/store/madeLists';
 import { leftOffText } from '#features/mealPlan/utils/heldFoodText';
-import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import { generateEntityId } from '#utils/generateEntityId';
 
 interface ListLeftOffProps {
   listId: string;
@@ -58,41 +49,17 @@ const LeftOffRow: React.FC<
 > = ({ listId, addDisabledReason, made }) => {
   const { t } = useTranslation('mealPlan');
   const [isOpen, setIsOpen] = useState(false);
-  const { addLines } = useAddShoppingRows();
-  const units = useUnitIndex();
+  const add = useAddLeftOffFood(listId);
   const { atHome, toCheck } = made;
   const foods = [...atHome, ...toCheck];
   const hasFoods = foods.length > 0;
 
-  const addToList = async (food: LeftOffFood, group: LeftOffGroup) => {
+  const addToList = (food: LeftOffFood, group: LeftOffGroup) => {
     if (addDisabledReason) {
       toastService.info(addDisabledReason);
       return;
     }
-    const lines = linesForLeftOff(food, { units, mintId: generateEntityId });
-    // Off the sheet at the tap, as its line is on the list, and back if refused.
-    void updateMadeList(
-      listId,
-      held =>
-        held &&
-        withFoodListed(
-          held,
-          food,
-          lines.map(({ id }) => id),
-        ),
-    );
-    const refused = await addLines(listId, lines, t('errors.addItemFailed'));
-    if (!refused) {
-      toastService.success(
-        t('generateShoppingList.leftOffAdded', { name: food.name }),
-      );
-      return;
-    }
-    void updateMadeList(
-      listId,
-      held => held && withFoodLeftOff(held, food, group),
-    );
-    toastService.error(refused.body);
+    void add(food, group);
   };
 
   const counts = [
@@ -140,17 +107,13 @@ const LeftOffRow: React.FC<
           heading={t('generateShoppingList.atHomeHeading')}
           foods={atHome}
           addDisabledReason={addDisabledReason}
-          onAdd={food => {
-            void addToList(food, 'atHome');
-          }}
+          onAdd={food => addToList(food, 'atHome')}
         />
         <LeftOffFoods
           heading={t('generateShoppingList.toCheckHeading')}
           foods={toCheck}
           addDisabledReason={addDisabledReason}
-          onAdd={food => {
-            void addToList(food, 'toCheck');
-          }}
+          onAdd={food => addToList(food, 'toCheck')}
         />
       </Sheet>
     </>

@@ -2,9 +2,9 @@ import {
   normalizeNumericTextForApi,
   parseDecimalInput,
 } from '../parseDecimalInput';
-import { getDeviceDecimalSeparator } from '../deviceLocale';
+import { getDeviceDecimalSeparator } from '#i18n/deviceLocale';
 
-jest.mock('../deviceLocale', () => ({
+jest.mock('#i18n/deviceLocale', () => ({
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 

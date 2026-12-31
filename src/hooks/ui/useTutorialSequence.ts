@@ -14,7 +14,7 @@ import {
   tutorialSession,
   useTutorialSession,
   useUnpromptedSlot,
-} from './tutorialSession';
+} from '#hooks/app/tutorialSession';
 
 /** How long a tour waits after its screen opens, unless asked otherwise. */
 export const DEFAULT_START_DELAY_MS = 2000;

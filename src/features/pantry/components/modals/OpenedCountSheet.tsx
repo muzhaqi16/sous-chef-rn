@@ -25,7 +25,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import {
   openedCountSchema,
   type OpenedCountFormValues,
-} from './openedCountFormConfig';
+} from '#features/pantry/utils/openedCountFormConfig';
 
 interface OpenedCountSheetProps {
   pantryItemId: string;

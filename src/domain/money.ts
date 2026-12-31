@@ -9,6 +9,16 @@ export interface Money {
   readonly currencyCode: string;
 }
 
+/**
+ * A total worked out on the device, to its currency's `decimalPlaces` as the
+ * API records one. Unrounded, it would print as finely as a price per unit.
+ */
+export const roundedTotal = (amount: number, decimalPlaces = 2): number => {
+  const coins = 10 ** decimalPlaces;
+  // `+ 0`: a rounded -0 would print as -$0.00.
+  return Math.round(amount * coins) / coins + 0;
+};
+
 /** What a shelf price is per. */
 export type PriceBasis = 'EACH' | 'PER_KG' | 'PER_L';
 
@@ -44,12 +54,24 @@ export function resolveCurrency(
   return firstNonBlank(code, preferred) ?? DEFAULT_CURRENCY;
 }
 
+/** One total per currency, never one across them, in the order they first appear. */
+export function addByCurrency(amounts: readonly Money[]): Money[] {
+  const totals = new Map<string, number>();
+  for (const { currencyCode, amount } of amounts) {
+    totals.set(currencyCode, (totals.get(currencyCode) ?? 0) + amount);
+  }
+  return [...totals].map(([currencyCode, amount]) => ({
+    currencyCode,
+    amount,
+  }));
+}
+
 /**
  * Amounts in different currencies are never summed. Undefined when there are
  * none, which a caller shows as unknown or omits, never as zero.
  */
 export function moneyByCurrency(
-  amounts: readonly { currencyCode: string; amount: number }[],
+  amounts: readonly Money[],
   format: FormatCurrency,
 ): string | undefined {
   if (amounts.length === 0) return undefined;

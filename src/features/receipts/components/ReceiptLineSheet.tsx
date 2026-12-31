@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
+import { Controller } from 'react-hook-form';
 import { useTranslation } from '#i18n';
 import { useReceiptMoney } from '../hooks/useReceiptCurrency';
 import { Sheet } from '#components/templates/Sheet';
@@ -17,29 +16,16 @@ import { SettingSwitch } from '#components/molecules/SettingSwitch';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { ItemAutocompleteField } from '#features/catalog/ui/autocomplete/ItemAutocompleteField';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
-import {
-  useHeldUnitResolver,
-  useResolveUnit,
-} from '#features/catalog/hooks/useResolveUnit';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
-import { statesContents, takesContents } from '#domain/stockAmount';
 import { localizeNumericHint } from '#utils/formatters/number';
-import { reportValidationErrors } from '#utils/validation/common';
-import type { ReceiptLineChoice } from '../store/receiptDraftStore';
 import type { ReceiptReviewLine } from '../utils/receiptReviewLines';
-import type { ListMatchKey } from '../utils/linkReceiptLines';
 import type { ReceiptCandidate } from '../domain/receiptMatch';
-import type { PickedPurchase } from '../domain/earlierPurchase';
-import {
-  receiptLineDefaults,
-  receiptLineSchema,
-  toLineChoice,
-  type ReceiptLineAmountSeed,
-  type ReceiptLineFormContext,
-  type ReceiptLineFormValues,
-} from './receiptLineFormConfig';
+import { REFUSED_FIELDS } from '#features/receipts/utils/receiptLineFormConfig';
 import { receiptsTestIDs } from '../testIDs';
-import { useEarlierPurchases } from '../hooks/useEarlierPurchases';
+import {
+  useReceiptLineForm,
+  type ReceiptLineFormOptions,
+} from '../hooks/useReceiptLineForm';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useRefusedField } from '#hooks/ui/useRefusedField';
 import type { ReceiptLineFact } from '#features/receipts/domain/lineFact';
@@ -47,176 +33,53 @@ import type { ReceiptLineFact } from '#features/receipts/domain/lineFact';
 // The picker's choice for a line that is a purchase of its own.
 const NEW_PURCHASE = 'new';
 
-/** The form field showing a refusal on each line fact. */
-const REFUSED_FIELDS: Record<
-  ReceiptLineFact,
-  'quantityInput' | 'priceInput' | 'itemName'
-> = {
-  quantity: 'quantityInput',
-  price: 'priceInput',
-  item: 'itemName',
-};
-
-interface ReceiptLineFormProps {
-  line: ReceiptReviewLine;
-  choice: ReceiptLineChoice | undefined;
-  /** What its list line asked for, which a line whose amount is asked opens with. */
-  asked?: ReceiptLineAmountSeed;
+interface ReceiptLineFormProps extends ReceiptLineFormOptions {
   /** False for a line already left out, where leaving it out does nothing. */
   canLeaveOut: boolean;
   /** Items the API proposes for the line, best first. */
   candidates: readonly ReceiptCandidate[];
   /** Why the API refused the line last, and the fact it named. */
   refusal?: { message: string; on?: ReceiptLineFact };
-  /** The shopping list line the product and unit being picked would tick off. */
-  listItemNameFor: (key: ListMatchKey) => string | undefined;
-  /** A product picked before it is saved, so its list line is asked for. */
-  onPickItem: (itemId: string) => void;
-  onClose: () => void;
-  onSave: (choice: ReceiptLineChoice) => void;
   onRemove: () => void;
 }
 
 // Mounted per opening, so the defaults are the form's seed and no reset runs.
 const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
-  line,
-  choice,
-  asked,
   canLeaveOut,
   candidates,
   refusal,
-  listItemNameFor,
-  onPickItem,
-  onClose,
-  onSave,
   onRemove,
+  ...options
 }) => {
+  const { line, onClose } = options;
   const { t } = useTranslation('receipts');
   const money = useReceiptMoney();
-  const { resolveUnitId } = useResolveUnit();
-  const { heldUnitFor, unitNamedBy } = useHeldUnitResolver();
-  const unitTypeOf = (unitText: string) => heldUnitFor(unitText)?.type ?? null;
-  const form = useForm<ReceiptLineFormValues, ReceiptLineFormContext>({
-    resolver: yupResolver(receiptLineSchema),
-    context: { free: line.price === 0 && (line.discount ?? 0) > 0 },
-    defaultValues: receiptLineDefaults(line, choice, unitTypeOf, asked),
-  });
-  const { control, handleSubmit, getValues, setValue, setError, trigger } =
-    form;
-  const { isDirty, isSubmitted } = form.formState;
+  const {
+    form,
+    isDirty,
+    itemId,
+    ticksOff,
+    countsPackages,
+    isSized,
+    amountUnit,
+    isAttached,
+    earlier,
+    chooseEarlier,
+    nameTyped,
+    selectItem,
+    selectCandidate,
+    stockingChanged,
+    unitTyped,
+    selectUnit,
+    sizeUnitTyped,
+    selectSizeUnit,
+    save,
+  } = useReceiptLineForm(options);
+  const { control } = form;
   useSheetUnsavedInput(isDirty);
 
   const refusedOn = refusal?.on ? REFUSED_FIELDS[refusal.on] : null;
   useRefusedField(form, refusedOn, refusal?.message);
-
-  // `useWatch`, not `watch`: the compiler cannot memoize the latter's function.
-  const itemId = useWatch({ control, name: 'itemId' });
-  const unitId = useWatch({ control, name: 'unitId' });
-  const unitText = useWatch({ control, name: 'unitValue' });
-  const unitType = useWatch({ control, name: 'unitType' });
-  const sizeInput = useWatch({ control, name: 'sizeInput' });
-  // A bare count, or one in a counted unit, can say what each package holds.
-  const countsPackages = takesContents(unitType);
-  // The whole-packages and size-unit rules read the unit's kind.
-  const recheckPackages = () => {
-    if (isSubmitted) void trigger(['quantityInput', 'sizeUnitDisplay']);
-  };
-  const existingPurchaseId = useWatch({ control, name: 'existingPurchaseId' });
-  // The purchase picked as the person saw it: it follows the read while the
-  // form is untouched, and stays as it read at the first edit.
-  const [seenPick, setSeenPick] = useState<PickedPurchase | null>(null);
-  // A purchase picked is one of the product the line named: another product
-  // leaves the line a new purchase until one of its own is picked.
-  const dropEarlierPick = () => {
-    setValue('existingPurchaseId', null);
-    setSeenPick(null);
-  };
-  const listItemName = listItemNameFor({ itemId, unitId, unitText });
-  // Offered, never picked for the user: a similar purchase may be another one.
-  const { purchases: earlier, state: earlierState } =
-    useEarlierPurchases(itemId);
-  const shown = earlier.find(purchase => purchase.id === existingPurchaseId);
-  const saved = choice?.existingPurchase;
-  const shownPick = shown
-    ? { id: shown.id, seen: shown.seen }
-    : saved?.id === existingPurchaseId
-    ? saved
-    : null;
-  if (isDirty && seenPick === null && shownPick) setSeenPick(shownPick);
-  const purchasePick =
-    seenPick?.id === existingPurchaseId ? seenPick : shownPick;
-  // Said, never left blank: no earlier purchase offered reads as none made.
-  const earlierNote =
-    earlierState === 'loading'
-      ? 'receipts.review.earlierLoading'
-      : earlierState === 'offline'
-      ? 'receipts.review.earlierOffline'
-      : earlierState === 'error'
-      ? 'receipts.review.earlierFailed'
-      : null;
-  const pickedElsewhere =
-    existingPurchaseId !== null &&
-    !earlier.some(purchase => purchase.id === existingPurchaseId);
-  const earlierOptions = [
-    {
-      key: NEW_PURCHASE,
-      label: t('receipts.review.newPurchase'),
-      testID: receiptsTestIDs.lineNewPurchase,
-    },
-    ...earlier.map(purchase => ({
-      key: purchase.id,
-      label: t('receipts.review.earlierPurchase', {
-        amount: purchase.amount,
-        date: purchase.boughtOn,
-      }),
-      testID: receiptsTestIDs.lineEarlierPurchase(purchase.id),
-    })),
-    ...(pickedElsewhere
-      ? [
-          {
-            key: existingPurchaseId,
-            label: t('receipts.review.earlierPicked'),
-            testID: receiptsTestIDs.lineEarlierPurchase(existingPurchaseId),
-          },
-        ]
-      : []),
-  ];
-  const attached = existingPurchaseId !== null;
-  const chipLabel = ({ itemName, detail }: ReceiptCandidate): string =>
-    detail === null
-      ? itemName
-      : t('labels.nameWithDetail', { name: itemName, detail });
-
-  // A typed unit is resolved on the device first: the check-in takes a unit's
-  // id, never its name.
-  const save = handleSubmit(async values => {
-    const typedUnit = values.unitValue.trim();
-    const resolvedUnitId = await resolveUnitId(values.unitId, typedUnit);
-    if (typedUnit && !resolvedUnitId) {
-      setError('unitValue', {
-        message: t('errors.unknownUnit'),
-      });
-      return;
-    }
-    const sized = statesContents(values);
-    const typedSizeUnit = values.sizeUnitDisplay.trim();
-    const sizeUnitId = sized
-      ? await resolveUnitId(values.sizeUnitId, typedSizeUnit)
-      : null;
-    if (sized && !sizeUnitId) {
-      setError('sizeUnitDisplay', {
-        message: t('errors.unknownUnit'),
-      });
-      return;
-    }
-    onSave(
-      toLineChoice(
-        { ...values, unitId: resolvedUnitId, sizeUnitId },
-        purchasePick,
-      ),
-    );
-    onClose();
-  }, reportValidationErrors);
 
   return (
     <>
@@ -224,12 +87,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
         <SheetHeader
           title={t('receipts.review.editTitle')}
           onClose={onClose}
-          confirm={{
-            onPress: () => {
-              void save();
-            },
-            testID: receiptsTestIDs.lineSave,
-          }}
+          confirm={{ onPress: save, testID: receiptsTestIDs.lineSave }}
         />
       </SheetHeaderSlot>
 
@@ -260,15 +118,11 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                 value={field.value}
                 onChangeText={text => {
                   field.onChange(text);
-                  setValue('itemId', null);
-                  dropEarlierPick();
+                  nameTyped();
                 }}
                 // No unit from the suggestion: its default is the unit a recipe
                 // uses, and a blank one stocks the item in its tracking unit.
-                onSelectItem={item => {
-                  setValue('itemId', item.id);
-                  onPickItem(item.id);
-                }}
+                onSelectItem={item => selectItem(item.id)}
                 placeholder={t('receipts.review.productPlaceholder')}
                 required
                 error={fieldState.error?.message}
@@ -284,7 +138,13 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
               <ChipScrollRow
                 options={candidates.map((candidate, at) => ({
                   key: candidate.itemId,
-                  label: chipLabel(candidate),
+                  label:
+                    candidate.detail === null
+                      ? candidate.itemName
+                      : t('labels.nameWithDetail', {
+                          name: candidate.itemName,
+                          detail: candidate.detail,
+                        }),
                   testID: receiptsTestIDs.lineSuggestion(at),
                 }))}
                 selected={itemId}
@@ -292,14 +152,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                   const picked = candidates.find(
                     candidate => candidate.itemId === key,
                   );
-                  if (!picked) return;
-                  if (picked.itemId !== itemId) dropEarlierPick();
-                  setValue('itemName', picked.itemName, {
-                    shouldValidate: isSubmitted,
-                    shouldDirty: true,
-                  });
-                  setValue('itemId', picked.itemId);
-                  onPickItem(picked.itemId);
+                  if (picked) selectCandidate(picked);
                 }}
                 edgeFadeColor="surface"
               />
@@ -307,39 +160,39 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
           )}
         </View>
 
-        {earlierOptions.length > 1 || earlierNote ? (
+        {earlier.options.length > 1 || earlier.note ? (
           <View style={styles.suggestions}>
             <Text role="caption" tone="secondary">
               {t('receipts.review.earlierTitle')}
             </Text>
-            {earlierNote ? (
+            {earlier.note ? (
               <Text role="caption" tone="tertiary">
-                {t(earlierNote)}
+                {earlier.note}
               </Text>
             ) : null}
-            {earlierOptions.length > 1 ? (
+            {earlier.options.length > 1 ? (
               <ChipScrollRow
-                options={earlierOptions}
-                selected={existingPurchaseId ?? NEW_PURCHASE}
-                onSelect={key => {
-                  const chosen = earlier.find(purchase => purchase.id === key);
-                  if (key !== NEW_PURCHASE && !chosen) return;
-                  setSeenPick(
-                    chosen ? { id: chosen.id, seen: chosen.seen } : null,
-                  );
-                  setValue('existingPurchaseId', chosen?.id ?? null, {
-                    shouldDirty: true,
-                  });
-                }}
+                options={earlier.options.map(({ id, label }) => ({
+                  key: id ?? NEW_PURCHASE,
+                  label,
+                  testID:
+                    id === null
+                      ? receiptsTestIDs.lineNewPurchase
+                      : receiptsTestIDs.lineEarlierPurchase(id),
+                }))}
+                selected={earlier.pickedId ?? NEW_PURCHASE}
+                onSelect={key =>
+                  chooseEarlier(key === NEW_PURCHASE ? null : key)
+                }
                 edgeFadeColor="surface"
               />
             ) : null}
-            {attached ? (
+            {isAttached ? (
               <Text role="caption" tone="tertiary">
                 {t('receipts.review.earlierBody')}
               </Text>
             ) : null}
-            {attached && refusal && !refusedOn ? (
+            {isAttached && refusal && !refusedOn ? (
               <Text
                 role="error"
                 tone="error"
@@ -351,7 +204,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
           </View>
         ) : null}
 
-        {!!listItemName && !attached && (
+        {!!ticksOff && (
           <Controller
             control={control}
             name="offList"
@@ -359,7 +212,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
               <SettingSwitch
                 title={t('receipts.review.tickOffTitle')}
                 description={t('receipts.review.tickOffBody', {
-                  name: listItemName,
+                  name: ticksOff,
                 })}
                 value={!field.value}
                 onValueChange={on => field.onChange(!on)}
@@ -370,7 +223,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
           />
         )}
 
-        {!attached && (
+        {!isAttached && (
           <Controller
             control={control}
             name="notStocked"
@@ -381,12 +234,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                 value={field.value}
                 onValueChange={on => {
                   field.onChange(on);
-                  // A purchase still names what was bought: what the receipt prints.
-                  if (on && !getValues('itemName').trim()) {
-                    setValue('itemName', line.printed, {
-                      shouldValidate: isSubmitted,
-                    });
-                  }
+                  stockingChanged(on);
                 }}
                 testID={receiptsTestIDs.lineNotStocked}
                 containerStyle={styles.listToggle}
@@ -407,8 +255,8 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
               required
               error={quantityState.error?.message}
               testID={receiptsTestIDs.lineQuantity}
-              unit={unitNamedBy(unitId, unitText) ?? null}
-              wholeOne={statesContents({ unitType, sizeInput }) ? 1 : null}
+              unit={amountUnit}
+              wholeOne={isSized ? 1 : null}
               unitField={
                 <Controller
                   control={control}
@@ -424,18 +272,11 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                       value={field.value}
                       onChangeText={text => {
                         field.onChange(text);
-                        setValue('unitId', null);
-                        setValue('unitType', unitTypeOf(text));
-                        recheckPackages();
+                        unitTyped(text);
                       }}
-                      onUnitSelected={(id, _name, pickedType) => {
-                        setValue('unitId', id);
-                        setValue(
-                          'unitType',
-                          pickedType ?? unitTypeOf(getValues('unitValue')),
-                        );
-                        recheckPackages();
-                      }}
+                      onUnitSelected={(id, _name, pickedType) =>
+                        selectUnit(id, pickedType)
+                      }
                       placeholder={t('labels.pcsKgEtc')}
                       error={fieldState.error?.message}
                     />
@@ -467,13 +308,11 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                     unit={unit.value}
                     onUnitChange={text => {
                       unit.onChange(text);
-                      setValue('sizeUnitId', null);
-                      setValue('sizeUnitType', null);
+                      sizeUnitTyped();
                     }}
-                    onUnitSelected={(id, _name, pickedType) => {
-                      setValue('sizeUnitId', id);
-                      setValue('sizeUnitType', pickedType ?? null);
-                    }}
+                    onUnitSelected={(id, _name, pickedType) =>
+                      selectSizeUnit(id, pickedType)
+                    }
                     unitError={unitState.error?.message}
                     sizeTestID={receiptsTestIDs.lineSize}
                     unitTestID={receiptsTestIDs.lineSizeUnit}

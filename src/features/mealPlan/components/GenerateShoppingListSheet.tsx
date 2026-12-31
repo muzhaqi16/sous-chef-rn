@@ -22,9 +22,10 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
   generateShoppingListDefaults,
   generateShoppingListSchema,
+  listRequestOf,
   type GenerateShoppingListFormValues,
-} from './generateShoppingListFormConfig';
-import { useGeneratedListNames } from './useGeneratedListNames';
+} from '#features/mealPlan/utils/generateShoppingListFormConfig';
+import { useGeneratedListNames } from '#features/mealPlan/hooks/useGeneratedListNames';
 
 /** Where the items go: a list made for them, or one the person has. */
 const DESTINATIONS: readonly ('new' | 'existing')[] = ['new', 'existing'];
@@ -79,17 +80,9 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
     refetch: refetchLists,
   } = useShoppingListsLite();
 
-  const generate = handleSubmit(
-    ({ checkPantry, mode: destination, name, shoppingListId }) => {
-      onGenerate({
-        checkPantry,
-        name: destination === 'new' && name ? name : undefined,
-        shoppingListId:
-          destination === 'existing' ? shoppingListId ?? undefined : undefined,
-      });
-    },
-    reportValidationErrors,
-  );
+  const generate = handleSubmit(values => {
+    onGenerate(listRequestOf(values));
+  }, reportValidationErrors);
 
   return (
     <>

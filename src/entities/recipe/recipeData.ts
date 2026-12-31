@@ -180,22 +180,25 @@ export function keepRecipeCard(
   });
 }
 
-/**
- * A recipe as `useRecipeSummaries` names it, read now: for a handler naming a
- * recipe just picked or saved.
- */
+/** A recipe as `useRecipeSummaries` names it, read now, outside React. */
+export function recipeSummaryNow(
+  cache: ApolloCache,
+  id: string,
+): RecipeSummaryReading {
+  const held = rowFirstNow(id, summaryOf, () => undefined);
+  if (held !== undefined) return { recipe: held, gone: held === null };
+  const copy = cache.readFragment({
+    fragment: UseRecipeSummaries_RecipeFragmentDoc,
+    fragmentName: 'useRecipeSummaries_recipe',
+    from: { __typename: 'Recipe', id },
+  });
+  return { recipe: copy && summaryOf(copy), gone: false };
+}
+
+/** `recipeSummaryNow`, for a handler naming a recipe just picked or saved. */
 export function useRecipeSummaryReader(): (id: string) => RecipeSummaryReading {
   const { cache } = useApolloClient();
-  return id => {
-    const held = rowFirstNow(id, summaryOf, () => undefined);
-    if (held !== undefined) return { recipe: held, gone: held === null };
-    const copy = cache.readFragment({
-      fragment: UseRecipeSummaries_RecipeFragmentDoc,
-      fragmentName: 'useRecipeSummaries_recipe',
-      from: { __typename: 'Recipe', id },
-    });
-    return { recipe: copy && summaryOf(copy), gone: false };
-  };
+  return id => recipeSummaryNow(cache, id);
 }
 
 /**

@@ -1,0 +1,162 @@
+import type { Schema } from 'yup';
+import { ValidationError } from 'yup';
+import { getValidationSchemaForField } from '#features/profile/utils/profileFieldFormConfig';
+import { ProfileVisibility } from '#graphql/generated/schemaTypes';
+
+const validate = async (schema: Schema, data: Record<string, unknown>) => {
+  try {
+    await schema.validate(data);
+    return null;
+  } catch (err) {
+    return err instanceof ValidationError ? err.message : String(err);
+  }
+};
+
+describe('profile validation', () => {
+  describe('displayName', () => {
+    const schema = getValidationSchemaForField('displayName');
+
+    it.each(['john_doe', 'Zoë Müller', '李', '', 'User @ Home'])(
+      'takes "%s" as the API does',
+      async displayName => {
+        expect(await validate(schema, { displayName })).toBeNull();
+      },
+    );
+  });
+
+  describe('bio', () => {
+    const schema = getValidationSchemaForField('bio');
+
+    it('accepts valid bio', async () => {
+      expect(await validate(schema, { bio: 'I love cooking!' })).toBeNull();
+    });
+
+    it('rejects bio over 2000 chars', async () => {
+      expect(await validate(schema, { bio: 'x'.repeat(2000) })).toBeNull();
+      const msg = await validate(schema, { bio: 'x'.repeat(2001) });
+      expect(msg).toContain('2000');
+    });
+  });
+
+  describe('phone', () => {
+    const schema = getValidationSchemaForField('phone');
+
+    it('accepts valid phone numbers', async () => {
+      expect(await validate(schema, { phone: '+1 (555) 123-4567' })).toBeNull();
+      expect(await validate(schema, { phone: '5551234567' })).toBeNull();
+      expect(await validate(schema, { phone: '+442071234567' })).toBeNull();
+    });
+
+    it('allows empty phone (optional)', async () => {
+      expect(await validate(schema, { phone: '' })).toBeNull();
+    });
+
+    it('rejects phone with too few digits', async () => {
+      const msg = await validate(schema, { phone: '123456' });
+      expect(msg).toBeTruthy();
+    });
+
+    it('rejects phone with too many digits', async () => {
+      const msg = await validate(schema, { phone: '1234567890123456' });
+      expect(msg).toBeTruthy();
+    });
+
+    it('rejects phone with invalid characters', async () => {
+      const msg = await validate(schema, { phone: '555-ABC-1234' });
+      expect(msg).toBeTruthy();
+    });
+
+    it('rejects plus sign not at start', async () => {
+      const msg = await validate(schema, { phone: '555+1234567' });
+      expect(msg).toBeTruthy();
+    });
+  });
+
+  describe('bornOn', () => {
+    const schema = getValidationSchemaForField('bornOn');
+
+    it('accepts valid date', async () => {
+      expect(await validate(schema, { bornOn: '1990-06-15' })).toBeNull();
+    });
+
+    it('accepts an empty date, which the screen sends as a clear', async () => {
+      expect(await validate(schema, { bornOn: '' })).toBeNull();
+    });
+
+    it('rejects invalid format', async () => {
+      const msg = await validate(schema, { bornOn: '06-15-1990' });
+      expect(msg).toBeTruthy();
+    });
+
+    it('rejects invalid date values', async () => {
+      const msg = await validate(schema, { bornOn: '1990-13-01' });
+      expect(msg).toBeTruthy();
+    });
+
+    it('rejects Feb 30', async () => {
+      const msg = await validate(schema, { bornOn: '1990-02-30' });
+      expect(msg).toBeTruthy();
+    });
+
+    it('rejects unreasonable age (too young)', async () => {
+      const msg = await validate(schema, { bornOn: '2020-01-01' });
+      expect(msg).toBeTruthy();
+    });
+
+    it('rejects unreasonable age (too old)', async () => {
+      const msg = await validate(schema, { bornOn: '1800-01-01' });
+      expect(msg).toBeTruthy();
+    });
+  });
+
+  describe('gender', () => {
+    const schema = getValidationSchemaForField('gender');
+
+    it.each(['male', 'female', 'non-binary', 'other', 'prefer-not-to-say'])(
+      'accepts "%s"',
+      async gender => {
+        expect(await validate(schema, { gender })).toBeNull();
+      },
+    );
+
+    it('rejects invalid gender', async () => {
+      const msg = await validate(schema, { gender: 'invalid' });
+      expect(msg).toBeTruthy();
+    });
+  });
+
+  describe('profileVisibility', () => {
+    const schema = getValidationSchemaForField('profileVisibility');
+
+    it.each(Object.values(ProfileVisibility))(
+      'accepts "%s"',
+      async visibility => {
+        expect(
+          await validate(schema, { profileVisibility: visibility }),
+        ).toBeNull();
+      },
+    );
+
+    it('rejects invalid visibility', async () => {
+      const msg = await validate(schema, { profileVisibility: 'HIDDEN' });
+      expect(msg).toBeTruthy();
+    });
+  });
+
+  describe('getValidationSchemaForField', () => {
+    it('returns schema for known field', () => {
+      const schema = getValidationSchemaForField('firstName');
+      expect(schema).toBeDefined();
+    });
+
+    it('returns generic schema for unknown field', () => {
+      const schema = getValidationSchemaForField('unknownField');
+      expect(schema).toBeDefined();
+    });
+
+    it('treats an inherited property name as an unknown field', async () => {
+      const schema = getValidationSchemaForField('toString');
+      await expect(schema.validate({ toString: 'x' })).resolves.toBeTruthy();
+    });
+  });
+});

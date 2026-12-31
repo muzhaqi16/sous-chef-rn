@@ -19,7 +19,7 @@ import {
   useShowNavigationLabels,
 } from '#store/displaySettings';
 import { useUsesWithoutAccount } from '#store/useAppStore';
-import { tutorialSession } from '#hooks/ui/tutorialSession';
+import { tutorialSession } from '#hooks/app/tutorialSession';
 import {
   useBudgetAndPricesSwitch,
   useStoreModeSwitch,

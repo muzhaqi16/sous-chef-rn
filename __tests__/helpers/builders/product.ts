@@ -15,7 +15,7 @@ import {
   RestrictionSeverity,
   type Intolerance,
 } from '#graphql/generated/schemaTypes';
-import type { PhotoCreditValue } from '#types/attribution';
+import type { PhotoCreditValue } from '#domain/attribution';
 import type { MockPart } from '../apolloMockProvider';
 import { type ItemNames, displayNames } from './itemNames';
 import { namedUnit, theReference, unitIdOf } from './reference';

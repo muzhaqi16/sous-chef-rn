@@ -1,19 +1,26 @@
 import React from 'react';
+import { View } from 'react-native';
 
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 
 import { useIngredientSelection } from '#features/recipes/context/IngredientSelectionContext';
+import { StatusLine } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
+import { expiryStatus } from '#domain/expiry';
+import type { IngredientChoice } from '#features/recipes/domain/ingredientChoices';
+import { useTranslation } from '#i18n';
 
 // ── Ingredient list item components (FlashList compatible) ──
 
-const IngredientItemComponent: React.FC<{
-  name: string;
+const IngredientItem: React.FC<{
+  choice: IngredientChoice;
   selected: boolean;
   onToggle: (name: string) => void;
-}> = ({ name, selected, onToggle }) => {
+}> = ({ choice: { name, expiry }, selected, onToggle }) => {
+  const { t } = useTranslation('recipes');
+  const status = expiryStatus(expiry, t);
   const handlePress = () => onToggle(name);
   return (
     <AppPressable
@@ -27,39 +34,32 @@ const IngredientItemComponent: React.FC<{
         size="md"
         tone={selected ? 'primary' : 'textSecondary'}
       />
-      <Text role="body" style={styles.ingredientText}>
-        {name}
-      </Text>
+      <View style={styles.ingredientText}>
+        <Text role="body">{name}</Text>
+        {status ? (
+          <StatusLine tone={status.tone}>{status.text}</StatusLine>
+        ) : null}
+      </View>
     </AppPressable>
   );
 };
 
-const IngredientItem = IngredientItemComponent;
+export const ingredientKeyExtractor = (item: IngredientChoice) => item.id;
 
-/** Minimal shape the ingredient list cell reads from each pantry item. */
-interface IngredientListItemData {
-  id: string;
-  name: string;
-}
-
-export const ingredientKeyExtractor = (item: IngredientListItemData) => item.id;
-
-const IngredientRenderItem = ({ item }: { item: IngredientListItemData }) => {
+const IngredientRenderItem = ({ item }: { item: IngredientChoice }) => {
   const { selectedIngredients, toggleIngredient } = useIngredientSelection();
   return (
     <IngredientItem
-      name={item.name}
+      choice={item}
       selected={selectedIngredients.has(item.name)}
       onToggle={toggleIngredient}
     />
   );
 };
 
-export const renderIngredientItem = ({
-  item,
-}: {
-  item: IngredientListItemData;
-}) => <IngredientRenderItem item={item} />;
+export const renderIngredientItem = ({ item }: { item: IngredientChoice }) => (
+  <IngredientRenderItem item={item} />
+);
 
 const styles = StyleSheet.create(theme => ({
   ingredientItem: {
@@ -70,6 +70,7 @@ const styles = StyleSheet.create(theme => ({
     borderBottomColor: theme.colors.border,
   },
   ingredientText: {
+    flex: 1,
     marginLeft: theme.spacing.md,
   },
 }));

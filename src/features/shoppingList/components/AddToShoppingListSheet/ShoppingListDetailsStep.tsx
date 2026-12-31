@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { Controller } from 'react-hook-form';
@@ -22,13 +22,9 @@ import {
   priorityLabelKey,
 } from '#features/shoppingList/utils/priority';
 import { useShoppingListItemForm } from '#features/shoppingList/hooks/useShoppingListItemForm';
-import type { ShoppingItemFormData } from '#features/shoppingList/hooks/shoppingItemFormConfig';
-import { useAddShoppingItem } from '#features/shoppingList/hooks/mutations/useAddShoppingItem';
-import { executeWithLoadingState } from '#utils/finallyHelpers';
-import { alertService } from '#services/alertService';
+import { useAddItemFromForm } from '#features/shoppingList/hooks/useAddItemFromForm';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { MAX_SHOPPING_NOTE_LENGTH } from '#features/shoppingList/domain/noteLimit';
 
@@ -58,12 +54,11 @@ export const ShoppingListDetailsStep: React.FC<
   onSuccess,
 }) => {
   const { t } = useTranslation('shoppingList');
-  // Off, the line is added with no price.
-  const showPrices = useBudgetAndPricesEnabled();
   const insets = useSafeAreaInsets();
 
   // Mounted fresh each time the user enters the details step, so the form
   // initializes straight from props.
+  const form = useShoppingListItemForm({ itemName: prefilledItemName });
   const {
     control,
     submit,
@@ -74,10 +69,13 @@ export const ShoppingListDetailsStep: React.FC<
     amountUnit,
     setFieldValue,
     selectNetWeightUnit,
-    buildUnitInput,
-    parseNetWeightInput,
     hasDirtyFields,
-  } = useShoppingListItemForm({ itemName: prefilledItemName });
+  } = form;
+  const { save, saving, showPrices } = useAddItemFromForm({
+    listId: shoppingListId,
+    form,
+    onAdded: onSuccess,
+  });
 
   useSheetUnsavedInput(hasDirtyFields);
 
@@ -85,9 +83,6 @@ export const ShoppingListDetailsStep: React.FC<
   // their inputs: the return key moves on by name, and a failed submit focuses
   // the first field in error.
   const afterNetWeight = showPrices ? 'estimatedPrice' : 'notes';
-
-  const { addItem } = useAddShoppingItem({ listId: shoppingListId });
-  const [saving, setSaving] = useState(false);
 
   const handleUnitSelect = (unitId: string | null) => {
     setFieldValue('selectedUnitId', unitId);
@@ -101,40 +96,6 @@ export const ShoppingListDetailsStep: React.FC<
     setFieldValue('storeId', id);
   };
 
-  // Reached only by a valid form; an invalid one renders its message on the
-  // offending field instead. The values handed over are the form's; `values`
-  // is the last render's.
-  const handleSave = (submitted: ShoppingItemFormData) => {
-    const netWeightValue = parseNetWeightInput();
-    void executeWithLoadingState(
-      async () => {
-        const unitData = await buildUnitInput();
-        const added = await addItem({
-          itemName: submitted.itemName,
-          quantityInput: submitted.quantityInput,
-          unitName: submitted.unit || undefined,
-          unitId: unitData.unit?.id ?? undefined,
-          notes: submitted.notes || undefined,
-          category: submitted.category || undefined,
-          estimatedPrice: (showPrices && submitted.estimatedPrice) || undefined,
-          brandName: submitted.brand.trim() || undefined,
-          brandId: submitted.brandId ?? undefined,
-          // The add sends a weight only with its unit, and the schema
-          // refuses either without the other.
-          netWeight: netWeightValue,
-          netWeightUnitId: submitted.netWeightUnitId ?? undefined,
-          priority: submitted.priority,
-          preferredStoreId: submitted.storeId ?? undefined,
-          preferredStoreName: submitted.storeName || undefined,
-        });
-        // A refusal was alerted by the hook; the form stays open with its input.
-        if (added) onSuccess();
-      },
-      setSaving,
-      () => alertService.alert(t('labels.error'), t('errors.addItemFailed')),
-    );
-  };
-
   return (
     <View style={styles.container} testID={shoppingListTestIDs.addSheetDetails}>
       <SheetHeaderSlot>
@@ -145,7 +106,7 @@ export const ShoppingListDetailsStep: React.FC<
           leadingTestID={shoppingListTestIDs.addSheetCancelButton}
           titleTestID={shoppingListTestIDs.addSheetTitle}
           confirm={{
-            onPress: () => submit(handleSave),
+            onPress: () => submit(save),
             accessibilityLabel: t('labels.add'),
             loading: saving || isAdopting,
             testID: shoppingListTestIDs.addSheetSubmitButton,

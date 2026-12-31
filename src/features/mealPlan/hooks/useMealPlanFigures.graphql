@@ -1,7 +1,7 @@
 # What the server computes over a plan, beside the plan's rows: read online and
-# never held (`docs/data-tiers.md`). `$mealsFirst` is the server's
-# largest page, so a plan of up to 100 meals is one request.
-query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
+# never held (`docs/data-tiers.md`). `$mealsFirst` is the server's largest page,
+# 100, so most plans are one request; a full month's later pages follow `$after`.
+query MealPlanFigures($id: ID!, $mealsFirst: Int!, $after: String) {
   mealPlan(id: $id) {
     version
     id
@@ -70,7 +70,7 @@ query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
         hasNextPage
       }
     }
-    mealPlanItemsConnection(first: $mealsFirst) {
+    mealPlanItemsConnection(first: $mealsFirst, after: $after) {
       edges {
         node {
           version
@@ -92,6 +92,7 @@ query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
       }
       pageInfo {
         hasNextPage
+        endCursor
       }
     }
   }

@@ -1,7 +1,7 @@
 import { InMemoryCache } from '@apollo/client';
 import { createNodeRowDatabase } from '#/test-utils/nodeRowDatabase';
-import { emitHistogram } from '#utils/emitHistogram';
-import { resetLaunchStages } from '#utils/launchStage';
+import { emitHistogram } from '#services/telemetry/emitHistogram';
+import { resetLaunchStages } from '#services/telemetry/launchStage';
 import { requirePlatform } from '#platform/install';
 import type { SqlConnection } from '#platform/ports';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
@@ -40,7 +40,7 @@ import { replicaStatus, watchReplicaStatus } from '../replicaStatus';
 import { REACH_TABLE, type RowStore, type RowWriter } from '../rowStore';
 
 // Jest runs no dynamic `import()`, so the emit itself is what the store promises.
-jest.mock('#utils/emitHistogram');
+jest.mock('#services/telemetry/emitHistogram');
 
 /** A page of SQLite's, and of SQLCipher's: 4 KB unless set. */
 const PAGE_BYTES = 4096;

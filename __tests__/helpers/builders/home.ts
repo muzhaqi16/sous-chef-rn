@@ -31,9 +31,12 @@ export interface HomeSeed {
   role?: MembershipRole;
   /** Whether the signed-in person shares their diet with it; not by default. */
   isSharingDietaryNeeds?: boolean;
-  /** Pantry rights other than the role's: an owner's or member's are all granted, a guest's none. */
+  /** Pantry rights other than the role's: an owner's or member's are all granted, a guest's only the view. */
   rights?: Partial<
-    Record<'canEditPantry' | 'canAddItems' | 'canRemoveItems', boolean>
+    Record<
+      'canViewPantry' | 'canEditPantry' | 'canAddItems' | 'canRemoveItems',
+      boolean
+    >
   >;
   /** What the signed-in person shares with it; the home sees it only while they share. */
   restrictions?: readonly HeldRestriction[];

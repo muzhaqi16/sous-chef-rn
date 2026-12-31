@@ -27,10 +27,9 @@ used, which CI re-runs on every upgrade.
 ## The data layer stays out of what renders
 
 A screen, sheet or list cell gets its data from a hook, a view model
-(`docs/architecture.md` § Dependency rule), in its feature's `hooks/`, or from
-one beside it when the query is that UI's own: a display query spreads the
-fragments of the hooks it feeds, so the query and the hook that runs it live
-with that screen (`COLOCATED_DATA_HOOKS` in `eslint/boundaries.js`).
+(`docs/architecture.md` § Dependency rule), in its feature's `hooks/`. A display
+query spreads the fragments of the hooks it feeds, and its document sits beside
+the hook that runs it.
 What renders does not import `#apollo/*` or `@apollo/client`'s operation hooks,
 hold the client, or write the cache; an `import/no-restricted-paths` zone in
 `eslint/` bans the `src/apollo/**` import everywhere but those hooks, which the

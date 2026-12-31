@@ -36,7 +36,7 @@ import {
   PAGES,
   PAGE_LABEL_KEYS,
   type PageName,
-} from '#features/catalog/ui/AddItemForm/fields';
+} from '#features/catalog/domain/itemForm';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { PantryItemUnitChangePreviewDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -51,7 +51,7 @@ import { PantryItemForm } from '../PantryItemForm';
 import {
   editItemSchema,
   type PantryItemFormValues,
-} from '../pantryItemFormConfig';
+} from '#features/pantry/utils/pantryItemFormConfig';
 
 const t = translateIn('pantry');
 
@@ -384,6 +384,33 @@ describe('saving', () => {
     detailShows();
   });
 
+  it('opens the page a refusal is on, marked until its field is right, then saves', async () => {
+    openForm({ stack: flour({ minQuantity: 5, restockQuantity: 3 }) });
+    const user = userEvent.setup();
+    const label = t(PAGE_LABEL_KEYS.Inventory);
+    const marked = translateIn('common')('a11y.pageWithError', { label });
+    fireEvent.changeText(
+      field(t('itemForm.placeholderItemName')),
+      'Bread flour',
+    );
+
+    await user.press(saveButton());
+
+    expect(screen.getByRole('tab', { name: marked })).toBeSelected();
+    expect(screen.getByText(t('itemForm.stockUpBelowAlert'))).toBeVisible();
+    expect(edits()).toEqual([]);
+
+    await user.clear(field(t('labels.eG2')));
+    await user.type(field(t('labels.eG2')), '1');
+
+    expect(screen.queryByText(t('itemForm.stockUpBelowAlert'))).toBeNull();
+    expect(screen.getByRole('tab', { name: label })).toBeSelected();
+    await saveEdit();
+    expect(edits()).toEqual([
+      expect.objectContaining({ itemName: 'Bread flour' }),
+    ]);
+  });
+
   it('keeps tags under More options, and saves them as a list', async () => {
     openForm({ stack: flour({ tags: [] }) });
     goTo('Inventory');
@@ -548,6 +575,15 @@ describe('each entry the schema refuses', () => {
       () => {
         goTo('Inventory');
         fireEvent.changeText(field(t('labels.eG2')), '-1');
+      },
+    ],
+    [
+      'a stock-up level under the alert',
+      { minQuantity: '5', restockQuantity: '2' },
+      () => {
+        goTo('Inventory');
+        fireEvent.changeText(field(t('labels.eG2')), '5');
+        fireEvent.changeText(field(t('labels.eG6')), '2');
       },
     ],
     [

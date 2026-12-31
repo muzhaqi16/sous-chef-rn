@@ -55,11 +55,12 @@ import { heldReplica } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
 import { chunked } from '#utils/chunked';
 import { parseFractionalInput } from '#utils/fractionUtils';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import { startSpan } from '#utils/measureMarks';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import {
   bulkRemoveItemsFromShoppingListWrite,
+  bulkUpdateShoppingListItemNotesWrite,
   correctPurchasedItemsStoreWrite,
   removeItemFromShoppingListWrite,
   updateShoppingListItemWrite,
@@ -453,22 +454,38 @@ export function useEditLineFields() {
     );
 }
 
+/** The API's cap on the lines one write names: more go in several. */
+const LINES_PER_WRITE = 200;
+
+/** A note for one line of a list. */
+export interface LineNote {
+  readonly lineId: string;
+  readonly note: string;
+}
+
 /**
- * Rewriting the note the app itself put on a line. Nobody asked for it, so a
- * refusal puts the old one back and says nothing.
+ * Rewriting the notes the app itself put on a list's lines. Nobody asked for
+ * it, so a refused line gets its old one back and nothing is said.
  */
-export function useRewriteLineNote() {
+export function useRewriteLineNotes() {
   const { t } = useTranslation('shoppingList');
-  const send = useLineUpdate({
+  const rewrite = useLocalWrite(bulkUpdateShoppingListItemNotesWrite, {
     fallback: t('errors.updateItemFailed'),
     present: 'none',
   });
-  return (lineId: string, notes: string) =>
-    send(lineId, () => ({ input: { notes }, inputs: { fields: { notes } } }));
+  return async (listId: string, notes: readonly LineNote[]): Promise<void> => {
+    const lineNotes = notes.flatMap(({ lineId, note }) => {
+      const line = heldRow(SHOPPING_LIST_ITEM_TABLE, lineId);
+      return line ? [{ id: lineId, notes: note, version: line.version }] : [];
+    });
+    for (const page of chunked(lineNotes, LINES_PER_WRITE)) {
+      await rewrite.send(
+        { input: { shoppingListId: listId, lineNotes: page } },
+        {},
+      );
+    }
+  };
 }
-
-/** The API's cap on the lines one write names: more go in several. */
-const LINES_PER_WRITE = 200;
 
 /**
  * Correcting where bought lines were bought. Each shows its store at once; one

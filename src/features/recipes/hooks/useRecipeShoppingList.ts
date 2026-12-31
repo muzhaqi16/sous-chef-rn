@@ -163,6 +163,14 @@ export function useRecipeShoppingList({
     ? new Set([...lacked].filter(id => !listedIngredients.has(id)))
     : null;
 
+  // With nothing left to buy there is nothing to offer.
+  const listOffer: { type: 'all' } | { type: 'missing'; count: number } | null =
+    missing?.size === 0
+      ? null
+      : missing && missing.size < ingredientNodes.length
+      ? { type: 'missing', count: missing.size }
+      : { type: 'all' };
+
   // Adds the action's ingredients to the picked list. Called after the list
   // picker resolves. `listName` may be passed for newly-created lists not yet
   // in the local array.
@@ -308,6 +316,8 @@ export function useRecipeShoppingList({
     handleAddAll,
     /** What the pantry lacks and no list holds yet; null until the server says. */
     missingIngredients: missing,
+    /** What the page offers to add: all, or the rest where the pantry holds some. */
+    listOffer,
     handleAddMissing,
     handleListSelected,
     handleCreateListAndAddIngredients,

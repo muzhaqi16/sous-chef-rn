@@ -15,6 +15,7 @@ import {
 import {
   AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
+  BulkUpdateShoppingListItemNotesDocument,
   CorrectPurchasedItemsStoreDocument,
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListDocument,
@@ -47,6 +48,7 @@ import {
   useEditListLine,
   usePurchaseListLine,
   useRemoveListLines,
+  useRewriteLineNotes,
 } from '../listWrites';
 import { useRowList } from '../useRowListReads';
 
@@ -1028,6 +1030,108 @@ describe("a list's settings", () => {
 
     expect(stands).toBe(false);
     expect(listSent(server)).toEqual([]);
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe("the app's own notes on lines", () => {
+  it('are rewritten at once in one request, a line changed since keeping its note without a word', async () => {
+    const server = new EdgeServer().holds(
+      BulkUpdateShoppingListItemNotesDocument,
+    );
+    const lines = renderHookOnDevice(
+      () => {
+        const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
+        return {
+          notes: Object.fromEntries(
+            state.unpurchased.items.map(({ id, notes }) => [id, notes]),
+          ),
+          rewrite: useRewriteLineNotes(),
+        };
+      },
+      {
+        seed: [
+          groceries({
+            lines: [
+              aListLine({
+                id: 'line-1',
+                name: 'Milk',
+                notes: 'Low',
+                version: 3,
+              }),
+              aListLine({
+                id: 'line-2',
+                name: 'Eggs',
+                notes: 'Low',
+                version: 5,
+              }),
+            ],
+          }),
+        ],
+        link: server.link,
+      },
+    ).result;
+
+    act(() => {
+      void lines.current.rewrite('list-1', [
+        { lineId: 'line-1', note: 'None left' },
+        { lineId: 'line-2', note: 'Enough' },
+        { lineId: 'line-gone', note: 'Enough' },
+      ]);
+    });
+    await server.requested(BulkUpdateShoppingListItemNotesDocument);
+
+    expect(lines.current.notes).toEqual({
+      'line-1': 'None left',
+      'line-2': 'Enough',
+    });
+    expect(
+      server.requestsFor(BulkUpdateShoppingListItemNotesDocument),
+    ).toMatchObject([
+      {
+        input: {
+          shoppingListId: 'list-1',
+          lineNotes: [
+            { id: 'line-1', notes: 'None left', version: 3 },
+            { id: 'line-2', notes: 'Enough', version: 5 },
+          ],
+        },
+      },
+    ]);
+
+    server.answers(BulkUpdateShoppingListItemNotesDocument, {
+      bulkUpdateShoppingListItemNotes: {
+        __typename: 'BulkUpdateShoppingListItemNotesPayload',
+        results: [
+          {
+            shoppingListItemId: 'line-1',
+            didSucceed: true,
+            failure: null,
+            shoppingListItem: {
+              id: 'line-1',
+              itemName: 'Milk',
+              notes: 'None left',
+              version: 4,
+              shoppingList: { id: 'list-1' },
+              purchaseInfo: { isPurchased: false },
+            },
+          },
+          {
+            shoppingListItemId: 'line-2',
+            didSucceed: false,
+            failure: { code: 'VERSION_CONFLICT' },
+            shoppingListItem: null,
+          },
+        ],
+        shoppingList: { id: 'list-1' },
+      },
+    });
+    await server.release(BulkUpdateShoppingListItemNotesDocument);
+
+    expect(lines.current.notes).toEqual({
+      'line-1': 'None left',
+      'line-2': 'Low',
+    });
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 });

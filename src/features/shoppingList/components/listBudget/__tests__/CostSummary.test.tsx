@@ -60,6 +60,16 @@ describe('CostSummary', () => {
     expect(remaining()).toBe(`${usd(65)} left of ${usd(125)}`);
   });
 
+  it('says nothing is left of a budget the list comes to exactly', () => {
+    renderSummary({
+      budgetAmount: money(100.3),
+      totalCost: money(60.1),
+      costToGo: toGo(40.2),
+    });
+
+    expect(remaining()).toBe(`${usd(0)} left of ${usd(100.3)}`);
+  });
+
   it('leaves an amount in another currency out of what is left', () => {
     renderSummary({
       budgetAmount: money(125),

@@ -15,9 +15,10 @@ import { translateIn } from '#i18n';
 import {
   getDeviceDecimalSeparator,
   type DecimalSeparator,
-} from '#utils/deviceLocale';
+} from '#i18n/deviceLocale';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
+import { lightTheme } from '#theme/themes';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import type {
@@ -36,8 +37,8 @@ import {
 
 const t = translateIn('catalog');
 
-jest.mock('#utils/deviceLocale', () => ({
-  ...jest.requireActual('#utils/deviceLocale'),
+jest.mock('#i18n/deviceLocale', () => ({
+  ...jest.requireActual('#i18n/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 
@@ -152,18 +153,30 @@ describe('a scanned code', () => {
 });
 
 describe('an edit', () => {
-  it('keeps its name and brand, and sends no blank description', async () => {
+  it('keeps its name, brand and tags, and sends no blank description', async () => {
     openForm({
       mode: 'directEdit',
-      initialData: { name: 'Oat milk', brandId: 'brand-1', vendor: 'Oatly' },
+      initialData: {
+        name: 'Oat milk',
+        brandId: 'brand-1',
+        vendor: 'Oatly',
+        tags: ['vegan', 'breakfast'],
+      },
     });
 
+    // Visited and left with nothing typed.
+    await toPage(t('labels.stock'));
+    await moreOptions();
+    fireEvent(screen.getByDisplayValue('vegan, breakfast'), 'blur', {
+      nativeEvent: {},
+    });
     await save(t('labels.saveChanges'));
 
     expect(sent()).toMatchObject({
       name: 'Oat milk',
       brandId: 'brand-1',
       brandName: 'Oatly',
+      tags: ['vegan', 'breakfast'],
     });
     expect(sent().description).toBeUndefined();
   });
@@ -392,6 +405,9 @@ describe('its net weights', () => {
     expect(
       screen.getByText(t('netWeightEntry.sectionTitle')),
     ).toBeOnTheScreen();
+    expect(screen.getByText(t('labels.stock'))).toHaveStyle({
+      color: lightTheme.colors.danger,
+    });
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

@@ -32,7 +32,7 @@ import {
   useUnitIndex,
 } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
-import { getDeviceLocale } from '#utils/deviceLocale';
+import { getDeviceLocale } from '#i18n/deviceLocale';
 
 export interface ReceiptMatchLine {
   index: number;

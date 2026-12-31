@@ -52,9 +52,10 @@ import { addDaysToKey } from '#domain/dateKey';
 import {
   GetPantryItemDocument,
   type GetPantryItemQuery,
-} from '../usePantryItemDetailData.generated';
+} from '#features/pantry/hooks/usePantryItemDetailData.generated';
 import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
 import { PantryItemDetail } from '../PantryItemDetail';
+import { confirmAlert } from '#/test-utils/alerts';
 import { clockAt } from '#/test-utils/clockAt';
 
 const t = translateIn('pantry');
@@ -625,11 +626,7 @@ describe('deleting the stack', () => {
     const server = await openDetail({ fromTabs: true });
 
     pressHeaderAction(pantryTestIDs.itemDeleteButton);
-    const [, , buttons] =
-      jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
-    const confirm = buttons?.find(button => button.style === 'destructive');
-    if (!confirm?.onPress) throw new Error('no confirm button');
-    act(() => confirm.onPress?.());
+    confirmAlert();
     await server.receives(DeletePantryItemDocument);
 
     expect(screen.getByText(standInText('Home'))).toBeVisible();

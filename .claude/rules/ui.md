@@ -4,6 +4,7 @@ paths:
   - 'src/features/*/components/**'
   - 'src/features/*/screens/**'
   - 'src/features/*/ui/**'
+  - 'src/features/*/utils/*FormConfig.ts'
   - 'src/screens/**'
   - 'src/theme/**'
   - 'src/styles/**'
@@ -24,7 +25,8 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A sheet is `Sheet`; a centred dialog is `Dialog`; a full-screen form is `FormScreen`.
 - A control that switches what a screen shows is `ModeTabs`, with the view's actions in `trailing`; a choice inside a form is a `SegmentedControl`.
 - Radius and z-index are `theme.*` tokens; a duration or spring is in `foundations/motion.ts` and a curve in `theme/motion.ts`, read as `theme.motion` in a stylesheet and `motion` elsewhere.
-- A form is react-hook-form + a yup schema beside it.
+- Ask of each piece of a screen: would a second screen doing the same job have to give the same answer? If so it is the core's: a decision in the feature's `domain/`, its words in `utils/`, a read or a save of several steps in `hooks/` (`docs/architecture.md` § Feature modules). The screen keeps what it draws, icons, gestures, which sheet is open and where it goes next.
+- A form is react-hook-form + a yup schema in its feature's `utils/`.
 - A kit component sits in the tier for what it renders (atoms, molecules, organisms, templates: `src/components/atoms/README.md`).
 - Reusing a kit component keeps its ownership rules (the page-gutter author, for one): pass config to the owner, never wrap it.
 - An icon `Ionicons` lacks is an app glyph (SVG in `glyphs/`, listed in `NOTICE.md`); no second icon font.
@@ -49,6 +51,8 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A tab root's chrome sits above its list, never inside `ListHeaderComponent` and never as an overlay; Plan's calendar scrolls with the meals in a window under 480 dp tall (`useShortWindow`).
 - A tab gives its `+` its add actions with `useTabBarAddMenu(actions)`.
 - Disabled, never hidden: an action that cannot run carries a `disabledReason`.
+- An action says what it did when the screen can't show it (a list completed, archived or deleted leaves the screen): a toast, with Undo where the write can be undone ([Snackbar actions](https://developer.android.com/training/snackbar/action)). A toast goes away, so what was archived can also be viewed and restored from a place of its own.
+- A press and hold is a shortcut: what it starts has a visible control too.
 - A screen shows each count once.
 - A miss offline is never an answer: data the device does not hold is `useDataState`'s `offline`, never "none", "not found" or empty days; a search with no held match says so through `useNoMatchCopy`.
 - A tip shown unasked waits for a clear screen; a guide the user started passes `startedByUser`.
@@ -142,7 +146,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Forms (§ Forms & validation; § Autocomplete & dropdowns; § Dynamic forms)
 
-- Validation is a yup schema in a `*FormConfig.ts` beside the form, via `yupResolver`, `Controller` and `handleSubmit(onValid, reportValidationErrors)`; messages resolve lazily (`key => () => t(key)`).
+- Validation is a yup schema in a `*FormConfig.ts` in the feature's `utils/`, with the form's values, its defaults and what it saves, via `yupResolver`, `Controller` and `handleSubmit(onValid, reportValidationErrors)`; messages resolve lazily (`key => () => t(key)`).
 - The submit hook takes the values it saves, never holds the fields, and does not validate.
 - A field the user can fix is reported on the field, a server refusal of one row on that row's field, and a message that belongs to no field is a `root.*` error; alerts are for submission failures.
 - Every form shows its messages at the same moment: none before Save, then each field is checked again as it changes. State no `mode`; a value written by hand passes `shouldValidate: isSubmitted`; a refusal shown as the form opens goes through `useRefusedField`. (react-hook-form 7.86.0)

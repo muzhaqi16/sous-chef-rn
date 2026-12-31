@@ -42,7 +42,7 @@ import { AddDetailsSheet } from '../AddDetailsSheet';
 import {
   addPantryItemDefaults,
   addPantryItemSchema,
-} from '../addPantryItemFormConfig';
+} from '#features/pantry/utils/addPantryItemFormConfig';
 
 const t = translateIn('pantry');
 
@@ -487,6 +487,27 @@ describe('what one package holds', () => {
       },
     });
   });
+});
+
+it('refuses a stock-up level under the alert, until the alert is lowered', async () => {
+  renderSheet();
+  fireEvent.changeText(
+    screen.getByTestId(pantryTestIDs.addDetailsNameInput),
+    'Milk',
+  );
+  fireEvent.press(tab(t('labels.stock')));
+  const alertAt = screen.getByPlaceholderText(t('labels.eG2'));
+  fireEvent.changeText(alertAt, '5');
+  fireEvent.changeText(screen.getByPlaceholderText(t('labels.eG6')), '2');
+
+  await submit();
+  expect(screen.getByText(t('itemForm.stockUpBelowAlert'))).toBeVisible();
+  expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+
+  const user = userEvent.setup();
+  await user.clear(alertAt);
+  await user.type(alertAt, '1');
+  expect(screen.queryByText(t('itemForm.stockUpBelowAlert'))).toBeNull();
 });
 
 describe('units typed, not picked', () => {

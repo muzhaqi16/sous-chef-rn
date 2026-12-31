@@ -52,7 +52,7 @@ import { useRecipeMissingIngredients } from '#features/recipes/hooks/useRecipeMi
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
 import { RecommendedRecipeDocument } from '#features/recipes/offline/recommendedRecipe.generated';
 import { useRecommendedRecipeReading } from '#features/recipes/offline/recommendedRecipeData';
-import { useShoppingListItemDetail } from '#features/shoppingList/screens/useShoppingListItemDetail';
+import { useShoppingListItemDetail } from '#features/shoppingList/hooks/useShoppingListItemDetail';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useAppStateLifecycle } from '#hooks/app/useAppStateLifecycle';

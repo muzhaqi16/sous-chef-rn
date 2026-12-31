@@ -2,6 +2,8 @@ import React from 'react';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { theReference } from '#/test-utils/builders/reference';
+import { saidRecorded } from '#/test-utils/stockMessages';
+import { tapUndo } from '#/test-utils/undo';
 import {
   aPantry,
   aPantryItem,
@@ -68,8 +70,9 @@ const searched = (symbol: string, name: string, type: 'COUNT' | 'WEIGHT') => ({
 });
 
 /**
- * A case of Diet Coke Minis, 75 fl oz in its one batch, read in imperial: the
- * sheet opened on the batch. The unit search finds a pound and a can.
+ * A case of Diet Coke Minis, 75 fl oz in its one batch or `unsized`, read in
+ * imperial: the sheet opened on the batch. The unit search finds a pound and a
+ * can.
  */
 const OUNCE = { id: 'u-oz', name: 'ounce', symbol: 'oz', type: 'WEIGHT' };
 
@@ -77,6 +80,7 @@ const open = (
   server = new EdgeServer(),
   portionUnit: string | null = null,
   units: (typeof OUNCE)[] = [],
+  unsized = false,
 ) => {
   const found = [
     searched('lb', 'pound', 'WEIGHT'),
@@ -95,15 +99,19 @@ const open = (
             id: 'pi-1',
             name: 'Diet Coke Mini',
             unit: { symbol: 'case' },
-            netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
             portionUnit,
-            batches: [
-              aPantryItemBatch({
-                id: 'b-1',
-                netWeight: 75,
-                remainingNetWeight: 75,
-              }),
-            ],
+            ...(unsized
+              ? { batches: [aPantryItemBatch({ id: 'b-1' })] }
+              : {
+                  netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
+                  batches: [
+                    aPantryItemBatch({
+                      id: 'b-1',
+                      netWeight: 75,
+                      remainingNetWeight: 75,
+                    }),
+                  ],
+                }),
           }),
         ],
       }),
@@ -153,11 +161,11 @@ const sent = (server: EdgeServer) => [
 ];
 
 /** A correction of the batch's size as the server receives it. */
-const resized = (value: number, unitId: string) => ({
+const resized = (value: number, unitId: string, reason = 'Label misread') => ({
   input: {
     batchId: 'b-1',
     correction: { packageSize: { value, unit: { id: unitId } } },
-    reason: 'Label misread',
+    reason,
     version: 1,
   },
 });
@@ -184,6 +192,39 @@ describe('CorrectPackageSizeModal', () => {
     expect(screen.queryByText(TITLE())).toBeNull();
   });
 
+  it('says the size a package has now, and Undo gives it the one it had', async () => {
+    const server = open(
+      new EdgeServer().answers(CorrectPantryItemPackageSizeDocument, {
+        correctPantryItemPackageSize: null,
+      }),
+      null,
+      [OUNCE],
+    );
+    const saysNow = (size: string) =>
+      `${t('itemForm.saved', { name: 'Diet Coke Mini' })} | ${t(
+        'correctWeight.sizeNow',
+        { size },
+      )}`;
+    typeSize('80');
+    giveReason('Label misread');
+    await confirm();
+    await server.answered(CorrectPantryItemPackageSizeDocument);
+    expect(saidRecorded()).toEqual([saysNow('80 fl oz')]);
+
+    await tapUndo();
+    await server.answered(CorrectPantryItemPackageSizeDocument, 2);
+
+    expect(sent(server).at(-1)).toEqual({
+      input: expect.objectContaining({
+        correction: {
+          packageSize: { value: 75, unit: { id: expect.any(String) } },
+        },
+        reason: t('correctWeight.undoReason'),
+      }),
+    });
+    expect(saidRecorded().at(-1)).toBe(saysNow('75 fl oz'));
+  });
+
   it('defines what the stack is used by with a count, with no reason to give', async () => {
     const server = open();
 
@@ -203,6 +244,27 @@ describe('CorrectPackageSizeModal', () => {
           },
         }),
       }),
+    ]);
+  });
+
+  it('gives a stack with no size its first one, with no reason to give', async () => {
+    const server = open(new EdgeServer(), null, [], true);
+    expect(screen.queryByPlaceholderText(REASON())).toBeNull();
+
+    await pickUnit(server, 'lb', 'pound');
+    typeSize('5');
+    expect(screen.queryByPlaceholderText(REASON())).toBeNull();
+    await confirm();
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(sent(server)).toEqual([
+      {
+        input: {
+          id: 'pi-1',
+          version: 1,
+          packageSize: { value: 5, unit: { id: 'unit-lb' } },
+        },
+      },
     ]);
   });
 

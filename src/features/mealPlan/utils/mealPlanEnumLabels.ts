@@ -8,6 +8,7 @@ import type {
   MealType,
   TemplateCategory,
 } from '#entities/mealPlan/domain/mealPlan';
+import type { PickerDietTag } from '#features/recipes/hooks/useRecipeTextSearch';
 import type { TranslationKey } from '#i18n';
 
 export const MEAL_TYPE_LABEL_KEYS: Record<
@@ -44,4 +45,15 @@ export const MEAL_PLAN_TYPE_LABEL_KEYS: Record<
   WEEKLY: 'mealPlan.weekly',
   MONTHLY: 'mealPlan.monthly',
   CUSTOM: 'storageLocationForm.typeCustom',
+};
+
+/** What a recipe search says a result suits. */
+export const DIET_TAG_LABEL_KEYS: Record<
+  PickerDietTag,
+  TranslationKey<'mealPlan'>
+> = {
+  vegan: 'recipes.diet.VEGAN',
+  vegetarian: 'recipes.diet.VEGETARIAN',
+  glutenFree: 'recipes.diet.GLUTEN_FREE',
+  dairyFree: 'recipes.dairyFree',
 };

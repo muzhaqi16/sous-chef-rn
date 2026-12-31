@@ -22,12 +22,6 @@ query RecipeSuggestions(
     usedIngredients {
       id
     }
-    # The stacks expiring within three days of `today` that it would use,
-    # named from the pantry's rows.
-    expiringStacks {
-      version
-      id
-    }
     # The foods the person doesn't like that it needs, which put it later.
     dislikedFoods {
       item {

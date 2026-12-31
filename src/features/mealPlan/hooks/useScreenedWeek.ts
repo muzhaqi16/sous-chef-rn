@@ -1,4 +1,4 @@
-import type { DietaryVerdict } from '#features/mealPlan/domain/dietaryFit';
+import type { DietaryVerdicts } from '#features/mealPlan/domain/dietaryFit';
 import type {
   DinnerWeek,
   WeekBasis,
@@ -6,9 +6,6 @@ import type {
 import { useDietaryCheck } from '#features/mealPlan/offline/dietaryCheck';
 import { useHeldRestrictions } from '#features/profile/hooks/useHeldRestrictions';
 import { useIsApiUnavailable, useSelectedPantryId } from '#store/useAppStore';
-
-/** What was found in each recipe a week has considered, by recipe id. */
-export type Verdicts = ReadonlyMap<string, DietaryVerdict>;
 
 const recipesProposedIn = (week: DinnerWeek): readonly string[] =>
   week.nights.flatMap(night =>
@@ -25,18 +22,22 @@ export function useScreenedWeek(homeId: string | null) {
   const pantryId = useSelectedPantryId();
   const check = useDietaryCheck();
 
-  const verdictOn = async (recipeId: string): Promise<DietaryVerdict> => {
-    if (complete && restrictions.length === 0) return 'clear';
+  const verdictsOn = async (
+    recipeIds: readonly string[],
+  ): Promise<DietaryVerdicts> => {
+    if (complete && restrictions.length === 0) {
+      return new Map(recipeIds.map(id => [id, 'clear']));
+    }
     return offline || !homeId
-      ? 'unchecked'
-      : check(recipeId, { homeId, pantryId });
+      ? new Map(recipeIds.map(id => [id, 'unchecked']))
+      : check(recipeIds, { homeId, pantryId });
   };
 
   const chooseScreened = async (
     choose: (basis: WeekBasis) => DinnerWeek,
     basis: WeekBasis,
-    known: Verdicts,
-  ): Promise<{ week: DinnerWeek; verdicts: Verdicts }> => {
+    known: DietaryVerdicts,
+  ): Promise<{ week: DinnerWeek; verdicts: DietaryVerdicts }> => {
     const week = choose({
       ...basis,
       candidates: basis.candidates.filter(
@@ -45,14 +46,7 @@ export function useScreenedWeek(homeId: string | null) {
     });
     const unread = recipesProposedIn(week).filter(id => !known.has(id));
     if (unread.length === 0) return { week, verdicts: known };
-    const read = await Promise.all(
-      unread.map(
-        async (id): Promise<[string, DietaryVerdict]> => [
-          id,
-          await verdictOn(id),
-        ],
-      ),
-    );
+    const read = await verdictsOn(unread);
     return chooseScreened(choose, basis, new Map([...known, ...read]));
   };
 

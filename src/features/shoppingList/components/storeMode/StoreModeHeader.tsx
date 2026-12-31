@@ -11,12 +11,12 @@ import {
 import { DetailLine } from '#features/catalog/ui/DetailLine';
 import { StorePickLine } from '#features/catalog/ui/StorePickLine';
 import { useTranslation } from '#i18n';
-import type { AisleHeaderRow } from '#features/shoppingList/components/SortableShoppingList/types';
-import type { AisleRouteNote } from '#features/shoppingList/screens/useLearnedRouteNote';
+import type { AisleHeaderRow } from '#features/shoppingList/domain/listRow';
+import type { AisleRouteNote } from '#features/shoppingList/hooks/useLearnedRouteNote';
 import type {
   StoreModeEstimate,
   StoreModeTab,
-} from '#features/shoppingList/screens/useStoreMode';
+} from '#features/shoppingList/hooks/useStoreMode';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 

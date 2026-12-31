@@ -1,13 +1,15 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { expiryFromDays } from '#domain/expiry';
+import type { IngredientChoice } from '#features/recipes/domain/ingredientChoices';
 import { translateIn } from '#i18n';
 import { IngredientSelectorSheet } from '../IngredientSelectorSheet';
 
 const t = translateIn('recipes');
 
-/** Nine items, so the sheet offers its search. */
-const pantryItems = () =>
+/** Nine foods, so the sheet offers its search. */
+const pantryItems = (): IngredientChoice[] =>
   [
     'Apples',
     'Basil',
@@ -18,7 +20,7 @@ const pantryItems = () =>
     'Garlic',
     'Honey',
     'Rice',
-  ].map(name => ({ id: name, name }));
+  ].map(name => ({ id: name, name, expiry: null }));
 
 const source = () => ({
   pantryItems: pantryItems(),
@@ -77,6 +79,20 @@ describe('IngredientSelectorSheet', () => {
 
     expect(screen.getByRole('checkbox', { name: 'Basil' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Apples' })).not.toBeChecked();
+  });
+
+  it('says under a food that it runs out soon, and nothing of a later date', () => {
+    held.pantryItems = [
+      { id: 'milk', name: 'Milk', expiry: expiryFromDays(1, 'LABEL') },
+      { id: 'rice', name: 'Rice', expiry: expiryFromDays(90, 'LABEL') },
+    ];
+    renderOnDevice(sheet(true));
+
+    const [milk, rice] = screen.getAllByRole('checkbox');
+    expect(
+      within(milk!).getByText(t('labels.expiresTomorrow')),
+    ).toBeOnTheScreen();
+    expect(rice).toHaveTextContent('Rice');
   });
 
   it('opens again with no search', async () => {

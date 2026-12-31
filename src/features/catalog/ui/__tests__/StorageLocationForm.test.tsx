@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { translateIn } from '#i18n';
 import { StorageLocationSheet } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
-import type { StorageLocationInitialData } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
+import type { StorageLocationInitialData } from '#features/catalog/utils/storageLocationFormConfig';
 import { StorageType } from '#graphql/generated/schemaTypes';
 import { lightTheme } from '#theme/themes';
 

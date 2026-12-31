@@ -5,8 +5,6 @@
   },
   "deleteItem": {
     "done": "Eliminato: {{name}}",
-    "withIt": "Con posizione, scorta minima e cronologia",
-    "withOthers": "E anche {{names}}, con posizione, scorta minima e cronologia",
     "takes": "Si perdono anche posizione, scorta minima e cronologia.",
     "takesOthers": "Viene eliminato anche {{names}}, che è lo stesso alimento. Si perdono posizione, scorta minima e cronologia."
   },
@@ -263,7 +261,9 @@
     "title": "Correggi la dimensione",
     "correct": "Correggi",
     "netWeightPrefix": "Dimensione della confezione: ",
-    "reasonPlaceholder": "Perché stai correggendo la dimensione?"
+    "reasonPlaceholder": "Perché stai correggendo la dimensione?",
+    "sizeNow": "La dimensione della confezione ora è {{size}}",
+    "undoReason": "Correzione annullata"
   },
   "addToPantry": {
     "amountLeft_one": "Rimane {{amount}}",
@@ -445,8 +445,10 @@
     "locationPlaceholder": "es. ripiano alto, cassetto 2",
     "storageNotes": "Note di conservazione",
     "editTitle": "Modifica articolo della dispensa",
+    "saved": "Salvato: {{name}}",
     "quantityStock": "Quantità e scorte",
-    "placeholderBrand": "es., Kellogg’s"
+    "placeholderBrand": "es., Kellogg’s",
+    "stockUpBelowAlert": "Non può essere inferiore al livello di avviso"
   },
   "unitType": {
     "AREA": "Area",

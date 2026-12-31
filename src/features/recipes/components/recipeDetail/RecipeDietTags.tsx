@@ -1,33 +1,22 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
 import type { RecipeDisplayData } from '#features/recipes/hooks/useRecipeData';
-
-type DietFlag = 'vegetarian' | 'vegan' | 'glutenFree' | 'dairyFree';
-
-const DIET_FLAGS: readonly {
-  flag: DietFlag;
-  label: TranslationKey<'recipes'>;
-}[] = [
-  { flag: 'vegetarian', label: 'labels.vegetarian' },
-  { flag: 'vegan', label: 'labels.vegan' },
-  { flag: 'glutenFree', label: 'recipes.diet.GLUTEN_FREE' },
-  { flag: 'dairyFree', label: 'recipes.dairyFree' },
-];
+import { dietTagKeys } from '#features/recipes/utils/recipePageText';
 
 /** The recipe's diet tags, from the provider's own data; none, nothing. */
 export const RecipeDietTags: React.FC<{ recipe: RecipeDisplayData }> = ({
   recipe,
 }) => {
   const { t } = useTranslation('recipes');
-  const shown = DIET_FLAGS.filter(({ flag }) => recipe[flag] === true);
+  const shown = dietTagKeys(recipe);
   if (shown.length === 0) return null;
   return (
     <View style={styles.tags}>
-      {shown.map(({ flag, label }) => (
-        <View key={flag} style={styles.tag}>
+      {shown.map(label => (
+        <View key={label} style={styles.tag}>
           <Text role="label" tone="onPrimaryLight">
             {t(label)}
           </Text>

@@ -15,7 +15,7 @@ import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { useTranslation } from '#i18n';
 import { Telemetry } from '#services/telemetry';
-import type { ReceiptReading } from './useReceiptReading';
+import type { ReceiptReading } from '#features/receipts/hooks/useReceiptReading';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
@@ -42,7 +42,7 @@ import {
   useReceiptDraftActions,
   type ReceiptDraft,
 } from '../store/receiptDraftStore';
-import { uploadTogether } from '#utils/uploadTogether';
+import { uploadTogether } from '#services/uploadTogether';
 import { isUploadForbidden } from '#utils/imageValidation';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import type { PhotoMask, PreparedPhoto } from '#types/textRecognition';

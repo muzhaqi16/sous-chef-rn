@@ -8,8 +8,11 @@ import type { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useRemoveCollaborator } from '#features/shoppingList/hooks/useRemoveCollaborator';
 import { isShoppingListOwner } from '#features/shoppingList/utils/ownershipHelpers';
-import { getInvitableCollaboratorRoles } from '#features/shoppingList/utils/shoppingListPermissions';
-import { INVITE_ROLES } from '#features/shoppingList/components/collaboratorRoles';
+import {
+  canLeaveList,
+  invitableRoles,
+  ownCollaborator,
+} from '#features/shoppingList/domain/shoppingListPermissions';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import CollaboratorPermissionsBottomSheet from '#features/shoppingList/components/CollaboratorPermissionsBottomSheet';
 import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
@@ -25,24 +28,11 @@ import { SectionHeader } from '#components/atoms/SectionHeader';
 import { DangerZone } from '#components/organisms/DangerZone';
 import { SubScreen } from '#components/templates/SubScreen';
 import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
-import type {
-  CollaboratorRole,
-  ListCollaborator,
-} from '#entities/shoppingList/domain/collaborator';
+import type { ListCollaborator } from '#entities/shoppingList/domain/collaborator';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-
-/** Sharing is the owner's; a collaborator invites only as far as their own row allows. */
-function invitableRoles(
-  isOwner: boolean,
-  self: ListCollaborator | undefined,
-): readonly CollaboratorRole[] {
-  if (isOwner) return INVITE_ROLES;
-  if (self?.status !== 'ACTIVE') return [];
-  return getInvitableCollaboratorRoles(self, INVITE_ROLES);
-}
 
 const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   route,
@@ -79,13 +69,8 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   const isOwner = isShoppingListOwner({ ownerships }, currentUser?.id);
   const ownerUserIds = new Set(ownerships.map(o => o.userId));
 
-  // The leave flow removes this entry by id. The email arm is guarded, as a
-  // null-to-null comparison would match an arbitrary collaborator as "me".
-  const currentUserCollaborator = collaborators.find(
-    c =>
-      (!!currentUser?.email && c.email === currentUser.email) ||
-      c.collaboratorId === currentUser?.id,
-  );
+  // The leave flow removes this entry by id.
+  const currentUserCollaborator = ownCollaborator(collaborators, currentUser);
 
   const inviteRoles = invitableRoles(isOwner, currentUserCollaborator);
 
@@ -218,8 +203,11 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
             </View>
           )}
 
-          {/* Leave List section - only show for non-owners who are collaborators on non-home-linked lists */}
-          {!!currentUserCollaborator && !isOwner && !isHomeLinked && (
+          {canLeaveList({
+            self: currentUserCollaborator,
+            isOwner,
+            isHomeLinked,
+          }) && (
             <View style={styles.leaveSection}>
               <DangerZone
                 heading="title"

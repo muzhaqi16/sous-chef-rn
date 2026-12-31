@@ -11,7 +11,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import {
   codeEntrySchema,
   type CodeEntryFormValues,
-} from './codeEntryFormConfig';
+} from '#utils/validation/codeEntry';
 
 interface CodeEntryFormProps {
   icon: IconName;

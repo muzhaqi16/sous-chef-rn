@@ -3,7 +3,7 @@ import { useTranslation, type TranslationKey } from '#i18n';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
 import { offerAccount } from '#services/auth/accountOffer';
 import { useUnavailableReason } from '#store/useAppStore';
-import type { CaptureSheetKind } from '#features/recipes/components/capture/captureFormConfig';
+import type { CaptureSheetKind } from '#features/recipes/utils/captureFormConfig';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useCaptureSources } from '../../hooks/useCaptureSources';
 

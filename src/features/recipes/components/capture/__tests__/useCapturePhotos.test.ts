@@ -9,7 +9,8 @@ import {
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { TextRecognition } from '#native/TextRecognition';
 import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
-import { useCapturePhotos, MAX_CAPTURE_PHOTOS } from '../useCapturePhotos';
+import { MAX_CAPTURE_PHOTOS } from '#features/recipes/domain/recipeLimits';
+import { useCapturePhotos } from '../useCapturePhotos';
 
 jest.mock('#native/TextRecognition', () => ({
   TextRecognition: {

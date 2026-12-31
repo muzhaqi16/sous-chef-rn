@@ -6,6 +6,10 @@ import type {
 } from '#entities/account/domain/dietaryRestriction';
 import { generateEntityId } from '#utils/generateEntityId';
 import { isLifestyleDiet } from '#domain/dietary';
+import {
+  replacingDiets,
+  type RestrictionChange,
+} from '#features/profile/domain/restrictionChange';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useRecordOnboardingProgress } from '#features/onboarding/store/onboardingProgressStore';
 import type {
@@ -16,6 +20,13 @@ import type {
 interface Wanted {
   kind: RestrictionKind;
   severity: RestrictionSeverity;
+}
+
+/** An answer on the profile, as this step last knew it. */
+interface Saved {
+  id: string;
+  severity: RestrictionSeverity;
+  diet?: Diet | null;
 }
 
 const keyOf = (restriction: {
@@ -64,18 +75,14 @@ export function useDietaryIntake() {
     restrictions: heldRestrictions,
     editableProfile,
     updateDietaryProfile,
-    addDietaryRestriction,
-    changeRestrictionSeverity,
-    removeDietaryRestriction,
+    saveRestrictions,
   } = useDietaryProfile();
   // Whether this step set the religious diet, so it may clear it again.
   const setReligiousDiet = useRef(false);
   const { recordDietarySaved } = useRecordOnboardingProgress();
   // Keys this step added, with the id and severity sent: only these may be
   // undone. Before the profile exists on the device, no read lists them.
-  const addedRef = useRef(
-    new Map<string, { id: string; severity: RestrictionSeverity }>(),
-  );
+  const addedRef = useRef(new Map<string, Saved>());
 
   const restrictions = heldRestrictions ?? [];
   /** What the profile already holds that the step shows; null until read. */
@@ -106,10 +113,7 @@ export function useDietaryIntake() {
     shown: DietarySelection | null = null,
   ): Promise<boolean> => {
     const wanted = wantedOf(selection);
-    const existing = new Map<
-      string,
-      { id: string; severity: RestrictionSeverity }
-    >();
+    const existing = new Map<string, Saved>();
     for (const restriction of restrictions) {
       const key = keyOf(restriction);
       if (key) existing.set(key, restriction);
@@ -120,42 +124,71 @@ export function useDietaryIntake() {
       if (row) removable.set(key, row);
     }
 
-    let ok = true;
-    for (const [key, own] of removable) {
+    /** The answer each change is about, by its restriction's id. */
+    const keys = new Map<string, string>();
+    const undone = [...removable].flatMap(([key, own]): RestrictionChange[] => {
       const severity = wanted.get(key)?.severity;
-      if (severity === own.severity) continue;
+      if (severity === own.severity) return [];
       const id = existing.get(key)?.id ?? own.id;
-      if (severity) {
-        const change = await changeRestrictionSeverity(id, severity);
-        if (change === 'saved') {
-          addedRef.current.set(key, { id, severity });
-          continue;
-        }
-        if (change === 'failed') {
+      keys.set(id, key);
+      return [
+        severity ? { type: 'severity', id, severity } : { type: 'remove', id },
+      ];
+    });
+    const addOf = (key: string): RestrictionChange[] => {
+      const answer = wanted.get(key);
+      if (!answer) return [];
+      const id = generateEntityId();
+      keys.set(id, key);
+      const { kind, severity } = answer;
+      return [{ type: 'add', id, restriction: kind, severity }];
+    };
+    const forget = (id: string) => {
+      const key = keys.get(id);
+      if (key === undefined) return;
+      existing.delete(key);
+      addedRef.current.delete(key);
+    };
+
+    let ok = true;
+    /** Saves the changes; the answers found taken off elsewhere. */
+    const saveAll = async (changes: RestrictionChange[]) => {
+      const outcomes = await saveRestrictions(changes);
+      const gone: string[] = [];
+      for (const [at, change] of changes.entries()) {
+        const outcome = outcomes[at];
+        const key = keys.get(change.id);
+        if (key === undefined || outcome === 'failed') {
           ok = false;
           continue;
         }
-        // Taken off elsewhere: the answer given here adds it again below.
-      } else if (!(await removeDietaryRestriction(id))) {
-        ok = false;
-        continue;
+        if (outcome === 'gone' || change.type === 'remove') {
+          forget(change.id);
+          if (outcome === 'gone') gone.push(key);
+          continue;
+        }
+        const { id, severity } = change;
+        if (change.type === 'add' && change.replaces) forget(change.replaces);
+        const diet = wanted.get(key)?.kind.diet;
+        addedRef.current.set(key, { id, severity, diet });
       }
-      existing.delete(key);
-      addedRef.current.delete(key);
-    }
+      return gone;
+    };
 
-    for (const [key, entry] of wanted) {
-      if (existing.has(key) || addedRef.current.has(key)) continue;
-      const id = generateEntityId();
-      const added = await addDietaryRestriction(entry.kind, entry.severity, {
-        id,
-      });
-      if (added) {
-        addedRef.current.set(key, { id, severity: entry.severity });
-      } else {
-        ok = false;
-      }
-    }
+    const added = [...wanted.keys()].filter(
+      key => !existing.has(key) && !addedRef.current.has(key),
+    );
+    const gone = await saveAll(
+      replacingDiets(
+        [...undone, ...added.flatMap(addOf)],
+        [...removable].map(([key, { id, diet }]) => ({
+          id: existing.get(key)?.id ?? id,
+          diet,
+        })),
+      ),
+    );
+    // The answer given here holds, so it is added again.
+    if (gone.length > 0) await saveAll(gone.flatMap(addOf));
 
     // Set when chosen; cleared only when the step showed it or set it.
     const religiousNow = editableProfile?.religiousDiet ?? null;

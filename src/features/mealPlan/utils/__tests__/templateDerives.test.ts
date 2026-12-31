@@ -145,18 +145,8 @@ describe('laying a template onto dates', () => {
     },
   );
 
-  it('names the template the plan was made from, for the server to count its use', () => {
-    const { plan } = planFromTemplate(source, {
-      startsOn: '2026-02-02',
-      planType: 'WEEKLY',
-      mintId,
-    });
-
-    expect(plan.templateId).toBe('template-1');
-  });
-
-  it('states the plan: the template fields, the caller options, the dates', () => {
-    const { plan } = planFromTemplate(source, {
+  it('states the plan: its source, the template fields, the caller options, the dates', () => {
+    const { plan, source: from } = planFromTemplate(source, {
       startsOn: '2026-02-02',
       planType: 'MONTHLY',
       budget: { amount: 80, currencyCode: 'EUR' },
@@ -165,13 +155,13 @@ describe('laying a template onto dates', () => {
       mintId,
     });
 
+    expect(from).toEqual({ templateId: 'template-1' });
     expect(plan).toEqual({
       id: 'minted-1',
       name: 'Weeknights',
       startsOn: '2026-02-02',
       endsOn: '2026-02-04',
       planType: 'MONTHLY',
-      templateId: 'template-1',
       description: 'Quick dinners',
       budget: { amount: 80, currencyCode: 'EUR' },
       dietaryProfileId: 'profile-1',
@@ -229,23 +219,28 @@ describe('laying a template onto dates', () => {
     expect(meals.every(i => i.mealPlanId === plan.id)).toBe(true);
   });
 
-  it('omits a meal naming neither a recipe nor itself', () => {
-    const { meals, skipped } = planFromTemplate(
-      {
-        ...source,
-        meals: [{ ...firstMeal!, recipe: null, customMealName: null }],
-      },
-      {
-        startsOn: '2026-02-02',
-        planType: 'WEEKLY',
-        mintId,
-      },
+  it.each([
+    ['the template default', {}, [2, 4]],
+    ['the servings asked for', { servings: 6 }, [2, 6]],
+  ])('plans a meal stating no servings for %s', (_whose, stated, servings) => {
+    const { meals } = planFromTemplate(
+      { ...source, template: { ...source.template, servings: 4 } },
+      { startsOn: '2026-02-02', planType: 'WEEKLY', mintId, ...stated },
+    );
+
+    expect(meals.map(i => i.servings)).toEqual(servings);
+  });
+
+  it('leaves out a meal naming neither a recipe nor itself', () => {
+    const unnamed = { ...firstMeal!, recipe: null, customMealName: null };
+
+    const { meals, leftOut } = planFromTemplate(
+      { ...source, meals: [unnamed] },
+      { startsOn: '2026-02-02', planType: 'WEEKLY', mintId },
     );
 
     expect(meals).toHaveLength(0);
-    expect(skipped).toEqual([
-      { sourceId: 'ti-1', reason: 'meal-has-no-reference' },
-    ]);
+    expect(leftOut).toEqual([{ meal: unnamed, reason: 'unnamed' }]);
   });
 });
 
@@ -279,12 +274,14 @@ describe('cutting a template from a plan', () => {
   });
 
   it('keeps the first meal of each day and meal type, as a template holds one', () => {
-    const { template, skipped } = templateFromPlan(
+    const second = { ...dinner, id: 'second-dinner' };
+
+    const { template, leftOut } = templateFromPlan(
       {
         ...source,
         meals: [
           dinner,
-          { ...dinner, id: 'second-dinner' },
+          second,
           { ...dinner, id: 'next-day', plannedOn: '2026-01-06' },
         ],
       },
@@ -292,9 +289,7 @@ describe('cutting a template from a plan', () => {
     );
 
     expect(template.meals.map(i => i.dayOffset)).toEqual([0, 1]);
-    expect(skipped).toEqual([
-      { sourceId: 'second-dinner', reason: 'slot-taken' },
-    ]);
+    expect(leftOut).toEqual([{ meal: second, reason: 'slotTaken' }]);
   });
 
   it('counts the span inclusively', () => {
@@ -448,15 +443,15 @@ describe('duplicating a template', () => {
     expect(template.id).toBe('minted-3');
   });
 
-  it('omits a meal naming neither a recipe nor itself', () => {
-    const { template, skipped } = duplicateTemplate(
-      { ...source, meals: [{ ...lastMeal!, customMealName: null }] },
+  it('leaves out a meal naming neither a recipe nor itself', () => {
+    const unnamed = { ...lastMeal!, customMealName: null };
+
+    const { template, leftOut } = duplicateTemplate(
+      { ...source, meals: [unnamed] },
       { newName: 'Copy', mintId },
     );
 
     expect(template.meals).toHaveLength(0);
-    expect(skipped).toEqual([
-      { sourceId: 'ti-2', reason: 'meal-has-no-reference' },
-    ]);
+    expect(leftOut).toEqual([{ meal: unnamed, reason: 'unnamed' }]);
   });
 });

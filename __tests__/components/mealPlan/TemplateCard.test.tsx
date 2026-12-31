@@ -1,13 +1,9 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { aHome } from '#/test-utils/builders/home';
-import {
-  EdgeServer,
-  renderOnDevice,
-} from '#/test-utils/builders/renderOnDevice';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
-import { MealTemplateUsageDocument } from '#features/mealPlan/hooks/useMealTemplateUsage.generated';
 import { TemplateCard } from '#features/mealPlan/components/TemplateCard';
 
 const template: MealTemplate = {
@@ -24,16 +20,9 @@ const template: MealTemplate = {
 
 const beachHouse = aHome({ id: 'home-1', name: 'Beach House' });
 
-const renderCard = (
-  shown = template,
-  {
-    seed = [],
-    server = new EdgeServer(),
-  }: { seed?: Seed[]; server?: EdgeServer } = {},
-) =>
+const renderCard = (shown = template, ...seed: Seed[]) =>
   renderOnDevice(<TemplateCard template={shown} onPress={jest.fn()} />, {
     seed,
-    link: server.link,
   });
 
 describe('TemplateCard', () => {
@@ -46,19 +35,8 @@ describe('TemplateCard', () => {
     expect(screen.getByText('4 servings')).toBeTruthy();
   });
 
-  it('shows how many plans were made from it once the server answers', async () => {
-    const server = new EdgeServer().answers(MealTemplateUsageDocument, {
-      mealTemplate: { id: 't1', usageCount: 3 },
-    });
-    renderCard(template, { server });
-
-    await server.answered(MealTemplateUsageDocument);
-
-    expect(screen.getByText('Used 3x')).toBeTruthy();
-  });
-
   it('names the home a shared template belongs to', () => {
-    renderCard({ ...template, homeId: 'home-1' }, { seed: [beachHouse] });
+    renderCard({ ...template, homeId: 'home-1' }, beachHouse);
 
     expect(screen.getByText(/Beach House/)).toBeTruthy();
   });

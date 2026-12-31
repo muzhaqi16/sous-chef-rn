@@ -30,16 +30,12 @@ import { useTranslation, type TranslateFn } from '#i18n';
 import { dedupeById } from '#utils/dedupeById';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import {
-  useMoveToFreezer,
+  useUndoableFreeze,
   type FrozenStack,
-} from '#features/pantry/hooks/useFreezeStack';
-import {
-  useRestockExtra,
-  type BoughtExtra,
-} from '#features/pantry/hooks/useRecordCount';
+} from '#features/pantry/offline/freezeData';
 import type {
+  StackAnswer,
   StackToCheck,
-  StockCheckChoice,
 } from '#features/pantry/domain/stockCheck';
 import {
   forgetStockToConfirm,
@@ -86,7 +82,7 @@ export interface StockCheckAnswered {
   refused: { pantryItemId: string; why: string }[];
   /** Rows whose pantry's check failed to send: nothing of theirs was recorded. */
   unsent: string[];
-  /** Rows now in the freezer; a move that failed has said so itself. */
+  /** Rows now in the freezer. */
   frozen: FrozenStack[];
 }
 
@@ -167,61 +163,44 @@ export type AnsweredRow = Pick<
   'id' | 'pantryId' | 'seen' | 'name' | 'stillGood'
 >;
 
-/** One row's answer, and the stock found beyond it that was just bought. */
-export interface RowAnswer {
+/** One row's answer. */
+export interface RowAnswer extends Pick<StackAnswer, 'choice' | 'isFrozen'> {
   row: AnsweredRow;
-  choice: StockCheckChoice;
-  bought?: BoughtExtra | null;
-  /** It was frozen: the answer goes first, as freezing leaves a passed date. */
-  isFrozen?: boolean;
 }
 
 /**
  * Sends the answered rows only, each against what the household saw of it:
- * one check per pantry the rows are in, as a check belongs to one pantry, then
- * for a row it recorded, a restock of what was bought and the freezer.
+ * one check per pantry the rows are in, as a check belongs to one pantry.
  * `onAnswered` runs for each pantry whose check the server recorded.
  */
 function useAnswerRows(onAnswered?: (pantryId: string) => void) {
   const { t } = useTranslation('pantry');
   const record = useRecordStockCheck();
-  const restockExtra = useRestockExtra({ quiet: true });
-  const moveToFreezer = useMoveToFreezer();
+  const undoable = useUndoableFreeze();
 
   const answerIn = async (
     pantryId: string,
     answers: readonly RowAnswer[],
   ): Promise<StockCheckAnswered> => {
-    const { sent, isAnswered, refused } = await record(
+    const { sent, isAnswered, refused, frozen } = await record(
       pantryId,
-      answers.map(({ row, choice }) => ({
+      answers.map(({ row, choice, isFrozen }) => ({
         id: row.id,
         name: row.name,
         seen: row.seen,
         stillGood: row.stillGood,
         choice,
+        isFrozen,
       })),
     );
     if (isAnswered) onAnswered?.(pantryId);
-    const unrecorded = new Set(refused.map(({ pantryItemId }) => pantryItemId));
-    const recorded = sent
-      ? answers.filter(({ row }) => !unrecorded.has(row.id))
-      : [];
-    for (const { row, bought } of recorded) {
-      if (bought) void restockExtra(row.id, bought);
-    }
-    const frozen = await Promise.all(
-      recorded
-        .filter(({ isFrozen }) => isFrozen)
-        .map(({ row }) => moveToFreezer(row.id)),
-    );
     return {
       unsent: sent ? [] : answers.map(({ row }) => row.id),
       refused: refused.map(({ pantryItemId, kind, code }) => ({
         pantryItemId,
         why: refusalOf(kind, code, t),
       })),
-      frozen: frozen.filter(stack => stack !== null),
+      frozen: frozen.map(undoable),
     };
   };
 

@@ -11,7 +11,7 @@ import { Button } from '#components/molecules/Button';
 import { formatRoleDisplay } from '#features/shoppingList/utils/ownershipHelpers';
 import { useRoute } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useInviteByToken } from '#features/shoppingList/screens/useInviteByToken';
+import { useInviteByToken } from '#features/shoppingList/hooks/useInviteByToken';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';

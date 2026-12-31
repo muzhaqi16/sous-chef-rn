@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
-import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
+import {
+  useMealTemplateActions,
+  type PlanFromTemplateInput,
+} from '#features/mealPlan/hooks/useMealTemplateActions';
 import { getMealTemplatePermissions } from '#features/mealPlan/domain/mealTemplatePermissions';
 import { useHeldMealTemplate } from '#entities/mealPlan/mealTemplateData';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -47,13 +50,8 @@ export const TemplateSheets: React.FC<TemplateSheetsProps> = ({
     onCloseBrowser();
   };
 
-  const handleCreateFromTemplate = async (config: {
-    templateId: string;
-    startsOn: string;
-    name?: string;
-    servings?: number;
-  }) => {
-    const result = await createPlanFromTemplate(config);
+  const handleCreateFromTemplate = async (plan: PlanFromTemplateInput) => {
+    const result = await createPlanFromTemplate(plan);
     if (result) closePreview();
   };
 

@@ -9,7 +9,7 @@ import { useApolloErrorLogger } from '../useApolloErrorLogger';
 import { Telemetry } from '#services/telemetry';
 import { recordApiReachability } from '#store/networkAccessors';
 import { logger } from '#utils/environment';
-import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
+import { GetPantryItemDocument } from '#features/pantry/hooks/usePantryItemDetailData.generated';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 
 const OPERATION = operationNameOf(GetPantryItemDocument);

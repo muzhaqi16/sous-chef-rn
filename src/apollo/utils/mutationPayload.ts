@@ -102,7 +102,7 @@ export function appliedPayload<TData>(
 }
 
 /** A batch answer's per-element results, in request order; none for any other answer. */
-export function elementResultsOf(payload: unknown): readonly unknown[] {
+function elementResultsOf(payload: unknown): readonly unknown[] {
   if (!isRecord(payload)) return [];
   for (const field of ELEMENT_RESULT_FIELDS) {
     const answered: unknown = payload[field];
@@ -116,11 +116,30 @@ export function elementResultsOf(payload: unknown): readonly unknown[] {
 
 const APPLIED: keyof BatchElementOutcome = 'didSucceed';
 
-/** Whether one of `elementResultsOf`'s results is an element the server refused. */
-export const isRefusedElement = (
-  result: unknown,
-): result is Record<string, unknown> =>
-  isRecord(result) && result[APPLIED] === false;
+/** An element of a batch the server refused. */
+interface RefusedElement {
+  /** Its place in the request. */
+  at: number;
+  /** Its outcome, which names its row. */
+  result: Record<string, unknown>;
+  failure: Record<string, unknown>;
+}
+
+/**
+ * The elements a batch answer refused. A removal's element "not found" is gone
+ * already, as a removal of one row reads it, so it is not among them.
+ */
+export const refusedElementsOf = (
+  payload: unknown,
+  { removal = false }: { removal?: boolean } = {},
+): RefusedElement[] =>
+  elementResultsOf(payload).flatMap((result, position) => {
+    if (!isRecord(result) || result[APPLIED] !== false) return [];
+    const failure = isRecord(result.failure) ? result.failure : {};
+    if (removal && failure.code === TopLevelErrorCode.NotFound) return [];
+    const at = typeof result.index === 'number' ? result.index : position;
+    return [{ at, result, failure }];
+  });
 
 /**
  * The path of the first field a `ValidationError` or batch failure names, from

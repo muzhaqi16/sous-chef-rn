@@ -427,8 +427,8 @@ export const aFeedPage = (
  * One scope's part of a full read, whole unless `hasMore` says it goes on
  * from `endCursor`; a `*FeedSnapshot` answers it beside the scopes asked with it.
  */
-export const aFeedSnapshot = (
-  rows: unknown[],
+export const aFeedSnapshot = <TRow>(
+  rows: TRow[],
   overrides: Record<string, unknown> = {},
 ) => ({
   status: SyncPageStatus.Current,

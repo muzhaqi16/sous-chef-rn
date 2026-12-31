@@ -27,10 +27,19 @@ export type ListStatus =
   | 'PAUSED'
   | 'TEMPLATE';
 
+/**
+ * Completed or archived: kept to look back on among the archived lists, and
+ * offered nowhere a list is picked to shop from or add to.
+ */
+export const isInArchive = ({ status }: { status: ListStatus }): boolean =>
+  status === 'COMPLETED' || status === 'ARCHIVED';
+
 /** A list as the account's lists show it: its counts and owners, no lines. */
 export interface ListSummary {
   readonly id: string;
   readonly name: string;
+  readonly status: ListStatus;
+  readonly completedAt: string | null;
   readonly isDefault: boolean;
   readonly totalItems: number;
   readonly completedItems: number;

@@ -3,7 +3,7 @@ import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateSho
 import { toastService } from '#services/toastService';
 import { useTranslation } from '#i18n';
 import type {
-  AddToList,
+  AddAllToList,
   StackToRestock,
 } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 
@@ -11,17 +11,17 @@ import type {
 type PickerTarget = { kind: 'all' } | { kind: 'row'; row: StackToRestock };
 
 interface Options {
-  addToList: AddToList;
+  addAllToList: AddAllToList;
   /** The rows on screen. The button adds what the person is looking at. */
   rows: () => readonly StackToRestock[];
   homeId: string | undefined;
 }
 
 /**
- * Adds rows of the pantry to a shopping list the person picks, one local-first
- * `addToList` per row, so it works offline.
+ * Adds rows of the pantry to a shopping list the person picks, local-first, so
+ * it works offline.
  */
-export function useLowStockListPicker({ addToList, rows, homeId }: Options) {
+export function useLowStockListPicker({ addAllToList, rows, homeId }: Options) {
   // One state, not a visible flag beside a pending row: the two were only ever
   // set together, and `null` says "closed" without a second way to disagree.
   const { t } = useTranslation('pantry');
@@ -41,11 +41,7 @@ export function useLowStockListPicker({ addToList, rows, homeId }: Options) {
     if (targets.length === 0) return;
 
     setBusy(true);
-    let kept = 0;
-    for (const row of targets) {
-      const { outcome } = await addToList(listId, row);
-      if (outcome === 'kept') kept += 1;
-    }
+    const kept = await addAllToList(listId, targets);
     setBusy(false);
 
     if (kept === 0) {

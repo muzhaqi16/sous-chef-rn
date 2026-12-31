@@ -129,6 +129,7 @@ export function usePlannedMealCompletion() {
       {
         entity: { __typename: 'MealPlanItem', id },
         fields: { isCompleted: completed, completedAt, servings, notes },
+        ofId: meal.mealPlanId,
       },
     );
     if (settled.status === 'failed') return null;

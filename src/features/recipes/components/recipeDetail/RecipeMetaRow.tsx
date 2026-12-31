@@ -1,24 +1,14 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useTranslation, type TranslateFn } from '#i18n';
+import { useTranslation } from '#i18n';
 import { Icon, type IconName } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import type { RecipeDisplayData } from '#features/recipes/hooks/useRecipeData';
-import { formatMonthDayYear } from '#utils/formatters/date';
-
-/** The cooking history in one line; null before a first cook. */
-function cookedSummary(
-  { count, lastCookedAt }: RecipeCooked,
-  t: TranslateFn<'recipes'>,
-): string | null {
-  if (count === 0) return null;
-  if (!lastCookedAt) return t('recipes.cookedCount', { count });
-  return t('recipes.cookedSummary', {
-    count,
-    date: formatMonthDayYear(new Date(lastCookedAt)),
-  });
-}
+import {
+  cookedSummary,
+  type RecipeCooked,
+} from '#features/recipes/utils/recipePageText';
 
 function MetaItem({ icon, children }: { icon: IconName; children: string }) {
   return (
@@ -29,12 +19,6 @@ function MetaItem({ icon, children }: { icon: IconName; children: string }) {
       </Text>
     </View>
   );
-}
-
-/** A recipe's cooking history; a cook is marked from the meal plan. */
-interface RecipeCooked {
-  count: number;
-  lastCookedAt: string | null;
 }
 
 interface RecipeMetaRowProps {

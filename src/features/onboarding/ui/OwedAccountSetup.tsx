@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { useOnboardingSetup } from '#features/onboarding/hooks/useOnboardingSetup';
 import { unreadAccountState } from '#features/onboarding/utils/unreadAccountState';
 import { useStoredUserPreference, useUser } from '#store/useAppStore';
-import { useOnboardingInvites } from '#features/onboarding/screens/useOnboardingInvites';
+import { useOnboardingInvites } from '#features/onboarding/hooks/useOnboardingInvites';
 
 const FinishAccountSetup = () => {
   const setup = useOnboardingSetup();

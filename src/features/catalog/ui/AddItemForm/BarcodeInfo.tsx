@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
-import { detectScanType } from './fields';
+import { detectScanType } from '#features/catalog/utils/addItemFormConfig';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 

@@ -17,14 +17,15 @@ import { serverWait } from '#apollo/utils/rateLimit';
 import { asDisposition, refusalEnvelopeOf } from '#apollo/utils/graphqlErrors';
 import {
   ALREADY_APPLIED,
-  elementResultsOf,
+  firstIssuePath,
   isErrorTypename,
-  isRefusedElement,
+  lastNamedSegment,
+  refusedElementsOf,
   type MutationErrorTypename,
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import { backoffDelay } from '#utils/backoff';
-import type { QueuedMutation, QueueError } from './types';
+import type { QueuedMutation, QueueError, RowRefusal } from './types';
 
 /**
  * A replay refused with an error union member. Carries its `__typename`, `code`
@@ -116,38 +117,61 @@ export class BatchRowRefusedError extends Error {
   readonly narrowed: QueuedMutation | null;
   /** Those rows as they went out, which may differ from what the queue holds. */
   readonly rowsAsSent: OperationVariables | undefined;
+  /** What each was refused for, by its id. */
+  readonly rows: Readonly<Record<string, RowRefusal>>;
 
   constructor(
     operationName: string,
     rowCode: string,
-    narrowed: QueuedMutation | null,
-    rowsAsSent: OperationVariables | undefined,
+    {
+      narrowed,
+      rowsAsSent,
+      rows,
+    }: Pick<BatchRowRefusedError, 'narrowed' | 'rowsAsSent' | 'rows'>,
   ) {
     super(`${operationName} has a row the server refused (${rowCode})`);
     this.name = 'BatchRowRefusedError';
     this.rowCode = rowCode;
     this.narrowed = narrowed;
     this.rowsAsSent = rowsAsSent;
+    this.rows = rows;
   }
 }
+
+/** What a batch answer refused each row for, `rowIds` naming them as sent. */
+export const refusedRowsOf = (
+  payload: unknown,
+  rowIds: readonly string[],
+): Record<string, RowRefusal> =>
+  Object.fromEntries(
+    refusedElementsOf(payload).flatMap(
+      ({ at, failure }): [string, RowRefusal][] => {
+        const id = rowIds[at];
+        if (id === undefined) return [];
+        const field = lastNamedSegment(firstIssuePath(failure.issues));
+        return [
+          [
+            id,
+            {
+              ...(typeof failure.code === 'string' && { code: failure.code }),
+              ...(field !== null && { field }),
+            },
+          ],
+        ];
+      },
+    ),
+  );
 
 interface FailedRow {
   code: string;
   disposition: ErrorDisposition | undefined;
 }
 
-function failedRowsOf(payload: unknown): FailedRow[] {
-  return elementResultsOf(payload).flatMap(result => {
-    if (!isRefusedElement(result)) return [];
-    const failure = isRecord(result.failure) ? result.failure : {};
-    return [
-      {
-        code: typeof failure.code === 'string' ? failure.code : '',
-        disposition: asDisposition(failure.disposition),
-      },
-    ];
-  });
-}
+const failedRowsOf = (payload: unknown, removal = false): FailedRow[] =>
+  refusedElementsOf(payload, { removal }).map(({ failure }) => ({
+    code: typeof failure.code === 'string' ? failure.code : '',
+    disposition: asDisposition(failure.disposition),
+  }));
 
 /** The code of the first row of a batch answer that can succeed if sent again. */
 export function transientBatchRowCode(payload: unknown): string | null {
@@ -157,9 +181,15 @@ export function transientBatchRowCode(payload: unknown): string | null {
   return row?.code ?? null;
 }
 
-/** The code of the first row of a batch answer that neither landed nor can retry. */
-export function refusedBatchRowCode(payload: unknown): string | null {
-  const row = failedRowsOf(payload).find(
+/**
+ * The code of the first row of a batch answer that neither landed nor can
+ * retry; a `removal`'s row the server does not have is gone, as asked.
+ */
+export function refusedBatchRowCode(
+  payload: unknown,
+  { removal }: { removal?: boolean } = {},
+): string | null {
+  const row = failedRowsOf(payload, removal).find(
     ({ disposition }) => disposition !== ErrorDisposition.Retry,
   );
   return row?.code ?? null;
@@ -315,6 +345,7 @@ export function classifyError(error: unknown): QueueError {
       type: isVersionConflictCode(error.rowCode) ? 'conflict' : 'unknown',
       message: error.message,
       code: error.rowCode,
+      rows: error.rows,
       timestamp: Date.now(),
       retryable: false,
     };

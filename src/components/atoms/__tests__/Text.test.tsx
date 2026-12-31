@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, render, renderHook, screen } from '@testing-library/react-native';
 import { useThemePreferences } from '#store/displaySettings';
-import { FontScalePreference } from '#store/slices/preferenceTypes';
+import { FontScalePreference } from '#types/preferenceTypes';
 import { MAX_FONT_SCALE } from '#theme/foundations/type';
 import { FONT_SCALE_META } from '#theme/foundations/appearanceConfig';
 import { AnimatedText, Text } from '../Text';

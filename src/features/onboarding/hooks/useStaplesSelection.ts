@@ -77,11 +77,12 @@ export function useStaplesSelection() {
     executeWriteWithFinally(
       async () => {
         const [added, removed] = await Promise.all([
-          Promise.all(
-            toAdd.map(item =>
+          pantry.addItems(
+            toAdd.map(item => ({
+              name: item.name,
               // One package, as the server read a staple naming no unit: eggs
               // land as 1 piece, milk as its recorded pack, else as one counted.
-              pantry.addItem(item.name, {
+              stack: {
                 item: { id: item.id },
                 amount: stockAmountOf(1, { asPackages: true }),
                 storage: {
@@ -89,21 +90,17 @@ export function useStaplesSelection() {
                   condition: 'GOOD',
                 },
                 purchase: { acquisitionMethod: 'PURCHASED' },
-              }),
-            ),
+              },
+            })),
           ),
-          Promise.all(
-            toRemove.flatMap(catalogId => {
-              const rowId = pantry.existingItemMap.get(catalogId);
-              return rowId ? [pantry.removeItem(rowId)] : [];
-            }),
+          pantry.removeItems(
+            toRemove.flatMap(id => pantry.existingItemMap.get(id) ?? []),
           ),
         ]);
         // A refused staple never joins the summary's count; one taken out
         // leaves it.
         recordStapleItems(
-          added.filter(({ status }) => status === 'added').length -
-            removed.filter(Boolean).length,
+          added.filter(({ status }) => status === 'added').length - removed,
         );
       },
       setSaving,

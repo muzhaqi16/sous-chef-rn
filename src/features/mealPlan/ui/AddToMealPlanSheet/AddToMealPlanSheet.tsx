@@ -45,7 +45,7 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
   const [pickedMealType, setSelectedMealType] = useState<MealType | null>(
     initialMealType ?? null,
   );
-  const selectedMealType = pickedMealType ?? mealTypeNow ?? 'DINNER';
+  const selectedMealType = pickedMealType ?? mealTypeNow;
 
   const {
     addRecipeToMealPlan,

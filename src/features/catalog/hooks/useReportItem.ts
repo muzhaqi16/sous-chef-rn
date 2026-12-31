@@ -4,7 +4,7 @@ import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { toastService } from '#services/toastService';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import { CreateOutcome, ErrorCode } from '#graphql/generated/schemaTypes';
 
 /**

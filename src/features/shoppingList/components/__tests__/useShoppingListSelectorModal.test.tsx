@@ -13,6 +13,7 @@ import {
 } from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import type { Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
@@ -21,13 +22,18 @@ import { toastService } from '#services/toastService';
 import {
   CollaboratorRole,
   ErrorCode,
+  ErrorDisposition,
+  ListStatus,
   SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
 import {
   TabBarActionsProvider,
   useTabBarState,
 } from '#context/TabBarActionsContext';
-import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  BulkDeleteShoppingListsDocument,
+  DeleteShoppingListDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { GoneOffer } from '#features/pantry/ui/GoneOffer';
@@ -67,6 +73,20 @@ const CAMPING = aShoppingList({
   name: 'Camping',
   home: { id: 'h2', name: 'Cabin' },
   owner: ALEX_OWNS,
+});
+/** Two of my own, one completed and one archived. */
+const PICNIC = aShoppingList({
+  id: 'list-4',
+  name: 'Picnic',
+  owner: { id: ME, name: 'Sam' },
+  status: ListStatus.Completed,
+  completedAt: '2026-12-20T12:00:00.000Z',
+});
+const ROAD_TRIP = aShoppingList({
+  id: 'list-5',
+  name: 'Road trip',
+  owner: { id: ME, name: 'Sam' },
+  status: ListStatus.Archived,
 });
 /** A home I am a member of, and one I run. */
 const HOMES = [
@@ -110,6 +130,7 @@ const NothingToCheck: ListStockCheckSource = ({ children }) => children(null);
 async function openSwitcher(
   answer: Answer = server => server,
   invites: readonly (typeof HOLIDAY_INVITE)[] = [],
+  lists: readonly Seed[] = [GROCERIES, PARTY, CAMPING],
 ) {
   const server = answer(
     new EdgeServer().answers(GetPendingListInvitesDocument, {
@@ -133,7 +154,7 @@ async function openSwitcher(
     </TabBarActionsProvider>,
     {
       screens: { ListSettings: standIn, ShareList: standIn },
-      seed: [...HOMES, GROCERIES, PARTY, CAMPING],
+      seed: [...HOMES, ...lists],
       link: server.link,
       feed: true,
     },
@@ -256,6 +277,41 @@ describe('the switcher', () => {
   });
 });
 
+describe('the archived lists in the switcher', () => {
+  const heading = (count: number) =>
+    screen.getByRole('button', {
+      name: t('shoppingListSelector.archivedLists', { count }),
+    });
+
+  it('are a closed group below the rest, which opens to view one', async () => {
+    await openSwitcher(undefined, [], [GROCERIES, PICNIC, ROAD_TRIP]);
+    expect(heading(2)).toBeCollapsed();
+    expect(screen.queryByText('Picnic')).not.toBeOnTheScreen();
+
+    fireEvent.press(heading(2));
+
+    expect(heading(2)).toBeExpanded();
+    expect(
+      screen.getByText(
+        t('shoppingListSelector.completedOn', { date: 'Dec 20, 2026' }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(t('shoppingListScreens.listStatusArchived')),
+    ).toBeVisible();
+    fireEvent.press(row('Picnic'));
+
+    expect(useStore.getState().selectedShoppingListId).toBe('list-4');
+  });
+
+  it('are open already with no list to shop from', async () => {
+    await openSwitcher(undefined, [], [PICNIC]);
+
+    expect(heading(1)).toBeExpanded();
+    expect(row('Picnic')).toBeVisible();
+  });
+});
+
 describe('an invitation in the switcher', () => {
   it('opens the list once accepted', async () => {
     const reached = [
@@ -311,6 +367,50 @@ describe('deleting from the switcher', () => {
       screen.getByText(t('shoppingListSelector.deleteModeTitle', { count: 1 })),
     ).toBeTruthy();
     expect(deleteButton()).toBeEnabled();
+  });
+
+  const bin = () => screen.getByTestId(shoppingListTestIDs.deleteListsButton);
+
+  it('starts from the bin with none picked, an archived list among them', async () => {
+    const server = await openSwitcher(
+      answering =>
+        answering.answers(DeleteShoppingListDocument, {
+          deleteShoppingList: { __typename: 'DeleteShoppingListPayload' },
+        }),
+      [],
+      [GROCERIES, PICNIC],
+    );
+    fireEvent.press(
+      screen.getByTestId(shoppingListTestIDs.archivedListsToggle),
+    );
+
+    fireEvent.press(bin());
+    expect(
+      screen.getByText(t('shoppingListSelector.chooseLists')),
+    ).toBeVisible();
+    expect(deleteButton()).toBeDisabled();
+
+    fireEvent.press(row('Picnic'));
+    fireEvent.press(deleteButton());
+    const toasted = deletionToasted();
+    answerAlert(t('labels.delete'));
+    await act(() => toasted);
+
+    expect(server.requestsFor(DeleteShoppingListDocument)).toMatchObject([
+      { input: { id: 'list-4' } },
+    ]);
+    expect(toastService.success).toHaveBeenCalledWith(deleted(1));
+  });
+
+  it('says why the bin starts nothing where every list is someone else’s', async () => {
+    await openSwitcher(undefined, [], [PARTY]);
+
+    fireEvent.press(bin());
+
+    expect(toastService.info).toHaveBeenLastCalledWith(
+      t('shoppingListSelector.noneDeletable'),
+    );
+    expect(screen.getByText(t('shoppingListSelector.title'))).toBeVisible();
   });
 
   it('never starts on a list one may not delete, which says so', async () => {
@@ -412,31 +512,42 @@ describe('deleting from the switcher', () => {
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
   });
 
-  it('counts only what the server deleted', async () => {
-    await openSwitcher(server =>
-      server.answersFrom(DeleteShoppingListDocument, variables =>
-        JSON.stringify(variables).includes('list-3')
-          ? {
-              deleteShoppingList: {
-                __typename: 'ForbiddenError',
+  it('deletes several in one request, and a list the server refuses comes back with its lines', async () => {
+    const server = await openSwitcher(answering =>
+      answering.answers(BulkDeleteShoppingListsDocument, {
+        bulkDeleteShoppingLists: {
+          __typename: 'BulkDeleteShoppingListsPayload',
+          results: [
+            {
+              shoppingListId: 'list-1',
+              didSucceed: false,
+              failure: {
                 code: ErrorCode.Forbidden,
-                message: 'No',
+                disposition: ErrorDisposition.Fail,
+                issues: [],
               },
-            }
-          : {
-              deleteShoppingList: { __typename: 'DeleteShoppingListPayload' },
             },
-      ),
+            { shoppingListId: 'list-3', didSucceed: true, failure: null },
+          ],
+        },
+      }),
     );
 
     longPress('Groceries');
     fireEvent.press(row('Camping'));
     fireEvent.press(deleteButton());
-    const toasted = deletionToasted();
+    const toasted = toastedOn('success', 'list-1');
     answerAlert(t('labels.delete'));
     await act(() => toasted);
 
+    expect(server.requestsFor(BulkDeleteShoppingListsDocument)).toEqual([
+      { input: { ids: ['list-1', 'list-3'] } },
+    ]);
+    expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([]);
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
+    expect(toastService.error).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Milk')).toBeOnTheScreen();
+    expect(screen.queryByText('Camping')).not.toBeOnTheScreen();
   });
 
   // The removal shows at once and the List moves off it; the refusal brings

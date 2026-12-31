@@ -3,35 +3,34 @@ import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
-import { useCompleteShoppingList } from '#features/shoppingList/hooks/mutations/useCompleteShoppingList';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
-import { useEditList } from '#features/shoppingList/offline/listWrites';
-import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
+import { useListLifecycle } from '#features/shoppingList/hooks/useListLifecycle';
+import {
+  isInArchive,
+  type ListDetail,
+} from '#entities/shoppingList/domain/shoppingList';
 
 interface ListArchiveOptions {
   listId: string | undefined;
   shoppingList: ListDetail | null;
-  /** Leaves the screen once the list is gone for this person. */
-  leaveGoneList: () => void;
+  /** Leaves the screen, and the list, for the lists the person shops from. */
+  closeSettings: () => void;
 }
 
-/** The list's lifecycle: completed, archived, or deleted. */
+/** The list's lifecycle: completed, archived, kept as a template, or deleted. */
 export function useListArchiveSection({
   listId,
   shoppingList,
-  leaveGoneList,
+  closeSettings,
 }: ListArchiveOptions) {
   const { t } = useTranslation('shoppingList');
-  const { setArchived } = useEditList();
-  const { completeList, reactivateList, completing, reactivating } =
-    useCompleteShoppingList();
+  const { complete, archive, keepAsTemplate, restore, busy } =
+    useListLifecycle();
   const { deleteShoppingList } = useDeleteShoppingList();
 
   // Lifecycle status is read straight off the list (server-truth), not derived
   // from item counts.
   const status = shoppingList?.status ?? 'ACTIVE';
-  const isCompleted = status === 'COMPLETED';
-  const isArchived = status === 'ARCHIVED';
   const statusDisplay =
     status === 'COMPLETED'
       ? t('shoppingListScreens.listStatusCompleted')
@@ -45,24 +44,13 @@ export function useListArchiveSection({
       ? t('shoppingListScreens.listStatusTemplate')
       : t('shoppingListScreens.listStatusActive');
 
-  const complete = async (id: string) => {
-    const { completedItems: bought, totalItems } = shoppingList ?? {
-      completedItems: 0,
-      totalItems: 0,
-    };
-    if (!(await completeList(id))) return;
+  const finishShop = async (list: ListDetail) => {
+    if (!(await complete(list))) return;
     Telemetry.trackEvent('shop_finished', {
       from: 'list',
-      bought,
-      left: Math.max(0, totalItems - bought),
+      bought: list.completedItems,
+      left: Math.max(0, list.totalItems - list.completedItems),
     });
-  };
-
-  const archive = async (archived: boolean) => {
-    if (!listId) return;
-    if (!(await setArchived(listId, archived))) {
-      toastService.error(t('shoppingListScreens.failedToArchive'));
-    }
   };
 
   const deleteList = async (id: string) => {
@@ -73,44 +61,37 @@ export function useListArchiveSection({
     // useShoppingListSelection then auto-selects the next list; leaving
     // unmounts this screen's query watcher, so a late subscription update
     // cannot trigger a refetch of the deleted list.
-    leaveGoneList();
+    closeSettings();
+    toastService.success(t('shoppingListSelector.deletedToast', { count: 1 }));
   };
 
   return {
     statusDisplay,
-    isCompleted,
-    isArchived,
-    completedAt: shoppingList?.completedAt ?? null,
-    completing,
-    reactivating,
-    // Complete / reactivate — the hook owns its own failure alert and
-    // optimistic revert, so this only fires the right direction.
-    handleToggleComplete: () => {
-      if (!listId) return;
-      if (isCompleted) void reactivateList(listId);
-      else void complete(listId);
+    inArchive: isInArchive({ status }),
+    completedAt:
+      status === 'COMPLETED' ? shoppingList?.completedAt ?? null : null,
+    busy,
+    handleComplete: () => {
+      if (!shoppingList) return;
+      void finishShop(shoppingList);
+      closeSettings();
     },
-    handleArchiveToggle: async () => {
-      if (!listId) return;
-      // Restoring is non-destructive — flip straight back to active.
-      if (isArchived) {
-        await archive(false);
-        return;
-      }
-      // Archiving hides the list from the active view — confirm first.
-      alertService.alert(
-        t('labels.archiveList'),
-        t('shoppingListScreens.archiveListConfirmMessage'),
-        [
-          { text: t('labels.cancel'), style: 'cancel' },
-          {
-            text: t('labels.archiveList'),
-            onPress: () => {
-              void archive(true);
-            },
-          },
-        ],
+    handleArchive: () => {
+      if (!shoppingList) return;
+      void archive(shoppingList);
+      closeSettings();
+    },
+    handleRestore: () => {
+      if (shoppingList) void restore(shoppingList);
+    },
+    /** Under the name as typed, saved or not. */
+    handleSaveAsTemplate: (name: string) => {
+      if (!shoppingList) return;
+      void keepAsTemplate(
+        shoppingList,
+        name.trim() || t('shoppingListScreens.thisList'),
       );
+      closeSettings();
     },
     handleDelete: () => {
       if (!listId) return; // The delete button is hidden without a list.

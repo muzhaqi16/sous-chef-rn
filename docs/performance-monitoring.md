@@ -261,8 +261,8 @@ transition or a memory snapshot.
 
 1. **App.tsx** — NativePerformanceService initialized after Telemetry (startup marks, HTTP timing, measure routing)
 2. **App.tsx** — MemoryMonitor started on app initialization (10s sampling)
-3. **ProfileScreen** (src/screens/profile/ProfileScreen.tsx:143) — navigates to `PerformanceDashboard` from the profile settings list
-4. **RootNavigator** (src/navigation/RootNavigator.tsx) — PerformanceDashboard route registered
+3. **ProfileScreen** (`src/features/profile/screens/useConfigurableSettings.tsx`) — opens `PerformanceDashboard` from the profile settings list
+4. **Devtools** (`src/features/devtools/screens/registration.ts`) — registers the `PerformanceDashboard` route
 
 ### Telemetry Metrics
 

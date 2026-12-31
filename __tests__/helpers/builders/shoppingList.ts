@@ -187,6 +187,8 @@ export interface ShoppingListSeed {
   id: string;
   name?: string;
   status?: ListStatus;
+  /** When it was completed. */
+  completedAt?: string;
   /** The name it was saved as a template under. */
   templateName?: string;
   isDefault?: boolean;
@@ -523,6 +525,7 @@ export const aShoppingList = ({
   id,
   name = 'Groceries',
   status,
+  completedAt,
   templateName,
   isDefault = false,
   owner,
@@ -547,7 +550,7 @@ export const aShoppingList = ({
       ...ownShoppingList(id, name),
       ...(status !== undefined && { status }),
       templateName: templateName ?? null,
-      completedAt: null,
+      completedAt: completedAt ?? null,
       isDefault,
       ownerships: owner ? [listOwner(owner.id, owner.name)] : [],
       ...(home && { homeId: home.id, home }),

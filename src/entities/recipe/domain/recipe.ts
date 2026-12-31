@@ -2,7 +2,7 @@ import type { Diet, Intolerance } from '#domain/diet';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
 import type { Money } from '#domain/money';
 import type { Unit } from '#entities/unit/domain/unit';
-import type { DataAttributionValue } from '#types/attribution';
+import type { DataAttributionValue } from '#domain/attribution';
 import type { RecipeCategory } from './recipeCategories';
 
 /**

@@ -13,7 +13,7 @@ import type { Unit } from '#domain/reference';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { openFixCount } from '#store/accessors';
 import { labelInUnit, unitLabel, type ShownUnit } from '#utils/formatQuantity';
-import type { PantryItemFormValues } from './pantryItemFormConfig';
+import type { PantryItemFormValues } from '#features/pantry/utils/pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
 interface QuantitySectionProps {
@@ -22,6 +22,8 @@ interface QuantitySectionProps {
   /** The unit the stock is moving to, which asks how many there are in it. */
   movesTo: Unit | null;
   onUnitSelected: (unitId: string | null) => void;
+  /** Writes the alert level, which the stock-up level is held to. */
+  onAlertLevelChange: (typed: string) => void;
   /** The unit the low-stock levels are asked in. */
   levelUnit: ShownUnit | null;
 }
@@ -31,6 +33,7 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
   pantryItemId,
   movesTo,
   onUnitSelected,
+  onAlertLevelChange,
   levelUnit,
 }) => {
   const { t } = useTranslation('pantry');
@@ -99,12 +102,12 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
       <Controller
         control={control}
         name="minQuantity"
-        render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
+        render={({ field: { onBlur, value, ref }, fieldState }) => (
           <FormInput
             ref={ref}
             label={labelInUnit(t('labels.alertDownTo'), levelUnit)}
             value={value?.toString() ?? ''}
-            onChangeText={onChange}
+            onChangeText={onAlertLevelChange}
             onBlur={onBlur}
             placeholder={t('labels.eG2')}
             keyboardType="decimal-pad"

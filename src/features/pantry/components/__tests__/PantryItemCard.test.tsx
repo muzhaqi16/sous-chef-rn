@@ -13,6 +13,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { rowActions, takeRowAction } from '#/test-utils/rowActions';
 import { Button } from '#components/molecules/Button';
 import {
   CreatePantryItemUsageDocument,
@@ -37,22 +38,6 @@ const defaultActions = {
   onItemPress: jest.fn(),
   onItemEdit: jest.fn(),
 };
-
-/** What holds the row's accessibility actions, which a swipe offers too. */
-const actionsHostOf = () => {
-  let node = screen.getByText('Milk').parent;
-  while (node && !node.props.accessibilityActions) node = node.parent;
-  return node;
-};
-const actionsHost = () => {
-  const host = actionsHostOf();
-  if (!host) throw new Error('the row offers no actions');
-  return host;
-};
-const rowActions = (): string[] =>
-  (actionsHostOf()?.props.accessibilityActions ?? []).map(
-    (action: { name: string }) => action.name,
-  );
 
 const photo = () => screen.queryByTestId(pantryTestIDs.itemPhoto('pantry-1'));
 
@@ -310,16 +295,14 @@ describe('PantryItemCard', () => {
   ])('offers $offers', ({ stack, actions, names }) => {
     renderCard(stack, { actions: { onItemPress: jest.fn(), ...actions } });
 
-    expect(rowActions()).toEqual(names);
+    expect(rowActions('Milk')).toEqual(names);
   });
 
   it('runs a row action on this stack', () => {
     const onItemRestock = jest.fn();
     renderCard({}, { actions: { onItemPress: jest.fn(), onItemRestock } });
 
-    fireEvent(actionsHost(), 'accessibilityAction', {
-      nativeEvent: { actionName: 'restock' },
-    });
+    takeRowAction('Milk', 'restock');
 
     expect(onItemRestock).toHaveBeenCalledWith('pantry-1');
   });
@@ -421,7 +404,7 @@ describe('PantryItemCard', () => {
         expect(screen.queryByLabelText(new RegExp(tip)) !== null).toBe(
           suggested,
         );
-        expect(rowActions().includes('freeze')).toBe(suggested);
+        expect(rowActions('Milk').includes('freeze')).toBe(suggested);
       },
     );
 
@@ -443,7 +426,7 @@ describe('PantryItemCard', () => {
           },
           { actions: { ...defaultActions, onItemStillGood: jest.fn() } },
         );
-        expect(rowActions().includes('stillGood')).toBe(offered);
+        expect(rowActions('Milk').includes('stillGood')).toBe(offered);
       },
     );
 

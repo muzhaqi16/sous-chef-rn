@@ -1,5 +1,6 @@
 import { generateEntityId } from '#utils/generateEntityId';
-import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
+import type { LeftOutMeal } from '#features/mealPlan/domain/leftOutMeal';
+import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealTemplate,
   NewMealTemplate,
@@ -27,10 +28,7 @@ export interface DerivedTemplate {
     readonly id: string;
     readonly meals: readonly NewTemplateMeal[];
   };
-  readonly skipped: ReadonlyArray<{
-    readonly sourceId: string;
-    readonly reason: 'meal-has-no-reference' | 'slot-taken';
-  }>;
+  readonly leftOut: readonly LeftOutMeal[];
 }
 
 /**
@@ -42,22 +40,19 @@ export function duplicateTemplate(
   options: { newName: string; mintId?: () => string },
 ): DerivedTemplate {
   const mint = options.mintId ?? generateEntityId;
-  const skipped: Array<DerivedTemplate['skipped'][number]> = [];
+  const leftOut: LeftOutMeal[] = [];
   const copies: Array<NewTemplateMeal & { id: string }> = [];
 
   for (const meal of meals) {
-    const reference = mealReferenceOf(meal);
-    if (!reference) {
-      skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
+    const restated = restatedMeal(meal);
+    if (!restated) {
+      leftOut.push({ meal, reason: 'unnamed' });
       continue;
     }
     copies.push({
       id: mint(),
       dayOffset: meal.dayOffset,
-      mealType: meal.mealType,
-      meal: reference,
-      ...(meal.servings != null && { servings: meal.servings }),
-      ...(meal.notes != null && { notes: meal.notes }),
+      ...restated,
     });
   }
 
@@ -75,6 +70,6 @@ export function duplicateTemplate(
       }),
       ...(template.homeId != null && { homeId: template.homeId }),
     },
-    skipped,
+    leftOut,
   };
 }

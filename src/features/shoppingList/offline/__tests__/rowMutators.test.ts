@@ -22,6 +22,7 @@ import {
   MarkShoppingListAsActiveDocument,
   MarkShoppingListAsDefaultDocument,
   RemoveItemFromShoppingListDocument,
+  BulkDeleteShoppingListsDocument,
   BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
@@ -1009,19 +1010,36 @@ describe('the lists one person owns', () => {
     });
   });
 
+  const onlyDefault = () =>
+    writeOf(DeleteShoppingListDocument, { input: { id: 'list-1' } }, {});
+  const allButOne = () =>
+    writeOf(
+      BulkDeleteShoppingListsDocument,
+      { input: { ids: ['list-1', 'newest', 'shared'] } },
+      {},
+    );
   it.each([
-    ['pass their default to the latest left, on this phone alone', true],
-    ['leave the next default to the server that holds them', false],
-  ])('%s, as the default is deleted', (_case, ownsRows) => {
+    [
+      'pass their default to the latest left, on this phone alone',
+      true,
+      onlyDefault,
+      ['newest'],
+    ],
+    ['pass it to none deleted at the same time', true, allButOne, ['older']],
+    [
+      'leave the next default to the server that holds them',
+      false,
+      onlyDefault,
+      [],
+    ],
+  ])('%s, as the default is deleted', (_case, ownsRows, remove, next) => {
     store.setOwnsRows(ownsRows);
 
-    rows.begin(
-      writeOf(DeleteShoppingListDocument, { input: { id: 'list-1' } }, {}),
-    );
+    rows.begin(remove());
 
-    expect(list('newest')).toMatchObject({ isDefault: ownsRows });
-    expect(list('older')).toMatchObject({ isDefault: false });
-    expect(list('template')).toMatchObject({ isDefault: false });
+    expect(
+      ['newest', 'older', 'template'].filter(id => list(id)?.isDefault),
+    ).toEqual(next);
   });
 });
 

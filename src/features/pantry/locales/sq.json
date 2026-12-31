@@ -5,8 +5,6 @@
   },
   "deleteItem": {
     "done": "U fshi: {{name}}",
-    "withIt": "Bashkë me vendndodhjen, minimumin dhe historikun",
-    "withOthers": "Edhe {{names}}, bashkë me vendndodhjen, minimumin dhe historikun",
     "takes": "Fshihen edhe vendndodhja, minimumi dhe historiku.",
     "takesOthers": "Fshihet edhe {{names}}, që është i njëjti ushqim. Fshihen edhe vendndodhja, minimumi dhe historiku."
   },
@@ -263,7 +261,9 @@
     "title": "Korrigjo madhësinë",
     "correct": "Korrigjo",
     "netWeightPrefix": "Madhësia e paketimit: ",
-    "reasonPlaceholder": "Pse po korrigjohet madhësia?"
+    "reasonPlaceholder": "Pse po korrigjohet madhësia?",
+    "sizeNow": "Madhësia e paketimit tani është {{size}}",
+    "undoReason": "Korrigjimi u zhbë"
   },
   "addToPantry": {
     "amountLeft_one": "Mbetet {{amount}}",
@@ -445,8 +445,10 @@
     "locationPlaceholder": "p.sh., Rafti i sipërm, Sirtari 2",
     "storageNotes": "Shënime ruajtjeje",
     "editTitle": "Ndrysho artikullin e qilarit",
+    "saved": "U ruajt: {{name}}",
     "quantityStock": "Sasia dhe stoku",
-    "placeholderBrand": "p.sh., Kellogg’s"
+    "placeholderBrand": "p.sh., Kellogg’s",
+    "stockUpBelowAlert": "Nuk mund të jetë më i ulët se niveli i sinjalizimit"
   },
   "unitType": {
     "AREA": "Sipërfaqe",

@@ -18,7 +18,7 @@ import {
 } from '#entities/pantryItem/domain/pantryItem';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
-import type { PantryItemFormValues } from './pantryItemFormConfig';
+import type { PantryItemFormValues } from '#features/pantry/utils/pantryItemFormConfig';
 import {
   ITEM_CONDITION_OPTIONS,
   conditionLabelKey,

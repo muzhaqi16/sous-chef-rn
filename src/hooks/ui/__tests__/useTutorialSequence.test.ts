@@ -20,7 +20,7 @@ import {
   startTutorialSession,
   tutorialSession,
   useTutorialSession,
-} from '../tutorialSession';
+} from '#hooks/app/tutorialSession';
 
 /** The session as a component reads it. */
 const sessionNow = () => renderHook(useTutorialSession).result.current;

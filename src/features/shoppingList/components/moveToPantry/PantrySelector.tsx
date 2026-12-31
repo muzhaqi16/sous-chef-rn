@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { RadioRow } from '#components/molecules/RadioRow';
-import type { MoveTarget } from '#features/shoppingList/utils/moveTargets';
+import type { MoveTarget } from '#features/shoppingList/domain/moveTargets';
 
 interface PantrySelectorProps {
   pantries: readonly MoveTarget[];

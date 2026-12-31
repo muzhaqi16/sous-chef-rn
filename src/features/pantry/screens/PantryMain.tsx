@@ -1,5 +1,5 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   type NativeSyntheticEvent,
@@ -13,7 +13,6 @@ import { useLinkedId } from '#hooks/navigation/useLinkedId';
 import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
-import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { StyleSheet } from 'react-native-unistyles';
 import { usePantrySelectorConfig } from '#features/pantry/screens/usePantrySelectorConfig';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
@@ -27,19 +26,14 @@ import {
   useTutorialSequence,
   type TutorialStep,
 } from '#hooks/ui/useTutorialSequence';
-import { useTutorialSession } from '#hooks/ui/tutorialSession';
-import {
-  useActivationReached,
-  useNoteActivationStep,
-} from '#hooks/settings/useFeatureHint';
+import { useTutorialSession } from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { Telemetry } from '#services/telemetry';
-import { openFixCount, takePantryScrollToTop } from '#store/accessors';
+import { takePantryScrollToTop } from '#store/accessors';
 import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
-import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
-import { useStillGood } from '#features/pantry/hooks/useStillGood';
+import { usePantryRowActions } from '#features/pantry/hooks/usePantryRowActions';
 import { useLinkedPantry } from './useLinkedPantry';
-import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
+import { usePantryScreen } from '#features/pantry/hooks/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
   PantryModalsProvider,
@@ -48,14 +42,15 @@ import {
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import { PantryContent } from '#features/pantry/components/PantryContent';
 import type { PantryContentRef } from '#features/pantry/components/pantryDisplay/types';
-import type { LocationFilter } from '#features/pantry/utils/pantryFilters';
+import {
+  getDefaultPantryTabs,
+  type LocationFilter,
+} from '#features/pantry/utils/pantryFilters';
 import { PantryErrorBoundary } from '#components/providers/ScreenErrorBoundary';
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { PantryScreenSkeleton } from '#features/pantry/components/skeletons/PantryScreenSkeleton';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
-import { getDefaultPantryTabs } from '#features/pantry/components/pantryDisplay/constants';
-import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import type { Translate } from '#i18n/types';
 import { Screen } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
@@ -64,7 +59,7 @@ import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
 import { locationCountsOf } from '#features/pantry/hooks/usePantryManagement';
 import { useToday } from '#hooks/app/useToday';
-import { useSoonestDatedItem } from '#features/pantry/hooks/useSoonestDatedItem';
+import { useNoteDatedFood } from '#features/pantry/hooks/useNoteDatedFood';
 import { sortOptionLabelKey } from '#features/pantry/components/PantrySortModal';
 import { IconButton } from '#components/atoms/IconButton';
 import { usePantrySort } from '#features/pantry/hooks/usePantrySort';
@@ -269,23 +264,14 @@ function PantryMainContent({
   const { t } = useTranslation('pantry');
   const { toReceiptScan } = useAppNavigation();
   const {
-    handleConsumeItem,
-    handleWasteItem,
-    handleRestockItem,
-    handleEditItem,
-    handleDeleteItem,
     openAddSheet,
     openAddManually,
     setAddLocationSheetVisible,
+    ...rowHandlers
   } = usePantryModals();
+  const rowActions = usePantryRowActions(rowHandlers);
 
-  const permissions = usePantryPermissions();
-  const freezeStack = useFreezeStack();
-  const askStillGood = useStillGood();
-  const handleFreezeItem = (id: string) => {
-    void freezeStack(id);
-  };
-  const { currentHome } = useCurrentHome();
+  const { nextStep, addRefusal } = screen;
 
   // Element positions for the tutorial spotlight coach-marks.
   const [settingsIconRect, setSettingsIconRect] = useState<{
@@ -303,15 +289,7 @@ function PantryMainContent({
   const unavailable = useUnavailableReason();
   const withoutAccount = unavailable === 'needsAccount';
   const openScanner = useOpenScanner(openAddManually);
-  // Dated food is the other half of a new account's activation.
-  const activationReached = useActivationReached();
-  const noteActivationStep = useNoteActivationStep();
-  const datedItemName = useSoonestDatedItem(screen.pantry?.id, {
-    skip: !isPantryFocused || activationReached,
-  });
-  useEffect(() => {
-    if (datedItemName) noteActivationStep('datedFood');
-  }, [datedItemName, noteActivationStep]);
+  useNoteDatedFood(screen.pantry?.id, { skip: !isPantryFocused });
 
   const tutorial = useTutorialSequence({
     tourId: 'pantry_tutorial_settings',
@@ -338,46 +316,33 @@ function PantryMainContent({
     }
   };
 
-  const canAdd =
-    !screen.noHomeSelected &&
-    !screen.noHomes &&
-    !screen.noPantries &&
-    permissions.canAddItems;
-
   // With nowhere to add yet, the `+` takes the step its empty state offers;
   // one action runs straight from the bar, with no menu.
-  const nextStep: TabBarAddAction | null = screen.noHomes
-    ? {
-        key: 'getStarted',
-        label: t('labels.getStarted'),
-        icon: 'home-outline',
-        onPress: onSelectHome,
-      }
-    : screen.noHomeSelected
-    ? {
-        key: 'chooseHome',
-        label: t('pantryScreen.noHomeSelectedAction'),
-        icon: 'home-outline',
-        onPress: onSelectHome,
-      }
-    : screen.noPantries
-    ? {
-        key: 'createPantry',
-        label: t('pantryScreen.noPantriesAction'),
-        icon: 'basket-outline',
-        onPress: onCreatePantry,
-      }
-    : null;
+  const steps: Record<
+    NonNullable<typeof screen.nextStep>,
+    Omit<TabBarAddAction, 'key'>
+  > = {
+    getStarted: {
+      label: t('labels.getStarted'),
+      icon: 'home-outline',
+      onPress: onSelectHome,
+    },
+    chooseHome: {
+      label: t('pantryScreen.noHomeSelectedAction'),
+      icon: 'home-outline',
+      onPress: onSelectHome,
+    },
+    createPantry: {
+      label: t('pantryScreen.noPantriesAction'),
+      icon: 'basket-outline',
+      onPress: onCreatePantry,
+    },
+  };
   // Otherwise every way to add is one tap from here, as on Recipes, and a
   // member who may not add is told so, and whom to ask.
-  const addRefusal = permissions.canAddItems
-    ? undefined
-    : currentHome?.name
-    ? t('moveToPantry.cannotAddBody', { home: currentHome.name })
-    : t('errors.codes.forbidden');
   useTabBarAddMenu(
     nextStep
-      ? [nextStep]
+      ? [{ key: nextStep, ...steps[nextStep] }]
       : [
           {
             key: 'search',
@@ -435,7 +400,7 @@ function PantryMainContent({
           ? t('pantryScreen.stockGuideOffline')
           : t('pantryScreen.stockGuideSubtitle'),
         rectKey: 'addButton',
-        when: () => canAdd,
+        when: () => !nextStep && !addRefusal,
       },
     ],
     targetRects: { addButton: addButtonRect },
@@ -476,14 +441,7 @@ function PantryMainContent({
         sortDirection={screen.pantrySortDirection}
         onSortChange={screen.handleSortChange}
         onItemPress={onItemPress}
-        onItemEdit={permissions.canEditItems ? handleEditItem : undefined}
-        onItemDelete={permissions.canRemoveItems ? handleDeleteItem : undefined}
-        onItemConsume={permissions.canEditItems ? handleConsumeItem : undefined}
-        onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
-        onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
-        onItemFixCount={permissions.canEditItems ? openFixCount : undefined}
-        onItemFreeze={permissions.canEditItems ? handleFreezeItem : undefined}
-        onItemStillGood={permissions.canEditItems ? askStillGood : undefined}
+        {...rowActions}
         noHomeSelected={screen.noHomeSelected}
         noHomes={screen.noHomes}
         noPantries={screen.noPantries}

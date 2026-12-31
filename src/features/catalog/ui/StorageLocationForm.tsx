@@ -6,7 +6,6 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
-import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
@@ -19,47 +18,18 @@ import {
   STORAGE_TYPE_VALUES,
   TEMPERATURE_OPTION_VALUES,
   COLOR_PRESETS,
+  storageLocationDefaults,
   storageLocationSchema,
+  statedStorageLocation,
   type StorageLocationFields,
-} from '#features/catalog/components/storageLocationFormConfig';
+  type StorageLocationFormValues,
+  type StorageLocationInitialData,
+} from '#features/catalog/utils/storageLocationFormConfig';
 import { StorageLocationAdvancedSection } from '#features/catalog/components/StorageLocationAdvancedSection';
-import { parseDecimalInput } from '#utils/parseDecimalInput';
-import { formatNumberForInput } from '#utils/formatters/number';
-import { firstNonBlank } from '#domain/firstNonBlank';
 import { reportValidationErrors } from '#utils/validation/common';
 
-/** Fields the form reads to seed its initial state. */
-export interface StorageLocationFormInitialData {
-  id?: string;
-  name?: string;
-  type?: StorageType;
-  parentLocationId?: string | null;
-  description?: string | null;
-  storageState?: StorageState | null;
-  color?: string | null;
-  isClimateControlled?: boolean | null;
-  capacity?: number | null;
-  capacityUnitText?: string | null;
-  isDefault?: boolean | null;
-}
-
-/** Payload emitted by the form's `onSubmit`. */
-export interface StorageLocationFormValues {
-  name: string;
-  type: StorageType;
-  parentLocationId: string | null;
-  description: string | null;
-  storageState: StorageState | null;
-  color: string | null;
-  isClimateControlled: boolean | null;
-  capacity: number | null;
-  capacityUnitText: string | null;
-  /** Absent when editing the current default, which this form cannot unset. */
-  isDefault?: boolean | null;
-}
-
 interface StorageLocationFormProps {
-  initialData?: StorageLocationFormInitialData | null;
+  initialData?: StorageLocationInitialData | null;
   /** Resolves `false` when the save was refused, which keeps the sheet open. */
   onSubmit: (data: StorageLocationFormValues) => Promise<boolean | void>;
   onClose: () => void;
@@ -67,22 +37,6 @@ interface StorageLocationFormProps {
   /** The locations it can go in. */
   availableLocations?: Array<{ id: string; name: string; type: StorageType }>;
 }
-
-/** A blank colour the server stored reads as "no colour", the swatch it selects. */
-const seedFields = (
-  initialData: StorageLocationFormInitialData | null | undefined,
-): StorageLocationFields => ({
-  name: initialData?.name ?? '',
-  type: initialData?.type ?? 'PANTRY_SHELF',
-  parentLocationId: initialData?.parentLocationId ?? null,
-  description: initialData?.description ?? '',
-  temperature: initialData?.storageState ?? 'NONE',
-  color: firstNonBlank(initialData?.color) ?? null,
-  isClimateControlled: initialData?.isClimateControlled ?? false,
-  capacity: formatNumberForInput(initialData?.capacity),
-  capacityUnitText: initialData?.capacityUnitText ?? '',
-  isDefault: initialData?.isDefault ?? false,
-});
 
 /**
  * A storage location's form and its sheet's bar, mounted fresh each time the
@@ -103,7 +57,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
     formState: { isDirty },
   } = useForm<StorageLocationFields>({
     resolver: yupResolver(storageLocationSchema),
-    defaultValues: seedFields(initialData),
+    defaultValues: storageLocationDefaults(initialData),
   });
   useSheetUnsavedInput(isDirty);
   const type = useWatch({ control, name: 'type' });
@@ -118,22 +72,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
   const isDefault = useWatch({ control, name: 'isDefault' });
 
   const save = handleSubmit(async fields => {
-    const capacityValue = parseDecimalInput(fields.capacity);
-    const result = await onSubmit({
-      name: fields.name,
-      type: fields.type,
-      parentLocationId: fields.parentLocationId,
-      description: fields.description.trim() || null,
-      storageState: fields.temperature !== 'NONE' ? fields.temperature : null,
-      color: fields.color,
-      // `null` reads as "unchanged" to the API, so an unticked box sends false.
-      isClimateControlled: fields.isClimateControlled,
-      capacity: capacityValue > 0 ? capacityValue : null,
-      capacityUnitText: fields.capacityUnitText || null,
-      // The API refuses unsetting the current default: it moves only by
-      // another location taking it, so the current default states nothing.
-      ...(initialData?.isDefault ? {} : { isDefault: fields.isDefault }),
-    });
+    const result = await onSubmit(statedStorageLocation(fields, initialData));
     if (result !== false) onClose();
   }, reportValidationErrors);
 

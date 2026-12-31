@@ -6,11 +6,11 @@ import type {
   SwipeAction,
   SwipeableRef,
 } from '#components/organisms/SwipeableItem/types';
-import type { BadgeContent } from '#components/atoms/Badge';
-import {
-  recipeRowText,
-  type RowStatus,
-} from '#features/recipes/ui/RecipeRowText';
+import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
+import type {
+  CardCounts,
+  CardStatus,
+} from '#features/recipes/utils/recipeCardText';
 
 interface RecipeCardViewProps {
   recipeId: string;
@@ -21,8 +21,8 @@ interface RecipeCardViewProps {
   /** Total minutes, or null to omit the time entirely. */
   totalMinutes: number | null;
   /** Where it stands for the pantry, when that was asked. */
-  status?: RowStatus;
-  badge?: BadgeContent;
+  status?: CardStatus;
+  counts?: CardCounts;
   onPress: () => void;
   /** Revealed by pulling the row left, as on a pantry or shopping list row. */
   actions: SwipeAction[];
@@ -40,7 +40,7 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
   servings,
   totalMinutes,
   status,
-  badge,
+  counts,
   onPress,
   actions,
   onSwipeableWillOpen,
@@ -53,11 +53,15 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
     .filter(part => part !== null)
     .join(' • ');
 
-  const { subtitle, accessibilityLabel = name } = recipeRowText({
+  const {
+    subtitle,
+    badge,
+    accessibilityLabel = name,
+  } = recipeRowText({
     title: name,
     subtitle: meta,
     status,
-    badge,
+    counts,
   });
 
   return (

@@ -21,7 +21,9 @@ import {
   renderTabOnDevice,
 } from '#/test-utils/builders/homeTabs';
 import { standIn, standInText } from '#/test-utils/builders/renderOnDevice';
-import { saidRecorded } from '#/test-utils/stockMessages';
+import { confirmAlert, lastAlert } from '#/test-utils/alerts';
+import { rowActions, takeRowAction } from '#/test-utils/rowActions';
+import { nextSaid, saidRecorded } from '#/test-utils/stockMessages';
 import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
@@ -47,6 +49,7 @@ import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet'
 import {
   AdjustPantryItemQuantityDocument,
   CreatePantryItemUsageDocument,
+  BulkDeletePantryItemsDocument,
   DeletePantryItemDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
@@ -55,7 +58,7 @@ import {
   startTutorialSession,
   tutorialSession,
   useTutorialSession,
-} from '#hooks/ui/tutorialSession';
+} from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
@@ -240,35 +243,9 @@ function renderPantryTab({
   );
 }
 
-/** The row naming `itemName`, which carries its swipe actions. */
-function rowOf(itemName: string) {
-  const label = screen.getByText(itemName);
-  let node: typeof label | null = label;
-  while (node && !node.props.accessibilityActions) node = node.parent;
-  return node ?? label;
-}
-
-/** The swipe actions a row offers, by the name assistive tech reads them by. */
-const rowActions = (itemName: string) =>
-  (rowOf(itemName).props.accessibilityActions ?? []).map(
-    (action: { name: string }) => action.name,
-  );
-
-/** Takes a swipe action of a row, as assistive tech does. */
-const takeAction = (itemName: string, actionName: string) =>
-  fireEvent(rowOf(itemName), 'accessibilityAction', {
-    nativeEvent: { actionName },
-  });
-
-/** Resolves when the app next says it recorded something. */
-const nextSaid = () =>
-  new Promise<void>(resolve => {
-    jest.mocked(toastService.success).mockImplementationOnce(() => resolve());
-  });
-
 /** Records all there is of a row as used, from its swipe action. */
 const useUp = async (itemName: string) => {
-  takeAction(itemName, 'consume');
+  takeRowAction(itemName, 'consume');
   fireEvent.press(
     screen.getByRole('button', { name: t('consumeItem.useAll') }),
   );
@@ -367,14 +344,23 @@ describe('the + menu', () => {
     expect(screen.getByText(standInText('PantrySettings'))).toBeVisible();
   });
 
-  it('tells a member who may not add why, naming the home', async () => {
-    renderPantryTab({ role: 'GUEST' });
+  it.each<[string, Parameters<typeof renderPantryTab>[0], string]>([
+    [
+      'who may not add',
+      { role: 'GUEST' },
+      t('moveToPantry.cannotAddBody', { home: 'Smith Home' }),
+    ],
+    [
+      'whose view of the pantries is off',
+      { role: 'MEMBER', rights: { canViewPantry: false }, pantries: [] },
+      t('pantryScreen.pantriesHiddenDescription'),
+    ],
+  ])('tells a member %s why', async (_, home, why) => {
+    renderPantryTab(home);
 
     await pressAdd();
 
-    expect(toastService.info).toHaveBeenCalledWith(
-      t('moveToPantry.cannotAddBody', { home: 'Smith Home' }),
-    );
+    expect(toastService.info).toHaveBeenCalledWith(why);
     expect(screen.queryByRole('menuitem')).not.toBeOnTheScreen();
   });
 });
@@ -683,7 +669,7 @@ describe('food that has run out', () => {
     expect(shownOf(...foods)).toEqual(['Oat drink']);
   });
 
-  it('is deleted whole from its row, saying what went once it has', async () => {
+  it('is deleted whole from its row once confirmed, as food in stock is, and said when it has gone', async () => {
     const server = new EdgeServer()
       .answersFrom(DeletePantryItemDocument, ({ input }) => ({
         deletePantryItem: {
@@ -691,32 +677,51 @@ describe('food that has run out', () => {
           pantryItem: { id: isRecord(input) ? String(input.id) : '' },
         },
       }))
-      .holds(DeletePantryItemDocument);
+      .answersFrom(BulkDeletePantryItemsDocument, ({ input }) => ({
+        bulkDeletePantryItems: {
+          __typename: 'BulkDeletePantryItemsPayload',
+          results: input.ids.map((id: string) => ({
+            pantryItemId: id,
+            didSucceed: true,
+            failure: null,
+          })),
+        },
+      }))
+      .holds(BulkDeletePantryItemsDocument);
     renderPantryTab({ pantries: [stocked], writesTo: server });
     await pickPlace('outOfStock');
     const foods = ['Rice', 'Oat drink', 'Oat milk'];
 
-    takeAction('Oat milk', 'delete');
-    await server.receives(DeletePantryItemDocument, 2);
+    takeRowAction('Oat milk', 'delete');
+    expect(lastAlert()).toMatchObject({
+      title: t('labels.deleteNamed', { name: 'Oat milk' }),
+      body: t('deleteItem.takesOthers', { names: 'Oat drink' }),
+    });
+    expect(shownOf(...foods).sort()).toEqual(['Oat milk', 'Rice']);
+    expect(server.requestsFor(BulkDeletePantryItemsDocument)).toEqual([]);
+
+    confirmAlert();
+    await server.receives(BulkDeletePantryItemsDocument);
 
     expect(shownOf(...foods)).toEqual(['Rice']);
     expect(countOn('outOfStock')).toBe('1');
     expect(saidRecorded()).toEqual([]);
     const oatSaid = nextSaid();
-    await server.release(DeletePantryItemDocument);
+    await server.release(BulkDeletePantryItemsDocument);
     await act(() => oatSaid);
     const riceSaid = nextSaid();
-    takeAction('Rice', 'delete');
+    takeRowAction('Rice', 'delete');
+    confirmAlert();
     await act(() => riceSaid);
-    expect(saidRecorded()).toEqual([
-      'Deleted Oat milk | And Oat drink, with their place, minimum and history',
-      'Deleted Rice | With its place, minimum and history',
-    ]);
+    expect(saidRecorded()).toEqual(['Deleted Oat milk', 'Deleted Rice']);
 
     await pickPlace('all');
-    takeAction('Eggs', 'delete');
-    await server.answered(DeletePantryItemDocument, 4);
-    expect(saidRecorded()).toHaveLength(2);
+    const eggsSaid = nextSaid();
+    takeRowAction('Eggs', 'delete');
+    expect(lastAlert().body).toBe(t('deleteItem.takes'));
+    confirmAlert();
+    await act(() => eggsSaid);
+    expect(saidRecorded().at(-1)).toBe('Deleted Eggs');
   });
 
   it('is said to have gone to the filter, unless another row holds the food', async () => {
@@ -748,7 +753,7 @@ describe('food that has run out', () => {
     expect(screen.getByText(t('pantryScreen.allOutTitle'))).toBeVisible();
     await user.press(screen.getByText(t('pantryScreen.showOutOfStock')));
 
-    takeAction('Milk', 'restock');
+    takeRowAction('Milk', 'restock');
     await save();
     await server.receives(RestockPantryItemDocument);
     expect(screen.getByText(t('pantryScreen.nothingOutTitle'))).toBeVisible();
@@ -773,7 +778,7 @@ describe('food that has run out', () => {
       'delete',
     ]);
 
-    takeAction('Milk', 'fixCount');
+    takeRowAction('Milk', 'fixCount');
     fireEvent.changeText(screen.getByTestId(pantryTestIDs.countAmount), '2');
     fireEvent.press(screen.getByTestId(pantryTestIDs.countAlreadyHere));
     await userEvent.setup().press(screen.getByTestId(pantryTestIDs.countSave));
@@ -837,7 +842,7 @@ describe('food that has run out', () => {
     });
     await pickPlace('outOfStock');
 
-    takeAction('Milk', 'restock');
+    takeRowAction('Milk', 'restock');
     await save();
     await pickPlace('all');
 

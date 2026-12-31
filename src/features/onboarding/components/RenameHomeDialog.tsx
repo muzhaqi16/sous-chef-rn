@@ -8,7 +8,7 @@ import { Button } from '#components/molecules/Button';
 import { Dialog, DialogBody, DialogFooter } from '#components/templates/Dialog';
 import { cleanName, reportValidationErrors } from '#utils/validation/common';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
-import { renameHomeSchema } from './renameHomeFormConfig';
+import { renameHomeSchema } from '#features/onboarding/utils/renameHomeFormConfig';
 
 interface RenameHomeDialogProps {
   visible: boolean;

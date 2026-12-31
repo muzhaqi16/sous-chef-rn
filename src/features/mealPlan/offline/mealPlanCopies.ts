@@ -1,14 +1,15 @@
 /**
  * Copies the device makes from what it holds: a plan onto new dates, a plan
- * laid from a template, a template cut from a plan and a template's copy; and
- * a week of dinners the person accepted. Each is a create plus one per meal (a
- * template's meals ride in its create), every row minted here, so a replay
+ * laid from a template, a template cut from a plan and a template's copy, each
+ * one create, whatever it holds; and a week of dinners the person accepted, a
+ * create per plan and per dinner. Every row's id is known here, so a replay
  * converges on it.
  */
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { heldPlanNow } from '#entities/mealPlan/mealPlanData';
 import { heldTemplateNow } from '#entities/mealPlan/mealTemplateData';
 import type { AcceptedWeek } from '#features/mealPlan/domain/acceptedWeek';
+import type { LeftOutMeal } from '#features/mealPlan/domain/leftOutMeal';
 import {
   duplicatePlan,
   type DerivedPlan,
@@ -36,26 +37,13 @@ interface Made {
   readonly status: 'made';
   readonly id: string;
   readonly copied: number;
-  /** Meals naming neither a recipe nor themselves, which nothing can send. */
-  readonly skipped: number;
+  readonly leftOut: readonly LeftOutMeal[];
 }
 
 /** `unheld`: the device holds nothing to copy. `failed`: the create was refused, and said so. */
 type NotMade = { readonly status: 'unheld' } | { readonly status: 'failed' };
 
-export type TemplateCopy =
-  | (Made & {
-      /** Meals left out because another holds their day and meal type. */
-      readonly crowdedOut: number;
-    })
-  | NotMade;
-
-export type PlanCopy =
-  | (Made & {
-      /** The first meal that did not land: the plan stands, so it is reported in place of the success. */
-      readonly failedMeal: SettledFailure | null;
-    })
-  | NotMade;
+type Copy = Made | NotMade;
 
 /** What became of a batch of meals. */
 interface SentMeals {
@@ -72,6 +60,19 @@ export type WeekAdded =
 
 const UNHELD: NotMade = { status: 'unheld' };
 
+/** A copy as made: `sent` meals, less those the server left out of it. */
+const made = (
+  id: string,
+  sent: number,
+  unsent: readonly LeftOutMeal[],
+  refused: readonly LeftOutMeal[],
+): Made => ({
+  status: 'made',
+  id,
+  copied: sent - refused.length,
+  leftOut: [...unsent, ...refused],
+});
+
 export function useMealPlanCopies() {
   const { createMealPlan, creating } = useCreateMealPlan();
   const { createMeal, creating: addingMeals } = useCreatePlannedMeal();
@@ -79,7 +80,9 @@ export function useMealPlanCopies() {
     useCreateMealTemplate();
 
   /** Sends each meal, the ones after a refusal too. */
-  const sendMeals = async (meals: DerivedPlan['meals']): Promise<SentMeals> => {
+  const sendMeals = async (
+    meals: AcceptedWeek['meals'],
+  ): Promise<SentMeals> => {
     const landed: string[] = [];
     let failedMeal: SettledFailure | null = null;
     for (const meal of meals) {
@@ -92,44 +95,31 @@ export function useMealPlanCopies() {
 
   const sendPlan = async ({
     plan,
+    source,
     meals,
-    skipped,
-  }: DerivedPlan): Promise<PlanCopy> => {
-    const created = await createMealPlan(plan);
-    if (created.status === 'failed') return { status: 'failed' };
-
-    const { failedMeal } = await sendMeals(meals);
-    return {
-      status: 'made',
-      id: plan.id,
-      copied: meals.length,
-      skipped: skipped.length,
-      failedMeal,
-    };
+    leftOut,
+  }: DerivedPlan): Promise<Copy> => {
+    const created = await createMealPlan(plan, { copied: { source, meals } });
+    return created.status === 'failed'
+      ? { status: 'failed' }
+      : made(plan.id, meals.length, leftOut, created.leftOut);
   };
 
   const sendTemplate = async ({
     template,
-    skipped,
-  }: DerivedTemplate): Promise<TemplateCopy> => {
-    if (!(await createTemplate(template))) return { status: 'failed' };
-    const crowdedOut = skipped.filter(
-      ({ reason }) => reason === 'slot-taken',
-    ).length;
-    return {
-      status: 'made',
-      id: template.id,
-      copied: template.meals.length,
-      skipped: skipped.length - crowdedOut,
-      crowdedOut,
-    };
+    leftOut,
+  }: DerivedTemplate): Promise<Copy> => {
+    const created = await createTemplate(template);
+    return created
+      ? made(template.id, template.meals.length, leftOut, created.leftOut)
+      : { status: 'failed' };
   };
 
   /** A plan of the same length from `startsOn`, a `LocalDate` key. */
   const copyPlan = async (
     planId: string,
     { name, startsOn }: { readonly name: string; readonly startsOn: string },
-  ): Promise<PlanCopy> => {
+  ): Promise<Copy> => {
     const source = heldPlanNow(planId);
     if (!source) return UNHELD;
     return sendPlan(
@@ -141,7 +131,7 @@ export function useMealPlanCopies() {
   const layTemplate = async (
     templateId: string,
     laying: PlanLaying,
-  ): Promise<PlanCopy> => {
+  ): Promise<Copy> => {
     const source = heldTemplateNow(templateId);
     if (!source) return UNHELD;
     return sendPlan(
@@ -153,7 +143,7 @@ export function useMealPlanCopies() {
   const cutTemplate = async (
     planId: string,
     cut: TemplateCut,
-  ): Promise<TemplateCopy> => {
+  ): Promise<Copy> => {
     const source = heldPlanNow(planId);
     if (!source) return UNHELD;
     return sendTemplate(templateFromPlan(source, cut));
@@ -162,7 +152,7 @@ export function useMealPlanCopies() {
   const copyTemplate = async (
     templateId: string,
     name: string,
-  ): Promise<TemplateCopy> => {
+  ): Promise<Copy> => {
     const source = heldTemplateNow(templateId);
     if (!source) return UNHELD;
     return sendTemplate(duplicateTemplate(source, { newName: name }));

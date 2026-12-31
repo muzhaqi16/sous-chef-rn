@@ -9,7 +9,11 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
-import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import {
+  BulkDeletePantryItemsDocument,
+  DeletePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
+import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { usePantryItemMutations } from '../usePantryItemMutations';
 
@@ -82,37 +86,74 @@ describe('usePantryItemMutations', () => {
       quantity,
       foodId: 'food-oat',
     });
+  /** Three brands of a finished food. */
+  const finished = [oats('item-1', 0), oats('item-2', 0), oats('item-3', 0)];
+
   it.each([
-    [
-      'every brand of a finished food, the one asked for last',
-      [oats('item-1', 0), oats('item-2', 0), oats('item-3', 0)],
-      ['item-2', 'item-3', 'item-1'],
-    ],
     [
       'only a finished brand of a food another still holds',
       [oats('item-1', 0), oats('item-2', 0), oats('item-3', 1)],
-      ['item-1'],
     ],
     [
       'only the brand asked for while it holds some',
       [oats('item-1', 1), oats('item-2', 0)],
-      ['item-1'],
     ],
-  ])('takes away %s', async (_, items, deleted) => {
+  ])('takes away %s', async (_, items) => {
     const server = new EdgeServer();
     const { result } = removalOver(server, 'pantry-1', items);
 
     act(() => {
       void result.current.write.removeItem('item-1');
     });
-    await server.receives(DeletePantryItemDocument, deleted.length);
+    await server.receives(DeletePantryItemDocument);
 
-    expect(server.requestsFor(DeletePantryItemDocument)).toEqual(
-      deleted.map(id => ({ input: { id } })),
-    );
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
+      { input: { id: 'item-1' } },
+    ]);
     expect(result.current.shown).toEqual(
-      items.map(({ id }) => id).filter(id => !deleted.includes(id)),
+      items.map(({ id }) => id).filter(id => id !== 'item-1'),
     );
+  });
+
+  it.each([
+    ['takes away every brand of a finished food in one request', null, []],
+    [
+      'brings back only the brand the server refused, saying so',
+      ErrorCode.Forbidden,
+      ['item-2'],
+    ],
+    ['counts a brand the server no longer has as gone', ErrorCode.NotFound, []],
+  ])('%s', async (_, code, left) => {
+    const server = new EdgeServer().answersFrom(
+      BulkDeletePantryItemsDocument,
+      ({ input }) => ({
+        bulkDeletePantryItems: {
+          __typename: 'BulkDeletePantryItemsPayload',
+          results: input.ids.map((id: string) => {
+            const isRefused = code !== null && id === 'item-2';
+            return {
+              pantryItemId: id,
+              didSucceed: !isRefused,
+              failure: isRefused
+                ? { code, disposition: ErrorDisposition.Fail, issues: [] }
+                : null,
+            };
+          }),
+        },
+      }),
+    );
+    const { result } = removalOver(server, 'pantry-1', finished);
+
+    expect(await remove(result)).toBe(left.length === 0);
+
+    const [asked, ...more] = server.requestsFor(BulkDeletePantryItemsDocument);
+    expect(more).toEqual([]);
+    expect(asked).toEqual({
+      input: { ids: expect.arrayContaining(['item-1', 'item-2', 'item-3']) },
+    });
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
+    expect(result.current.shown).toEqual(left);
+    expect(alertService.alert).toHaveBeenCalledTimes(left.length);
   });
 
   it('counts a stack the server no longer has as removed, saying nothing', async () => {

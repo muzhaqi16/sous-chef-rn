@@ -11,13 +11,12 @@ import type { Refusal } from '#domain/refusal';
 import { isTranslationKey, t, type TranslationKey } from '#i18n';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import {
-  elementResultsOf,
   extractMutationPayload,
   firstIssuePath,
   isErrorTypename,
-  isRefusedElement,
   lastNamedSegment,
   namedSegments,
+  refusedElementsOf,
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -25,7 +24,7 @@ import {
   isVersionConflictCode,
 } from '#apollo/utils/versionConflict';
 import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import {
   asDisposition,
   getTopLevelGraphQLError,
@@ -73,6 +72,8 @@ export interface Settled<TData> {
    * told it. The rest of the batch landed; that element's rows go.
    */
   refusedElement?: SettledFailure;
+  /** Every element it refused, by its place in the request; the first among them. */
+  refusedElements?: ReadonlyMap<number, SettledFailure>;
   /** What a failure was thrown or resolved as; absent for a refusal member. */
   error?: unknown;
 }
@@ -134,10 +135,13 @@ type MutationResult<TData> = { data?: TData | null; error?: unknown };
 const stringOrNull = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : null;
 
+/** A path inside one of a batch's elements: `items[2].stockAmount` is `stockAmount`. */
+const LISTED_IN = /^(?:input\.)?\w+\[\d+\]\.?/;
+
 // A nested input's field gets its own copy, which the last segment alone
 // (`size`) cannot name; `input.` is the argument, not part of the field.
 const fieldPathKey = (path: string | null | undefined): string | null => {
-  const segments = namedSegments(path);
+  const segments = namedSegments(path?.replace(LISTED_IN, ''));
   if (segments[0] === 'input') segments.shift();
   if (segments.length < 2) return null;
   return segments
@@ -397,24 +401,26 @@ export const refusalText = (
     { fallback },
   ).body;
 
-/** An applied batch's first refused element, described as a refusal member is. */
-function refusedElementOf(
+/** An applied batch's refused elements, each described as a refusal member is. */
+function refusedOf(
   data: unknown,
   options: SettleOptions,
-): SettledFailure | undefined {
-  const [refused] = elementResultsOf(extractMutationPayload(data)).flatMap(
-    result =>
-      isRefusedElement(result)
-        ? [isRecord(result.failure) ? result.failure : {}]
-        : [],
+): Pick<Settled<unknown>, 'refusedElement' | 'refusedElements'> {
+  const refusedElements = new Map(
+    refusedElementsOf(extractMutationPayload(data), options).map(
+      ({ at, failure }) => [
+        at,
+        describe(failureFromPayload(failure), undefined, options),
+      ],
+    ),
   );
-  if (!refused) return undefined;
-  const failure = failureFromPayload(refused);
+  const [refusedElement] = refusedElements.values();
+  if (!refusedElement) return {};
   Telemetry.increment('mutation_refused_total', 1, {
     operation: operationNameOf(options.document),
-    code: failure.code ?? 'none',
+    code: refusedElement.code ?? 'none',
   });
-  return describe(failure, undefined, options);
+  return { refusedElement, refusedElements };
 }
 
 /**
@@ -468,14 +474,10 @@ export async function settleMutation<TData>(
 
   const classified = classify(result, thrown, options.removal ?? false);
   if (classified.status !== 'failed') {
-    const refusedElement =
-      classified.status === 'applied'
-        ? refusedElementOf(result?.data, options)
-        : undefined;
     return {
       status: classified.status,
       data: result?.data,
-      ...(refusedElement && { refusedElement }),
+      ...(classified.status === 'applied' && refusedOf(result?.data, options)),
     };
   }
 

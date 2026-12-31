@@ -7,15 +7,14 @@ import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
 import { translateIn } from '#i18n';
 import { errorService } from '#services/errorService';
+import { toastService } from '#services/toastService';
 import {
   useAddPantryItemToShoppingList,
   type StackToRestock,
 } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
-import {
-  useCorrectPackageSize,
-  useUpdatePantryItem,
-} from '#features/pantry/offline/pantryData';
+import { useSizeCorrection } from '#features/pantry/hooks/useSizeCorrection';
+import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
 import { isDueCheck, readExpiry } from '#domain/expiry';
 import type { ExpiryKind } from '#domain/expiry';
@@ -28,7 +27,7 @@ import {
   unitLabel,
 } from '#utils/formatQuantity';
 import { destructiveConfirm } from '#services/destructiveConfirm';
-import { useFinishedFood } from '#features/pantry/hooks/useFinishedFood';
+import { askToDelete, deletedText } from '#features/pantry/hooks/finishedFood';
 import { useBatchOpening } from '#features/pantry/hooks/useBatchOpening';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import type {
@@ -137,8 +136,6 @@ export function usePantryItemDetailActions({
     pantryId: resolvedPantryId ?? '',
   });
 
-  const { otherNamesOf } = useFinishedFood();
-
   const { addToList } = useAddPantryItemToShoppingList();
 
   const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste();
@@ -149,7 +146,7 @@ export function usePantryItemDetailActions({
     openBatch: handleConfirmOpened,
   } = useBatchOpening(itemId);
 
-  const { correctPackageSize } = useCorrectPackageSize();
+  const { correctSize } = useSizeCorrection(itemId);
   const { recordUsage } = useRecordPantryUsage();
   const { updatePantryItem } = useUpdatePantryItem();
   const today = useToday();
@@ -161,29 +158,24 @@ export function usePantryItemDetailActions({
       alertService.alert(t('labels.error'), t('errors.deleteItemFailed'));
       return;
     }
+    const said = deletedText(itemId);
     // Leaves at once, as the removal lands on the device before the API
     // answers. A refusal puts the row back in the list, and `removeItem` says so.
     goBack();
-    void removeItem(itemId).catch((error: unknown) => {
-      errorService.reportError(error, {
-        operation: 'PantryItemDetail.deleteItem',
-      });
-      alertService.alert(t('labels.error'), t('errors.deleteItemFailed'));
-    });
-  };
-
-  const handleDelete = () => {
-    const name = item?.name;
-    const others = otherNamesOf(itemId);
-    alertService.alert(
-      // Names what goes, so the confirmation can't be read against another item.
-      name ? t('labels.deleteNamed', { name }) : t('labels.delete'),
-      others
-        ? t('deleteItem.takesOthers', { names: others })
-        : t('deleteItem.takes'),
-      destructiveConfirm(t('labels.delete'), confirmDelete),
+    void removeItem(itemId).then(
+      isGone => {
+        if (isGone && said) toastService.success(said);
+      },
+      (error: unknown) => {
+        errorService.reportError(error, {
+          operation: 'PantryItemDetail.deleteItem',
+        });
+        alertService.alert(t('labels.error'), t('errors.deleteItemFailed'));
+      },
     );
   };
+
+  const handleDelete = () => askToDelete(itemId, confirmDelete);
 
   const handleAddToShoppingList = async () => {
     if (!item) return;
@@ -261,7 +253,7 @@ export function usePantryItemDetailActions({
     input: PackageSizeCorrectionInput,
   ): Promise<string | null> => {
     if (!correctingBatchId) return null;
-    return correctPackageSize(itemId, correctingBatchId, input);
+    return correctSize(correctingBatchId, input);
   };
 
   // Taken from the batch picked, which the server never swaps for another. The

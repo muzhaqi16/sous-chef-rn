@@ -124,13 +124,17 @@ export function useTemplateMealWrites() {
       {
         entity: { __typename: 'MealTemplateItem', id },
         fields: { ...same, ...named },
+        ofId: held.templateId,
       },
     );
     return settled.status !== 'failed';
   };
 
   const removeMeal = async (id: string): Promise<boolean> => {
-    const settled = await remove.send({ input: { id } });
+    const settled = await remove.send(
+      { input: { id } },
+      { ofId: heldTemplateMeal(id)?.templateId },
+    );
     return settled.status !== 'failed';
   };
 

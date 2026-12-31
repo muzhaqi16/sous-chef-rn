@@ -91,14 +91,6 @@ export function resolveImageUrl(
 
 // --- Gallery (Item.photos) ---
 
-/**
- * Not a product limit — `MultiImagePicker` caps uploads at 6. This bounds PUBLIC
- * catalog items, which aggregate provider images. Sized to hold the whole
- * perspective set (7) plus one, since `galleryPhotos` reserves a slot per
- * perspective before filling the rest.
- */
-export const MAX_GALLERY_PHOTOS = 8;
-
 /** The `Item.photos` shape these helpers need. Structural so the generated
  *  fragment type satisfies it without a cast. */
 export interface PhotoLike {
@@ -121,48 +113,6 @@ export function photoDisplayUrl(
     if (variant) return variant.url;
   }
   return photo.url;
-}
-
-/**
- * Structural rather than a generic constraint: constraining `T` makes TS infer
- * the constraint for a possibly-undefined argument and erase the element type at
- * every call site. A masked ref reads null, degrading to a plain in-order slice.
- */
-function readPerspective(photo: unknown): string | null {
-  if (
-    typeof photo !== 'object' ||
-    photo === null ||
-    !('perspective' in photo)
-  ) {
-    return null;
-  }
-  const value = photo.perspective;
-  return typeof value === 'string' ? value : null;
-}
-
-/**
- * Capped at `MAX_GALLERY_PHOTOS`, but a plain `slice(0, N)` is WRONG:
- * `Item.photos` puts an unbounded featured run before the front/back/
- * nutrition_label/… perspectives, so a slot is reserved per distinct perspective
- * first. Selection never changes ORDER — the gallery's paging depends on it.
- */
-export function galleryPhotos<T>(photos: readonly T[] | null | undefined): T[] {
-  if (!photos || photos.length === 0) return [];
-  if (photos.length <= MAX_GALLERY_PHOTOS) return [...photos];
-
-  const keep = new Set<number>();
-  const seenPerspectives = new Set<string>();
-  photos.forEach((photo, index) => {
-    const perspective = readPerspective(photo);
-    if (!perspective || seenPerspectives.has(perspective)) return;
-    seenPerspectives.add(perspective);
-    if (keep.size < MAX_GALLERY_PHOTOS) keep.add(index);
-  });
-  for (let i = 0; i < photos.length && keep.size < MAX_GALLERY_PHOTOS; i += 1) {
-    keep.add(i);
-  }
-
-  return [...keep].sort((a, b) => a - b).flatMap(index => photos[index] ?? []);
 }
 
 // =============================================================================

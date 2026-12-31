@@ -5,7 +5,7 @@ import { answerPushAsk } from '#store/accessors';
 import { usePushAskAnswered, useAccountUser } from '#store/useAppStore';
 import { useNotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
 import { featureHintsSuppressed } from '#hooks/settings/useFeatureHint';
-import { useUnpromptedSlot } from '#hooks/ui/tutorialSession';
+import { useUnpromptedSlot } from '#hooks/app/tutorialSession';
 import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
 import { useSoonestDatedItem } from '#features/pantry/hooks/useSoonestDatedItem';
 import { useTurnOnPush } from './useTurnOnPush';

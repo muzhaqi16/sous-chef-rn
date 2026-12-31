@@ -9,16 +9,7 @@ import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAut
 import { Button } from '#components/molecules/Button';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-
-export interface UnitEntry {
-  id: string;
-  unitId?: string;
-  unitName?: string;
-  packageSize?: string;
-  isDefault?: boolean;
-  contentUnitId?: string;
-  contentUnitName?: string;
-}
+import type { UnitEntry } from '#features/catalog/utils/addItemFormConfig';
 
 interface UnitEntryListProps {
   entries: UnitEntry[];

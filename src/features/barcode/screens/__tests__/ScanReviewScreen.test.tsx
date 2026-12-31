@@ -36,6 +36,7 @@ import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import {
+  addRequests,
   addsSent,
   aKitchen,
   anApiKnowing,
@@ -52,6 +53,7 @@ import { barcodeScreens } from '../registration';
 const t = translateIn('barcode');
 
 const BEANS_CODE = '4000000000017';
+const WATER_CODE = '4000000000024';
 const BEANS: ProductSeed = {
   id: 'item-beans',
   name: 'Beans',
@@ -156,10 +158,16 @@ const putIn = async (control: string, place: string) => {
     .press(within(screen.getByTestId(control)).getByText(place));
 };
 
-/** Adds the list to the pantry, once `adds` have reached the server. */
-const save = async (server: EdgeServer, adds: number) => {
+/** Adds the list to the pantry: one product by itself, several in one request. */
+const save = async (server: EdgeServer, products: number) => {
+  const sent = addRequests(server).length;
   await press(barcodeTestIDs.scanSave);
-  await server.answered(CreatePantryItemDocument, adds);
+  await settled();
+  expect(
+    addRequests(server)
+      .slice(sent)
+      .map(stacks => stacks.length),
+  ).toEqual([products]);
 };
 
 /** One package of the product a barcode was found as, under its row's id. */
@@ -598,7 +606,7 @@ describe('a package nobody knows', () => {
     type(barcodeTestIDs.scannedProductName, 'Plum jam');
     await keep();
     expect(row(JAM_CODE).getByText('Plum jam')).toBeVisible();
-    await save(server, 11);
+    await save(server, 1);
 
     expect(addsSent(server)[10]).toMatchObject({
       id: rowId(JAM_CODE),
@@ -756,27 +764,13 @@ describe('what the household avoids', () => {
 
 describe('a product the server refuses', () => {
   /** Refuses the tomatoes until they come with a size of the person's own. */
-  const refusingTheSize = () => {
-    const server = anApiKnowing(SHELF);
-    return server.answersFrom(CreatePantryItemDocument, ({ input }) => {
-      const sent = JSON.stringify(input);
-      return {
-        createPantryItem:
-          sent.includes('record-tomatoes') && !sent.includes('"size"')
-            ? {
-                __typename: 'ValidationError',
-                code: 'VALIDATION_FAILED',
-                disposition: 'FAIL',
-                message: 'raw server English',
-                issues: [{ path: 'stockAmount.packages.size' }],
-              }
-            : {
-                __typename: 'CreatePantryItemPayload',
-                pantryItem: { version: 1, pantryId: PANTRY_ID },
-              },
-      };
+  const refusingTheSize = () =>
+    anApiKnowing(SHELF, stack => {
+      const sent = JSON.stringify(stack);
+      return sent.includes('record-tomatoes') && !sent.includes('"size"')
+        ? { code: 'VALIDATION_FAILED', path: 'stockAmount.packages.size' }
+        : null;
     });
-  };
   const REASON = t('errors.field.stockAmountPackagesSize');
 
   it('comes back with its reason, and goes alone once corrected', async () => {
@@ -800,7 +794,7 @@ describe('a product the server refuses', () => {
     type(barcodeTestIDs.scanAmountSize, '500');
     expect(screen.getAllByText(REASON)).toHaveLength(1);
     await keep();
-    await save(server, 3);
+    await save(server, 1);
 
     const sent = addsSent(server);
     expect(sent.map(({ id }) => id)).toEqual([
@@ -811,19 +805,30 @@ describe('a product the server refuses', () => {
     expect(screen.getByText(PANTRY)).toBeVisible();
   });
 
-  it('comes back too when it was refused after waiting for a connection', async () => {
-    scanned(TOMATO_CODE);
+  it('comes back too when it was refused after waiting for a connection, each for its own reason', async () => {
+    scanned(TOMATO_CODE, BEANS_CODE, WATER_CODE);
+    const refusedOn = new Map([
+      [rowId(TOMATO_CODE), 'stockAmount.packages.unit'],
+      [rowId(BEANS_CODE), 'stockAmount'],
+    ]);
     const { server } = await openReview({
-      server: refusingTheSize(),
+      server: anApiKnowing({ ...SHELF, [WATER_CODE]: SIX_PACK }, ({ id }) => {
+        const path = refusedOn.get(String(id));
+        return path ? { code: 'VALIDATION_FAILED', path } : null;
+      }),
       realLinks: true,
     });
-    await server.answered(ItemByLookupDocument);
+    await server.answered(ItemByLookupDocument, 3);
     goOffline();
     await press(barcodeTestIDs.scanSave);
     expect(screen.getByText(PANTRY)).toBeVisible();
+    expect(addRequests(server)).toEqual([]);
 
     comeBackOnline();
     await queueDrained();
+    expect(addRequests(server)).toMatchObject([
+      [TOMATO_CODE, BEANS_CODE, WATER_CODE].map(code => ({ id: rowId(code) })),
+    ]);
     await act(async () => {
       navigationRef.navigate('Barcode', {
         screen: 'ScanReview',
@@ -833,7 +838,17 @@ describe('a product the server refuses', () => {
     await settled();
 
     expect(screen.getByText(t('scanList.notSaved'))).toBeVisible();
-    expect(row(TOMATO_CODE).getByText('Tomatoes')).toBeVisible();
+    expect(row(TOMATO_CODE).getByText(t('errors.field.unit'))).toBeVisible();
+    expect(
+      row(BEANS_CODE).getByText(t('errors.field.stockAmount')),
+    ).toBeVisible();
+    expect(screen.queryByText('Sparkling water')).toBeNull();
+
+    // Touching the list takes both back from the queue.
+    await press(barcodeTestIDs.scannedRowTakeOut(rowId(TOMATO_CODE)));
+    expect(
+      row(BEANS_CODE).getByText(t('errors.field.stockAmount')),
+    ).toBeVisible();
   });
 });
 

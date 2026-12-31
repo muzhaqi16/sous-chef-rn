@@ -6,7 +6,7 @@ import { Text } from '#components/atoms/Text';
 import { AuthWrapper } from '#features/auth/components/AuthWrapper';
 import { AuthFormTemplate } from '#features/auth/components/AuthFormTemplate';
 import { CodeInputAdapter } from '#features/auth/components/CodeInputAdapter';
-import { useUpdateUser, useAccountUser } from '#store/useAppStore';
+import { useAccountUser } from '#store/useAppStore';
 import {
   useVerifyEmail,
   type ResendVerificationOutcome,
@@ -84,7 +84,6 @@ export function CodeVerificationScreen({
 }: CodeVerificationScreenProps): React.JSX.Element | null {
   const { t } = useTranslation('auth');
   const user = useAccountUser();
-  const updateUser = useUpdateUser();
   const { skipVerification } = useEmailVerificationActions();
   const { goBack } = useAppNavigation();
   const { navigateToLogin, navigateToForgotPassword } = useAuthNavigation();
@@ -158,9 +157,6 @@ export function CodeVerificationScreen({
       leaveToSignIn();
       return;
     }
-
-    // A patch: the store's updateUser assigns these fields onto the existing user.
-    updateUser({ isEmailVerified: true });
 
     if (context === 'inApp') {
       // Pushed over the app, so it owns its dismissal — leaving it to the root

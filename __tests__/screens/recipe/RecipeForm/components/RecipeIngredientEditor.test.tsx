@@ -5,7 +5,7 @@ import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { theReference } from '#/test-utils/builders/reference';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
-import { ItemSuggestionsDocument } from '#operations/item/item.generated';
+import { ItemSuggestionsDocument } from '#features/catalog/hooks/useItemAutocomplete.generated';
 import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/RecipeIngredientEditor';
 
 const t = translateIn('recipes');

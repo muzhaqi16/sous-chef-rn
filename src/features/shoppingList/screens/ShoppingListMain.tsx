@@ -18,7 +18,7 @@ import { activeShoppingListId } from '#features/shoppingList/hooks/useActiveShop
 import type { BarAction } from '#components/molecules/BarActions';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEnabled';
-import { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
+import { useShoppingListScreen } from '#features/shoppingList/hooks/useShoppingListScreen';
 import { useListShareOffer } from '#features/shoppingList/hooks/useListShareOffer';
 import { ShoppingListModalsProvider } from '#features/shoppingList/context/ShoppingListModalsContext';
 import {
@@ -73,8 +73,9 @@ const ShoppingListMainInner: React.FC = () => {
 
   // Items are added from a sheet over the list: an offer on it waits for that.
   const inView = isFocused && !overlayOpen;
+  const { currentListId, inArchive } = screenData.state;
   return drawStockCheck({
-    listId: screenData.state.currentListId ?? null,
+    listId: inArchive ? null : currentListId ?? null,
     toBuyIds: screenData.state.rawUnpurchasedItems.map(({ id }) => id),
     inView,
     children: stockCheck => (
@@ -96,8 +97,9 @@ const ShoppingListMainBody: React.FC<{
   inView: boolean;
 }> = ({ screenData, stockCheck, isFocused, inView }) => {
   const { addButtonRect, isOverlayOpen } = useTabBarState();
+  const { currentListId, inArchive } = screenData.state;
   const shareOffer = useListShareOffer({
-    listId: screenData.state.currentListId,
+    listId: inArchive ? undefined : currentListId,
     toBuy: screenData.state.totalCountUnpurchased,
     inView: inView && !stockCheck,
   });
@@ -106,7 +108,7 @@ const ShoppingListMainBody: React.FC<{
 
   return (
     <FirstShopTourProvider
-      hasList={screenData.state.lists.length > 0}
+      hasList={screenData.state.lists.length > 0 && !inArchive}
       unpurchasedCount={screenData.state.rawUnpurchasedItems.length}
       hasPurchasedToMove={screenData.state.rawPurchasedItems.some(awaitsPantry)}
       addButtonRect={addButtonRect}
@@ -114,7 +116,7 @@ const ShoppingListMainBody: React.FC<{
       rowsMoving={offerRests !== shareOffer.open}
     >
       <ShoppingListModalsProvider
-        currentListId={screenData.state.currentListId}
+        currentListId={currentListId}
         items={[
           ...screenData.state.rawUnpurchasedItems,
           ...screenData.state.rawPurchasedItems,
@@ -141,9 +143,10 @@ const ShoppingListMainFallback: React.FC = () => {
   // The loaded header (`ShoppingListMainContent`), over the list
   // `useShoppingListSelection` picks: the persisted pick, else the default.
   const selectedId = useSelectedShoppingListId();
-  const { lists } = useShoppingListsQuery();
+  const { lists, archivedLists } = useShoppingListsQuery();
   const listId = selectedId ?? activeShoppingListId(lists, null);
-  const list = lists.find(summary => summary.id === listId);
+  const everyList = [...lists, ...archivedLists];
+  const list = everyList.find(summary => summary.id === listId);
   const budgetAndPricesEnabled = useBudgetAndPricesEnabled();
   const storeModeEnabled = useStoreModeEnabled();
   const headerActions: BarAction[] = [];
@@ -168,7 +171,7 @@ const ShoppingListMainFallback: React.FC = () => {
   return (
     <Screen
       header={
-        lists.length > 0
+        everyList.length > 0
           ? {
               variant: 'tab',
               title: list?.name ?? t('labels.shoppingList'),

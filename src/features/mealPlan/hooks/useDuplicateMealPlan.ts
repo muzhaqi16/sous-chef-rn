@@ -1,3 +1,4 @@
+import { useSayLeftOut } from '#features/mealPlan/hooks/useSayLeftOut';
 import { useMealPlanCopies } from '#features/mealPlan/offline/mealPlanCopies';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
@@ -15,6 +16,7 @@ export interface DuplicateMealPlanOptions {
 /** Copies a plan the device holds onto new dates, offline too, and says how it went. */
 export function useDuplicateMealPlan() {
   const { copyPlan, creatingPlan } = useMealPlanCopies();
+  const sayLeftOut = useSayLeftOut();
 
   const duplicate = async (options: DuplicateMealPlanOptions) => {
     const copy = await copyPlan(options.mealPlanId, {
@@ -28,20 +30,12 @@ export function useDuplicateMealPlan() {
     // A refused create has already been reported.
     if (copy.status === 'failed') return null;
 
-    if (copy.failedMeal) {
-      toastService.error(copy.failedMeal.body);
-    } else {
-      toastService.success(t('toasts.mealPlanDuplicated'));
-    }
-    if (copy.skipped > 0) {
-      toastService.info(
-        t('duplicatePlan.someSkipped', { count: copy.skipped }),
-      );
-    }
+    toastService.success(t('toasts.mealPlanDuplicated'));
+    sayLeftOut(copy.leftOut);
     Telemetry.trackEvent('meal_plan_duplicated', {
       meal_plan_id: options.mealPlanId,
       copied_meals: copy.copied,
-      skipped_meals: copy.skipped,
+      skipped_meals: copy.leftOut.length,
     });
 
     return { mealPlanId: copy.id, mealCount: copy.copied };

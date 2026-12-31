@@ -10,6 +10,7 @@ import { Text } from '#components/atoms/Text';
 import type { RecipeReview } from '#entities/recipe/domain/recipe';
 import { formatRelativeToNow } from '#utils/formatters/date';
 import { useUser } from '#store/useAppStore';
+import { reportableAuthorId } from '#features/recipes/domain/recipeRights';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
 interface ReviewCardProps {
@@ -39,9 +40,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
     ? author.name ?? t('labels.someone')
     : t('labels.deletedUser');
   const avatar = author?.avatarUrl;
-  const authorId = author?.id;
-  const reportable =
-    !!onReport && !!viewer && !!authorId && authorId !== viewer.id;
+  const reportedAuthorId = reportableAuthorId(author, viewer?.id);
 
   return (
     <View style={styles.container}>
@@ -90,13 +89,13 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
             )}
           </View>
         )}
-        {!!reportable && (
+        {!!onReport && !!reportedAuthorId && (
           <IconButton
             name="flag-outline"
             size="xsPlus"
             tone="textSecondary"
             pulled
-            onPress={() => onReport(authorId)}
+            onPress={() => onReport(reportedAuthorId)}
             accessibilityLabel={t('reports.reportReview')}
             accessibilityRole="button"
             testID={recipesTestIDs.reviewReportButton(review.id)}

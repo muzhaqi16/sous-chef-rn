@@ -30,6 +30,7 @@ describe('useShoppingListPermissions', () => {
       canMarkPurchased: false,
       canEditList: false,
       resolved: false,
+      inArchive: false,
     });
   });
 

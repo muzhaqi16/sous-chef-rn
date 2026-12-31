@@ -9,8 +9,8 @@ import {
   useSetOnboardingSetupStatus,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { unreadAccountState } from '#features/onboarding/utils/unreadAccountState';
-import { useOnboardingInvites } from '#features/onboarding/screens/useOnboardingInvites';
-import { routesToResume } from '#features/onboarding/screens/useOnboardingNavigation';
+import { useOnboardingInvites } from '#features/onboarding/hooks/useOnboardingInvites';
+import { routesToResume } from '#features/onboarding/hooks/useOnboardingStepContext';
 
 interface OnboardingSetupRunnerProps {
   /** The onboarding stack's own navigation, from its layout. */

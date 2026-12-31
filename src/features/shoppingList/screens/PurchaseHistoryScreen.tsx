@@ -4,6 +4,8 @@ import { useTranslation } from '#i18n';
 import type { StaticScreenProps } from '@react-navigation/native';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
 import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
+import { unitPriceBesideTotal } from '#entities/shoppingList/domain/purchasePrice';
+import { purchaseSpend } from '#features/shoppingList/domain/purchaseSpend';
 import { useItemPurchaseHistory } from '#features/shoppingList/hooks/useItemPurchaseHistory';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon, type IconName } from '#components/atoms/Icon';
@@ -13,15 +15,15 @@ import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
-import { moneyByCurrency, resolveCurrency, type Money } from '#domain/money';
+import { moneyByCurrency, type Money } from '#domain/money';
 import {
+  useCurrencyDecimals,
   useFormatCurrency,
   useMoney,
   usePreferredCurrency,
   type FormatMoney,
 } from '#hooks/settings/useMoney';
-import { formatDateTime, formatMonthDayYear } from '#utils/formatters/date';
-import { isCalendarDayInstant, purchaseDay } from '#domain/dateKey';
+import { purchasedAtText } from '#features/shoppingList/utils/purchasedAtText';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
 import { personName } from '#utils/formatters/memberFormatters';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
@@ -33,12 +35,6 @@ type RouteParams = {
   itemId: string;
   itemName: string;
 };
-
-// A receipt records its day and no time, so it shows as that day alone.
-const formatDate = (dateString: string) =>
-  isCalendarDayInstant(dateString)
-    ? formatMonthDayYear(purchaseDay(dateString))
-    : formatDateTime(new Date(dateString));
 
 // null for a missing/zero amount, so an auto-recorded purchase omits the row
 // rather than show "$0.00". Formatted from the ISO code, not `currencySymbol`,
@@ -52,38 +48,6 @@ const formatPrice = (
   // totals below, so suppressing its own row would disagree with them.
   if (price == null) return null;
   return money(price);
-};
-
-/**
- * Spend and the average purchase per currency (never summed across), in order
- * of first appearance. Priced purchases only: a NULL price is unknown, not zero,
- * while a RECORDED zero was entered and counts.
- */
-const spendByCurrency = (
-  purchases: readonly ItemPurchase[],
-  preferredCurrency: string,
-) => {
-  const tallies = new Map<string, { total: number; count: number }>();
-  for (const { totalPrice } of purchases) {
-    if (totalPrice == null) continue;
-    const code = resolveCurrency(totalPrice.currencyCode, preferredCurrency);
-    const tally = tallies.get(code) ?? { total: 0, count: 0 };
-    tallies.set(code, {
-      total: tally.total + totalPrice.amount,
-      count: tally.count + 1,
-    });
-  }
-  const entries = [...tallies];
-  return {
-    totals: entries.map(([currencyCode, { total }]) => ({
-      currencyCode,
-      amount: total,
-    })),
-    averages: entries.map(([currencyCode, { total, count }]) => ({
-      currencyCode,
-      amount: total / count,
-    })),
-  };
 };
 
 /** One fact about a purchase on a line of its own: its icon, label and value. */
@@ -117,10 +81,10 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
   // Off, a purchase reads as when and how much, with no price.
   const showPrices = useBudgetAndPricesEnabled();
   const priceText = showPrices ? formatPrice(purchase.totalPrice, money) : null;
-  // At quantity 1 the per-unit price IS the total. Every other quantity gets
-  // the rate — a fractional one most of all.
-  const perUnitText =
-    purchase.quantity !== 1 ? formatPrice(purchase.unitPrice, money) : null;
+  const perUnitText = formatPrice(
+    unitPriceBesideTotal(purchase.unitPrice, purchase.quantity),
+    money,
+  );
 
   return (
     <RowCard>
@@ -133,7 +97,7 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
               </Text>
             </View>
             <Text role="label" style={styles.purchaseDate}>
-              {formatDate(purchase.purchasedAt)}
+              {purchasedAtText(purchase.purchasedAt)}
             </Text>
           </View>
 
@@ -265,12 +229,14 @@ export const PurchaseHistoryScreen: React.FC<
   } = useItemPurchaseHistory(itemId);
   const preferredCurrency = usePreferredCurrency();
   const money = useFormatCurrency();
+  const decimalsOf = useCurrencyDecimals();
 
   // With no priced purchase the spend is unknown, never zero. The API states no
   // money totals, so they stay unknown until every page is loaded.
-  const spend = spendByCurrency(
+  const spend = purchaseSpend(
     hasNextPage ? [] : purchases,
     preferredCurrency,
+    decimalsOf,
   );
   const totalSpent = moneyByCurrency(spend.totals, money) ?? UNKNOWN_AMOUNT;
   const averageSpent = moneyByCurrency(spend.averages, money) ?? UNKNOWN_AMOUNT;

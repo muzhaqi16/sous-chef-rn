@@ -7,6 +7,7 @@ import type {
   NewPantryItemPreview,
   NewStackAmount,
   NewStackItem,
+  PantryAdd,
 } from '#entities/pantryItem/domain/newPantryItem';
 import { localIntakeRow } from '#entities/pantryItem/localIntake';
 import { stockAmountInputOf } from '#entities/pantryItem/stockAmountInput';
@@ -22,11 +23,17 @@ import type {
 } from '#graphql/generated/schemaTypes';
 import { todayKey } from '#utils/dateUtils';
 import { generateEntityId } from '#utils/generateEntityId';
-import { createPantryItemWrite, type CreateItemInputs } from './localWrites';
+import {
+  bulkCreatePantryItemsWrite,
+  createPantryItemWrite,
+} from './localWrites';
 import { PIECE_REF } from '#entities/unit/domain/unit';
 import { measurementProfileInputOf } from '#entities/pantryItem/stockAmountInput';
 import { unitPriceInputOf } from '#entities/currency/moneyInput';
 import { packageSizeInputOf, unitNamedBy } from './stackInputs';
+
+/** The API's cap on the stacks one request adds. */
+export const STACKS_PER_ADD = 50;
 
 /** The two ways an amount names its unit. */
 interface MeasuredIn {
@@ -143,12 +150,30 @@ const purchaseInputOf = (
   ...(costPerUnit && { unitPrice: unitPriceInputOf(costPerUnit, unit) }),
 });
 
+/** What a stack's add sends, and the row it shows until the server answers. */
+function intakeOf(
+  id: string,
+  pantryId: string,
+  itemName: string,
+  stack: NewPantryItem,
+  preview: NewPantryItemPreview | undefined,
+): { input: CreatePantryItemInput & { id: string }; row: LocalPantryItem } {
+  const sent = createInputOf(stack);
+  const local: Omit<LocalPantryItem, 'pantryId' | 'itemName'> | undefined =
+    preview && { ...preview, tags: preview.tags && [...preview.tags] };
+  return {
+    input: { ...sent, id, pantryId, today: todayKey() },
+    row: localIntakeRow(pantryId, itemName, sent, local),
+  };
+}
+
 /**
- * The pantry's one create, sent forced under the `id` minted for it: the server joins a
+ * The pantry's creates, sent forced under the ids minted for them: the server joins a
  * stack of the product it holds where the amount converts, else opens one.
  */
 export function useSendPantryIntake(settle: WriteSettle) {
   const create = useLocalWrite(createPantryItemWrite, settle);
+  const createMany = useLocalWrite(bulkCreatePantryItemsWrite, settle);
 
   const send = (
     id: string,
@@ -158,19 +183,27 @@ export function useSendPantryIntake(settle: WriteSettle) {
     preview: NewPantryItemPreview | undefined,
     settleNow: Partial<WriteSettle>,
   ) => {
-    const sent = createInputOf(stack);
-    const local: Omit<LocalPantryItem, 'pantryId' | 'itemName'> | undefined =
-      preview && { ...preview, tags: preview.tags && [...preview.tags] };
-    const inputs: CreateItemInputs = {
-      row: localIntakeRow(pantryId, itemName, sent, local),
-      now: new Date().toISOString(),
-    };
+    const { input, row } = intakeOf(id, pantryId, itemName, stack, preview);
     return create.send(
-      { input: { ...sent, id, pantryId, today: todayKey() } },
-      inputs,
+      { input },
+      { row, now: new Date().toISOString() },
       { settle: settleNow },
     );
   };
 
-  return { send, sending: create.sending };
+  /** Several in one request, up to `STACKS_PER_ADD`, each settling by itself. */
+  const sendMany = (pantryId: string, adds: readonly PantryAdd[]) => {
+    const intakes = adds.map(({ id, name, stack, local }) =>
+      intakeOf(id ?? generateEntityId(), pantryId, name, stack, local),
+    );
+    return createMany.send(
+      { input: { items: intakes.map(({ input }) => input) } },
+      {
+        rows: intakes.map(({ input: { id }, row }) => ({ ...row, id })),
+        now: new Date().toISOString(),
+      },
+    );
+  };
+
+  return { send, sendMany, sending: create.sending };
 }

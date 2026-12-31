@@ -4,14 +4,23 @@
  */
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome, type HomeMemberSeed } from '#/test-utils/builders/home';
-import { aPantry, type PantryItemSeed } from '#/test-utils/builders/pantry';
+import {
+  addsAnswered,
+  addsIn,
+  aPantry,
+  type AddRefusal,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
 import { aLookupAnswer, type ProductSeed } from '#/test-utils/builders/product';
 import { theReference } from '#/test-utils/builders/reference';
 import { EdgeServer } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import type { UnitType } from '#domain/measure';
 import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.generated';
-import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import {
+  BulkCreatePantryItemsDocument,
+  CreatePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
 import { isRecord } from '#utils/isRecord';
 
 export const PANTRY_ID = 'p-1';
@@ -73,24 +82,43 @@ const scannedCode = (lookup: unknown): string =>
     ? String(lookup.barcode.code)
     : '';
 
-/** An API that knows `products` by their barcodes and takes every add. */
+/**
+ * An API that knows `products` by their barcodes and takes every add but those
+ * `refusalOf` refuses.
+ */
 export const anApiKnowing = (
   products: Readonly<Partial<Record<string, ProductSeed>>>,
+  refusalOf: (stack: Record<string, unknown>) => AddRefusal | null = () => null,
 ) =>
   new EdgeServer()
     .answersFrom(ItemByLookupDocument, ({ lookup }) =>
       aLookupAnswer(products[scannedCode(lookup)]),
     )
-    .answersFrom(CreatePantryItemDocument, ({ input }) => ({
-      createPantryItem: {
-        __typename: 'CreatePantryItemPayload',
-        pantryItem: {
-          id: isRecord(input) ? String(input.id) : '',
-          version: 1,
-          pantryId: PANTRY_ID,
-        },
-      },
-    }));
+    .answersFrom(CreatePantryItemDocument, ({ input }) => {
+      const stack = isRecord(input) ? input : {};
+      const refusal = refusalOf(stack);
+      return {
+        createPantryItem: refusal
+          ? {
+              __typename: 'ValidationError',
+              code: refusal.code,
+              disposition: 'FAIL',
+              message: 'raw server English',
+              issues: refusal.path ? [{ path: refusal.path }] : [],
+            }
+          : {
+              __typename: 'CreatePantryItemPayload',
+              pantryItem: {
+                id: String(stack.id),
+                version: 1,
+                pantryId: PANTRY_ID,
+              },
+            },
+      };
+    })
+    .answersFrom(BulkCreatePantryItemsDocument, ({ input }) =>
+      addsAnswered(input, refusalOf),
+    );
 
 /** The barcodes looked up, in the order asked for. */
 export const codesLookedUp = (server: EdgeServer): string[] =>
@@ -99,8 +127,15 @@ export const codesLookedUp = (server: EdgeServer): string[] =>
     .map(({ lookup }) => scannedCode(lookup))
     .filter(code => code !== '');
 
-/** What each add sent, in the order received. */
-export const addsSent = (server: EdgeServer): Record<string, unknown>[] =>
+/** The stacks each request added, one or several, in the order received. */
+export const addRequests = (server: EdgeServer): Record<string, unknown>[][] =>
   server
-    .requestsFor(CreatePantryItemDocument)
-    .map(({ input }) => (isRecord(input) ? input : {}));
+    .requestsFor(BulkCreatePantryItemsDocument, CreatePantryItemDocument)
+    .map(({ input }) => {
+      const several = addsIn(input);
+      return several.length === 0 && isRecord(input) ? [input] : several;
+    });
+
+/** Each stack added, in the order received. */
+export const addsSent = (server: EdgeServer): Record<string, unknown>[] =>
+  addRequests(server).flat();

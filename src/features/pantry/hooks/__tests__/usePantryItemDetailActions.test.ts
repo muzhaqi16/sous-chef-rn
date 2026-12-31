@@ -14,7 +14,8 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
-import { holds, saidRecorded } from '#/test-utils/stockMessages';
+import { confirmAlert, lastAlert } from '#/test-utils/alerts';
+import { holds, nextSaid, saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
 import { isRecord } from '#utils/isRecord';
 import { todayKey } from '#utils/dateUtils';
@@ -107,22 +108,6 @@ function renderActions(
   return { result, server };
 }
 
-/** The last alert, as the user reads it: its title, body and buttons. */
-const lastAlert = () => {
-  const call = jest.mocked(alertService.alert).mock.calls.at(-1);
-  if (!call) throw new Error('no alert was shown');
-  const [title, body, buttons] = call;
-  return { title, body, buttons };
-};
-
-/** Presses the destructive button of the last alert. */
-const confirm = () => {
-  const button = lastAlert().buttons?.find(b => b.style === 'destructive');
-  if (!button?.onPress)
-    throw new Error('the alert offers no destructive button');
-  act(() => button.onPress?.());
-};
-
 /** The one line the add sent. */
 const sentLine = (server: EdgeServer) => {
   const [vars] = server.requestsFor(AddItemToShoppingListDocument);
@@ -182,7 +167,7 @@ describe('deleting the stack', () => {
     });
 
     act(() => result.current.actions.handleDelete());
-    confirm();
+    confirmAlert();
     await server.receives(DeletePantryItemDocument);
 
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
@@ -192,7 +177,7 @@ describe('deleting the stack', () => {
     expect(result.current.jam).not.toBeNull();
   });
 
-  it('deletes with no pantry selected, from the stack’s own', async () => {
+  it('deletes with no pantry selected, from the stack’s own, saying what went', async () => {
     const { result, server } = renderActions(
       { selectedPantryId: null },
       {
@@ -205,14 +190,16 @@ describe('deleting the stack', () => {
       },
     );
 
+    const said = nextSaid();
     act(() => result.current.actions.handleDelete());
-    confirm();
-    await server.answered(DeletePantryItemDocument);
+    confirmAlert();
+    await act(() => said);
 
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
       { input: { id: 'item-1' } },
     ]);
     expect(result.current.milk).toBeNull();
+    expect(saidRecorded()).toEqual(['Deleted Milk']);
   });
 
   it('does not pretend to delete when no pantry can be found at all', () => {
@@ -222,7 +209,7 @@ describe('deleting the stack', () => {
     });
 
     act(() => result.current.actions.handleDelete());
-    confirm();
+    confirmAlert();
 
     expect(lastAlert().title).toBe(t('labels.error'));
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
@@ -243,7 +230,7 @@ describe('deleting the stack', () => {
     );
 
     act(() => result.current.actions.handleDelete());
-    confirm();
+    confirmAlert();
     await server.answered(DeletePantryItemDocument);
 
     expect(result.current.milk).toBeNull();
@@ -265,11 +252,12 @@ describe('deleting the stack', () => {
     );
 
     act(() => result.current.actions.handleDelete());
-    confirm();
+    confirmAlert();
     await server.answered(DeletePantryItemDocument);
 
     expect(lastAlert().title).toBe(t('labels.error'));
     expect(result.current.milk).not.toBeNull();
+    expect(saidRecorded()).toEqual([]);
   });
 });
 
@@ -532,7 +520,7 @@ describe('discarding what expired', () => {
       );
 
       act(() => result.current.actions.handleDiscardExpired());
-      confirm();
+      confirmAlert();
       await server.answered(ConvertExpiredPantryItemToWasteDocument);
 
       expect(
@@ -564,7 +552,7 @@ describe('discarding what expired', () => {
     );
 
     act(() => result.current.actions.handleDiscardExpired());
-    confirm();
+    confirmAlert();
     await server.answered(ConvertExpiredPantryItemToWasteDocument);
 
     expect(lastAlert()).toMatchObject({

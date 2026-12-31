@@ -56,7 +56,10 @@ import { kitTestIDs } from '#components/testIDs';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import type { RecipeFormState } from '#features/recipes/types';
 import { recipeDetailScreens } from '../../registration';
-import { recipeFormDefaults, recipeFormSchema } from '../recipeFormConfig';
+import {
+  recipeFormDefaults,
+  recipeFormSchema,
+} from '#features/recipes/utils/recipeFormConfig';
 
 const t = translateIn('recipes');
 

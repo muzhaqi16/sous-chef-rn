@@ -298,6 +298,20 @@ describe('useSuggestItemEdit', () => {
     expect(server.requestsFor(CreateItemEditSuggestionDocument)).toEqual([]);
   });
 
+  // Saved as it stands: there is no suggestion to speak of.
+  it("sends and says nothing when the owner's own item is unchanged", async () => {
+    const server = new EdgeServer();
+
+    const outcome = await submit(
+      server,
+      snapshot({ name: 'Skim Milk', canEdit: true, canSuggest: false }),
+    );
+
+    expect(outcome).toEqual({ status: 'unchanged' });
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(server.requestsFor(UpdateItemDocument)).toEqual([]);
+  });
+
   it('uploads photos without a mutation when only images changed', async () => {
     const server = storingPhotos(suggesting());
 

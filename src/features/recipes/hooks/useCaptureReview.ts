@@ -25,13 +25,15 @@ export function useCaptureReview(recipeId: string | undefined) {
 
   const region = capture.measurementRegion;
   const measures = region
-    ? t(MEASUREMENT_BASIS_KEY[region.basis], {
-        region:
-          region.basis === 'DEFAULT'
-            ? region.region
-            : formatCountryName(region.region, t),
-      })
-    : null;
+    ? [
+        t(MEASUREMENT_BASIS_KEY[region.basis], {
+          region:
+            region.basis === 'DEFAULT'
+              ? region.region
+              : formatCountryName(region.region, t),
+        }),
+      ]
+    : [];
   const warnings = [
     ...new Set(capture.warnings.map(warning => warning.code)),
   ].map(code => t(CAPTURE_WARNING_KEY[code]));
@@ -50,5 +52,22 @@ export function useCaptureReview(recipeId: string | undefined) {
     }));
   };
 
-  return { review: { measures, warnings, candidatesFor } };
+  return {
+    review: {
+      /** How its measures were read, then what the read warned of. */
+      notes: [...measures, ...warnings],
+      candidatesFor,
+      /** How many of the recipe's lines still wait for one of their items. */
+      unmatchedIn: (
+        ingredients: readonly {
+          originalText?: string | null;
+          item?: { id: string } | null;
+        }[],
+      ): number =>
+        ingredients.filter(
+          ({ item, originalText }) =>
+            !item && candidatesFor(originalText).length > 0,
+        ).length,
+    },
+  };
 }

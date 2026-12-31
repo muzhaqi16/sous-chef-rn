@@ -30,6 +30,7 @@ import {
   usePantryItems,
 } from '#entities/pantryItem/pantryItemData';
 import { storageOf } from '#entities/pantryItem/stockRows';
+import type { VouchedMove } from '#entities/pantryItem/storageMoves';
 import type {
   DatedStack,
   StackAnswer,
@@ -50,12 +51,12 @@ import type {
   PantryStockCheckEntryInput,
 } from '#graphql/generated/schemaTypes';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
+import { readFreeze, type FreezeOfStack } from './freezeData';
 import {
-  type CountInputs,
   recordPantryStockCheckWrite,
   type StockCheckInputs,
 } from './localWrites';
-import { packagesSeenOf } from './pantryData';
+import { packagesSeenOf, storageFieldsOf, storageInputOf } from './pantryData';
 
 const datedStackOf = (stack: PantryItemRow): DatedStack => ({
   id: stack.id,
@@ -143,8 +144,30 @@ function stillGoodDaysOf(
 /** One answer as it is sent, and what its rows show of it meanwhile. */
 interface StatedAnswer {
   readonly entry: PantryStockCheckEntryInput;
-  readonly moves: CountInputs;
+  readonly shows: Omit<
+    StockCheckInputs['rows'][number],
+    'pantryItemId' | 'itemName'
+  >;
 }
+
+/** An answer against the version its stack was seen at, and its move where it was frozen. */
+type LockedAnswer = Omit<StackAnswer, 'seen' | 'isFrozen'> & {
+  readonly version: number;
+  readonly freeze: FreezeOfStack | null;
+};
+
+/** The dates a Still good moves on; null for another answer, or with none due. */
+const vouchedBy = (
+  { choice, stillGood }: Pick<StackAnswer, 'choice' | 'stillGood'>,
+  today: string,
+): VouchedMove | null =>
+  choice.answer === 'STILL_GOOD' && stillGood
+    ? {
+        today,
+        expiresOn: stillGood.expiresOn,
+        expiryKind: stillGood.expiryKind,
+      }
+    : null;
 
 /**
  * What one answer states, against the version its stack was answered at: an
@@ -152,41 +175,54 @@ interface StatedAnswer {
  * where the device holds no unit to state a count in.
  */
 function stated(
-  {
-    id,
-    version,
-    stillGood,
-    choice,
-  }: Pick<StackAnswer, 'id' | 'stillGood' | 'choice'> & { version: number },
+  answer: Omit<LockedAnswer, 'freeze'>,
   today: string,
 ): StatedAnswer | null {
+  const { id, version, stillGood, choice } = answer;
   const entry = { pantryItemId: id, answer: choice.answer, version };
   switch (choice.answer) {
     case 'SOME_LEFT': {
-      const count = statedCountOf(id, choice.count, choice.expiresOn);
-      return (
-        count && { entry: { ...entry, ...count.input }, moves: count.rows }
-      );
+      const { count, found } = choice.counted;
+      const says = statedCountOf(id, count, found);
+      return says && { entry: { ...entry, ...says.input }, shows: says.rows };
     }
     case 'THREW_OUT':
       return {
         entry: { ...entry, wasteReason: choice.reason },
-        moves: { held: 0 },
+        shows: { held: 0 },
       };
     case 'USED_UP':
-      return { entry, moves: { held: 0 } };
+      return { entry, shows: { held: 0 } };
     case 'STILL_GOOD': {
+      const { counted } = choice;
+      const says = counted && statedCountOf(id, counted.count, counted.found);
+      if (says === null) return null;
       const days = stillGood && stillGoodDaysOf(id, stillGood, today);
+      const vouched = vouchedBy(answer, today);
       return {
-        entry: days === null ? entry : { ...entry, stillGoodDays: days },
-        moves: {},
+        entry: {
+          ...entry,
+          ...(days !== null && { stillGoodDays: days }),
+          ...says?.input,
+        },
+        shows: { ...says?.rows, ...(vouched && { stillGood: vouched }) },
       };
     }
     case 'STILL_HAVE':
     default:
-      return { entry, moves: {} };
+      return { entry, shows: {} };
   }
 }
+
+/** An answer for a stack that was frozen too, its move with it. */
+const withItsFreeze = (
+  { entry, shows }: StatedAnswer,
+  { into }: FreezeOfStack,
+  today: string,
+): StatedAnswer => ({
+  entry: { ...entry, storage: storageInputOf(into) },
+  shows: { ...shows, frozen: { today, fields: storageFieldsOf(into) } },
+});
 
 /** What became of one pantry's check: `sent` is false when nothing of it went. */
 export interface RecordedCheck {
@@ -200,7 +236,16 @@ export interface RecordedCheck {
     readonly code: string | null;
     readonly field: string | null;
   }[];
+  /** The rows now in the freezer. */
+  readonly frozen: readonly FreezeOfStack[];
 }
+
+const UNSENT: RecordedCheck = {
+  sent: false,
+  isAnswered: false,
+  refused: [],
+  frozen: [],
+};
 
 /**
  * Drops the pantry's list of what is worth checking, so it is asked for again:
@@ -233,44 +278,52 @@ export function useRecordStockCheck() {
     pantryId: string,
     answers: readonly StackAnswer[],
   ): Promise<RecordedCheck> => {
-    const locked = answers.flatMap(answer => {
-      const lock = openSeen(answer.seen, answer.id);
-      return lock ? [{ ...answer, version: lock.version }] : [];
-    });
+    const locked = answers.flatMap(
+      ({ seen, isFrozen, ...answer }): LockedAnswer[] => {
+        const lock = openSeen(seen, answer.id);
+        const freeze = isFrozen
+          ? readFreeze(answer.id, vouchedBy(answer, today))
+          : null;
+        return lock && (freeze || !isFrozen)
+          ? [{ ...answer, version: lock.version, freeze }]
+          : [];
+      },
+    );
     if (locked.length < answers.length) {
       await settleMutation(
         () => Promise.reject(new UnreadVersionError('PantryItem')),
         { ...settle, document: recordPantryStockCheckWrite.document },
       );
-      return { sent: false, isAnswered: false, refused: [] };
+      return UNSENT;
     }
-    const recorded = locked.flatMap(answer => {
+    const recorded = locked.flatMap(({ freeze, ...answer }) => {
       const says = stated(answer, today);
-      return says ? [{ ...answer, ...says }] : [];
+      if (!says) return [];
+      const { id, name } = answer;
+      return [
+        {
+          id,
+          name,
+          freeze,
+          ...(freeze ? withItsFreeze(says, freeze, today) : says),
+        },
+      ];
     });
     if (recorded.length < locked.length) {
       await unnamedUnit({
         ...settle,
         document: recordPantryStockCheckWrite.document,
       });
-      return { sent: false, isAnswered: false, refused: [] };
+      return UNSENT;
     }
     const checkedAt = new Date().toISOString();
     const inputs: StockCheckInputs = {
       pantryId,
       now: checkedAt,
-      rows: recorded.map(({ id, name, stillGood, choice, moves }) => ({
+      rows: recorded.map(({ id, name, shows }) => ({
         pantryItemId: id,
         itemName: name,
-        ...moves,
-        ...(choice.answer === 'STILL_GOOD' &&
-          stillGood && {
-            stillGood: {
-              today,
-              expiresOn: stillGood.expiresOn,
-              expiryKind: stillGood.expiryKind,
-            },
-          }),
+        ...shows,
       })),
     };
     const settled = await record.send(
@@ -301,10 +354,15 @@ export function useRecordStockCheck() {
         },
       ];
     });
+    const sent = settled.status !== 'failed';
+    const unrecorded = new Set(refused.map(({ pantryItemId }) => pantryItemId));
     return {
-      sent: settled.status !== 'failed',
+      sent,
       isAnswered: !!payload,
       refused,
+      frozen: recorded.flatMap(({ id, freeze }) =>
+        sent && freeze && !unrecorded.has(id) ? [freeze] : [],
+      ),
     };
   };
 }

@@ -6,6 +6,7 @@ import {
   aShoppingList,
   noShoppingLists,
 } from '#/test-utils/builders/shoppingList';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import { useShoppingListsLite } from '../useShoppingListsLite';
 
 const weekly = aShoppingList({ id: 'sl-1', name: 'Weekly' });
@@ -15,8 +16,13 @@ const renderLists = (seed: readonly Seed[] = [], skip = false) =>
   renderHookOnDevice(() => useShoppingListsLite({ skip }), { seed }).result;
 
 describe('useShoppingListsLite', () => {
-  it('lists the lists the device holds', () => {
-    const lists = renderLists([weekly, party]);
+  it('lists the lists the device holds, but not one completed or archived', () => {
+    const lists = renderLists([
+      weekly,
+      party,
+      aShoppingList({ id: 'sl-3', name: 'Done', status: ListStatus.Completed }),
+      aShoppingList({ id: 'sl-4', name: 'Kept', status: ListStatus.Archived }),
+    ]);
 
     expect(lists.current.state).toBe('ready');
     expect(lists.current.lists.map(list => list.name).sort()).toEqual([

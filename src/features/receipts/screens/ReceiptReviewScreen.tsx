@@ -1,17 +1,17 @@
-import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { SubScreen } from '#components/templates/SubScreen';
 import { ItemList } from '#components/organisms/ItemList';
 import { Button } from '#components/molecules/Button';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useReceiptFlowExits } from './receiptFlowExits';
-import { Telemetry } from '#services/telemetry';
-import { toastService } from '#services/toastService';
+import { useReceiptFlowExits } from './ReceiptFlowExitsContext';
 import { ReceiptLineSheet } from '../components/ReceiptLineSheet';
 import { ReceiptOldFood } from '../components/ReceiptOldFood';
 import { ReceiptReviewHeader } from '../components/ReceiptReviewHeader';
 import { useReceiptReviewItems } from '../components/useReceiptReviewItems';
 import { useReceiptReview } from '../hooks/useReceiptReview';
+import { useReceiptReviewSteps } from '../hooks/useReceiptReviewSteps';
+import { isLineIn } from '../utils/reviewSteps';
 import { receiptsTestIDs } from '../testIDs';
 
 export const ReceiptReviewScreen: React.FC = () => {
@@ -26,38 +26,17 @@ export const ReceiptReviewScreen: React.FC = () => {
     proposedStoreName,
     storeUnrecognized,
     matchState,
-    pantryName,
     pendingCount,
-    recordedCount,
     applying,
     listLoading,
     chooseLine,
     listItemNameFor,
     pickItem,
-    addChosen,
-    finish,
   } = review;
-
-  // The draft is cleared once the screen has gone: cleared first, the review
-  // shows its "no items" state while it slides away. Once, however often the
-  // draft changes while it is open.
-  const applied = useRef(false);
-  const hasAdded = rows.some(
-    row => row.status === 'added' || row.status === 'queued',
-  );
-  const reach = useEffectEvent(() => {
-    Telemetry.trackEvent('receipt_review_reached', { lines: rows.length });
+  const { add, addLabel, leave, finishLabel } = useReceiptReviewSteps(review, {
+    onAdded: exits?.added,
+    onLeave: () => (exits ? exits.finished() : toPantryMain()),
   });
-  const leave = useEffectEvent(() => {
-    if (applied.current) finish();
-    else if (!hasAdded) {
-      Telemetry.trackEvent('receipt_review_left', { lines: rows.length });
-    }
-  });
-  useEffect(() => {
-    reach();
-    return () => leave();
-  }, []);
 
   // What was read shows as text that opens its field; what wasn't is a field.
   const [changingStore, setChangingStore] = useState(false);
@@ -74,7 +53,7 @@ export const ReceiptReviewScreen: React.FC = () => {
   const editing = rows.find(row => row.index === editingIndex);
   const openLine = (id: string) => {
     const row = rows.find(candidate => String(candidate.index) === id);
-    if (!row || row.status === 'added' || row.status === 'queued') return;
+    if (!row || isLineIn(row)) return;
     setEditingIndex(row.index);
     setOpening(count => count + 1);
     setSheetVisible(true);
@@ -86,110 +65,26 @@ export const ReceiptReviewScreen: React.FC = () => {
 
   const items = useReceiptReviewItems(rows, matchState === 'failed');
 
-  const addedMessage = (count: number, recorded: number) => {
-    if (count === 0) {
-      return t('receipts.review.recordedOnly', { count: recorded });
-    }
-    if (recorded === 0) {
-      return pantryName
-        ? t('receipts.review.addedTo', { count, pantry: pantryName })
-        : t('receipts.review.addedCount', { count });
-    }
-    return pantryName
-      ? t('receipts.review.addedToMixed', {
-          count,
-          pantry: pantryName,
-          recorded,
-        })
-      : t('receipts.review.addedCountMixed', { count, recorded });
-  };
-
-  const leaveReview = () => {
-    applied.current = true;
-    if (exits) exits.finished();
-    else toPantryMain();
-  };
-
-  // The check-in runs on without the review: its lines are in the pantry now.
-  const handleAdd = async () => {
-    const { sent, recorded, held, learned, stocked } = await addChosen();
-    if (sent > 0) toastService.success(addedMessage(sent - recorded, recorded));
-    // Counted once answered: a refused line is back to add, and adds again.
-    void stocked.then(count => {
-      if (count > 0) exits?.added(count);
-    });
-    // An info toast queues behind the items' success toast; its Undo outlives
-    // this screen, which the review leaves at once.
-    void learned.then(newStore => {
-      if (!newStore) return;
-      toastService.info(
-        t('receipts.review.storeLearned', { store: newStore.name }),
-        {
-          action: {
-            label: t('labels.undo'),
-            onPress: () => {
-              void newStore.undo();
-            },
-          },
-        },
-      );
-    });
-    // A line that still lacks something keeps the review, saying which; so do
-    // lines still waiting for a match, to add once matched, and lines with no
-    // product, which only the user may let go.
-    const open = rows.some(
-      row => row.status === 'pending' || row.status === 'unmatched',
-    );
-    if (held > 0 || open) return;
-    leaveReview();
-  };
-
-  const addLabel = () => {
-    if (pendingCount === 0) return t('receipts.review.addNone');
-    if (recordedCount === 0) {
-      return t('receipts.review.add', { count: pendingCount });
-    }
-    return recordedCount === pendingCount
-      ? t('receipts.review.recordOnly', { count: recordedCount })
-      : t('receipts.review.addMixed', {
-          count: pendingCount - recordedCount,
-          recorded: recordedCount,
-        });
-  };
-
-  // Lines nobody has decided on, a match that could not run among them.
-  const openCount = rows.filter(
-    row =>
-      row.status === 'unmatched' ||
-      (row.status === 'pending' && matchState === 'failed'),
-  ).length;
-  const stillMatching =
-    matchState !== 'failed' && rows.some(row => row.status === 'pending');
-  // Offered once something went in: before that, nothing would be finished.
-  const canFinish = pendingCount === 0 && !stillMatching && hasAdded;
-
   const footer =
-    rows.length === 0 ? undefined : canFinish ? (
+    rows.length === 0 ? undefined : finishLabel ? (
       <Button
-        onPress={leaveReview}
+        onPress={leave}
         icon="checkmark-circle-outline"
         testID={receiptsTestIDs.reviewFinish}
       >
-        {openCount > 0
-          ? t('receipts.review.finishOpen', { count: openCount })
-          : t('labels.done')}
+        {finishLabel}
       </Button>
     ) : (
       <Button
         onPress={() => {
-          void handleAdd();
+          void add();
         }}
         disabled={pendingCount === 0}
         loading={applying || listLoading}
         icon="add-circle-outline"
         testID={receiptsTestIDs.reviewAdd}
       >
-        {addLabel()}
+        {addLabel}
       </Button>
     );
 

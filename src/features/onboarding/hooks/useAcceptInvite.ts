@@ -5,7 +5,7 @@ import type { PendingInvite } from '#features/onboarding/domain/pendingInvite';
 import { useSetOnboardingSetupStatus } from '#features/onboarding/store/onboardingProgressStore';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { useSetHomeAndPantry } from '#store/useAppStore';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 
 interface AcceptInviteOptions {
   /** The person is in the invitation's home, and setup has nothing to create. */

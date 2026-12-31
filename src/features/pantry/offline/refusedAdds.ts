@@ -9,7 +9,7 @@ export interface RefusedAdd {
   readonly code?: string;
   /** The input it was refused on, by its last name alone (`size`). */
   readonly field?: string;
-  /** Lets go of the add the queue still keeps. */
+  /** Lets go of the add the queue still keeps, and of those refused with it. */
   readonly forget: () => void;
 }
 
@@ -20,14 +20,17 @@ const byRow = (
 ): ReadonlyMap<string, RefusedAdd> =>
   new Map(
     entries.flatMap(entry =>
-      queuedSubject(entry).mintedIds.map(id => [
-        id,
-        {
-          code: entry.lastError?.code,
-          field: entry.lastError?.field,
-          forget: () => discardRefusedChange(entry.id),
-        },
-      ]),
+      queuedSubject(entry).mintedIds.map(id => {
+        const refusal = entry.lastError?.rows?.[id] ?? entry.lastError;
+        return [
+          id,
+          {
+            code: refusal?.code,
+            field: refusal?.field,
+            forget: () => discardRefusedChange(entry.id),
+          },
+        ];
+      }),
     ),
   );
 

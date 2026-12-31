@@ -12,15 +12,17 @@ import { ListWithControls } from '#components/templates/ListWithControls';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useStorageLocationManagement } from '#features/catalog/hooks/useStorageLocationManagement';
 import {
+  locationInUse,
   possibleParents,
   type NestedLocation,
 } from '#features/catalog/domain/nestedLocations';
+import { locationInUseText } from '#features/catalog/utils/locationInUseText';
 import { StorageLocationCard } from '#features/catalog/ui/StorageLocationCard';
-import {
-  StorageLocationSheet,
-  type StorageLocationInitialData,
-} from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
-import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLocationForm';
+import { StorageLocationSheet } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
+import type {
+  StorageLocationFormValues,
+  StorageLocationInitialData,
+} from '#features/catalog/utils/storageLocationFormConfig';
 import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import { StyleSheet } from 'react-native-unistyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
@@ -106,56 +108,19 @@ const StorageLocationsScreenContent: React.FC<
     location: StorageLocation,
     onRemove: ListedRow['onRemove'],
   ) => {
-    // Default location cannot be deleted
-    if (location.isDefault) {
-      alertService.alert(
-        t('storageLocations.cantDeleteDefaultTitle'),
-        t('storageLocations.cantDeleteDefaultMessage'),
-        [{ text: t('labels.ok') }],
-      );
-      return;
-    }
-
-    // Check for items or child locations
-    const childCount = locations.filter(
-      loc => loc.parentLocation?.id === location.id,
-    ).length;
-    const { itemCount, runOutCount } = location;
-
-    if (itemCount > 0 || runOutCount > 0 || childCount > 0) {
-      const parts: string[] = [];
-      if (itemCount > 0) {
-        parts.push(
-          // `t` picks the plural form from `count`; a ternary over two keys
-          // cannot, and is wrong in every locale with more than two forms.
-          t('labels.itemCount', { count: itemCount }),
-        );
-      }
-      if (runOutCount > 0) {
-        parts.push(t('storageLocations.runOutCount', { count: runOutCount }));
-      }
-      if (childCount > 0) {
-        parts.push(
-          t(
-            childCount === 1
-              ? 'storageLocations.subLocationSingular'
-              : 'storageLocations.subLocationPlural',
-            { count: childCount },
+    const inUse = locationInUse(location, locations);
+    if (inUse) {
+      const { title, body } = locationInUseText(inUse, location.name, t);
+      alertService.alert(title, body, [
+        {
+          text: t(
+            inUse.why === 'default' ? 'labels.ok' : 'storageLocations.gotIt',
           ),
-        );
-      }
-      alertService.alert(
-        t('storageLocations.cantDeleteTitle'),
-        t('storageLocations.cantDeleteWithItems', {
-          name: location.name,
-          description: parts.join(' & '),
-        }),
-        [{ text: t('storageLocations.gotIt') }],
-      );
+        },
+      ]);
       return;
     }
 
-    // Empty, non-default — normal confirmation
     alertService.alert(
       t('storageLocations.deleteTitle'),
       t('labels.areYouSureYouWantToDeleteThisCannotBeUndone', {

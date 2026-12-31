@@ -46,7 +46,6 @@ const ranked = (coverage: number) => ({
   recipeSuggestions: [
     {
       coveragePercent: coverage,
-      expiringStacks: [],
       usedIngredients: [],
       recipe: { id: 'r-1', name: 'Server stew' },
     },

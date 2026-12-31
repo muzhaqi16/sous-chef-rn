@@ -9,7 +9,7 @@ import { useTranslation } from '#i18n';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
-import { getDeviceLocale } from '#utils/deviceLocale';
+import { getDeviceLocale } from '#i18n/deviceLocale';
 import { backoffDelay } from '#utils/backoff';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useIsApiUnavailable } from '#store/useAppStore';

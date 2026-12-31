@@ -1,0 +1,189 @@
+import { translateIn } from '#i18n';
+import type {
+  CatalogRecipe,
+  RecipeResult,
+  RecipeSuggestion,
+} from '#features/recipes/domain/discovery';
+import type { RecipeSummary } from '#entities/recipe/domain/recipe';
+import { toDisplayItems } from '../recipeDisplayItems';
+
+const t = translateIn('recipes');
+
+const frittata = {
+  id: 'r1',
+  name: 'Frittata',
+  imageUrl: null,
+  servings: 2,
+  totalTimeMinutes: null,
+};
+
+const suggestion = (
+  missingIngredientCount: number,
+  used: string[],
+  {
+    dislikedFoodNames = [],
+    averageRating = null,
+    likes = null,
+    totalTimeMinutes = null,
+  }: Partial<
+    Pick<RecipeSuggestion, 'dislikedFoodNames' | 'averageRating' | 'likes'> &
+      Pick<RecipeSummary, 'totalTimeMinutes'>
+  > = {},
+): RecipeResult => ({
+  source: 'suggestion',
+  suggestion: {
+    recipe: { ...frittata, totalTimeMinutes },
+    missingIngredientCount,
+    usedIngredientCount: used.length,
+    dislikedFoodNames,
+    averageRating,
+    likes,
+  },
+});
+
+const stew: CatalogRecipe = {
+  provider: 'SPOONACULAR',
+  providerRecipeId: '7',
+  name: 'Catalog stew',
+  imageUrl: null,
+  servings: 4,
+  totalTimeMinutes: null,
+  likes: null,
+};
+
+const card = (row: RecipeResult, saved: ReadonlySet<string> = new Set()) =>
+  toDisplayItems([row], t, saved)[0];
+
+describe('a suggestion card', () => {
+  it.each([
+    {
+      name: 'little held',
+      row: suggestion(2, ['lemon']),
+      counts: {
+        have: 1,
+        need: 2,
+        spoken: '1 of 3 ingredients in your pantry, 2 to buy',
+      },
+    },
+    {
+      name: 'everything held',
+      row: suggestion(0, ['eggs', 'cheddar']),
+      counts: {
+        have: 2,
+        need: 0,
+        spoken: '2 of 2 ingredients in your pantry, 0 to buy',
+      },
+    },
+    {
+      name: 'nothing held',
+      row: suggestion(6, []),
+      counts: {
+        have: 0,
+        need: 6,
+        spoken: '0 of 6 ingredients in your pantry, 6 to buy',
+      },
+    },
+  ])(
+    'counts what is held and what is to buy, with $name',
+    ({ row, counts }) => {
+      expect(card(row)?.counts).toEqual(counts);
+      expect(card(row)?.status).toBeUndefined();
+    },
+  );
+
+  it('counts nothing for a recipe of basics alone', () => {
+    expect(card(suggestion(0, []))?.counts).toBeUndefined();
+  });
+
+  it.each([
+    {
+      name: "names a food the person doesn't like, as their taste",
+      row: suggestion(4, ['rice'], { dislikedFoodNames: ['Mushrooms'] }),
+      status: { text: "You don't like: Mushrooms", tone: 'neutral' },
+      facts: '2 servings',
+    },
+    {
+      name: "names each food the person doesn't like once",
+      row: suggestion(4, ['rice'], {
+        dislikedFoodNames: ['Mushrooms', 'Olives', 'mushrooms '],
+      }),
+      status: { text: "You don't like: Mushrooms, Olives", tone: 'neutral' },
+      facts: '2 servings',
+    },
+    {
+      name: 'ends with the mean of its reviews',
+      row: suggestion(3, ['eggs'], { averageRating: 4.46, likes: 900 }),
+      facts: '2 servings • ⭐ 4.5',
+    },
+    {
+      name: 'ends with its catalog likes when it has no reviews',
+      row: suggestion(3, ['eggs'], { likes: 24647 }),
+      facts: '2 servings • ❤️ 24,647',
+    },
+    {
+      name: 'keeps its time and servings with no rating',
+      row: suggestion(6, [], { totalTimeMinutes: 35 }),
+      facts: '35 min • 2 servings',
+    },
+  ])('$name', ({ row, status, facts }) => {
+    const item = card(row);
+
+    expect(item?.status).toEqual(status);
+    expect(item?.subtitle).toBe(facts);
+    expect(item?.target).toMatchObject({ recipeId: 'r1' });
+  });
+});
+
+describe('a recipe search lists', () => {
+  const found: RecipeResult = {
+    source: 'recipe',
+    recipe: {
+      ...frittata,
+      isVegetarian: false,
+      isVegan: false,
+      isGlutenFree: false,
+      isDairyFree: false,
+    },
+  };
+
+  it.each([
+    { saved: ['r1'], mark: { kind: 'saved', text: t('recipes.savedBadge') } },
+    { saved: ['r2'], mark: undefined },
+  ])(
+    'marks it saved only when the person saved it ($saved)',
+    ({ saved, mark }) => {
+      expect(card(found, new Set(saved))?.mark).toEqual(mark);
+    },
+  );
+});
+
+describe('a catalog idea', () => {
+  it('suggests a random one, opened through the API by its provider and id', () => {
+    expect(card({ source: 'random', hit: stew })).toMatchObject({
+      id: 'catalog-SPOONACULAR-7',
+      title: 'Catalog stew',
+      mark: { kind: 'suggested', text: t('labels.suggested') },
+      target: {
+        catalog: {
+          provider: 'SPOONACULAR',
+          externalId: '7',
+          name: 'Catalog stew',
+        },
+      },
+    });
+  });
+
+  it('says what a matched one needs besides the held ones, not that it must be bought', () => {
+    const row: RecipeResult = {
+      source: 'pantry',
+      match: { recipe: stew, usedIngredientCount: 2, missedIngredientCount: 1 },
+    };
+
+    expect(card(row)?.counts).toEqual({
+      have: 2,
+      need: 1,
+      spoken: 'Uses 2 you have, Needs 1 more ingredient',
+    });
+    expect(card(row)?.subtitle).toBe('4 servings');
+  });
+});

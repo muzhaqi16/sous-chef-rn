@@ -7,7 +7,7 @@ import {
 import { useTabBarState } from '#context/TabBarActionsContext';
 import { GUIDE_TOURS } from '#domain/guides';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
-import { useTutorialSession } from '#hooks/ui/tutorialSession';
+import { useTutorialSession } from '#hooks/app/tutorialSession';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 

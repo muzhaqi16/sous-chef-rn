@@ -535,8 +535,6 @@
     "servingsCount_other": "{{count}} raciones",
     "peopleCount_one": "{{count}} persona",
     "peopleCount_other": "{{count}} personas",
-    "usesExpiringSoon_one": "Usa {{names}} antes de que caduque",
-    "usesExpiringSoon_other": "Usa {{names}} antes de que caduquen",
     "needsDisliked": "Con algo que no te gusta: {{names}}",
     "weekly": "Semanal",
     "monthly": "Mensual",
@@ -773,7 +771,8 @@
     "resetCrop": "Restablecer recorte",
     "notificationSettings": "Ajustes de notificaciones",
     "requiredField": "{{label}}, obligatorio",
-    "fieldError": "Error: {{error}}"
+    "fieldError": "Error: {{error}}",
+    "pageWithError": "{{label}}, hay algo que corregir"
   },
   "toasts": {
     "mealUpdateFailed": "No se pudo actualizar la comida",

@@ -24,7 +24,7 @@ import {
 } from '../../hooks/useServerReceiptParse.generated';
 import { receiptsTestIDs } from '../../testIDs';
 import { ReceiptScanScreen } from '../ReceiptScanScreen';
-import { ReceiptFlowExitsProvider } from '../receiptFlowExits';
+import { ReceiptFlowExitsProvider } from '#features/receipts/screens/ReceiptFlowExitsContext';
 
 const t = translateIn('receipts');
 
