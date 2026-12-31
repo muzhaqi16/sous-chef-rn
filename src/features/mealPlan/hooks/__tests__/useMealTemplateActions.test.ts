@@ -12,6 +12,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { aFeedSnapshot } from '#/test-utils/builders/feed';
 import type { Seed } from '#/test-utils/builders/seed';
 import { usePlannedMeals } from '#entities/mealPlan/mealPlanData';
 import {
@@ -27,6 +28,11 @@ import {
   CreateMealTemplateDocument,
   DeleteMealTemplateDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
+import {
+  MealTemplateFeedSnapshotDocument,
+  type MealTemplateFeedSnapshotQuery,
+} from '#features/mealPlan/offline/mealTemplateFeed.generated';
+import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -36,6 +42,13 @@ import { useMealTemplateActions } from '../useMealTemplateActions';
 const t = translateIn('mealPlan');
 
 const TEMPLATE_ID = 'template-1';
+
+/** Four meals a day for a month, past the server's largest page. */
+const aMonthOfMeals = Array.from({ length: 31 }, (_, dayOffset) =>
+  (['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'] as const).map(mealType =>
+    aTemplateMeal({ id: `ti-${dayOffset}-${mealType}`, dayOffset, mealType }),
+  ),
+).flat();
 
 /** Three days: a recipe dinner on the first, leftovers for lunch on the last. */
 const weeknights = aMealTemplate({
@@ -77,7 +90,11 @@ const thisWeek = aMealPlan({
  * The template writes, the templates the device shows, and the meals of the
  * plan or template `show` names.
  */
-function onTemplates(server: EdgeServer, seed: readonly Seed[] = []) {
+function onTemplates(
+  server: EdgeServer,
+  seed: readonly Seed[] = [],
+  { feed = false } = {},
+) {
   return renderHookOnDevice(
     () => {
       const [shown, show] = useState<string | null>(null);
@@ -99,7 +116,7 @@ function onTemplates(server: EdgeServer, seed: readonly Seed[] = []) {
         ...useMealTemplateActions(),
       };
     },
-    { seed: [anAccount({ id: 'user-1' }), ...seed], link: server.link },
+    { seed: [anAccount({ id: 'user-1' }), ...seed], link: server.link, feed },
   ).result;
 }
 
@@ -122,24 +139,51 @@ const queueing = () =>
     .answers(CreateMealPlanItemDocument, { createMealPlanItem: null })
     .answers(CreateMealTemplateDocument, { createMealTemplate: null });
 
-/** The server taking each template create, answering the template as sent. */
+/** The template a create's input states, as the server has it. */
+const templateIn = (input: unknown) => {
+  const { items: _items, ...template } = isRecord(input) ? input : {};
+  return { ...template, version: 1 };
+};
+
+/** The meals a create's input states, as the server has them. */
+const mealsIn = (input: unknown) =>
+  (isRecord(input) ? [input.items].flat() : [])
+    .filter(isRecord)
+    .map(({ meal, ...item }) => ({
+      ...item,
+      customMealName:
+        isRecord(meal) && typeof meal.customMealName === 'string'
+          ? meal.customMealName
+          : null,
+      version: 1,
+      templateId: idIn(input),
+    }));
+
+type SnapshotRow = Partial<
+  MealTemplateFeedSnapshotQuery['syncSnapshots']['scopes'][number]['rows'][number]
+>;
+
+/** The rows of the template a create's input states, as a full read lists them. */
+const rowsIn = (input: unknown): SnapshotRow[] => [
+  { __typename: 'MealTemplate', ...templateIn(input) },
+  ...mealsIn(input).map(
+    (meal): SnapshotRow => ({ __typename: 'MealTemplateItem', ...meal }),
+  ),
+];
+
+/** The server taking each template create, answering the first page of its meals. */
 const takingTemplates = () =>
   new EdgeServer().answersFrom(CreateMealTemplateDocument, ({ input }) => {
-    const { items, ...template } = isRecord(input) ? input : {};
+    const meals = mealsIn(input);
     return {
       createMealTemplate: {
         __typename: 'CreateMealTemplatePayload',
         mealTemplate: {
-          ...template,
-          version: 1,
+          ...templateIn(input),
           user: { id: 'user-1' },
           itemsConnection: {
-            edges: [items]
-              .flat()
-              .filter(isRecord)
-              .map(({ meal, ...item }) => ({
-                node: { ...item, version: 1, templateId: idIn(input) },
-              })),
+            edges: meals.slice(0, MEALS_PAGE_SIZE).map(node => ({ node })),
+            pageInfo: { hasNextPage: meals.length > MEALS_PAGE_SIZE },
           },
         },
       },
@@ -366,6 +410,36 @@ describe('duplicating a template', () => {
       ).toEqual([0, 2]);
     },
   );
+
+  // The create answers one page of the meals, the server's largest.
+  it('holds a copy longer than a page with every meal, once the server has it', async () => {
+    const server = takingTemplates();
+    server.answersFrom(MealTemplateFeedSnapshotDocument, () => ({
+      syncSnapshots: {
+        endCursor: null,
+        hasMore: false,
+        scopes: inputsSent(server).map(input => ({
+          ...aFeedSnapshot(rowsIn(input)),
+          id: idIn(input),
+        })),
+      },
+    }));
+    const templates = onTemplates(
+      server,
+      [aMealTemplate({ id: TEMPLATE_ID, meals: aMonthOfMeals })],
+      { feed: true },
+    );
+
+    await act(async () => {
+      await templates.current.duplicateTemplate(TEMPLATE_ID, 'Month (Copy)');
+    });
+    act(() =>
+      templates.current.show(mintedId(server, CreateMealTemplateDocument)),
+    );
+    await server.answered(MealTemplateFeedSnapshotDocument);
+
+    expect(templates.current.templateMeals).toHaveLength(aMonthOfMeals.length);
+  });
 
   it('takes the copy back and claims no success when the create is refused', async () => {
     const server = new EdgeServer().answers(CreateMealTemplateDocument, {

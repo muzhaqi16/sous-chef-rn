@@ -2,17 +2,20 @@
  * The plan, meal and template creates, from the app's values. A row with no
  * id is minted one here, so a replay converges on it.
  */
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import type {
   NewMealPlan,
   NewPlannedMeal,
 } from '#entities/mealPlan/domain/mealPlan';
 import type { NewMealTemplate } from '#entities/mealPlan/domain/mealTemplate';
-import type {
-  CreateMealPlanInput,
-  CreateMealPlanItemInput,
-  CreateMealTemplateInput,
+import {
+  SyncScopeKind,
+  type CreateMealPlanInput,
+  type CreateMealPlanItemInput,
+  type CreateMealTemplateInput,
 } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { useUser } from '#store/useAppStore';
@@ -167,6 +170,11 @@ export function useCreateMealTemplate() {
       now: new Date().toISOString(),
     };
     const settled = await create.send({ input }, inputs);
+    // The answer states one page of the meals: past it, they are read in full.
+    const answered = appliedPayload(settled.data)?.mealTemplate;
+    if (answered?.itemsConnection.pageInfo.hasNextPage) {
+      feedEngine.refresh(SyncScopeKind.MealTemplate, input.id);
+    }
     return settled.status === 'failed' ? null : input.id;
   };
 

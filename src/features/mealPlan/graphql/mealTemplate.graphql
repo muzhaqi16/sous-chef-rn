@@ -29,9 +29,9 @@ mutation DeleteMealTemplate($input: DeleteMealTemplateInput!) {
   }
 }
 
-# The meals it was created with land with it: the feed brings none of this
-# device's own write. `$itemsFirst` defaults, so a create queued without it
-# still replays.
+# The meals it was created with land with it, up to the server's largest page:
+# the feed brings none of this device's own write. `$itemsFirst` defaults, so a
+# create queued without it still replays.
 mutation CreateMealTemplate(
   $input: CreateMealTemplateInput!
   $itemsFirst: Int = 100
