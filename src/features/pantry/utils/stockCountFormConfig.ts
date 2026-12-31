@@ -110,20 +110,19 @@ export const howManyIn = (
   { amount }: StockCountValues,
 ): number => amountOf(amount) ?? recorded;
 
-/** What saving the values records, and what was paid for stock just bought. */
+/** What saving the values records, a price in the account's currency; null for a count left as it opened. */
 export function recordedBy(
   opening: CountOpening,
   values: StockCountValues,
-): CountRecorded & { paid?: number } {
+  currencyCode: string,
+): CountRecorded | null {
   const { from, expiresOn, price } = values;
-  return {
-    ...recordedAs(
-      opening,
-      enteredBy(opening, values),
-      from === 'here' ? { from, expiresOn } : { from },
-    ),
-    paid: parseMoneyInput(price) ?? undefined,
-  };
+  const amount = parseMoneyInput(price) ?? null;
+  const paid = amount === null ? null : { amount, currencyCode };
+  return recordedAs(
+    enteredBy(opening, values),
+    from === 'here' ? { from, expiresOn } : { from, paid },
+  );
 }
 
 /** Fix the count: the count, and why where the person says. */

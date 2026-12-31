@@ -41,6 +41,7 @@ const COUNTS = [
 
 const JOINING = { isCombined: true };
 const DATED = { separate: { expiresOn: '2027-03-20' } };
+const BOUGHT = { newStock: { today: '2026-11-25' } };
 
 describe.each(COUNTS)(
   'a count from $from after another member’s change',
@@ -84,6 +85,12 @@ describe.each(COUNTS)(
         4,
         { ...eggs(5), found: DATED },
         { ...eggs(5), found: DATED },
+      ],
+      [
+        'whose extra ones were just bought',
+        4,
+        { ...eggs(5), found: BOUGHT },
+        { ...eggs(5), found: BOUGHT },
       ],
       [
         'of what is used up by now',

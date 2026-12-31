@@ -6,6 +6,7 @@ import type {
   QuantityInput,
   UnitRefInput,
 } from '#graphql/generated/schemaTypes';
+import { currencyAmountInputOf } from '#entities/currency/moneyInput';
 import { quantityIn } from '#entities/unit/domain/conversion';
 import { type UnitIndex, unitIndexIn } from '#entities/unit/unitData';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
@@ -14,9 +15,15 @@ import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { serverRowOf } from '#replica/serverState';
 import { heldRow } from '#replica/useRow';
+import { todayKey } from '#utils/dateUtils';
 import { isRecord } from '#utils/isRecord';
 import { startedAmong, startedIn } from './domain/packages';
-import type { CountOfPackages, StockCount } from './domain/stockCount';
+import {
+  type CountOfPackages,
+  type FoundStock,
+  type StockCount,
+  WITH_THE_REST,
+} from './domain/stockCount';
 import { snapStock } from './domain/stockDisplay';
 import {
   type CountedStock,
@@ -67,8 +74,15 @@ const startedOf = (
 /** Where stock beyond the record goes: a stack that holds none has no rest to join. */
 const foundInputOf = (
   stack: PantryItemRow,
-  expiresOn: string | null,
+  found: FoundStock,
 ): FoundStockInput => {
+  if (found.from === 'bought') {
+    const totalPrice = found.paid && currencyAmountInputOf(found.paid);
+    return {
+      newStock: { today: todayKey(), ...(totalPrice && { totalPrice }) },
+    };
+  }
+  const { expiresOn } = found;
   if (expiresOn) return { separate: { expiresOn } };
   return stack.heldQuantity.value > 0 ? { isCombined: true } : { separate: {} };
 };
@@ -134,13 +148,13 @@ const isMeasuredStack = (stack: PantryItemRow, units: UnitIndex): boolean => {
 };
 
 /**
- * A count of a held stack, stock beyond the record dated `expiresOn`, or with
- * the rest where that is null. Null where the device can't state it.
+ * A count of a held stack, stock beyond the record going where `place` says.
+ * Null where the device can't state it.
  */
 export function statedCountOf(
   pantryItemId: string,
   count: StockCount,
-  expiresOn: string | null,
+  place: FoundStock,
 ): StatedCount | null {
   const store = heldReplica();
   const stack = heldRow(PANTRY_ITEM_TABLE, pantryItemId);
@@ -150,8 +164,8 @@ export function statedCountOf(
   const found = (isBeyond: boolean) =>
     isBeyond
       ? {
-          input: { found: foundInputOf(stack, expiresOn) },
-          rows: { found: { expiresOn } },
+          input: { found: foundInputOf(stack, place) },
+          rows: { found: place },
         }
       : null;
   if (count.packages) {
@@ -239,9 +253,10 @@ export function restatedCount(
   if (!held) return count;
   const { found, ...rest } = count;
   if (!isBeyondServer(rest, held)) return rest;
-  const separate = isRecord(found) && isRecord(found.separate);
+  const isItsOwn =
+    isRecord(found) && (isRecord(found.separate) || isRecord(found.newStock));
   return {
     ...rest,
-    found: separate ? found : foundInputOf(held.stack, null),
+    found: isItsOwn ? found : foundInputOf(held.stack, WITH_THE_REST),
   };
 }

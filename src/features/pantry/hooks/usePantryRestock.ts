@@ -76,8 +76,6 @@ type PantryRestockOptions = Stated & {
   present: 'alert' | 'none';
   fallback?: string;
   on?: SettleOptions['on'];
-  /** Leaves saying what was bought to the caller, which records several at once. */
-  quiet?: boolean;
 };
 
 /**
@@ -105,7 +103,6 @@ export function usePantryRestock(pantryId: string | undefined) {
       present,
       fallback,
       on,
-      quiet = false,
       ...details
     }: PantryRestockOptions,
   ): Promise<PantryRestockOutcome> => {
@@ -137,7 +134,6 @@ export function usePantryRestock(pantryId: string | undefined) {
         {
           present,
           fallback: refusal,
-          quiet,
           ...(itemId ? { local: { itemId, unitId: bought.unitId } } : {}),
         },
       );
@@ -201,17 +197,15 @@ export function usePantryRestock(pantryId: string | undefined) {
         inputs,
         { settle: { fallback: refusal, on, present } },
       );
-    const settled = await (quiet
-      ? send()
-      : tellChange(
-          pantryItemId,
-          {
-            did: 'bought',
-            stated: measuredAmountOf(amount),
-            expiresOn: batch.expiresOn ?? null,
-          },
-          send,
-        ));
+    const settled = await tellChange(
+      pantryItemId,
+      {
+        did: 'bought',
+        stated: measuredAmountOf(amount),
+        expiresOn: batch.expiresOn ?? null,
+      },
+      send,
+    );
     if (settled.status === 'failed') {
       // `stockAmount.packages.size` is the input's one field named `size`.
       const { failure } = settled;

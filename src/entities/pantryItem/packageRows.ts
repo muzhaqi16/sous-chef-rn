@@ -51,6 +51,7 @@ import {
 } from './domain/stackAmount';
 import { isInFreezer } from './domain/pantryItem';
 import { dateWhileSealed } from './domain/stackExpiry';
+import type { FoundStock } from './domain/stockCount';
 import { hasRunOut, packagesStarted, snapStock } from './domain/stockDisplay';
 import {
   PANTRY_ITEM_BATCH_DEFAULTS,
@@ -101,6 +102,8 @@ type PackageDates = Pick<
 export interface NewPackage {
   id: string;
   held: number;
+  /** What is left of it, where some is gone since it came; else all of it. */
+  left?: number | undefined;
   /** What one of it holds; left out, as much as the stack's others. */
   size?: Size | null | undefined;
   portions?: number | null | undefined;
@@ -278,7 +281,8 @@ function putPackage(
   units: UnitIndex,
 ): void {
   if (pack.held <= 0 || edit.read(PANTRY_ITEM_BATCH_TABLE, pack.id)) return;
-  const { size = sizeOf(stack), expiresOn = null, paid } = pack;
+  const { held, left = held, size = sizeOf(stack), expiresOn = null } = pack;
+  const { paid } = pack;
   const value = paid ?? pack.worth;
   const weighed = weighedAsStack(stack, size, units);
   const row: BatchRow = {
@@ -297,8 +301,8 @@ function putPackage(
     store: pack.store ?? null,
     notes: pack.notes ?? null,
     ...(value && {
-      unitPrice: priceOf(value, pack.held, stack.trackingUnit.id),
-      totalCost: totalOf(value),
+      unitPrice: priceOf(value, held, stack.trackingUnit.id),
+      totalCost: totalOf({ ...value, amount: (value.amount * left) / held }),
     }),
     // Only a purchase has a total: the sign-up upload sends a price for it alone.
     ...(paid && {
@@ -311,7 +315,7 @@ function putPackage(
       },
     }),
   };
-  edit.put(PANTRY_ITEM_BATCH_TABLE, { ...row, ...heldIn(row, pack.held) });
+  edit.put(PANTRY_ITEM_BATCH_TABLE, { ...row, ...heldIn(row, left) });
 }
 
 interface PackagedStack {
@@ -983,8 +987,8 @@ export type CountedStock = (
     }
   | { readonly packages: CountedPackages }
 ) & {
-  /** The date of stock beyond the record; null for the rest's. */
-  readonly found?: { readonly expiresOn: string | null };
+  /** Where stock beyond the record goes. */
+  readonly found?: FoundStock;
 };
 
 /** A stack and its packages as the rules read them, each with a row or not. */
@@ -1050,7 +1054,8 @@ const asOnePackage = (stack: StackRow, held: number): StockPackage => ({
 /**
  * What a count leaves the server's packages holding, by the rule it moves them:
  * stock found joins the current package, unless that is an opened one alone,
- * the count gives it a date, or it states one amount and no place for it.
+ * it was bought, the count gives it a date, or it states one amount and no
+ * place for it.
  */
 function packagesCounted(
   held: PackagesRead,
@@ -1065,7 +1070,7 @@ function packagesCounted(
       ? soonest
       : undefined;
   const joins = count.found
-    ? count.found.expiresOn === null
+    ? count.found.from !== 'bought' && count.found.expiresOn === null
     : count.packages !== undefined;
   const changed = new Map(left.map(pack => [pack.id, pack.held]));
   const after = packages.map(pack => ({
@@ -1084,12 +1089,16 @@ function packagesCounted(
   return [...after, ...(beside ? [beside] : [])].filter(pack => pack.held > 0);
 }
 
-/** The date of found stock: the one given it, else the current stock's. */
+/**
+ * The date of found stock: the one given it, else the current stock's. What was
+ * bought has none until the server estimates it.
+ */
 const foundDates = (
   found: CountedStock['found'],
   current: Pick<StockPackage, 'expiresOn' | 'expiryKind'> | null,
-): Pick<StockPackage, 'expiresOn' | 'expiryKind'> =>
-  found?.expiresOn
+): Pick<StockPackage, 'expiresOn' | 'expiryKind'> => {
+  if (found?.from === 'bought') return { expiresOn: null, expiryKind: null };
+  return found?.expiresOn
     ? {
         expiresOn: found.expiresOn,
         expiryKind: typedExpiryKind(found.expiresOn),
@@ -1098,6 +1107,7 @@ const foundDates = (
         expiresOn: current?.expiresOn ?? null,
         expiryKind: current?.expiryKind ?? null,
       };
+};
 
 /** The packages of a stack that hold something. */
 const packagesOf = (
@@ -1200,6 +1210,26 @@ export function countedStockFields(
   };
 }
 
+/** How stock a count found that was here comes: worth and dated as the stack's is. */
+function foundHere(
+  held: PackagedStack,
+  extra: number,
+  expiresOn: string | null | undefined,
+): Partial<NewPackage> {
+  const { value, held: holds } = stackOf(held.packages);
+  const current = currentStockOf(held.packages);
+  return {
+    // So a miscount and its correction cancel.
+    worth:
+      value && holds
+        ? { ...value, amount: (value.amount * extra) / holds }
+        : null,
+    ...(expiresOn
+      ? { expiresOn }
+      : { datedAs: current && datesForMoreOf(held, current) }),
+  };
+}
+
 /** Sets a stack to what was counted: less is drawn, more is found stock. */
 export function recountPackages(
   edit: RowEdit,
@@ -1212,30 +1242,29 @@ export function recountPackages(
   const { stack, units, packages } = held;
   const { left, found, weighedBy } = recountOf(held, count);
   leave(edit, held, left, now, null);
-  const { value, held: holds } = stackOf(packages);
   const extra = found / (weighedBy ?? 1);
-  const expiresOn = count.found?.expiresOn;
-  const current = currentStockOf(packages);
+  const place = count.found;
+  const isBought = place?.from === 'bought';
   putPackage(
     edit,
     stack,
     {
       id: packageId,
-      held: extra,
-      // Found stock is worth what the stack's is, so a miscount and its correction cancel.
-      worth:
-        value && holds
-          ? { ...value, amount: (value.amount * extra) / holds }
-          : null,
-      ...(expiresOn
-        ? { expiresOn }
-        : { datedAs: current && datesForMoreOf(held, current) }),
+      ...(isBought
+        ? {
+            // Packages are bought whole: the open one was opened since.
+            held: count.packages ? packagesStarted(extra) : extra,
+            left: extra,
+            paid: place.paid,
+          }
+        : { held: extra, ...foundHere(held, extra, place?.expiresOn) }),
     },
     now,
     units,
   );
   restack(edit, stackId, now, units);
-  if (packages.length === 0 && found > 0) {
+  const isRestocked = isBought && stack.condition === ItemCondition.Expired;
+  if (found > 0 && (packages.length === 0 || isRestocked)) {
     edit.patch(PANTRY_ITEM_TABLE, stackId, stockedAgain(stack));
   }
 }

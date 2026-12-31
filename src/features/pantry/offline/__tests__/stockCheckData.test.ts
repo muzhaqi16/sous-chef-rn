@@ -89,6 +89,7 @@ describe('a stock check', () => {
           field: null,
         },
       ],
+      frozen: [],
     });
   });
 
@@ -114,6 +115,7 @@ describe('a stock check', () => {
       sent: false,
       isAnswered: false,
       refused: [],
+      frozen: [],
     });
     expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
   });

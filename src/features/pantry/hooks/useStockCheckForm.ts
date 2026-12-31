@@ -26,6 +26,7 @@ import {
   type CountContext,
   type StockCountValues,
 } from '#features/pantry/utils/stockCountFormConfig';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
@@ -51,6 +52,7 @@ export function useStockCheckForm({
 }: StockCheckFormOptions) {
   const { t } = useTranslation('pantry');
   const ranOutText = useRanOutText();
+  const currency = usePreferredCurrency();
   const {
     control,
     handleSubmit,
@@ -101,7 +103,7 @@ export function useStockCheckForm({
 
   const onValid = async (values: StockCheckFormValues) => {
     const answered = rows.flatMap(row => {
-      const says = stockCheckChoice(row, values.rows[row.id]);
+      const says = stockCheckChoice(row, values.rows[row.id], currency);
       if (!says) return [];
       const seen = values.rows[row.id]?.seen;
       return [{ row: seen === undefined ? row : { ...row, seen }, ...says }];
@@ -112,7 +114,7 @@ export function useStockCheckForm({
       });
       return;
     }
-    const { refused, unsent, frozen: moved } = await answer(answered);
+    const { refused, unsent, frozen } = await answer(answered);
     if (unsent.length === answered.length) return;
     const failed = new Set([
       ...unsent,
@@ -135,13 +137,7 @@ export function useStockCheckForm({
         });
       }
     }
-    // A move to the freezer that failed has said so, and is no find.
-    const found = checkFound(
-      recorded.filter(
-        ({ row, isFrozen }) =>
-          !isFrozen || moved.some(({ id }) => id === row.id),
-      ),
-    );
+    const found = checkFound(recorded);
     const says = foundText(found, t);
     if (says) {
       toastService.success(says, {
@@ -150,7 +146,7 @@ export function useStockCheckForm({
           found.frozen > 0
             ? {
                 label: t('freeze.undo'),
-                onPress: () => moved.forEach(({ undo }) => undo()),
+                onPress: () => frozen.forEach(({ undo }) => undo()),
               }
             : undefined,
       });

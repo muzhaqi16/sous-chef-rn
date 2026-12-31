@@ -283,12 +283,24 @@ it.each<{
     });
     yogurt.ask();
     for (const text of picks) await yogurt.choose(text);
-    await yogurt.server.answered(UpdatePantryItemDocument);
 
     expect(
-      yogurt.server.requestsFor(RecordPantryStockCheckDocument),
+      yogurt.server.requestsFor(
+        RecordPantryStockCheckDocument,
+        UpdatePantryItemDocument,
+      ),
     ).toMatchObject([
-      { input: { entries: [{ pantryItemId: 'yogurt', answer }] } },
+      {
+        input: {
+          entries: [
+            {
+              pantryItemId: 'yogurt',
+              answer,
+              storage: { storageState: 'FROZEN', storageLocation: null },
+            },
+          ],
+        },
+      },
     ]);
     expect(yogurt.stack()).toMatchObject({
       storageState: 'FROZEN',
@@ -298,19 +310,26 @@ it.each<{
 
     const [, options] = jest.mocked(toastService.success).mock.lastCall ?? [];
     await act(async () => options?.action?.onPress());
-    expect(yogurt.stack()?.storageState).toBe('REFRIGERATED');
+    // Vouched for, its date stays moved on.
+    expect(yogurt.stack()).toMatchObject({
+      storageState: 'REFRIGERATED',
+      expiresOn: isPastDate ? day(-1) : day(4),
+      wasPastDateWhenFrozen: false,
+    });
   },
 );
 
-it('says nothing was done where the move to the freezer is refused', async () => {
+it('says nothing was done where the answer is refused', async () => {
   const yogurt = pastDate({
     expiresOn: day(0),
     storageState: 'REFRIGERATED',
   });
-  yogurt.server.fails(UpdatePantryItemDocument, aRefusal('FORBIDDEN'));
+  yogurt.server.fails(RecordPantryStockCheckDocument, aRefusal('FORBIDDEN'));
   await yogurt.pick(FROZE_IT);
-  await yogurt.server.answered(UpdatePantryItemDocument);
 
-  expect(yogurt.stack()?.storageState).toBe('REFRIGERATED');
+  expect(yogurt.stack()).toMatchObject({
+    storageState: 'REFRIGERATED',
+    expiresOn: day(0),
+  });
   expect(toastService.success).not.toHaveBeenCalled();
 });

@@ -65,6 +65,7 @@ export function amountGivenBy(
 export function stockCheckChoice(
   row: StockCheckRow,
   values: StockCheckRowValues | undefined,
+  currencyCode: string,
 ): Omit<RowAnswer, 'row'> | null {
   const held: StockCheckChoice = { answer: stillOf(row) };
   switch (values?.answer) {
@@ -93,10 +94,12 @@ export function stockCheckChoice(
       if (enteredBy(row.opening, count).isNone) {
         return { choice: { answer: 'USED_UP' } };
       }
-      const { counted, bought, paid } = recordedBy(row.opening, count);
+      const counted = recordedBy(row.opening, count, currencyCode);
+      if (!counted) return { choice: held };
+      // Buying more says what was there is kept, so a date that has come moves on.
+      const isVouched = counted.bought !== null && row.stillGood !== null;
       return {
-        choice: counted ? { answer: 'SOME_LEFT', ...counted } : held,
-        bought: bought && { ...bought, paid },
+        choice: { answer: isVouched ? 'STILL_GOOD' : 'SOME_LEFT', counted },
       };
     }
   }

@@ -8,7 +8,6 @@ import { SAME_QUANTITY_TOLERANCE } from '#domain/quantityText';
 import type { PantryItemBatch, StackWithUnit } from './pantryItem';
 import { isPackaged } from './openPackage';
 import {
-  boughtBeyond,
   countOfOnes,
   countOfPortions,
   packagesBeyond,
@@ -19,6 +18,7 @@ import {
   type FoundStock,
   type StockCount,
   type StockRecord,
+  WITH_THE_REST,
 } from './stockCount';
 import {
   countFactorOver,
@@ -270,40 +270,28 @@ export function countedAmount(
     : { quantity: snapStock(full + part), unit: ownUnit };
 }
 
-/** What is recorded of a count, in this order. */
+/** What a count records. */
 export interface CountRecorded {
-  /** The count, extra stock in it dated; null where the record stands. */
-  readonly counted: {
-    readonly count: StockCount;
-    readonly expiresOn: string | null;
-  } | null;
-  /** Extra stock that was bought, and the count its open package needs after. */
-  readonly bought: {
-    readonly amount: Amount;
-    readonly after: StockCount | null;
-  } | null;
+  readonly count: StockCount;
+  /** Where what is beyond the record goes. */
+  readonly found: FoundStock;
+  /** What of it was just bought; null where nothing was. */
+  readonly bought: Amount | null;
 }
 
-/** What a count records, extra stock in it going where `found` says. */
+/** What a count records, extra stock in it going where `found` says; null for one left as it opened. */
 export function recordedAs(
-  { counted }: Pick<CountOpening, 'counted'>,
   { count, went, beyond, takesSource }: CountEntered,
   found: FoundStock,
-): CountRecorded {
-  if (went === 'nowhere') return { counted: null, bought: null };
+): CountRecorded | null {
+  if (went === 'nowhere') return null;
   if (!beyond || !takesSource) {
-    return { counted: { count, expiresOn: null }, bought: null };
+    return { count, found: WITH_THE_REST, bought: null };
   }
-  if (found.from === 'here') {
-    return { counted: { count, expiresOn: found.expiresOn }, bought: null };
-  }
-  const amount = { quantity: beyond.quantity, unitId: beyond.unit.id };
-  if (!count.packages) {
-    return { counted: null, bought: { amount, after: null } };
-  }
-  const { before, after } = boughtBeyond(counted, count.packages);
+  const { quantity, unit } = beyond;
   return {
-    counted: before && { count: { packages: before }, expiresOn: null },
-    bought: { amount, after: after && { packages: after } },
+    count,
+    found,
+    bought: found.from === 'bought' ? { quantity, unitId: unit.id } : null,
   };
 }

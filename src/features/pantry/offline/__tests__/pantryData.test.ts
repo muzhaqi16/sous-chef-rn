@@ -24,7 +24,9 @@ import type {
 } from '#entities/pantryItem/domain/pantryItem';
 import {
   countOfPieces,
+  type FoundStock,
   type StockCount,
+  WITH_THE_REST,
 } from '#entities/pantryItem/domain/stockCount';
 import {
   usePantryItem,
@@ -119,7 +121,7 @@ const correct = (writes: Writes, over?: Partial<PackageSizeCorrectionInput>) =>
 
 const oneAndAHalf = {
   count: { packages: countOfPieces(1.5) },
-  expiresOn: null,
+  found: WITH_THE_REST,
 };
 
 beforeEach(() => {
@@ -340,7 +342,7 @@ describe('a count', () => {
     what: string;
     of: Partial<PantryItemSeed>;
     count: StockCount;
-    dated?: string;
+    found?: FoundStock;
     sends: Record<string, unknown>;
     shows: Partial<PantryItem>;
   }>([
@@ -362,12 +364,33 @@ describe('a count', () => {
       what: 'two cans more, with a date of their own',
       of: CANS,
       count: cans(5),
-      dated: '2030-01-02',
+      found: { from: 'here', expiresOn: '2030-01-02' },
       sends: {
         ...cansSent(5),
         found: { separate: { expiresOn: '2030-01-02' } },
       },
       shows: { heldQuantity: 5, expiresOn: '2030-01-02' },
+    },
+    {
+      what: 'two cans more, just bought for $4.50',
+      of: CANS,
+      count: cans(5),
+      found: { from: 'bought', paid: { amount: 4.5, currencyCode: 'USD' } },
+      sends: {
+        ...cansSent(5),
+        found: {
+          newStock: {
+            today: todayKey(),
+            totalPrice: { amount: '4.5', currencyCode: 'USD' },
+          },
+        },
+      },
+      // A purchase of its own, whose date the server estimates: the stack keeps its.
+      shows: {
+        heldQuantity: 5,
+        expiresOn: '2030-01-05',
+        activeBatchCount: 1,
+      },
     },
     {
       what: 'two cans where none were recorded, dated by nobody',
@@ -422,7 +445,7 @@ describe('a count', () => {
     },
   ])(
     'of $what is sent as the API takes it, and shows at once',
-    async ({ of, count, dated = null, sends, shows }) => {
+    async ({ of, count, found = WITH_THE_REST, sends, shows }) => {
       const server = new EdgeServer().answers(
         AdjustPantryItemQuantityDocument,
         { adjustPantryItemQuantity: null },
@@ -436,7 +459,7 @@ describe('a count', () => {
       await act(async () => {
         const settled = await writes.current.countStock('jars', {
           count,
-          expiresOn: dated,
+          found,
         });
         status = settled.status;
       });
@@ -1091,7 +1114,7 @@ describe('a write that leaves none of a stack, on a phone with an account', () =
         phone =>
           phone.countStock('milk', {
             count: { packages: countOfPieces(0) },
-            expiresOn: null,
+            found: WITH_THE_REST,
           }),
       ],
       left: { first: 'DEPLETED', second: 'DEPLETED' },

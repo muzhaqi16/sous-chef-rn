@@ -5,7 +5,7 @@ import type {
   StackWithUnit,
 } from '#entities/pantryItem/domain/pantryItem';
 import type { StockCheckAnswer } from '#entities/pantryItem/domain/stockCheck';
-import type { StockCount } from '#entities/pantryItem/domain/stockCount';
+import type { CountRecorded } from '#entities/pantryItem/domain/countEntry';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
 
 /**
@@ -125,16 +125,12 @@ export function frozenNotesOf(
 
 /**
  * One row's answer. "Some left" states what is there, more than recorded or
- * less, with the date of what is beyond the record; null for the rest's.
+ * less, and Still good does where more of it was just bought.
  */
 export type StockCheckChoice =
   | { answer: 'STILL_HAVE' }
-  | { answer: 'STILL_GOOD' }
-  | {
-      answer: 'SOME_LEFT';
-      count: StockCount;
-      expiresOn: string | null;
-    }
+  | { answer: 'STILL_GOOD'; counted?: CountRecorded }
+  | { answer: 'SOME_LEFT'; counted: CountRecorded }
   | { answer: 'USED_UP' }
   | { answer: 'THREW_OUT'; reason: WasteReason };
 
@@ -146,24 +142,22 @@ export interface CheckFound {
   readonly frozen: number;
 }
 
-/** Sums up a check's answers; stock bought beyond the record changes it. */
+/** Sums up a check's answers; a stack more was bought of has changed. */
 export function checkFound(
-  answers: readonly {
-    choice: StockCheckChoice;
-    bought?: unknown;
-    isFrozen?: boolean;
-  }[],
+  answers: readonly { choice: StockCheckChoice; isFrozen?: boolean }[],
 ): CheckFound {
   const found = { right: 0, changed: 0, gone: 0, frozen: 0 };
-  for (const { choice, bought, isFrozen } of answers) {
+  for (const { choice, isFrozen } of answers) {
     if (isFrozen) {
       found.frozen += 1;
       continue;
     }
     switch (choice.answer) {
       case 'STILL_HAVE':
+        found.right += 1;
+        break;
       case 'STILL_GOOD':
-        found[bought ? 'changed' : 'right'] += 1;
+        found[choice.counted ? 'changed' : 'right'] += 1;
         break;
       case 'SOME_LEFT':
         found.changed += 1;
@@ -215,4 +209,6 @@ export interface StackAnswer {
   /** Where Still good moves its date, once the date has come. */
   readonly stillGood: StillGoodMove | null;
   readonly choice: StockCheckChoice;
+  /** It went into the freezer, which moves the dates the answer leaves. */
+  readonly isFrozen?: boolean;
 }

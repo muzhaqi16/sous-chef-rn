@@ -58,6 +58,7 @@ import { stackMeasureOf } from '#entities/pantryItem/stackMeasure';
 import { statedCountOf } from '#entities/pantryItem/countInput';
 import {
   COUNT_REASON,
+  type FoundStock,
   type StockCount,
 } from '#entities/pantryItem/domain/stockCount';
 import {
@@ -108,10 +109,10 @@ const convertsTo = (size: StatedSize, unitId: string | undefined): boolean =>
 const takesSize = (stack: PantryItemRow, size: StatedSize): boolean =>
   resizedStock(stack, size, unitIndexIn(heldReplica())) !== null;
 
-/** A count as it is recorded: extra stock in it dated `expiresOn`, else with the rest. */
+/** A count as it is recorded, extra stock in it going where `found` says. */
 interface CountToRecord {
   readonly count: StockCount;
-  readonly expiresOn: string | null;
+  readonly found: FoundStock;
   /** Why, where the person says; a count needs no reason. */
   readonly note?: string;
 }
@@ -125,11 +126,11 @@ export function useCountPantryItem() {
 
   const countStock = (
     id: string,
-    { count, expiresOn, note }: CountToRecord,
+    { count, found, note }: CountToRecord,
   ): Promise<Settled<unknown>> => {
     const stack = heldRow(PANTRY_ITEM_TABLE, id);
     if (!stack) return unread({ ...settle, document });
-    const stated = statedCountOf(id, count, expiresOn);
+    const stated = statedCountOf(id, count, found);
     if (!stated) return unnamedUnit({ ...settle, document });
     const inputs: SetStockInputs = {
       now: new Date().toISOString(),
@@ -268,14 +269,10 @@ function packageSizeOf(
   return unitId ? { value: netWeight, unitId } : null;
 }
 
-/** The input a change sends: empty when it changes nothing. */
-function fieldsInputOf(
+/** How and where a stack is kept, as a write states it; null where that is left alone. */
+export function storageInputOf(
   changes: PantryItemChanges,
-  size: StatedSize | null | undefined,
-  tracking: UnitRefInput | null,
-): FieldsInput {
-  const input: FieldsInput = {};
-  if (changes.name !== undefined) input.itemName = changes.name;
+): StorageDetailsInput | null {
   const storage: StorageDetailsInput = {};
   if (changes.storageState) storage.storageState = changes.storageState;
   if (changes.condition) storage.condition = changes.condition;
@@ -285,7 +282,41 @@ function fieldsInputOf(
   if (changes.storageNotes !== undefined) {
     storage.storageNotes = changes.storageNotes;
   }
-  if (Object.keys(storage).length > 0) input.storage = storage;
+  return Object.keys(storage).length > 0 ? storage : null;
+}
+
+/** How and where a stack shows it is kept until the server answers. */
+export const storageFieldsOf = ({
+  storageState,
+  condition,
+  storageNotes,
+  location,
+}: PantryItemChanges): Partial<PantryItemFields> => ({
+  ...(storageState && { storageState }),
+  ...(condition && { condition }),
+  ...(storageNotes !== undefined && { storageNotes }),
+  // A typed name shows under an id of its own until the server finds or
+  // creates it.
+  ...(location !== undefined && {
+    storageLocation:
+      location &&
+      localStorageLocation(
+        location.id ? heldRow(STORAGE_LOCATION_TABLE, location.id) : null,
+        location.name,
+      ),
+  }),
+});
+
+/** The input a change sends: empty when it changes nothing. */
+function fieldsInputOf(
+  changes: PantryItemChanges,
+  size: StatedSize | null | undefined,
+  tracking: UnitRefInput | null,
+): FieldsInput {
+  const input: FieldsInput = {};
+  if (changes.name !== undefined) input.itemName = changes.name;
+  const storage = storageInputOf(changes);
+  if (storage) input.storage = storage;
   if (changes.expiresOn !== undefined) input.expiresOn = changes.expiresOn;
   if (changes.tags) input.tags = [...changes.tags];
   const levelUnit = changes.levelUnitId
@@ -342,14 +373,12 @@ function shownFields(
   stack: PantryItemRow,
   cache: ApolloCache,
 ): Partial<PantryItemFields> {
-  const { location, brand } = changes;
-  const { levelUnitId } = changes;
+  const { brand, levelUnitId } = changes;
   const minQuantity = levelIn(stack, changes.minQuantity, levelUnitId);
   const restockQuantity = levelIn(stack, changes.restockQuantity, levelUnitId);
   return {
     ...(changes.name !== undefined && { itemName: changes.name }),
-    ...(changes.storageState && { storageState: changes.storageState }),
-    ...(changes.condition && { condition: changes.condition }),
+    ...storageFieldsOf(changes),
     ...(changes.expiresOn !== undefined && { expiresOn: changes.expiresOn }),
     ...(changes.tags && { tags: [...changes.tags] }),
     ...(changes.minQuantity !== undefined && {
@@ -358,19 +387,6 @@ function shownFields(
     ...(minQuantity !== undefined && { minQuantity }),
     ...(restockQuantity !== undefined && { restockQuantity }),
     ...(size !== undefined && { packageSize: size && packageSizeAt(size) }),
-    ...(changes.storageNotes !== undefined && {
-      storageNotes: changes.storageNotes,
-    }),
-    // A typed name shows under an id of its own until the server finds or
-    // creates it.
-    ...(location !== undefined && {
-      storageLocation:
-        location &&
-        localStorageLocation(
-          location.id ? heldRow(STORAGE_LOCATION_TABLE, location.id) : null,
-          location.name,
-        ),
-    }),
     ...(brand !== undefined && {
       brand: brand && localBrand(cache, brand.id, brand.name),
     }),

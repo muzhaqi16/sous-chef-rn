@@ -525,6 +525,9 @@ row's absolute count ahead of the answer:
 - **A different amount** (`SOME_LEFT`) counts the stack in the fields Fix the count uses (`StockCountFields`): how
   many, how full the open package is where it can be judged by eye (`openPackageOf`), and where any
   beyond the record came from. A count left as recorded is Still have, and none at all is Gone.
+  What was just bought goes in the same entry (`found.newStock`), as it does in Fix the count's one
+  request: the server records the purchase whole, then the count.
+- **Froze it** adds its move to the row's entry (`storage`), applied after its answer and count.
 - **Gone** (`USED_UP`) and **Threw it out** (`THREW_OUT`) set zero.
   A count stated with what the packages hold (CHECK-04: one carton holding 40 fl oz) sets at once what
   the server records for it: the packages as stated, what they hold, and what is held as that over the

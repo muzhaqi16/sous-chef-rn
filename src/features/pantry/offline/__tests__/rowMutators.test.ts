@@ -9,6 +9,7 @@ import {
   PANTRY_ROW_TABLES,
   PANTRY_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
+import { WITH_THE_REST } from '#entities/pantryItem/domain/stockCount';
 import type { CountedStock } from '#entities/pantryItem/packageRows';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
 import { RECIPE_ROW_TABLES } from '#entities/recipe/recipeRows.generated';
@@ -1344,12 +1345,27 @@ describe('what packages hold, as a write moves the stack', () => {
     [
       'three bags counted where two were, the open one a fifth full',
       { count: 2, ...BAG, remaining: weight(10, 'lb') },
-      { packages: { full: 2, part: 0.2 }, found: { expiresOn: null } },
+      { packages: { full: 2, part: 0.2 }, found: WITH_THE_REST },
       {
         quantity: { value: 3 },
         heldQuantity: amount(2.2),
         stockBreakdown: { fullPackages: 2 },
         remaining: { value: 11, unitId: 'lb' },
+      },
+    ],
+    [
+      'a bag bought and opened since, beside two full ones',
+      { count: 2, ...BAG, remaining: weight(10, 'lb') },
+      {
+        packages: { full: 2, part: 0.2 },
+        found: { from: 'bought', paid: null },
+      },
+      {
+        quantity: { value: 3 },
+        heldQuantity: amount(2.2),
+        stockBreakdown: { fullPackages: 2 },
+        remaining: { value: 11, unitId: 'lb' },
+        activeBatchCount: 2,
       },
     ],
   ])(

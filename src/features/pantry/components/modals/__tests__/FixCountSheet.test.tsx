@@ -22,14 +22,12 @@ import { Text } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 import { PART_LEVELS } from '#domain/partLevels';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
-import {
-  AdjustPantryItemQuantityDocument,
-  RestockPantryItemDocument,
-} from '#features/pantry/graphql/pantry.generated';
+import { AdjustPantryItemQuantityDocument } from '#features/pantry/graphql/pantry.generated';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { translateIn } from '#i18n';
 import { openFixCount } from '#store/accessors';
+import { todayKey } from '#utils/dateUtils';
 import { FixCountSheet } from '../FixCountSheet';
 
 const t = translateIn('pantry');
@@ -77,15 +75,11 @@ const paid = (price: string) => () =>
 const save = () =>
   userEvent.setup().press(screen.getByTestId(pantryTestIDs.countSave));
 
-/** What the server was asked to correct, and to restock. */
-const sent = (server: EdgeServer) => ({
-  corrections: server
+/** What the server was asked to record. */
+const sent = (server: EdgeServer) =>
+  server
     .requestsFor(AdjustPantryItemQuantityDocument)
-    .map(({ input }) => input),
-  restocks: server
-    .requestsFor(RestockPantryItemDocument)
-    .map(({ input }) => input),
-});
+    .map(({ input }) => input);
 
 const inUnit = (value: number, symbol: string) => ({
   value,
@@ -271,10 +265,9 @@ it.each<{
     await save();
     await server.receives(AdjustPantryItemQuantityDocument);
 
-    expect(sent(server)).toEqual({
-      corrections: [{ id: 'stack', reason: 'Count', version: 1, ...sends }],
-      restocks: [],
-    });
+    expect(sent(server)).toEqual([
+      { id: 'stack', reason: 'Count', version: 1, ...sends },
+    ]);
     expect(screen.getByText(`now ${reads}`)).toBeVisible();
     expect(screen.queryByTestId(pantryTestIDs.countSave)).toBeNull();
     expect(saidRecorded()).toEqual([`Item stack: ${reads} | ${says}`]);
@@ -285,53 +278,66 @@ it.each<{
   what: string;
   of: Omit<PantryItemSeed, 'id'>;
   change: readonly (() => void)[];
-  restocks: object;
-  corrections: readonly object[];
+  counts: object;
+  newStock?: object;
   reads: string;
+  says: string;
 }>([
   {
-    what: 'alone where the record was right',
+    what: 'where the record was right',
     of: CANS,
     change: [type('5'), justBought],
-    restocks: { stockAmount: { measured: inUnit(2, 'can') } },
-    corrections: [],
+    counts: packages(5, 0, 'can'),
     reads: '5 cans',
+    says: 'Bought 2 cans',
   },
   {
     what: 'at the price paid',
     of: CANS,
     change: [type('5'), justBought, paid('4.50')],
-    restocks: {
-      stockAmount: { measured: inUnit(2, 'can') },
-      totalPrice: { amount: '4.5', currencyCode: 'USD' },
-    },
-    corrections: [],
+    counts: packages(5, 0, 'can'),
+    newStock: { totalPrice: { amount: '4.5', currencyCode: 'USD' } },
     reads: '5 cans',
+    says: 'Bought 2 cans',
   },
   {
-    what: 'beside a correction of the open one',
+    what: 'with one of them open',
     of: jars(2),
     change: [type('4'), setLevel(1 / 2), justBought],
-    restocks: { stockAmount: { measured: inUnit(2, 'jar') } },
-    corrections: [packages(1, 0.5, 'jar')],
+    counts: packages(3, 0.5, 'jar'),
     reads: '3 1/2 jars',
+    says: 'Bought 2 jars',
+  },
+  {
+    what: 'by its weight',
+    of: { quantity: 500, unit: { symbol: 'g', type: 'WEIGHT' } },
+    change: [type('750'), justBought],
+    counts: { quantity: inUnit(750, 'g') },
+    reads: '750 g',
+    says: 'Bought 250 g',
   },
 ])(
-  'restocks what was just bought beyond the record $what',
-  async ({ of, change, restocks, corrections, reads }) => {
+  'records what was just bought with the count, $what',
+  async ({ of, change, counts, newStock, reads, says }) => {
     const server = openOn(of);
 
     for (const step of change) step();
     await save();
-    await server.receives(RestockPantryItemDocument);
+    await server.receives(AdjustPantryItemQuantityDocument);
 
-    expect(sent(server)).toEqual({
-      corrections: corrections.map(correction =>
-        expect.objectContaining(correction),
-      ),
-      restocks: [expect.objectContaining(restocks)],
-    });
+    expect(sent(server)).toEqual([
+      {
+        id: 'stack',
+        reason: 'Count',
+        version: 1,
+        ...counts,
+        found: { newStock: { today: todayKey(), ...newStock } },
+      },
+    ]);
     expect(screen.getByText(`now ${reads}`)).toBeVisible();
+    expect(saidRecorded()).toEqual([
+      expect.stringContaining(`Item stack: ${reads} | ${says}`),
+    ]);
     expect(counted('stock_counted')).toEqual([
       { where: 'item', went: 'up', extra: 'bought' },
     ]);
@@ -353,7 +359,7 @@ it('dates stock found beyond the record where the person gives a date', async ()
   await save();
   await server.receives(AdjustPantryItemQuantityDocument);
 
-  expect(sent(server).corrections).toEqual([
+  expect(sent(server)).toEqual([
     expect.objectContaining({
       found: { separate: { expiresOn: '2030-01-20' } },
     }),
@@ -372,7 +378,7 @@ it('sends the note given as why', async () => {
   await save();
   await server.receives(AdjustPantryItemQuantityDocument);
 
-  expect(sent(server).corrections).toEqual([
+  expect(sent(server)).toEqual([
     expect.objectContaining({ reason: 'Dropped one' }),
   ]);
 });
@@ -407,6 +413,6 @@ it.each([
     type('3')();
     await save();
     expect(screen.queryByTestId(pantryTestIDs.countSave)).toBeNull();
-    expect(sent(server)).toEqual({ corrections: [], restocks: [] });
+    expect(sent(server)).toEqual([]);
   },
 );

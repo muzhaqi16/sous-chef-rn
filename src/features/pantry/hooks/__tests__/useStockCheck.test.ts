@@ -12,7 +12,10 @@ import {
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
-import { countOfPieces } from '#entities/pantryItem/domain/stockCount';
+import {
+  countOfPieces,
+  WITH_THE_REST,
+} from '#entities/pantryItem/domain/stockCount';
 import type { StockCheckChoice } from '#features/pantry/domain/stockCheck';
 import { translateIn } from '#i18n';
 import { useStore } from '#store';
@@ -120,8 +123,11 @@ const answer = async (
 /** "Some left", of a stack counted in pieces. */
 const someLeft = (pieces: number): StockCheckChoice => ({
   answer: 'SOME_LEFT',
-  count: { packages: countOfPieces(pieces) },
-  expiresOn: null,
+  counted: {
+    count: { packages: countOfPieces(pieces) },
+    found: WITH_THE_REST,
+    bought: null,
+  },
 });
 
 /** The entries of each check the server received. */
@@ -206,14 +212,17 @@ it('shows a partial package as found while the check is queued', async () => {
       row: milkRow,
       choice: {
         answer: 'SOME_LEFT',
-        count: {
-          packages: {
-            full: 0,
-            part: 40 / 64,
-            open: { value: 40, of: 'contents' },
+        counted: {
+          count: {
+            packages: {
+              full: 0,
+              part: 40 / 64,
+              open: { value: 40, of: 'contents' },
+            },
           },
+          found: WITH_THE_REST,
+          bought: null,
         },
-        expiresOn: null,
       },
     },
   ]);
