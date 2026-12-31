@@ -21,11 +21,15 @@ template's usage) is read online beside the rows and never held.
   `screens/registration.ts`, the tab stack is `src/navigation/stacks/MealPlanStack.tsx`.
 - `src/features/mealPlan/components/` — sheets, calendar, rows, nutrition cards.
 - `src/features/mealPlan/hooks/` — data and write hooks (colocated `.graphql`).
+- `src/features/mealPlan/domain/` — the rules, as pure functions: a plan's span and
+  limits, who may do what, the shopping-list derive, the week planner's choice.
 - `src/features/mealPlan/graphql/` — the plan and template mutations.
 - `src/features/mealPlan/offline/` — the feeds (`mealPlanRowFeed.ts`), the row reads
   (`useRowMealPlans.ts`) and one `defineRowWrite` per write (`localWrites.ts`).
-- `src/features/mealPlan/utils/` — pure derivations (plan ↔ template, duplicate,
-  shopping-list derive, permissions).
+- `src/features/mealPlan/cache/` — how Apollo joins the pages of a plan's figures.
+- `src/features/mealPlan/utils/` — each form's values, schema, defaults and what it
+  saves (`*FormConfig.ts`), plan ↔ template and duplicates, and the words a plan, a
+  meal or a held food is shown with.
 
 ## MealPlanMain
 
@@ -86,7 +90,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealPlanCalendar`                                             | Selected date, week/month mode, week navigation clamped to the plan's range                  |
 | `useDailyMeals`                                                   | Filters items to the selected day, groups by `MealType`, sorts by name                       |
 | `useMealPlanItemActions`                                          | Local-first create / toggle-completed / delete of meals                                      |
-| `useMealAdd`                                                      | Whether a meal can be added on the day in view, and why not                                  |
+| `useMealAdd`                                                      | Whether a meal can be added to the plan on screen, and why not                               |
 | `useMealPlanItemHandlers`                                         | Adds a meal on the day in view; opens a planned meal's recipe, ticks, cooks or deletes it    |
 | `useSaveNewMealPlan`                                              | Saves the new plan's form, handing back a refusal that belongs on a field                    |
 | `useMealPlanActions`                                              | Local-first update / delete of plans                                                         |
@@ -122,7 +126,7 @@ pantry items, generated lists) is read at the server's largest page of meals
 with the later pages after it, as a full month has more meals than one. All of it is
 read again when a feed page or a write's answer lands a row of the plan; until a page
 lands, its meals keep their last figures (`cache/typePolicies.ts`).
-`MealTemplateUsage` is read on each card.
+`MealTemplateUsage` is read once for every card when the template browser shows them.
 
 **A planned recipe is held.** Every recipe a held plan or template names is in its
 planner's RECIPE reach, so a meal's recipe card and the list derive read its rows. Until
@@ -174,8 +178,8 @@ they hold a meal.
 date is derived), start date, servings, budget, "track nutrition" (links the user's
 dietary profile), and personal vs a home. Its save is `useSaveNewMealPlan`, which mints
 the id, writes the plan row and marks the create unconfirmed until the server answers.
-It hands back a refusal naming `name` or `startsOn`, which the screen sets on that
-field; others alert. The screen can also start from a template.
+It hands back a refusal naming `name`, `description` or `startsOn`, which the screen
+sets on that field; others alert. The screen can also start from a template.
 
 Entry points: the empty state, and the plan selector's actions (create, create from
 template, new template).
@@ -183,7 +187,7 @@ template, new template).
 ### Adding a meal on the Meal Plan tab
 
 1. Pick a date on `WeekStrip` / `MonthCalendar`.
-2. Open `AddMealSheet` from the tab-bar add button (defaults to `DINNER`), a section's
+2. Open `AddMealSheet` from the tab-bar add button (defaults to the meal for the time of day), a section's
    "+" (pre-selects that type), or `EmptyDayState`.
 3. The sheet shows:
    - meal-type chips;
@@ -197,7 +201,7 @@ template, new template).
      held recipe is added by id; a catalog one is first opened through
      `upsertExternalRecipe`, then the recipe it returns is added;
    - `EmptyState` for no saved recipes or no results.
-4. `MealPlanMain` calls `createItem` with `meal: { recipeId }` or
+4. `useMealPlanItemHandlers` calls `createItem` with `meal: { recipeId }` or
    `meal: { customMealName }` and the selected date.
 
 ### Adding a recipe from RecipeDetail

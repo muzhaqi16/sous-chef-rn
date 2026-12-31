@@ -4,6 +4,7 @@ paths:
   - 'src/features/*/components/**'
   - 'src/features/*/screens/**'
   - 'src/features/*/ui/**'
+  - 'src/features/*/utils/*FormConfig.ts'
   - 'src/screens/**'
   - 'src/theme/**'
   - 'src/styles/**'
