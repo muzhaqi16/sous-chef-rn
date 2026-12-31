@@ -46,7 +46,7 @@ export const ShareInviteSection: React.FC<ShareInviteSectionProps> = ({
   const { t } = useTranslation('shoppingList');
   const roleOptions = buildRoleOptions(t, roles);
 
-  const { control, handleSubmit, resetField } = useForm<ShareInviteFormValues>({
+  const { control, handleSubmit, reset } = useForm<ShareInviteFormValues>({
     resolver: yupResolver(shareInviteSchema),
     defaultValues: shareInviteDefaults(),
   });
@@ -72,7 +72,7 @@ export const ShareInviteSection: React.FC<ShareInviteSectionProps> = ({
         selectedRole,
         t('errors.sendInviteFailed'),
       );
-      if (sent) resetField('email');
+      if (sent) reset();
     }, setSharing);
   }, reportValidationErrors);
 
