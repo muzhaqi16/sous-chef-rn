@@ -13,10 +13,8 @@ import {
   type StackToRestock,
 } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
-import {
-  useCorrectPackageSize,
-  useUpdatePantryItem,
-} from '#features/pantry/offline/pantryData';
+import { useSizeCorrection } from '#features/pantry/hooks/useSizeCorrection';
+import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
 import { isDueCheck, readExpiry } from '#domain/expiry';
 import type { ExpiryKind } from '#domain/expiry';
@@ -148,7 +146,7 @@ export function usePantryItemDetailActions({
     openBatch: handleConfirmOpened,
   } = useBatchOpening(itemId);
 
-  const { correctPackageSize } = useCorrectPackageSize();
+  const { correctSize } = useSizeCorrection(itemId);
   const { recordUsage } = useRecordPantryUsage();
   const { updatePantryItem } = useUpdatePantryItem();
   const today = useToday();
@@ -255,7 +253,7 @@ export function usePantryItemDetailActions({
     input: PackageSizeCorrectionInput,
   ): Promise<string | null> => {
     if (!correctingBatchId) return null;
-    return correctPackageSize(itemId, correctingBatchId, input);
+    return correctSize(correctingBatchId, input);
   };
 
   // Taken from the batch picked, which the server never swaps for another. The

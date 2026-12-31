@@ -2,6 +2,8 @@ import React from 'react';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { theReference } from '#/test-utils/builders/reference';
+import { saidRecorded } from '#/test-utils/stockMessages';
+import { tapUndo } from '#/test-utils/undo';
 import {
   aPantry,
   aPantryItem,
@@ -153,11 +155,11 @@ const sent = (server: EdgeServer) => [
 ];
 
 /** A correction of the batch's size as the server receives it. */
-const resized = (value: number, unitId: string) => ({
+const resized = (value: number, unitId: string, reason = 'Label misread') => ({
   input: {
     batchId: 'b-1',
     correction: { packageSize: { value, unit: { id: unitId } } },
-    reason: 'Label misread',
+    reason,
     version: 1,
   },
 });
@@ -182,6 +184,39 @@ describe('CorrectPackageSizeModal', () => {
 
     expect(sent(server)).toEqual([resized(5, 'unit-lb')]);
     expect(screen.queryByText(TITLE())).toBeNull();
+  });
+
+  it('says the size a package has now, and Undo gives it the one it had', async () => {
+    const server = open(
+      new EdgeServer().answers(CorrectPantryItemPackageSizeDocument, {
+        correctPantryItemPackageSize: null,
+      }),
+      null,
+      [OUNCE],
+    );
+    const saysNow = (size: string) =>
+      `${t('itemForm.saved', { name: 'Diet Coke Mini' })} | ${t(
+        'correctWeight.sizeNow',
+        { size },
+      )}`;
+    typeSize('80');
+    giveReason('Label misread');
+    await confirm();
+    await server.answered(CorrectPantryItemPackageSizeDocument);
+    expect(saidRecorded()).toEqual([saysNow('80 fl oz')]);
+
+    await tapUndo();
+    await server.answered(CorrectPantryItemPackageSizeDocument, 2);
+
+    expect(sent(server).at(-1)).toEqual({
+      input: expect.objectContaining({
+        correction: {
+          packageSize: { value: 75, unit: { id: expect.any(String) } },
+        },
+        reason: t('correctWeight.undoReason'),
+      }),
+    });
+    expect(saidRecorded().at(-1)).toBe(saysNow('75 fl oz'));
   });
 
   it('defines what the stack is used by with a count, with no reason to give', async () => {
