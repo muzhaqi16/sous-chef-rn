@@ -5,9 +5,12 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import {
+  holdingRestrictions,
   restrictionSaves,
   restrictionsAnswered,
+  takenOff,
 } from '#/test-utils/builders/restrictions';
 import {
   AddDietaryRestrictionDocument,
@@ -17,8 +20,11 @@ import {
   UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
 import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
-import type { DietarySelection } from '#features/onboarding/domain/dietarySelection';
-import { useDietaryIntake } from '../useDietaryIntake';
+import type {
+  DietarySelection,
+  HeldAnswers,
+} from '#features/onboarding/domain/dietarySelection';
+import { useDietaryIntake, type IntakeOutcome } from '../useDietaryIntake';
 
 const NONE: DietarySelection = {
   allergens: [],
@@ -64,13 +70,13 @@ function intake(
 async function save(
   result: ReturnType<typeof intake>,
   selection: DietarySelection,
-  shown: DietarySelection | null = null,
+  shown: HeldAnswers | null = null,
 ) {
-  let ok = false;
+  let outcome: IntakeOutcome | null = null;
   await act(async () => {
-    ok = await result.current.save(selection, shown);
+    outcome = await result.current.save(selection, shown);
   });
-  return ok;
+  return outcome;
 }
 
 /** The id the `nth` save minted for its first new restriction. */
@@ -90,14 +96,14 @@ describe('useDietaryIntake', () => {
     const server = queueing();
     const result = intake(server);
 
-    const ok = await save(result, {
+    const outcome = await save(result, {
       allergens: [{ value: 'PEANUT', severity: 'ALLERGY' }],
       diets: ['VEGETARIAN', 'KETO'],
       foods: [{ id: 'bacon', name: 'Bacon', severity: 'PREFERENCE' }],
       religiousDiet: 'HALAL',
     });
 
-    expect(ok).toBe(true);
+    expect(outcome).toBe('saved');
     expect(restrictionSaves(server)).toMatchObject([
       [
         {
@@ -137,9 +143,9 @@ describe('useDietaryIntake', () => {
     });
     const result = intake(server);
 
-    const ok = await save(result, { ...NONE, diets: ['KETO'] });
+    const outcome = await save(result, { ...NONE, diets: ['KETO'] });
 
-    expect(ok).toBe(false);
+    expect(outcome).toBe('failed');
     expect(useOnboardingProgressStore.getState().dietarySaved).toBe(false);
   });
 
@@ -162,14 +168,14 @@ describe('useDietaryIntake', () => {
       diets: ['KETO'],
     };
 
-    expect(await save(result, answers)).toBe(false);
+    expect(await save(result, answers)).toBe('failed');
     expect(result.current.held).toMatchObject({
       allergens: [{ value: 'PEANUT' }],
       diets: [],
     });
 
     refuses = false;
-    expect(await save(result, answers)).toBe(true);
+    expect(await save(result, answers)).toBe('saved');
     expect(restrictionSaves(server).slice(1)).toMatchObject([
       [{ newRestriction: { restrictionKind: { diet: 'KETO' } } }],
     ]);
@@ -271,6 +277,12 @@ describe('useDietaryIntake', () => {
     allergens: [{ value: 'DAIRY', severity }],
   });
 
+  const heldDairy = (severity: RestrictionSeed['severity']) => ({
+    id: 'r-dairy',
+    intolerance: 'DAIRY' as const,
+    severity,
+  });
+
   it('changes the severity of its own answer in place, and still undoes it', async () => {
     const server = queueing();
     const result = intake(server);
@@ -304,13 +316,13 @@ describe('useDietaryIntake', () => {
           { id: 'r-dairy', intolerance: 'DAIRY', severity: 'INTOLERANCE' },
         ],
       });
-      return save(result, dairy('ALLERGY'), dairy('INTOLERANCE'));
+      return save(result, dairy('ALLERGY'), result.current.held);
     };
 
     it('changes on the profile, never taken off', async () => {
       const server = queueing();
 
-      expect(await switched(server)).toBe(true);
+      expect(await switched(server)).toBe('saved');
 
       expect(restrictionSaves(server)).toEqual([
         [{ severityChange: { id: 'r-dairy', severity: 'ALLERGY' } }],
@@ -323,7 +335,7 @@ describe('useDietaryIntake', () => {
         aRefusal('NOT_FOUND'),
       );
 
-      expect(await switched(server)).toBe(true);
+      expect(await switched(server)).toBe('saved');
 
       expect(restrictionSaves(server).slice(1)).toMatchObject([
         [
@@ -343,10 +355,101 @@ describe('useDietaryIntake', () => {
         aRefusal('FORBIDDEN'),
       );
 
-      expect(await switched(server)).toBe(false);
+      expect(await switched(server)).toBe('failed');
 
       expect(restrictionSaves(server)).toHaveLength(1);
     });
+  });
+
+  /** Changes another device made, as the feed lands them. */
+  const changesElsewhere = (change: Seed) =>
+    act(async () => seedDevice(change));
+
+  const profileOf = (
+    restrictions: readonly RestrictionSeed[],
+    religiousDiet: 'HALAL' | 'KOSHER' | null = null,
+  ) =>
+    anAccount({
+      id: 'user-1',
+      dietaryProfile: { id: 'dp-1', religiousDiet },
+      restrictions,
+    });
+
+  it.each([
+    ['stricter', profileOf([heldDairy('ALLERGY')])],
+    ['milder', profileOf([heldDairy('PREFERENCE')])],
+    ['no longer there', takenOff('r-dairy')],
+  ])(
+    'leaves an answer nobody touched as another device made it: %s',
+    async (_, change) => {
+      const server = queueing();
+      const result = intake(server, {
+        restrictions: [heldDairy('INTOLERANCE')],
+      });
+      const shown = result.current.held;
+      await changesElsewhere(change);
+      expect(result.current.held?.saved).not.toEqual(shown?.saved);
+
+      const outcome = await save(result, dairy('INTOLERANCE'), shown);
+
+      expect(restrictionSaves(server)).toEqual([]);
+      expect(outcome).toBe('saved');
+    },
+  );
+
+  it('leaves a diet nobody touched as strict as the profile holds it', async () => {
+    const server = queueing();
+    const result = intake(server, {
+      restrictions: [{ id: 'r-vegan', diet: 'VEGAN', severity: 'ALLERGY' }],
+    });
+
+    await save(result, { ...NONE, diets: ['VEGAN'] }, result.current.held);
+
+    expect(restrictionSaves(server)).toEqual([]);
+  });
+
+  it('leaves an answer another device made stricter when it is made milder here, and says so', async () => {
+    const server = new EdgeServer();
+    const onServer = holdingRestrictions(server, [heldDairy('ALLERGY')]);
+    const result = intake(server, { restrictions: [heldDairy('INTOLERANCE')] });
+
+    expect(await save(result, NONE, result.current.held)).toBe('changed');
+
+    expect([...onServer.values()]).toEqual([heldDairy('ALLERGY')]);
+  });
+
+  // Held as a preference, an allergen is not among the answers the step shows.
+  it('makes stricter an answer the profile holds that the step did not show', async () => {
+    const server = queueing();
+    const result = intake(server, { restrictions: [heldDairy('PREFERENCE')] });
+    const shown = result.current.held;
+    expect(shown?.allergens).toEqual([]);
+
+    await save(result, dairy('INTOLERANCE'), shown);
+
+    expect(restrictionSaves(server)).toEqual([
+      [
+        {
+          severityChange: {
+            id: 'r-dairy',
+            severity: 'INTOLERANCE',
+            expectedSeverity: 'PREFERENCE',
+          },
+        },
+      ],
+    ]);
+  });
+
+  it('leaves a religious diet nobody touched as another device set it', async () => {
+    const server = queueing();
+    const result = intake(server, { religiousDiet: 'KOSHER' });
+    const shown = result.current.held;
+    await changesElsewhere(profileOf([], 'HALAL'));
+
+    await save(result, { ...NONE, religiousDiet: 'KOSHER' }, shown);
+
+    expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
+    expect(result.current.held?.religiousDiet).toBe('HALAL');
   });
 
   it('clears a religious diet only when the step showed it', async () => {
@@ -358,7 +461,7 @@ describe('useDietaryIntake', () => {
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
 
     // Shown and deselected: cleared.
-    await save(result, NONE, { ...NONE, religiousDiet: 'KOSHER' });
+    await save(result, NONE, result.current.held);
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([
       { input: { religiousDiet: null } },
     ]);

@@ -21,10 +21,14 @@ import {
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
 import { OnboardingStepScaffold } from '#features/onboarding/components/OnboardingStepScaffold';
-import { useDietaryIntake } from '#features/onboarding/hooks/useDietaryIntake';
+import {
+  useDietaryIntake,
+  type IntakeOutcome,
+} from '#features/onboarding/hooks/useDietaryIntake';
 import type {
   AllergenSeverity,
   DietarySelection,
+  HeldAnswers,
 } from '#features/onboarding/domain/dietarySelection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
@@ -65,10 +69,10 @@ export const DietaryStepScreen = ({
   const [foods, setFoods] = useState<DietarySelection['foods']>([]);
   const [avoidSheetVisible, setAvoidSheetVisible] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [outcome, setOutcome] = useState<IntakeOutcome | null>(null);
   // What was saved before (a return after a restart) starts selected, unless
   // the user has already picked something.
-  const [shown, setShown] = useState<DietarySelection | null>(null);
+  const [shown, setShown] = useState<HeldAnswers | null>(null);
   if (
     held &&
     !shown &&
@@ -100,13 +104,23 @@ export const DietaryStepScreen = ({
   const choices =
     allergens.length + diets.length + foods.length + (religiousDiet ? 1 : 0);
 
+  /** The step starts again from what the profile holds now. */
+  const showLatest = () => {
+    setShown(null);
+    setAllergens([]);
+    setDiets([]);
+    setFoods([]);
+    setReligiousDiet(null);
+  };
+
   const handleContinue = async () => {
     setSaving(true);
-    setFailed(false);
-    const saved = await save({ allergens, diets, foods, religiousDiet }, shown);
+    setOutcome(null);
+    const left = await save({ allergens, diets, foods, religiousDiet }, shown);
     setSaving(false);
-    if (saved) onDone();
-    else setFailed(true);
+    setOutcome(left);
+    if (left === 'saved') onDone();
+    if (left === 'changed') showLatest();
   };
 
   const sharedHomes = homes.filter(home => home.shared).map(home => home.name);
@@ -248,9 +262,13 @@ export const DietaryStepScreen = ({
           )}
         </View>
 
-        {failed ? (
+        {outcome === 'changed' || outcome === 'failed' ? (
           <Text role="error" tone="error">
-            {t('onBoarding.dietarySaveFailed')}
+            {t(
+              outcome === 'changed'
+                ? 'errors.changedElsewhereLatestShown'
+                : 'onBoarding.dietarySaveFailed',
+            )}
           </Text>
         ) : null}
       </View>
