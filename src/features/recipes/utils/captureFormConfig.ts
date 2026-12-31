@@ -1,6 +1,6 @@
 import { object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
-import { httpUrl } from '#features/recipes/screens/RecipeForm/recipeFormConfig';
+import { httpUrl } from './recipeFormConfig';
 
 const t = translateIn('recipes');
 

@@ -17,7 +17,7 @@ import {
   ForkRecipeDocument,
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { useRecipeManagement } from '#features/recipes/screens/useRecipeManagement';
+import { useRecipeManagement } from '../useRecipeManagement';
 import { ErrorCode, RecipeStatus } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';

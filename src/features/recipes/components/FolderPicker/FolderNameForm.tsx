@@ -17,7 +17,7 @@ import {
   folderNameSchema,
   type FolderNameFormContext,
   type FolderNameFormValues,
-} from './folderNameFormConfig';
+} from '#features/recipes/utils/folderNameFormConfig';
 
 interface FolderNameFormProps {
   /** The heading above the field, which names it. */

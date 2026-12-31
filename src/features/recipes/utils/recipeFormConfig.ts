@@ -33,7 +33,7 @@ import type {
   IngredientFormState,
   RecipeFormState,
   StepFormState,
-} from '../../types';
+} from '#features/recipes/types';
 import { MAX_TAGS } from '#domain/entryLimits';
 
 const t = translateIn('recipes');

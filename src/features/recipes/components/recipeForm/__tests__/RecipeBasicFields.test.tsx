@@ -5,7 +5,7 @@ import { focusedInputs } from '#/test-utils/focusedInputs';
 import { translateIn } from '#i18n';
 import { Button } from '#components/molecules/Button';
 import type { RecipeFormState } from '#features/recipes/types';
-import { useRecipeForm } from '#features/recipes/screens/RecipeForm/useRecipeForm';
+import { useRecipeForm } from '#features/recipes/hooks/useRecipeForm';
 import { RecipeBasicFields } from '../RecipeBasicFields';
 
 const t = translateIn('recipes');

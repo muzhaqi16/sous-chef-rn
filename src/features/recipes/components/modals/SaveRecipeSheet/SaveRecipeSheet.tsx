@@ -19,7 +19,10 @@ import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#features/recipes/domain/recipeLim
 import { reportValidationErrors } from '#utils/validation/common';
 import { defaultFolderFirst } from '#features/recipes/utils/folders';
 import { tagToAdd } from '#features/recipes/utils/tags';
-import { saveRecipeDefaults, saveRecipeSchema } from './saveRecipeFormConfig';
+import {
+  saveRecipeDefaults,
+  saveRecipeSchema,
+} from '#features/recipes/utils/saveRecipeFormConfig';
 
 export interface SaveRecipeSheetProps {
   visible: boolean;

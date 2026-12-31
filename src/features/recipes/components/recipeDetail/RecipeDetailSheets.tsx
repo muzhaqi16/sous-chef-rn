@@ -12,7 +12,7 @@ import { useRecipeFolders } from '#features/recipes/hooks/useRecipeFolders';
 import type { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDietaryAlerts';
 import { useRecipeSubstitutes } from '#features/recipes/hooks/useRecipeSubstitutes';
 import type { RecipeDetailState } from '#features/recipes/screens/RecipeDetail/useRecipeDetail';
-import { useRecipeTags } from '#features/recipes/screens/useRecipeTags';
+import { useRecipeTags } from '#features/recipes/hooks/useRecipeTags';
 import { ShoppingListPickerSheet } from '#features/shoppingList/ui/ShoppingListPickerSheet';
 import { IngredientAlertsSheet } from './IngredientAlertsSheet';
 

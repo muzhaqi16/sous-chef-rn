@@ -13,7 +13,10 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { reviewSchema, type ReviewFormValues } from './reviewFormConfig';
+import {
+  reviewSchema,
+  type ReviewFormValues,
+} from '#features/recipes/utils/reviewFormConfig';
 import type { RecipeReview } from '#entities/recipe/domain/recipe';
 
 /** The person's own review, which the form edits. */

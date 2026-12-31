@@ -24,7 +24,7 @@ import {
   type CaptureFormContext,
   type CaptureFormValues,
   type CaptureSheetKind,
-} from './captureFormConfig';
+} from '#features/recipes/utils/captureFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 /** The error type of a refusal the server made, as against a rule the form holds. */

@@ -15,12 +15,12 @@ import type {
   IngredientFormState,
   StepFormState,
   RecipeFormState,
-} from '../../types';
+} from '#features/recipes/types';
 import {
   DEFAULT_SERVINGS,
   recipeFormSchema,
   recipeFormDefaults,
-} from './recipeFormConfig';
+} from '#features/recipes/utils/recipeFormConfig';
 import { parseCommaTags } from '#utils/validation/common';
 import { stripPriceFromName } from '#features/recipes/utils/stripPriceFromName';
 import { toPastedIngredient } from '#features/recipes/utils/pastedIngredients';

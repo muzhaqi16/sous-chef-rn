@@ -12,7 +12,7 @@ import {
   useRecipeFormWrites,
   type RecipeWriteFailure,
 } from '#features/recipes/hooks/useRecipeFormWrites';
-import { useRecipeForm } from './useRecipeForm';
+import { useRecipeForm } from '#features/recipes/hooks/useRecipeForm';
 import { RecipeBasicFields } from '#features/recipes/components/recipeForm/RecipeBasicFields';
 import { RecipeCategoryFields } from '#features/recipes/components/recipeForm/RecipeCategoryFields';
 import { RecipeIngredientList } from '#features/recipes/components/recipeForm/RecipeIngredientList';
