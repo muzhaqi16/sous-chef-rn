@@ -38,13 +38,17 @@ import {
   keptIds,
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
-import { adoptAnsweredStack } from '#entities/pantryItem/answeredStack';
+import {
+  adoptAnsweredStack,
+  adoptAnsweredStacks,
+} from '#entities/pantryItem/answeredStack';
 import {
   preparePantryItemCreate,
   retryCountAsItStands,
 } from './replayPreparers';
 import {
   AdjustPantryItemQuantityDocument,
+  BulkCreatePantryItemsDocument,
   BulkDeletePantryItemsDocument,
   ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
@@ -114,6 +118,7 @@ import {
   endPackages,
   ensurePackaged,
   landStack,
+  landStacks,
   recountPackages,
   repackPackages,
   restatePackages,
@@ -167,6 +172,11 @@ function batchIdOf(variables: OperationVariables): string | null {
 type PackageInputs = { ownsRows?: boolean; packageId?: string };
 
 export type CreateItemInputs = { row: LocalPantryItem; now: string };
+
+export type CreateItemsInputs = {
+  rows: (LocalPantryItem & { id: string })[];
+  now: string;
+};
 
 /** What a count states, as its rows keep it. */
 export type CountInputs = {
@@ -548,6 +558,28 @@ const createItemRows: RowMutator<CreateItemInputs & CompletedStack> = {
   apply: (edit, { inputs: { stackRow, ownsRows } }) => {
     if (stackRow) landStack(edit, stackRow, { ownsRows });
   },
+};
+
+const createItemsRows: RowMutator<
+  CreateItemsInputs & { stackRows?: PantryItemFields[]; ownsRows?: boolean }
+> = {
+  captures: ['stackRows'],
+  capture: (read, _variables, context) => {
+    const { rows = [], now } = context.given;
+    return {
+      ownsRows: context.ownsRows,
+      stackRows: now
+        ? completeLocalStacks(
+            read,
+            context,
+            rows.map(({ id, ...row }) => ({ id, row })),
+            now,
+          )
+        : [],
+    };
+  },
+  apply: (edit, { inputs: { stackRows = [], ownsRows } }) =>
+    landStacks(edit, stackRows, { ownsRows }),
 };
 
 /** A figure and the unit it is in, as an edit states them. */
@@ -989,6 +1021,23 @@ export const createPantryItemWrite = defineRowWrite(CreatePantryItemDocument, {
   // another member added meanwhile absorbs it under its own id.
   mergeReporter: adoptAnsweredStack('id'),
 });
+export const bulkCreatePantryItemsWrite = defineRowWrite(
+  BulkCreatePantryItemsDocument,
+  {
+    subject: { key: 'items', mints: true },
+    rows: createItemsRows,
+    prepare: withCurrentUnits,
+    mergeReporter: adoptAnsweredStacks,
+    refusedRows: keepElements('items', (inputs, { kept }) => {
+      const ids = keptIds(kept, 'id');
+      return {
+        ...inputs,
+        rows: rowsAmong(inputs.rows, ids),
+        stackRows: rowsAmong(inputs.stackRows, ids),
+      };
+    }),
+  },
+);
 export const updatePantryItemWrite = defineRowWrite(UpdatePantryItemDocument, {
   conflict: pantryRowConflict,
   rows: updateItemRows,
@@ -1116,6 +1165,7 @@ export const markPantryAsDefaultWrite = defineRowWrite(
 /** The pantry writes, for the kernel's list. */
 export const PANTRY_ROW_WRITES: readonly RegisteredRowWrite[] = [
   createPantryItemWrite,
+  bulkCreatePantryItemsWrite,
   updatePantryItemWrite,
   updatePantryItemQuantityWrite,
   adjustPantryItemQuantityWrite,

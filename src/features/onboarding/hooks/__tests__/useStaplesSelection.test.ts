@@ -3,6 +3,8 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { type ItemNames, displayNames } from '#/test-utils/builders/itemNames';
 import {
+  addsAnswered,
+  addsIn,
   aPantry,
   aPantryItem,
   type PantryItemSeed,
@@ -13,7 +15,8 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { inLanguage } from '#/test-utils/inLanguage';
 import {
-  CreatePantryItemDocument,
+  BulkCreatePantryItemsDocument,
+  BulkDeletePantryItemsDocument,
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
@@ -21,6 +24,8 @@ import {
   initialOnboardingProgress,
   useOnboardingProgressStore,
 } from '#features/onboarding/store/onboardingProgressStore';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { isRecord } from '#utils/isRecord';
 import { GetOnboardingItemsDocument } from '../useOnboardingItems.generated';
 import { useStaplesSelection } from '../useStaplesSelection';
 
@@ -68,7 +73,7 @@ const offering = () =>
         pageInfo: { hasNextPage: false, endCursor: null },
       },
     })
-    .answers(CreatePantryItemDocument, { createPantryItem: null })
+    .answers(BulkCreatePantryItemsDocument, { bulkCreatePantryItems: null })
     .answers(DeletePantryItemDocument, { deletePantryItem: null });
 
 /** The step over a pantry holding `held`, once the staples have answered. */
@@ -105,9 +110,12 @@ const namesIn = (
   groups.find(group => group.state === state)?.items.map(item => item.name) ??
   [];
 
-/** Each created stack's catalog item and storage, as the server received them. */
-const created = (server: EdgeServer) =>
-  server.requestsFor(CreatePantryItemDocument).map(({ input }) => input);
+/** The stacks added, as the server received them; one request at most. */
+const created = (server: EdgeServer) => {
+  const [asked, ...more] = server.requestsFor(BulkCreatePantryItemsDocument);
+  expect(more).toEqual([]);
+  return addsIn(asked?.input);
+};
 
 beforeEach(() => {
   useOnboardingProgressStore.setState({ ...initialOnboardingProgress });
@@ -187,20 +195,25 @@ describe('useStaplesSelection', () => {
   });
 
   it('never counts a refused add', async () => {
-    const server = offering().answers(CreatePantryItemDocument, {
-      createPantryItem: {
-        __typename: 'ValidationError',
-        code: 'VALIDATION_FAILED',
-        issues: [],
-      },
-    });
+    const server = offering().answersFrom(
+      BulkCreatePantryItemsDocument,
+      ({ input }) =>
+        addsAnswered(input, ({ item }) =>
+          isRecord(item) && item.id === 'milk'
+            ? { code: 'VALIDATION_FAILED' }
+            : null,
+        ),
+    );
     const result = await staplesOver(server);
-    act(() => result.current.toggle('milk'));
+    act(() => {
+      result.current.toggle('milk');
+      result.current.toggle('peas');
+    });
 
     await save(result);
 
-    expect(created(server)).toHaveLength(1);
-    expect(useOnboardingProgressStore.getState().stapleItems).toBe(0);
+    expect(created(server)).toHaveLength(2);
+    expect(useOnboardingProgressStore.getState().stapleItems).toBe(1);
   });
 
   it("never takes out what it does not offer: a receipt's items, a food left out", async () => {
@@ -254,6 +267,39 @@ describe('useStaplesSelection', () => {
       { input: { id: 'row-milk' } },
     ]);
     expect(created(server)).toEqual([]);
+    expect(useOnboardingProgressStore.getState().stapleItems).toBe(2);
+  });
+
+  it('takes out several in one request, and counts only what went', async () => {
+    useOnboardingProgressStore.setState({ stapleItems: 3 });
+    const server = offering().answers(BulkDeletePantryItemsDocument, {
+      bulkDeletePantryItems: {
+        __typename: 'BulkDeletePantryItemsPayload',
+        results: [
+          { pantryItemId: 'row-milk', didSucceed: true, failure: null },
+          {
+            pantryItemId: 'row-peas',
+            didSucceed: false,
+            failure: { code: ErrorCode.Forbidden, issues: [] },
+          },
+        ],
+      },
+    });
+    const result = await staplesOver(server, [
+      aPantryItem({ id: 'row-milk', item: { id: 'milk' } }),
+      aPantryItem({ id: 'row-peas', item: { id: 'peas' } }),
+    ]);
+
+    act(() => {
+      result.current.toggle('milk');
+      result.current.toggle('peas');
+    });
+    await save(result);
+
+    expect(server.requestsFor(BulkDeletePantryItemsDocument)).toEqual([
+      { input: { ids: ['row-milk', 'row-peas'] } },
+    ]);
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
     expect(useOnboardingProgressStore.getState().stapleItems).toBe(2);
   });
 });

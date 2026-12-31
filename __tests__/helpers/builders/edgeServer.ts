@@ -635,11 +635,11 @@ export class EdgeServer {
     });
   }
 
-  /** The variables of each request for `document`, oldest first. */
-  requestsFor(document: DocumentNode): Record<string, unknown>[] {
-    const name = operationNameOf(document);
+  /** The variables of each request for any of `documents`, oldest first. */
+  requestsFor(...documents: DocumentNode[]): Record<string, unknown>[] {
+    const names = documents.map(operationNameOf);
     return this.received
-      .filter(request => request.operation === name)
+      .filter(request => names.includes(request.operation))
       .map(request => request.variables);
   }
 

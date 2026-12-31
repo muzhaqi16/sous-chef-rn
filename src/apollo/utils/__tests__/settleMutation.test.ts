@@ -118,7 +118,7 @@ describe('settleMutation', () => {
           },
         });
 
-    it('tells the first element it refused, in the app’s terms, and stays applied', async () => {
+    it('tells each element it refused, in the app’s terms, and stays applied', async () => {
       const settled = await settleMutation(
         batch(
           { index: 0, didSucceed: true, failure: null },
@@ -131,6 +131,14 @@ describe('settleMutation', () => {
               message: SERVER_TEXT,
             },
           },
+          {
+            index: 2,
+            didSucceed: false,
+            failure: {
+              code: 'VALIDATION_FAILED',
+              issues: [{ path: 'items[2].stockAmount.packages.size' }],
+            },
+          },
         ),
         options,
       );
@@ -139,7 +147,17 @@ describe('settleMutation', () => {
       expect(settled.failure).toBeUndefined();
       expect(settled.refusedElement).toMatchObject({ code: 'NOT_FOUND' });
       expect(settled.refusedElement?.body).not.toContain(SERVER_TEXT);
-      expect(settled.refusedPlaces).toEqual(new Set([1]));
+      expect([...(settled.refusedElements ?? [])]).toEqual([
+        [1, settled.refusedElement],
+        // The field within its element, wherever that stood in the request.
+        [
+          2,
+          expect.objectContaining({
+            fieldPath: 'stockAmountPackagesSize',
+            body: t('errors.field.stockAmountPackagesSize'),
+          }),
+        ],
+      ]);
       expect(alertService.alert).not.toHaveBeenCalled();
     });
 
@@ -153,7 +171,7 @@ describe('settleMutation', () => {
       );
 
       expect(settled.refusedElement).toMatchObject({ code: 'FORBIDDEN' });
-      expect(settled.refusedPlaces).toEqual(new Set([1]));
+      expect([...(settled.refusedElements?.keys() ?? [])]).toEqual([1]);
     });
 
     it('says nothing when every element landed', async () => {

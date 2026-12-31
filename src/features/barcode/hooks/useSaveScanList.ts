@@ -2,8 +2,10 @@ import { resolveIntakeDraft } from '#domain/intakeDraft';
 import { contentsOf, type StockAmount } from '#domain/stockAmount';
 import { AcquisitionMethod } from '#graphql/generated/schemaTypes';
 import type { ScanAmount } from '#features/barcode/types';
-import type { NewStackItem } from '#entities/pantryItem/domain/newPantryItem';
-import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import type {
+  NewStackItem,
+  PantryAdd,
+} from '#entities/pantryItem/domain/newPantryItem';
 import { needsName } from '#features/pantry/domain/scanList';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { useScanList } from '#features/pantry/hooks/useScanList';
@@ -54,32 +56,30 @@ export interface SavedScans {
 }
 
 /**
- * Saves a pantry's scan list, each row on its own, as bought. A row goes under
- * the id it has had since its first scan, so sending it again adds nothing
- * twice.
+ * Saves a pantry's scan list in one request, each row settling on its own, as
+ * bought. A row goes under the id it has had since its first scan, so sending
+ * it again adds nothing twice.
  */
 export function useSaveScanList(pantryId: string | undefined) {
   const { t } = useTranslation('barcode');
   const list = useScanList(pantryId);
-  const { addItem, heldUnitOf } = usePantryIntake(pantryId);
+  const { addItem, addItems, heldUnitOf } = usePantryIntake(pantryId);
   const read = useReadListed(pantryId, heldUnitOf);
 
-  const add = async (
+  /** A row as its add states it; null where its amount can't be stated. */
+  const addOf = (
     product: ReadyProduct,
-    storageState: StorageState | null,
-    quiet: boolean,
-  ): Promise<boolean> => {
+  ): (PantryAdd & { id: string }) | null => {
     const { row, item, name, amount } = product;
     const stockAmount = stockAmountOf(amount);
-    if (!stockAmount) {
-      list.settle(row.id, { reason: t('errors.invalidQuantity') });
-      return false;
-    }
+    if (!stockAmount) return null;
+    const storageState = row.storageState ?? list.storageState;
     // A size goes only when the person gave one: one sent is kept as theirs, not
     // the record's. So does a date: with none, the server estimates one.
-    const outcome = await addItem(
+    return {
+      id: row.id,
       name,
-      {
+      stack: {
         item: sourceOf(product),
         amount: stockAmount,
         measurementProfile: amount.packaged
@@ -88,23 +88,42 @@ export function useSaveScanList(pantryId: string | undefined) {
         expiresOn: row.expiresOn,
         ...(storageState && { storage: { storageState } }),
       },
-      {
-        id: row.id,
-        quiet,
-        local: {
-          itemId: item?.id ?? row.typed?.itemId,
-          unitId: amount.unitId,
-          acquisitionMethod: AcquisitionMethod.BarcodeScan,
-          expiresOn: row.expiresOn,
-        },
+      local: {
+        itemId: item?.id ?? row.typed?.itemId,
+        unitId: amount.unitId,
+        acquisitionMethod: AcquisitionMethod.BarcodeScan,
+        expiresOn: row.expiresOn,
       },
-    );
-    const refusal =
-      outcome.status === 'rejected'
-        ? { reason: outcome.reason, field: outcome.field }
-        : null;
-    list.settle(row.id, refusal);
-    return !refusal;
+    };
+  };
+
+  /** Adds the products and resolves with how many of them were refused. */
+  const addAll = async (
+    products: readonly ReadyProduct[],
+    quiet: boolean,
+  ): Promise<number> => {
+    const adds = products.flatMap(product => {
+      const add = addOf(product);
+      if (add) return [add];
+      list.settle(product.row.id, { reason: t('errors.invalidQuantity') });
+      return [];
+    });
+    const [only] = adds;
+    const outcomes =
+      only && !quiet
+        ? [await addItem(only.name, only.stack, only)]
+        : await addItems(adds);
+    let added = 0;
+    adds.forEach(({ id }, at) => {
+      const outcome = outcomes[at];
+      const refusal =
+        outcome?.status === 'rejected'
+          ? { reason: outcome.reason, field: outcome.field }
+          : null;
+      list.settle(id, refusal);
+      if (!refusal) added += 1;
+    });
+    return products.length - added;
   };
 
   return async (): Promise<SavedScans> => {
@@ -122,15 +141,10 @@ export function useSaveScanList(pantryId: string | undefined) {
     }
     // A single product is told as any add is.
     const quiet = ready.length > 1 || left > 0;
-    const landed = Promise.all(
-      ready.map(product =>
-        add(product, product.row.storageState ?? list.storageState, quiet),
-      ),
-    );
     return {
       saved: ready.length,
       left,
-      refused: landed.then(all => all.filter(isIn => !isIn).length),
+      refused: addAll(ready, quiet),
     };
   };
 }

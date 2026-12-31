@@ -19,6 +19,26 @@ export const answeredStackId = (data: unknown): string | undefined => {
   return isRecord(payload) ? idOf(answeredStack(payload)) : undefined;
 };
 
+/** Moves the writes queued behind the stack `queuedId` onto the one answered. */
+const adoptRow = (
+  adopt: Parameters<ReplayReconciler>[3],
+  queuedId: unknown,
+  row: unknown,
+): void => {
+  const servedId = idOf(row);
+  if (typeof queuedId !== 'string' || !servedId || servedId === queuedId) {
+    return;
+  }
+  adopt?.({
+    mintedId: queuedId,
+    survivingId: servedId,
+    version:
+      isRecord(row) && typeof row.version === 'number'
+        ? row.version
+        : undefined,
+  });
+};
+
 /**
  * A replay the server answered with a stack other than the one it named: the
  * writes queued behind it move onto that stack. `subjectKey` is the input
@@ -30,18 +50,23 @@ export const adoptAnsweredStack =
     const input: unknown = variables.input;
     const payload: unknown = extractMutationPayload(data);
     if (!isRecord(input) || !isRecord(payload)) return;
-    const queuedId = input[subjectKey];
-    const row = answeredStack(payload);
-    const servedId = idOf(row);
-    if (typeof queuedId !== 'string' || !servedId || servedId === queuedId) {
-      return;
-    }
-    adopt?.({
-      mintedId: queuedId,
-      survivingId: servedId,
-      version:
-        isRecord(row) && typeof row.version === 'number'
-          ? row.version
-          : undefined,
-    });
+    adoptRow(adopt, input[subjectKey], answeredStack(payload));
   };
+
+/** The same for a batch of adds, whose results come in the order sent. */
+export const adoptAnsweredStacks: ReplayReconciler = (
+  _cache,
+  variables,
+  data,
+  adopt,
+) => {
+  const input: unknown = variables.input;
+  const payload: unknown = extractMutationPayload(data);
+  if (!isRecord(input) || !Array.isArray(input.items)) return;
+  if (!isRecord(payload) || !Array.isArray(payload.results)) return;
+  const { results } = payload;
+  input.items.forEach((item: unknown, at) => {
+    const result: unknown = results[at];
+    if (isRecord(result)) adoptRow(adopt, idOf(item), result.pantryItem);
+  });
+};

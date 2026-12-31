@@ -17,13 +17,15 @@ import { serverWait } from '#apollo/utils/rateLimit';
 import { asDisposition, refusalEnvelopeOf } from '#apollo/utils/graphqlErrors';
 import {
   ALREADY_APPLIED,
+  firstIssuePath,
   isErrorTypename,
+  lastNamedSegment,
   refusedElementsOf,
   type MutationErrorTypename,
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import { backoffDelay } from '#utils/backoff';
-import type { QueuedMutation, QueueError } from './types';
+import type { QueuedMutation, QueueError, RowRefusal } from './types';
 
 /**
  * A replay refused with an error union member. Carries its `__typename`, `code`
@@ -115,20 +117,50 @@ export class BatchRowRefusedError extends Error {
   readonly narrowed: QueuedMutation | null;
   /** Those rows as they went out, which may differ from what the queue holds. */
   readonly rowsAsSent: OperationVariables | undefined;
+  /** What each was refused for, by its id. */
+  readonly rows: Readonly<Record<string, RowRefusal>>;
 
   constructor(
     operationName: string,
     rowCode: string,
-    narrowed: QueuedMutation | null,
-    rowsAsSent: OperationVariables | undefined,
+    {
+      narrowed,
+      rowsAsSent,
+      rows,
+    }: Pick<BatchRowRefusedError, 'narrowed' | 'rowsAsSent' | 'rows'>,
   ) {
     super(`${operationName} has a row the server refused (${rowCode})`);
     this.name = 'BatchRowRefusedError';
     this.rowCode = rowCode;
     this.narrowed = narrowed;
     this.rowsAsSent = rowsAsSent;
+    this.rows = rows;
   }
 }
+
+/** What a batch answer refused each row for, `rowIds` naming them as sent. */
+export const refusedRowsOf = (
+  payload: unknown,
+  rowIds: readonly string[],
+): Record<string, RowRefusal> =>
+  Object.fromEntries(
+    refusedElementsOf(payload).flatMap(
+      ({ at, failure }): [string, RowRefusal][] => {
+        const id = rowIds[at];
+        if (id === undefined) return [];
+        const field = lastNamedSegment(firstIssuePath(failure.issues));
+        return [
+          [
+            id,
+            {
+              ...(typeof failure.code === 'string' && { code: failure.code }),
+              ...(field !== null && { field }),
+            },
+          ],
+        ];
+      },
+    ),
+  );
 
 interface FailedRow {
   code: string;
@@ -313,6 +345,7 @@ export function classifyError(error: unknown): QueueError {
       type: isVersionConflictCode(error.rowCode) ? 'conflict' : 'unknown',
       message: error.message,
       code: error.rowCode,
+      rows: error.rows,
       timestamp: Date.now(),
       retryable: false,
     };

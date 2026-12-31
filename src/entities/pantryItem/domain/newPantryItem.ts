@@ -93,3 +93,20 @@ export interface NewPantryItemPreview {
   readonly storageNotes?: string | null;
   readonly tags?: readonly string[] | null;
 }
+
+/**
+ * One of several stacks added at once. Its low levels and a location are left
+ * out: an add of one stack follows up on them.
+ */
+export interface PantryAdd {
+  /** The id its stack is added under, where it had one before. */
+  readonly id?: string;
+  readonly name: string;
+  readonly stack: Omit<NewPantryItem, 'storage' | 'thresholds'> & {
+    readonly storage?: Pick<
+      NonNullable<NewPantryItem['storage']>,
+      'condition' | 'storageState'
+    >;
+  };
+  readonly local?: NewPantryItemPreview;
+}

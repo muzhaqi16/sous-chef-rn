@@ -67,6 +67,7 @@ import {
   BatchRowDeferredError,
   BatchRowRefusedError,
   refusedBatchRowCode,
+  refusedRowsOf,
   transientBatchRowCode,
 } from './queueErrorPolicy';
 import {
@@ -688,12 +689,12 @@ export class QueueManager {
     const narrowed = narrowToRefusedRows(mutation, payload);
     if (narrowed) queueStore.narrow(mutation.id, narrowed);
     if (refusedRowCode !== null) {
-      throw new BatchRowRefusedError(
-        mutation.operationName,
-        refusedRowCode,
-        narrowed && narrowedTo(mutation, narrowed),
-        narrowToRefusedRows({ ...mutation, variables }, payload)?.variables,
-      );
+      throw new BatchRowRefusedError(mutation.operationName, refusedRowCode, {
+        narrowed: narrowed && narrowedTo(mutation, narrowed),
+        rowsAsSent: narrowToRefusedRows({ ...mutation, variables }, payload)
+          ?.variables,
+        rows: refusedRowsOf(payload, queuedSubject(mutation).subjectIds),
+      });
     }
     // Still to send, so its rows show until it lands.
     if (narrowed) this.reopenNarrowed(narrowedTo(mutation, narrowed));

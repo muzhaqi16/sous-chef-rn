@@ -1,14 +1,19 @@
 import { act } from '@testing-library/react-native';
-import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  addsAnswered,
+  aPantry,
+  aPantryItem,
+} from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
-  CreatePantryItemDocument,
+  BulkCreatePantryItemsDocument,
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { isRecord } from '#utils/isRecord';
 import { usePantryItemSelection } from '../usePantryItemSelection';
 
 /** Pantry p1, holding the eggs stack `pi-1` of the catalog item `item`. */
@@ -20,10 +25,13 @@ const holdingEggs = (item = 'cat-eggs', version = 1) =>
     ],
   });
 
-const MILK = {
-  item: { id: 'cat-milk' },
-  amount: { measured: { quantity: 1 } },
-};
+const adding = (name: string) => ({
+  name,
+  stack: {
+    item: { id: `cat-${name.toLowerCase()}` },
+    amount: { measured: { quantity: 1 } },
+  },
+});
 
 const selectionOver = (server: EdgeServer) =>
   renderHookOnDevice(() => usePantryItemSelection('p1'), {
@@ -46,48 +54,68 @@ describe('usePantryItemSelection', () => {
     expect(result.current.existingItemMap.get('cat-milk')).toBe('pi-1');
   });
 
-  it('holds a queued add, and sends it to the pantry', async () => {
-    const server = new EdgeServer().answers(CreatePantryItemDocument, {
-      createPantryItem: null,
+  it('holds the queued adds, and sends them to the pantry in one request', async () => {
+    const server = new EdgeServer().answers(BulkCreatePantryItemsDocument, {
+      bulkCreatePantryItems: null,
     });
     const { result } = selectionOver(server);
 
-    let outcome: unknown;
+    let outcomes: unknown;
     await act(async () => {
-      outcome = await result.current.addItem('Milk', MILK);
+      outcomes = await result.current.addItems([
+        adding('Milk'),
+        adding('Rice'),
+      ]);
     });
 
-    expect(outcome).toEqual({ status: 'added' });
-    expect(catalogIds(result.current)).toEqual(['cat-eggs', 'cat-milk']);
-    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+    expect(outcomes).toEqual([{ status: 'added' }, { status: 'added' }]);
+    expect(catalogIds(result.current)).toEqual([
+      'cat-eggs',
+      'cat-milk',
+      'cat-rice',
+    ]);
+    // One with no unit named: one package, in the item's own unit.
+    const onePackage = {
+      stockAmount: { packages: { count: 1 } },
+      pantryId: 'p1',
+    };
+    expect(server.requestsFor(BulkCreatePantryItemsDocument)).toMatchObject([
       {
-        input: expect.objectContaining({
-          item: { id: 'cat-milk' },
-          // One with no unit named: one package, in the item's own unit.
-          stockAmount: { packages: { count: 1 } },
-          pantryId: 'p1',
-        }),
+        input: {
+          items: [
+            { item: { id: 'cat-milk' }, ...onePackage },
+            { item: { id: 'cat-rice' }, ...onePackage },
+          ],
+        },
       },
     ]);
   });
 
-  it('withdraws an add the server refuses', async () => {
-    const server = new EdgeServer().answers(CreatePantryItemDocument, {
-      createPantryItem: {
-        __typename: 'ValidationError',
-        code: 'VALIDATION_FAILED',
-        issues: [{ path: 'item.id' }],
-      },
-    });
+  it('withdraws the add the server refuses, and keeps the rest', async () => {
+    const server = new EdgeServer().answersFrom(
+      BulkCreatePantryItemsDocument,
+      ({ input }) =>
+        addsAnswered(input, ({ item }) =>
+          isRecord(item) && item.id === 'cat-milk'
+            ? { code: 'VALIDATION_FAILED', path: 'item.id' }
+            : null,
+        ),
+    );
     const { result } = selectionOver(server);
 
-    let outcome: unknown;
+    let outcomes: unknown;
     await act(async () => {
-      outcome = await result.current.addItem('Milk', MILK);
+      outcomes = await result.current.addItems([
+        adding('Milk'),
+        adding('Rice'),
+      ]);
     });
 
-    expect(outcome).toMatchObject({ status: 'rejected' });
-    expect(catalogIds(result.current)).toEqual(['cat-eggs']);
+    expect(outcomes).toMatchObject([
+      { status: 'rejected', field: 'itemId' },
+      { status: 'added' },
+    ]);
+    expect(catalogIds(result.current)).toEqual(['cat-eggs', 'cat-rice']);
   });
 
   it('drops a removed stack at once and keeps the removal while queued', async () => {
@@ -97,7 +125,7 @@ describe('usePantryItemSelection', () => {
     const { result } = selectionOver(server);
 
     await act(async () => {
-      await result.current.removeItem('pi-1');
+      await result.current.removeItems(['pi-1']);
     });
 
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
@@ -113,7 +141,7 @@ describe('usePantryItemSelection', () => {
     const { result } = selectionOver(server);
 
     await act(async () => {
-      await result.current.removeItem('pi-1');
+      await result.current.removeItems(['pi-1']);
     });
 
     expect(catalogIds(result.current)).toEqual(['cat-eggs']);

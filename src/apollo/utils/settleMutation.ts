@@ -72,8 +72,8 @@ export interface Settled<TData> {
    * told it. The rest of the batch landed; that element's rows go.
    */
   refusedElement?: SettledFailure;
-  /** Where in the request each element it refused is; set with `refusedElement`. */
-  refusedPlaces?: ReadonlySet<number>;
+  /** Every element it refused, by its place in the request; the first among them. */
+  refusedElements?: ReadonlyMap<number, SettledFailure>;
   /** What a failure was thrown or resolved as; absent for a refusal member. */
   error?: unknown;
 }
@@ -135,10 +135,13 @@ type MutationResult<TData> = { data?: TData | null; error?: unknown };
 const stringOrNull = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : null;
 
+/** A path inside one of a batch's elements: `items[2].stockAmount` is `stockAmount`. */
+const LISTED_IN = /^(?:input\.)?\w+\[\d+\]\.?/;
+
 // A nested input's field gets its own copy, which the last segment alone
 // (`size`) cannot name; `input.` is the argument, not part of the field.
 const fieldPathKey = (path: string | null | undefined): string | null => {
-  const segments = namedSegments(path);
+  const segments = namedSegments(path?.replace(LISTED_IN, ''));
   if (segments[0] === 'input') segments.shift();
   if (segments.length < 2) return null;
   return segments
@@ -398,23 +401,26 @@ export const refusalText = (
     { fallback },
   ).body;
 
-/** An applied batch's refused elements, the first described as a refusal member is. */
+/** An applied batch's refused elements, each described as a refusal member is. */
 function refusedOf(
   data: unknown,
   options: SettleOptions,
-): Pick<Settled<unknown>, 'refusedElement' | 'refusedPlaces'> {
-  const refused = refusedElementsOf(extractMutationPayload(data), options);
-  const [first] = refused;
-  if (!first) return {};
-  const failure = failureFromPayload(first.failure);
+): Pick<Settled<unknown>, 'refusedElement' | 'refusedElements'> {
+  const refusedElements = new Map(
+    refusedElementsOf(extractMutationPayload(data), options).map(
+      ({ at, failure }) => [
+        at,
+        describe(failureFromPayload(failure), undefined, options),
+      ],
+    ),
+  );
+  const [refusedElement] = refusedElements.values();
+  if (!refusedElement) return {};
   Telemetry.increment('mutation_refused_total', 1, {
     operation: operationNameOf(options.document),
-    code: failure.code ?? 'none',
+    code: refusedElement.code ?? 'none',
   });
-  return {
-    refusedElement: describe(failure, undefined, options),
-    refusedPlaces: new Set(refused.map(({ at }) => at)),
-  };
+  return { refusedElement, refusedElements };
 }
 
 /**

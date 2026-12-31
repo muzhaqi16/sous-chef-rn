@@ -737,7 +737,8 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   Rows answering only `RETRY` reopen that write and defer the entry (`BatchRowDeferredError`); any
   other refused row sends it to the changes not saved (`BatchRowRefusedError`). Online, a batch's
   first refused row is `Settled.refusedElement`, which the sending hook tells the person, and
-  `refusedPlaces` says where in the request each was. A delete of several rows settles as one of those
+  `refusedElements` holds each by its place in the request. A write refused after waiting keeps each
+  row's own code and field (`QueueError.rows`), so a list of adds can say what is wrong with each. A delete of several rows settles as one of those
   the server took, so a refused row comes back with all that was under it, and one the server did not
   find counts as gone (`refusedElementsOf`).
 - **A replay refused because its row is gone can settle silently.** A write that declares `gone`

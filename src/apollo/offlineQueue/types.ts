@@ -34,6 +34,13 @@ export class QueueCapacityError extends Error {
   }
 }
 
+/** What a row of a batch was refused for. */
+export interface RowRefusal {
+  code?: string;
+  /** The input it was refused on, where the server named one. */
+  field?: string;
+}
+
 export interface QueueError {
   /**
    * `stale-reference` is not `server`: it retries after a vocabulary refresh,
@@ -51,6 +58,8 @@ export interface QueueError {
   code?: string;
   /** The input the server refused the write on, where it named one. */
   field?: string;
+  /** What each refused row of a batch was refused for, by its id. */
+  rows?: Readonly<Record<string, RowRefusal>>;
   timestamp: number;
   retryable: boolean;
   /** The wait a refusal asks for: its operation's when `entryScoped`, else every drain's. */

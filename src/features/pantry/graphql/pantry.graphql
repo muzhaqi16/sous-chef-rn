@@ -418,6 +418,45 @@ mutation CreatePantryItem($input: CreatePantryItemInput!) {
   }
 }
 
+mutation BulkCreatePantryItems($input: BulkCreatePantryItemsInput!) {
+  bulkCreatePantryItems(input: $input) {
+    __typename
+    ... on BulkCreatePantryItemsPayload {
+      converged
+      results {
+        index
+        didSucceed
+        failure {
+          code
+          disposition
+          issues {
+            path
+          }
+        }
+        pantryItem {
+          id
+          ...PantryItemReaders
+          ...restatedStack_batches
+        }
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
 mutation UpdatePantryItem($input: UpdatePantryItemInput!) {
   updatePantryItem(input: $input) {
     __typename

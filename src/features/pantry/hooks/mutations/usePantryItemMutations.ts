@@ -37,35 +37,38 @@ export function usePantryItemMutations({
   const deleteOne = useLocalWrite(deletePantryItemWrite, settle);
   const deleteMany = useLocalWrite(bulkDeletePantryItemsWrite, settle);
 
+  /** Deletes the stacks and returns how many went; a refusal is told as it comes. */
+  const removeItems = async (ids: readonly string[]): Promise<number> => {
+    const [first] = ids;
+    if (!pantryId || first === undefined) return 0;
+    const inputs: RemoveItemInputs = { pantryId };
+    if (ids.length === 1) {
+      const { status } = await deleteOne.send({ input: { id: first } }, inputs);
+      return status === 'failed' ? 0 : 1;
+    }
+    let count = 0;
+    for (const page of chunked(ids, STACKS_PER_DELETE)) {
+      const { status, refusedElement, refusedElements } = await deleteMany.send(
+        { input: { ids: page } },
+        inputs,
+      );
+      if (refusedElement) presentFailure(refusedElement);
+      if (status !== 'failed') {
+        count += page.length - (refusedElements?.size ?? 0);
+      }
+    }
+    return count;
+  };
+
   /**
    * Deletes a stack, and with a finished one the rest of its food.
    * @returns whether it is all gone — false when the server refused any.
    */
   const removeItem = async (itemId: string): Promise<boolean> => {
-    if (!pantryId) {
-      return false;
-    }
-
-    const inputs: RemoveItemInputs = { pantryId };
     const stacks = finishedStacksOf(itemId);
-    if (stacks.length < 2) {
-      const { status } = await deleteOne.send(
-        { input: { id: itemId } },
-        inputs,
-      );
-      return status !== 'failed';
-    }
-    let isGone = true;
-    for (const page of chunked(stacks, STACKS_PER_DELETE)) {
-      const { status, refusedElement } = await deleteMany.send(
-        { input: { ids: page.map(({ id }) => id) } },
-        inputs,
-      );
-      if (refusedElement) presentFailure(refusedElement);
-      if (status === 'failed' || refusedElement) isGone = false;
-    }
-    return isGone;
+    const ids = stacks.length < 2 ? [itemId] : stacks.map(({ id }) => id);
+    return (await removeItems(ids)) === ids.length;
   };
 
-  return { removeItem };
+  return { removeItem, removeItems };
 }

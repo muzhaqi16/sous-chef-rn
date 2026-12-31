@@ -12,6 +12,7 @@ import {
 } from '#/test-utils/queuedMutation';
 import {
   AdjustPantryItemQuantityDocument,
+  BulkCreatePantryItemsDocument,
   CreatePantryItemDocument,
   CreatePantryItemUsageDocument,
   DeletePantryItemDocument,
@@ -420,56 +421,78 @@ describe('writes queued behind a replay', () => {
     });
   });
 
-  it('move to the row a merged create survives as, at its version', async () => {
-    queueStore.addMutation(
-      makeQueuedMutation({
-        id: 'create',
+  const created = (id: string, version: number) => ({
+    __typename: 'PantryItem',
+    id,
+    version,
+  });
+  const milk = {
+    id: 'minted-1',
+    pantryId: 'pantry-1',
+    item: { inline: { name: 'Milk' } },
+    shouldForceAdd: true,
+  };
+
+  it.each([
+    [
+      'a create',
+      {
         ...queuedMutationFor(CreatePantryItemDocument),
-        variables: {
-          input: {
-            id: 'minted-1',
-            pantryId: 'pantry-1',
-            item: { inline: { name: 'Milk' } },
-            quantity: 1,
+        variables: { input: milk },
+      },
+      {
+        createPantryItem: {
+          __typename: 'CreatePantryItemPayload',
+          pantryItem: created('surviving-1', 5),
+        },
+      },
+    ],
+    [
+      'one of several creates sent together',
+      {
+        ...queuedMutationFor(BulkCreatePantryItemsDocument),
+        variables: { input: { items: [{ ...milk, id: 'minted-0' }, milk] } },
+      },
+      {
+        bulkCreatePantryItems: {
+          __typename: 'BulkCreatePantryItemsPayload',
+          results: ['minted-0', 'surviving-1'].map((id, index) => ({
+            index,
+            didSucceed: true,
+            failure: null,
+            pantryItem: created(id, 5),
+          })),
+        },
+      },
+    ],
+  ])(
+    'move to the row %s survives as when merged, at its version',
+    async (_, create, data) => {
+      queueStore.addMutation(
+        makeQueuedMutation({ id: 'create', ...create, createdAt: NOW }),
+      );
+      queueStore.addMutation(
+        makeQueuedMutation({
+          id: 'rename',
+          ...queuedMutationFor(UpdatePantryItemDocument),
+          variables: {
+            input: { id: 'minted-1', itemName: 'Oat milk', version: 1 },
           },
-        },
-        createdAt: NOW,
-      }),
-    );
-    queueStore.addMutation(
-      makeQueuedMutation({
-        id: 'rename',
-        ...queuedMutationFor(UpdatePantryItemDocument),
-        variables: {
-          input: { id: 'minted-1', itemName: 'Oat milk', version: 1 },
-        },
-        createdAt: NOW + 1,
-      }),
-    );
-    mockClient.mutate
-      .mockResolvedValueOnce({
-        data: {
-          createPantryItem: {
-            __typename: 'CreatePantryItemPayload',
-            pantryItem: {
-              __typename: 'PantryItem',
-              id: 'surviving-1',
-              version: 5,
-            },
-          },
-        },
-      })
-      .mockResolvedValueOnce({
+          createdAt: NOW + 1,
+        }),
+      );
+      mockClient.mutate.mockResolvedValueOnce({ data }).mockResolvedValueOnce({
         data: { updatePantryItem: pantryItemPayload('surviving-1', 6) },
       });
 
-    await new QueueManager().processQueue();
+      await new QueueManager().processQueue();
 
-    expect(sentInputs()).toEqual([
-      expect.objectContaining({ id: 'minted-1', shouldForceAdd: true }),
-      { id: 'surviving-1', itemName: 'Oat milk', version: 5 },
-    ]);
-  });
+      expect(sentInputs()).toEqual([
+        create.variables.input,
+        { id: 'surviving-1', itemName: 'Oat milk', version: 5 },
+      ]);
+    },
+  );
 });
 
 describe("a merged create's queued writes", () => {

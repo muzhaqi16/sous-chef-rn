@@ -6,6 +6,8 @@
  * unpriced, undated and bought nowhere in particular. Every other field is
  * the server's, completed from the SDL.
  */
+import type { DeepPartial } from '@apollo/client/utilities';
+import type { Unmasked } from '@apollo/client/masking';
 import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
@@ -18,7 +20,10 @@ import type {
 } from '#entities/pantryItem/domain/pantryItem';
 import { PANTRY_ITEM_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
 import type { Unit } from '#entities/unit/domain/unit';
+import type { BulkCreatePantryItemsMutation } from '#features/pantry/graphql/pantry.generated';
+import type { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
 import { landListSeed } from '../scopeRowSeed';
 import { landPantry } from '../fixtures/pantryFixtures';
 import { statedMoney } from '../fixtures/money';
@@ -743,3 +748,53 @@ export const aPantry = ({
     );
   },
 });
+
+/** Why the API refuses a stack: its code, and the input it refuses it on. */
+export interface AddRefusal {
+  readonly code: ErrorCode;
+  readonly path?: string;
+}
+
+/**
+ * The API's answer to several stacks added at once: each lands as sent, but
+ * those `refusalOf` refuses.
+ */
+export const addsAnswered = (
+  input: unknown,
+  refusalOf: (item: Record<string, unknown>) => AddRefusal | null = () => null,
+): DeepPartial<Unmasked<BulkCreatePantryItemsMutation>> => ({
+  bulkCreatePantryItems: {
+    __typename: 'BulkCreatePantryItemsPayload',
+    results: addsIn(input).map((item, index) => {
+      const refusal = refusalOf(item);
+      return {
+        index,
+        didSucceed: !refusal,
+        failure: refusal && {
+          code: refusal.code,
+          disposition: 'FAIL',
+          issues: refusal.path
+            ? [{ path: `items[${index}].${refusal.path}` }]
+            : [],
+        },
+        pantryItem: refusal
+          ? null
+          : {
+              id: String(item.id),
+              version: 1,
+              pantryId: String(item.pantryId),
+              itemId:
+                isRecord(item.item) && typeof item.item.id === 'string'
+                  ? item.item.id
+                  : undefined,
+            },
+      };
+    }),
+  },
+});
+
+/** The stacks a request adds, in the order sent. */
+export const addsIn = (input: unknown): Record<string, unknown>[] =>
+  isRecord(input) && Array.isArray(input.items)
+    ? input.items.filter(isRecord)
+    : [];

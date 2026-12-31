@@ -47,12 +47,14 @@ export function useDeleteShoppingList() {
   /** Deletes the lists in one request and returns how many went. */
   const deletePage = async (ids: readonly string[]): Promise<number> => {
     const shown = selectedShoppingListId();
-    const { status, refusedElement, refusedPlaces } = await removeMany.send({
+    const { status, refusedElement, refusedElements } = await removeMany.send({
       input: { ids: [...ids] },
     });
     if (refusedElement) toastService.error(refusedElement.body);
     const kept =
-      status === 'failed' ? ids : ids.filter((_, at) => refusedPlaces?.has(at));
+      status === 'failed'
+        ? ids
+        : ids.filter((_, at) => refusedElements?.has(at));
     if (shown && kept.includes(shown)) setSelectedShoppingListId(shown);
     return ids.length - kept.length;
   };
