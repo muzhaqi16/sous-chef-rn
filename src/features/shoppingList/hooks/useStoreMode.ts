@@ -9,21 +9,21 @@ import {
   isAisleHeader,
   type ShoppingListEntry,
   type ShoppingListRowItem,
-} from '#features/shoppingList/components/SortableShoppingList/types';
+} from '#features/shoppingList/domain/listRow';
 import { aisleAfter, type AisleTab } from '#entities/shoppingList/domain/aisle';
-import { linesInAisle } from '#features/shoppingList/components/SortableShoppingList/aisleRows';
+import { linesInAisle } from '#features/shoppingList/domain/aisleRows';
 import {
   formatCostToGo,
   useListCostToGo,
   type ListCostToGo,
-} from '../hooks/useListCostToGo';
-import { useShoppingListManagement } from '../hooks/useShoppingListManagement';
+} from './useListCostToGo';
+import { useShoppingListManagement } from './useShoppingListManagement';
 import { useShoppingListTransformMulti } from './useShoppingListTransform';
-import { useShoppingListPermissions } from '../hooks/useShoppingListPermissions';
-import { useShoppingListActions } from '../hooks/useShoppingListActions';
-import { useShoppedStore } from '../hooks/useShoppedStore';
-import { useEditList } from '../offline/listWrites';
-import { startTrip } from '../store/tripStore';
+import { useShoppingListPermissions } from './useShoppingListPermissions';
+import { useShoppingListActions } from './useShoppingListActions';
+import { useShoppedStore } from './useShoppedStore';
+import { useEditList } from '#features/shoppingList/offline/listWrites';
+import { startTrip } from '#features/shoppingList/store/tripStore';
 import { useAisleView } from './useAisleView';
 
 /** An aisle, every aisle, or what is already in the cart. */

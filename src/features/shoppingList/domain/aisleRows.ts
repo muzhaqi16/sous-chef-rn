@@ -8,7 +8,7 @@ import {
   type AisleHeaderRow,
   type ShoppingListEntry,
   type ShoppingListRowItem,
-} from './types';
+} from '#features/shoppingList/domain/listRow';
 
 // FlashList re-renders a cell only when its item changes identity, so the same
 // rows and route hand back the same array.

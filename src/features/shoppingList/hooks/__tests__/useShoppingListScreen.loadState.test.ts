@@ -7,7 +7,7 @@ import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
-import { useShoppingListScreen } from '../useShoppingListScreen';
+import { useShoppingListScreen } from '#features/shoppingList/hooks/useShoppingListScreen';
 
 const ME = anAccount({ id: 'user-1' });
 

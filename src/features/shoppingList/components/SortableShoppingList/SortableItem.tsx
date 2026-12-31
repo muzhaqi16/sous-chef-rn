@@ -32,7 +32,7 @@ import {
   useShoppingListRowOptions,
   useSortableListTheme,
 } from './SortableListThemeContext';
-import type { ShoppingListRowItem } from './types';
+import type { ShoppingListRowItem } from '#features/shoppingList/domain/listRow';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { suggestedLineCost } from '#features/shoppingList/utils/suggestedLineCost';
 import { useCurrencyDecimals } from '#hooks/settings/useMoney';

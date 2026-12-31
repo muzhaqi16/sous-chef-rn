@@ -1,7 +1,7 @@
 'use no memo';
 import { renderHook } from '@testing-library/react-native';
 import type { ListedLine } from '#entities/shoppingList/domain/listLine';
-import { useShoppingListTransformMulti } from '../useShoppingListTransform';
+import { useShoppingListTransformMulti } from '#features/shoppingList/hooks/useShoppingListTransform';
 
 /**
  * The transform hook computes no display data — each row owns its own

@@ -4,8 +4,8 @@ import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import type {
   ShoppingListEntry,
   ShoppingListRowItem,
-} from '#features/shoppingList/components/SortableShoppingList/types';
-import { groupByAisle } from '#features/shoppingList/components/SortableShoppingList/aisleRows';
+} from '#features/shoppingList/domain/listRow';
+import { groupByAisle } from '#features/shoppingList/domain/aisleRows';
 import { AisleViewRouteDocument } from './useAisleView.generated';
 import {
   useLearnedRouteNote,

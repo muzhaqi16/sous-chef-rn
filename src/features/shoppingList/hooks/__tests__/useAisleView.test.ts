@@ -9,9 +9,9 @@ import {
   StoreRouteSource,
 } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import type { ShoppingListRowItem } from '#features/shoppingList/components/SortableShoppingList/types';
-import { AisleViewRouteDocument } from '../useAisleView.generated';
-import { useAisleView } from '../useAisleView';
+import type { ShoppingListRowItem } from '#features/shoppingList/domain/listRow';
+import { AisleViewRouteDocument } from '#features/shoppingList/hooks/useAisleView.generated';
+import { useAisleView } from '#features/shoppingList/hooks/useAisleView';
 
 /** The tab's milk and apples, each in its aisle. */
 const ROWS: ShoppingListRowItem[] = [

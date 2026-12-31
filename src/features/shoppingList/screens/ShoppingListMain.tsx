@@ -18,7 +18,7 @@ import { activeShoppingListId } from '#features/shoppingList/hooks/useActiveShop
 import type { BarAction } from '#components/molecules/BarActions';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEnabled';
-import { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
+import { useShoppingListScreen } from '#features/shoppingList/hooks/useShoppingListScreen';
 import { useListShareOffer } from '#features/shoppingList/hooks/useListShareOffer';
 import { ShoppingListModalsProvider } from '#features/shoppingList/context/ShoppingListModalsContext';
 import {

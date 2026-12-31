@@ -19,7 +19,7 @@ import {
   EmptyState,
   type EmptyStateProps,
 } from '#components/molecules/EmptyState';
-import type { ShoppingListRowItem } from '../SortableShoppingList/types';
+import type { ShoppingListRowItem } from '#features/shoppingList/domain/listRow';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 import { ItemSwipeActionsProvider } from '#components/organisms/itemSwipeActionsContext';
 import type { ItemSwipeActionsFactory } from '#components/organisms/SwipeableItem/types';

@@ -10,11 +10,12 @@ import { isShoppingListOwner } from '#features/shoppingList/utils/ownershipHelpe
 import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';
 import { useViewerHomeRoles } from '#features/home/hooks/useViewerMembership';
 import { resolveImageUrl } from '#utils/imageUtils';
+import { scheduleIdle } from '#utils/scheduleIdle';
 import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
-import { useShoppingListsQuery } from '../hooks/useShoppingListsQuery';
-import { useShoppingListSelection } from '../hooks/useShoppingListSelection';
+import { useShoppingListsQuery } from './useShoppingListsQuery';
+import { useShoppingListSelection } from './useShoppingListSelection';
 import { useShoppingListTransformMulti } from './useShoppingListTransform';
-import { useShoppingListManagement } from '../hooks/useShoppingListManagement';
+import { useShoppingListManagement } from './useShoppingListManagement';
 
 /** Facade for the shopping list screen: lists, selection, items, transform. */
 export function useShoppingListScreen() {
@@ -105,10 +106,9 @@ export function useShoppingListScreen() {
         .map(item => resolveImageUrl(item))
         .filter((url): url is string => !!url);
       if (urls.length > 0) {
-        const handle = requestIdleCallback(() => {
+        return scheduleIdle(() => {
           requirePlatform('imagePrefetch').prefetch(urls);
         });
-        return () => cancelIdleCallback(handle);
       }
     }
   }, [rawUnpurchasedItems, rawPurchasedItems, displayedShowImages]);

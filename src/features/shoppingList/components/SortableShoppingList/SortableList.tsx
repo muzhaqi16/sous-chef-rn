@@ -12,11 +12,11 @@ import {
 } from '@shopify/flash-list';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
+import type { SortableShoppingListProps } from './types';
 import {
   isAisleHeader,
-  type SortableShoppingListProps,
   type ShoppingListEntry,
-} from './types';
+} from '#features/shoppingList/domain/listRow';
 import { SwipeableListItem } from './SortableItem';
 import { AisleHeader } from './AisleHeader';
 import { ItemSwipeActionsProvider } from '#components/organisms/itemSwipeActionsContext';

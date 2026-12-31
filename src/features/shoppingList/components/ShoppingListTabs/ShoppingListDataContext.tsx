@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type React from 'react';
 import type { NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
-import type { ShoppingListRowItem } from '../SortableShoppingList/types';
+import type { ShoppingListRowItem } from '#features/shoppingList/domain/listRow';
 
 /**
  * Per-tab data for shopping list tabs. It reaches the scenes through context so

@@ -30,7 +30,7 @@ import { startTrip } from '#features/shoppingList/store/tripStore';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { useStore } from '#store';
-import { AisleViewRouteDocument } from '../useAisleView.generated';
+import { AisleViewRouteDocument } from '#features/shoppingList/hooks/useAisleView.generated';
 import { shoppingListDetailScreens } from '../registration';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';

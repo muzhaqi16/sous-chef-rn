@@ -1,5 +1,8 @@
-import { groupByAisle, linesInAisle } from '../aisleRows';
-import type { ShoppingListRowItem } from '../types';
+import {
+  groupByAisle,
+  linesInAisle,
+} from '#features/shoppingList/domain/aisleRows';
+import type { ShoppingListRowItem } from '#features/shoppingList/domain/listRow';
 
 /** A line to buy, under the aisle the server names. */
 const line = (id: string, storeDepartment: string): ShoppingListRowItem => ({

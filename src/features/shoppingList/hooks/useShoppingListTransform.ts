@@ -1,4 +1,4 @@
-import type { ShoppingListRowItem } from '#features/shoppingList/components/SortableShoppingList/types';
+import type { ShoppingListRowItem } from '#features/shoppingList/domain/listRow';
 import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 import { logger } from '#utils/environment';
 

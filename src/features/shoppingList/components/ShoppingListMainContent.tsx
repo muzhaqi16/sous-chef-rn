@@ -27,7 +27,7 @@ import {
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
-import type { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
+import type { useShoppingListScreen } from '#features/shoppingList/hooks/useShoppingListScreen';
 import { useShoppingListActions } from '#features/shoppingList/hooks/useShoppingListActions';
 import { useListLifecycle } from '#features/shoppingList/hooks/useListLifecycle';
 import { ArchivedListNotice } from '#features/shoppingList/components/ArchivedListNotice';
