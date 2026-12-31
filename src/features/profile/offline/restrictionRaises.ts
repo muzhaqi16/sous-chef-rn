@@ -1,6 +1,10 @@
+import { extractMutationPayload } from '#apollo/utils/mutationPayload';
 import { isMilderSeverity } from '#domain/dietary';
-import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
-import type { UpdateRestrictionInput } from '#graphql/generated/schemaTypes';
+import {
+  RestrictionSeverity,
+  type UpdateRestrictionInput,
+} from '#graphql/generated/schemaTypes';
+import { isRecord } from '#utils/isRecord';
 
 interface AtSeverity {
   readonly id: string;
@@ -24,6 +28,34 @@ export const severityChangeInput = (
 export interface AnsweredAdd {
   readonly asked: AtSeverity;
   readonly stands: AtSeverity;
+}
+
+const SEVERITIES = new Set<string>(Object.values(RestrictionSeverity));
+const isSeverity = (value: unknown): value is RestrictionSeverity =>
+  typeof value === 'string' && SEVERITIES.has(value);
+
+/** What a restriction, or a change of one, names and holds it at. */
+export const atSeverity = (value: unknown): AtSeverity | null =>
+  isRecord(value) && typeof value.id === 'string' && isSeverity(value.severity)
+    ? { id: value.id, severity: value.severity }
+    : null;
+
+/** A new restriction as asked, with the one its answer says stands for it. */
+export function answeredAdd(
+  newRestriction: unknown,
+  restriction: unknown,
+): AnsweredAdd[] {
+  const asked = atSeverity(newRestriction);
+  const stands = atSeverity(restriction);
+  return asked && stands ? [{ asked, stands }] : [];
+}
+
+/** The same of one sent as its own write, by what that answered. */
+export function addAnswered(input: unknown, data: unknown): AnsweredAdd[] {
+  const payload: unknown = extractMutationPayload(data);
+  return isRecord(payload)
+    ? answeredAdd(input, payload.dietaryRestriction)
+    : [];
 }
 
 /** A change an answer leaves to send, and the new restrictions it is for. */

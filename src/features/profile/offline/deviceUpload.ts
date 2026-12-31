@@ -2,6 +2,7 @@ import { requireApolloClient } from '#apollo/clientRegistry';
 import {
   leftOut,
   NOTHING_SENT,
+  sendAfterCreate,
   sendAtHeldVersion,
   sendOf,
   uploadOf,
@@ -15,9 +16,10 @@ import {
   type AccountFields,
   type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
-import { isMilderSeverity, restrictionLabel } from '#domain/dietary';
+import { restrictionLabel } from '#domain/dietary';
 import {
   RestrictionSeverity,
+  type AddRestrictionInput,
   type RestrictionKindInput,
   type UpdateProfileInput,
 } from '#graphql/generated/schemaTypes';
@@ -33,11 +35,8 @@ import {
   UpdateDietaryProfileDocument,
   UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
-import {
-  HeldReligiousDietDocument,
-  HeldRestrictionsDocument,
-} from './deviceUpload.generated';
-import { severityChangeInput } from './restrictionRaises';
+import { HeldReligiousDietDocument } from './deviceUpload.generated';
+import { addAnswered, raisesLeft } from './restrictionRaises';
 
 const t = translateIn('profile');
 
@@ -163,35 +162,11 @@ const restrictionKindOf = ({
  * An account that restricts the same thing answers an add with its own, which
  * is then still to take the severity stated on the phone, where stricter.
  */
-const raisedToStated = ({
-  diet,
-  healthGoal,
-  intolerance,
-  severity,
-}: DietaryRestrictionFields): UploadSend =>
-  sendAtHeldVersion(
-    () => {
-      const client = requireApolloClient();
-      return rawQuery(client, HeldRestrictionsDocument, {});
-    },
-    UpdateDietaryRestrictionDocument,
-    ({ me }) => {
-      const held = me?.dietaryProfile?.restrictions.find(
-        other =>
-          other.diet === diet &&
-          other.healthGoal === healthGoal &&
-          other.intolerance === intolerance,
-      );
-      return held && isMilderSeverity(held.severity, severity)
-        ? {
-            input: severityChangeInput(
-              { id: held.id, severity },
-              held.severity,
-            ),
-          }
-        : null;
-    },
-  );
+const raisedToStated = (stated: AddRestrictionInput): UploadSend =>
+  sendAfterCreate(UpdateDietaryRestrictionDocument, created => {
+    const [raise] = raisesLeft(addAnswered(stated, created));
+    return raise ? { input: raise.input } : null;
+  });
 
 /**
  * A new account takes the phone's settings, and an existing one keeps its own.
@@ -244,16 +219,15 @@ export const PROFILE_DEVICE_UPLOADS = {
     sends: (restriction, { account: receiving }) => {
       const restrictionKind = restrictionKindOf(restriction);
       if (!restrictionKind) return NOTHING_SENT;
+      const input = {
+        id: restriction.id,
+        restrictionKind,
+        severity: restriction.severity,
+        notes: restriction.notes,
+      };
       return {
-        create: sendOf(AddDietaryRestrictionDocument, {
-          input: {
-            id: restriction.id,
-            restrictionKind,
-            severity: restriction.severity,
-            notes: restriction.notes,
-          },
-        }),
-        details: receiving === 'existing' ? [raisedToStated(restriction)] : [],
+        create: sendOf(AddDietaryRestrictionDocument, { input }),
+        details: receiving === 'existing' ? [raisedToStated(input)] : [],
       };
     },
     label: restriction => restrictionLabel(restriction, t),

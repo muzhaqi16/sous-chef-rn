@@ -702,7 +702,10 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   the surviving row, at its version; the server refuses the minted id from then on. Two kinds are not
   moved: a queued removal of the minted row is dropped, since removing the surviving row would remove
   stock the person never saw (they are told, `queuedRemovalKept`), and a write that overwrites the
-  quantity or unit the merge combined (`MERGED_QUANTITY_OVERWRITES`) is refused as a conflict. Both moves are
+  quantity or unit the merge combined (`MERGED_QUANTITY_OVERWRITES`) is refused as a conflict. An
+  adoption's `restate` rewrites what a moved write states: taking off a restriction added here, or making
+  it milder than the one the account held, goes out at a severity that one isn't at, so the server
+  refuses it as changed elsewhere. Both moves are
   written to the queue itself, so a restart mid-drain keeps them. Retries use exponential
   backoff + jitter;
   an auth error forces ONE token refresh and then retries through the same bounded counter. A failed
@@ -753,7 +756,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   the entry settles and sent next, ahead of the later writes to its row. It reads the rows before those
   writes move to the surviving row: one the person has since taken off, or made milder than the account
   holds it, is not raised. Sent online, `useRestrictionWrites` raises it, and a guest's data going to
-  an existing account does in its upload, all by one rule (`restrictionRaises.ts`).
+  an existing account does in its upload (`sendAfterCreate`), all by one rule (`restrictionRaises.ts`).
 - **A replay refused because its row is gone can settle silently.** A write that declares `gone`
   (collected into `GONE_REPLAYS`, `replayRegistry.ts`) treats a replayed `NotFoundError` as settled:
   its reconciler removes the row and what sits under it locally, and the entry dequeues with no

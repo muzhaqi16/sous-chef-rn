@@ -868,11 +868,7 @@ describe("a merged create's queued writes", () => {
   });
 });
 
-// USM-3: a stack merged into another between enqueue and replay. A delta
-// naming it lands on the survivor, which the answer names; the rest of the
-// queue follows the user's rule: deltas move, sets do not. (A removal queued
-// after a use collapses into the removal before any replay.)
-/** Peanuts restricted as an allergy, which the account held as an intolerance. */
+/** Peanuts restricted as an allergy, which the account held as a preference. */
 describe('what a merged add leaves to send', () => {
   const RAISE = {
     restrictionChanges: [
@@ -889,7 +885,7 @@ describe('what a merged add leaves to send', () => {
       data: {
         addRestriction: {
           __typename: 'AddRestrictionPayload',
-          dietaryRestriction: restriction('INTOLERANCE'),
+          dietaryRestriction: restriction('PREFERENCE'),
         },
       },
     },
@@ -912,7 +908,7 @@ describe('what a merged add leaves to send', () => {
       data: {
         updateRestriction: {
           __typename: 'UpdateRestrictionPayload',
-          dietaryRestriction: restriction('PREFERENCE'),
+          dietaryRestriction: restriction('INTOLERANCE'),
         },
       },
     },
@@ -947,7 +943,7 @@ describe('what a merged add leaves to send', () => {
         variables: {
           input: {
             id: 'minted',
-            severity: 'PREFERENCE',
+            severity: 'INTOLERANCE',
             expectedSeverity: 'ALLERGY',
           },
         },
@@ -968,7 +964,7 @@ describe('what a merged add leaves to send', () => {
 
     expect(sentInputs().slice(1)).toEqual([
       RAISE,
-      { id: 'held', severity: 'PREFERENCE', expectedSeverity: 'ALLERGY' },
+      { id: 'held', severity: 'INTOLERANCE', expectedSeverity: 'ALLERGY' },
     ]);
     const keys = mockClient.mutate.mock.calls.map(
       ([{ context }]) => context.pendingWriteId,
@@ -998,7 +994,7 @@ describe('what a merged add leaves to send', () => {
 
     expect(sentInputs()).toEqual([
       RAISE,
-      { id: 'held', severity: 'PREFERENCE', expectedSeverity: 'ALLERGY' },
+      { id: 'held', severity: 'INTOLERANCE', expectedSeverity: 'ALLERGY' },
     ]);
   });
 
@@ -1018,6 +1014,10 @@ describe('what a merged add leaves to send', () => {
   });
 });
 
+// USM-3: a stack merged into another between enqueue and replay. A delta
+// naming it lands on the survivor, which the answer names; the rest of the
+// queue follows the user's rule: deltas move, sets do not. (A removal queued
+// after a use collapses into the removal before any replay.)
 describe('a delta queued against a stack merged since', () => {
   const useOnMerged = {
     data: {

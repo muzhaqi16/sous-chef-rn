@@ -350,9 +350,10 @@ export const mentionsId = (value: unknown, id: string): boolean =>
 /** An input moved off a minted row, at the version the surviving row is at. */
 export function inputOnSurvivingRow(
   input: Record<string, unknown>,
-  { mintedId, survivingId, version }: RowAdoption,
+  { mintedId, survivingId, version, restate }: RowAdoption,
 ): Record<string, unknown> {
-  const moved = replaceId(input, mintedId, survivingId);
+  const stated = restate ? restate(input) : input;
+  const moved = replaceId(stated, mintedId, survivingId);
   if (!isRecord(moved)) return input;
   return version !== undefined && typeof moved.version === 'number'
     ? { ...moved, version }

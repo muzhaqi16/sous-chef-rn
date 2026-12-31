@@ -199,6 +199,8 @@ export interface RowAdoption {
   survivingId: string;
   /** The surviving row's version, the base a moved write is sent at. */
   version: number | undefined;
+  /** What a moved write states of the surviving row, where not what it did. */
+  restate?: (input: Record<string, unknown>) => Record<string, unknown>;
 }
 
 /**

@@ -47,11 +47,10 @@ import type {
   ReplayFollowUp,
   ReplayReconciler,
 } from '#apollo/offlineQueue/types';
-import {
-  RestrictionSeverity,
-  type BulkUpdateRestrictionsInput,
-  type RestrictionChangeInput,
-  type UpdateDietaryProfileInput,
+import type {
+  BulkUpdateRestrictionsInput,
+  RestrictionChangeInput,
+  UpdateDietaryProfileInput,
 } from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
@@ -71,6 +70,9 @@ import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislik
 import { dislikeIdOf } from '#features/profile/offline/dislikedFoodRow';
 import { retryAtHeldSeverity } from '#features/profile/offline/replayPreparers';
 import {
+  addAnswered,
+  answeredAdd,
+  atSeverity,
   raisesLeft,
   type AnsweredAdd,
 } from '#features/profile/offline/restrictionRaises';
@@ -159,33 +161,13 @@ export type BulkUpdateRestrictionsInputs = {
   rows: { id: string; itemName?: string }[];
 };
 
-const SEVERITIES = new Set<string>(Object.values(RestrictionSeverity));
-const isSeverity = (value: unknown): value is RestrictionSeverity =>
-  typeof value === 'string' && SEVERITIES.has(value);
-
-/** A new restriction as asked, with the one its answer says stands for it. */
-function answeredAdd(newRestriction: unknown, answer: unknown): AnsweredAdd[] {
-  const [asked, stands] = [newRestriction, answer].map(value => {
-    const id = idIn(value);
-    return id && isRecord(value) && isSeverity(value.severity)
-      ? { id, severity: value.severity }
-      : null;
-  });
-  return asked && stands ? [{ asked, stands }] : [];
-}
-
 /** Every new restriction a write asked for, with what stands for it. */
 type AddsAnswered = (
   variables: OperationVariables,
   data: unknown,
 ) => AnsweredAdd[];
 
-const oneAnswered: AddsAnswered = ({ input }, data) => {
-  const payload: unknown = extractMutationPayload(data);
-  return isRecord(payload)
-    ? answeredAdd(input, payload.dietaryRestriction)
-    : [];
-};
+const oneAnswered: AddsAnswered = ({ input }, data) => addAnswered(input, data);
 
 const listedAnswered: AddsAnswered = (variables, data) => {
   const payload: unknown = extractMutationPayload(data);
@@ -199,6 +181,37 @@ const listedAnswered: AddsAnswered = (variables, data) => {
   });
 };
 
+/**
+ * What the person made of their own new restriction since, stated of the one
+ * that stands for it, which they never saw: taking that off or making it milder
+ * states a severity it isn't at, so the server refuses it as changed elsewhere.
+ */
+const keepingUnseen =
+  ({ asked, stands }: AnsweredAdd) =>
+  (input: Record<string, unknown>): Record<string, unknown> => {
+    const refused = {
+      id: asked.id,
+      expectedSeverity: stands.severity === 'GOAL' ? 'ALLERGY' : 'GOAL',
+    };
+    const milder = (change: unknown) => {
+      const made = atSeverity(change);
+      return made?.id === asked.id &&
+        isMilderSeverity(made.severity, stands.severity)
+        ? { ...refused, severity: made.severity }
+        : null;
+    };
+    const listed = changesIn({ input });
+    if (listed.length === 0) return milder(input) ?? input;
+    return {
+      ...input,
+      [CHANGES_KEY]: listed.map(change => {
+        if (idIn(change.removal) === asked.id) return { removal: refused };
+        const severityChange = milder(change.severityChange);
+        return severityChange ? { severityChange } : change;
+      }),
+    };
+  };
+
 /** The changes queued to a new restriction go to the one that stands for it. */
 const adoptHeld =
   (answered: AddsAnswered): ReplayReconciler =>
@@ -209,6 +222,7 @@ const adoptHeld =
         mintedId: asked.id,
         survivingId: stands.id,
         version: undefined,
+        restate: keepingUnseen({ asked, stands }),
       });
     }
   };

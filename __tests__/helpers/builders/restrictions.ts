@@ -3,7 +3,6 @@ import type { DeepPartial } from '@apollo/client/utilities';
 import type { Unmasked } from '@apollo/client/masking';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { DIETARY_RESTRICTION_TABLE } from '#entities/account/accountRows.generated';
-import { HeldRestrictionsDocument } from '#features/profile/offline/deviceUpload.generated';
 import type {
   AddRestrictionInput,
   BulkUpdateRestrictionsInput,
@@ -151,13 +150,6 @@ export function holdingRestrictions(
       ? ({ __typename: 'NotFoundError', code } as const)
       : ({ __typename: 'ConflictError', code } as const);
   server
-    .answersFrom(HeldRestrictionsDocument, () => ({
-      me: {
-        dietaryProfile: {
-          restrictions: [...held.values()].map(row => restrictionRow(row)),
-        },
-      },
-    }))
     .answersFrom(AddDietaryRestrictionDocument, ({ input }) => {
       const taken = take({ newRestriction: input });
       return {
