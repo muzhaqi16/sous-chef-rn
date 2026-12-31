@@ -50,11 +50,8 @@ function foodOf(
  * `suggestedWithout`; none where that is left out.
  */
 export function useFoodSearch({
-  active,
   suggestedWithout,
 }: {
-  /** The sheet is open: only then are the suggestions asked for. */
-  active: boolean;
   suggestedWithout?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation('profile');
@@ -94,9 +91,8 @@ export function useFoodSearch({
 
   const { searchTerm } = autocomplete;
 
-  // Asked while the sheet is open, not only while the field is empty, so
-  // clearing it shows them again at once.
-  const leftOut = active && !offline ? suggestedWithout : undefined;
+  // Asked with a term typed too, so clearing it shows them again at once.
+  const leftOut = offline ? undefined : suggestedWithout;
   const suggested = useQuery(
     CommonlyAvoidedFoodsDocument,
     leftOut
@@ -128,10 +124,6 @@ export function useFoodSearch({
         : null,
     onSearchTermChange: (text: string) => {
       autocomplete.handleSearchTermChange(text.trim());
-    },
-    reset: () => {
-      autocomplete.reset();
-      setTerm('');
     },
   };
 }

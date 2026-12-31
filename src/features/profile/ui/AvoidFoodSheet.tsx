@@ -33,13 +33,10 @@ interface AvoidFoodSheetProps {
   ) => Promise<boolean>;
 }
 
-type AvoidFoodContentProps = Omit<AvoidFoodSheetProps, 'visible'> & {
-  active: boolean;
-};
+type AvoidFoodContentProps = Omit<AvoidFoodSheetProps, 'visible'>;
 
-/** One opening: the severity starts at the mildest. */
+/** One opening: the severity starts at the mildest, the search empty. */
 const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
-  active,
   onDismiss,
   avoided,
   onPick,
@@ -98,7 +95,6 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
         testID={profileTestIDs.avoidSeverity}
       />
       <FoodPicker
-        active={active}
         rowLabel={name => t('dietaryProfile.avoidNamed', { name })}
         suggestedWithout={new Set(avoided.keys())}
         onPick={food => {
@@ -129,9 +125,7 @@ export const AvoidFoodSheet: React.FC<AvoidFoodSheetProps> = ({
       title={t('dietaryProfile.avoidSheetTitle')}
       contentContainerStyle={commonStyles.bottomSheetContent}
     >
-      {opening ? (
-        <AvoidFoodContent key={opening.id} active={visible} {...content} />
-      ) : null}
+      {opening ? <AvoidFoodContent key={opening.id} {...content} /> : null}
     </Sheet>
   );
 };

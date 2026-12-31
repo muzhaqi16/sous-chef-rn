@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
@@ -15,8 +15,6 @@ export const SEARCH_QUIET_MS = 500;
 
 interface FoodPickerProps {
   onPick: (food: { id: string; name: string }) => void;
-  /** Resets the search when it becomes false, as a closing sheet does. */
-  active: boolean;
   /** How a food's row is read aloud: what picking it does. */
   rowLabel: (name: string) => string;
   /**
@@ -33,17 +31,11 @@ interface FoodPickerProps {
  */
 export const FoodPicker: React.FC<FoodPickerProps> = ({
   onPick,
-  active,
   rowLabel,
   suggestedWithout,
 }) => {
   const { t } = useTranslation('profile');
-  const search = useFoodSearch({ active, suggestedWithout });
-  const { reset } = search;
-
-  useEffect(() => {
-    if (!active) reset();
-  }, [active, reset]);
+  const search = useFoodSearch({ suggestedWithout });
 
   const notice = search.unavailable
     ? t(
