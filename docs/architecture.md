@@ -308,30 +308,39 @@ Everything user-facing lives in a self-contained module under `src/features/`:
 
 ```
 src/features/pantry/
-├── screens/       # Navigation entry points, and the hooks only they use
-├── components/    # Feature UI, and the hooks only it uses
+├── screens/       # Navigation entry points, and the hooks tied to the phone
+├── components/    # Feature UI, and the hooks tied to the phone
+├── domain/        # The app's types and pure rules (core)
 ├── hooks/         # Data + behavior (core)
 │   └── mutations/ # Internal mutation primitives
 ├── graphql/       # Operations and shared fragments
 ├── context/       # Feature-scoped React context
-├── utils/         # Feature-specific helpers, and each form's `*FormConfig.ts`
+├── utils/         # Wording and helpers, and each form's `*FormConfig.ts` (core)
 ├── types.ts       # Shapes the core produces and the UI renders
 └── manifest.ts    # What this feature contributes to navigation
 ```
 
-A feature splits along the layers too (§ Layers). `hooks/` is core, so a hook
-that renders, picks an icon, shapes FlashList rows or reaches a device API sits
-beside the screen or component that uses it, and runs that UI's display query
-there (`COLOCATED_DATA_HOOKS` in `eslint/boundaries.js`). A shape both sides
-read, such as a unit a picker lists, is declared in the feature's `types.ts`,
-never in the component that renders it.
+A feature splits along the layers too (§ Layers). `hooks/` is core, and holds
+every hook that reads data, its query beside it. A hook that renders, picks an
+icon, shapes FlashList rows, opens a screen or reaches a device API sits beside
+the screen or component that uses it. A shape both sides read, such as a unit a
+picker lists, is declared in the feature's `types.ts`, never in the component
+that renders it.
 
-What a second screen doing the same job would have to answer the same way is
-core too. A decision about the data is a function in `domain/`; the words for
-one, given the translator, are in `utils/`; a form's values, schema, defaults
-and what it saves are its `*FormConfig.ts` in `utils/`; a save of several steps
-is a hook in `hooks/`. The screen keeps what it draws, its gestures and where
-it goes next.
+One question decides where a piece goes: **would a second screen doing the same
+job have to give the same answer?** If so it is core:
+
+| It is                                                                                              | It goes to                                             |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| A decision about the data                                                                          | `domain/`, or `src/domain/` when two features share it |
+| The words for a fact, given the translator                                                         | `utils/`                                               |
+| A form's values, schema, defaults and what it saves                                                | its `*FormConfig.ts` in `utils/`                       |
+| Reading data, a form's behaviour, or a save of several steps                                       | `hooks/`                                               |
+| Drawing, icons, colours, gestures, menus, the camera, tours, which sheet is open, opening a screen | stays with the phone                                   |
+
+The core says what, and the phone picks how it looks: a rule returns the facts,
+never a component's props. A short press handler that calls one command and
+tells how it went stays in its screen.
 
 Each feature declares itself through a **manifest**, and
 `src/features/registry.ts` holds the canonical list. Navigation iterates the

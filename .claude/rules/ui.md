@@ -25,6 +25,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A sheet is `Sheet`; a centred dialog is `Dialog`; a full-screen form is `FormScreen`.
 - A control that switches what a screen shows is `ModeTabs`, with the view's actions in `trailing`; a choice inside a form is a `SegmentedControl`.
 - Radius and z-index are `theme.*` tokens; a duration or spring is in `foundations/motion.ts` and a curve in `theme/motion.ts`, read as `theme.motion` in a stylesheet and `motion` elsewhere.
+- Ask of each piece of a screen: would a second screen doing the same job have to give the same answer? If so it is the core's: a decision in the feature's `domain/`, its words in `utils/`, a read or a save of several steps in `hooks/` (`docs/architecture.md` § Feature modules). The screen keeps what it draws, icons, gestures, which sheet is open and where it goes next.
 - A form is react-hook-form + a yup schema in its feature's `utils/`.
 - A kit component sits in the tier for what it renders (atoms, molecules, organisms, templates: `src/components/atoms/README.md`).
 - Reusing a kit component keeps its ownership rules (the page-gutter author, for one): pass config to the owner, never wrap it.
