@@ -152,18 +152,30 @@ describe('a scanned code', () => {
 });
 
 describe('an edit', () => {
-  it('keeps its name and brand, and sends no blank description', async () => {
+  it('keeps its name, brand and tags, and sends no blank description', async () => {
     openForm({
       mode: 'directEdit',
-      initialData: { name: 'Oat milk', brandId: 'brand-1', vendor: 'Oatly' },
+      initialData: {
+        name: 'Oat milk',
+        brandId: 'brand-1',
+        vendor: 'Oatly',
+        tags: ['vegan', 'breakfast'],
+      },
     });
 
+    // Visited and left with nothing typed.
+    await toPage(t('labels.stock'));
+    await moreOptions();
+    fireEvent(screen.getByDisplayValue('vegan, breakfast'), 'blur', {
+      nativeEvent: {},
+    });
     await save(t('labels.saveChanges'));
 
     expect(sent()).toMatchObject({
       name: 'Oat milk',
       brandId: 'brand-1',
       brandName: 'Oatly',
+      tags: ['vegan', 'breakfast'],
     });
     expect(sent().description).toBeUndefined();
   });

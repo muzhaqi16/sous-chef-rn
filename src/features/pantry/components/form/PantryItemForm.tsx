@@ -29,7 +29,11 @@ import { QuantitySection } from './QuantitySection';
 import { StorageDetailsSection } from './StorageDetailsSection';
 import { NetWeightSection } from './NetWeightSection';
 import { usePantryItemFormSubmit } from './usePantryItemFormSubmit';
-import { reportValidationErrors } from '#utils/validation/common';
+import {
+  reportValidationErrors,
+  tagFieldList,
+  tagFieldText,
+} from '#utils/validation/common';
 import {
   TAB_FIELDS,
   editItemSchema,
@@ -246,23 +250,8 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
       label: t('labels.tags'),
       placeholder: t('itemForm.tagsPlaceholder'),
       component: FormInput,
-      renderValue: (value: unknown) =>
-        Array.isArray(value)
-          ? value.join(', ')
-          : typeof value === 'string'
-          ? value
-          : '',
-      transformValue: (value: unknown) => {
-        const text = Array.isArray(value)
-          ? value.join(',')
-          : typeof value === 'string'
-          ? value
-          : '';
-        return text
-          .split(',')
-          .map(tag => tag.trim())
-          .filter(Boolean);
-      },
+      renderValue: tagFieldText,
+      transformValue: tagFieldList,
       transformOnBlur: true,
     },
   ];

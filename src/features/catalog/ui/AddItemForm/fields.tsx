@@ -14,6 +14,7 @@ import { FormSelect } from '#components/molecules/FormSelect';
 import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import { catalogTestIDs } from '#features/catalog/testIDs';
+import { tagFieldList, tagFieldText } from '#utils/validation/common';
 // Type-only, so this does not create a runtime cycle with AddItemForm (which
 // imports the field builders below).
 import type { AddItemFormMode } from './AddItemForm';
@@ -198,19 +199,8 @@ export const buildTabFieldGroups = (
     placeholder: t('addItemForm.fields.tags.placeholder'),
     component: FormTextArea,
     props: { numberOfLines: 2 },
-    renderValue: (value: unknown) => {
-      if (Array.isArray(value)) {
-        return value.join(', ');
-      }
-      return typeof value === 'string' ? value : '';
-    },
-    transformValue: (value: unknown) => {
-      if (!value || typeof value !== 'string') return [];
-      return value
-        .split(',')
-        .map(tag => tag.trim())
-        .filter(tag => tag.length > 0);
-    },
+    renderValue: tagFieldText,
+    transformValue: tagFieldList,
     transformOnBlur: true,
   };
   const foodStampField: FieldDef<CreateItemFormData> = {
