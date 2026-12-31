@@ -117,11 +117,14 @@ export const useDietaryProfile = () => {
   const saveRestrictions = async (
     changes: readonly RestrictionChange[],
   ): Promise<RestrictionOutcome[]> => {
-    const adds = changes.some(({ type }) => type === 'add');
-    if (adds && !(await ensureProfileExists())) {
-      return changes.map(() => 'failed');
-    }
-    return writes.save(changes);
+    const others = changes.filter(({ type }) => type !== 'add');
+    // Only a new restriction needs the profile there.
+    const sent =
+      others.length === changes.length || (await ensureProfileExists())
+        ? changes
+        : others;
+    const outcomes = await writes.save(sent);
+    return changes.map(change => outcomes[sent.indexOf(change)] ?? 'failed');
   };
 
   return {

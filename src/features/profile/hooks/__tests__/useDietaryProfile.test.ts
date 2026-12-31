@@ -188,6 +188,44 @@ describe('useDietaryProfile', () => {
     ]);
   });
 
+  it('saves what changes the restrictions held when the profile a new one needs is refused', async () => {
+    const server = new EdgeServer().answers(UpdateDietaryProfileDocument, {
+      updateDietaryProfile: {
+        __typename: 'ValidationError',
+        code: 'VALIDATION_FAILED',
+        message: 'SERVER PROSE',
+        issues: [],
+      },
+    });
+    const held = holdingRestrictions(server, [
+      { id: 'r-vegan', diet: 'VEGAN', severity: 'ALLERGY' },
+    ]);
+    const result = open(
+      server,
+      anAccount({
+        id: 'user-1',
+        dietaryProfile: null,
+        restrictions: [...held.values()],
+      }),
+    );
+
+    const outcomes = await act(() =>
+      result.current.saveRestrictions([
+        {
+          type: 'add',
+          id: 'r-gluten',
+          restriction: { intolerance: 'GLUTEN' },
+          severity: 'ALLERGY',
+        },
+        { type: 'remove', id: 'r-vegan' },
+      ]),
+    );
+
+    expect(outcomes).toEqual(['failed', 'saved']);
+    expect([...held.values()]).toEqual([]);
+    expect(result.current.restrictions).toEqual([]);
+  });
+
   // The API reads null as "clear it": a removed limit or target must reach it.
   it('updateDietaryProfile sends null, which clears the field', async () => {
     const server = profileAnswered({ cooksFor: 4 });
