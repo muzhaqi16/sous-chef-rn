@@ -49,6 +49,7 @@ import type {
 } from '#apollo/offlineQueue/types';
 import type {
   BulkUpdateRestrictionsInput,
+  RemoveRestrictionInput,
   RestrictionChangeInput,
   UpdateDietaryProfileInput,
 } from '#graphql/generated/schemaTypes';
@@ -189,7 +190,7 @@ const listedAnswered: AddsAnswered = (variables, data) => {
 const keepingUnseen =
   ({ asked, stands }: AnsweredAdd) =>
   (input: Record<string, unknown>): Record<string, unknown> => {
-    const refused = {
+    const refused: RemoveRestrictionInput = {
       id: asked.id,
       expectedSeverity: stands.severity === 'GOAL' ? 'ALLERGY' : 'GOAL',
     };
