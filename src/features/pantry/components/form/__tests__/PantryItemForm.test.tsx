@@ -385,14 +385,14 @@ describe('saving', () => {
   });
 
   it('opens the page a refusal is on, marked until its field is right, then saves', async () => {
-    openForm({ stack: flour({ minQuantity: 5, restockQuantity: 3 }) });
+    openForm({ stack: flour({ minQuantity: 5, restockQuantity: 8 }) });
     const user = userEvent.setup();
     const label = t(PAGE_LABEL_KEYS.Inventory);
     const marked = translateIn('common')('a11y.pageWithError', { label });
-    fireEvent.changeText(
-      field(t('itemForm.placeholderItemName')),
-      'Bread flour',
-    );
+    goTo('Inventory');
+    await user.clear(field(t('labels.eG6')));
+    await user.type(field(t('labels.eG6')), '3');
+    goTo('Basics');
 
     await user.press(saveButton());
 
@@ -405,6 +405,34 @@ describe('saving', () => {
 
     expect(screen.queryByText(t('itemForm.stockUpBelowAlert'))).toBeNull();
     expect(screen.getByRole('tab', { name: label })).toBeSelected();
+    await saveEdit();
+    expect(edits()).toEqual([
+      expect.objectContaining({
+        thresholds: {
+          minQuantity: expect.objectContaining({ value: 1 }),
+          restockQuantity: expect.objectContaining({ value: 3 }),
+        },
+      }),
+    ]);
+  });
+
+  it('takes a change beside stock levels held out of order, and refuses one that keeps them so', async () => {
+    openForm({ stack: flour({ minQuantity: 5, restockQuantity: 3 }) });
+    const user = userEvent.setup();
+    goTo('Inventory');
+    await user.clear(field(t('labels.eG6')));
+    await user.type(field(t('labels.eG6')), '4');
+    await user.press(saveButton());
+    expect(screen.getByText(t('itemForm.stockUpBelowAlert'))).toBeVisible();
+    expect(edits()).toEqual([]);
+
+    await user.clear(field(t('labels.eG6')));
+    await user.type(field(t('labels.eG6')), '3');
+    goTo('Basics');
+    fireEvent.changeText(
+      field(t('itemForm.placeholderItemName')),
+      'Bread flour',
+    );
     await saveEdit();
     expect(edits()).toEqual([
       expect.objectContaining({ itemName: 'Bread flour' }),
