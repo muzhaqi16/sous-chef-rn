@@ -511,11 +511,11 @@ belongs to pantry too. A module with a single consumer is one to move.
 neither a domain-free kit nor one feature's internals. Admission is by the same
 consumer count — two or more features, or it belongs in the one that uses it.
 
-`src/entities/<entity>/` holds an entity several features write: its cache
-writers, its local-first write descriptors and the documents they write to, such
-as `shoppingList` and `pantryItem`. Every feature may import it; it imports no
-feature (`eslint/boundaries.js`). Admission is the same consumer
-count.
+`src/entities/<entity>/` holds an entity several features write or read: its
+reads, and the cache writers, local-first write descriptors and documents they
+share, such as `shoppingList` and `pantryItem`. A write only one feature makes
+stays in that feature. Every feature may import an entity; it imports no feature
+(`eslint/boundaries.js`). Admission is the same consumer count.
 
 Every feature has the same shape:
 `manifest.ts` (whose `id` equals its directory name), `screens/`, `hooks/` and
@@ -1178,8 +1178,8 @@ src/
 ├── context/         App-level React context
 ├── domain/          Domain logic SEVERAL features share — neither kit nor one
 │                    feature's internals; admission is by consumer count
-├── entities/        The cache writers, write descriptors and documents of an
-│                    entity several features write; imports no feature
+├── entities/        The reads, cache writers, write descriptors and documents of
+│                    an entity several features write or read; imports no feature
 ├── features/        The fourteen feature modules (see above), registry.ts for
 │                    navigation and registry.static.ts for the app shell
 ├── graphql/         Shared operations, generated schema + types
