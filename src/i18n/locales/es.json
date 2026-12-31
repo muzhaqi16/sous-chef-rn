@@ -786,8 +786,6 @@
     "folderProtected": "\"{{folder}}\" no se puede renombrar ni eliminar",
     "welcomeToEntity": "¡Te damos la bienvenida a {{name}}!",
     "canCollaborateOn": "Ya puedes colaborar en {{name}}",
-    "addedItems_one": "Se añadió {{count}} artículo a tu lista de la compra",
-    "addedItems_other": "Se añadieron {{count}} artículos a tu lista de la compra",
     "addedItemsToList_one": "Se añadió {{count}} artículo a \"{{listName}}\"",
     "addedItemsToList_other": "Se añadieron {{count}} artículos a \"{{listName}}\""
   },

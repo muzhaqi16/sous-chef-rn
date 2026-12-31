@@ -538,9 +538,7 @@ describe('an amount it cannot use', () => {
         itemId: 'flour',
         item: null,
         selectedPantryId: 'p1',
-        selectedShoppingListId: null,
         goBack: () => undefined,
-        onAddToShoppingListNeedsList: () => undefined,
       });
       const batch = usePantryItemBatch(actions.usingBatchId);
       return (

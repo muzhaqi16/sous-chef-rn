@@ -14,6 +14,8 @@ interface Options {
   addAllToList: AddAllToList;
   /** The rows on screen. The button adds what the person is looking at. */
   rows: () => readonly StackToRestock[];
+  /** The lists to pick from. */
+  lists: readonly { readonly id: string; readonly name: string }[];
   homeId: string | undefined;
 }
 
@@ -21,7 +23,12 @@ interface Options {
  * Adds rows of the pantry to a shopping list the person picks, local-first, so
  * it works offline.
  */
-export function useLowStockListPicker({ addAllToList, rows, homeId }: Options) {
+export function useLowStockListPicker({
+  addAllToList,
+  rows,
+  lists,
+  homeId,
+}: Options) {
   // One state, not a visible flag beside a pending row: the two were only ever
   // set together, and `null` says "closed" without a second way to disagree.
   const { t } = useTranslation('pantry');
@@ -36,25 +43,31 @@ export function useLowStockListPicker({ addAllToList, rows, homeId }: Options) {
 
   const openForRow = (row: StackToRestock) => setTarget({ kind: 'row', row });
 
-  const addTo = async (listId: string, picked: PickerTarget) => {
+  const addTo = async (
+    list: Options['lists'][number],
+    picked: PickerTarget,
+  ) => {
     const targets = picked.kind === 'row' ? [picked.row] : rows();
     if (targets.length === 0) return;
 
     setBusy(true);
-    const kept = await addAllToList(listId, targets);
+    const kept = await addAllToList(list.id, targets);
     setBusy(false);
 
     if (kept === 0) {
       toastService.error(t('filteredPantry.addToShoppingFailed'));
       return;
     }
-    toastService.success(t('toasts.addedItems', { count: kept }));
+    toastService.success(
+      t('toasts.addedItemsToList', { count: kept, listName: list.name }),
+    );
   };
 
   const handleListSelected = (listId: string) => {
     const picked = target;
     setTarget(null);
-    if (picked) void addTo(listId, picked);
+    const list = lists.find(({ id }) => id === listId);
+    if (picked && list) void addTo(list, picked);
   };
 
   const handleCreateListAndAdd = (name: string) => {
@@ -74,7 +87,7 @@ export function useLowStockListPicker({ addAllToList, rows, homeId }: Options) {
         toastService.error(created.body);
         return;
       }
-      await addTo(created.shoppingList.id, picked);
+      await addTo({ id: created.shoppingList.id, name: trimmed }, picked);
     })();
   };
 

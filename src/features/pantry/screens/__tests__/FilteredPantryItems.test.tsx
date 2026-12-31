@@ -22,6 +22,7 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { confirmAlert, lastAlert } from '#/test-utils/alerts';
 import { rowActions, takeRowAction } from '#/test-utils/rowActions';
@@ -118,6 +119,7 @@ interface Render {
   server?: EdgeServer;
   /** The stacks the pantry holds. */
   held?: readonly PantryItemSeed[];
+  lists?: readonly Seed[];
 }
 
 /** The screen as the pantry opens it, over the home, its pantry and its lists. */
@@ -126,6 +128,10 @@ function renderScreen({
   role = 'MEMBER',
   server = addsAll(),
   held = EVERY_ROW,
+  lists = [
+    aShoppingList({ id: 'list-1', name: 'Groceries', home: FAMILY }),
+    aShoppingList({ id: 'list-2', name: 'Weekend', home: FAMILY }),
+  ],
 }: Render = {}) {
   renderOnDevice(
     <>
@@ -139,8 +145,7 @@ function renderScreen({
         anAccount(),
         aHome({ id: 'h1', name: 'Home', role, pantries: ['p1'] }),
         aPantry({ id: 'p1', homeId: 'h1', items: held, selected: true }),
-        aShoppingList({ id: 'list-1', name: 'Groceries', home: FAMILY }),
-        aShoppingList({ id: 'list-2', name: 'Weekend', home: FAMILY }),
+        ...lists,
       ],
       link: server.link,
     },
@@ -382,25 +387,56 @@ describe('the cart', () => {
     ]);
     // Held until the server answers, it is listed as the row names it.
     expect(screen.getByText('on Groceries: Eggs')).toBeVisible();
+    const said = nextSaid();
     await server.release(AddItemToShoppingListDocument);
-  });
-
-  it('asks which list to add to when none is chosen', async () => {
-    useStore.setState({ selectedShoppingListId: null });
-    const server = openScreen();
-
-    fireEvent.press(rowCarts()[0]!);
-    fireEvent.press(screen.getByText('Weekend'));
-    await server.answered(AddItemToShoppingListDocument);
-
-    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
-      {
-        input: expect.objectContaining({ shoppingListId: 'list-2' }),
-      },
+    await act(() => said);
+    expect(saidRecorded()).toEqual([
+      t('toasts.addedItemsToList', { count: 1, listName: 'Groceries' }),
     ]);
   });
 
-  it('says so when the list refuses the add', async () => {
+  it.each([
+    ['none is chosen', null],
+    ['the chosen one is archived', 'list-old'],
+    ['the chosen one is completed', 'list-done'],
+    ['the chosen one is not on the device', 'list-9'],
+  ])('adds to the default list, naming it, when %s', async (_when, chosen) => {
+    useStore.setState({ selectedShoppingListId: chosen });
+    const list = (id: string, name: string, over: object = {}) =>
+      aShoppingList({ id, name, home: FAMILY, ...over });
+    const server = openScreen({
+      lists: [
+        list('list-old', 'Old', { status: 'ARCHIVED' }),
+        list('list-done', 'Done', { status: 'COMPLETED' }),
+        list('list-1', 'Groceries'),
+        list('list-2', 'Weekend', { isDefault: true }),
+      ],
+    });
+    const said = nextSaid();
+
+    fireEvent.press(rowCarts()[0]!);
+    await act(() => said);
+
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+      { input: expect.objectContaining({ shoppingListId: 'list-2' }) },
+    ]);
+    expect(saidRecorded()).toEqual([
+      t('toasts.addedItemsToList', { count: 1, listName: 'Weekend' }),
+    ]);
+  });
+
+  it('asks for a list to add to when there is none', async () => {
+    const server = openScreen({ lists: [] });
+
+    fireEvent.press(rowCarts()[0]!);
+
+    expect(
+      screen.getByText(tShoppingList('shoppingListPicker.newList')),
+    ).toBeVisible();
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+  });
+
+  it('says why when the list refuses the add', async () => {
     const server = openScreen({
       server: new EdgeServer().answers(AddItemToShoppingListDocument, {
         addItemsToShoppingList: {
@@ -416,7 +452,7 @@ describe('the cart', () => {
 
     expect(alertService.alert).toHaveBeenCalledWith(
       t('labels.error'),
-      t('filteredPantry.addToShoppingFailed'),
+      t('errors.codes.forbidden'),
     );
   });
 
@@ -424,14 +460,6 @@ describe('the cart', () => {
     openScreen({ role: 'GUEST' });
 
     expect(screen.queryByLabelText(addLabel())).not.toBeOnTheScreen();
-  });
-
-  // Unknown is not a refusal: the cart is what asks which list.
-  it('is offered while the chosen list is not on the device', async () => {
-    useStore.setState({ selectedShoppingListId: 'list-9' });
-    openScreen();
-
-    expect(rowCarts()).toHaveLength(1);
   });
 
   it('adds from the header every row the view shows, and no other, in one request, each named as it shows', async () => {

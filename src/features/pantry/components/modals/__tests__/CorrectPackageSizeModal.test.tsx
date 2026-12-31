@@ -38,9 +38,7 @@ function Correcting() {
     itemId: 'pi-1',
     item: null,
     selectedPantryId: 'p1',
-    selectedShoppingListId: null,
     goBack: () => undefined,
-    onAddToShoppingListNeedsList: () => undefined,
   });
   return (
     <>

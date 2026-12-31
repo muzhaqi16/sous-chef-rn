@@ -1,6 +1,5 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import React, { useEffect, useState } from 'react';
-import { alertService } from '#services/alertService';
 import { useDataState } from '#hooks/app/useDataState';
 import { useTranslation } from '#i18n';
 import {
@@ -8,11 +7,7 @@ import {
   type PantryItemDetailData,
 } from '#features/pantry/hooks/usePantryItemDetailData';
 import { pantryItemHeaderActions } from './pantryItemHeaderActions';
-import {
-  useSelectedShoppingListId,
-  useSelectedPantryId,
-  useUsesWithoutAccount,
-} from '#store/useAppStore';
+import { useSelectedPantryId, useUsesWithoutAccount } from '#store/useAppStore';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { imageUrl as imageUrlOf } from '#domain/image';
@@ -26,6 +21,8 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItemDetailActions';
+import { useStockCart } from '#features/pantry/hooks/useStockCart';
+import { ShoppingListPickerSheet } from '#features/shoppingList/ui/ShoppingListPickerSheet';
 import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { useStillGood } from '#features/pantry/hooks/useStillGood';
 import { useToday } from '#hooks/app/useToday';
@@ -55,13 +52,8 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
   const { t } = useTranslation('pantry');
   useScreenTransition('PantryItemDetail');
   const itemId = route.params.itemId;
-  const {
-    goBack,
-    toShoppingListMain,
-    toPantryItem,
-    replaceWithPantryItemDetail,
-  } = useAppNavigation();
-  const selectedShoppingListId = useSelectedShoppingListId();
+  const { goBack, toPantryItem, replaceWithPantryItemDetail } =
+    useAppNavigation();
   const selectedPantryId = useSelectedPantryId();
   const today = useToday();
   const readingSystem = useReadingSystem();
@@ -101,25 +93,13 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
     itemId,
     item,
     selectedPantryId,
-    selectedShoppingListId,
     // Only a delete leaves from here.
     goBack: () => {
       setDeleting(data);
       goBack();
     },
-    onAddToShoppingListNeedsList: () =>
-      alertService.alert(
-        t('pantryItemDetail.noShoppingListSelectedTitle'),
-        t('pantryItemDetail.noShoppingListSelectedMessage'),
-        [
-          { text: t('labels.cancel'), style: 'cancel' },
-          {
-            text: t('pantryItemDetail.goToShoppingLists'),
-            onPress: toShoppingListMain,
-          },
-        ],
-      ),
   });
+  const cart = useStockCart({ rows: () => (item ? [item] : []) });
 
   const jobs = usePantryJobs(item?.pantryId ?? selectedPantryId ?? undefined);
   const askStillGood = useStillGood();
@@ -230,6 +210,8 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
             permissions,
             withoutAccount,
             actions,
+            cart,
+            onAddToList: () => cart.add(item),
             onEdit: handleEdit,
             openSheet: sheets.open,
             t,
@@ -294,6 +276,10 @@ const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
         sheets={sheets}
         canEdit={permissions.canEditItems}
         onConflictRefresh={handleRefresh}
+      />
+      <ShoppingListPickerSheet
+        {...cart.sheet}
+        defaultNewListName={t('labels.shoppingList')}
       />
       <PantryJobSheets jobs={jobs} />
     </>

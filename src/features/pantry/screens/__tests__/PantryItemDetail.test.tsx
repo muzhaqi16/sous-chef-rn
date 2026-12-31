@@ -21,7 +21,9 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { seedDevice } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { nextSaid, saidRecorded } from '#/test-utils/stockMessages';
 import { inLanguage } from '#/test-utils/inLanguage';
 import {
   beforeTheReference,
@@ -42,6 +44,7 @@ import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrit
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { AdjustmentKind, UsagePurpose } from '#graphql/generated/schemaTypes';
+import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { translateIn } from '#i18n';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { alertService } from '#services/alertService';
@@ -59,6 +62,7 @@ import { confirmAlert } from '#/test-utils/alerts';
 import { clockAt } from '#/test-utils/clockAt';
 
 const t = translateIn('pantry');
+const tShoppingList = translateIn('shoppingList');
 
 /**
  * The screens the detail opens. Its own route stands in too, so a survivor
@@ -125,6 +129,8 @@ interface Open {
   stockChecks?: boolean;
   /** The pantry lands before the reference data, so its units are not held. */
   aheadOfReference?: boolean;
+  /** The shopping lists the device holds; none unless said. */
+  lists?: readonly Seed[];
   /** Opened from the tabs, which stand beneath it; else it is the only screen. */
   fromTabs?: boolean;
 }
@@ -157,6 +163,7 @@ function renderDetail({
   server = holdingIt(),
   stockChecks = true,
   aheadOfReference = false,
+  lists = [],
   fromTabs = false,
 }: Open = {}) {
   const pantry = aPantry({
@@ -180,6 +187,7 @@ function renderDetail({
         anAccount({ readsIn, pricesOn: true }),
         aHome({ id: 'home-1', pantries: ['p1'], members, ...membership }),
         aheadOfReference ? beforeTheReference(pantry) : pantry,
+        ...lists,
       ],
       link: server.link,
       buildFlags: { pantryTrackingFoundation: stockChecks },
@@ -618,6 +626,92 @@ describe('what a member may do', () => {
     expect(
       screen.getByText(standInText('PantryItem', { itemId: 'pi1' })),
     ).toBeVisible();
+  });
+});
+
+describe('adding it to the shopping list', () => {
+  const low: Stack = {
+    ...MILK,
+    unit: { symbol: 'pc', type: 'COUNT' },
+    minQuantity: 2,
+    restockQuantity: 5,
+  };
+  const groceries = aShoppingList({
+    id: 'list-1',
+    name: 'Groceries',
+    home: { id: 'home-1', name: 'Home' },
+  });
+  const add = () => pressHeaderAction(pantryTestIDs.itemAddToListButton);
+
+  it('adds what it is short of to the list worked in, once while adding, and names the list', async () => {
+    const server = await openDetail({
+      stack: low,
+      lists: [groceries],
+      server: holdingIt()
+        .answers(AddItemToShoppingListDocument, {
+          addItemsToShoppingList: {
+            __typename: 'AddItemsToShoppingListPayload',
+            results: [{ index: 0, didSucceed: true, failure: null }],
+          },
+        })
+        .holds(AddItemToShoppingListDocument),
+    });
+
+    add();
+    await server.receives(AddItemToShoppingListDocument);
+    add();
+    const said = nextSaid();
+    await server.release(AddItemToShoppingListDocument);
+    await act(() => said);
+
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+      {
+        input: {
+          shoppingListId: 'list-1',
+          items: [
+            expect.objectContaining({
+              quantity: { value: 3, unit: { id: unitIdOf('pc') } },
+            }),
+          ],
+        },
+      },
+    ]);
+    expect(saidRecorded()).toEqual([
+      t('toasts.addedItemsToList', { count: 1, listName: 'Groceries' }),
+    ]);
+  });
+
+  it('says why when the list refuses it', async () => {
+    const server = await openDetail({
+      lists: [groceries],
+      server: holdingIt().answers(AddItemToShoppingListDocument, {
+        addItemsToShoppingList: {
+          __typename: 'ForbiddenError',
+          code: 'FORBIDDEN',
+          message: 'Not yours',
+        },
+      }),
+    });
+
+    add();
+    await server.answered(AddItemToShoppingListDocument);
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('labels.error'),
+      t('errors.codes.forbidden'),
+    );
+    expect(saidRecorded()).toEqual([]);
+  });
+
+  it('asks for a list to add to when there is none', async () => {
+    const server = await openDetail();
+
+    add();
+
+    expect(
+      screen.getByText(tShoppingList('shoppingListPicker.newList')),
+    ).toBeVisible();
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
   });
 });
 

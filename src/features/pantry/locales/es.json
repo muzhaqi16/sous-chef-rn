@@ -47,9 +47,6 @@
     "stopTrackingDateTitle": "¿Dejar de seguir la fecha?",
     "stopTrackingDateBody": "No habrá más recordatorios de caducidad para este artículo, y sus paquetes también pierden la fecha.",
     "nutrition": "Nutrición",
-    "noShoppingListSelectedTitle": "Ninguna lista de compras seleccionada",
-    "noShoppingListSelectedMessage": "Por favor, selecciona primero una lista de compras.",
-    "goToShoppingLists": "Ir a las listas de compras",
     "usageHistory": "Historial",
     "fields": {
       "shelfLife": "Vida útil",

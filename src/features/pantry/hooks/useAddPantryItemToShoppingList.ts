@@ -24,13 +24,12 @@ export type AddAllToList = AddToShoppingList['addAllToList'];
 
 /**
  * Puts what a stack is short of on a shopping list, held until the server
- * answers. The list is per call, since one screen adds a row to the selected
- * list and every row to a list picked in the moment. The caller owns the copy
- * for a failure.
+ * answers. The list is per call: one screen adds a row to the list worked in, and
+ * every row to one picked then. The caller owns the copy for a failure.
  */
 export function useAddPantryItemToShoppingList() {
   const { t } = useTranslation('pantry');
-  const { addRow, addRows } = useAddShoppingRows();
+  const { addRow, addRows, adding } = useAddShoppingRows();
   const units = useUnitIndex();
 
   /** The line `stack` asks for, and the row it shows until the server answers. */
@@ -89,5 +88,5 @@ export function useAddPantryItemToShoppingList() {
     return adds.length - refused;
   };
 
-  return { addToList, addAllToList };
+  return { addToList, addAllToList, adding };
 }

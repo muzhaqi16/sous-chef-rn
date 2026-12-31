@@ -789,7 +789,7 @@ describe('food that has run out', () => {
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
   });
 
-  it('goes on the chosen shopping list by its cart, or on one picked then', async () => {
+  it('goes on the shopping list by its cart', async () => {
     const carts = () =>
       screen.queryAllByLabelText(t('labels.addToShoppingList'));
     useStore.setState({ selectedShoppingListId: null });
@@ -800,7 +800,6 @@ describe('food that has run out', () => {
     expect(carts()).toHaveLength(2);
 
     fireEvent.press(carts()[0]!);
-    fireEvent.press(screen.getByText('Groceries'));
     await server.receives(AddItemToShoppingListDocument);
 
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([

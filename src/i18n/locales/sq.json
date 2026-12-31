@@ -786,8 +786,6 @@
     "folderProtected": "\"{{folder}}\" nuk mund të riemërtohet ose fshihet",
     "welcomeToEntity": "Mirë se erdhe në {{name}}!",
     "canCollaborateOn": "Tani mund të bashkëpunosh në {{name}}",
-    "addedItems_one": "U shtua {{count}} artikull në listën e blerjeve",
-    "addedItems_other": "U shtuan {{count}} artikuj në listën e blerjeve",
     "addedItemsToList_one": "U shtua {{count}} artikull te \"{{listName}}\"",
     "addedItemsToList_other": "U shtuan {{count}} artikuj te \"{{listName}}\""
   },

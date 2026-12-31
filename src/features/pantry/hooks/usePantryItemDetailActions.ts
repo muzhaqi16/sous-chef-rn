@@ -3,15 +3,11 @@ import {
   type PantryItem,
   type StackStorage,
 } from '#entities/pantryItem/domain/pantryItem';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { alertService } from '#services/alertService';
 import { translateIn } from '#i18n';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
-import {
-  useAddPantryItemToShoppingList,
-  type StackToRestock,
-} from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
 import { useSizeCorrection } from '#features/pantry/hooks/useSizeCorrection';
 import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
@@ -38,21 +34,21 @@ import type {
 const t = translateIn('pantry');
 
 type PantryItemForActions =
-  | (StackStorage &
-      StackToRestock & {
-        id: string;
-        /**
-         * The item's OWN pantry, from its row, authoritative whatever pantry
-         * is selected: `selectedPantryId` starts null, and a deep link can land
-         * here before it resolves.
-         */
-        pantryId?: string | null;
-        quantity?: number | null;
-        activeBatchCount?: number | null;
-        expiresOn?: string | null;
-        expiryKind?: ExpiryKind | null;
-        wasPastDateWhenFrozen: PantryItem['wasPastDateWhenFrozen'];
-      })
+  | (StackStorage & {
+      id: string;
+      /**
+       * The item's OWN pantry, from its row, authoritative whatever pantry
+       * is selected: `selectedPantryId` starts null, and a deep link can land
+       * here before it resolves.
+       */
+      pantryId?: string | null;
+      quantity?: number | null;
+      unit: PantryItem['unit'];
+      activeBatchCount?: number | null;
+      expiresOn?: string | null;
+      expiryKind?: ExpiryKind | null;
+      wasPastDateWhenFrozen: PantryItem['wasPastDateWhenFrozen'];
+    })
   | null
   | undefined;
 
@@ -60,15 +56,10 @@ export interface UsePantryItemDetailActionsParams {
   itemId: string;
   item: PantryItemForActions;
   selectedPantryId: string | null | undefined;
-  selectedShoppingListId: string | null | undefined;
   goBack: () => void;
-  onAddToShoppingListNeedsList: () => void;
 }
 
-type AddToListStatus = 'idle' | 'loading' | 'success' | 'error';
-
 export interface UsePantryItemDetailActionsResult {
-  addToListStatus: AddToListStatus;
   /** The batch whose package size is being corrected, if any. */
   correctingBatchId: string | null;
   setCorrectingBatchId: (batchId: string | null) => void;
@@ -83,7 +74,6 @@ export interface UsePantryItemDetailActionsResult {
     typeof useBatchWaste
   >['confirmBatchWaste'];
   handleDelete: () => void;
-  handleAddToShoppingList: () => Promise<void>;
   handleDiscardExpired: () => void;
   /** Clears the stack's date: no reminder, count or list includes it after. */
   handleStopTrackingDate: () => void;
@@ -107,12 +97,8 @@ export function usePantryItemDetailActions({
   itemId,
   item,
   selectedPantryId,
-  selectedShoppingListId,
   goBack,
-  onAddToShoppingListNeedsList,
 }: UsePantryItemDetailActionsParams): UsePantryItemDetailActionsResult {
-  const [addToListStatus, setAddToListStatus] =
-    useState<AddToListStatus>('idle');
   const [correctingBatchId, setCorrectingBatchId] = useState<string | null>(
     null,
   );
@@ -123,20 +109,12 @@ export function usePantryItemDetailActions({
     confirmBatchWaste: handleConfirmBatchWaste,
   } = useBatchWaste();
 
-  useEffect(() => {
-    if (addToListStatus !== 'success' && addToListStatus !== 'error') return;
-    const timeout = setTimeout(() => setAddToListStatus('idle'), 3000);
-    return () => clearTimeout(timeout);
-  }, [addToListStatus]);
-
   // The item's OWN pantry drives the removal; '' makes it return early.
   const resolvedPantryId = item?.pantryId ?? selectedPantryId ?? null;
 
   const { removeItem } = usePantryItemMutations({
     pantryId: resolvedPantryId ?? '',
   });
-
-  const { addToList } = useAddPantryItemToShoppingList();
 
   const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste();
   const {
@@ -176,27 +154,6 @@ export function usePantryItemDetailActions({
   };
 
   const handleDelete = () => askToDelete(itemId, confirmDelete);
-
-  const handleAddToShoppingList = async () => {
-    if (!item) return;
-
-    if (!selectedShoppingListId) {
-      onAddToShoppingListNeedsList();
-      return;
-    }
-
-    if (addToListStatus === 'loading' || addToListStatus === 'success') {
-      return;
-    }
-
-    setAddToListStatus('loading');
-
-    const created = await addToList(selectedShoppingListId, item);
-    if (created.failure) {
-      alertService.alert(created.failure.title, created.failure.body);
-    }
-    setAddToListStatus(created.outcome === 'reverted' ? 'error' : 'success');
-  };
 
   const handleDiscardExpired = () => {
     if (!item) return;
@@ -282,7 +239,6 @@ export function usePantryItemDetailActions({
   };
 
   return {
-    addToListStatus,
     correctingBatchId,
     setCorrectingBatchId,
     usingBatchId,
@@ -292,7 +248,6 @@ export function usePantryItemDetailActions({
     setWastingBatchId,
     handleConfirmBatchWaste,
     handleDelete,
-    handleAddToShoppingList,
     handleDiscardExpired,
     handleStopTrackingDate,
     handleCorrectPackageSize,
