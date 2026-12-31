@@ -48,7 +48,6 @@ import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { refreshedTogether } from '#utils/refreshOutcome';
-import { Text } from '#components/atoms/Text';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
@@ -257,6 +256,9 @@ const MealPlanMainInner: React.FC = () => {
     EMPTY_MEAL_PLAN_FILTERS,
   );
 
+  const unreadPlansNote = plansLoading
+    ? t('dataState.loading')
+    : t('dataState.partialTitle');
   const planConfig = useMealPlanSelectorConfig({
     plans: mealPlans,
     filters: planFilters,
@@ -269,16 +271,11 @@ const MealPlanMainInner: React.FC = () => {
     onCreateTemplate: () => toMealTemplateBuilder(),
     listHeader:
       mealPlans.length > 0 ? (
-        <>
-          <MealPlanFilterBar filters={planFilters} onChange={setPlanFilters} />
-          {!plansHasResult && (
-            <Text role="caption" tone="secondary">
-              {plansLoading
-                ? t('dataState.loading')
-                : t('dataState.partialTitle')}
-            </Text>
-          )}
-        </>
+        <MealPlanFilterBar
+          filters={planFilters}
+          onChange={setPlanFilters}
+          note={plansHasResult ? undefined : unreadPlansNote}
+        />
       ) : undefined,
   });
 

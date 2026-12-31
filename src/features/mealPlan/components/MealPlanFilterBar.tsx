@@ -2,6 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
+import { Text } from '#components/atoms/Text';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { Chip } from '#components/molecules/Chip';
 import type { MealPlanType } from '#entities/mealPlan/domain/mealPlan';
@@ -10,11 +11,14 @@ import type { MealPlanFilterState } from '#features/mealPlan/utils/mealPlanFilte
 interface MealPlanFilterBarProps {
   filters: MealPlanFilterState;
   onChange: (next: MealPlanFilterState) => void;
+  /** Why plans may be missing from the list under it. */
+  note?: string;
 }
 
 export const MealPlanFilterBar: React.FC<MealPlanFilterBarProps> = ({
   filters,
   onChange,
+  note,
 }) => {
   const { t } = useTranslation('mealPlan');
 
@@ -50,6 +54,11 @@ export const MealPlanFilterBar: React.FC<MealPlanFilterBarProps> = ({
           onPress={() => togglePlanType('MONTHLY')}
         />
       </View>
+      {!!note && (
+        <Text role="caption" tone="secondary">
+          {note}
+        </Text>
+      )}
     </View>
   );
 };
