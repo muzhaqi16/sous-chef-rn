@@ -81,10 +81,16 @@ const CASES: Case[] = [
     blocked: true,
   },
   {
-    // `offline/` exists for the queue, and the queue IS shared code.
+    // The queue sits below the features: it takes these from `registry.data`.
     label: 'the offline queue importing a feature’s replay preparers',
     filePath: 'src/apollo/offlineQueue/preparationRegistry.ts',
     code: `import { x } from '#features/pantry/offline/replayPreparers';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'a phone service importing what a feature holds offline',
+    filePath: 'src/services/push/pushNotificationRouting.ts',
+    code: `import { x } from '#features/notifications/offline/notificationData';\n${VALUE_USE}`,
     blocked: false,
   },
   {

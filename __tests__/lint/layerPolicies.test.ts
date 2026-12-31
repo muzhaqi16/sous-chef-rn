@@ -1,10 +1,10 @@
 // Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 /**
- * The layer boundary, exercised through the config that ships: a core
- * file imports only core and the allowed packages, type imports included, and
- * names no host-only global. Each case lints synthetic text at a real file's
- * path, so the type-aware parser has it in the program; a case that fails to
- * parse would pass vacuously.
+ * The layer boundary, exercised through the config that ships: a core file
+ * imports only core and the allowed packages, type imports included, each part
+ * of it only the parts before it, and names no host-only global. Each case
+ * lints synthetic text at a real file's path, so the type-aware parser has it
+ * in the program; a case that fails to parse would pass vacuously.
  */
 import { runInNode } from '#/test-utils/runInNode';
 
@@ -139,6 +139,54 @@ const CASES: Case[] = [
     label: 'a file of a folder no layer entry names, from core',
     filePath: CORE_FILE,
     code: `import { PANTRY_TEST_IDS as x } from '#features/pantry/testIDs';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'the store, from a domain rule',
+    filePath: 'src/domain/money.ts',
+    code: `import { useStore as x } from '#store/useAppStore';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'a helper, from the ground, as a TYPE',
+    filePath: 'src/platform/ports.ts',
+    code: "import type { ShownUnit as X } from '#utils/formatQuantity';\nexport type Y = X;\n",
+    blocked: true,
+  },
+  {
+    label: 'a service, from a helper',
+    filePath: CORE_FILE,
+    code: `import { alertService as x } from '#services/alertService';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: "a feature's public hook, from the store",
+    filePath: 'src/store/displayStore.ts',
+    code: `import { usePantryIntake as x } from '#features/pantry/hooks/usePantryIntake';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: "a feature's domain type, from a service",
+    filePath: 'src/services/authService.ts',
+    code: "import type { Credentials as X } from '#features/auth/domain/credentials';\nexport type Y = X;\n",
+    blocked: false,
+  },
+  {
+    label: 'the start-up, from a feature',
+    filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
+    code: `import { startCore as x } from '#bootstrap/startCore';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'the features’ list, from a file that reads it',
+    filePath: 'src/apollo/cache.ts',
+    code: `import { FEATURE_TYPE_POLICIES as x } from '#features/registry.cache';\n${VALUE_USE}`,
+    blocked: false,
+  },
+  {
+    label: 'the features’ list, from another file of the data part',
+    filePath: 'src/apollo/client.ts',
+    code: `import { FEATURE_TYPE_POLICIES as x } from '#features/registry.cache';\n${VALUE_USE}`,
     blocked: true,
   },
   {

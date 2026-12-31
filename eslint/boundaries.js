@@ -35,7 +35,7 @@ const SHARED_FOLDERS = [
 ].filter(folder => !OWN_ELEMENT_FOLDERS.includes(folder));
 
 // The one statement of a feature's surface: the internal groups below are
-// private, `offline/` belongs to the shared queue, and everything else a feature
+// private, `offline/` belongs to the data layer, and everything else a feature
 // holds is public. Each internal group is its own TYPE rather than one type with a captured
 // directory: an `anyOf` inside a selector's `captured` throws inside the plugin
 // (`template.replaceAll is not a function`), and it swallows that as a warning
@@ -61,8 +61,9 @@ const BOUNDARY_ELEMENTS = [
     capture: ['featureName'],
     partialMatch: false,
   },
-  // The offline queue's surface. Shared code may import it — the queue IS
-  // shared code — but another feature may not.
+  // What the feature holds offline, its queued writes among it. The registry
+  // lists it for the queue and a phone service may read it; another feature
+  // may not.
   {
     type: 'feature-queue',
     pattern: 'src/features/*/offline/**',
@@ -181,7 +182,102 @@ const featureOrderPolicies = order => {
   ];
 };
 
+// ── The core's parts depend one way ──
+//
+// Each part of the core imports only itself and the ones before it, a type
+// included, so one can become a package by moving its folders. Reordering the
+// list is a decision about the app: `docs/architecture.md` § Layers.
+const CORE_PARTS = [
+  { part: 'ground', folders: ['platform', 'types', 'config', 'i18n'] },
+  {
+    part: 'domain',
+    folders: ['domain', 'entities/*/domain', 'features/*/domain'],
+  },
+  { part: 'helpers', folders: ['utils', 'theme/foundations'] },
+  {
+    part: 'data',
+    folders: [
+      'replica',
+      'apollo',
+      'graphql',
+      'store',
+      'services',
+      'entities',
+      'hooks',
+    ],
+  },
+  { part: 'features', folders: ['features'] },
+  { part: 'start-up', folders: ['bootstrap'] },
+];
+
+/**
+ * The core's paths in a folder, which may hold the phone's too (`hooks`,
+ * `services`); one inside a folder the core names whole is a path of its own.
+ */
+const corePathsIn = folder => {
+  const named = CORE_PATTERNS.filter(path => path.startsWith(`src/${folder}/`));
+  return named.length > 0 ? named : [`src/${folder}/**`];
+};
+
+const PART_NAMES = CORE_PARTS.map(({ part }) => part).join(', ');
+const CORE_PART_PATHS = CORE_PARTS.map(({ folders }) =>
+  folders.flatMap(corePathsIn),
+);
+const unplaced = CORE_PATTERNS.filter(
+  path => !CORE_PART_PATHS.flat().includes(path),
+);
+if (unplaced.length > 0) {
+  throw new Error(
+    `Give ${unplaced.join(', ')} a part in CORE_PARTS (eslint/boundaries.js).`,
+  );
+}
+
+/**
+ * The files that list every feature, and the lists they read, so that a
+ * feature registers nothing by hand. No other file below the features may.
+ */
+const FEATURE_LISTS = [
+  {
+    readers: [
+      'src/apollo/cache.ts',
+      'src/apollo/deviceUpload/runDeviceUpload.ts',
+      'src/apollo/feed/feedRegistry.ts',
+      'src/apollo/links/index.ts',
+      'src/apollo/offlineQueue/{preparationRegistry,replayRegistry}.ts',
+      'src/apollo/pendingWrites/{localWriteRegistry,onlineWriteRegistry}.ts',
+    ],
+    lists: ['src/features/registry.{cache,data,feed}.ts'],
+  },
+  {
+    readers: ['src/i18n/{featureLocales,localeTypes}.ts'],
+    lists: ['src/features/registry.static.ts', 'src/features/*/locales/**'],
+  },
+];
+
+/** First among the policies: the last match wins, so its allowance lifts no other. */
+const CORE_PART_POLICIES = [
+  ...CORE_PARTS.slice(0, -1).map(({ part }, index) => ({
+    from: { file: { path: CORE_PART_PATHS[index] } },
+    disallow: {
+      to: {
+        module: { origin: 'local' },
+        file: {
+          path: `!{${CORE_PART_PATHS.slice(0, index + 1)
+            .flat()
+            .join(',')}}`,
+        },
+      },
+    },
+    message: `The core's parts go ${PART_NAMES} (CORE_PARTS in eslint/boundaries.js), and this file is ${part}: it imports only that part and those before it, a type included. Move what both need down, or this file up. See docs/architecture.md § Layers.`,
+  })),
+  ...FEATURE_LISTS.map(({ readers, lists }) => ({
+    from: { file: { path: readers } },
+    allow: { to: { file: { path: lists } } },
+  })),
+];
+
 const BOUNDARY_POLICIES = [
+  ...CORE_PART_POLICIES,
   ...featureOrderPolicies(FEATURE_ORDER),
   {
     from: {
