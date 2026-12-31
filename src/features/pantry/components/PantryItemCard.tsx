@@ -8,7 +8,7 @@ import { BaseItemCard } from '#features/pantry/components/BaseItemCard/BaseItemC
 import { CardLeftSlot } from '#features/pantry/components/BaseItemCard/CardLeftSlot';
 import { CardContent } from '#features/pantry/components/BaseItemCard/CardContent';
 import { CardRightSlot } from '#features/pantry/components/BaseItemCard/CardRightSlot';
-import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
+import { StatusLine } from '#components/atoms/StatusLine';
 import {
   usePantryActions,
   usePantryReadingSystem,
@@ -17,19 +17,10 @@ import { imageUrl } from '#domain/image';
 import { useIsPendingSync } from '#hooks/offline/useIsPendingSync';
 import { usePendingUses } from '#features/pantry/hooks/usePendingUses';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
-import {
-  expiryAlert,
-  expiryStatus,
-  frozenDuration,
-  readExpiry,
-  isStillGoodDue,
-  suggestedFreeze,
-} from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
-import { hasRunOut } from '#entities/pantryItem/domain/stockDisplay';
 import { usePreservedPantryItem } from '#entities/pantryItem/pantryItemData';
+import { rowStatus } from '#features/pantry/utils/rowStatus';
 
 interface PantryItemCardProps {
   pantryItemId: string;
@@ -64,15 +55,11 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   const name = pantryItem.name;
   const photoUrl = imageUrl(pantryItem.image);
 
-  const isOutOfStock = hasRunOut(pantryItem);
-  const expiry = readExpiry(
-    pantryItem.expiresOn,
-    pantryItem.expiryKind,
-    today,
-    isKeptFrozen(pantryItem),
+  const { status, freezeTip, isOutOfStock, canVouch } = rowStatus(
+    pantryItem,
+    { today, isPending: isPendingSync, pendingUses },
+    t,
   );
-  const alert = expiryAlert(expiry);
-  const dateStatus = expiryStatus(expiry, t);
 
   const quantity = formatAmountLeft(pantryItem, readingSystem);
   // Custom names only; the default locations are the filter tabs.
@@ -82,36 +69,9 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   // breakdowns belong to the detail screen.
   const rightSecondary = location ?? undefined;
 
-  // ONE status per row, shown by its status line alone. An empty stack has
-  // nothing left to expire, so it reads as out of stock whatever its date;
-  // otherwise an alerting date outranks stock, and stock outranks a check.
-  const isStockStatus = isOutOfStock || (!alert && pantryItem.isLowStock);
-
   const leftElement = (
     <CardLeftSlot imageUrl={photoUrl} testID={pantryTestIDs.itemPhoto(id)} />
   );
-
-  const stockText = isOutOfStock
-    ? t('pantryScreen.outOfStock')
-    : t('pantryScreen.runningLow');
-  // A use only the server can convert shows what was entered, never a guess.
-  const status: { tone: StatusTone; text: string } | null = isPendingSync
-    ? {
-        tone: 'pending',
-        text: pendingUses
-          ? t('pantryScreen.pendingAmount', { amount: pendingUses })
-          : t('status.syncing'),
-      }
-    : isStockStatus
-    ? { tone: 'info', text: stockText }
-    : dateStatus;
-
-  // Beside the expiry it answers, never beside another status.
-  const freeze =
-    status && status === dateStatus ? suggestedFreeze(pantryItem, today) : null;
-  const freezeTip = freeze
-    ? t('freeze.suggestion', { duration: frozenDuration(freeze, today, t) })
-    : null;
 
   const {
     onItemEdit,
@@ -124,13 +84,8 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     onItemStillGood,
     onItemAddToList,
   } = actions;
-  const canVouch =
-    !isOutOfStock &&
-    !!expiry &&
-    expiry.days < 0 &&
-    isStillGoodDue(pantryItem, today);
   const swipe = pantrySwipeActions({
-    onFreeze: freeze && onItemFreeze ? () => onItemFreeze(id) : undefined,
+    onFreeze: freezeTip && onItemFreeze ? () => onItemFreeze(id) : undefined,
     onStillGood:
       canVouch && onItemStillGood ? () => onItemStillGood(id) : undefined,
     onConsume:

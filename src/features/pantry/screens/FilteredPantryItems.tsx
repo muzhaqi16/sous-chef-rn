@@ -23,7 +23,11 @@ import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { useStillGood } from '#features/pantry/hooks/useStillGood';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
-import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
+import {
+  listedStacks,
+  serverFiltersOf,
+  type FilteredPantryItemsMode,
+} from '#features/pantry/domain/filteredPantryItems';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { ShoppingListPickerSheet } from '#features/shoppingList/ui/ShoppingListPickerSheet';
@@ -38,19 +42,12 @@ import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 import type { Translate } from '#i18n/types';
-import { compareExpiry } from '#domain/expiry';
-import {
-  isExpired,
-  isExpiringSoon,
-} from '#entities/pantryItem/domain/stackExpiry';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { useToday } from '#hooks/app/useToday';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
-
-export type FilteredPantryItemsMode = 'lowStock' | 'expiring' | 'expired';
 
 type FilteredPantryItemsParams = {
   mode?: FilteredPantryItemsMode;
@@ -63,33 +60,17 @@ interface ModeConfig {
   title: string;
   emptyMessage: string;
   emptyIcon: string;
-  /**
-   * Non-nullable on purpose. A client-only filter sees only the pages loaded,
-   * so past one page it would silently report "none". A non-null value also
-   * re-keys the cache entry (`keyArgs: ['filters', …]`).
-   */
-  serverFilters: PantryItemFilters;
-  filter: (item: FilteredItem) => boolean;
-  sort?: (a: FilteredItem, b: FilteredItem) => number;
   tutorialSteps: TutorialStep[];
 }
 
-const byExpiry = (a: FilteredItem, b: FilteredItem): number =>
-  compareExpiry(a.expiresOn, b.expiresOn);
-
 function buildModeConfig(
   t: Translate<'pantry'>,
-  today: string,
 ): Record<FilteredPantryItemsMode, ModeConfig> {
   return {
     lowStock: {
       title: t('filteredPantry.lowStockTitle'),
       emptyMessage: t('filteredPantry.lowStockEmpty'),
       emptyIcon: 'cube-outline',
-      // At or under its minimum: what Today counts, so tile and list agree. NOT
-      // the `isLowStockAlertEnabled` opt-in, which is only a notification preference.
-      serverFilters: { lowStock: true },
-      filter: item => item.isLowStock,
       tutorialSteps: [
         {
           featureId: 'low_stock_tutorial_item_cart',
@@ -109,25 +90,12 @@ function buildModeConfig(
       title: t('filteredPantry.expiringTitle'),
       emptyMessage: t('filteredPantry.expiringEmpty'),
       emptyIcon: 'time-outline',
-      // `expiringSoon` has NO lower bound, so it returns already-expired items
-      // too — the superset this mode and `expired` split between them.
-      // `expirationDays` is deliberately not passed: `PantryStats.expiringCount`
-      // is always a 7-day window, so widening it here would list items the badge
-      // never counted.
-      serverFilters: { expiringSoon: true, today },
-      filter: item => isExpiringSoon(item, today),
-      sort: byExpiry,
       tutorialSteps: [],
     },
     expired: {
       title: t('filteredPantry.expiredTitle'),
       emptyMessage: t('filteredPantry.expiredEmpty'),
       emptyIcon: 'alert-circle-outline',
-      // Same unbounded superset as `expiring`; the predicate keeps the past-dated.
-      serverFilters: { expiringSoon: true, today },
-      filter: item => isExpired(item, today),
-      // Longest-expired first.
-      sort: byExpiry,
       tutorialSteps: [],
     },
   };
@@ -190,7 +158,7 @@ const FilteredPantryItemsContent: React.FC<
   const { t } = useTranslation('pantry');
   const mode = route.params?.mode ?? 'lowStock';
   const today = useToday();
-  const config = buildModeConfig(t, today)[mode];
+  const config = buildModeConfig(t)[mode];
 
   const { toPantryItemDetail } = useAppNavigation();
   const listInset = useScreenListInset();
@@ -208,7 +176,9 @@ const FilteredPantryItemsContent: React.FC<
   const {
     state: { items: allItems, loading, hasResult, skipped },
     actions: { refetch },
-  } = usePantryManagement(pantry?.id, { filters: config.serverFilters });
+  } = usePantryManagement(pantry?.id, {
+    filters: serverFiltersOf(mode, today),
+  });
 
   // Classified on the FETCHED set: a client filter narrowing to nothing is the
   // genuine empty case, a fetch that never returned is not.
@@ -219,13 +189,7 @@ const FilteredPantryItemsContent: React.FC<
     isEmpty: allItems.length === 0,
   });
 
-  const filteredItems = (() => {
-    const filtered = allItems.filter(config.filter);
-    if (config.sort) {
-      return filtered.sort(config.sort);
-    }
-    return filtered;
-  })();
+  const filteredItems = listedStacks(allItems, mode, today);
   // The rows on screen: the header's cart adds what the person is looking at,
   // not a set the server picks and the client cannot see.
   const cart = useStockCart({ rows: () => filteredItems });
@@ -377,10 +341,7 @@ const styles = StyleSheet.create(theme => ({
 export const FilteredPantryItems: typeof FilteredPantryItemsContent = props => {
   const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
-  const today = useToday();
-  const title = buildModeConfig(t, today)[
-    props.route.params?.mode ?? 'lowStock'
-  ].title;
+  const { title } = buildModeConfig(t)[props.route.params?.mode ?? 'lowStock'];
   return (
     <HeldDataGate header={{ title, back: goBack }}>
       <FilteredPantryItemsContent {...props} />

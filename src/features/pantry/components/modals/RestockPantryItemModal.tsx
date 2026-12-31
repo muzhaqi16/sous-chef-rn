@@ -27,28 +27,15 @@ import { formatQuantityWithUnit, unitLabel } from '#utils/formatQuantity';
 import { packageSizeText } from '#features/pantry/utils/packageSizeText';
 import { useConversionPreview } from '#features/pantry/hooks/useConversionPreview';
 import { actionConversionOptions } from '#features/pantry/hooks/useQuantityFeedback';
-import { inCountedUnit } from '#entities/pantryItem/domain/stockDisplay';
-import type { PackageInside } from '#entities/pantryItem/domain/packages';
-import { quantityIn } from '#entities/unit/domain/conversion';
-import { piecesHeld } from '#entities/unit/domain/piecesHeld';
-import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
-import {
-  restockContentsOf,
-  statesContents,
-  type PackageContents,
-  type PackageContentsValues,
-} from '#domain/stockAmount';
-import { statedContents } from '#utils/packageContents';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { statesContents } from '#domain/stockAmount';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
   PantryActionHeader,
   PantryActionModal,
 } from '#features/pantry/components/modals/PantryActionModal';
 import { Text } from '#components/atoms/Text';
-import {
-  parseMoneyInput,
-  reportValidationErrors,
-} from '#utils/validation/common';
+import { reportValidationErrors } from '#utils/validation/common';
 import {
   useCurrencyDecimals,
   usePreferredCurrency,
@@ -56,23 +43,25 @@ import {
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useToday } from '#hooks/app/useToday';
 import { useUsesWithoutAccount } from '#store/useAppStore';
-import { formatMonthDayYear } from '#utils/formatters/date';
-import { fromDateKey, toDateKey } from '#domain/dateKey';
 import { estimatedExpiryOf } from '#entities/pantryItem/domain/stackExpiry';
 import type {
   PantryItemBatch,
   StackWithUnit,
 } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
+import { lastPurchaseOf } from '#features/pantry/domain/lastPurchase';
+import { countsOwnPackages } from '#features/pantry/domain/restock';
+import { unstatedDateText } from '#features/pantry/utils/expiryText';
 import {
-  lastPurchaseOf,
-  totalAsLastTime,
-} from '#features/pantry/domain/lastPurchase';
+  newPackage,
+  restockAsLastTime,
+  statedRestock,
+  totalAfterRestock,
+} from '#features/pantry/utils/restockAmounts';
 import { RestockPriceFields } from './RestockPriceFields';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import type {
   PantryActionSharedState,
-  ShownQuantity,
   StatedRestock,
 } from '#features/pantry/types';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -91,37 +80,6 @@ interface RestockPantryItemModalProps {
   onClose: () => void;
   /** Resolves to why the size was refused, which its field says; null once taken. */
   onConfirm: (stated: StatedRestock) => Promise<string | null>;
-}
-
-/** The server sizes only packages counted in the stack's own unit. */
-const countedInOwnUnit = ({ selectedUnitInfo }: PantryActionSharedState) =>
-  selectedUnitInfo?.isTrackingUnit === true &&
-  selectedUnitInfo.unitType === 'COUNT';
-
-/** What each new package is stated to hold, and how much of the stack's own unit that is. */
-function newPackage(
-  shared: PantryActionSharedState,
-  size: Omit<PackageContentsValues, 'unitType'>,
-  units: UnitIndex,
-) {
-  const contents = countedInOwnUnit(shared)
-    ? statedContents({ ...size, unitType: 'COUNT' })
-    : null;
-  return {
-    contents,
-    pack: contents && piecesHeld(contents, shared.activeUnitId, units),
-  };
-}
-
-/** What a new package holds, in the units the stack states its own in. */
-function insideOne(
-  { amount: quantity, unitId }: PackageContents,
-  { portionUnitId, netWeightUnitId }: PantryActionSharedState,
-  units: UnitIndex,
-): PackageInside {
-  const inUnit = (id: string | null | undefined) =>
-    id ? quantityIn({ quantity, unitId }, id, units) : null;
-  return { pieces: inUnit(portionUnitId), weight: inUnit(netWeightUnitId) };
 }
 
 export const RestockPantryItemModal: React.FC<RestockPantryItemModalProps> = ({
@@ -181,7 +139,7 @@ const RestockForm: React.FC<RestockFormProps> = ({
     }
     setAskingSize(true);
   };
-  const countsPackages = countedInOwnUnit(shared);
+  const countsPackages = countsOwnPackages(shared.selectedUnitInfo);
   const units = useUnitIndex();
   const {
     control,
@@ -211,28 +169,10 @@ const RestockForm: React.FC<RestockFormProps> = ({
   };
 
   const validate = handleSubmit(async values => {
-    const quantity = parseFractionalInput(values.quantityInput);
-    if (quantity === null) return;
-    const { contents: stated, pack } = newPackage(shared, values, units);
-    // Packs of the stack's own unit are an amount in it, with no size to refuse.
-    const contents = pack ? null : stated;
-    const each = pack?.quantity ?? 1;
-    // Off, the price is hidden: it sends nothing.
-    const totalPaid = asksCost
-      ? parseMoneyInput(values.totalCostInput) ?? null
-      : null;
-    // Pass the quantity and unit directly — the backend handles conversion
-    const answer = onConfirm({
-      quantity: quantity * each,
-      unitId: shared.activeUnitId,
-      contents: contents && restockContentsOf(contents, shared.portionUnitId),
-      totalPaid,
-      storeId:
-        totalPaid === null ? undefined : (values.store ?? last?.store)?.id,
-      expiresOn: values.expiresAt && toDateKey(values.expiresAt),
-      notes: values.notes,
-    });
-    if (!contents) {
+    const stated = statedRestock(values, { shared, units, asksCost, last });
+    if (!stated) return;
+    const answer = onConfirm(stated);
+    if (!stated.contents) {
       onClose();
       await answer;
       return;
@@ -308,91 +248,30 @@ const RestockFields: React.FC<{
     name: ['sizeInput', 'sizeUnitDisplay', 'sizeUnitId', 'sizeUnitType'],
   });
   const units = useUnitIndex();
-  const { contents, pack } = newPackage(
+  const holds = newPackage(
     shared,
     { sizeInput, sizeUnitDisplay, sizeUnitId, sizeUnitType },
     units,
   );
   const addAmount =
-    typedAmount === null ? null : typedAmount * (pack?.quantity ?? 1);
+    typedAmount === null ? null : typedAmount * (holds.pack?.quantity ?? 1);
 
   // For dual-tracked items, show conversion to net weight unit (e.g. cups → grams)
   const conversion = useConversionPreview(
     actionConversionOptions(addAmount, shared),
   );
 
-  // The new total reads as the row will, whatever unit it was typed in. With no
-  // package size to count by, it stays in the unit the amount converted to.
-  const each = pack ? null : contents && insideOne(contents, shared, units);
-  let newQuantity: ShownQuantity | null = null;
-  if (addAmount !== null && !isNaN(addAmount)) {
-    const converted = conversion.convertedValue;
-    const inUnit = (quantity: number, unit: ShownQuantity['unit']) => ({
-      quantity,
-      unit,
-      isDisplayedAsFraction: null,
-    });
-    if (shared.exactFactor !== null) {
-      // The tracking unit or a dozen of it: no conversion.
-      newQuantity = shared.leftAfter(
-        -inCountedUnit(addAmount, shared.exactFactor),
-        each,
-      );
-    } else if (!shared.isConvertedUnit) {
-      newQuantity = shared.leftAfter(-addAmount, each);
-    } else if (shared.isDualTracked) {
-      const added =
-        converted == null ? null : shared.packagesOfNetWeight(converted);
-      if (added !== null) {
-        newQuantity = shared.leftAfter(-added);
-      } else if (
-        converted != null &&
-        shared.remainingNetWeight != null &&
-        shared.netWeightUnit !== undefined
-      ) {
-        newQuantity = inUnit(
-          shared.remainingNetWeight + converted,
-          shared.netWeightUnit,
-        );
-      }
-    } else if (shared.availableInSelectedUnit) {
-      // New stock comes in the stack's own packages; what the device can't
-      // convert is judged by what is available, converted by the server.
-      const added =
-        shared.activeUnitId === undefined || shared.trackingUnitId === undefined
-          ? null
-          : shared.convertHere(
-              { quantity: addAmount, unitId: shared.activeUnitId },
-              shared.trackingUnitId,
-            );
-      newQuantity = shared.leftAfter(
-        -(
-          added ??
-          (addAmount / shared.availableInSelectedUnit) * shared.trackingQuantity
-        ),
-      );
-    } else if (shared.availableInSelectedUnit === 0) {
-      newQuantity = inUnit(addAmount, shared.activeUnit);
-    }
-  }
+  const newQuantity = totalAfterRestock(addAmount, holds, {
+    shared,
+    units,
+    converted: conversion.convertedValue,
+  });
+  const asLastTime = restockAsLastTime(last, addAmount, holds, shared, {
+    code: currency,
+    decimals: decimalsOf(currency),
+  });
 
-  // A package of a size of its own has no price to go by.
-  const asLastTime =
-    last && addAmount && (!contents || pack)
-      ? totalAsLastTime(
-          last,
-          unitId =>
-            shared.activeUnitId === undefined
-              ? null
-              : shared.convertHere(
-                  { quantity: addAmount, unitId: shared.activeUnitId },
-                  unitId,
-                ),
-          currency,
-          decimalsOf(currency),
-        )
-      : null;
-
+  const countsPackages = countsOwnPackages(shared.selectedUnitInfo);
   const isCounted =
     (shared.selectedUnitInfo?.unitType ?? stack.unit.type) === 'COUNT';
   const unitName = unitLabel(
@@ -411,8 +290,7 @@ const RestockFields: React.FC<{
         onChangeText={amount.onChange}
         unit={shared.activeUnitInfo}
         wholeOne={
-          countedInOwnUnit(shared) &&
-          statesContents({ unitType: 'COUNT', sizeInput })
+          countsPackages && statesContents({ unitType: 'COUNT', sizeInput })
             ? 1
             : shared.wholeOne
         }
@@ -440,7 +318,7 @@ const RestockFields: React.FC<{
         ) : null}
       </AmountInput>
 
-      {!countedInOwnUnit(shared) ? null : askingSize ? (
+      {!countsPackages ? null : askingSize ? (
         <SizeFields control={control} getValues={getValues} />
       ) : (
         <View style={styles.size}>
@@ -516,21 +394,13 @@ const RestockDate: React.FC<{
   const { t } = useTranslation('pantry');
   const withoutAccount = useUsesWithoutAccount();
   const estimate = estimatedExpiryOf(stack, useToday());
-  const unstated = () => {
-    if (withoutAccount) return t('stockCount.noDate');
-    return estimate
-      ? t('restockItem.estimatedDate', {
-          date: formatMonthDayYear(fromDateKey(estimate)),
-        })
-      : t('restockItem.willEstimate');
-  };
   return (
     <DatePickerField
       presentation="row"
       label={t('stockCount.expires')}
       value={value}
       onChange={onChange}
-      placeholder={unstated()}
+      placeholder={unstatedDateText(estimate, withoutAccount, t)}
       minimumDate={new Date()}
       clearable
       testID={pantryTestIDs.restockDate}

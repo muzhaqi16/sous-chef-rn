@@ -11,19 +11,20 @@ import {
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { isSameQuantity } from '#domain/quantityText';
 import { purchaseDay } from '#domain/dateKey';
-import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import { stockLevels } from '#entities/pantryItem/domain/editedAmount';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { useMoney } from '#hooks/settings/useMoney';
 import {
-  formatCondition,
   formatAcquisitionMethod,
   formatCostOrNull,
   formatDate,
 } from '#features/pantry/hooks/usePantryItemTransformation';
 import { Text } from '#components/atoms/Text';
 import type { BatchPricingSummary } from '#features/pantry/utils/summarizeBatchPricing';
-import { expiryAlert, readExpiry } from '#domain/expiry';
+import {
+  conditionText,
+  shelfLifeText,
+} from '#features/pantry/utils/expiryText';
 import { useToday } from '#hooks/app/useToday';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
@@ -83,17 +84,9 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const { t } = useTranslation('pantry');
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
-  const expiry = readExpiry(item.expiresOn, item.expiryKind, useToday());
   const levels = stockLevels(item);
-  // The server marks a stack by its date alone, and frozen food past it is only
-  // past its best. A mark its date does not explain is a person's, and shows.
-  const isOnlyPastBest =
-    item.condition === 'EXPIRED' &&
-    isKeptFrozen(item) &&
-    expiryAlert(expiry) === 'danger';
-  const conditionLabel = isOnlyPastBest
-    ? null
-    : formatCondition(item.condition, t);
+  const conditionLabel = conditionText(item, useToday(), t);
+  const shelfLife = shelfLifeText(shelfLifeDays, shelfLifeOpenedDays, t);
   const acquisitionLabel = formatAcquisitionMethod(item.acquisitionMethod, t);
   const isCriticalCondition =
     item.condition === 'SPOILED' || item.condition === 'EXPIRED';
@@ -175,21 +168,10 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
         />
       )}
       {/* Shelf Life Row */}
-      {(shelfLifeDays != null || shelfLifeOpenedDays != null) && (
+      {!!shelfLife && (
         <InfoRow
           label={t('pantryItemDetail.fields.shelfLife')}
-          value={
-            shelfLifeOpenedDays != null && shelfLifeDays != null
-              ? t('pantryItemDetail.shelfLifeBoth', {
-                  days: shelfLifeDays,
-                  openedDays: shelfLifeOpenedDays,
-                })
-              : shelfLifeDays != null
-              ? t('labels.durationDays', { count: shelfLifeDays })
-              : t('pantryItemDetail.shelfLifeOpened', {
-                  days: shelfLifeOpenedDays,
-                })
-          }
+          value={shelfLife}
           icon="timer-outline"
           showColon={false}
           labelTone="secondary"

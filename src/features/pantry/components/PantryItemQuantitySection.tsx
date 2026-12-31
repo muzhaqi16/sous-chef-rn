@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useTranslation, type TranslateFn } from '#i18n';
+import { useTranslation } from '#i18n';
 import { DetailTitleRow } from '#components/atoms/DetailTitleRow';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
@@ -9,13 +9,10 @@ import { Button } from '#components/molecules/Button';
 import { DetailSection } from '#components/molecules/DetailSection';
 import {
   expiryAlert,
-  expiryWhen,
   freezeMove,
   frozenDuration,
-  isDueCheck,
   readExpiry,
   isStillGoodDue,
-  type ExpiryReading,
 } from '#domain/expiry';
 import {
   formatDaysInPantry,
@@ -25,31 +22,8 @@ import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { daysInPantry } from '#features/pantry/domain/timeInPantry';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { expirySummary } from '#features/pantry/utils/expiryText';
 import { useToday } from '#hooks/app/useToday';
-
-/**
- * The summary's expiry, on one line like its neighbours: the header names the
- * state, so the value is only when.
- */
-function expiryColumnOf(
-  expiry: ExpiryReading | null,
-  t: TranslateFn<'pantry'>,
-): { header: string; value: string } {
-  if (!expiry) {
-    return {
-      header: t('pantryItemDetail.expiring'),
-      value: t('pantryItemDetail.noExpiry'),
-    };
-  }
-  const header = expiry.frozen
-    ? t(expiry.days < 0 ? 'labels.pastBest' : 'labels.bestQuality')
-    : isDueCheck(expiry)
-    ? t('labels.expiryDueCheck')
-    : expiry.state === 'passed'
-    ? t('labels.expired')
-    : t('pantryItemDetail.expiring');
-  return { header, value: expiryWhen(expiry, t) };
-}
 
 interface PantryItemQuantitySectionProps {
   item: Pick<
@@ -101,7 +75,7 @@ export const PantryItemQuantitySection: React.FC<
     today,
     isKeptFrozen(item),
   );
-  const expiry = expiryColumnOf(reading, t);
+  const expiry = expirySummary(reading, t);
   const freeze = freezeMove(item, today);
   const storageState = formatStorageState(item.storageState, t);
   const { categoryName } = item.catalogItem;

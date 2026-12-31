@@ -28,10 +28,8 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { Text as AppText } from '#components/atoms/Text';
 import { lightTheme } from '#theme/themes';
-import {
-  FilteredPantryItems,
-  type FilteredPantryItemsMode,
-} from '../FilteredPantryItems';
+import { FilteredPantryItems } from '../FilteredPantryItems';
+import type { FilteredPantryItemsMode } from '#features/pantry/domain/filteredPantryItems';
 
 const t = translateIn('pantry');
 const tShoppingList = translateIn('shoppingList');

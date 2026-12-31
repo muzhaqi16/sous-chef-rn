@@ -11,6 +11,7 @@ import type { UnitType } from '#domain/measure';
 import { MutedActivityIndicator } from '#components/atoms/themedComponents';
 import type { PickableUnit } from '#features/pantry/types';
 import { Chip } from '#components/molecules/Chip';
+import { leadingUnits } from '#features/pantry/domain/leadingUnits';
 
 export interface PickableUnitGroup {
   type: UnitType;
@@ -26,29 +27,6 @@ interface UnitPickerProps {
   selectedUnitId: string | undefined;
   onSelect: (unit: PickableUnit) => void;
   loading: boolean;
-}
-
-/** How many units lead; the rest wait behind More. */
-const LEADING_UNITS = 3;
-
-/**
- * The leading units, in the server's order. The package stays among them, so a
- * whole one is used without More, however far a last-used unit pushes it, and
- * so does a unit picked from More.
- */
-function leadingUnits(
-  ranked: PickableUnit[],
-  selectedUnitId: string | undefined,
-): PickableUnit[] {
-  const isKept = (unit: PickableUnit) =>
-    unit.isTrackingUnit || unit.unitId === selectedUnitId;
-  const shown = new Set(
-    [...ranked.filter(isKept), ...ranked.filter(unit => !isKept(unit))].slice(
-      0,
-      LEADING_UNITS,
-    ),
-  );
-  return ranked.filter(unit => shown.has(unit));
 }
 
 export const UnitPicker: React.FC<UnitPickerProps> = ({
@@ -91,6 +69,8 @@ export const UnitPicker: React.FC<UnitPickerProps> = ({
   // Nothing to choose with one unit or none.
   if (ranked.length <= 1) return null;
 
+  const leading = leadingUnits(ranked, selectedUnitId);
+
   const chip = (unit: PickableUnit) => (
     <Chip
       key={unit.unitId}
@@ -108,8 +88,8 @@ export const UnitPicker: React.FC<UnitPickerProps> = ({
       {/* One list grows as the other shrinks, so what follows moves with them. */}
       <Reveal open={!showingAll}>
         <View style={[commonStyles.chipGrid, styles.units]}>
-          {leadingUnits(ranked, selectedUnitId).map(chip)}
-          {ranked.length > LEADING_UNITS ? (
+          {leading.map(chip)}
+          {ranked.length > leading.length ? (
             <Chip
               label={t('labels.more')}
               onPress={() => {
