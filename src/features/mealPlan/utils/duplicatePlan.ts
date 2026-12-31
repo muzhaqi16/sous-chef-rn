@@ -1,5 +1,6 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { addDaysToKey, daysBetweenKeys } from '#domain/dateKey';
+import { sameLengthFrom } from '#features/mealPlan/domain/planSpan';
 import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlan,
@@ -65,8 +66,7 @@ export function duplicatePlan(
   const plan = {
     id: planId,
     name: options.newName,
-    startsOn: options.newStartDate,
-    endsOn: addDaysToKey(source.endsOn, shift),
+    ...sameLengthFrom(source, options.newStartDate),
     planType: source.planType,
     servings: source.servings,
     ...(source.description != null && { description: source.description }),

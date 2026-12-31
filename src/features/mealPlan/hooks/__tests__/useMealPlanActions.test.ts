@@ -19,6 +19,7 @@ import {
   CreateMealPlanDocument,
   DeleteMealPlanDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
+import { useCreateMealPlan } from '#features/mealPlan/offline/mealPlanCreates';
 import { alertService } from '#services/alertService';
 import { useMealPlanActions } from '../useMealPlanActions';
 
@@ -46,6 +47,7 @@ function onPlans(server: EdgeServer, seed: readonly Seed[]) {
       ),
       plan: useHeldMealPlan('plan-1').plan?.name ?? null,
       meals: usePlannedMeals('plan-1').map(meal => meal.id),
+      ...useCreateMealPlan(),
       ...useMealPlanActions(),
     }),
     { seed: [anAccount({ id: 'user-1' }), ...seed], link: server.link },

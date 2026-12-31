@@ -4,8 +4,6 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import type { StaticScreenProps } from '@react-navigation/native';
 
 import { Pressable } from '#components/atoms/themedComponents';
-import { alertService } from '#services/alertService';
-import { localizedErrorMessage } from '#services/errorService';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { MEAL_PLAN_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
@@ -22,8 +20,8 @@ import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrow
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
-import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
+import { useSaveNewMealPlan } from '#features/mealPlan/hooks/useSaveNewMealPlan';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useHomeQuery } from '#features/home/hooks/useHomeQuery';
 import {
@@ -31,7 +29,10 @@ import {
   useSetPendingTabAdd,
   useUsesWithoutAccount,
 } from '#store/useAppStore';
-import type { MealPlanType } from '#entities/mealPlan/domain/mealPlan';
+import {
+  NEW_PLAN_TYPES,
+  type NewPlanType,
+} from '#features/mealPlan/domain/planSpan';
 import { useHeldMealTemplate } from '#entities/mealPlan/mealTemplateData';
 import { Text } from '#components/atoms/Text';
 import type { Translate } from '#i18n/types';
@@ -40,24 +41,13 @@ import {
   DEFAULT_PLAN_SERVINGS,
   createMealPlanDefaults,
   createMealPlanSchema,
-  newMealPlan,
   PERSONAL_VALUE,
   type CreateMealPlanFormValues,
 } from '#features/mealPlan/utils/createMealPlanFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
-import { usePreferredCurrency } from '#hooks/settings/useMoney';
-
-const PLAN_TYPES: readonly MealPlanType[] = ['WEEKLY', 'MONTHLY'];
-
-/** The fields that render their own validation message. */
-const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof CreateMealPlanFormValues> = [
-  'name',
-  'description',
-  'startsOn',
-];
 
 function getPlanTypeFormatter(t: Translate<'mealPlan'>) {
-  return (value: MealPlanType): string => t(MEAL_PLAN_TYPE_LABEL_KEYS[value]);
+  return (value: NewPlanType): string => t(MEAL_PLAN_TYPE_LABEL_KEYS[value]);
 }
 
 /** Opened from "add a meal" with no plan: a landed save asks Plan for the meal. */
@@ -69,14 +59,12 @@ export const CreateMealPlanScreen: React.FC<
   const { t } = useTranslation('mealPlan');
   const withoutAccount = useUsesWithoutAccount();
   const { goBack } = useAppNavigation();
-  const { createMealPlan, creating } = useMealPlanActions();
+  const { saveNewPlan, saving } = useSaveNewMealPlan();
   const { createPlanFromTemplate, creatingFromTemplate } =
     useMealTemplateActions();
   const { homes } = useHomeQuery();
   const { profile: dietaryProfile } = useDietaryProfile();
   const selectedHomeId = useSelectedHomeId();
-  // A new plan's budget is in the account's currency.
-  const currency = usePreferredCurrency();
 
   const cooksFor = dietaryProfile?.cooksFor ?? null;
   const {
@@ -144,35 +132,11 @@ export const CreateMealPlanScreen: React.FC<
   };
 
   const onValid = async (values: CreateMealPlanFormValues) => {
-    const plan = newMealPlan(values, {
-      currencyCode: currency,
-      dietaryProfileId: dietaryProfile?.id ?? null,
-    });
-    if (!plan) return;
-
-    let outcome;
-    try {
-      outcome = await createMealPlan(plan, { present: 'none' });
-    } catch (error) {
-      alertService.alert(
-        t('labels.error'),
-        localizedErrorMessage(error, t('mealPlan.failedToCreate')),
-      );
-      return;
+    const outcome = await saveNewPlan(values);
+    if (outcome.status === 'saved') leaveForPlan();
+    if (outcome.status === 'refused') {
+      setError(outcome.field, { type: 'server', message: outcome.body });
     }
-
-    if (outcome.status !== 'failed') {
-      leaveForPlan();
-      return;
-    }
-    // A refusal naming a field the form shows a message for lands on it.
-    const { failure } = outcome;
-    const field = FIELDS_WITH_MESSAGES.find(key => key === failure.field);
-    if (field) {
-      setError(field, { type: 'server', message: failure.body });
-      return;
-    }
-    alertService.alert(failure.title, failure.body);
   };
 
   return (
@@ -180,7 +144,7 @@ export const CreateMealPlanScreen: React.FC<
       title={t('labels.createMealPlan')}
       onClose={goBack}
       onSave={handleSubmit(onValid, reportValidationErrors)}
-      loading={creating}
+      loading={saving}
       unsavedChanges={unsavedChanges}
       testID={mealPlanTestIDs.createScreen}
     >
@@ -230,7 +194,7 @@ export const CreateMealPlanScreen: React.FC<
         render={({ field }) => (
           <SegmentedControl
             label={t('mealPlan.planType')}
-            options={PLAN_TYPES}
+            options={NEW_PLAN_TYPES}
             value={field.value}
             onChange={field.onChange}
             formatLabel={getPlanTypeFormatter(t)}

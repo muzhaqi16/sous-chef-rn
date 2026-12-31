@@ -29,6 +29,7 @@ import type {
   NewTemplateMeal,
   TemplateMealChanges,
 } from '#entities/mealPlan/domain/mealTemplate';
+import type { TemplateSlot } from '#features/mealPlan/domain/templateSlot';
 import { DEFAULT_PLAN_SERVINGS } from './createMealPlanFormConfig';
 import { MAX_TEMPLATE_TAGS } from '#domain/entryLimits';
 
@@ -44,7 +45,7 @@ export interface TemplateFormValues {
 }
 
 /** react-hook-form's `formState.dirtyFields` for the template's form. */
-type TemplateFormDirty = Partial<
+export type TemplateFormDirty = Partial<
   Readonly<FieldNamesMarkedBoolean<TemplateFormValues>>
 >;
 
@@ -61,7 +62,7 @@ export interface TemplateItemFormValues {
 }
 
 /** react-hook-form's `formState.dirtyFields` for the meal's form. */
-type TemplateItemFormDirty = Partial<
+export type TemplateItemFormDirty = Partial<
   Readonly<FieldNamesMarkedBoolean<TemplateItemFormValues>>
 >;
 
@@ -69,6 +70,14 @@ type TemplateItemFormDirty = Partial<
 interface ItemMeal {
   recipeId: string | null;
   customMealName: string;
+}
+
+/** A meal the builder lists: a saved one, or one held until its template is made. */
+export interface BuilderMeal extends TemplateSlot, ItemMeal {
+  /** A saved meal's id, else one the builder gave it. */
+  key: string;
+  recipeName: string;
+  servings: number;
 }
 
 export const templateSchema: ObjectSchema<TemplateFormValues> = object({
@@ -141,8 +150,20 @@ export const templateFormValues = (
 const servingsOf = (typed: string): number =>
   parseFractionalInput(typed) ?? DEFAULT_PLAN_SERVINGS;
 
+/** The meal's form, filled from a meal the builder lists. */
+export const templateItemFormValues = (
+  meal: BuilderMeal,
+): TemplateItemFormValues => ({
+  itemDay: String(meal.dayOffset + 1),
+  itemMealType: meal.mealType,
+  itemName: meal.customMealName,
+  itemRecipeId: meal.recipeId ?? '',
+  itemRecipeName: meal.recipeName,
+  itemServings: String(meal.servings),
+});
+
 /** A meal names a saved recipe, else the custom name. */
-export function mealRefOf(
+function mealRefOf(
   values: Pick<TemplateItemFormValues, 'itemRecipeId' | 'itemName'>,
 ): MealReference {
   return values.itemRecipeId
@@ -204,6 +225,37 @@ export const templateMealOf = (
   mealType: values.itemMealType,
   meal: mealRefOf(values),
   servings: servingsOf(values.itemServings),
+});
+
+/** The meal the item's form states, as the builder lists it under `key`. */
+export function builderMealOf(
+  values: TemplateItemFormValues,
+  key: string,
+): BuilderMeal {
+  const { dayOffset, mealType, servings } = templateMealOf(values);
+  return {
+    key,
+    dayOffset,
+    mealType,
+    servings,
+    customMealName: values.itemRecipeId ? '' : values.itemName.trim(),
+    recipeId: values.itemRecipeId || null,
+    recipeName: values.itemRecipeName,
+  };
+}
+
+/** A meal the builder lists, as a new template is made with it. */
+export const newMealOf = ({
+  dayOffset,
+  mealType,
+  servings,
+  recipeId,
+  customMealName,
+}: BuilderMeal): NewTemplateMeal => ({
+  dayOffset,
+  mealType,
+  servings,
+  meal: recipeId ? { recipeId } : { customMealName },
 });
 
 /**

@@ -1,17 +1,17 @@
-import { addDays, addMonths, addWeeks } from 'date-fns';
 import { translateIn } from '#i18n';
 import { boolean, date, mixed, object, string, type ObjectSchema } from 'yup';
 import { startingServings } from '#domain/servings';
-import {
-  MEAL_PLAN_TYPES,
-  type MealPlanType,
-  type NewMealPlan,
-} from '#entities/mealPlan/domain/mealPlan';
+import type { NewMealPlan } from '#entities/mealPlan/domain/mealPlan';
 import { toDateKey } from '#domain/dateKey';
 import {
   MAX_PLAN_NAME_LENGTH,
   MAX_PLAN_TEXT_LENGTH,
 } from '#features/mealPlan/domain/planLimits';
+import {
+  NEW_PLAN_TYPES,
+  newPlanSpan,
+  type NewPlanType,
+} from '#features/mealPlan/domain/planSpan';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   optionalMoneyRule,
@@ -30,7 +30,7 @@ export const DEFAULT_PLAN_SERVINGS = 2;
 export interface CreateMealPlanFormValues {
   name: string;
   description: string;
-  planType: MealPlanType;
+  planType: NewPlanType;
   startsOn: Date | null;
   servings: string;
   budget: string;
@@ -44,7 +44,7 @@ export const createMealPlanSchema: ObjectSchema<CreateMealPlanFormValues> =
       t('mealPlan.nameRequiredMessage'),
     ),
     description: textUpTo(MAX_PLAN_TEXT_LENGTH),
-    planType: mixed<MealPlanType>().oneOf(MEAL_PLAN_TYPES).required(),
+    planType: mixed<NewPlanType>().oneOf(NEW_PLAN_TYPES).required(),
     startsOn: date()
       .nullable()
       .required(() => t('mealPlan.startDateRequiredMessage')),
@@ -68,21 +68,23 @@ export const createMealPlanDefaults = (
   homeSelection: selectedHomeId ?? PERSONAL_VALUE,
 });
 
-/**
- * A plan's last day: a week runs seven days, and a month to the day before the
- * same day next month.
- */
-function planEndDate(startsOn: Date, planType: MealPlanType): Date {
-  switch (planType) {
-    case 'WEEKLY':
-      return addDays(startsOn, 6);
-    case 'MONTHLY':
-      return addDays(addMonths(startsOn, 1), -1);
-    case 'CUSTOM':
-    case 'DAILY':
-      return addWeeks(startsOn, 1);
-  }
-}
+/** The fields that show why the server refused them. */
+export type RefusablePlanField = keyof Pick<
+  CreateMealPlanFormValues,
+  'name' | 'description' | 'startsOn'
+>;
+
+const REFUSABLE_FIELDS: readonly RefusablePlanField[] = [
+  'name',
+  'description',
+  'startsOn',
+];
+
+/** The field that shows a refusal naming `field`; null when none does. */
+export const refusedPlanField = (
+  field: string | null,
+): RefusablePlanField | null =>
+  REFUSABLE_FIELDS.find(name => name === field) ?? null;
 
 /** What the plan takes from beside the form. */
 interface NewPlanContext {
@@ -97,15 +99,14 @@ export function newMealPlan(
   values: CreateMealPlanFormValues,
   { currencyCode, dietaryProfileId }: NewPlanContext,
 ): NewMealPlan | null {
-  const { startsOn: startsOn, planType, homeSelection, budget } = values;
+  const { startsOn, planType, homeSelection, budget } = values;
   if (!startsOn) return null;
   const amount = parseMoneyInput(budget) ?? null;
   return {
     name: values.name.trim(),
     description: values.description.trim() || undefined,
     planType,
-    startsOn: toDateKey(startsOn),
-    endsOn: toDateKey(planEndDate(startsOn, planType)),
+    ...newPlanSpan(toDateKey(startsOn), planType),
     servings: parseFractionalInput(values.servings) ?? DEFAULT_PLAN_SERVINGS,
     budget: amount === null ? undefined : { amount, currencyCode },
     dietaryProfileId:

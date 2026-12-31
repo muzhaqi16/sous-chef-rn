@@ -1,5 +1,4 @@
 import React from 'react';
-import { isSameMonth } from 'date-fns';
 import { View } from 'react-native';
 import { Controller, type Control } from 'react-hook-form';
 import { StyleSheet } from 'react-native-unistyles';
@@ -10,14 +9,10 @@ import { PeopleStepper } from '#components/molecules/PeopleStepper';
 import { fromDateKey, type DaySpan } from '#domain/dateKey';
 import { COOKS_FOR_MAX } from '#domain/servings';
 import type { WeekPlannerFormValues } from '#features/mealPlan/utils/weekPlannerFormConfig';
+import { nightLabel } from '#features/mealPlan/utils/weekPlannerText';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useTranslation } from '#i18n';
-import {
-  formatDateRange,
-  formatDayOfMonth,
-  formatMonthDay,
-  formatWeekdayShort,
-} from '#utils/formatters/date';
+import { formatDateRange } from '#utils/formatters/date';
 
 interface PlannerAnswersFormProps {
   control: Control<WeekPlannerFormValues>;
@@ -29,15 +24,6 @@ interface PlannerAnswersFormProps {
   /** The time limits offered, in minutes. */
   times: readonly number[];
 }
-
-/** "Thu 17", as short as a chip needs; "Fri Jan 1" once the month has turned. */
-const nightLabel = (day: string, firstDay = day): string => {
-  const date = fromDateKey(day);
-  const dayShown = isSameMonth(date, fromDateKey(firstDay))
-    ? formatDayOfMonth(date)
-    : formatMonthDay(date);
-  return `${formatWeekdayShort(date)} ${dayShown}`;
-};
 
 /** The three questions a week of dinners starts from, each already answered. */
 export const PlannerAnswersForm: React.FC<PlannerAnswersFormProps> = ({
