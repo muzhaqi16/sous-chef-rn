@@ -1,33 +1,31 @@
-# One planned recipe against the pantry: every stack that serves each line, in
-# the order a cook draws them, with what each holds in the line's unit and how
-# sure the server is of it, and whether the line is a basic it has no stack of.
+# Planned recipes against the pantry, each at its own servings: every stack that
+# serves each line, in the order a cook draws them, with what each holds in the
+# line's unit and how sure the server is of it, and whether the line is a basic
+# it has no stack of.
 query PlanPantryMatches(
   $pantryId: ID!
-  $recipeId: ID!
-  $servingsToCook: Float!
+  $recipes: [RecipeServingsInput!]!
   $today: LocalDate!
 ) {
-  recipeIngredientMatches(
-    pantryId: $pantryId
-    recipeId: $recipeId
-    servingsToCook: $servingsToCook
-  ) {
-    ingredient {
-      id
-    }
-    stock {
-      state
-      stacks {
-        heldQuantity {
-          value
-          unitId
-        }
-        pantryItem {
-          version
-          id
-          stockConfidence(today: $today) {
-            level
-            reasons
+  recipePantryMatches(pantryId: $pantryId, recipes: $recipes) {
+    ingredientMatches {
+      ingredient {
+        id
+      }
+      stock {
+        state
+        stacks {
+          heldQuantity {
+            value
+            unitId
+          }
+          pantryItem {
+            version
+            id
+            stockConfidence(today: $today) {
+              level
+              reasons
+            }
           }
         }
       }

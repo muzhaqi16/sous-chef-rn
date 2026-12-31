@@ -1,0 +1,19 @@
+# What several recipes mean for a pantry's household in one read: whether each
+# breaks a restriction as a whole, and by which of its ingredients.
+query DinnersDietaryCheck(
+  $pantryId: ID!
+  $homeId: ID!
+  $recipes: [RecipeServingsInput!]!
+) {
+  recipePantryMatches(pantryId: $pantryId, recipes: $recipes) {
+    hasDietaryConflict
+    ingredientMatches {
+      ingredient {
+        id
+        dietaryAlerts(homeId: $homeId) {
+          state
+        }
+      }
+    }
+  }
+}

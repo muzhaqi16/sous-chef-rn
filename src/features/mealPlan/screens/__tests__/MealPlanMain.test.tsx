@@ -426,25 +426,29 @@ describe('the meal plan tab', () => {
           bulkRemoveItemsFromShoppingList: null,
         })
         .answers(PlanPantryMatchesDocument, {
-          recipeIngredientMatches: ingredients.map(ingredient => ({
-            ingredient: { id: `ri-${ingredient.name}` },
-            stock: ingredient.atHome
-              ? {
-                  stacks: [
-                    {
-                      heldQuantity: {
-                        value: ingredient.atHome.held,
-                        unitId: `unit-${ingredient.needs[1]}`,
-                      },
-                      pantryItem: {
-                        id: stackOf(ingredient),
-                        stockConfidence: DOUBTED,
-                      },
-                    },
-                  ],
-                }
-              : { stacks: [] },
-          })),
+          recipePantryMatches: [
+            {
+              ingredientMatches: ingredients.map(ingredient => ({
+                ingredient: { id: `ri-${ingredient.name}` },
+                stock: ingredient.atHome
+                  ? {
+                      stacks: [
+                        {
+                          heldQuantity: {
+                            value: ingredient.atHome.held,
+                            unitId: `unit-${ingredient.needs[1]}`,
+                          },
+                          pantryItem: {
+                            id: stackOf(ingredient),
+                            stockConfidence: DOUBTED,
+                          },
+                        },
+                      ],
+                    }
+                  : { stacks: [] },
+              })),
+            },
+          ],
         })
         .answersFrom(StockCheckOfStacksDocument, ({ ids }) => ({
           pantryItemsByIds: [ids].flat().map(id => ({

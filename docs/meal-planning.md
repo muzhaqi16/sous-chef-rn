@@ -256,9 +256,10 @@ dismissed it or rated it 1 or 2 stars, on the save or in a review (`isBadlyRated
 `readNeverSuggested` in `src/entities/recipe/heldRecipes.ts`).
 
 **Dietary needs.** With restrictions held for the person or the home, a recipe whose
-tags break one is left out, and the server reads the ingredients of each one chosen
-(`RecipeDietaryAlerts`, `useScreenedWeek`); one it flags is chosen again. A dinner
-whose ingredients could not be read says so.
+tags break one is left out, and the server reads the ingredients of those chosen, all in
+one request against the selected pantry (`DinnersDietaryCheck`, `useScreenedWeek`); a home
+with no pantry is asked about each recipe alone (`RecipeDietaryAlerts`). One it flags is
+chosen again. A dinner whose ingredients could not be read says so.
 
 **Changing it.** Swap replaces one night's dinner and keeps the recipe out of the rest
 of this plan. "Don't suggest" dismisses the recipe, swaps it and offers Undo. The recipe's
@@ -352,13 +353,13 @@ and one with no catalog item is listed by its name.
 
 - The pantry is the selected one, or for a plan of another home that home's default
   (`usePlanPantry`): the API lets a home's plan draw on that home's pantries alone.
-- Online, `usePlanPantryMatches` asks `recipeIngredientMatches` once for each recipe
-  and number of servings, so two products of one food match. Its `stock.stacks` names
-  every stack that serves a line, in the order a cook draws them, each in the line's
-  unit, so a stack the device cannot compare (a loaf against grams) still counts. A line
-  whose `stock.state` is `UNTRACKED_BASIC` (salt, oil, with no stack of it) is named to
-  check rather than listed.
-- With the API out of reach, or when any of those reads fails, the whole list uses the
+- Online, `usePlanPantryMatches` asks `recipePantryMatches` about every recipe, once for
+  each number of servings, in one request per 100, so two products of one food match.
+  Each line's `stock.stacks` names every stack that serves it, in the order a cook draws
+  them, each in the line's unit, so a stack the device cannot compare (a loaf against
+  grams) still counts. A line whose `stock.state` is `UNTRACKED_BASIC` (salt, oil, with
+  no stack of it) is named to check rather than listed.
+- With the API out of reach, or when any recipe can't be read, the whole list uses the
   device's own match: the stacks of the item a line names, or of another product that
   stands in for it (`standsInFor`), and the same basics (`isPantryBasic`,
   `src/domain/pantryBasics.ts`: the API's list). It can't match a line that names one
