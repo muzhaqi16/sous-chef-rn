@@ -12,6 +12,14 @@ export interface DuplicatePlanFormValues {
   startDateOffset: number;
 }
 
+/** A copy of the plan named, on the days right after it. */
+export const duplicatePlanDefaults = (
+  planName: string,
+): DuplicatePlanFormValues => ({
+  name: t('labels.copyOfName', { name: planName }),
+  startDateOffset: 0,
+});
+
 export const duplicatePlanSchema: ObjectSchema<DuplicatePlanFormValues> =
   object({
     name: textUpTo(MAX_PLAN_NAME_LENGTH).required(() =>

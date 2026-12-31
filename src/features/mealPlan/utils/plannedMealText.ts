@@ -1,0 +1,50 @@
+import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import type { Translate } from '#i18n/types';
+
+/** A planned meal's recipe as the device can show it. */
+interface ShownRecipe {
+  card: { name: string } | null | undefined;
+  gone: boolean;
+  notHeld: boolean;
+}
+
+/**
+ * What a planned meal is called: its recipe's name, else its own. It names one
+ * or the other, so neither means the recipe is gone, or shared by a member who
+ * left the household.
+ */
+export function plannedMealName(
+  { recipe, customMealName }: Pick<PlannedMeal, 'recipe' | 'customMealName'>,
+  { card, gone, notHeld }: ShownRecipe,
+  t: Translate<'mealPlan'>,
+): string {
+  const name = card?.name ?? customMealName;
+  if (name != null) return name;
+  if (notHeld) return t('mealPlanItem.recipeNotHeld');
+  if (gone || !recipe) return t('mealPlanItem.recipeUnavailable');
+  return t('labels.loading');
+}
+
+/** "Dinner · 25 min · 4 servings · 520 cal", each only where it is known. */
+export function plannedMealDetails(
+  { servings, calories }: Pick<PlannedMeal, 'servings' | 'calories'>,
+  {
+    mealTypeLabel,
+    totalTimeMinutes,
+  }: { mealTypeLabel?: string; totalTimeMinutes?: number | null },
+  t: Translate<'mealPlan'>,
+): string {
+  return [
+    mealTypeLabel,
+    // A recipe with no known time stores 0, which is not "0 min".
+    totalTimeMinutes != null &&
+      totalTimeMinutes > 0 &&
+      t('labels.min', { count: totalTimeMinutes }),
+    servings != null && t('labels.servingsCount', { count: servings }),
+    calories != null &&
+      calories > 0 &&
+      t('mealPlanItem.calories', { count: Math.round(calories) }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}

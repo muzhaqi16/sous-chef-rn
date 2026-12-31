@@ -1,6 +1,7 @@
 import { array, object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
 import { COOKS_FOR_MAX } from '#domain/servings';
+import type { PlannerAnswers } from '#features/mealPlan/domain/dinnerWeek';
 import { number } from '#utils/validation/number';
 
 const t = translateIn('mealPlan');
@@ -12,6 +13,15 @@ export interface WeekPlannerFormValues {
   /** Null for any time. */
   maxMinutes: number | null;
 }
+
+/** The planner's answers as the form starts with them. */
+export const weekPlannerValues = ({
+  nights,
+  ...answers
+}: PlannerAnswers): WeekPlannerFormValues => ({
+  ...answers,
+  nights: [...nights],
+});
 
 export const weekPlannerSchema: ObjectSchema<WeekPlannerFormValues> = object({
   nights: array()

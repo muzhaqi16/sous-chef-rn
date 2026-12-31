@@ -30,8 +30,10 @@ import {
 } from '#services/destructiveConfirm';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
+  duplicateTemplateDefaults,
   duplicateTemplateSchema,
   layingOf,
+  planFromTemplateDefaults,
   planFromTemplateSchema,
   type DuplicateTemplateFormValues,
   type PlanFromTemplateFormValues,
@@ -75,7 +77,7 @@ const DuplicateTemplateForm: React.FC<DuplicateTemplateFormProps> = ({
     formState: { isDirty },
   } = useForm<DuplicateTemplateFormValues>({
     resolver: yupResolver(duplicateTemplateSchema),
-    defaultValues: { name: t('labels.copyOfName', { name: templateName }) },
+    defaultValues: duplicateTemplateDefaults(templateName),
   });
   useSheetUnsavedInput(isDirty);
 
@@ -162,11 +164,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
     formState: { isDirty },
   } = useForm<PlanFromTemplateFormValues>({
     resolver: yupResolver(planFromTemplateSchema),
-    defaultValues: {
-      name: '',
-      startsOn: new Date(),
-      servings: template.servings.toString(),
-    },
+    defaultValues: planFromTemplateDefaults(template.servings),
   });
   useSheetUnsavedInput(isDirty);
   const [copyFormOpen, setCopyFormOpen] = useState(false);

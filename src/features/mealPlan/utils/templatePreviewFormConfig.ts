@@ -15,6 +15,15 @@ export interface PlanFromTemplateFormValues {
   servings: string;
 }
 
+/** A plan from today, for as many as the template serves. */
+export const planFromTemplateDefaults = (
+  templateServings: number,
+): PlanFromTemplateFormValues => ({
+  name: '',
+  startsOn: new Date(),
+  servings: String(templateServings),
+});
+
 export const planFromTemplateSchema: ObjectSchema<PlanFromTemplateFormValues> =
   object({
     name: textUpTo(MAX_PLAN_NAME_LENGTH),
@@ -29,10 +38,7 @@ export const layingOf = ({
   name,
   startsOn,
   servings,
-}: PlanFromTemplateFormValues): Pick<
-  PlanLaying,
-  'startsOn' | 'name' | 'servings'
-> | null =>
+}: PlanFromTemplateFormValues): PlanLaying | null =>
   startsOn && {
     startsOn: toDateKey(startsOn),
     name: name || undefined,
@@ -42,6 +48,12 @@ export const layingOf = ({
 export interface DuplicateTemplateFormValues {
   name: string;
 }
+
+export const duplicateTemplateDefaults = (
+  templateName: string,
+): DuplicateTemplateFormValues => ({
+  name: t('labels.copyOfName', { name: templateName }),
+});
 
 export const duplicateTemplateSchema: ObjectSchema<DuplicateTemplateFormValues> =
   object({

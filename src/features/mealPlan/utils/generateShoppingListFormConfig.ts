@@ -37,3 +37,15 @@ export const generateShoppingListSchema: ObjectSchema<GenerateShoppingListFormVa
           schema.required(() => t('generateShoppingList.selectListLabel')),
       }),
   });
+
+/** What the list is made with: a blank name takes the plan's, and only an existing list is named by id. */
+export const listRequestOf = ({
+  checkPantry,
+  mode,
+  name,
+  shoppingListId,
+}: GenerateShoppingListFormValues) => ({
+  checkPantry,
+  name: mode === 'new' && name ? name : undefined,
+  shoppingListId: mode === 'existing' ? shoppingListId ?? undefined : undefined,
+});

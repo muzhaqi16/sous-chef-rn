@@ -26,6 +26,18 @@ export interface SaveAsTemplateFormValues {
   tags: string;
 }
 
+/** A weekly template named after its plan, where the plan has a name. */
+export const saveAsTemplateDefaults = (
+  planName: string | undefined,
+): SaveAsTemplateFormValues => ({
+  name: planName
+    ? t('saveAsTemplate.templateNameSuffix', { name: planName })
+    : '',
+  description: '',
+  category: 'WEEKLY',
+  tags: '',
+});
+
 export const saveAsTemplateSchema: ObjectSchema<SaveAsTemplateFormValues> =
   object({
     name: textUpTo(MAX_PLAN_NAME_LENGTH).required(() =>

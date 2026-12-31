@@ -26,6 +26,8 @@ import { destructiveConfirm } from '#services/destructiveConfirm';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
 import { useGeneratedListNames } from '#features/mealPlan/hooks/useGeneratedListNames';
 import { usePlanCreatorName } from '#features/mealPlan/hooks/usePlanCreatorName';
+import type { MealPlanPermissions } from '#features/mealPlan/domain/mealPlanPermissions';
+import { missingRightText } from '#features/mealPlan/utils/missingRightText';
 import { planCostText } from '#features/mealPlan/utils/planCostText';
 
 interface MealPlanSettingsSheetProps {
@@ -101,14 +103,6 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
 
   if (!mealPlan) return null;
 
-  const dateRange =
-    mealPlan.startsOn && mealPlan.endsOn
-      ? formatDateRangeWithYear(
-          parseISO(mealPlan.startsOn),
-          parseISO(mealPlan.endsOn),
-        )
-      : null;
-
   const costLine = planCostText(
     { budget: mealPlan.budget, actualCost: figures.actualCost },
     t,
@@ -118,9 +112,8 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   const notRead = apiUnavailable
     ? t('errors.codes.needsConnection')
     : t('labels.loading');
-  /** Why an action can't run: the role it needs, once the role is known. */
-  const reasonWithout = (allowed: boolean, needsRole: string) =>
-    allowed ? undefined : permissions.known ? needsRole : notRead;
+  const reasonWithout = (right: keyof MealPlanPermissions) =>
+    missingRightText(right, permissions, notRead, t);
   const nutritionUnread =
     figures.state === 'error' ? t('dataState.errorTitle') : notRead;
 
@@ -146,11 +139,12 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
             {mealPlan.description}
           </Text>
         ) : null}
-        {!!dateRange && (
-          <Text role="caption" tone="tertiary" style={styles.planDate}>
-            {dateRange}
-          </Text>
-        )}
+        <Text role="caption" tone="tertiary" style={styles.planDate}>
+          {formatDateRangeWithYear(
+            parseISO(mealPlan.startsOn),
+            parseISO(mealPlan.endsOn),
+          )}
+        </Text>
         {!!homeName && (
           <Text role="caption" tone="tertiary" style={styles.planDate}>
             {t('mealPlanSettings.sharedWith', { name: homeName })}
@@ -185,10 +179,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
           icon="bookmark-outline"
           title={t('labels.saveAsTemplate')}
           description={t('mealPlanSettings.saveAsTemplateDesc')}
-          disabledReason={reasonWithout(
-            permissions.canSaveAsTemplate,
-            t('mealPlanSettings.editNeedsRole'),
-          )}
+          disabledReason={reasonWithout('canSaveAsTemplate')}
           trailingIcon="chevron-forward"
           onPress={() => {
             onClose();
@@ -199,10 +190,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
           icon="copy-outline"
           title={t('labels.duplicatePlan')}
           description={t('mealPlanSettings.duplicatePlanDesc')}
-          disabledReason={reasonWithout(
-            permissions.canDuplicate,
-            t('mealPlanSettings.editNeedsRole'),
-          )}
+          disabledReason={reasonWithout('canDuplicate')}
           trailingIcon="chevron-forward"
           onPress={() => {
             onClose();
@@ -234,10 +222,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
                 : t('labels.trackNutritionGoals')
             }
             description={t('mealPlanSettings.trackNutritionDesc')}
-            disabledReason={reasonWithout(
-              permissions.canEdit,
-              t('mealPlanSettings.editNeedsRole'),
-            )}
+            disabledReason={reasonWithout('canEdit')}
             onPress={handleToggleDietary}
           />
         )}
@@ -282,10 +267,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         heading="overline"
         description={t('mealPlanSettings.deletePlanDesc')}
         actionLabel={t('mealPlanSettings.deletePlanLabel')}
-        disabledReason={reasonWithout(
-          permissions.canDelete,
-          t('mealPlanSettings.deleteNeedsRole'),
-        )}
+        disabledReason={reasonWithout('canDelete')}
         loading={deleting}
         onPress={handleDelete}
       />

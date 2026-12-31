@@ -24,6 +24,7 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
+  saveAsTemplateDefaults,
   saveAsTemplateSchema,
   templateCut,
   type SaveAsTemplateFormValues,
@@ -64,14 +65,7 @@ const SaveAsTemplateForm: React.FC<SaveAsTemplateFormProps> = ({
     formState: { isDirty },
   } = useForm<SaveAsTemplateFormValues>({
     resolver: yupResolver(saveAsTemplateSchema),
-    defaultValues: {
-      name: mealPlanName
-        ? t('saveAsTemplate.templateNameSuffix', { name: mealPlanName })
-        : '',
-      description: '',
-      category: 'WEEKLY',
-      tags: '',
-    },
+    defaultValues: saveAsTemplateDefaults(mealPlanName),
   });
   useSheetUnsavedInput(isDirty);
 

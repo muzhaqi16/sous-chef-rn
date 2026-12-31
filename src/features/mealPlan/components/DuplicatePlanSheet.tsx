@@ -23,6 +23,7 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
+  duplicatePlanDefaults,
   duplicatePlanSchema,
   type DuplicatePlanFormValues,
 } from '#features/mealPlan/utils/duplicatePlanFormConfig';
@@ -60,10 +61,7 @@ const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
     formState: { isDirty },
   } = useForm<DuplicatePlanFormValues>({
     resolver: yupResolver(duplicatePlanSchema),
-    defaultValues: {
-      name: t('labels.copyOfName', { name: mealPlan.name }),
-      startDateOffset: 0,
-    },
+    defaultValues: duplicatePlanDefaults(mealPlan.name),
   });
   useSheetUnsavedInput(isDirty);
   const { field: offset } = useController({
