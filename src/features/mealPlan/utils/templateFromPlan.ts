@@ -1,6 +1,6 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { daysBetweenKeys } from '#domain/dateKey';
-import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
+import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlan,
   TemplateCategory,
@@ -38,8 +38,8 @@ export function templateFromPlan(
   const taken = new Set<string>();
 
   for (const meal of meals) {
-    const reference = mealReferenceOf(meal);
-    if (!reference) {
+    const restated = restatedMeal(meal);
+    if (!restated) {
       skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
       continue;
     }
@@ -52,10 +52,7 @@ export function templateFromPlan(
     cut.push({
       id: mint(),
       dayOffset: daysBetweenKeys(plan.startsOn, meal.plannedOn),
-      mealType: meal.mealType,
-      meal: reference,
-      ...(meal.servings != null && { servings: meal.servings }),
-      ...(meal.notes != null && { notes: meal.notes }),
+      ...restated,
     });
   }
 

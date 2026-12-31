@@ -1,7 +1,7 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { addDaysToKey, daysBetweenKeys } from '#domain/dateKey';
 import { sameLengthFrom } from '#features/mealPlan/domain/planSpan';
-import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
+import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlan,
   NewMealPlan,
@@ -79,8 +79,8 @@ export function duplicatePlan(
   const skipped: Array<DerivedPlan['skipped'][number]> = [];
 
   for (const meal of meals) {
-    const reference = mealReferenceOf(meal);
-    if (!reference) {
+    const restated = restatedMeal(meal);
+    if (!restated) {
       skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
       continue;
     }
@@ -89,10 +89,7 @@ export function duplicatePlan(
       id: mint(),
       mealPlanId: planId,
       plannedOn: addDaysToKey(meal.plannedOn, shift),
-      mealType: meal.mealType,
-      meal: reference,
-      ...(meal.servings != null && { servings: meal.servings }),
-      ...(meal.notes != null && { notes: meal.notes }),
+      ...restated,
     });
   }
 

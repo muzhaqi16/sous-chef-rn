@@ -1,5 +1,5 @@
 import { generateEntityId } from '#utils/generateEntityId';
-import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
+import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealTemplate,
   NewMealTemplate,
@@ -46,18 +46,15 @@ export function duplicateTemplate(
   const copies: Array<NewTemplateMeal & { id: string }> = [];
 
   for (const meal of meals) {
-    const reference = mealReferenceOf(meal);
-    if (!reference) {
+    const restated = restatedMeal(meal);
+    if (!restated) {
       skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
       continue;
     }
     copies.push({
       id: mint(),
       dayOffset: meal.dayOffset,
-      mealType: meal.mealType,
-      meal: reference,
-      ...(meal.servings != null && { servings: meal.servings }),
-      ...(meal.notes != null && { notes: meal.notes }),
+      ...restated,
     });
   }
 

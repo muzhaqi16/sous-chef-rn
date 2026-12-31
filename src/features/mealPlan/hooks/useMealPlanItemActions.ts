@@ -1,4 +1,8 @@
-import type { NewPlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import type {
+  NewPlannedMeal,
+  PlacedMeal,
+} from '#entities/mealPlan/domain/mealPlan';
+import { heldMealNow } from '#entities/mealPlan/mealPlanData';
 import { toastService } from '#services/toastService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation, type TranslationKey } from '#i18n';
@@ -11,6 +15,8 @@ import {
   type CookedMeal,
 } from '#features/mealPlan/offline/mealPlanWrites';
 import { heldMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
+import { useMealRemoved } from '#features/mealPlan/hooks/useMealRemoved';
+import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 
 /** The server draws the pantry: queued, nothing is deducted yet. */
 function completionToast(
@@ -25,6 +31,7 @@ export function useMealPlanItemActions() {
   const { t } = useTranslation('mealPlan');
   const { createMeal, creating } = useCreatePlannedMeal();
   const { toggleCompletion } = usePlannedMealCompletion();
+  const { sayRemoved } = useMealRemoved();
 
   const removeItem = useLocalWrite(deleteMealPlanItemWrite, {
     fallback: t('mealTemplateBuilder.failedToRemoveItem'),
@@ -69,9 +76,24 @@ export function useMealPlanItemActions() {
     return completion;
   };
 
-  const deleteItem = async (id: string) => {
+  // Completing a meal takes from the pantry, so one put back completed would
+  // take from it twice: it is offered no Undo.
+  const undoOf = (meal: PlacedMeal) => {
+    const restated = meal.isCompleted ? null : restatedMeal(meal);
+    if (!restated) return undefined;
+    const { mealPlanId, plannedOn } = meal;
+    return () => {
+      void createMeal({ mealPlanId, plannedOn, ...restated }, 'toast');
+    };
+  };
+
+  /** Resolves whether the meal is off its plan; says so, with Undo. */
+  const deleteItem = async (id: string): Promise<boolean> => {
+    const meal = heldMealNow(id);
     const settled = await removeItem.send({ input: { id } });
-    return !settled.failure;
+    if (settled.failure) return false;
+    if (meal) sayRemoved(meal, undoOf(meal));
+    return true;
   };
 
   return {

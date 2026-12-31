@@ -1,4 +1,8 @@
-import type { MealReference } from '#entities/mealPlan/domain/mealPlan';
+import type {
+  MealReference,
+  NewPlannedMeal,
+  PlannedMeal,
+} from '#entities/mealPlan/domain/mealPlan';
 
 export interface MealNaming {
   readonly customMealName: string | null;
@@ -14,4 +18,28 @@ export function mealReferenceOf(meal: MealNaming): MealReference | null {
   if (meal.recipe?.id) return { recipeId: meal.recipe.id };
   if (meal.customMealName) return { customMealName: meal.customMealName };
   return null;
+}
+
+/**
+ * What a meal says of itself, to state it again on another day, plan or
+ * template; null when it names nothing.
+ */
+export function restatedMeal({
+  mealType,
+  servings,
+  notes,
+  ...named
+}: MealNaming & Pick<PlannedMeal, 'mealType' | 'servings' | 'notes'>): Pick<
+  NewPlannedMeal,
+  'mealType' | 'meal' | 'servings' | 'notes'
+> | null {
+  const meal = mealReferenceOf(named);
+  return (
+    meal && {
+      mealType,
+      meal,
+      ...(servings != null && { servings }),
+      ...(notes != null && { notes }),
+    }
+  );
 }

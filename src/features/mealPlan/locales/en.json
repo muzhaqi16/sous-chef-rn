@@ -55,6 +55,7 @@
     "recipeUnavailable": "Recipe unavailable",
     "recipeNotHeld": "Recipe shows once online",
     "pantryUpdated": "Pantry updated",
+    "removed": "Removed {{name}}",
     "calories": "{{count}} cal"
   },
   "mealPlanSettings": {

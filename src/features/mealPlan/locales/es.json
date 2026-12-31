@@ -55,6 +55,7 @@
     "recipeUnavailable": "Receta no disponible",
     "recipeNotHeld": "La receta aparecerá con conexión",
     "pantryUpdated": "Despensa actualizada",
+    "removed": "Quitado: {{name}}",
     "calories": "{{count}} cal"
   },
   "mealPlanSettings": {

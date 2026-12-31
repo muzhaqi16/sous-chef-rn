@@ -1,7 +1,7 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { addDaysToKey } from '#domain/dateKey';
-import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
+import { restatedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlanType,
   NewPlannedMeal,
@@ -86,8 +86,8 @@ export function planFromTemplate(
   const skipped: Array<DerivedPlan['skipped'][number]> = [];
 
   for (const meal of meals) {
-    const reference = mealReferenceOf(meal);
-    if (!reference) {
+    const restated = restatedMeal(meal);
+    if (!restated) {
       skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
       continue;
     }
@@ -95,10 +95,7 @@ export function planFromTemplate(
       id: mint(),
       mealPlanId: planId,
       plannedOn: addDaysToKey(options.startsOn, meal.dayOffset),
-      mealType: meal.mealType,
-      meal: reference,
-      ...(meal.servings != null && { servings: meal.servings }),
-      ...(meal.notes != null && { notes: meal.notes }),
+      ...restated,
     });
   }
 

@@ -55,6 +55,7 @@
     "recipeUnavailable": "Ricetta non disponibile",
     "recipeNotHeld": "La ricetta apparirà quando sei online",
     "pantryUpdated": "Dispensa aggiornata",
+    "removed": "Rimosso: {{name}}",
     "calories": "{{count}} cal"
   },
   "mealPlanSettings": {

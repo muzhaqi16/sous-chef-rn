@@ -55,6 +55,7 @@
     "recipeUnavailable": "Receta nuk është e disponueshme",
     "recipeNotHeld": "Receta shfaqet kur të jesh online",
     "pantryUpdated": "Qilari u përditësua",
+    "removed": "U hoq: {{name}}",
     "calories": "{{count}} kal"
   },
   "mealPlanSettings": {
