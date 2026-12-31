@@ -151,7 +151,9 @@ describe('TemplateSheets', () => {
     await act(async () => undefined);
 
     expect(server.requestsFor(CreateMealTemplateDocument)).toEqual([
-      { input: expect.objectContaining({ name: 'Spring Week' }) },
+      expect.objectContaining({
+        input: expect.objectContaining({ name: 'Spring Week' }),
+      }),
     ]);
     expect(shown(mealPlanTestIDs.templateDuplicateNameInput)).toBe(false);
     expect(shown(mealPlanTestIDs.templatePreviewDuplicateButton)).toBe(false);

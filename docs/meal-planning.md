@@ -86,14 +86,17 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealPlanCalendar`                                             | Selected date, week/month mode, week navigation clamped to the plan's range                  |
 | `useDailyMeals`                                                   | Filters items to the selected day, groups by `MealType`, sorts by name                       |
 | `useMealPlanItemActions`                                          | Local-first create / toggle-completed / delete of meals                                      |
-| `useMealPlanActions`                                              | Local-first create / update / delete of plans                                                |
+| `useMealAdd`                                                      | Whether a meal can be added on the day in view, and why not                                  |
+| `useMealPlanItemHandlers`                                         | Adds a meal on the day in view; opens a planned meal's recipe, ticks, cooks or deletes it    |
+| `useSaveNewMealPlan`                                              | Saves the new plan's form, handing back a refusal that belongs on a field                    |
+| `useMealPlanActions`                                              | Local-first update / delete of plans                                                         |
 | `useAddRecipeToMealPlan`                                          | Adds a recipe to a chosen or current plan on a date clamped into its range                   |
 | `useDuplicateMealPlan`                                            | Recreates a held plan under new dates                                                        |
 | `useGenerateShoppingList`                                         | Derives a shopping list from the plan, its recipes and the pantry, and writes it local-first |
 | `useMealTemplates` / `useMealTemplate` / `useMealTemplateForEdit` | Held templates (search + category), one template grouped by day, the builder's edit read     |
 | `useMealTemplateUsage` / `usePlannedRecipe`                       | A template's usage counters, read online, and a planned meal's recipe card, row first        |
 | `useMealTemplateActions`                                          | Plan from template, template from plan, delete template, duplicate template                  |
-| `useMealTemplateEditor`                                           | Builder writes: create/update template, add/update/remove template items                     |
+| `useMealTemplateEditor`                                           | The template being built: its meals, a new one's held until it is saved, and every save      |
 | `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Don't suggest", and accepting it           |
 | `useWeekPlannerOffer`                                             | Whether the Plan tab offers the planner for the week in view                                 |
 | `useMealPlanPermissions`                                          | `canEdit`, `canDelete`, `canDuplicate`, `canGenerateShoppingList`, `canSaveAsTemplate`       |
@@ -167,10 +170,10 @@ they hold a meal.
 `CreateMealPlanScreen` (a `FormScreen`, react-hook-form + yup in
 `createMealPlanFormConfig.ts`): name, description, plan type (weekly/monthly; the end
 date is derived), start date, servings, budget, "track nutrition" (links the user's
-dietary profile), and personal vs a home. It calls `useMealPlanActions().createMealPlan`,
-which mints the id, writes the plan row and marks the create unconfirmed until the
-server answers. A refusal naming `name` or `startsOn` is set on that field; others alert. The
-screen can also start from a template.
+dietary profile), and personal vs a home. Its save is `useSaveNewMealPlan`, which mints
+the id, writes the plan row and marks the create unconfirmed until the server answers.
+It hands back a refusal naming `name` or `startsOn`, which the screen sets on that
+field; others alert. The screen can also start from a template.
 
 Entry points: the empty state, and the plan selector's actions (create, create from
 template, new template).
