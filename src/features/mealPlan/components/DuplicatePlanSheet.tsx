@@ -25,7 +25,7 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
   duplicatePlanSchema,
   type DuplicatePlanFormValues,
-} from './duplicatePlanFormConfig';
+} from '#features/mealPlan/utils/duplicatePlanFormConfig';
 
 /** What the sheet reads of the plan it copies. */
 type CopiedPlan = Pick<MealPlan, 'id' | 'name' | 'startsOn' | 'endsOn'>;

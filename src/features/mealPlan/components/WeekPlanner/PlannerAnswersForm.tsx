@@ -9,7 +9,7 @@ import { Chip } from '#components/molecules/Chip';
 import { PeopleStepper } from '#components/molecules/PeopleStepper';
 import { fromDateKey, type DaySpan } from '#domain/dateKey';
 import { COOKS_FOR_MAX } from '#domain/servings';
-import type { WeekPlannerFormValues } from '#features/mealPlan/screens/weekPlannerFormConfig';
+import type { WeekPlannerFormValues } from '#features/mealPlan/utils/weekPlannerFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useTranslation } from '#i18n';
 import {

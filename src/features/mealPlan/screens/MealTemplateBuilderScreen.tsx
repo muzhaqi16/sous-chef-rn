@@ -49,8 +49,8 @@ import {
   templateSchema,
   type TemplateFormValues,
   type TemplateItemFormValues,
-} from './mealTemplateBuilderFormConfig';
-import { DEFAULT_PLAN_SERVINGS } from './createMealPlanFormConfig';
+} from '#features/mealPlan/utils/mealTemplateBuilderFormConfig';
+import { DEFAULT_PLAN_SERVINGS } from '#features/mealPlan/utils/createMealPlanFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 interface MealSlot {

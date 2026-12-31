@@ -36,7 +36,7 @@ import {
   planFromTemplateSchema,
   type DuplicateTemplateFormValues,
   type PlanFromTemplateFormValues,
-} from './templatePreviewFormConfig';
+} from '#features/mealPlan/utils/templatePreviewFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { templateSpan } from '#features/mealPlan/utils/templateSpan';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';

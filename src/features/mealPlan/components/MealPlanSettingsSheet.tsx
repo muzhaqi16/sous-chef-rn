@@ -30,7 +30,7 @@ import { DangerZone } from '#components/organisms/DangerZone';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { personName } from '#utils/formatters/memberFormatters';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
-import { useGeneratedListNames } from './useGeneratedListNames';
+import { useGeneratedListNames } from '#features/mealPlan/hooks/useGeneratedListNames';
 
 interface MealPlanSettingsSheetProps {
   visible: boolean;

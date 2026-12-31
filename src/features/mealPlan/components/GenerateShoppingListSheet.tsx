@@ -23,8 +23,8 @@ import {
   generateShoppingListDefaults,
   generateShoppingListSchema,
   type GenerateShoppingListFormValues,
-} from './generateShoppingListFormConfig';
-import { useGeneratedListNames } from './useGeneratedListNames';
+} from '#features/mealPlan/utils/generateShoppingListFormConfig';
+import { useGeneratedListNames } from '#features/mealPlan/hooks/useGeneratedListNames';
 
 /** Where the items go: a list made for them, or one the person has. */
 const DESTINATIONS: readonly ('new' | 'existing')[] = ['new', 'existing'];

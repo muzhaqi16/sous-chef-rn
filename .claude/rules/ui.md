@@ -24,7 +24,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A sheet is `Sheet`; a centred dialog is `Dialog`; a full-screen form is `FormScreen`.
 - A control that switches what a screen shows is `ModeTabs`, with the view's actions in `trailing`; a choice inside a form is a `SegmentedControl`.
 - Radius and z-index are `theme.*` tokens; a duration or spring is in `foundations/motion.ts` and a curve in `theme/motion.ts`, read as `theme.motion` in a stylesheet and `motion` elsewhere.
-- A form is react-hook-form + a yup schema beside it.
+- A form is react-hook-form + a yup schema in its feature's `utils/`.
 - A kit component sits in the tier for what it renders (atoms, molecules, organisms, templates: `src/components/atoms/README.md`).
 - Reusing a kit component keeps its ownership rules (the page-gutter author, for one): pass config to the owner, never wrap it.
 - An icon `Ionicons` lacks is an app glyph (SVG in `glyphs/`, listed in `NOTICE.md`); no second icon font.
@@ -142,7 +142,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Forms (§ Forms & validation; § Autocomplete & dropdowns; § Dynamic forms)
 
-- Validation is a yup schema in a `*FormConfig.ts` beside the form, via `yupResolver`, `Controller` and `handleSubmit(onValid, reportValidationErrors)`; messages resolve lazily (`key => () => t(key)`).
+- Validation is a yup schema in a `*FormConfig.ts` in the feature's `utils/`, with the form's values, its defaults and what it saves, via `yupResolver`, `Controller` and `handleSubmit(onValid, reportValidationErrors)`; messages resolve lazily (`key => () => t(key)`).
 - The submit hook takes the values it saves, never holds the fields, and does not validate.
 - A field the user can fix is reported on the field, a server refusal of one row on that row's field, and a message that belongs to no field is a `root.*` error; alerts are for submission failures.
 - Every form shows its messages at the same moment: none before Save, then each field is checked again as it changes. State no `mode`; a value written by hand passes `shouldValidate: isSubmitted`; a refusal shown as the form opens goes through `useRefusedField`. (react-hook-form 7.86.0)

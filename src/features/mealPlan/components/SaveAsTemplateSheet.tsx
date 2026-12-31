@@ -27,7 +27,7 @@ import {
   saveAsTemplateSchema,
   templateCut,
   type SaveAsTemplateFormValues,
-} from './saveAsTemplateFormConfig';
+} from '#features/mealPlan/utils/saveAsTemplateFormConfig';
 
 interface SaveAsTemplateSheetProps {
   visible: boolean;

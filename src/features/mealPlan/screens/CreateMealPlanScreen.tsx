@@ -43,7 +43,7 @@ import {
   newMealPlan,
   PERSONAL_VALUE,
   type CreateMealPlanFormValues,
-} from './createMealPlanFormConfig';
+} from '#features/mealPlan/utils/createMealPlanFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 

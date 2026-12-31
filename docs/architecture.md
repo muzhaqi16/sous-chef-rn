@@ -314,7 +314,7 @@ src/features/pantry/
 │   └── mutations/ # Internal mutation primitives
 ├── graphql/       # Operations and shared fragments
 ├── context/       # Feature-scoped React context
-├── utils/         # Feature-specific helpers
+├── utils/         # Feature-specific helpers, and each form's `*FormConfig.ts`
 ├── types.ts       # Shapes the core produces and the UI renders
 └── manifest.ts    # What this feature contributes to navigation
 ```
@@ -323,8 +323,15 @@ A feature splits along the layers too (§ Layers). `hooks/` is core, so a hook
 that renders, picks an icon, shapes FlashList rows or reaches a device API sits
 beside the screen or component that uses it, and runs that UI's display query
 there (`COLOCATED_DATA_HOOKS` in `eslint/boundaries.js`). A shape both sides
-read, such as a form's values or a unit a picker lists, is declared in the
-feature's `types.ts`, never in the component that renders it.
+read, such as a unit a picker lists, is declared in the feature's `types.ts`,
+never in the component that renders it.
+
+What a second screen doing the same job would have to answer the same way is
+core too. A decision about the data is a function in `domain/`; the words for
+one, given the translator, are in `utils/`; a form's values, schema, defaults
+and what it saves are its `*FormConfig.ts` in `utils/`; a save of several steps
+is a hook in `hooks/`. The screen keeps what it draws, its gestures and where
+it goes next.
 
 Each feature declares itself through a **manifest**, and
 `src/features/registry.ts` holds the canonical list. Navigation iterates the

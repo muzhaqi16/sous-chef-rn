@@ -25,7 +25,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import {
   weekPlannerSchema,
   type WeekPlannerFormValues,
-} from './weekPlannerFormConfig';
+} from '#features/mealPlan/utils/weekPlannerFormConfig';
 
 const formValues = ({
   nights,
