@@ -4,6 +4,7 @@ import { amountToRestock } from '#features/pantry/domain/amountToRestock';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useTranslation } from '#i18n';
 import { unitLabel } from '#utils/formatQuantity';
+import { generateEntityId } from '#utils/generateEntityId';
 
 /** What an add to a list reads of the stack to buy again. */
 export type StackToRestock = Pick<
@@ -17,9 +18,9 @@ export type StackToRestock = Pick<
   | 'restockQuantity'
 >;
 
-export type AddToList = ReturnType<
-  typeof useAddPantryItemToShoppingList
->['addToList'];
+type AddToShoppingList = ReturnType<typeof useAddPantryItemToShoppingList>;
+
+export type AddAllToList = AddToShoppingList['addAllToList'];
 
 /**
  * Puts what a stack is short of on a shopping list, held until the server
@@ -29,20 +30,25 @@ export type AddToList = ReturnType<
  */
 export function useAddPantryItemToShoppingList() {
   const { t } = useTranslation('pantry');
-  const { addRow } = useAddShoppingRows();
+  const { addRow, addRows } = useAddShoppingRows();
   const units = useUnitIndex();
 
-  const addToList = (shoppingListId: string, stack: StackToRestock) => {
-    const { itemId, name, unitId } = stack;
-    const quantity = amountToRestock(stack, units.get(unitId) ?? null);
-    return addRow({
-      listId: shoppingListId,
+  /** The line `stack` asks for, and the row it shows until the server answers. */
+  const lineFor = ({
+    itemId,
+    name,
+    unitId,
+    unit,
+    ...levels
+  }: StackToRestock) => {
+    const quantity = amountToRestock(levels, units.get(unitId) ?? null);
+    return {
       row: {
         itemName: name,
         ...(quantity !== null && {
           quantity,
           unitId,
-          unitLabel: unitLabel(stack.unit, { quantity }),
+          unitLabel: unitLabel(unit, { quantity }),
         }),
       },
       line: {
@@ -50,9 +56,38 @@ export function useAddPantryItemToShoppingList() {
         item: { itemId },
         ...(quantity !== null && { quantity, unit: { id: unitId } }),
       },
-      fallback: t('errors.addItemFailed'),
-    });
+    };
   };
 
-  return { addToList };
+  const addToList = (shoppingListId: string, stack: StackToRestock) =>
+    addRow({
+      listId: shoppingListId,
+      ...lineFor(stack),
+      fallback: t('errors.addItemFailed'),
+    });
+
+  /** Resolves to how many of `stacks` were added, or their add queued. */
+  const addAllToList = async (
+    shoppingListId: string,
+    stacks: readonly StackToRestock[],
+  ): Promise<number> => {
+    const adds = stacks.map(stack => {
+      const { row, line } = lineFor(stack);
+      const id = generateEntityId();
+      return { ...line, id, row: { ...row, id } };
+    });
+    let refused = 0;
+    await addRows(
+      shoppingListId,
+      adds,
+      ({ row }) => row,
+      t('errors.addItemFailed'),
+      batch => {
+        refused += batch.refused.length;
+      },
+    );
+    return adds.length - refused;
+  };
+
+  return { addToList, addAllToList };
 }

@@ -18,7 +18,6 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
-import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
@@ -301,29 +300,31 @@ describe('the cart', () => {
     expect(rowCarts()).toHaveLength(1);
   });
 
-  it('adds from the header every row the view shows, and no other, each named as it shows', async () => {
+  it('adds from the header every row the view shows, and no other, in one request, each named as it shows', async () => {
     useStore.setState({ selectedShoppingListId: null });
-    // The last add held: until the server answers, it is listed as its row names it.
-    const edge = addsAll().holds(AddItemToShoppingListDocument, {
-      when: () => edge.requestsFor(AddItemToShoppingListDocument).length === 3,
+    // Held: until the server answers, each is listed as its row names it.
+    const server = openScreen({
+      mode: 'expiring',
+      server: addsAll().holds(AddItemToShoppingListDocument),
     });
-    const server = openScreen({ mode: 'expiring', server: edge });
 
     fireEvent.press(headerCart());
     fireEvent.press(screen.getByText('Groceries'));
-    await server.receives(AddItemToShoppingListDocument, 3);
+    await server.receives(AddItemToShoppingListDocument);
 
-    const added = server
-      .requestsFor(AddItemToShoppingListDocument)
-      .flatMap(vars =>
-        isRecord(vars.input) && Array.isArray(vars.input.items)
-          ? vars.input.items.map((item: unknown) =>
-              isRecord(item) && isRecord(item.item) ? item.item.itemId : null,
-            )
-          : [],
-      );
-    expect(added).toEqual(['catalog-soup', 'catalog-milk', 'catalog-yogurt']);
-    expect(screen.getByText('on Groceries: Yogurt')).toBeVisible();
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+      {
+        input: {
+          shoppingListId: 'list-1',
+          items: ['catalog-soup', 'catalog-milk', 'catalog-yogurt'].map(
+            itemId => expect.objectContaining({ item: { itemId } }),
+          ),
+        },
+      },
+    ]);
+    for (const name of ['Soup', 'Milk', 'Yogurt']) {
+      expect(screen.getByText(`on Groceries: ${name}`)).toBeVisible();
+    }
     await server.release(AddItemToShoppingListDocument);
   });
 
