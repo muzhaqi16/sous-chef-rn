@@ -252,6 +252,12 @@ input AddRestrictionInput {
   id: ID
   """Free text, at most 1000 characters after trimming"""
   notes: String
+  """
+  The restriction this one takes the place of, removed in the same write as
+  removeRestriction removes it. It goes only when this one stands, added or already
+  held: refused, for either, both are left as they were.
+  """
+  replaces: RemoveRestrictionInput
   """What the restriction restricts"""
   restrictionKind: RestrictionKindInput!
   """
@@ -913,6 +919,54 @@ input BrowserOsDetailsInput {
   userAgent: String
 }
 
+"""One entry's outcome in bulkCreatePantryItems."""
+type BulkCreatePantryItemOutcome implements BatchElementOutcome {
+  """Whether the entry's stock was added"""
+  didSucceed: Boolean!
+  """
+  Why the entry failed; set exactly when didSucceed is false. An item the
+  pantry already holds, sent without shouldForceAdd, is PANTRY_ITEM_ALREADY_EXISTS.
+  """
+  failure: BatchElementFailure
+  """The entry's place in input.items, from 0"""
+  index: Int!
+  """
+  The stack as created; with shouldForceAdd, the held stack the stock joined.
+  Null when didSucceed is false, or when a resend finds the stack since removed.
+  """
+  pantryItem: PantryItem
+}
+
+"""Stacks to add in one request."""
+input BulkCreatePantryItemsInput {
+  """
+  The stacks to add, 1 to 50, each reporting its own result; no two entries may share an id
+  """
+  items: [CreatePantryItemInput!]!
+}
+
+"""What bulkCreatePantryItems did: one outcome per entry, and the counts."""
+type BulkCreatePantryItemsPayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """One result per entry, in input order"""
+  results: [BulkCreatePantryItemOutcome!]!
+  """How many entries succeeded and failed"""
+  summary: BulkSummary!
+}
+
+"""
+Result of BulkCreatePantryItems. BulkCreatePantryItemsPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union BulkCreatePantryItemsResult = AlreadyApplied | BulkCreatePantryItemsPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
 """The notifications to delete."""
 input BulkDeleteNotificationsInput {
   """
@@ -944,6 +998,94 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union BulkDeleteNotificationsResult = AlreadyApplied | BulkDeleteNotificationsPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
+"""One stack's outcome in bulkDeletePantryItems."""
+type BulkDeletePantryItemOutcome implements BatchElementOutcome {
+  """Whether the stack is removed now, one that already was included"""
+  didSucceed: Boolean!
+  """Why the stack is still held; set exactly when didSucceed is false"""
+  failure: BatchElementFailure
+  """
+  The removed stack; null when didSucceed is false, or when it was already removed, as on a resend
+  """
+  pantryItem: PantryItem
+  """The stack's id, as sent"""
+  pantryItemId: ID!
+}
+
+"""The stacks bulkDeletePantryItems removes."""
+input BulkDeletePantryItemsInput {
+  """
+  1 to 100 stacks, each reporting its own result; the caller must be allowed to remove items from each one's pantry
+  """
+  ids: [ID!]!
+}
+
+"""What the bulkDeletePantryItems mutation returns when it succeeds"""
+type BulkDeletePantryItemsPayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """One result per id, in input order"""
+  results: [BulkDeletePantryItemOutcome!]!
+  """How many stacks are removed and how many were refused"""
+  summary: BulkSummary!
+}
+
+"""
+Result of BulkDeletePantryItems. BulkDeletePantryItemsPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union BulkDeletePantryItemsResult = AlreadyApplied | BulkDeletePantryItemsPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
+"""One list's outcome in bulkDeleteShoppingLists."""
+type BulkDeleteShoppingListOutcome implements BatchElementOutcome {
+  """Whether the list is deleted now, one that already was included"""
+  didSucceed: Boolean!
+  """Why the list still stands; set exactly when didSucceed is false"""
+  failure: BatchElementFailure
+  """
+  The deleted list; null when didSucceed is false, or when it was already deleted, as on a resend
+  """
+  shoppingList: ShoppingList
+  """The list's id, as sent"""
+  shoppingListId: ID!
+}
+
+"""The shopping lists bulkDeleteShoppingLists deletes."""
+input BulkDeleteShoppingListsInput {
+  """
+  1 to 100 lists, each reporting its own result; only an owner of a list, or the owner of its home, may delete it
+  """
+  ids: [ID!]!
+}
+
+"""What the bulkDeleteShoppingLists mutation returns when it succeeds"""
+type BulkDeleteShoppingListsPayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """One result per id, in input order"""
+  results: [BulkDeleteShoppingListOutcome!]!
+  """How many lists are deleted and how many were refused"""
+  summary: BulkSummary!
+}
+
+"""
+Result of BulkDeleteShoppingLists. BulkDeleteShoppingListsPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union BulkDeleteShoppingListsResult = AlreadyApplied | BulkDeleteShoppingListsPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
 
 """
 Batch remove specific shopping list items by id (batch twin of
@@ -1104,6 +1246,89 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union BulkUpdateItemsResult = AlreadyApplied | BulkUpdateItemsPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
+"""One change's outcome in bulkUpdateRestrictions."""
+type BulkUpdateRestrictionOutcome implements BatchElementOutcome {
+  """Whether the profile is now as the change asks"""
+  didSucceed: Boolean!
+  """
+  The restriction added or changed, as the request left it; for a new one the profile
+  already held, that one. Null when didSucceed is false, or once it is removed.
+  """
+  dietaryRestriction: DietaryRestriction
+  """Why the change failed; set exactly when didSucceed is false"""
+  failure: BatchElementFailure
+  """The change's place in input.restrictionChanges, from 0"""
+  index: Int!
+}
+
+"""The changes one answer makes to the caller's restrictions."""
+input BulkUpdateRestrictionsInput {
+  """
+  The changes, 1 to 100, made in the order sent and each reporting its own result; no two new restrictions may share an id
+  """
+  restrictionChanges: [RestrictionChangeInput!]!
+}
+
+"""
+What bulkUpdateRestrictions did: one outcome per change, and the counts.
+"""
+type BulkUpdateRestrictionsPayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """One result per change, in input order"""
+  results: [BulkUpdateRestrictionOutcome!]!
+  """How many changes succeeded and failed"""
+  summary: BulkSummary!
+}
+
+"""
+Result of BulkUpdateRestrictions. BulkUpdateRestrictionsPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union BulkUpdateRestrictionsResult = AlreadyApplied | BulkUpdateRestrictionsPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
+"""Lines of one list, each with its own note."""
+input BulkUpdateShoppingListItemNotesInput {
+  """1 to 200 lines, each named once and reporting its own result"""
+  lineNotes: [ShoppingListItemNoteInput!]!
+  """
+  The list the lines are on; the caller must be allowed to edit its items
+  """
+  shoppingListId: ID!
+}
+
+"""
+What the bulkUpdateShoppingListItemNotes mutation returns when it succeeds
+"""
+type BulkUpdateShoppingListItemNotesPayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """One result per line, in input order"""
+  results: [ShoppingListItemNoteOutcome!]!
+  """The list the lines are on"""
+  shoppingList: ShoppingList!
+  """How many lines took their note and how many failed"""
+  summary: BulkSummary!
+}
+
+"""
+Result of BulkUpdateShoppingListItemNotes. BulkUpdateShoppingListItemNotesPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union BulkUpdateShoppingListItemNotesResult = AlreadyApplied | BulkUpdateShoppingListItemNotesPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
 
 """Progress toward the daily calorie goal"""
 type CalorieGoalProgress {
@@ -2578,6 +2803,16 @@ caller's is refused (ConflictError); a plan shared with a home is not checked.
 input CreateMealPlanInput {
   """The plan's budget"""
   budgetAmount: CurrencyAmountInput
+  """
+  The plan or template to copy every meal from, written with the plan. A copied
+  meal's id is computed, so a client that made the copy offline already holds it:
+  the letter m, then the first 31 hex characters of the SHA-256 of the new plan's
+  id, a colon and the source meal's id. For plan tz4a98xxat96iws9zmbrgj3a and meal
+  pfh0haxfpzowht3oi213cqos it is meaf1e292fa767db2e59b119e8e122ca. A meal that can't be planned is left out
+  and answered in uncopiedMeals. The copied meals reach every device through the
+  plan's MEAL_PLAN scope.
+  """
+  copyMealsFrom: MealSourceInput
   """Free text about the plan, at most 2000 characters"""
   description: String
   """
@@ -2610,8 +2845,8 @@ input CreateMealPlanInput {
   startsOn: LocalDate!
   """
   The template the plan was made from, which the caller must be able to
-  read. Its usageCount rises by one with the plan; the plan's days and meals
-  are the client's to add.
+  read. Its usageCount rises by one with the plan, which starts with no meal:
+  copyMealsFrom is what plans the template's.
   """
   templateId: ID
 }
@@ -2687,6 +2922,10 @@ type CreateMealPlanPayload implements MutationPayload {
   converged: Boolean!
   """The plan created"""
   mealPlan: MealPlan!
+  """
+  The meals of copyMealsFrom the plan was made without; empty when it has them all, or copied none
+  """
+  uncopiedMeals: [UncopiedMeal!]!
 }
 
 """
@@ -2699,8 +2938,7 @@ union CreateMealPlanResult = AlreadyApplied | ConflictError | CreateMealPlanPayl
 
 """
 A reusable set of meals laid out by day, to create; the caller owns it. A
-homeId needs active membership of that home, and every recipe a meal names
-must be one the caller can see.
+homeId needs active membership of that home.
 """
 input CreateMealTemplateInput {
   """
@@ -2723,7 +2961,10 @@ input CreateMealTemplateInput {
   another row holds is ALREADY_EXISTS.
   """
   id: ID
-  """Initial items to add to the template"""
+  """
+  Initial items to add to the template. One it can't hold is left out and
+  answered in unsavedMeals; the template is made with the rest.
+  """
   items: [MealTemplateItemInput!]
   """Display name, 1 to 255 characters after trimming"""
   name: String!
@@ -2802,6 +3043,10 @@ type CreateMealTemplatePayload implements MutationPayload {
   converged: Boolean!
   """The template created, with its meals"""
   mealTemplate: MealTemplate!
+  """
+  The meals of items the template was made without, in input order; empty when it has them all
+  """
+  unsavedMeals: [UnsavedMeal!]!
 }
 
 """
@@ -6078,8 +6323,10 @@ input FoundNewStockInput {
   The viewer's calendar date. With no expiresOn, the batch expires on this date plus the item's shelf life.
   """
   today: LocalDate!
-  """What was paid for all of the stock found, tax included; 0 for a gift"""
-  totalPrice: CurrencyAmountInput!
+  """
+  What was paid for all of the stock found, tax included; 0 for a gift. Unknown when omitted: a restock with no cost, and no spending.
+  """
+  totalPrice: CurrencyAmountInput
 }
 
 """Found stock kept in a batch of its own."""
@@ -6109,7 +6356,7 @@ input FoundStockInput @oneOf {
   """
   isCombined: Boolean
   """
-  It was bought: a batch of its own, with a purchase that counts as spending
+  It was bought: a batch of its own, with a purchase that counts as spending when its price is stated
   """
   newStock: FoundNewStockInput
   """
@@ -9350,6 +9597,22 @@ input MealRefInput @oneOf {
 }
 
 """
+Whose meals a new plan starts with: exactly one of a plan or a template
+(@oneOf), which the caller must be able to read. The server reads the meals, so
+no request names them.
+"""
+input MealSourceInput @oneOf {
+  """
+  A plan. Each meal keeps its place counted from the plan's first day, and its own nutrition; none is copied as done
+  """
+  mealPlanId: ID
+  """
+  A template. Each meal is planned at its dayOffset from the new plan's first day. It counts the template's use, as templateId does
+  """
+  templateId: ID
+}
+
+"""
 Reusable meal template for quick meal plan creation.
 Templates store meal patterns that can be applied to create meal plans.
 """
@@ -10298,7 +10561,7 @@ type Mutation {
   reason for the audit trail; the difference from what is held is computed
   automatically. A loss is an ADJUSTMENT drawn from the held batches at their
   cost. A find goes where `found` says: with newStock it is a purchase, and
-  counts as spending. Any other find is a RESTOCK correction, never spending:
+  counts as spending when its price is stated. Any other find is a RESTOCK correction, never spending:
   isCombined takes the cost of the batch it joins, separate the stack's
   unitCost, and weight found the cost basis of the batches it fills. Stock
   whose unit cost is unknown is found at no cost. No correction is consumption.
@@ -10310,6 +10573,16 @@ type Mutation {
     input: AdjustPantryItemQuantityInput!
   ): AdjustPantryItemQuantityResult!
   """
+  Add many stacks at once, each as its own createPantryItem: a shelf scanned
+  in one go is one request, not one per product. The stacks that can be added
+  commit together; one that is refused is reported in its result and does not
+  stop the rest.
+  """
+  bulkCreatePantryItems(
+    """The stacks to add"""
+    input: BulkCreatePantryItemsInput!
+  ): BulkCreatePantryItemsResult!
+  """
   Delete the caller's notifications by id, at most 100 per call. An id that
   is not the caller's notification is skipped, and the summary counts what
   was deleted. To clear read notifications, send the ids of the read ones.
@@ -10318,6 +10591,27 @@ type Mutation {
     """The ids of the notifications to delete"""
     input: BulkDeleteNotificationsInput!
   ): BulkDeleteNotificationsResult!
+  """
+  Remove many stacks at once, each as its own deletePantryItem: a selection
+  cleared in one go is one request, not one per stack. The stacks that can be
+  removed leave together; one that is refused is reported in its result and
+  does not stop the rest.
+  """
+  bulkDeletePantryItems(
+    """The stacks to remove"""
+    input: BulkDeletePantryItemsInput!
+  ): BulkDeletePantryItemsResult!
+  """
+  Delete many shopping lists at once, each as its own deleteShoppingList: a
+  selection cleared in one go is one request, not one per list. The lists that
+  can be deleted leave together, and an owner whose default is among them gets
+  their oldest remaining list as the next one; a list that is refused is
+  reported in its result and does not stop the rest.
+  """
+  bulkDeleteShoppingLists(
+    """The lists to delete"""
+    input: BulkDeleteShoppingListsInput!
+  ): BulkDeleteShoppingListsResult!
   """
   Batch remove specific items from a shopping list by id (batch twin of
   removeItemFromShoppingList). Deletes exactly the given ids scoped to
@@ -10339,6 +10633,27 @@ type Mutation {
     """The items and the change they all receive"""
     input: BulkUpdateItemsInput!
   ): BulkUpdateItemsResult!
+  """
+  Make many changes to the user's restrictions at once, each as its own addRestriction,
+  updateRestriction or removeRestriction: a set of answers saved together is one request.
+  The changes that can be made commit together; one that is refused is reported in its
+  result and does not stop the rest. A profile holds at most 100 restrictions, and changes
+  that would leave more are refused as a whole.
+  """
+  bulkUpdateRestrictions(
+    """The changes to make"""
+    input: BulkUpdateRestrictionsInput!
+  ): BulkUpdateRestrictionsResult!
+  """
+  Set the notes of many lines of one list, each to its own, in one commit: the
+  batch variant of updateShoppingListItem for a write that changes nothing else.
+  A line that is not on the list, one changed since the version sent, or a note
+  too long is refused in its result, and the others stand.
+  """
+  bulkUpdateShoppingListItemNotes(
+    """The list, and the note each line takes"""
+    input: BulkUpdateShoppingListItemNotesInput!
+  ): BulkUpdateShoppingListItemNotesResult!
   """Stop a shopping list repeating: clears its recurrence."""
   cancelShoppingListRecurrence(
     """The list to stop repeating"""
@@ -10484,7 +10799,10 @@ type Mutation {
     """The item or photo reported, and why"""
     input: CreateItemReportInput!
   ): CreateItemReportResult!
-  """Create a new meal plan."""
+  """
+  Create a new meal plan, with every meal of another plan or of a template when
+  copyMealsFrom names one: one request, whatever the number of meals.
+  """
   createMealPlan(
     """The plan to create"""
     input: CreateMealPlanInput!
@@ -10494,7 +10812,10 @@ type Mutation {
     """The meal to add"""
     input: CreateMealPlanItemInput!
   ): CreateMealPlanItemResult!
-  """Create a new meal template"""
+  """
+  Create a new meal template with its meals, in one request. A meal it can't
+  hold is left out and answered in unsavedMeals.
+  """
   createMealTemplate(
     """The template to create, with any initial meals"""
     input: CreateMealTemplateInput!
@@ -11042,7 +11363,9 @@ type Mutation {
   USED_UP correct the stack to the count found, as adjustPantryItemQuantity
   does, with the reason "Stock check": counted neither as consumption nor as
   waste. THREW_OUT records everything held as waste. A stack holding nothing
-  records the confirmation alone. An entry naming a stack that is not an
+  records the confirmation alone. An entry's found.newStock restocks what was
+  bought and its storage moves the stack, both with its answer or not at all: no
+  restockPantryItem or updatePantryItem follows a check. An entry naming a stack that is not an
   active stack of the pantry, carrying a field its answer does not take, or
   whose version the stack has moved past, fails on its own; the
   entries that apply commit together, computed from the stacks as they are
@@ -13678,23 +14001,26 @@ input PantryStockCheckEntryInput {
   """
   answer: StockCheckAnswer!
   """
-  SOME_LEFT only: where stock found beyond the record goes, as AdjustPantryItemQuantityInput.found. An entry that needs it and omits it fails alone with FOUND_STOCK_NEEDS_RESOLUTION.
+  Beside a count: where stock found beyond the record goes, as
+  AdjustPantryItemQuantityInput.found; newStock says that it was just bought. An
+  entry that needs it and omits it fails alone with FOUND_STOCK_NEEDS_RESOLUTION.
   """
   found: FoundStockInput
   """
-  SOME_LEFT only: what is left, package by package, as AdjustPantryItemQuantityInput.packages
+  SOME_LEFT or STILL_GOOD: what is there, package by package, as AdjustPantryItemQuantityInput.packages
   """
   packages: PackageCountInput
   """The stack the answer is about: an active stack of the request's pantry"""
   pantryItemId: ID!
   """
-  SOME_LEFT only, which takes this or packages: what is left, zero or more, in
-  the unit it states, as adjustPantryItemQuantity's quantity takes it. With
-  remaining it is the count of packages found.
+  What is there, zero or more, in the unit it states, as
+  adjustPantryItemQuantity's quantity takes it. With remaining it is the count
+  of packages found. SOME_LEFT takes this or packages; STILL_GOOD may take
+  either, to say in one entry that there is more of it too.
   """
   quantity: QuantityInput
   """
-  SOME_LEFT only: the stack's remaining contents, as AdjustPantryItemQuantityInput.remaining
+  SOME_LEFT or STILL_GOOD: the stack's remaining contents, as AdjustPantryItemQuantityInput.remaining
   """
   remaining: QuantityInput
   """
@@ -13704,6 +14030,13 @@ input PantryStockCheckEntryInput {
   stillGoodMaxDays gives that many. The step if omitted.
   """
   stillGoodDays: Int
+  """
+  STILL_HAVE, STILL_GOOD or SOME_LEFT: how and where the stack is kept from now
+  on, as UpdatePantryItemInput.storage; storageState FROZEN when it went into the
+  freezer. Applied after the answer and its count, so the dates they leave are the
+  ones it moves.
+  """
+  storage: StorageDetailsInput
   """
   The stack's version as the person saw it. An entry whose stack has changed
   since fails alone with VERSION_CONFLICT and writes nothing: a count is
@@ -15172,6 +15505,26 @@ type Query {
     """
     today: LocalDate
   ): [RecipeIngredientMatch!]!
+  """
+  Recipe.pantryMatch for many recipes in one read, each at its own servings,
+  as a shopping list made from a meal plan or a week checked against a home's
+  restrictions asks it: one entry per recipe asked, in the order asked. Each
+  is matched on its own, and a match reserves nothing. An entry is null where
+  you may read no such recipe, or it holds no ingredients. Refused for a
+  pantry you may not view.
+  """
+  recipePantryMatches(
+    """The pantry to match against"""
+    pantryId: ID!
+    """
+    The recipes to match, at most 100. One can be named at several servings
+    """
+    recipes: [RecipeServingsInput!]!
+    """
+    The caller's own calendar date, as YYYY-MM-DD. Without it all stock counts and no ingredient is EXPIRED
+    """
+    today: LocalDate
+  ): [RecipePantryMatch]!
   """
   A review by id, read as its recipe reads by id: null when no review has
   that id, or its recipe is deleted or one the caller cannot see.
@@ -17093,6 +17446,11 @@ type RecipePantryMatch {
   tagged with. A recipe without a diet's tag is not a conflict.
   """
   hasDietaryConflict: Boolean!
+  """
+  Every ingredient of the recipe in display order, optional ones included,
+  with the amounts and stacks behind the lists above
+  """
+  ingredientMatches: [RecipeIngredientMatch!]!
   """The servings the match judged: servingsToCook, else Recipe.servings"""
   servingsToCook: Float!
   """
@@ -17313,6 +17671,16 @@ type RecipeSearchNodeEdge implements Edge {
   cursor: String!
   """The RecipeSearchNode this edge wraps."""
   node: RecipeSearchNode!
+}
+
+"""A recipe to match against a pantry, and the servings to cook."""
+input RecipeServingsInput {
+  """The recipe's id"""
+  recipeId: ID!
+  """
+  Servings to cook: amounts scale by servingsToCook / Recipe.servings. Omitted, the whole recipe
+  """
+  servingsToCook: Float
 }
 
 """A recipe's record at the external source it was imported from."""
@@ -17881,6 +18249,12 @@ union RemoveRecipeFromFavoritesResult = AlreadyApplied | ConflictError | Forbidd
 
 """One of the caller's restrictions, to delete."""
 input RemoveRestrictionInput {
+  """
+  The severity the user saw when they removed it. A restriction that holds another by then is
+  kept, and the answer is a ConflictError with code VERSION_CONFLICT. Absent, it is removed
+  whatever it now holds.
+  """
+  expectedSeverity: RestrictionSeverity
   """The restriction to remove; it must be the caller's own"""
   id: ID!
 }
@@ -18213,6 +18587,20 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union RestoreItemResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | RestoreItemPayload | ValidationError
+
+"""
+One change to the caller's restrictions: exactly one of a new restriction, a change of severity or a removal.
+"""
+input RestrictionChangeInput @oneOf {
+  """A restriction to add, as addRestriction adds it"""
+  newRestriction: AddRestrictionInput
+  """A restriction to remove, as removeRestriction removes it"""
+  removal: RemoveRestrictionInput
+  """
+  A restriction to hold more or less strictly, as updateRestriction changes it
+  """
+  severityChange: UpdateRestrictionInput
+}
 
 """
 What one restriction restricts: exactly one of a diet, an intolerance, a health goal, a catalog item or a religious diet.
@@ -19286,6 +19674,36 @@ input ShoppingListItemFilters {
   itemIds: [ID!]
 }
 
+"""The note one line of bulkUpdateShoppingListItemNotes takes."""
+input ShoppingListItemNoteInput {
+  """The line to update"""
+  id: ID!
+  """
+  The line's new free-text notes, at most 500 characters; an empty text clears them
+  """
+  notes: String!
+  """
+  The line's version the caller read; a line changed since keeps its notes and fails alone with VERSION_CONFLICT
+  """
+  version: Int!
+}
+
+"""One line's outcome in bulkUpdateShoppingListItemNotes."""
+type ShoppingListItemNoteOutcome implements BatchElementOutcome {
+  """
+  Whether the line took its note; a replay answers what the first send did
+  """
+  didSucceed: Boolean!
+  """Why the line kept its notes; set exactly when didSucceed is false"""
+  failure: BatchElementFailure
+  """
+  The line after the update; null when it failed, or on a replay when the line has been removed since
+  """
+  shoppingListItem: ShoppingListItem
+  """The line's id, as sent"""
+  shoppingListItemId: ID!
+}
+
 """
 One key shopping list item rows sort by, and its direction. A list of them applies in list order; ties end by id.
 """
@@ -19685,7 +20103,8 @@ enum StockCheckAnswer {
   each package dated the check's today or earlier moves to today plus its step
   (half its span, doubling on each repeat) or the days the entry gives, neither past
   the stack's stillGoodMaxDays, an estimate. A stack with nothing due is confirmed
-  as STILL_HAVE confirms it
+  as STILL_HAVE confirms it. A count sent with it then corrects the stack, as with
+  SOME_LEFT
   """
   STILL_GOOD
   """The stack holds what it records; confirms it and changes nothing"""
@@ -21053,6 +21472,20 @@ input UiPreferencesInput {
   isTutorialsEnabled: Boolean
 }
 
+"""A meal of a plan or template that a copy of it was made without."""
+type UncopiedMeal {
+  """
+  Why it can't be planned: NOT_FOUND when its recipe is gone or the caller can't
+  see it, VALIDATION_FAILED when the recipe can't be shared with the plan's home or
+  the meal falls after the plan's last day.
+  """
+  failure: BatchElementFailure!
+  """The id the copied meal would have had, which nothing holds"""
+  mealPlanItemId: ID!
+  """The meal it was to be copied from: a plan's meal, or a template's"""
+  sourceMealId: ID!
+}
+
 """
 A unit of measurement. The API serves a unit by its id, name and symbol, the
 same for every request; a client renders it in its own language from its own
@@ -21322,6 +21755,22 @@ enum UnitUsageContext {
   SHOPPING
   """Storage quantities"""
   STORING
+}
+
+"""A meal a new template was made without."""
+type UnsavedMeal {
+  """
+  Why the template can't hold it: NOT_FOUND when its recipe is gone or the caller
+  can't see it, VALIDATION_FAILED when the recipe can't be shared with the
+  template's home, CONFLICT when an earlier meal has its day and meal type.
+  """
+  failure: BatchElementFailure!
+  """Its index in the input's items"""
+  index: Int!
+  """
+  The id it was sent under, which nothing holds; null when it was sent with none
+  """
+  mealTemplateItemId: ID
 }
 
 """UPC/barcode format for lookup optimization"""
@@ -22723,6 +23172,12 @@ union UpdateRecipeReviewResult = AlreadyApplied | ConflictError | ForbiddenError
 
 """A change to one of the caller's restrictions."""
 input UpdateRestrictionInput {
+  """
+  The severity the user saw when they made the change. A restriction that holds another by
+  then is left as it is, and the answer is a ConflictError with code VERSION_CONFLICT, unless
+  it already holds the new one. Absent, the change applies whatever the restriction now holds.
+  """
+  expectedSeverity: RestrictionSeverity
   """
   The restriction to change; it must be the caller's own, and one already removed is NotFoundError
   """
