@@ -1605,6 +1605,12 @@ const overrides = [
     ignores: TEST_FILES,
     rules: { 'sous-chef/view-model-imports': ['error', { transport: true }] },
   },
+  {
+    // A context wires the phone's views together, so it stays beside them.
+    files: ['src/features/*/{screens,components,ui}/**/*.ts'],
+    ignores: [...TEST_FILES, '**/__mocks__/**', '**/*Context.ts'],
+    rules: { 'sous-chef/phone-folder-needs-phone': 'error' },
+  },
   ...['presentation', 'viewModel'].map(role =>
     inRole(role, {
       'sous-chef/no-version-outside-data': ['error', { computed: true }],

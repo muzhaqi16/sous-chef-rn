@@ -401,8 +401,8 @@ const ONE_DOOR_POLICIES = [
 ];
 
 /**
- * A data hook beside the UI whose query it runs: a display query belongs to
- * that UI, so its hook does too. It is held to the feature-hook rules.
+ * A hook beside the UI it serves because it needs the phone (a gesture, a
+ * sheet, a native module). It is held to the feature-hook rules.
  */
 const COLOCATED_DATA_HOOKS = [
   'src/features/*/{screens,components,ui}/**/use*.{ts,tsx}',
