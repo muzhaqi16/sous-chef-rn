@@ -367,14 +367,23 @@ describe('the + menu', () => {
     expect(screen.getByText(standInText('PantrySettings'))).toBeVisible();
   });
 
-  it('tells a member who may not add why, naming the home', async () => {
-    renderPantryTab({ role: 'GUEST' });
+  it.each<[string, Parameters<typeof renderPantryTab>[0], string]>([
+    [
+      'who may not add',
+      { role: 'GUEST' },
+      t('moveToPantry.cannotAddBody', { home: 'Smith Home' }),
+    ],
+    [
+      'whose view of the pantries is off',
+      { role: 'MEMBER', rights: { canViewPantry: false }, pantries: [] },
+      t('pantryScreen.pantriesHiddenDescription'),
+    ],
+  ])('tells a member %s why', async (_, home, why) => {
+    renderPantryTab(home);
 
     await pressAdd();
 
-    expect(toastService.info).toHaveBeenCalledWith(
-      t('moveToPantry.cannotAddBody', { home: 'Smith Home' }),
-    );
+    expect(toastService.info).toHaveBeenCalledWith(why);
     expect(screen.queryByRole('menuitem')).not.toBeOnTheScreen();
   });
 });

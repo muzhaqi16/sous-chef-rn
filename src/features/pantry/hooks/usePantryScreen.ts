@@ -34,14 +34,16 @@ const nextPantryStep = ({
   noHomes,
   noHomeSelected,
   noPantries,
+  pantriesHidden,
 }: {
   noHomes: boolean;
   noHomeSelected: boolean;
   noPantries: boolean;
+  pantriesHidden: boolean;
 }): PantryStep | null => {
   if (noHomes) return 'getStarted';
   if (noHomeSelected) return 'chooseHome';
-  return noPantries ? 'createPantry' : null;
+  return noPantries && !pantriesHidden ? 'createPantry' : null;
 };
 
 /** Facade hook for PantryMain: the screen only renders and wires navigation. */
@@ -164,12 +166,19 @@ export function usePantryScreen() {
     noPantries && currentHome?.myMembership?.canViewPantry === false;
 
   const permissions = usePantryPermissions();
-  const nextStep = nextPantryStep({ noHomes, noHomeSelected, noPantries });
-  const addRefusal = permissions.canAddItems
-    ? undefined
-    : currentHome?.name
-    ? t('moveToPantry.cannotAddBody', { home: currentHome.name })
-    : t('errors.codes.forbidden');
+  const nextStep = nextPantryStep({
+    noHomes,
+    noHomeSelected,
+    noPantries,
+    pantriesHidden,
+  });
+  const refusalOf = () => {
+    if (pantriesHidden) return t('pantryScreen.pantriesHiddenDescription');
+    if (permissions.canAddItems) return undefined;
+    return currentHome?.name
+      ? t('moveToPantry.cannotAddBody', { home: currentHome.name })
+      : t('errors.codes.forbidden');
+  };
 
   // Classified on the FETCHED set: a failed read must not reach the
   // "add your first item" empty state, which invites duplicates.
@@ -234,13 +243,13 @@ export function usePantryScreen() {
     noHomes,
     noPantries,
     pantriesHidden,
-    /** What gets a person a pantry to add to; null once there is one. */
+    /** What gets a person a pantry to add to; null with one, or none they may see. */
     nextStep,
 
     // Rights
     permissions,
-    /** Why the member may not add, naming the home whose people can let them. */
-    addRefusal,
+    /** Why the member may not add, and who can let them. */
+    addRefusal: refusalOf(),
 
     // Store state
     pantrySortOption,

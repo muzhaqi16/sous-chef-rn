@@ -409,7 +409,7 @@ function PantryMainContent({
           ? t('pantryScreen.stockGuideOffline')
           : t('pantryScreen.stockGuideSubtitle'),
         rectKey: 'addButton',
-        when: () => !nextStep && permissions.canAddItems,
+        when: () => !nextStep && !addRefusal,
       },
     ],
     targetRects: { addButton: addButtonRect },
