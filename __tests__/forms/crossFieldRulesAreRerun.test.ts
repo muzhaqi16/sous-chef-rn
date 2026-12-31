@@ -130,7 +130,7 @@ const FORM_OWNERS: Record<string, string> = {
     'src/features/mealPlan/screens/MealTemplateBuilderScreen.tsx',
   // Resolved by ScannedProductSheet; its fields are written and re-run here.
   scannedProductSchema: 'src/features/barcode/components/ScanAmountFields.tsx',
-  receiptLineSchema: 'src/features/receipts/components/ReceiptLineSheet.tsx',
+  receiptLineSchema: 'src/features/receipts/hooks/useReceiptLineForm.ts',
   restockSchema:
     'src/features/pantry/components/modals/RestockPantryItemModal.tsx',
   generateShoppingListSchema:
