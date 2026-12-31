@@ -13,8 +13,12 @@ export interface WriteSubject {
   key?: string;
   /** The field naming each listed entry's row; `id` unless stated. */
   rowKey?: string;
-  /** The device mints it, as it does a `Create*Input.id`. */
-  mints?: true;
+  /**
+   * The device mints it, as it does a `Create*Input.id`. A choice's name says
+   * that each listed entry is an `@oneOf`, holding its row's fields under the
+   * choice it states, and that this one mints.
+   */
+  mints?: true | string;
   /** The write deletes it, as a `Delete*Input` does. */
   deletes?: true;
   /** Whose version the input states, where not its own: the row `orderedBy` names. */

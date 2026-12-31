@@ -1,23 +1,28 @@
 import type { Diet } from '#domain/diet';
-import { dietGroup } from '#domain/dietary';
 import type {
   RestrictionKind,
   RestrictionSeverity,
 } from '#entities/account/domain/dietaryRestriction';
+import {
+  replacingDiets,
+  type RestrictionChange,
+  type RestrictionOutcome,
+} from '#features/profile/domain/restrictionChange';
 import type { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import type { useFoodDislikes } from '#features/profile/hooks/useFoodDislikes';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
+import { generateEntityId } from '#utils/generateEntityId';
 
 type Dietary = Pick<
   ReturnType<typeof useDietaryProfile>,
-  'restrictions' | 'addDietaryRestriction' | 'removeDietaryRestriction'
+  'restrictions' | 'saveRestrictions'
 >;
 
-/** The changes to a person's restrictions that take a question or several writes. */
+/** The changes the profile's sheets and rows make to a person's restrictions. */
 export function useRestrictionEdits(
-  { restrictions, addDietaryRestriction, removeDietaryRestriction }: Dietary,
+  { restrictions, saveRestrictions }: Dietary,
   { moveHere }: Pick<ReturnType<typeof useFoodDislikes>, 'moveHere'>,
 ) {
   const { t } = useTranslation('profile');
@@ -30,44 +35,57 @@ export function useRestrictionEdits(
     kinds: RestrictionKind[],
     severity: RestrictionSeverity,
   ): Promise<boolean> => {
-    let allAdded = false;
     try {
-      const added = await Promise.all(
-        kinds.map(kind => addDietaryRestriction(kind, severity)),
+      const outcomes = await saveRestrictions(
+        kinds.map(restriction => ({
+          type: 'add',
+          id: generateEntityId(),
+          restriction,
+          severity,
+        })),
       );
-      allAdded = added.every(Boolean);
+      return outcomes.every(outcome => outcome === 'saved');
     } catch (error) {
       errorService.reportError(error, {
         operation: 'DietaryProfile.addRestrictions',
       });
+      return false;
     }
-    return allAdded;
   };
 
-  // Adds before it removes: a dropped diet goes only once no add in its group
-  // failed, so a group never holds two and a failed add keeps its old diet.
+  const changeSeverity = async (
+    id: string,
+    severity: RestrictionSeverity,
+  ): Promise<RestrictionOutcome> => {
+    const [outcome] = await saveRestrictions([
+      { type: 'severity', id, severity },
+    ]);
+    return outcome ?? 'failed';
+  };
+
+  /** Adds the diets picked and drops the others; whether every one was added. */
   const changeDiets = async (
     added: Diet[],
     removedIds: string[],
   ): Promise<boolean> => {
-    const outcomes = await Promise.all(
-      added.map(diet => addDietaryRestriction({ diet }, 'PREFERENCE')),
+    const changes = replacingDiets(
+      [
+        ...added.map(
+          (diet): RestrictionChange => ({
+            type: 'add',
+            id: generateEntityId(),
+            restriction: { diet },
+            severity: 'PREFERENCE',
+          }),
+        ),
+        ...removedIds.map((id): RestrictionChange => ({ type: 'remove', id })),
+      ],
+      restrictions ?? [],
     );
-    const failedGroups = new Set(
-      added.flatMap((diet, index) =>
-        outcomes[index] ? [] : [dietGroup(diet)],
-      ),
-    );
-    const removable = removedIds.filter(id => {
-      const diet = restrictions?.find(row => row.id === id)?.diet;
-      return !diet || !failedGroups.has(dietGroup(diet));
-    });
-    const removed = await Promise.all(
-      removable.map(id => removeDietaryRestriction(id)),
-    );
-    // A silent failure here leaves two diets of one group held.
-    if (!removed.every(Boolean)) sayNotRemoved();
-    return failedGroups.size === 0;
+    const outcomes = await saveRestrictions(changes);
+    const failed = changes.filter((_change, at) => outcomes[at] !== 'saved');
+    if (failed.some(({ type }) => type === 'remove')) sayNotRemoved();
+    return failed.every(({ type }) => type !== 'add');
   };
 
   /** Asks before a restriction goes, by the label its row shows. */
@@ -98,8 +116,8 @@ export function useRestrictionEdits(
           text: t('labels.remove'),
           style: 'destructive',
           onPress: () => {
-            void removeDietaryRestriction(id).then(removed => {
-              if (!removed) sayNotRemoved();
+            void saveRestrictions([{ type: 'remove', id }]).then(outcomes => {
+              if (!outcomes.includes('saved')) sayNotRemoved();
             });
           },
         },
@@ -108,5 +126,5 @@ export function useRestrictionEdits(
     );
   };
 
-  return { addAll, changeDiets, confirmRemove };
+  return { addAll, changeSeverity, changeDiets, confirmRemove };
 }

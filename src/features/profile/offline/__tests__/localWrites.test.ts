@@ -4,6 +4,11 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
+import { prepareReplay } from '#apollo/offlineQueue/prepareReplay';
+import {
+  makeQueuedMutation,
+  queuedMutationFor,
+} from '#/test-utils/queuedMutation';
 import { completeSeed, landListSeed } from '#/test-utils/scopeRowSeed';
 import {
   dropReplicaForSeeds,
@@ -26,6 +31,7 @@ import { dislikeIdOf } from '#features/profile/offline/dislikedFoodRow';
 import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
 import {
   AddDietaryRestrictionDocument,
+  BulkUpdateDietaryRestrictionsDocument,
   RemoveDietaryRestrictionDocument,
   UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
@@ -311,6 +317,55 @@ describe('a dietary restriction', () => {
 
     expect(restrictionIds()).toEqual([]);
   });
+
+  /** Each change that states the severity a restriction was seen at. */
+  const changesSeenAt = (expectedSeverity: RestrictionSeverity) => {
+    const seen = { id: 'held', expectedSeverity };
+    const milder = { ...seen, severity: RestrictionSeverity.Preference };
+    const swap = {
+      id: 'minted',
+      restrictionKind: { diet: Diet.Vegan },
+      severity: RestrictionSeverity.Preference,
+      replaces: seen,
+    };
+    return [
+      { document: RemoveDietaryRestrictionDocument, input: seen },
+      { document: UpdateDietaryRestrictionDocument, input: milder },
+      { document: AddDietaryRestrictionDocument, input: swap },
+      {
+        document: BulkUpdateDietaryRestrictionsDocument,
+        input: {
+          restrictionChanges: [{ newRestriction: swap }, { removal: seen }],
+        },
+      },
+    ];
+  };
+
+  // The person was told another device changed it, and chose to go ahead.
+  it.each([
+    ['is held at by then when the person sends it again', true, 'PREFERENCE'],
+    ['was seen at when it replays on its own', false, 'ALLERGY'],
+  ] as const)(
+    'is changed as of the severity it %s',
+    async (_label, overwrites, sentAt) => {
+      const resent = await Promise.all(
+        changesSeenAt('ALLERGY').map(({ document, input }) =>
+          prepareReplay(
+            makeQueuedMutation({
+              ...queuedMutationFor(document),
+              overwrites,
+              variables: { input },
+            }),
+            { unitsRefreshed: false },
+          ),
+        ),
+      );
+
+      expect(resent).toEqual(
+        changesSeenAt(sentAt).map(({ input }) => ({ input })),
+      );
+    },
+  );
 });
 
 describe('a disliked food', () => {

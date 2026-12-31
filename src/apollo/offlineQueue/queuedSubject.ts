@@ -5,6 +5,7 @@ import type {
   RegisteredWrite,
   WriteSubject,
 } from '#apollo/pendingWrites/types';
+import type { AddRestrictionInput } from '#graphql/generated/schemaTypes';
 import type { QueuedMutation, RowAdoption } from './types';
 import { isRecord } from '#utils/isRecord';
 import { versionOf } from '#apollo/utils/returnedVersion';
@@ -50,9 +51,18 @@ const subjectOf = (mutation: DocumentNode): WriteSubject =>
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
 
+/** A listed entry's own fields: an `@oneOf` holds them under its choice. */
+const entryFields = (entry: unknown, { mints }: WriteSubject): unknown =>
+  typeof mints === 'string' && isRecord(entry)
+    ? Object.values(entry).find(isRecord)
+    : entry;
+
 /** A listed entry's row: the entry itself in a list of ids, else its `rowKey`. */
-const entryId = (entry: unknown, rowKey: string): unknown =>
-  isId(entry) ? entry : isRecord(entry) ? entry[rowKey] : undefined;
+function entryId(entry: unknown, subject: WriteSubject): unknown {
+  const fields = entryFields(entry, subject);
+  if (isId(fields)) return fields;
+  return isRecord(fields) ? fields[subject.rowKey ?? 'id'] : undefined;
+}
 
 /** Whether a queued write deletes the entity its subject names. */
 export const deletesItsSubject = ({
@@ -99,20 +109,24 @@ export function queuedSubject({
   }
 
   const subject = subjectOf(mutation);
-  const key = subject.key ?? 'id';
-  const rowKey = subject.rowKey ?? 'id';
+  const { key = 'id', mints } = subject;
   const value = fields[key];
 
-  const subjectIds = Array.isArray(value)
-    ? value.map((row: unknown) => entryId(row, rowKey)).filter(isId)
-    : [value].filter(isId);
+  const idsOf = (entries: readonly unknown[]) =>
+    entries.map(entry => entryId(entry, subject)).filter(isId);
+  const listed: unknown[] = Array.isArray(value) ? value : [value];
+  const subjectIds = idsOf(listed);
   const sourceIds = key !== 'id' && isId(fields.id) ? [fields.id] : [];
-  const mints =
-    subject.mints === true ||
+  if (typeof mints === 'string') {
+    const minted = listed.filter(entry => isRecord(entry) && !!entry[mints]);
+    return { subjectIds, sourceIds, mintedIds: idsOf(minted) };
+  }
+  const isMinted =
+    mints === true ||
     (key === 'id' &&
       (inputTypeNameOf(mutation)?.startsWith('Create') ?? false));
 
-  return { subjectIds, sourceIds, mintedIds: mints ? subjectIds : [] };
+  return { subjectIds, sourceIds, mintedIds: isMinted ? subjectIds : [] };
 }
 
 /** A write as its input states versions, and the row it stays in order behind. */
@@ -143,8 +157,7 @@ export function restatedVersions(
   const fields: unknown = variables?.input;
   if (!isRecord(fields)) return undefined;
   const subject = subjectOf(mutation);
-  const key = subject.key ?? 'id';
-  const rowKey = subject.rowKey ?? 'id';
+  const { key = 'id' } = subject;
   const value = fields[key];
   if (!Array.isArray(value)) {
     const version = versionOf(fields);
@@ -154,7 +167,7 @@ export function restatedVersions(
     return next === version ? fields : { ...fields, version: next };
   }
   const entries = value.map((entry: unknown) => {
-    const rowId = entryId(entry, rowKey);
+    const rowId = entryId(entry, subject);
     const version = versionOf(entry);
     if (!isRecord(entry) || !isId(rowId) || version === undefined) return entry;
     const next = restate(rowId, version);
@@ -176,14 +189,13 @@ export function withoutSubjects(
   const fields: unknown = write.variables.input;
   if (!isRecord(fields)) return write.variables;
   const subject = subjectOf(write.mutation);
-  const key = subject.key ?? 'id';
-  const rowKey = subject.rowKey ?? 'id';
+  const { key = 'id' } = subject;
   const value = fields[key];
   if (!Array.isArray(value)) {
     return isId(value) && drop.has(value) ? undefined : write.variables;
   }
   const kept = value.filter((row: unknown) => {
-    const id = entryId(row, rowKey);
+    const id = entryId(row, subject);
     return !(isId(id) && drop.has(id));
   });
   if (kept.length === value.length) return write.variables;
@@ -236,14 +248,19 @@ export type ParentReferenceKey = (typeof PARENT_REFERENCE_KEYS)[number];
 /** Names the write's own row, or the stack a nested entry draws on: a cook's. */
 const STACK_KEY = 'pantryItemId' satisfies SubjectIdKey;
 
-/** The ids `value` states under `keys`, at any depth. */
+/** Names, by its `id`, the row a new one takes the place of. */
+const REPLACED_KEY = 'replaces' satisfies keyof AddRestrictionInput;
+
+/** The ids `value` states under `keys`, and those it replaces, at any depth. */
 function idsUnder(value: unknown, keys: readonly string[]): string[] {
   if (Array.isArray(value)) {
     return value.flatMap((element: unknown) => idsUnder(element, keys));
   }
   if (!isRecord(value)) return [];
+  const replaced = value[REPLACED_KEY];
   return [
     ...keys.map(key => value[key]).filter(isId),
+    ...(isRecord(replaced) ? [replaced.id].filter(isId) : []),
     ...Object.values(value).flatMap(field => idsUnder(field, keys)),
   ];
 }
@@ -251,7 +268,8 @@ function idsUnder(value: unknown, keys: readonly string[]): string[] {
 /**
  * What a write waits on: the parents it attaches to at any depth (a batch
  * row, `meal.recipeId`, a purchase's `receipt.storeId`), the stacks a cook
- * draws on, and the entity it is derived from (a fork's source recipe).
+ * draws on, the row a new one replaces, and the entity it is derived from (a
+ * fork's source recipe).
  */
 export function dependencyIdsOf(write: {
   mutation: DocumentNode;
@@ -285,7 +303,8 @@ export function batchNamesOf({
 } | null {
   const fields: unknown = variables.input;
   if (!isRecord(fields)) return null;
-  const { key = 'id', rowKey = 'id' } = subjectOf(mutation);
+  const subject = subjectOf(mutation);
+  const { key = 'id' } = subject;
   const listed = fields[key];
   if (!Array.isArray(listed)) return null;
   const withoutEntries = { input: { ...fields, [key]: [] } };
@@ -295,7 +314,7 @@ export function batchNamesOf({
       ...[orderedBy].filter(isId),
     ],
     entries: listed.map((entry: unknown) => [
-      ...[entryId(entry, rowKey)].filter(isId),
+      ...[entryId(entry, subject)].filter(isId),
       ...idsUnder(entry, [...PARENT_REFERENCE_KEYS, STACK_KEY]),
     ]),
   };

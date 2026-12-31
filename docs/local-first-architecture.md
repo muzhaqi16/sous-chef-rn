@@ -216,7 +216,8 @@ because a write restored from the queue carries a deserialized document.
 |                               | `refused`                                                                                       | The server refused it for good, on the field given: settles what lies beyond the rows |
 
 Unstated, a subject is the input's `id`, minted by a `Create*Input` and deleted by a `Delete*Input`
-(`queuedSubject.ts`). Replay behaviour keeps its own registries, keyed by the same operation
+(`queuedSubject.ts`). A batch names its list with `key`; where an entry is an `@oneOf`, `mints` names
+the choice that mints, as `newRestriction` does in a save of several restrictions. Replay behaviour keeps its own registries, keyed by the same operation
 (`preparationRegistry.ts`, `replayRegistry.ts`): it loads unit lookups and reconcilers, and
 `LOCAL_WRITES` is on the launch path.
 

@@ -2,6 +2,7 @@ import { act, screen, userEvent, within } from '@testing-library/react-native';
 import { translateIn } from '#i18n';
 import { anAccount, type RestrictionSeed } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
+import { restrictionSaves } from '#/test-utils/builders/restrictions';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
@@ -10,6 +11,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import {
   AddDietaryRestrictionDocument,
+  BulkUpdateDietaryRestrictionsDocument,
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
@@ -28,6 +30,9 @@ const queueing = () =>
   new EdgeServer()
     .answers(AddDietaryRestrictionDocument, { addRestriction: null })
     .answers(RemoveDietaryRestrictionDocument, { removeRestriction: null })
+    .answers(BulkUpdateDietaryRestrictionsDocument, {
+      bulkUpdateRestrictions: null,
+    })
     .answers(UpdateDietaryProfileDocument, { updateDietaryProfile: null })
     .answers(CommonlyAvoidedFoodsDocument, {
       itemsConnection: { edges: [{ node: { id: 'bacon', name: 'Bacon' } }] },
@@ -198,10 +203,9 @@ describe('DietaryStepScreen', () => {
     await continueStep(user);
     await server.answered(RemoveDietaryRestrictionDocument);
 
-    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([
-      { input: { id: 'r-veg' } },
+    expect(restrictionSaves(server)).toEqual([
+      [{ removal: { id: 'r-veg', expectedSeverity: 'PREFERENCE' } }],
     ]);
-    expect(added(server)).toEqual([]);
   });
 
   it('saves a private religious diet beside a diet', async () => {
@@ -283,11 +287,13 @@ describe('DietaryStepScreen', () => {
     await tap(user, t('recipes.diet.KETO'));
     await tap(user, t('labels.vegan'));
     await continueStep(user);
-    await server.answered(AddDietaryRestrictionDocument, 2);
+    await server.answered(BulkUpdateDietaryRestrictionsDocument);
 
-    expect(added(server)).toEqual([
-      expect.objectContaining({ restrictionKind: { diet: 'KETO' } }),
-      expect.objectContaining({ restrictionKind: { diet: 'VEGAN' } }),
+    expect(restrictionSaves(server)).toMatchObject([
+      [
+        { newRestriction: { restrictionKind: { diet: 'KETO' } } },
+        { newRestriction: { restrictionKind: { diet: 'VEGAN' } } },
+      ],
     ]);
   });
 

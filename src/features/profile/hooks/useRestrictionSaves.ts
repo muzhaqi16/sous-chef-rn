@@ -5,7 +5,7 @@ import type {
   RestrictionKind,
   RestrictionSeverity,
 } from '#entities/account/domain/dietaryRestriction';
-import type { SeverityChange } from '#features/profile/hooks/useDietaryProfile';
+import type { RestrictionOutcome } from '#features/profile/domain/restrictionChange';
 import {
   dietChanges,
   type SectionRestriction,
@@ -43,8 +43,8 @@ export interface RestrictionWrites {
   onChangeSeverity: (
     id: string,
     severity: RestrictionSeverity,
-  ) => Promise<SeverityChange>;
-  /** Adds the diets picked, then removes the rows of those dropped. */
+  ) => Promise<RestrictionOutcome>;
+  /** Adds the diets picked and removes the rows of those dropped. */
   onChangeDiets: (added: Diet[], removedIds: string[]) => Promise<boolean>;
 }
 
@@ -89,16 +89,26 @@ export function useRestrictionSaves({
     );
   };
 
+  const isHeld = ({ diet, intolerance, healthGoal }: RestrictionKind) =>
+    restrictions.some(
+      row =>
+        (!!diet && row.diet === diet) ||
+        (!!intolerance && row.intolerance === intolerance) ||
+        (!!healthGoal && row.healthGoal === healthGoal),
+    );
+
   const addAll = (
     section: Exclude<ChoiceSection, 'diet'>,
     picked: RestrictionKind[],
   ) => {
-    if (picked.length === 0) {
+    // Done again after a part was refused: the sheet still has the rest picked.
+    const missing = picked.filter(kind => !isHeld(kind));
+    if (missing.length === 0) {
       onSaved(section);
       return;
     }
     const { severity, failed } = ADDS[section];
-    save(section, () => onAdd(picked, severity), failed);
+    save(section, () => onAdd(missing, severity), failed);
   };
 
   return {

@@ -35,17 +35,14 @@ export const DietaryProfileScreen: React.FC = () => {
     state,
     refetch,
     updateDietaryProfile,
-    changeRestrictionSeverity,
   } = dietary;
   const sheets = useActiveSheet<DietaryProfileSheet>();
   const sharing = useDietarySharing();
   const dislikes = useFoodDislikes();
   const withoutAccount = useUsesWithoutAccount();
 
-  const { addAll, changeDiets, confirmRemove } = useRestrictionEdits(
-    dietary,
-    dislikes,
-  );
+  const { addAll, changeSeverity, changeDiets, confirmRemove } =
+    useRestrictionEdits(dietary, dislikes);
 
   const handleSaveCookingPrefs = async (values: {
     maxCookTimeMinutes?: number | null;
@@ -111,7 +108,7 @@ export const DietaryProfileScreen: React.FC = () => {
             existingRestrictions={profile.restrictions}
             onAdd={addAll}
             onRemove={confirmRemove}
-            onChangeSeverity={changeRestrictionSeverity}
+            onChangeSeverity={changeSeverity}
             onChangeDiets={changeDiets}
             sheets={sheets}
           />

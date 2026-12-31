@@ -7,8 +7,13 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import {
+  restrictionSaves,
+  restrictionsAnswered,
+} from '#/test-utils/builders/restrictions';
+import {
   UpdateDietaryProfileDocument,
   AddDietaryRestrictionDocument,
+  BulkUpdateDietaryRestrictionsDocument,
   RemoveDietaryRestrictionDocument,
   UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
@@ -76,25 +81,6 @@ const profileAnswered = (fields: Partial<typeof PROFILE>) => {
     },
   });
 };
-
-/** Accepts every add, its restriction under the id the client sent. */
-const acceptingAdds = (server: EdgeServer) =>
-  server.answersFrom(AddDietaryRestrictionDocument, variables => ({
-    addRestriction: {
-      __typename: 'AddRestrictionPayload',
-      dietaryRestriction: {
-        id: String(variables.input.id),
-        diet: variables.input.restrictionKind.diet ?? null,
-        intolerance: variables.input.restrictionKind.intolerance ?? null,
-        healthGoal: null,
-        religiousDiet: null,
-        item: null,
-        severity: 'ALLERGY',
-        notes: null,
-        createdAt: '2025-01-02T00:00:00.000Z',
-      },
-    },
-  }));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -164,27 +150,38 @@ describe('useDietaryProfile', () => {
     });
   });
 
-  it('creates the profile once before parallel first restrictions', async () => {
-    const server = acceptingAdds(profileAnswered({ id: 'dp-new' }));
+  it('creates the profile once, then saves the first restrictions in one request', async () => {
+    const server = profileAnswered({ id: 'dp-new' }).answersFrom(
+      BulkUpdateDietaryRestrictionsDocument,
+      ({ input }) => restrictionsAnswered(input),
+    );
     const result = open(server, holding(null));
 
     const outcomes = await act(() =>
-      Promise.all([
-        result.current.addDietaryRestriction({ diet: 'VEGAN' }, 'ALLERGY'),
-        result.current.addDietaryRestriction(
-          { intolerance: 'GLUTEN' },
-          'ALLERGY',
-        ),
+      result.current.saveRestrictions([
+        {
+          type: 'add',
+          id: 'r-vegan',
+          restriction: { diet: 'VEGAN' },
+          severity: 'ALLERGY',
+        },
+        {
+          type: 'add',
+          id: 'r-gluten',
+          restriction: { intolerance: 'GLUTEN' },
+          severity: 'ALLERGY',
+        },
       ]),
     );
 
-    expect(outcomes).toEqual([true, true]);
+    expect(outcomes).toEqual(['saved', 'saved']);
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toHaveLength(1);
+    expect(restrictionSaves(server)).toHaveLength(1);
     expect(result.current.profile?.id).toBe('dp-new');
-    expect(
-      result.current.restrictions?.map(r => r.diet ?? r.intolerance),
-    ).toEqual(expect.arrayContaining(['VEGAN', 'GLUTEN']));
-    expect(result.current.restrictions).toHaveLength(2);
+    expect(result.current.restrictions).toMatchObject([
+      { id: 'r-vegan', diet: 'VEGAN' },
+      { id: 'r-gluten', intolerance: 'GLUTEN' },
+    ]);
   });
 
   // The API reads null as "clear it": a removed limit or target must reach it.
@@ -262,7 +259,7 @@ describe('useDietaryProfile', () => {
 
   // Both callers alert on the false return, and a bulk add would stack one
   // alert per restriction on top of theirs.
-  it('addDietaryRestriction leaves the alert to its caller', async () => {
+  it('saveRestrictions leaves the alert to its caller', async () => {
     const result = open(
       new EdgeServer().answers(AddDietaryRestrictionDocument, {
         addRestriction: {
@@ -274,37 +271,48 @@ describe('useDietaryProfile', () => {
       }),
     );
 
-    const success = await act(() =>
-      result.current.addDietaryRestriction({ diet: 'VEGAN' }, 'PREFERENCE'),
+    const outcomes = await act(() =>
+      result.current.saveRestrictions([
+        {
+          type: 'add',
+          id: 'r-new',
+          restriction: { diet: 'VEGAN' },
+          severity: 'PREFERENCE',
+        },
+      ]),
     );
 
-    expect(success).toBe(false);
+    expect(outcomes).toEqual(['failed']);
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 
   // Offline the queue answers the local-first add with a null payload, and the
   // onboarding dietary step's Continue still moves on.
-  it('addDietaryRestriction counts a queued add as saved', async () => {
+  it('saveRestrictions counts a queued add as saved', async () => {
     const server = new EdgeServer().answers(AddDietaryRestrictionDocument, {
       addRestriction: null,
     });
     const result = open(server);
 
-    const success = await act(() =>
-      result.current.addDietaryRestriction(
-        { intolerance: 'PEANUT' },
-        'ALLERGY',
-        { notes: 'No nuts' },
-      ),
+    const outcomes = await act(() =>
+      result.current.saveRestrictions([
+        {
+          type: 'add',
+          id: 'r-peanut',
+          restriction: { intolerance: 'PEANUT' },
+          severity: 'ALLERGY',
+          notes: 'No nuts',
+        },
+      ]),
     );
 
-    expect(success).toBe(true);
+    expect(outcomes).toEqual(['saved']);
     expect(alertService.alert).not.toHaveBeenCalled();
     // The API takes what a restriction restricts as a one-key `kind`.
     expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([
       {
         input: {
-          id: expect.any(String),
+          id: 'r-peanut',
           restrictionKind: { intolerance: 'PEANUT' },
           severity: 'ALLERGY',
           notes: 'No nuts',
@@ -337,10 +345,14 @@ describe('useDietaryProfile', () => {
     const result = open(server);
 
     await act(() =>
-      result.current.addDietaryRestriction(
-        { item: 'product-smoked-bacon-16oz' },
-        'PREFERENCE',
-      ),
+      result.current.saveRestrictions([
+        {
+          type: 'add',
+          id: 'r-minted',
+          restriction: { item: 'product-smoked-bacon-16oz' },
+          severity: 'PREFERENCE',
+        },
+      ]),
     );
 
     expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([
@@ -388,11 +400,18 @@ describe('useDietaryProfile', () => {
         }));
       const result = open(server);
 
-      const success = await act(() =>
-        result.current.addDietaryRestriction({ item: 'smoked-bacon' }, asked),
+      const outcomes = await act(() =>
+        result.current.saveRestrictions([
+          {
+            type: 'add',
+            id: 'r-minted',
+            restriction: { item: 'smoked-bacon' },
+            severity: asked,
+          },
+        ]),
       );
 
-      expect(success).toBe(true);
+      expect(outcomes).toEqual(['saved']);
       expect(
         result.current.restrictions?.find(({ item }) => item)?.severity,
       ).toBe(ends);
@@ -432,13 +451,13 @@ describe('useDietaryProfile', () => {
     const result = open(edge);
     expect(result.current.restrictions).toHaveLength(1);
 
-    const success = await act(() =>
-      result.current.removeDietaryRestriction('r1'),
+    const outcomes = await act(() =>
+      result.current.saveRestrictions([{ type: 'remove', id: 'r1' }]),
     );
 
-    expect(success).toBe(true);
+    expect(outcomes).toEqual(['saved']);
     expect(edge.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([
-      { input: { id: 'r1' } },
+      { input: { id: 'r1', expectedSeverity: 'ALLERGY' } },
     ]);
     expect(result.current.restrictions).toHaveLength(0);
     expect(alertService.alert).not.toHaveBeenCalled();

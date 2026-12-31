@@ -13,8 +13,16 @@ import {
   deleteRow,
   deleteWithChildren,
 } from '#apollo/pendingWrites/rowRemovals';
-import { inputIdOf } from '#apollo/pendingWrites/inputId';
-import { appliedPayload } from '#apollo/utils/mutationPayload';
+import {
+  keepElements,
+  keptIds,
+  rowsAmong,
+} from '#apollo/offlineQueue/failedElements';
+import {
+  appliedPayload,
+  extractMutationPayload,
+  refusedElementsOf,
+} from '#apollo/utils/mutationPayload';
 import {
   accountPartMutator,
   accountRowOrder,
@@ -26,6 +34,7 @@ import {
   brandListEntryRows,
   type BrandListEntryFields,
   type BrandListFields,
+  type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
 import {
   DISLIKED_FOOD_TABLE,
@@ -33,10 +42,14 @@ import {
 } from '#entities/dislikedFood/dislikedFoodRows.generated';
 import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
 import type { DietaryProfileChanges } from '#entities/account/domain/account';
-import type { UpdateDietaryProfileInput } from '#graphql/generated/schemaTypes';
+import type {
+  BulkUpdateRestrictionsInput,
+  RestrictionChangeInput,
+  UpdateDietaryProfileInput,
+} from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import type { PendingWrite } from '#replica/pendingWrite';
-import type { RowKey, RowMutator } from '#replica/rowWrites';
+import type { RowEdit, RowKey, RowMutator } from '#replica/rowWrites';
 import { columnFieldsOf, type RowTable } from '#replica/rowTables';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -48,9 +61,11 @@ import {
 } from '#features/profile/hooks/useBrandLists.generated';
 import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
 import { dislikeIdOf } from '#features/profile/offline/dislikedFoodRow';
+import { retryAtHeldSeverity } from '#features/profile/offline/replayPreparers';
 import { UpdateDietarySharingDocument } from '#features/profile/hooks/useDietarySharing.generated';
 import {
   AddDietaryRestrictionDocument,
+  BulkUpdateDietaryRestrictionsDocument,
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
   UpdateDietaryRestrictionDocument,
@@ -86,36 +101,70 @@ export const updateDietaryProfileWrite = defineRowWrite(
   },
 );
 
-/** A food the device has never read has no name, so its row waits for the answer. */
-export const addDietaryRestrictionWrite = defineRowWrite(
-  AddDietaryRestrictionDocument,
-  { subject: { mints: true }, rows: putsRow(DIETARY_RESTRICTION_TABLE) },
-);
+/** What is restricted, for the list of changes not saved. */
+type NamedRestriction = { fields?: { itemName?: string } };
 
-export type UpdateRestrictionInputs = {
-  /** What is restricted, for the list of changes not saved. */
-  fields?: { itemName: string };
+/** The row a new restriction takes the place of, by its id. */
+const replacedBy = (restriction: unknown): string | undefined => {
+  const replaced = isRecord(restriction) ? restriction.replaces : undefined;
+  return isRecord(replaced) && typeof replaced.id === 'string'
+    ? replaced.id
+    : undefined;
 };
 
-const updateRestrictionRows: RowMutator<UpdateRestrictionInputs> = {
-  apply: (edit, { variables }) => {
-    const id = inputIdOf(variables);
-    const input: unknown = variables.input;
-    if (!id || !isRecord(input)) return;
-    edit.patch(
-      DIETARY_RESTRICTION_TABLE,
-      id,
-      columnFieldsOf(DIETARY_RESTRICTION_TABLE, input),
-    );
+/** A new restriction on the device: its row, and without the one it replaces. */
+function addRestriction(
+  edit: RowEdit,
+  restriction: unknown,
+  row: DietaryRestrictionFields | undefined,
+): void {
+  if (row && !edit.read(DIETARY_RESTRICTION_TABLE, row.id)) {
+    edit.put(DIETARY_RESTRICTION_TABLE, row);
+  }
+  const replaced = replacedBy(restriction);
+  if (replaced) edit.remove(DIETARY_RESTRICTION_TABLE, replaced);
+}
+
+export type AddRestrictionInputs = NamedRestriction & {
+  /** None for a food the device has never read: only the answer names it. */
+  row?: DietaryRestrictionFields;
+};
+
+const addRestrictionRows: RowMutator<AddRestrictionInputs> = {
+  apply: (edit, { variables, inputs: { row } }) => {
+    addRestriction(edit, variables.input, row);
   },
+};
+
+export const addDietaryRestrictionWrite = defineRowWrite(
+  AddDietaryRestrictionDocument,
+  {
+    subject: { mints: true },
+    rows: addRestrictionRows,
+    prepare: retryAtHeldSeverity,
+  },
+);
+
+/** A restriction's severity as an update's input states it. */
+function changeSeverity(edit: RowEdit, input: unknown): void {
+  if (!isRecord(input) || typeof input.id !== 'string') return;
+  edit.patch(
+    DIETARY_RESTRICTION_TABLE,
+    input.id,
+    columnFieldsOf(DIETARY_RESTRICTION_TABLE, input),
+  );
+}
+
+const updateRestrictionRows: RowMutator<NamedRestriction> = {
+  apply: (edit, { variables }) => changeSeverity(edit, variables.input),
 };
 
 export const updateDietaryRestrictionWrite = defineRowWrite(
   UpdateDietaryRestrictionDocument,
-  { rows: updateRestrictionRows },
+  { rows: updateRestrictionRows, prepare: retryAtHeldSeverity },
 );
 
-export type RemoveRestrictionInputs = {
+export type RemoveRestrictionInputs = NamedRestriction & {
   /** The food's id, where it moves to the foods the person doesn't like. */
   movedFoodId?: string;
 };
@@ -129,6 +178,83 @@ export const removeDietaryRestrictionWrite = defineRowWrite(
     }: PendingWrite<RemoveRestrictionInputs>) => movedFoodId,
     restsOn: [UpdateFoodDislikeDocument],
     rows: deleteRow(DIETARY_RESTRICTION_TABLE),
+    prepare: retryAtHeldSeverity,
+  },
+);
+
+/** The list of a batch's changes, each an `@oneOf`. */
+const CHANGES_KEY =
+  'restrictionChanges' satisfies keyof BulkUpdateRestrictionsInput;
+
+/** The change an entry states, as the device's rows take it. */
+type ListedChange = { readonly [K in keyof RestrictionChangeInput]?: unknown };
+
+const changesIn = ({ input }: OperationVariables): ListedChange[] => {
+  const changes: unknown = isRecord(input) ? input[CHANGES_KEY] : undefined;
+  return Array.isArray(changes) ? changes.filter(isRecord) : [];
+};
+
+export type BulkUpdateRestrictionsInputs = {
+  /** The new restrictions' rows, but those of foods the device has never read. */
+  added: DietaryRestrictionFields[];
+  /** What each change is about, for the list of changes not saved. */
+  rows: { id: string; itemName?: string }[];
+};
+
+const idIn = (fields: unknown): string | undefined =>
+  isRecord(fields) && typeof fields.id === 'string' ? fields.id : undefined;
+
+const bulkUpdateRestrictionRows: RowMutator<BulkUpdateRestrictionsInputs> = {
+  apply: (edit, { variables, inputs: { added } }) => {
+    for (const { newRestriction, severityChange, removal } of changesIn(
+      variables,
+    )) {
+      if (newRestriction) {
+        const id = idIn(newRestriction);
+        addRestriction(
+          edit,
+          newRestriction,
+          added.find(row => row.id === id),
+        );
+      } else if (severityChange) {
+        changeSeverity(edit, severityChange);
+      } else {
+        const id = idIn(removal);
+        if (id) edit.remove(DIETARY_RESTRICTION_TABLE, id);
+      }
+    }
+  },
+  // A refused removal or replacement leaves its row with the server.
+  keeps: ({ variables }, data) => {
+    const changes = changesIn(variables);
+    return refusedElementsOf(extractMutationPayload(data)).flatMap(({ at }) => {
+      const { newRestriction, removal } = changes[at] ?? {};
+      const id = idIn(removal) ?? replacedBy(newRestriction);
+      return id ? [{ table: DIETARY_RESTRICTION_TABLE.name, id }] : [];
+    });
+  },
+};
+
+export const bulkUpdateDietaryRestrictionsWrite = defineRowWrite(
+  BulkUpdateDietaryRestrictionsDocument,
+  {
+    subject: {
+      key: CHANGES_KEY,
+      mints: 'newRestriction' satisfies keyof RestrictionChangeInput,
+    },
+    rows: bulkUpdateRestrictionRows,
+    prepare: retryAtHeldSeverity,
+    refusedRows: keepElements(CHANGES_KEY, (inputs, { kept }) => {
+      const ids = keptIds(
+        kept.flatMap(change => (isRecord(change) ? Object.values(change) : [])),
+        'id',
+      );
+      return {
+        ...inputs,
+        added: rowsAmong(inputs.added, ids),
+        rows: rowsAmong(inputs.rows, ids),
+      };
+    }),
   },
 );
 
@@ -243,6 +369,7 @@ export const PROFILE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   addDietaryRestrictionWrite,
   updateDietaryRestrictionWrite,
   removeDietaryRestrictionWrite,
+  bulkUpdateDietaryRestrictionsWrite,
   updateFoodDislikeWrite,
   updateDietarySharingWrite,
   createBrandListWrite,

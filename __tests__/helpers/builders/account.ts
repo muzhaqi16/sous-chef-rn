@@ -1,4 +1,6 @@
 /** The signed-in person's account, in the app's terms. */
+import type { DeepPartial } from '@apollo/client/utilities';
+import type { Unmasked } from '@apollo/client/masking';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { ReadingSystem } from '#domain/measure';
 import { mirroredFrom } from '#domain/serverSettings';
@@ -17,6 +19,7 @@ import {
   type RestrictionSeverity,
   type UnitSystem,
 } from '#graphql/generated/schemaTypes';
+import type { RestatedRestriction_RowFragment } from '#operations/user/user.generated';
 import { useStore } from '#store';
 import { landListRows, leaveScopeUpdated } from '../listRowSeed';
 import { landListSeed } from '../scopeRowSeed';
@@ -233,10 +236,11 @@ const notificationPreferencesRow = (
 // The account's feed reads restrictions oldest first.
 const ADDED_FROM = Date.UTC(2026, 0, 1);
 
-const restrictionRow = (
+/** A restriction as the API states it, the `index`th added. */
+export const restrictionRow = (
   { id, item, severity = 'PREFERENCE', notes = null, ...kind }: RestrictionSeed,
-  index: number,
-) => ({
+  index = 0,
+): DeepPartial<Unmasked<RestatedRestriction_RowFragment>> => ({
   __typename: 'DietaryRestriction',
   id,
   createdAt: new Date(ADDED_FROM + index * 1000).toISOString(),

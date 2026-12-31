@@ -24,6 +24,7 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   AddDietaryRestrictionDocument,
+  BulkUpdateDietaryRestrictionsDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
@@ -98,6 +99,28 @@ describe('queuedSubject', () => {
         },
       }),
     ).toMatchObject({ subjectIds: ['sli-1', 'sli-2'], mintedIds: [] });
+  });
+
+  // Each change is under the choice it states, and only a new one is minted.
+  it('reads a save of several restrictions as changing each, minting the new ones', () => {
+    expect(
+      queuedSubject({
+        mutation: BulkUpdateDietaryRestrictionsDocument,
+        variables: {
+          input: {
+            restrictionChanges: [
+              { newRestriction: { id: 'r-new', severity: 'ALLERGY' } },
+              { severityChange: { id: 'r-milder', severity: 'PREFERENCE' } },
+              { removal: { id: 'r-gone' } },
+            ],
+          },
+        },
+      }),
+    ).toEqual({
+      subjectIds: ['r-new', 'r-milder', 'r-gone'],
+      sourceIds: [],
+      mintedIds: ['r-new'],
+    });
   });
 
   it('reads a fork as creating the new recipe and deriving from the source', () => {
@@ -322,6 +345,23 @@ describe('a write without some of its rows', () => {
     expect(
       withoutSubjects(clear(['sli-1', 'sli-2']), new Set(['sli-1'])),
     ).toEqual({ input: { shoppingListId: 'list-1', ids: ['sli-2'] } });
+  });
+
+  it('keeps the changes a list states of rows not dropped', () => {
+    const kept = { severityChange: { id: 'r-kept', severity: 'ALLERGY' } };
+    expect(
+      withoutSubjects(
+        {
+          mutation: BulkUpdateDietaryRestrictionsDocument,
+          variables: {
+            input: {
+              restrictionChanges: [{ removal: { id: 'r-dropped' } }, kept],
+            },
+          },
+        },
+        new Set(['r-dropped']),
+      ),
+    ).toEqual({ input: { restrictionChanges: [kept] } });
   });
 
   it('is gone once it names no row left', () => {

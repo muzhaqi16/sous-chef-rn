@@ -89,9 +89,10 @@ export function useFoodDislikes() {
   };
 
   /**
-   * Moves an avoided food here; both lists show it at once. The restriction is
-   * removed only behind the dislike, so a refusal leaves the food avoided. One
-   * listed already is sent too, as its own dislike may yet be refused.
+   * Moves a food avoided by choice here; both lists show it at once. The
+   * restriction is removed only behind the dislike, and only while no allergy,
+   * so a refusal leaves the food avoided. One listed already is sent too, as
+   * its own dislike may yet be refused.
    */
   const moveHere = async (
     food: ShownFood,
@@ -111,7 +112,7 @@ export function useFoodDislikes() {
       },
     );
     const removed = await noLongerAvoiding.send(
-      { input: { id: restrictionId } },
+      { input: { id: restrictionId, expectedSeverity: 'PREFERENCE' } },
       { movedFoodId: food.id },
       {
         ready: async write =>
