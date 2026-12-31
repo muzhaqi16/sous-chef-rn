@@ -258,6 +258,8 @@
     "reasonCookedAgain_other": "L'hai cucinata {{count}} volte",
     "reasonInPantry": "Usa quello che hai in dispensa",
     "reasonSaved": "Dalle tue ricette salvate",
+    "reasonUsesExpiring_one": "Usa {{names}} prima che scada",
+    "reasonUsesExpiring_other": "Usa {{names}} prima che scadano",
     "reasonWellRated": "Ben valutata",
     "reasonNew": "Qualcosa di nuovo da provare",
     "notChecked": "Ingredienti non controllati"

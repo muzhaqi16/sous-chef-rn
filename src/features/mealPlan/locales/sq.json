@@ -258,6 +258,8 @@
     "reasonCookedAgain_other": "E ke gatuar {{count}} herë",
     "reasonInPantry": "Përdor çfarë ke në qilar",
     "reasonSaved": "Nga recetat e tua të ruajtura",
+    "reasonUsesExpiring_one": "Përdor {{names}} para se të skadojë",
+    "reasonUsesExpiring_other": "Përdor {{names}} para se të skadojnë",
     "reasonWellRated": "E vlerësuar mirë",
     "reasonNew": "Diçka e re për të provuar",
     "notChecked": "Përbërësit nuk u kontrolluan"

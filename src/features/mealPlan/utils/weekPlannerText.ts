@@ -24,7 +24,7 @@ export function dinnerReasonText(
 ): string {
   switch (reason.kind) {
     case 'usesExpiring':
-      return t('labels.usesExpiringSoon', {
+      return t('weekPlanner.reasonUsesExpiring', {
         names: reason.itemNames.join(', '),
         count: reason.itemNames.length,
       });

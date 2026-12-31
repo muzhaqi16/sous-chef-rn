@@ -20,7 +20,6 @@ const frittata = {
 const suggestion = (
   missingIngredientCount: number,
   used: string[],
-  expiringItemNames: string[] = [],
   {
     dislikedFoodNames = [],
     averageRating = null,
@@ -36,7 +35,6 @@ const suggestion = (
     recipe: { ...frittata, totalTimeMinutes },
     missingIngredientCount,
     usedIngredientCount: used.length,
-    expiringItemNames,
     dislikedFoodNames,
     averageRating,
     likes,
@@ -97,52 +95,32 @@ describe('a suggestion card', () => {
 
   it.each([
     {
-      name: 'names the stock about to expire that it uses',
-      row: suggestion(4, ['spinach'], ['Spinach']),
-      status: { text: 'Uses Spinach before it expires', tone: 'warning' },
-      facts: '2 servings',
-    },
-    {
-      name: 'names an item once however many of its stacks are expiring',
-      row: suggestion(4, ['milk'], ['milk', 'Milk ', 'eggs']),
-      status: { text: 'Uses milk, eggs before they expire', tone: 'warning' },
-      facts: '2 servings',
-    },
-    {
       name: "names a food the person doesn't like, as their taste",
-      row: suggestion(4, ['rice'], [], { dislikedFoodNames: ['Mushrooms'] }),
+      row: suggestion(4, ['rice'], { dislikedFoodNames: ['Mushrooms'] }),
       status: { text: "You don't like: Mushrooms", tone: 'neutral' },
       facts: '2 servings',
     },
     {
-      name: "names every food the person doesn't like",
-      row: suggestion(4, ['rice'], [], {
-        dislikedFoodNames: ['Mushrooms', 'Olives'],
+      name: "names each food the person doesn't like once",
+      row: suggestion(4, ['rice'], {
+        dislikedFoodNames: ['Mushrooms', 'Olives', 'mushrooms '],
       }),
       status: { text: "You don't like: Mushrooms, Olives", tone: 'neutral' },
       facts: '2 servings',
     },
     {
-      name: 'names the disliked food rather than the stock about to expire',
-      row: suggestion(4, ['cream'], ['Cream'], {
-        dislikedFoodNames: ['Mushrooms'],
-      }),
-      status: { text: "You don't like: Mushrooms", tone: 'neutral' },
-      facts: '2 servings',
-    },
-    {
       name: 'ends with the mean of its reviews',
-      row: suggestion(3, ['eggs'], [], { averageRating: 4.46, likes: 900 }),
+      row: suggestion(3, ['eggs'], { averageRating: 4.46, likes: 900 }),
       facts: '2 servings • ⭐ 4.5',
     },
     {
       name: 'ends with its catalog likes when it has no reviews',
-      row: suggestion(3, ['eggs'], [], { likes: 24647 }),
+      row: suggestion(3, ['eggs'], { likes: 24647 }),
       facts: '2 servings • ❤️ 24,647',
     },
     {
       name: 'keeps its time and servings with no rating',
-      row: suggestion(6, [], [], { totalTimeMinutes: 35 }),
+      row: suggestion(6, [], { totalTimeMinutes: 35 }),
       facts: '35 min • 2 servings',
     },
   ])('$name', ({ row, status, facts }) => {

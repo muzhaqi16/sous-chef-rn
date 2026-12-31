@@ -258,6 +258,8 @@
     "reasonCookedAgain_other": "You've cooked it {{count}} times",
     "reasonInPantry": "Uses what's in your pantry",
     "reasonSaved": "From your saved recipes",
+    "reasonUsesExpiring_one": "Uses {{names}} before it expires",
+    "reasonUsesExpiring_other": "Uses {{names}} before they expire",
     "reasonWellRated": "Well rated",
     "reasonNew": "Something new to try",
     "notChecked": "Ingredients not checked"

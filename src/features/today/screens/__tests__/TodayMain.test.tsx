@@ -241,7 +241,6 @@ function serving(
         coveragePercent: coverage,
         missingIngredientCount: 6,
         usedIngredients: [{ id: `line-${index + 1}` }],
-        expiringStacks: [],
         dislikedFoods: [],
         recipe: {
           id: `s${index + 1}`,

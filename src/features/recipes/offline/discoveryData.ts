@@ -1,5 +1,4 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
 import { useRecipesNeverSuggested } from '#entities/recipe/recipeData';
@@ -42,16 +41,12 @@ type RankedAnswer = RecipeSuggestionsQuery['recipeSuggestions'][number];
 const suggestionOf = (
   answer: RankedAnswer,
   recipe: RecipeSummary,
-  nameOf: ReadonlyMap<string, string>,
   catalogNameOf: CatalogNameOf,
 ): RecipeSuggestion => {
   return {
     recipe,
     missingIngredientCount: answer.missingIngredientCount,
     usedIngredientCount: answer.usedIngredients.length,
-    expiringItemNames: answer.expiringStacks.flatMap(
-      stack => nameOf.get(stack.id) ?? [],
-    ),
     dislikedFoodNames: answer.dislikedFoods.map(({ item }) =>
       catalogNameOf(item),
     ),
@@ -70,8 +65,7 @@ export interface SuggestionsAsked
 /**
  * The server's suggestions from what the selected home holds (every pantry the
  * user may view when none is selected), in its order, each recipe the device
- * holds as its row and each expiring stack by the name its row holds. Not
- * `enabled`, it asks for nothing. The server screens the user's own
+ * holds as its row. Not `enabled`, it asks for nothing. The server screens the user's own
  * restrictions on its own; `shouldExcludeDietaryConflicts` adds the ones the home's
  * members share, so every surface asks for it.
  */
@@ -106,12 +100,6 @@ export function useSuggestionsRead(
       : null,
   );
   const ranked = data?.recipeSuggestions;
-  const stacks = usePantryItems(
-    (ranked ?? []).flatMap(answer =>
-      answer.expiringStacks.map(stack => stack.id),
-    ),
-  );
-  const nameOf = new Map(stacks.map(stack => [stack.id, stack.name]));
   const catalogNameOf = useCatalogName();
   // The server's next answer leaves these out; the one shown may predate them.
   const neverSuggested = useRecipesNeverSuggested(useUserId());
@@ -127,7 +115,7 @@ export function useSuggestionsRead(
     suggestions: (ranked ?? []).flatMap(answer => {
       const recipe = recipes.get(answer.recipe.id);
       return recipe && !neverSuggested.has(recipe.id)
-        ? [suggestionOf(answer, recipe, nameOf, catalogNameOf)]
+        ? [suggestionOf(answer, recipe, catalogNameOf)]
         : [];
     }),
     loading: enabled && loading && !data,

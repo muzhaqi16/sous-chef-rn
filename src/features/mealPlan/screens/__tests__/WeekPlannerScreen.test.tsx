@@ -579,7 +579,7 @@ describe('the proposed week', () => {
       ).toBeOnTheScreen();
       expect(
         night(3).queryByText(
-          t('labels.usesExpiringSoon', { names: 'Mushrooms', count: 1 }),
+          t('weekPlanner.reasonUsesExpiring', { names: 'Mushrooms', count: 1 }),
         ),
       ).not.toBeOnTheScreen();
     });

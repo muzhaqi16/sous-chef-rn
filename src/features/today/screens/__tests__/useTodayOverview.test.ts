@@ -146,7 +146,6 @@ const serving = (count: number, suggestionsOn: boolean) =>
     .answers(RecipeSuggestionsDocument, {
       recipeSuggestions: Array.from({ length: count }, (_, index) => ({
         coveragePercent: 80,
-        expiringStacks: [],
         recipe: { id: `s${index + 1}`, name: `Recipe ${index + 1}` },
       })),
     })

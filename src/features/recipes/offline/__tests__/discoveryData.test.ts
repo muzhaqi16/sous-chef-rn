@@ -48,7 +48,6 @@ describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
 
   const suggestion = (id: string) => ({
     coveragePercent: 50,
-    expiringStacks: [],
     usedIngredients: [],
     recipe: { id },
   });

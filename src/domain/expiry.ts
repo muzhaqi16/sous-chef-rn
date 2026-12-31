@@ -204,6 +204,22 @@ export const expiryLabel = (
 };
 
 /**
+ * What a row says of its date: one that alerts, as the counts take it in, or a
+ * guess that asks for a check. Any other date is noise on a list.
+ */
+export const expiryStatus = (
+  reading: ExpiryReading | null,
+  t: Translate<'common'>,
+): { tone: 'error' | 'warning' | 'neutral'; text: string } | null => {
+  const alert = expiryAlert(reading);
+  if (!reading || (!alert && reading.state !== 'check')) return null;
+  return {
+    tone: alert === 'danger' ? 'error' : alert ?? 'neutral',
+    text: expiryLabel(reading, t),
+  };
+};
+
+/**
  * A package's phrase: beside other packages of its stack, a guess close to its
  * date says about when on a second line, or two of them would read alike.
  */

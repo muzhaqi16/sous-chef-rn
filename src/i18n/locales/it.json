@@ -535,8 +535,6 @@
     "servingsCount_other": "{{count}} porzioni",
     "peopleCount_one": "{{count}} persona",
     "peopleCount_other": "{{count}} persone",
-    "usesExpiringSoon_one": "Usa {{names}} prima che scada",
-    "usesExpiringSoon_other": "Usa {{names}} prima che scadano",
     "needsDisliked": "Con qualcosa che non ti piace: {{names}}",
     "weekly": "Settimanale",
     "monthly": "Mensile",

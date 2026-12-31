@@ -184,7 +184,6 @@ const suggestingR1 = (server: EdgeServer) =>
       coveragePercent: 0,
       missingIngredientCount: 0,
       usedIngredients: [],
-      expiringStacks: [],
       recipe: { id, name: `Recipe ${id}` },
     })),
   });

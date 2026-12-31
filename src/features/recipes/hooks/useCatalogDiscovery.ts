@@ -11,6 +11,10 @@ import type {
   RecipeResult,
 } from '#features/recipes/domain/discovery';
 import {
+  ingredientChoices,
+  type IngredientChoice,
+} from '#features/recipes/domain/ingredientChoices';
+import {
   useCatalogIdeas,
   type CatalogIdeasMode,
 } from '#features/recipes/offline/discoveryData';
@@ -19,12 +23,10 @@ import {
   readFeedAgain,
   useFeedStalled,
 } from '#hooks/data/feedState';
+import { useToday } from '#hooks/app/useToday';
 import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 const DISCOVERY_PAGE_SIZE = 15;
-
-/** A pantry item the ingredient picker offers, by its name. */
-type IngredientChoice = Pick<PantryItem, 'id' | 'name'>;
 
 export interface CatalogDiscoveryResult {
   mode: CatalogIdeasMode;
@@ -35,6 +37,7 @@ export interface CatalogDiscoveryResult {
   failed: boolean;
   /** Null when it reshuffles what it holds, or there is nothing to ask. */
   refresh: () => Promise<RefreshOutcome | null>;
+  /** What the ingredient picker offers. */
   pantryItems: IngredientChoice[];
   hasPantryItems: boolean;
   discoveryHasMore: boolean;
@@ -49,11 +52,6 @@ function modeOf(ready: boolean, ingredientCount: number): CatalogIdeasMode {
 const NO_RESULTS: readonly RecipeResult[] = [];
 
 const NO_STACKS: readonly PantryItem[] = [];
-
-const choiceOf = ({ id, name }: IngredientChoice): IngredientChoice => ({
-  id,
-  name,
-});
 
 /** Every index below `count`, in a random order. */
 function shuffledIndices(count: number): number[] {
@@ -99,6 +97,7 @@ export function useCatalogDiscovery(
   { enabled = true }: { enabled?: boolean } = {},
 ): CatalogDiscoveryResult {
   const { pantryId, held, pantryItems, ingredients } = useDiscoveryPantry();
+  const today = useToday();
   const apiUnavailable = useIsApiUnavailable();
   const stalled = useFeedStalled();
   /** Discovery waits for what is not held only while the feed can bring it. */
@@ -172,7 +171,7 @@ export function useCatalogDiscovery(
     loading,
     failed,
     refresh,
-    pantryItems: pantryItems.map(choiceOf),
+    pantryItems: ingredientChoices(pantryItems, today),
     hasPantryItems: pantryItems.length > 0,
     discoveryHasMore,
     loadMoreDiscovery,

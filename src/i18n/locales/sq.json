@@ -535,8 +535,6 @@
     "servingsCount_other": "{{count}} pjesë",
     "peopleCount_one": "{{count}} person",
     "peopleCount_other": "{{count}} veta",
-    "usesExpiringSoon_one": "Përdor {{names}} para se të skadojë",
-    "usesExpiringSoon_other": "Përdor {{names}} para se të skadojnë",
     "needsDisliked": "Me diçka që nuk të pëlqen: {{names}}",
     "weekly": "Javore",
     "monthly": "Mujore",

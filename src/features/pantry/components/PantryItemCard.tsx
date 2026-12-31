@@ -19,7 +19,7 @@ import { usePendingUses } from '#features/pantry/hooks/usePendingUses';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import {
   expiryAlert,
-  expiryLabel,
+  expiryStatus,
   frozenDuration,
   readExpiry,
   isStillGoodDue,
@@ -72,15 +72,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     isKeptFrozen(pantryItem),
   );
   const alert = expiryAlert(expiry);
-  // A date the badge and the lists count shows, and a passed long-life
-  // estimate asks for a check; any other date is noise on the list.
-  const expiryStatus: { tone: StatusTone; text: string } | null =
-    expiry && (alert || expiry.state === 'check')
-      ? {
-          tone: alert === 'danger' ? 'error' : alert ?? 'neutral',
-          text: expiryLabel(expiry, t),
-        }
-      : null;
+  const dateStatus = expiryStatus(expiry, t);
 
   const quantity = formatAmountLeft(pantryItem, readingSystem);
   // Custom names only; the default locations are the filter tabs.
@@ -112,13 +104,11 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
       }
     : isStockStatus
     ? { tone: 'info', text: stockText }
-    : expiryStatus;
+    : dateStatus;
 
   // Beside the expiry it answers, never beside another status.
   const freeze =
-    status && status === expiryStatus
-      ? suggestedFreeze(pantryItem, today)
-      : null;
+    status && status === dateStatus ? suggestedFreeze(pantryItem, today) : null;
   const freezeTip = freeze
     ? t('freeze.suggestion', { duration: frozenDuration(freeze, today, t) })
     : null;

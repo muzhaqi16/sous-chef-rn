@@ -24,7 +24,7 @@ export interface DisplayItem {
   id: string;
   title: string;
   subtitle: string;
-  /** A disliked food it needs, else the stock about to expire that it uses. */
+  /** The disliked foods it needs. */
   status?: RowStatus;
   badge?: BadgeContent;
   imageUrl?: string;
@@ -97,7 +97,7 @@ function pantryDisplayItem(
   };
 }
 
-/** One name per item: two stacks of milk are still "Uses milk". */
+/** One name per food, however many of the recipe's lines need it. */
 function namedOnce(names: readonly string[]): string[] {
   const byKey = new Map<string, string>();
   for (const stated of names) {
@@ -108,33 +108,20 @@ function namedOnce(names: readonly string[]): string[] {
   return [...byKey.values()];
 }
 
-/**
- * A suggestion's one line. A disliked food comes before stock about to expire,
- * since it decides whether the person wants the recipe at all.
- */
+/** The foods a suggestion needs that the person doesn't like. */
 function suggestionStatus(
-  { dislikedFoodNames, expiringItemNames }: RecipeSuggestion,
+  { dislikedFoodNames }: RecipeSuggestion,
   translate: Translate<'recipes'>,
 ): RowStatus | undefined {
   const disliked = namedOnce(dislikedFoodNames);
-  if (disliked.length > 0) {
-    return {
-      text: translate('labels.needsDisliked', { names: disliked.join(', ') }),
-      tone: 'neutral',
-    };
-  }
-  const expiring = namedOnce(expiringItemNames);
-  if (expiring.length === 0) return undefined;
+  if (disliked.length === 0) return undefined;
   return {
-    text: translate('labels.usesExpiringSoon', {
-      names: expiring.join(', '),
-      count: expiring.length,
-    }),
-    tone: 'warning',
+    text: translate('labels.needsDisliked', { names: disliked.join(', ') }),
+    tone: 'neutral',
   };
 }
 
-/** A suggestion as its card: what is held and to buy, and its one line. */
+/** A suggestion as its card: what is held and to buy, and any disliked food. */
 function suggestionDisplayItem(
   suggestion: RecipeSuggestion,
   translate: Translate<'recipes'>,
