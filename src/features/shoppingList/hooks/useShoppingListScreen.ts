@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
-import { useUser } from '#store/useAppStore';
+import { useIsApiUnavailable, useUser } from '#store/useAppStore';
+import { useDataState } from '#hooks/app/useDataState';
+import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import {
   isInArchive,
   type ListSummary,
@@ -16,6 +18,10 @@ import { useShoppingListsQuery } from './useShoppingListsQuery';
 import { useShoppingListSelection } from './useShoppingListSelection';
 import { useShoppingListTransformMulti } from './useShoppingListTransform';
 import { useShoppingListManagement } from './useShoppingListManagement';
+import { useShoppingListPermissions } from './useShoppingListPermissions';
+
+/** A list on screen that could not be read, and whether trying was possible. */
+type UnreadableList = 'offline' | 'error';
 
 /** Facade for the shopping list screen: lists, selection, items, transform. */
 export function useShoppingListScreen() {
@@ -121,6 +127,45 @@ export function useShoppingListScreen() {
   // loading" and show skeletons over an answer that has already arrived.
   const isLoadingInitial = !hasUIItems && loading;
 
+  const permissions = useShoppingListPermissions(currentListDetails, user?.id);
+
+  // Classified on the LIST query, not the items query: with no lists there is
+  // no list to have items for, so the question is only whether the list fetch
+  // succeeded, failed, or was never attempted.
+  const listsState = useDataState({
+    loading: listsLoading,
+    error: listsError,
+    hasResult: listsHasResult,
+    // An archived list on screen is a list to show, with none to shop from.
+    isEmpty: lists.length === 0 && !currentList,
+  });
+
+  const hasLines =
+    rawUnpurchasedItems.length > 0 || rawPurchasedItems.length > 0;
+  const linesFailure = useOfflineAwareError(error, hasLines);
+  const networkWithheld = useIsApiUnavailable();
+
+  // With permissions unknown (the detail request failed, or was never cached)
+  // the list offers a retry: read-only would claim a refusal never sent. Gated on
+  // the DETAIL query's loading; the item flags settle first and would flash this.
+  const permissionsUnread =
+    !detailsLoading && !loading && !permissions.resolved;
+  // A failed line read with nothing held is not an empty list, and saying so
+  // invites re-adding what is already on it.
+  const linesUnread =
+    !isLoadingInitial &&
+    !hasLines &&
+    (linesFailure.offline || !!linesFailure.error);
+  const unreadable: UnreadableList | null = permissionsUnread
+    ? networkWithheld
+      ? 'offline'
+      : 'error'
+    : linesUnread
+    ? linesFailure.offline
+      ? 'offline'
+      : 'error'
+    : null;
+
   return {
     state: {
       lists,
@@ -137,14 +182,22 @@ export function useShoppingListScreen() {
       rawUnpurchasedItems,
       rawPurchasedItems,
 
-      loading,
-      detailsLoading,
       isLoadingInitial,
       isTransitioning,
-      error,
-      listsLoading,
-      listsError,
-      listsHasResult,
+      listsState,
+      /**
+       * No list is on screen, whatever the reason. Only `listsState` `empty`, a
+       * read that succeeded and returned nothing, may offer to create one.
+       * A remembered list's lines can land first: they stay up meanwhile.
+       */
+      hasNoList:
+        !isLoadingInitial &&
+        listsState !== 'loading' &&
+        lists.length === 0 &&
+        !currentList,
+      /** Why the list on screen can't be shown; null while it can. */
+      unreadable,
+      permissions,
 
       totalCountUnpurchased,
       totalCountPurchased,

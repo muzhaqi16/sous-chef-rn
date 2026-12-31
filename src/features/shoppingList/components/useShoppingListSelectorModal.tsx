@@ -11,7 +11,6 @@ import { PendingListInvites } from '#features/shoppingList/components/PendingLis
 import { SelectorSectionHeader } from '#features/shoppingList/components/SelectorSectionHeader';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
-import { toastService } from '#services/toastService';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
 import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/types';
 import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelector/SelectorItemContainer';
@@ -21,8 +20,8 @@ import {
 } from '#entities/shoppingList/domain/shoppingList';
 import { Text } from '#components/atoms/Text';
 import type { BarAction } from '#components/molecules/BarActions';
-import { personName } from '#utils/formatters/memberFormatters';
-import { formatMonthDayYear } from '#utils/formatters/date';
+import { groupListsByHome } from '#features/shoppingList/domain/listGroups';
+import { listCaption } from '#features/shoppingList/utils/listCaption';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
@@ -46,6 +45,7 @@ interface SectionHeader {
   title: string;
 }
 
+const PERSONAL_HEADER = 'header-personal';
 const ARCHIVE_HEADER = 'header-archived';
 
 type ListItemOrHeader = ShoppingListSelectorItem | SectionHeader;
@@ -85,7 +85,7 @@ export function useShoppingListSelectorModal({
   const everyList = [...listDataWithOwnership, ...archivedLists];
 
   const longPressItemRef = useRef<string | null>(null);
-  const { deleteShoppingList } = useDeleteShoppingList();
+  const { deleteShoppingLists } = useDeleteShoppingList();
 
   const exitDeleteMode = () => {
     setIsDeleteMode(false);
@@ -117,31 +117,7 @@ export function useShoppingListSelectorModal({
   };
 
   const deleteSelected = async () => {
-    const idsToDelete = Array.from(selectedForDeletion);
-
-    let outcomes: boolean[] = [];
-    try {
-      outcomes = await Promise.all(
-        idsToDelete.map(id => deleteShoppingList(id)),
-      );
-    } catch {
-      toastService.error(t('shoppingListSelector.deleteFailed'));
-      return;
-    }
-
-    const deletedIds = idsToDelete.filter((_, index) => outcomes[index]);
-
-    if (deletedIds.length === 0) {
-      exitDeleteMode();
-      return;
-    }
-
-    // The removal has already moved the List off a deleted current list.
-    // The hook already toasted each refusal, so this counts what actually went.
-    toastService.success(
-      t('shoppingListSelector.deletedToast', { count: deletedIds.length }),
-    );
-    exitDeleteMode();
+    if (await deleteShoppingLists([...selectedForDeletion])) exitDeleteMode();
   };
 
   const handleDeleteSelected = () => {
@@ -198,43 +174,19 @@ export function useShoppingListSelectorModal({
       ]
     : undefined;
 
-  // Group lists by home with section headers
   const groupedData = (() => {
     const result: ListItemOrHeader[] = [];
 
-    // Personal lists (no home)
-    const personalLists = listDataWithOwnership.filter(l => !l.homeId);
-    if (personalLists.length > 0) {
+    for (const group of groupListsByHome(listDataWithOwnership)) {
       result.push({
         _isHeader: true,
-        id: 'header-personal',
-        title: t('shoppingListSelector.personalLists'),
+        id: group.homeId ? `header-${group.homeId}` : PERSONAL_HEADER,
+        title: group.homeId
+          ? group.homeName ?? t('labels.unknownHome')
+          : t('shoppingListSelector.personalLists'),
       });
-      result.push(...personalLists);
+      result.push(...group.lists);
     }
-
-    // Group by home
-    const homeGroups = new Map<string, ShoppingListSelectorItem[]>();
-    listDataWithOwnership.forEach(list => {
-      const { homeId } = list;
-      if (!homeId) return;
-      const group = homeGroups.get(homeId);
-      if (group) {
-        group.push(list);
-      } else {
-        homeGroups.set(homeId, [list]);
-      }
-    });
-
-    homeGroups.forEach((lists, homeId) => {
-      const homeName = lists[0]?.home?.name ?? t('labels.unknownHome');
-      result.push({
-        _isHeader: true,
-        id: `header-${homeId}`,
-        title: homeName,
-      });
-      result.push(...lists);
-    });
 
     if (archivedLists.length > 0) {
       result.push({
@@ -273,31 +225,14 @@ export function useShoppingListSelectorModal({
       }
       return (
         <SelectorSectionHeader
-          icon={item.id === 'header-personal' ? 'person' : 'home'}
+          icon={item.id === PERSONAL_HEADER ? 'person' : 'home'}
           title={item.title}
         />
       );
     }
 
     const list = item;
-    const [ownership] = list.ownerships;
-    const ownerName = personName(ownership?.user);
-    const inArchive = isInArchive(list);
-    const caption = inArchive
-      ? list.completedAt && list.status === 'COMPLETED'
-        ? t('shoppingListSelector.completedOn', {
-            date: formatMonthDayYear(new Date(list.completedAt)),
-          })
-        : t(
-            list.status === 'COMPLETED'
-              ? 'shoppingListScreens.listStatusCompleted'
-              : 'shoppingListScreens.listStatusArchived',
-          )
-      : list._isOwner
-      ? null
-      : t('shoppingListSelector.sharedBy', {
-          name: ownerName ?? t('shoppingListSelector.sharedBySomeone'),
-        });
+    const caption = listCaption(list, list._isOwner, t);
 
     if (isDeleteMode) {
       const isSelectedForDelete = selectedForDeletion.has(list.id);
@@ -354,7 +289,7 @@ export function useShoppingListSelectorModal({
             </Text>
           )}
         </View>
-        {!inArchive && list.totalItems > 0 && (
+        {!isInArchive(list) && list.totalItems > 0 && (
           <Text role="caption" tone="secondary">
             {t('shoppingListSelector.itemsRemaining', {
               remaining: list.totalItems - list.completedItems,

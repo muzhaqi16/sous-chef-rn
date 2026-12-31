@@ -123,8 +123,7 @@ const FORM_OWNERS: Record<string, string> = {
     'src/features/pantry/components/modals/AddToPantrySheet/AddDetailsSheet.tsx',
   shoppingItemSchema:
     'src/features/shoppingList/hooks/useShoppingListItemForm.ts',
-  moveToPantrySchema:
-    'src/features/shoppingList/components/moveToPantry/useMoveToPantryForm.ts',
+  moveToPantrySchema: 'src/features/shoppingList/hooks/useMoveToPantryForm.ts',
   resetPasswordSchema: 'src/features/auth/screens/ResetPasswordScreen.tsx',
   changePasswordSchema: 'src/features/profile/screens/ChangePasswordScreen.tsx',
   templateItemSchema:

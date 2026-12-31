@@ -35,12 +35,10 @@ import { Text } from '#components/atoms/Text';
 import { DetailSection } from '#components/molecules/DetailSection';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { DetailTitleRow } from '#components/atoms/DetailTitleRow';
-import {
-  priorityOptionOf,
-  priorityLabelKey,
-} from '#features/shoppingList/utils/priority';
+import { linePaid } from '#features/shoppingList/domain/linePaid';
+import { ownWordUnit } from '#features/shoppingList/utils/lineUnit';
+import { priorityText } from '#features/shoppingList/utils/priority';
 import { addedFromText } from '#features/shoppingList/utils/lineOriginText';
-import { totalFromUnitPrice } from '#entities/shoppingList/domain/purchasePrice';
 import { BoughtAtLine } from '#features/catalog/ui/BoughtAtLine';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { formatMonthDayYear } from '#utils/formatters/date';
@@ -48,7 +46,6 @@ import { purchaseDay } from '#domain/dateKey';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useUserId, useUsesWithoutAccount } from '#store/useAppStore';
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
-import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 
@@ -199,47 +196,28 @@ const ShoppingListItemDetailContent: React.FC<
           label: t('shoppingListScreens.timesPurchased'),
           value: purchaseHistory.purchaseCount,
         },
-        {
-          label: t('shoppingListScreens.mostRecentPurchase'),
-          value: purchaseHistory.lastPurchasedAt
-            ? formatMonthDayYear(purchaseDay(purchaseHistory.lastPurchasedAt))
-            : 'N/A',
-        },
+        ...(purchaseHistory.lastPurchasedAt
+          ? [
+              {
+                label: t('shoppingListScreens.mostRecentPurchase'),
+                value: formatMonthDayYear(
+                  purchaseDay(purchaseHistory.lastPurchasedAt),
+                ),
+              },
+            ]
+          : []),
       ]
     : [];
 
-  // The line's own label first: a counted line reads "3 cans" of pieces.
-  const lineLabel = firstNonBlank(item.unitLabel);
-  const lineUnit = lineLabel ? { symbol: lineLabel } : item.item?.displayUnit;
-
-  // Priority is stored as an Int (0 low, 1 medium, 2 high); map it back to the
-  // localized label so the detail matches the form's segmented control instead
-  // of showing the raw number.
-  const priorityOption = priorityOptionOf(item.priority);
-  const priorityLabel = priorityOption
-    ? t(priorityLabelKey(priorityOption))
-    : null;
+  const lineUnit = ownWordUnit(item.unitLabel) ?? item.item?.displayUnit;
+  const priorityLabel = priorityText(item.priority, t);
 
   const estimatedPrice = showPrices ? item.estimatedPrice : null;
   const preferredStoreName = item.preferredStore?.name;
 
-  // The API stores the price PER UNIT; the shopper entered the total. Show the
-  // total they paid, with the split beneath it when it is not the same number.
   const purchaseInfo = item.purchaseInfo;
-  const purchasedQuantity = purchaseInfo.purchasedQuantity;
-  const paid = purchaseInfo.isPurchased ? purchaseInfo.purchasedPrice : null;
-  const perUnitPaid = paid?.amount ?? null;
-  const purchasedTotal =
-    showPrices && purchasedQuantity != null
-      ? totalFromUnitPrice(
-          perUnitPaid,
-          purchasedQuantity,
-          paid ? decimalsOf(paid.currencyCode) : undefined,
-        )
-      : null;
-  // At quantity 1 the per-unit price IS the total; repeating it reads as noise.
-  const perUnitSubline =
-    purchasedQuantity != null && purchasedQuantity !== 1 ? perUnitPaid : null;
+  const { purchasedQuantity } = purchaseInfo;
+  const paid = showPrices ? linePaid(purchaseInfo, decimalsOf) : null;
   const lastEditorName = personName(item.lastEditedBy);
 
   return (
@@ -335,15 +313,13 @@ const ShoppingListItemDetailContent: React.FC<
               />
             </DetailRow>
           )}
-          {purchasedTotal != null && (
+          {!!paid && (
             <DetailRow label={t('labels.totalPaid')}>
               <View style={styles.paidCell}>
-                <Text role="label">
-                  {money(purchasedTotal, paid?.currencyCode)}
-                </Text>
-                {perUnitSubline != null && (
+                <Text role="label">{money(paid.total, paid.currencyCode)}</Text>
+                {paid.perUnit !== null && (
                   <PerUnitHint
-                    price={money(perUnitSubline, paid?.currencyCode)}
+                    price={money(paid.perUnit, paid.currencyCode)}
                     unit={unitLabel(lineUnit)}
                   />
                 )}

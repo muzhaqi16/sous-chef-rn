@@ -5,6 +5,7 @@
 
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
+import { toastService } from '#services/toastService';
 import { selectedShoppingListId } from '#store/accessors';
 import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { deleteShoppingListWrite } from '#features/shoppingList/offline/localWrites';
@@ -31,5 +32,24 @@ export function useDeleteShoppingList() {
     return false;
   };
 
-  return { deleteShoppingList };
+  /**
+   * Deletes each and says how many went; a refusal is said as it comes. False
+   * when the deletes themselves failed, with the pick left to try again.
+   */
+  const deleteShoppingLists = async (ids: readonly string[]) => {
+    let outcomes: boolean[] = [];
+    try {
+      outcomes = await Promise.all(ids.map(deleteShoppingList));
+    } catch {
+      toastService.error(t('shoppingListSelector.deleteFailed'));
+      return false;
+    }
+    const count = outcomes.filter(Boolean).length;
+    if (count > 0) {
+      toastService.success(t('shoppingListSelector.deletedToast', { count }));
+    }
+    return true;
+  };
+
+  return { deleteShoppingList, deleteShoppingLists };
 }

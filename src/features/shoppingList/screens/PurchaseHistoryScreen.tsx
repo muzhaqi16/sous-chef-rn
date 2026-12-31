@@ -4,6 +4,7 @@ import { useTranslation } from '#i18n';
 import type { StaticScreenProps } from '@react-navigation/native';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
 import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
+import { unitPriceBesideTotal } from '#entities/shoppingList/domain/purchasePrice';
 import { purchaseSpend } from '#features/shoppingList/domain/purchaseSpend';
 import { useItemPurchaseHistory } from '#features/shoppingList/hooks/useItemPurchaseHistory';
 import { StyleSheet } from 'react-native-unistyles';
@@ -21,8 +22,7 @@ import {
   usePreferredCurrency,
   type FormatMoney,
 } from '#hooks/settings/useMoney';
-import { formatDateTime, formatMonthDayYear } from '#utils/formatters/date';
-import { isCalendarDayInstant, purchaseDay } from '#domain/dateKey';
+import { purchasedAtText } from '#features/shoppingList/utils/purchasedAtText';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
 import { personName } from '#utils/formatters/memberFormatters';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
@@ -34,12 +34,6 @@ type RouteParams = {
   itemId: string;
   itemName: string;
 };
-
-// A receipt records its day and no time, so it shows as that day alone.
-const formatDate = (dateString: string) =>
-  isCalendarDayInstant(dateString)
-    ? formatMonthDayYear(purchaseDay(dateString))
-    : formatDateTime(new Date(dateString));
 
 // null for a missing/zero amount, so an auto-recorded purchase omits the row
 // rather than show "$0.00". Formatted from the ISO code, not `currencySymbol`,
@@ -86,10 +80,10 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
   // Off, a purchase reads as when and how much, with no price.
   const showPrices = useBudgetAndPricesEnabled();
   const priceText = showPrices ? formatPrice(purchase.totalPrice, money) : null;
-  // At quantity 1 the per-unit price IS the total. Every other quantity gets
-  // the rate — a fractional one most of all.
-  const perUnitText =
-    purchase.quantity !== 1 ? formatPrice(purchase.unitPrice, money) : null;
+  const perUnitText = formatPrice(
+    unitPriceBesideTotal(purchase.unitPrice, purchase.quantity),
+    money,
+  );
 
   return (
     <RowCard>
@@ -102,7 +96,7 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
               </Text>
             </View>
             <Text role="label" style={styles.purchaseDate}>
-              {formatDate(purchase.purchasedAt)}
+              {purchasedAtText(purchase.purchasedAt)}
             </Text>
           </View>
 

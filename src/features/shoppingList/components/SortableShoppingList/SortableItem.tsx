@@ -25,6 +25,7 @@ import { useFirstShopRowTargets } from '#features/shoppingList/context/FirstShop
 import { resolveImageUrl } from '#utils/imageUtils';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
+import { ownWordUnit } from '#features/shoppingList/utils/lineUnit';
 import { useSortableListActions } from './SortableListActionsContext';
 import { useItemSwipeActions } from '#components/organisms/itemSwipeActionsContext';
 import { resolveRowActions } from '#components/organisms/SwipeableItem/commonActions';
@@ -141,9 +142,8 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
     : undefined;
   const shownAs = { quantity: shownQuantity, notation: shownNotation };
   // The line's own word reads as its unit's copy where a unit has it: "2 cans".
-  const ownWord = firstNonBlank(line?.unitLabel);
   const unitDisplay = unitLabel(
-    shownReading ?? (ownWord ? { symbol: ownWord } : line?.unit),
+    shownReading ?? ownWordUnit(line?.unitLabel) ?? line?.unit,
     shownAs,
   );
   const shownQuantityInput = shownReading ? null : quantityInput;

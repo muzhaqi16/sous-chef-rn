@@ -622,11 +622,19 @@ describe('ShoppingListItemDetail', () => {
     expect(screen.getByText('Purchase history')).toBeTruthy();
   });
 
-  it("dates the most recent purchase by a receipt's printed day", () => {
+  it("dates the most recent purchase by a receipt's printed day, where one is recorded", () => {
     openDetail(
       bread({ history: { count: 1, lastOn: '2026-10-17T00:00:00Z' } }),
     );
     expect(screen.getByText('Oct 17, 2026')).toBeTruthy();
+
+    openDetail(bread({ history: { count: 1 } }));
+    expect(
+      screen.getByText(t('shoppingListScreens.timesPurchased')),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(t('shoppingListScreens.mostRecentPurchase')),
+    ).toBeNull();
   });
 
   it('shows the loading state while the list is still on its way', () => {

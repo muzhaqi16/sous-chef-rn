@@ -38,6 +38,12 @@ export const totalFromUnitPrice = (
 ): number | null =>
   unitPrice == null ? null : lineTotal(unitPrice, quantity, decimalPlaces);
 
+/** A recorded per-unit price, or null where it is the total (quantity 1). */
+export const unitPriceBesideTotal = <TPrice>(
+  unitPrice: TPrice | null,
+  quantity: number | null,
+): TPrice | null => (quantity !== null && quantity !== 1 ? unitPrice : null);
+
 /** A typed total's per-unit split, or null where it is the total (quantity 1). */
 export const shownUnitPrice = (
   total: number | null | undefined,
