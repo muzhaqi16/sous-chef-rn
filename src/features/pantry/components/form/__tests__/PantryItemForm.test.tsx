@@ -51,7 +51,7 @@ import { PantryItemForm } from '../PantryItemForm';
 import {
   editItemSchema,
   type PantryItemFormValues,
-} from '../pantryItemFormConfig';
+} from '#features/pantry/utils/pantryItemFormConfig';
 
 const t = translateIn('pantry');
 

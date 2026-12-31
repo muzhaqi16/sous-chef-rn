@@ -30,7 +30,7 @@ import {
   type FixCountValues,
   type CountContext,
   type StockCountValues,
-} from '../stockCountFormConfig';
+} from '#features/pantry/utils/stockCountFormConfig';
 
 /**
  * Fix the count: what a stack holds now, from what it is recorded to. The app

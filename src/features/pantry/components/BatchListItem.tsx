@@ -36,7 +36,7 @@ import {
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { pantryTestIDs } from '../testIDs';
 import { packageSizeText } from '../utils/packageSizeText';
-import { openedLabel } from './openedLabel';
+import { openedLabel } from '#features/pantry/utils/openedLabel';
 
 interface BatchListItemProps {
   batch: PantryItemBatch;

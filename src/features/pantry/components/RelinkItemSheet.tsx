@@ -17,7 +17,7 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { commonStyles } from '#styles/commonStyles';
 import { RowGroup } from '#components/atoms/RowGroup';
-import { useRelinkItem } from '#features/pantry/components/useRelinkItem';
+import { useRelinkItem } from '#features/pantry/hooks/useRelinkItem';
 
 interface RelinkItemSheetProps {
   visible: boolean;

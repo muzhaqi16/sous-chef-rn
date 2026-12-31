@@ -6,8 +6,8 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { StockToConfirmDocument } from '../../hooks/useStockCheck.generated';
-import { useStockCheckEntryStore } from '../../store/stockCheckEntryStore';
+import { StockToConfirmDocument } from '../useStockCheck.generated';
+import { useStockCheckEntryStore } from '#features/pantry/store/stockCheckEntryStore';
 import { useStockCheckEntry } from '../useStockCheckEntry';
 
 /** A server that holds two of the pantry's stacks in doubt. */

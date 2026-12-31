@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useToday } from '#hooks/app/useToday';
-import { useStockCheck } from '../hooks/useStockCheck';
+import { useStockCheck } from './useStockCheck';
 import {
   usePutStockCheckAway,
   useStockCheckPutAwayOn,
-} from '../store/stockCheckEntryStore';
+} from '#features/pantry/store/stockCheckEntryStore';
 
 /**
  * The pantry's way into a stock check: how many stacks the server holds worth

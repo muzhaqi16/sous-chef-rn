@@ -47,7 +47,7 @@ import {
   consumeSchema,
   untypedQuantity,
   type ConsumeFormValues,
-} from './consumeFormConfig';
+} from '#features/pantry/utils/consumeFormConfig';
 
 interface ConsumePantryItemModalProps {
   /** Use all beside the amount, the purpose and notes behind optional details. */

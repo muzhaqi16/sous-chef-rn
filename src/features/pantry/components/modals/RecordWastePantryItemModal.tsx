@@ -43,7 +43,7 @@ import {
   wasteDefaults,
   wasteSchema,
   type WasteFormValues,
-} from './wasteFormConfig';
+} from '#features/pantry/utils/wasteFormConfig';
 
 interface RecordWastePantryItemModalProps {
   visible: boolean;

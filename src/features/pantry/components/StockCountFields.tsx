@@ -39,7 +39,7 @@ import {
   enteredBy,
   howManyIn,
   type StockCountValues,
-} from './stockCountFormConfig';
+} from '#features/pantry/utils/stockCountFormConfig';
 
 interface StockCountFieldsProps {
   /** The stack as recorded, which every part left alone shows. */

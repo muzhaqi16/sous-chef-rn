@@ -25,7 +25,7 @@ import { useHeldStacks } from '../../hooks/useHeldStacks';
 import { usePantryItemSelection } from '../../hooks/usePantryItemSelection';
 import { usePantryQuery } from '../../hooks/usePantryQuery';
 import { useSoonestDatedItem } from '../../hooks/useSoonestDatedItem';
-import { usePantryItemDetailData } from '../../screens/usePantryItemDetailData';
+import { usePantryItemDetailData } from '#features/pantry/hooks/usePantryItemDetailData';
 import { useDataState } from '#hooks/app/useDataState';
 
 jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-12-01' }));

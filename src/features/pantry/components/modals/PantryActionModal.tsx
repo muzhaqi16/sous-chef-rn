@@ -21,7 +21,7 @@ import { Text } from '#components/atoms/Text';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { StackWithUnit } from '#entities/pantryItem/domain/pantryItem';
-import { usePantryActionItem } from '#features/pantry/components/modals/usePantryActionItem';
+import { usePantryActionItem } from '#features/pantry/hooks/usePantryActionItem';
 import {
   areOneSize,
   insideAfter,

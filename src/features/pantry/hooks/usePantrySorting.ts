@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { SortOption, SortDirection } from '../pantryDisplay/types';
 import {
   PantrySortOption,
   PantrySortDirection,
@@ -21,14 +20,14 @@ interface SortableItem {
 // FlashList re-renders every mounted cell. At module scope so the compiler
 // doesn't read the cache writes as side effects inside a hook body.
 let _lastSortInput: unknown = null;
-let _lastSortOption: SortOption | null = null;
-let _lastSortDirection: SortDirection | null = null;
+let _lastSortOption: PantrySortOption | null = null;
+let _lastSortDirection: PantrySortDirection | null = null;
 let _lastSortResult: SortableItem[] = [];
 
 function cachedSort<T extends SortableItem>(
   items: readonly T[],
-  option: SortOption,
-  direction: SortDirection,
+  option: PantrySortOption,
+  direction: PantrySortDirection,
 ): T[] {
   if (
     items === _lastSortInput &&
@@ -78,18 +77,21 @@ function cachedSort<T extends SortableItem>(
 
 interface UsePantrySortingOptions {
   /** The sort shown: the account's, so a change from another device shows. */
-  sortOption: SortOption;
-  sortDirection: SortDirection;
+  sortOption: PantrySortOption;
+  sortDirection: PantrySortDirection;
   /** Saves a picked sort; the list shows it once it comes back as props. */
-  onSortChange?: (option: SortOption, direction: SortDirection) => void;
+  onSortChange?: (
+    option: PantrySortOption,
+    direction: PantrySortDirection,
+  ) => void;
 }
 
 interface UsePantrySortingResult<T extends SortableItem> {
   sortModalVisible: boolean;
   openSortModal: () => void;
   closeSortModal: () => void;
-  handleSortSelect: (option: SortOption) => void;
-  handleDirectionSelect: (direction: SortDirection) => void;
+  handleSortSelect: (option: PantrySortOption) => void;
+  handleDirectionSelect: (direction: PantrySortDirection) => void;
   sortItems: (items: readonly T[]) => T[];
 }
 
@@ -109,7 +111,7 @@ export function usePantrySorting<T extends SortableItem>(
   };
 
   // Each field starts at its usual direction: the newest first, else ascending.
-  const handleSortSelect = (option: SortOption) => {
+  const handleSortSelect = (option: PantrySortOption) => {
     if (option === sortOption) return;
     onSortChange?.(
       option,
@@ -119,7 +121,7 @@ export function usePantrySorting<T extends SortableItem>(
     );
   };
 
-  const handleDirectionSelect = (direction: SortDirection) => {
+  const handleDirectionSelect = (direction: PantrySortDirection) => {
     if (direction === sortDirection) return;
     onSortChange?.(sortOption, direction);
   };

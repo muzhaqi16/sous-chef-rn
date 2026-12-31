@@ -13,7 +13,7 @@ import type { Unit } from '#domain/reference';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { openFixCount } from '#store/accessors';
 import { labelInUnit, unitLabel, type ShownUnit } from '#utils/formatQuantity';
-import type { PantryItemFormValues } from './pantryItemFormConfig';
+import type { PantryItemFormValues } from '#features/pantry/utils/pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
 interface QuantitySectionProps {

@@ -37,7 +37,7 @@ import {
   addPantryItemSchema,
   addPantryItemDefaults,
   FIELD_PAGE,
-} from './addPantryItemFormConfig';
+} from '#features/pantry/utils/addPantryItemFormConfig';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useUsesWithoutAccount } from '#store/useAppStore';

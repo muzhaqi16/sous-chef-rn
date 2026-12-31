@@ -42,7 +42,7 @@ import { AddDetailsSheet } from '../AddDetailsSheet';
 import {
   addPantryItemDefaults,
   addPantryItemSchema,
-} from '../addPantryItemFormConfig';
+} from '#features/pantry/utils/addPantryItemFormConfig';
 
 const t = translateIn('pantry');
 

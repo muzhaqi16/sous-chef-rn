@@ -28,7 +28,7 @@ import {
   stockLevelChanges,
   type PantryItemFormDirty,
   type PantryItemFormValues,
-} from './pantryItemFormConfig';
+} from '#features/pantry/utils/pantryItemFormConfig';
 import { runUnitChange, type UnitChangeField } from './unitChangeFlow';
 
 const t = translateIn('pantry');

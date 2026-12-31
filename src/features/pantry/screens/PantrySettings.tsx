@@ -27,7 +27,7 @@ import {
   MAX_PANTRY_DESCRIPTION_LENGTH,
   pantrySettingsSchema,
   type PantrySettingsFormValues,
-} from './pantrySettingsFormConfig';
+} from '#features/pantry/utils/pantrySettingsFormConfig';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 const PantrySettingsContent: React.FC<

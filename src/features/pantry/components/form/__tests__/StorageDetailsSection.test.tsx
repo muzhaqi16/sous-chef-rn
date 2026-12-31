@@ -6,7 +6,7 @@ import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
 import { translateIn } from '#i18n';
 import { StorageDetailsSection } from '../StorageDetailsSection';
-import type { PantryItemFormValues } from '../pantryItemFormConfig';
+import type { PantryItemFormValues } from '#features/pantry/utils/pantryItemFormConfig';
 import { StorageState, ItemCondition } from '#graphql/generated/schemaTypes';
 
 const t = translateIn('pantry');

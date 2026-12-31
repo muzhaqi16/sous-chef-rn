@@ -31,7 +31,7 @@ import {
   correctWeightDefaults,
   parseWeight,
   type CorrectWeightFormValues,
-} from './correctWeightFormConfig';
+} from '#features/pantry/utils/correctWeightFormConfig';
 import { reportValidationErrors } from '#utils/validation/common';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';

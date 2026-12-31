@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
-import { useHomeDefaultPantryId } from '#features/home/screens/useHomeDefaultPantryId';
+import { useHomeDefaultPantryId } from '#features/home/hooks/useHomeDefaultPantryId';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import { packagesSeenOf } from '#features/pantry/offline/pantryData';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';

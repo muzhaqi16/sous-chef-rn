@@ -21,7 +21,7 @@ import {
   PantryActionsProvider,
   type PantryItemActions,
 } from './PantryActionsContext';
-import { usePantrySorting } from './hooks/usePantrySorting';
+import { usePantrySorting } from '#features/pantry/hooks/usePantrySorting';
 import { usePantryImagePreload } from '#features/pantry/components/usePantryImagePreload';
 import { useOverlayBackdropPresence } from '#components/providers/OverlayBackdropProvider';
 import { useCommitTracking } from '#hooks/performance/useCommitTracking';
@@ -44,7 +44,7 @@ import {
 import { PantryEmptyState } from './PantryEmptyState';
 import { PantryListSkeletonOverlay } from './PantryListSkeletonOverlay';
 import { StockCheckEntry } from '../ui/StockCheckEntry';
-import { useStockCheckEntry } from './useStockCheckEntry';
+import { useStockCheckEntry } from '#features/pantry/hooks/useStockCheckEntry';
 import { StockCheckSheet } from '../ui/StockCheckSheet';
 import { UnsavedScansEntry } from '../ui/UnsavedScansEntry';
 import { useScanList } from '#features/pantry/hooks/useScanList';

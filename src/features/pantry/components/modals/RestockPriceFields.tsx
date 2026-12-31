@@ -22,7 +22,7 @@ import { parseMoneyInput } from '#utils/validation/common';
 import type {
   RestockFormContext,
   RestockFormValues,
-} from './restockFormConfig';
+} from '#features/pantry/utils/restockFormConfig';
 
 interface RestockPriceFieldsProps {
   control: Control<RestockFormValues, RestockFormContext>;

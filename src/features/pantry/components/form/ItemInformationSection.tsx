@@ -6,7 +6,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '#components/molecules/DynamicFormFields';
 import { FormInput } from '#components/atoms/FormInput';
-import type { PantryItemFormValues } from './pantryItemFormConfig';
+import type { PantryItemFormValues } from '#features/pantry/utils/pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
 type SuggestedBrand = {

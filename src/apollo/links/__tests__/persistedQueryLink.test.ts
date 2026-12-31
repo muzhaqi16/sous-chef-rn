@@ -9,7 +9,7 @@ import { Observable } from 'rxjs';
 import { persistedQueryLink } from '../persistedQueryLink';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
-import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
+import { GetPantryItemDocument } from '#features/pantry/hooks/usePantryItemDetailData.generated';
 import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.generated';
 
 interface CapturedRequest {

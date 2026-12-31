@@ -52,7 +52,7 @@ import { addDaysToKey } from '#domain/dateKey';
 import {
   GetPantryItemDocument,
   type GetPantryItemQuery,
-} from '../usePantryItemDetailData.generated';
+} from '#features/pantry/hooks/usePantryItemDetailData.generated';
 import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet';
 import { PantryItemDetail } from '../PantryItemDetail';
 import { clockAt } from '#/test-utils/clockAt';

@@ -16,7 +16,7 @@ import {
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
-import type { AmountGivenBy } from '../types';
+import type { AmountGivenBy } from '#features/pantry/types';
 
 const t = translateIn('pantry');
 

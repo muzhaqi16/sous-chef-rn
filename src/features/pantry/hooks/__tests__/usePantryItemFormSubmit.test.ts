@@ -23,7 +23,7 @@ import {
   ChangePantryItemUnitDocument,
   PantryItemUnitChangePreviewDocument,
 } from '#features/pantry/hooks/usePantryUnitChange.generated';
-import type { PantryItemFormValues } from '../pantryItemFormConfig';
+import type { PantryItemFormValues } from '#features/pantry/utils/pantryItemFormConfig';
 import {
   usePantryItemFormSubmit,
   type UsePantryItemFormSubmitParams,

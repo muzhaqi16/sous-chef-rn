@@ -43,7 +43,7 @@ import {
   StockCheckOfStacksDocument,
   StockToConfirmDocument,
 } from '../../hooks/useStockCheck.generated';
-import type { GivenAnswer } from '../../components/stockCheckFormConfig';
+import type { GivenAnswer } from '#features/pantry/utils/stockCheckFormConfig';
 import { pantryTestIDs } from '../../testIDs';
 import { StockCheckSheet } from '../StockCheckSheet';
 

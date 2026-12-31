@@ -29,8 +29,14 @@ import {
 } from '../utils/wasteReasons';
 import { CollapsibleChipPicker } from './CollapsibleChipPicker';
 import { StockCountFields } from './StockCountFields';
-import type { GivenAnswer, StockCheckRowValues } from './stockCheckFormConfig';
-import { enteredBy, type StockCountValues } from './stockCountFormConfig';
+import type {
+  GivenAnswer,
+  StockCheckRowValues,
+} from '#features/pantry/utils/stockCheckFormConfig';
+import {
+  enteredBy,
+  type StockCountValues,
+} from '#features/pantry/utils/stockCountFormConfig';
 
 /** A row whose date has come is vouched for, Still good, rather than only held. */
 const stillOf = (row: StockCheckRow): GivenAnswer =>

@@ -23,7 +23,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import {
   packageSizeSchema,
   type PackageSizeFormValues,
-} from '../components/packageSizeFormConfig';
+} from '#features/pantry/utils/packageSizeFormConfig';
 
 type SizedStack = Pick<PantryItem, 'id' | 'name'>;
 

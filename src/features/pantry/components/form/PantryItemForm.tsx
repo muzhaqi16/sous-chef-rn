@@ -11,7 +11,7 @@ import { SubScreen } from '#components/templates/SubScreen';
 import { DataStateView } from '#components/organisms/DataStateView';
 
 import { useSelectedPantryId, useSelectedHomeId } from '#store/useAppStore';
-import { usePantryItemFormData } from './usePantryItemFormData';
+import { usePantryItemFormData } from '#features/pantry/hooks/usePantryItemFormData';
 import {
   useHeldUnitResolver,
   useResolveUnit,
@@ -28,7 +28,7 @@ import { ItemInformationSection } from './ItemInformationSection';
 import { QuantitySection } from './QuantitySection';
 import { StorageDetailsSection } from './StorageDetailsSection';
 import { NetWeightSection } from './NetWeightSection';
-import { usePantryItemFormSubmit } from './usePantryItemFormSubmit';
+import { usePantryItemFormSubmit } from '#features/pantry/hooks/usePantryItemFormSubmit';
 import {
   reportValidationErrors,
   tagFieldList,
@@ -39,7 +39,7 @@ import {
   editItemSchema,
   pantryItemFormValues,
   type PantryItemFormValues,
-} from './pantryItemFormConfig';
+} from '#features/pantry/utils/pantryItemFormConfig';
 import {
   PAGES,
   PAGE_LABEL_KEYS,

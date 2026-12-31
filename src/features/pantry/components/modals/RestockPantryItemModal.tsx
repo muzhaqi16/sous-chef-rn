@@ -81,7 +81,7 @@ import {
   restockSchema,
   type RestockFormContext,
   type RestockFormValues,
-} from './restockFormConfig';
+} from '#features/pantry/utils/restockFormConfig';
 
 interface RestockPantryItemModalProps {
   visible: boolean;

@@ -27,7 +27,7 @@ import {
   stockCountDefaults,
   type CountContext,
   type StockCountValues,
-} from '../components/stockCountFormConfig';
+} from '#features/pantry/utils/stockCountFormConfig';
 import {
   amountGivenBy,
   stockCheckChoice,
@@ -35,7 +35,7 @@ import {
   type GivenAnswer,
   type StockCheckFormValues,
   type StockCheckRowValues,
-} from '../components/stockCheckFormConfig';
+} from '#features/pantry/utils/stockCheckFormConfig';
 import { checkFound } from '../domain/stockCheck';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useRanOutText } from '#features/catalog/hooks/useRanOutText';
