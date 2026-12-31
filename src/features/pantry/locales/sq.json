@@ -445,6 +445,7 @@
     "locationPlaceholder": "p.sh., Rafti i sipërm, Sirtari 2",
     "storageNotes": "Shënime ruajtjeje",
     "editTitle": "Ndrysho artikullin e qilarit",
+    "saved": "U ruajt: {{name}}",
     "quantityStock": "Sasia dhe stoku",
     "placeholderBrand": "p.sh., Kellogg’s"
   },

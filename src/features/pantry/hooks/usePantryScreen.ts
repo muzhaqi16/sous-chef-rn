@@ -247,7 +247,6 @@ export function usePantryScreen() {
     nextStep,
 
     // Rights
-    permissions,
     /** Why the member may not add, and who can let them. */
     addRefusal: refusalOf(),
 

@@ -1,8 +1,10 @@
+import { expiryLabel, readExpiry } from '#domain/expiry';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
 import { translateIn } from '#i18n';
+import { todayKey } from '#utils/dateUtils';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   formatQuantityForInput,
@@ -18,9 +20,13 @@ import {
 } from '#entities/pantryItem/domain/editedAmount';
 import {
   isInFreezer,
+  isKeptFrozen,
   type PantryItem,
 } from '#entities/pantryItem/domain/pantryItem';
-import { storageNowOf } from '#entities/pantryItem/pantryItemData';
+import {
+  pantryItemsNow,
+  storageNowOf,
+} from '#entities/pantryItem/pantryItemData';
 import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
 import { usePantryUnitChange } from '#features/pantry/offline/unitChangeData';
 import {
@@ -80,6 +86,20 @@ const takenOutToThaw = (itemId: string, before: StackToEdit): boolean => {
     !isInFreezer(now)
   );
 };
+
+/** Says what was saved: a corrected date can take the food off the list it was opened from. */
+function tellSaved(itemId: string, { isDated }: { isDated: boolean }) {
+  const [stack] = pantryItemsNow([itemId]);
+  if (!stack) return;
+  const { name, expiresOn, expiryKind } = stack;
+  const expiry = isDated
+    ? readExpiry(expiresOn, expiryKind, todayKey(), isKeptFrozen(stack))
+    : null;
+  toastService.success(
+    t('itemForm.saved', { name }),
+    expiry ? { detail: expiryLabel(expiry, t) } : undefined,
+  );
+}
 
 interface EditWrites {
   updatePantryItem: ReturnType<typeof useUpdatePantryItem>['updatePantryItem'];
@@ -179,6 +199,8 @@ async function saveEdit(
     toastService.info(t('freeze.thawed', { name: currentItem.name }), {
       detail: t('freeze.thawedTip'),
     });
+  } else if (movesUnit || Object.keys(changes).length > 0) {
+    tellSaved(itemId, { isDated: changes.expiresOn !== undefined });
   }
   params.onSuccess?.();
 }

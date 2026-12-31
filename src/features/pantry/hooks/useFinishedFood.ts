@@ -1,5 +1,8 @@
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
-import { foodsOutNow } from '#entities/pantryItem/pantryItemData';
+import {
+  foodsOutNow,
+  pantryItemsNow,
+} from '#entities/pantryItem/pantryItemData';
 import { useTranslation } from '#i18n';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import { cappedNames } from '#utils/cappedNames';
@@ -29,5 +32,21 @@ export function useFinishedFood() {
       : shown;
   };
 
-  return { stacksOf, otherNamesOf };
+  /**
+   * What deleting a stack takes with it, read while its rows are here and said
+   * once they have gone. Null for one the device does not hold.
+   */
+  const deletedWords = (itemId: string) => {
+    const [stack] = pantryItemsNow([itemId]);
+    if (!stack) return null;
+    const names = otherNamesOf(itemId);
+    return {
+      title: t('deleteItem.done', { name: stack.name }),
+      detail: names
+        ? t('deleteItem.withOthers', { names })
+        : t('deleteItem.withIt'),
+    };
+  };
+
+  return { stacksOf, otherNamesOf, deletedWords };
 }

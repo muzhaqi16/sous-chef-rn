@@ -30,6 +30,7 @@ import { addPackage, EMPTY_SCAN_LIST } from '#features/pantry/domain/scanList';
 import { changeScanList } from '#features/pantry/store/scanListStore';
 import { useStore } from '#store/index';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+import { takeRowAction } from '#/test-utils/rowActions';
 
 const t = translateIn('pantry');
 
@@ -364,13 +365,8 @@ describe('the rows', () => {
     renderOnDevice(<DeletingContent />, {
       seed: [aPantry({ id: 'p1', items: MILK })],
     });
-    let node = screen.getByText('Milk').parent;
-    while (node && !node.props.accessibilityActions) node = node.parent;
-    if (!node) throw new Error('the row offers no actions');
 
-    fireEvent(node, 'accessibilityAction', {
-      nativeEvent: { actionName: 'delete' },
-    });
+    takeRowAction('Milk', 'delete');
 
     expect(screen.getByText('Milk')).toBeTruthy();
     act(() => {
@@ -383,13 +379,8 @@ describe('the rows', () => {
     withTiming.mockImplementation(toValue => toValue);
     const onItemDelete = jest.fn();
     renderContent({ onItemDelete }, MILK);
-    let node = screen.getByText('Milk').parent;
-    while (node && !node.props.accessibilityActions) node = node.parent;
-    if (!node) throw new Error('the row offers no actions');
 
-    fireEvent(node, 'accessibilityAction', {
-      nativeEvent: { actionName: 'delete' },
-    });
+    takeRowAction('Milk', 'delete');
 
     expect(onItemDelete).toHaveBeenCalledWith('i1');
     expect(screen.getByText('Milk')).toBeTruthy();

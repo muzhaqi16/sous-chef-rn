@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
 import { translateIn } from '#i18n';
 import { errorService } from '#services/errorService';
+import { toastService } from '#services/toastService';
 import {
   useAddPantryItemToShoppingList,
   type StackToRestock,
@@ -137,7 +138,7 @@ export function usePantryItemDetailActions({
     pantryId: resolvedPantryId ?? '',
   });
 
-  const { otherNamesOf } = useFinishedFood();
+  const { otherNamesOf, deletedWords } = useFinishedFood();
 
   const { addToList } = useAddPantryItemToShoppingList();
 
@@ -161,15 +162,23 @@ export function usePantryItemDetailActions({
       alertService.alert(t('labels.error'), t('errors.deleteItemFailed'));
       return;
     }
+    const deleted = deletedWords(itemId);
     // Leaves at once, as the removal lands on the device before the API
     // answers. A refusal puts the row back in the list, and `removeItem` says so.
     goBack();
-    void removeItem(itemId).catch((error: unknown) => {
-      errorService.reportError(error, {
-        operation: 'PantryItemDetail.deleteItem',
-      });
-      alertService.alert(t('labels.error'), t('errors.deleteItemFailed'));
-    });
+    void removeItem(itemId).then(
+      isGone => {
+        if (isGone && deleted) {
+          toastService.success(deleted.title, { detail: deleted.detail });
+        }
+      },
+      (error: unknown) => {
+        errorService.reportError(error, {
+          operation: 'PantryItemDetail.deleteItem',
+        });
+        alertService.alert(t('labels.error'), t('errors.deleteItemFailed'));
+      },
+    );
   };
 
   const handleDelete = () => {

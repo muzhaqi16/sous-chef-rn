@@ -14,7 +14,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
-import { holds, saidRecorded } from '#/test-utils/stockMessages';
+import { holds, nextSaid, saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
 import { isRecord } from '#utils/isRecord';
 import { todayKey } from '#utils/dateUtils';
@@ -192,7 +192,7 @@ describe('deleting the stack', () => {
     expect(result.current.jam).not.toBeNull();
   });
 
-  it('deletes with no pantry selected, from the stack’s own', async () => {
+  it('deletes with no pantry selected, from the stack’s own, saying what went', async () => {
     const { result, server } = renderActions(
       { selectedPantryId: null },
       {
@@ -205,14 +205,18 @@ describe('deleting the stack', () => {
       },
     );
 
+    const said = nextSaid();
     act(() => result.current.actions.handleDelete());
     confirm();
-    await server.answered(DeletePantryItemDocument);
+    await act(() => said);
 
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
       { input: { id: 'item-1' } },
     ]);
     expect(result.current.milk).toBeNull();
+    expect(saidRecorded()).toEqual([
+      'Deleted Milk | With its place, minimum and history',
+    ]);
   });
 
   it('does not pretend to delete when no pantry can be found at all', () => {
@@ -270,6 +274,7 @@ describe('deleting the stack', () => {
 
     expect(lastAlert().title).toBe(t('labels.error'));
     expect(result.current.milk).not.toBeNull();
+    expect(saidRecorded()).toEqual([]);
   });
 });
 

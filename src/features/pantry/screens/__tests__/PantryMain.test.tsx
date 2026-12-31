@@ -21,7 +21,8 @@ import {
   renderTabOnDevice,
 } from '#/test-utils/builders/homeTabs';
 import { standIn, standInText } from '#/test-utils/builders/renderOnDevice';
-import { saidRecorded } from '#/test-utils/stockMessages';
+import { rowActions, takeRowAction } from '#/test-utils/rowActions';
+import { nextSaid, saidRecorded } from '#/test-utils/stockMessages';
 import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
@@ -240,35 +241,9 @@ function renderPantryTab({
   );
 }
 
-/** The row naming `itemName`, which carries its swipe actions. */
-function rowOf(itemName: string) {
-  const label = screen.getByText(itemName);
-  let node: typeof label | null = label;
-  while (node && !node.props.accessibilityActions) node = node.parent;
-  return node ?? label;
-}
-
-/** The swipe actions a row offers, by the name assistive tech reads them by. */
-const rowActions = (itemName: string) =>
-  (rowOf(itemName).props.accessibilityActions ?? []).map(
-    (action: { name: string }) => action.name,
-  );
-
-/** Takes a swipe action of a row, as assistive tech does. */
-const takeAction = (itemName: string, actionName: string) =>
-  fireEvent(rowOf(itemName), 'accessibilityAction', {
-    nativeEvent: { actionName },
-  });
-
-/** Resolves when the app next says it recorded something. */
-const nextSaid = () =>
-  new Promise<void>(resolve => {
-    jest.mocked(toastService.success).mockImplementationOnce(() => resolve());
-  });
-
 /** Records all there is of a row as used, from its swipe action. */
 const useUp = async (itemName: string) => {
-  takeAction(itemName, 'consume');
+  takeRowAction(itemName, 'consume');
   fireEvent.press(
     screen.getByRole('button', { name: t('consumeItem.useAll') }),
   );
@@ -692,7 +667,7 @@ describe('food that has run out', () => {
     expect(shownOf(...foods)).toEqual(['Oat drink']);
   });
 
-  it('is deleted whole from its row, saying what went once it has', async () => {
+  it('is deleted whole from its row, saying what went once it has, as food in stock is', async () => {
     const server = new EdgeServer()
       .answersFrom(DeletePantryItemDocument, ({ input }) => ({
         deletePantryItem: {
@@ -705,7 +680,7 @@ describe('food that has run out', () => {
     await pickPlace('outOfStock');
     const foods = ['Rice', 'Oat drink', 'Oat milk'];
 
-    takeAction('Oat milk', 'delete');
+    takeRowAction('Oat milk', 'delete');
     await server.receives(DeletePantryItemDocument, 2);
 
     expect(shownOf(...foods)).toEqual(['Rice']);
@@ -715,7 +690,7 @@ describe('food that has run out', () => {
     await server.release(DeletePantryItemDocument);
     await act(() => oatSaid);
     const riceSaid = nextSaid();
-    takeAction('Rice', 'delete');
+    takeRowAction('Rice', 'delete');
     await act(() => riceSaid);
     expect(saidRecorded()).toEqual([
       'Deleted Oat milk | And Oat drink, with their place, minimum and history',
@@ -723,9 +698,12 @@ describe('food that has run out', () => {
     ]);
 
     await pickPlace('all');
-    takeAction('Eggs', 'delete');
-    await server.answered(DeletePantryItemDocument, 4);
-    expect(saidRecorded()).toHaveLength(2);
+    const eggsSaid = nextSaid();
+    takeRowAction('Eggs', 'delete');
+    await act(() => eggsSaid);
+    expect(saidRecorded().at(-1)).toBe(
+      'Deleted Eggs | With its place, minimum and history',
+    );
   });
 
   it('is said to have gone to the filter, unless another row holds the food', async () => {
@@ -757,7 +735,7 @@ describe('food that has run out', () => {
     expect(screen.getByText(t('pantryScreen.allOutTitle'))).toBeVisible();
     await user.press(screen.getByText(t('pantryScreen.showOutOfStock')));
 
-    takeAction('Milk', 'restock');
+    takeRowAction('Milk', 'restock');
     await save();
     await server.receives(RestockPantryItemDocument);
     expect(screen.getByText(t('pantryScreen.nothingOutTitle'))).toBeVisible();
@@ -782,7 +760,7 @@ describe('food that has run out', () => {
       'delete',
     ]);
 
-    takeAction('Milk', 'fixCount');
+    takeRowAction('Milk', 'fixCount');
     fireEvent.changeText(screen.getByTestId(pantryTestIDs.countAmount), '2');
     fireEvent.press(screen.getByTestId(pantryTestIDs.countAlreadyHere));
     await userEvent.setup().press(screen.getByTestId(pantryTestIDs.countSave));
@@ -846,7 +824,7 @@ describe('food that has run out', () => {
     });
     await pickPlace('outOfStock');
 
-    takeAction('Milk', 'restock');
+    takeRowAction('Milk', 'restock');
     await save();
     await pickPlace('all');
 

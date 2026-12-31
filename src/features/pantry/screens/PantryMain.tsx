@@ -29,10 +29,9 @@ import {
 import { useTutorialSession } from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { Telemetry } from '#services/telemetry';
-import { openFixCount, takePantryScrollToTop } from '#store/accessors';
+import { takePantryScrollToTop } from '#store/accessors';
 import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
-import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
-import { useStillGood } from '#features/pantry/hooks/useStillGood';
+import { usePantryRowActions } from '#features/pantry/hooks/usePantryRowActions';
 import { useLinkedPantry } from './useLinkedPantry';
 import { usePantryScreen } from '#features/pantry/hooks/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
@@ -265,22 +264,14 @@ function PantryMainContent({
   const { t } = useTranslation('pantry');
   const { toReceiptScan } = useAppNavigation();
   const {
-    handleConsumeItem,
-    handleWasteItem,
-    handleRestockItem,
-    handleEditItem,
-    handleDeleteItem,
     openAddSheet,
     openAddManually,
     setAddLocationSheetVisible,
+    ...rowHandlers
   } = usePantryModals();
+  const rowActions = usePantryRowActions(rowHandlers);
 
-  const { permissions, nextStep, addRefusal } = screen;
-  const freezeStack = useFreezeStack();
-  const askStillGood = useStillGood();
-  const handleFreezeItem = (id: string) => {
-    void freezeStack(id);
-  };
+  const { nextStep, addRefusal } = screen;
 
   // Element positions for the tutorial spotlight coach-marks.
   const [settingsIconRect, setSettingsIconRect] = useState<{
@@ -450,14 +441,7 @@ function PantryMainContent({
         sortDirection={screen.pantrySortDirection}
         onSortChange={screen.handleSortChange}
         onItemPress={onItemPress}
-        onItemEdit={permissions.canEditItems ? handleEditItem : undefined}
-        onItemDelete={permissions.canRemoveItems ? handleDeleteItem : undefined}
-        onItemConsume={permissions.canEditItems ? handleConsumeItem : undefined}
-        onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
-        onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
-        onItemFixCount={permissions.canEditItems ? openFixCount : undefined}
-        onItemFreeze={permissions.canEditItems ? handleFreezeItem : undefined}
-        onItemStillGood={permissions.canEditItems ? askStillGood : undefined}
+        {...rowActions}
         noHomeSelected={screen.noHomeSelected}
         noHomes={screen.noHomes}
         noPantries={screen.noPantries}

@@ -12,10 +12,13 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { theReference } from '#/test-utils/builders/reference';
+import { saidRecorded } from '#/test-utils/stockMessages';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import type { AlertButton } from '#platform/presenters';
 import { translateIn } from '#i18n';
+import { addDaysToKey, fromDateKey } from '#domain/dateKey';
+import { todayKey } from '#utils/dateUtils';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
@@ -325,6 +328,7 @@ describe('the other fields', () => {
 
     expect(sent(form.server)).toEqual(['UpdatePantryItem']);
     expect(form.onSuccess).not.toHaveBeenCalled();
+    expect(saidRecorded()).toEqual([]);
   });
 
   it('close the form when nothing changed, sending nothing', async () => {
@@ -334,6 +338,37 @@ describe('the other fields', () => {
 
     expect(form.onSuccess).toHaveBeenCalledTimes(1);
     expect(form.server.received).toEqual([]);
+    expect(saidRecorded()).toEqual([]);
+  });
+
+  it.each<[string, Partial<Params>, Partial<PantryItemFormValues>, string]>([
+    [
+      'a new date',
+      { dirtyFields: { expirationDate: true } },
+      { expirationDate: fromDateKey(addDaysToKey(todayKey(), 14)) },
+      'Saved Milk | Expires in 14 days',
+    ],
+    [
+      'no date',
+      { dirtyFields: { expirationDate: true } },
+      { expirationDate: undefined },
+      'Saved Milk',
+    ],
+    [
+      'a new name',
+      { dirtyFields: { itemName: true } },
+      { itemName: 'Oat milk' },
+      'Saved Oat milk',
+    ],
+  ])('say the food was saved, with %s', async (_, over, values, said) => {
+    const form = renderSave({
+      stack: { expiresOn: addDaysToKey(todayKey(), -3) },
+      ...over,
+    });
+
+    await form.save(values);
+
+    expect(saidRecorded()).toEqual([said]);
   });
 
   it('send a typed net-weight unit by the id it resolves to', async () => {
@@ -630,6 +665,7 @@ describe('taking food out of the freezer', () => {
             ]
           : [],
       );
+      expect(saidRecorded()).toEqual(told ? [] : ['Saved Milk']);
     },
   );
 });

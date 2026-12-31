@@ -1,6 +1,7 @@
 import React from 'react';
 
 import type { StaticScreenProps } from '@react-navigation/native';
+import type { PageName } from '#features/catalog/domain/itemForm';
 import { PantryItemForm } from '#features/pantry/components/form/PantryItemForm';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
@@ -9,6 +10,8 @@ import { useTranslation } from '#i18n';
 
 type PantryItemScreenParams = {
   itemId: string;
+  /** The page of the form to open on; its first when absent. */
+  page?: PageName;
 };
 
 /**
@@ -17,7 +20,9 @@ type PantryItemScreenParams = {
  */
 const PantryItemScreenContent: React.FC<
   StaticScreenProps<PantryItemScreenParams>
-> = ({ route }) => <PantryItemForm itemId={route.params.itemId} />;
+> = ({ route: { params } }) => (
+  <PantryItemForm itemId={params.itemId} startsOn={params.page} />
+);
 
 export const PantryItemScreen: typeof PantryItemScreenContent = props => {
   const { t } = useTranslation('pantry');

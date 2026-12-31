@@ -445,6 +445,7 @@
     "locationPlaceholder": "es. ripiano alto, cassetto 2",
     "storageNotes": "Note di conservazione",
     "editTitle": "Modifica articolo della dispensa",
+    "saved": "Salvato: {{name}}",
     "quantityStock": "Quantità e scorte",
     "placeholderBrand": "es., Kellogg’s"
   },

@@ -3,7 +3,12 @@
 import React from 'react';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import {
@@ -18,6 +23,15 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { rowActions, takeRowAction } from '#/test-utils/rowActions';
+import { nextSaid, saidRecorded } from '#/test-utils/stockMessages';
+import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
+import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
+import {
+  CreatePantryItemUsageDocument,
+  DeletePantryItemDocument,
+  UpdatePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
@@ -29,6 +43,7 @@ import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePagin
 import { Text as AppText } from '#components/atoms/Text';
 import { lightTheme } from '#theme/themes';
 import { FilteredPantryItems } from '../FilteredPantryItems';
+import { PantryItemScreen } from '../PantryItemScreen';
 import type { FilteredPantryItemsMode } from '#features/pantry/domain/filteredPantryItems';
 
 const t = translateIn('pantry');
@@ -60,7 +75,11 @@ const rice = row('rice', 'Rice');
 const soup = row('soup', 'Soup', { expiresOn: day(0) });
 const milk = row('milk', 'Milk', { expiresOn: day(1) });
 const yogurt = row('yogurt', 'Yogurt', { expiresOn: day(EXPIRING_SOON_DAYS) });
-const salmon = row('salmon', 'Salmon', { expiresOn: day(-6) });
+const salmon = row('salmon', 'Salmon', {
+  expiresOn: day(-6),
+  stillGoodStepDays: 1,
+  stillGoodKind: 'PERISHABLE_ESTIMATE',
+});
 const emptyJam = row('jam', 'Jam', { quantity: 0, expiresOn: day(1) });
 
 const EVERY_ROW = [eggs, rice, soup, milk, yogurt, salmon, emptyJam];
@@ -83,6 +102,13 @@ function GroceriesToBuy() {
     <AppText key={id}>{`on Groceries: ${itemName ?? ''}`}</AppText>
   ));
 }
+
+/** The edit form, with the app's named fields. */
+const EditForm: typeof PantryItemScreen = props => (
+  <FieldRendererProvider renderers={catalogFieldRenderers}>
+    <PantryItemScreen {...props} />
+  </FieldRendererProvider>
+);
 
 interface Render {
   mode?: FilteredPantryItemsMode;
@@ -107,7 +133,7 @@ function renderScreen({
     </>,
     {
       route: { name: 'FilteredPantryItems', params: mode && { mode } },
-      screens: { PantryItemDetail: standIn },
+      screens: { PantryItemDetail: standIn, PantryItem: EditForm },
       seed: [
         anAccount(),
         aHome({ id: 'h1', name: 'Home', role, pantries: ['p1'] }),
@@ -199,6 +225,10 @@ describe('which rows each view lists', () => {
 });
 
 describe('a row', () => {
+  /** Saves the sheet or the form that is open. */
+  const save = () =>
+    userEvent.setup().press(screen.getByLabelText(t('labels.save')));
+
   it('opens its detail', async () => {
     openScreen();
 
@@ -208,6 +238,105 @@ describe('a row', () => {
       screen.getByText(standInText('PantryItemDetail', { itemId: 'eggs' })),
     ).toBeVisible();
   });
+
+  it.each<[string, Render, string, string[]]>([
+    [
+      'what is low',
+      { mode: 'lowStock' },
+      'Eggs',
+      ['consume', 'waste', 'restock', 'edit', 'delete'],
+    ],
+    [
+      'what has expired, and to say it is still good',
+      { mode: 'expired' },
+      'Salmon',
+      ['stillGood', 'consume', 'waste', 'restock', 'edit', 'delete'],
+    ],
+    ['a guest nothing', { mode: 'expired', role: 'GUEST' }, 'Salmon', []],
+  ])('offers the jobs of the pantry’s own rows: %s', (_, at, name, offered) => {
+    openScreen(at);
+
+    expect(rowActions(name)).toEqual(offered);
+  });
+
+  it.each([
+    ['consume', 'Salmon: none left | Used 1 pc · Now under Out of stock'],
+    ['waste', 'Salmon: none left | Threw out 1 pc · Now under Out of stock'],
+  ])(
+    'leaves the list once all of it goes by %s, saying so',
+    async (job, said) => {
+      const server = openScreen({ mode: 'expired' });
+
+      takeRowAction('Salmon', job);
+      await save();
+      await server.receives(CreatePantryItemUsageDocument);
+
+      expect(saidRecorded()).toEqual([said]);
+      expect(screen.queryByText('Salmon')).not.toBeOnTheScreen();
+      expect(screen.getByText(t('filteredPantry.expiredEmpty'))).toBeVisible();
+    },
+  );
+
+  it('leaves the list when it is deleted, saying what went', async () => {
+    const server = openScreen({
+      mode: 'expired',
+      server: new EdgeServer().answers(DeletePantryItemDocument, {
+        deletePantryItem: {
+          __typename: 'DeletePantryItemPayload',
+          pantryItem: { id: 'salmon' },
+        },
+      }),
+    });
+
+    takeRowAction('Salmon', 'delete');
+    await server.answered(DeletePantryItemDocument);
+
+    expect(screen.queryByText('Salmon')).not.toBeOnTheScreen();
+    expect(saidRecorded()).toEqual([
+      'Deleted Salmon | With its place, minimum and history',
+    ]);
+  });
+
+  // The page that holds what put it on the list, so the fix is one press away.
+  it.each<[FilteredPantryItemsMode, string, string, () => void]>([
+    [
+      'expired',
+      'Salmon',
+      t('filteredPantry.expiredEmpty'),
+      () =>
+        fireEvent.press(
+          screen.getByLabelText(
+            t('a11y.clearField', { label: t('labels.expirationDate') }),
+          ),
+        ),
+    ],
+    [
+      'lowStock',
+      'Eggs',
+      t('filteredPantry.lowStockEmpty'),
+      () => fireEvent.changeText(screen.getByDisplayValue('1'), '0'),
+    ],
+  ])(
+    'leaves the %s list when its edit puts right what it is there for',
+    async (mode, name, none, correct) => {
+      openScreen({
+        mode,
+        server: new EdgeServer().answers(UpdatePantryItemDocument, {
+          updatePantryItem: null,
+        }),
+      });
+      const said = nextSaid();
+
+      takeRowAction(name, 'edit');
+      correct();
+      await save();
+      await act(() => said);
+
+      expect(saidRecorded()).toEqual([t('itemForm.saved', { name })]);
+      expect(screen.queryByText(name)).not.toBeOnTheScreen();
+      expect(screen.getByText(none)).toBeVisible();
+    },
+  );
 });
 
 describe('the cart', () => {

@@ -412,9 +412,7 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
     draw calls;
   - `BreakdownPieChart`, which hands colours to the chart library as data;
   - `SortableList`, which puts theme colours into one context for every row;
-  - `EdgeFade`, which passes colours into SVG gradient stops;
-  - `FilteredPantryItems`' loading skeleton, which counts a screenful of rows
-    from `theme.layout` and `theme.sizes` in JS.
+  - `EdgeFade`, which passes colours into SVG gradient stops.
 - **`useCurrentTheme` from `#hooks/ui/useCurrentTheme`** colours a native view
   through React in step with the page. `UnistylesRuntime.setTheme` changes the
   runtime's theme at once and queues the rest: a later task recolours the
@@ -756,8 +754,8 @@ The rules are in `ui.md` § Rows; the mechanisms:
   with builders in `SwipeableItem/commonActions.ts`. A domain-flavoured action
   belongs to its feature (`src/features/pantry/components/pantrySwipeActions.ts`).
 - **`SwipeRowList`** (`src/components/organisms/SwipeRowList.tsx`) is the page of
-  things a person keeps: own and saved recipes, storage locations, a brand list.
-  It holds RNGH's scroll view, one row open at a time, the slide-out of a removed
+  things a person keeps: own and saved recipes, storage locations, a brand list,
+  the food each of Today's counts opens. It holds RNGH's scroll view, one row open at a time, the slide-out of a removed
   row and the page gutter, and hands each row what it needs of them (`ListedRow`).
 - **`removesRow: true`** hands the action to the list with its row
   (`resolveRowActions` → `onRemoveRow(id, commit)`), which runs it at the tap

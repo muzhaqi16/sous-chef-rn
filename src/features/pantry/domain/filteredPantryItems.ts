@@ -4,6 +4,7 @@ import {
   isExpired,
   isExpiringSoon,
 } from '#entities/pantryItem/domain/stackExpiry';
+import type { PageName } from '#features/catalog/domain/itemForm';
 import type { PantryItemFilters } from './pantryItemFilters';
 
 /** The lists Today's counts open. */
@@ -30,6 +31,13 @@ export function serverFiltersOf(
       return { expiringSoon: true, today };
   }
 }
+
+/** The page of the edit form that holds what puts a stack on a list. */
+export const EDIT_PAGE: Record<FilteredPantryItemsMode, PageName> = {
+  lowStock: 'Inventory',
+  expiring: 'Storage',
+  expired: 'Storage',
+};
 
 type ListedStack = Pick<
   PantryItem,

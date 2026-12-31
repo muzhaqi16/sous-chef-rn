@@ -2,6 +2,7 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import { pantrySwipeActions } from './pantrySwipeActions';
 import React from 'react';
 import { PantryRowCart } from './PantryRowCart';
+import type { ListedRow } from '#components/organisms/SwipeRowList';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useTranslation } from '#i18n';
 import { BaseItemCard } from '#features/pantry/components/BaseItemCard/BaseItemCard';
@@ -26,6 +27,8 @@ interface PantryItemCardProps {
   pantryItemId: string;
   /** Where the row's cart is, for a tour that points at it. */
   onCartMeasure?: (rect: TargetRect) => void;
+  /** Slides the row out as its delete is written, in a `SwipeRowList`. */
+  onRemove?: ListedRow['onRemove'];
 }
 
 /**
@@ -36,6 +39,7 @@ interface PantryItemCardProps {
 export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   pantryItemId,
   onCartMeasure,
+  onRemove,
 }) => {
   const { t } = useTranslation('pantry');
   const pantryItem = usePreservedPantryItem(pantryItemId);
@@ -84,6 +88,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     onItemStillGood,
     onItemAddToList,
   } = actions;
+  const remove = onItemDelete ? () => onItemDelete(id) : undefined;
   const swipe = pantrySwipeActions({
     onFreeze: freezeTip && onItemFreeze ? () => onItemFreeze(id) : undefined,
     onStillGood:
@@ -95,7 +100,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     onFixCount:
       isOutOfStock && onItemFixCount ? () => onItemFixCount(id) : undefined,
     onEdit: onItemEdit ? () => onItemEdit(id) : undefined,
-    onDelete: onItemDelete ? () => onItemDelete(id) : undefined,
+    onDelete: remove && (() => (onRemove ? onRemove(remove) : remove())),
     t,
   });
 

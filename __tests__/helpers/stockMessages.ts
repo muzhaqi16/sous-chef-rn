@@ -15,6 +15,12 @@ export const saidRecorded = (): string[] =>
       .replaceAll('\u00a0', ' '),
   );
 
+/** Resolves when the app next says it recorded something. */
+export const nextSaid = () =>
+  new Promise<void>(resolve => {
+    jest.mocked(toastService.success).mockImplementationOnce(() => resolve());
+  });
+
 /** Taps Fix on the last message, which offers it. */
 export const tapFix = () => {
   const action = messages().at(-1)?.[1]?.action;

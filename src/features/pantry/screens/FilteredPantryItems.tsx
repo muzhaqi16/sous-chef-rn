@@ -1,29 +1,28 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { PantryItemCard } from '#features/pantry/components/PantryItemCard';
 import { PantryActionsProvider } from '#features/pantry/components/PantryActionsContext';
-import { PantryItemSkeleton } from '#features/pantry/components/skeletons/PantryItemSkeleton';
-import React, { useRef, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { PantryListSkeletonOverlay } from '#features/pantry/components/PantryListSkeletonOverlay';
+import React, { useState } from 'react';
+import { View } from 'react-native';
 import { useTranslation } from '#i18n';
-import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useFocusEffect } from '@react-navigation/native';
-import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet } from 'react-native-unistyles';
 
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { DataStateView } from '#components/organisms/DataStateView';
+import { SwipeRowList } from '#components/organisms/SwipeRowList';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import {
   SpotlightCoachMark,
   type TargetRect,
 } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
-import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
-import { useStillGood } from '#features/pantry/hooks/useStillGood';
-import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
+import { PantryJobSheets } from '#features/pantry/components/modals/PantryJobSheets';
+import { usePantryItemActions } from '#features/pantry/hooks/usePantryItemActions';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
+import { usePantryRowActions } from '#features/pantry/hooks/usePantryRowActions';
 import {
+  EDIT_PAGE,
   listedStacks,
   serverFiltersOf,
   type FilteredPantryItemsMode,
@@ -38,23 +37,15 @@ import {
   type TutorialStep,
 } from '#hooks/ui/useTutorialSequence';
 
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
-import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
-import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 import type { Translate } from '#i18n/types';
-import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { SubScreen } from '#components/templates/SubScreen';
-import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { useToday } from '#hooks/app/useToday';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 type FilteredPantryItemsParams = {
   mode?: FilteredPantryItemsMode;
 };
-
-// A shopping-list add sends the CATALOG item, `itemId`, never the stack's `id`.
-type FilteredItem = PantryItem;
 
 interface ModeConfig {
   title: string;
@@ -102,26 +93,6 @@ function buildModeConfig(
 }
 
 const keyExtractor = (item: { id: string }) => item.id;
-const getItemType = () => 'item';
-
-/**
- * A screenful of the pantry row's skeleton. The count is arithmetic over the
- * theme, which the density and text-size preferences scale, so it reads `theme`
- * in JS.
- */
-const FilteredSkeleton: React.FC = () => {
-  const { theme } = useUnistyles();
-  const { height: windowHeight } = useWindowDimensions();
-  const count = Math.ceil(windowHeight / theme.sizes.itemCard.compact.height);
-
-  return (
-    <View testID={pantryTestIDs.loading}>
-      {Array.from({ length: count }, (_, index) => (
-        <PantryItemSkeleton key={index} />
-      ))}
-    </View>
-  );
-};
 
 interface FilteredEmptyProps {
   state: DataState;
@@ -141,9 +112,8 @@ const FilteredEmpty: React.FC<FilteredEmptyProps> = ({
   icon,
   message,
 }) => {
-  if (state === 'loading') {
-    return <FilteredSkeleton />;
-  }
+  // The skeleton behind the list shows instead.
+  if (state === 'loading') return null;
 
   if (state === 'error' || state === 'offline') {
     return <DataStateView state={state} onRetry={onRetry} />;
@@ -160,8 +130,7 @@ const FilteredPantryItemsContent: React.FC<
   const today = useToday();
   const config = buildModeConfig(t)[mode];
 
-  const { toPantryItemDetail } = useAppNavigation();
-  const listInset = useScreenListInset();
+  const { toPantryItem, toPantryItemDetail } = useAppNavigation();
 
   const [isScreenFocused, setIsScreenFocused] = useState(true);
   const [onScreenFocus] = useState(() => () => {
@@ -175,7 +144,7 @@ const FilteredPantryItemsContent: React.FC<
 
   const {
     state: { items: allItems, loading, hasResult, skipped },
-    actions: { refetch },
+    actions: { refetch, removeItem },
   } = usePantryManagement(pantry?.id, {
     filters: serverFiltersOf(mode, today),
   });
@@ -194,20 +163,6 @@ const FilteredPantryItemsContent: React.FC<
   // not a set the server picks and the client cannot see.
   const cart = useStockCart({ rows: () => filteredItems });
 
-  // Full screen, so the per-cell wrapper's cost is worth the blank-cell
-  // instrumentation (per-session sampled, 5% in release).
-  const flashListRef = useRef<FlashListRef<FilteredItem>>(null);
-  const perfCallbacks = useFlashListPerformance(flashListRef, {
-    componentName: 'FilteredPantryItems',
-    hasRealContent: filteredItems.length > 0,
-    rowCount: filteredItems.length,
-  });
-  useDataReferenceTracker(
-    filteredItems,
-    'FilteredPantryItems.items',
-    perfCallbacks.onDataReferenceChange,
-  );
-
   const [itemCartRect, setItemCartRect] = useState<TargetRect | null>(null);
   const [headerCartRect, setHeaderCartRect] = useState<TargetRect | null>(null);
 
@@ -225,18 +180,17 @@ const FilteredPantryItemsContent: React.FC<
 
   const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
 
-  const freezeStack = useFreezeStack();
-  const askStillGood = useStillGood();
-  const { canEditItems } = usePantryPermissions();
-
+  const { jobs, handleEditItem, handleDeleteItem } = usePantryItemActions({
+    pantryId: pantry?.id,
+    removeItem,
+    navigateTo: {
+      pantryItem: ({ itemId }) =>
+        toPantryItem({ itemId, page: EDIT_PAGE[mode] }),
+    },
+  });
   const rowActions = {
     onItemPress: (id: string) => toPantryItemDetail({ itemId: id }),
-    ...(canEditItems && {
-      onItemFreeze: (id: string) => {
-        void freezeStack(id);
-      },
-      onItemStillGood: askStillGood,
-    }),
+    ...usePantryRowActions({ ...jobs, handleEditItem, handleDeleteItem }),
     ...(cart.isOffered && { onItemAddToList: cart.add }),
   };
 
@@ -263,46 +217,37 @@ const FilteredPantryItemsContent: React.FC<
       leadIn={false}
     >
       <PantryActionsProvider actions={rowActions}>
-        <FlashList
-          ref={flashListRef}
-          CellRendererComponent={perfCallbacks.CellRendererComponent}
-          onLoad={perfCallbacks.onLoad}
-          onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
-          onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
-          renderScrollComponent={SwipeAwareScrollComponent}
-          style={styles.scrollView}
-          contentContainerStyle={[styles.scrollContent, listInset]}
-          data={filteredItems}
-          keyExtractor={keyExtractor}
-          {...FLASHLIST_DEFAULTS.fullScreen}
-          getItemType={getItemType}
-          refreshControl={
-            <ThemedRefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-            />
-          }
-          ListEmptyComponent={
-            <FilteredEmpty
-              state={dataState}
-              onRetry={handleRefresh}
-              icon={config.emptyIcon}
-              message={config.emptyMessage}
-            />
-          }
-          renderItem={({
-            item,
-            index,
-          }: {
-            item: FilteredItem;
-            index: number;
-          }) => (
-            <PantryItemCard
-              pantryItemId={item.id}
-              onCartMeasure={index === 0 ? setItemCartRect : undefined}
-            />
-          )}
-        />
+        <View style={styles.list}>
+          {/* An earlier sibling, so the rows draw over it as they show. */}
+          {dataState === 'loading' ? (
+            <PantryListSkeletonOverlay style={styles.skeleton} />
+          ) : null}
+          <SwipeRowList
+            name="FilteredPantryItems"
+            rows={filteredItems}
+            keyOf={keyExtractor}
+            belowControls={false}
+            renderRow={({ id }, { onRemove }) => (
+              <PantryItemCard
+                pantryItemId={id}
+                onCartMeasure={
+                  id === filteredItems[0]?.id ? setItemCartRect : undefined
+                }
+                onRemove={onRemove}
+              />
+            )}
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            empty={
+              <FilteredEmpty
+                state={dataState}
+                onRetry={handleRefresh}
+                icon={config.emptyIcon}
+                message={config.emptyMessage}
+              />
+            }
+          />
+        </View>
       </PantryActionsProvider>
 
       {tutorial.currentStep ? (
@@ -325,15 +270,18 @@ const FilteredPantryItemsContent: React.FC<
         {...cart.sheet}
         defaultNewListName={config.title}
       />
+      <PantryJobSheets jobs={jobs} />
     </SubScreen>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  scrollView: {
+  list: {
     flex: 1,
   },
-  scrollContent: {
+  // Its rows sit where the list's content puts the real ones.
+  skeleton: {
+    paddingTop: theme.layout.pageTop,
     paddingHorizontal: theme.layout.pageGutter,
   },
 }));

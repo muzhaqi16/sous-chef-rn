@@ -445,6 +445,7 @@
     "locationPlaceholder": "p. ej., estante superior, cajón 2",
     "storageNotes": "Notas de almacenamiento",
     "editTitle": "Editar artículo de la despensa",
+    "saved": "Guardado: {{name}}",
     "quantityStock": "Cantidad y existencias",
     "placeholderBrand": "p. ej., Kellogg’s"
   },

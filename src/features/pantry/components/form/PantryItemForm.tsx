@@ -52,6 +52,7 @@ import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLo
 interface PantryItemFormProps {
   /** The pantry item being edited. This form is edit-only. */
   itemId: string;
+  startsOn?: PageName;
 }
 
 // Shown by no one: the form renders a spinner until the item is cached.
@@ -79,11 +80,14 @@ const EMPTY_FORM_VALUES: PantryItemFormValues = {
  * `AddToPantrySheet` → `AddDetailsSheet`, and a second create path here would
  * be a second set of cache writes to keep offline-correct.
  */
-export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
+export const PantryItemForm: React.FC<PantryItemFormProps> = ({
+  itemId,
+  startsOn = 'Basics',
+}) => {
   const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
 
-  const [currentPage, setCurrentPage] = useState(0);
+  const [currentPage, setCurrentPage] = useState(() => PAGES.indexOf(startsOn));
   const [tagsExpanded, setTagsExpanded] = useState(false);
 
   const selectedPantryId = useSelectedPantryId();

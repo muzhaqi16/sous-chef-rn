@@ -445,6 +445,7 @@
     "locationPlaceholder": "e.g., Top shelf, Drawer 2",
     "storageNotes": "Storage notes",
     "editTitle": "Edit pantry item",
+    "saved": "Saved {{name}}",
     "quantityStock": "Quantity & stock",
     "placeholderBrand": "e.g., Kellogg's"
   },
