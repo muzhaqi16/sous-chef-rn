@@ -105,11 +105,12 @@ the card leaves them out. Each recipe is judged at its own servings, which the
 card states. The note can change the servings for every recipe at once.
 
 A card counts what is held out of all, and what is left to buy, as every recipe
-card matched against the pantry does (`ui/pantryCounts.ts`): the held number in
-green, the total muted, and the whole count green once nothing is left to buy. An
-ingredient the pantry holds in an amount nobody can tell counts as held; one
-matched to no food counts as left to buy, as the recipe's page counts it. The
-card names what to buy only when that is one or two ingredients.
+card matched against the pantry does (`utils/recipeCardText.ts`): the held number
+in green, the total muted, and the whole count green once nothing is left to buy
+(`ui/recipeBadge.ts`). An ingredient the pantry holds in an amount nobody can
+tell counts as held; one matched to no food counts as left to buy, as the
+recipe's page counts it. The card names what to buy only when that is one or two
+ingredients.
 
 Under a mode, the note names the pantry and the servings, and says whether
 matching is:

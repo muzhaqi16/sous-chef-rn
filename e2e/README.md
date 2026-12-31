@@ -304,13 +304,6 @@ describe('Pantry Management', () => {
 - `waitAndTap(element, timeout)` - Wait then tap
 - `retry(action, maxAttempts)` - Retry action if it fails
 
-### Offline Testing (`helpers/offline.ts`)
-
-- `simulateOffline()` - Simulate network disconnection
-- `simulateOnline()` - Restore network connection
-- `waitForSync()` - Wait for data sync to complete
-- `testOfflineSync(mutation, verification)` - Test offline sync workflow
-
 ### Permissions (`helpers/permissions.ts`)
 
 - `grantCameraPermission()` - Grant camera access
