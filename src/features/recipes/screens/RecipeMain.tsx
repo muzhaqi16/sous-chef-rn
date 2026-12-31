@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import type { IconName } from '#components/atoms/Icon';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -38,7 +39,10 @@ import {
 import { useUnavailableReason, useUserId } from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
-import { useRecipeScreen } from '#features/recipes/screens/useRecipeScreen';
+import {
+  useRecipeScreen,
+  type RecipeEmptyReason,
+} from '#features/recipes/hooks/useRecipeScreen';
 import { useSuggestionCounts } from '#features/recipes/hooks/useSuggestionCounts';
 import { RecipeFilterSheet } from '#features/recipes/components/RecipeFilterSheet';
 import { ActiveFilterChipsRow } from '#features/recipes/components/ActiveFilterChipsRow';
@@ -56,6 +60,13 @@ const SEARCH_MODES: readonly RecipeSearchMode[] = ['name', 'ingredients'];
 const SEARCH_MODE_LABEL: Record<RecipeSearchMode, TranslationKey<'recipes'>> = {
   name: 'recipes.searchByName',
   ingredients: 'recipes.searchByIngredients',
+};
+
+const EMPTY_ICON: Record<RecipeEmptyReason, IconName> = {
+  offline: 'cloud-offline-outline',
+  unfinished: 'alert-circle-outline',
+  noMatch: 'search-outline',
+  idle: 'restaurant-outline',
 };
 
 // ── Inner component (thin — delegates to useRecipeScreen facade) ──
@@ -285,6 +296,13 @@ const RecipeMainInner: React.FC = () => {
     badge: screen.activeFilterCount,
   };
 
+  const emptyState = screen.emptyStateConfig && {
+    icon: EMPTY_ICON[screen.emptyStateConfig.reason],
+    title: screen.emptyStateConfig.title,
+    description: screen.emptyStateConfig.description,
+    action: screen.emptyStateConfig.action,
+  };
+
   const ingredientNames = [...screen.selectedIngredients].join(', ');
 
   const headerActions: BarAction[] = [
@@ -427,7 +445,7 @@ const RecipeMainInner: React.FC = () => {
             refreshing={screen.refreshing}
             onRefresh={screen.handleRefresh}
             emptyState={
-              screen.emptyStateConfig ?? (
+              emptyState ?? (
                 <NeedsAccountState
                   description={t('errors.searchNeedsAccount')}
                   {...(!screen.searchPerformed && {

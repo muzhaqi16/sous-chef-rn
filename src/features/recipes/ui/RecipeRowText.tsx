@@ -1,19 +1,19 @@
 import React from 'react';
 import type { BadgeContent } from '#components/atoms/Badge';
-import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
+import { StatusLine } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
 import { useTextEnlarged } from '#hooks/ui/useTextEnlarged';
 import { rowType } from '#theme/foundations/type';
+import type {
+  CardCounts,
+  CardStatus,
+} from '#features/recipes/utils/recipeCardText';
+import type { CardMark } from '#features/recipes/utils/recipeDisplayItems';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-
-/** The one thing a recipe's row says besides its facts and counts. */
-export interface RowStatus {
-  readonly text: string;
-  readonly tone: StatusTone;
-}
+import { recipeBadge } from './recipeBadge';
 
 interface RecipeRowLinesProps {
-  status: RowStatus;
+  status: CardStatus;
   facts: string;
 }
 
@@ -40,34 +40,41 @@ interface RecipeRowContent {
   title: string;
   /** Its time, servings and the like, on one line. */
   subtitle: string;
-  status?: RowStatus;
-  badge?: BadgeContent;
+  status?: CardStatus;
+  counts?: CardCounts;
+  mark?: CardMark;
 }
 
 /**
- * A recipe's text as `ItemCard` takes it: its facts, under its status where it
- * has one, read aloud in that order.
+ * A recipe's card as `ItemCard` takes it: its badge, and its facts under its
+ * status where it has one, read aloud in that order.
  */
 export const recipeRowText = ({
   title,
   subtitle,
   status,
-  badge,
+  counts,
+  mark,
 }: RecipeRowContent): {
   subtitle: React.ReactNode;
+  badge?: BadgeContent;
   accessibilityLabel?: string;
-} => ({
-  subtitle: status ? (
-    <RecipeRowLines status={status} facts={subtitle} />
-  ) : (
-    subtitle
-  ),
-  ...((status ?? badge) && {
-    accessibilityLabel: accessibilityLabelOf(
-      title,
-      status?.text,
-      subtitle,
-      badge?.text,
+} => {
+  const badge = recipeBadge({ counts, mark });
+  return {
+    subtitle: status ? (
+      <RecipeRowLines status={status} facts={subtitle} />
+    ) : (
+      subtitle
     ),
-  }),
-});
+    badge,
+    ...((status ?? badge) && {
+      accessibilityLabel: accessibilityLabelOf(
+        title,
+        status?.text,
+        subtitle,
+        badge?.text,
+      ),
+    }),
+  };
+};

@@ -1,6 +1,6 @@
 import { useNoteActivationStep } from '#hooks/settings/useFeatureHint';
 import React, { useEffect } from 'react';
-import type { StaticScreenProps } from '@react-navigation/native';
+import { useRoute, type StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -10,13 +10,10 @@ import { StyleSheet } from 'react-native-unistyles';
 import { RecipeDetailErrorBoundary } from '#components/providers/ScreenErrorBoundary';
 import { useRecipeReviews } from '#features/recipes/hooks/useRecipeReviews';
 import { ReviewSection } from '#features/recipes/components/ReviewSection';
-import { useRecipeDetail } from './useRecipeDetail';
+import { useRecipeDetail } from '#features/recipes/hooks/useRecipeDetail';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useRecipeHeaderActions } from './useRecipeHeaderActions';
-import type {
-  CatalogRecipeHint,
-  RecipeRowHint,
-} from '#features/recipes/domain/recipeTarget';
+import type { OpenedRecipe } from '#features/recipes/domain/recipeTarget';
 import { DataAttributionNotices } from '#features/recipes/components/DataAttributionNotices';
 import { RecipeDetailSkeleton } from '#features/recipes/components/skeletons/RecipeDetailSkeleton';
 import { RecipeEnrichment } from '#features/recipes/components/recipeDetail/RecipeEnrichment';
@@ -53,7 +50,7 @@ const RecipeDetailScreen: React.FC<{ AddToMealPlanSheet: MealPlanSheet }> = ({
 
   const { toRecipeEdit } = useAppNavigation();
   const captureSources = useCaptureSources();
-  const detail = useRecipeDetail();
+  const detail = useRecipeDetail(useRoute('RecipeDetail').params);
   const {
     goBack,
     recipeId,
@@ -259,13 +256,7 @@ const RecipeDetailScreen: React.FC<{ AddToMealPlanSheet: MealPlanSheet }> = ({
 };
 
 export const RecipeDetail: React.FC<
-  StaticScreenProps<{
-    recipeId?: string;
-    /** What the row showed, for a recipe the device does not hold. */
-    row?: RecipeRowHint;
-    /** A catalog recipe the screen opens itself, shown as the row was. */
-    catalog?: CatalogRecipeHint;
-  }> & { AddToMealPlanSheet: MealPlanSheet }
+  StaticScreenProps<OpenedRecipe> & { AddToMealPlanSheet: MealPlanSheet }
 > = ({ AddToMealPlanSheet }) => {
   const { t } = useTranslation('recipes');
   const { goBack } = useAppNavigation();

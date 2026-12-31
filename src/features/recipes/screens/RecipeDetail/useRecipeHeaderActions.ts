@@ -11,7 +11,7 @@ import { recipesTestIDs } from '#features/recipes/testIDs';
 import { DEFAULT_RECIPE_FOLDER } from '#features/recipes/utils/folders';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
-import type { RecipeDetailState } from './useRecipeDetail';
+import type { RecipeDetailState } from '#features/recipes/hooks/useRecipeDetail';
 import type { RecipeSheet } from '#features/recipes/components/recipeDetail/RecipeDetailSheets';
 
 /** Submit a draft, withdraw one in review, unpublish a published one. */

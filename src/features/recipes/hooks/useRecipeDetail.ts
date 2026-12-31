@@ -1,13 +1,13 @@
-import { useRoute } from '@react-navigation/native';
 import { useNavigationIntents } from '#platform/screen';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { toastService } from '#services/toastService';
 import { sleep } from '#utils/backoff';
-import { useRecipeData } from '../../hooks/useRecipeData';
-import { useRecipeFavoriteState } from '../../hooks/useRecipeFavoriteState';
-import { useRecipeSavedMetadata } from '../../hooks/useRecipeSavedMetadata';
-import { useRecipeShoppingList } from '../../hooks/useRecipeShoppingList';
-import { useRecipeTarget } from '../../hooks/useRecipeTarget';
+import type { OpenedRecipe } from '#features/recipes/domain/recipeTarget';
+import { useRecipeData } from './useRecipeData';
+import { useRecipeFavoriteState } from './useRecipeFavoriteState';
+import { useRecipeSavedMetadata } from './useRecipeSavedMetadata';
+import { useRecipeShoppingList } from './useRecipeShoppingList';
+import { useRecipeTarget } from './useRecipeTarget';
 
 // A local read settles in tens of milliseconds, too fast for the spinner to
 // register as the pull having done anything.
@@ -15,17 +15,16 @@ const MIN_REFRESH_MS = 500;
 
 /**
  * Orchestrator that composes the recipe-detail sub-hooks. Each sub-hook owns
- * a narrow concern; this hook just wires them together for the screen.
+ * a narrow concern; this hook just wires them together for the page.
  */
-export function useRecipeDetail() {
-  const {
-    recipeId: routeRecipeId,
-    row,
-    catalog,
-  } = useRoute('RecipeDetail').params;
+export function useRecipeDetail({
+  recipeId: openedId,
+  row,
+  catalog,
+}: OpenedRecipe) {
   const { goBack } = useNavigationIntents();
 
-  const catalogOpen = useRecipeTarget({ recipeId: routeRecipeId, catalog });
+  const catalogOpen = useRecipeTarget({ recipeId: openedId, catalog });
   const { recipeId, catalogHint } = catalogOpen;
 
   const data = useRecipeData({

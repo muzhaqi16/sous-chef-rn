@@ -1,6 +1,44 @@
 import type { Translate } from '#i18n/types';
 import { formatDecimal, formatRating } from '#utils/formatters/number';
 
+/** The one thing a recipe's card says besides its facts and counts. */
+export interface CardStatus {
+  readonly text: string;
+  readonly tone: 'neutral' | 'warning';
+}
+
+/** How many of a recipe's ingredients are held and how many are not. */
+interface IngredientCounts {
+  readonly have: number;
+  readonly need: number;
+}
+
+/** A card's counts, and the words that say them. */
+export interface CardCounts extends IngredientCounts {
+  readonly spoken: string;
+}
+
+/** The counts a card shows; a recipe with nothing to count has none. */
+export const cardCounts = (
+  { have, need }: IngredientCounts,
+  spoken: string,
+): CardCounts | undefined =>
+  have + need === 0 ? undefined : { have, need, spoken };
+
+/** A recipe's ingredients against the whole pantry: what is held, and to buy. */
+export const pantryCardCounts = (
+  { have, need }: IngredientCounts,
+  translate: Translate<'recipes'>,
+): CardCounts | undefined =>
+  cardCounts(
+    { have, need },
+    translate('recipes.pantryCounts', {
+      used: have,
+      count: have + need,
+      missing: need,
+    }),
+  );
+
 /** "25 min", "4 servings": the time only when it is known. */
 export function timeAndServings(
   totalTimeMinutes: number | null | undefined,

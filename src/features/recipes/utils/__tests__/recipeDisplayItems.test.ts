@@ -54,43 +54,45 @@ const stew: CatalogRecipe = {
 const card = (row: RecipeResult, saved: ReadonlySet<string> = new Set()) =>
   toDisplayItems([row], t, saved)[0];
 
-/** What a card's badge draws, as its icons and values, a muted total after "of". */
-const counts = (row: RecipeResult) =>
-  card(row)?.badge?.lines?.map(({ icon, text, of }) =>
-    of === undefined ? `${icon} ${text}` : `${icon} ${text} of ${of}`,
-  );
-
 describe('a suggestion card', () => {
   it.each([
     {
       name: 'little held',
       row: suggestion(2, ['lemon']),
-      drawn: ['checkmark-circle 1 of 3', 'cart-outline 2'],
-      spoken: '1 of 3 ingredients in your pantry, 2 to buy',
+      counts: {
+        have: 1,
+        need: 2,
+        spoken: '1 of 3 ingredients in your pantry, 2 to buy',
+      },
     },
     {
       name: 'everything held',
       row: suggestion(0, ['eggs', 'cheddar']),
-      drawn: ['checkmark-circle 2/2'],
-      spoken: '2 of 2 ingredients in your pantry, 0 to buy',
+      counts: {
+        have: 2,
+        need: 0,
+        spoken: '2 of 2 ingredients in your pantry, 0 to buy',
+      },
     },
     {
       name: 'nothing held',
       row: suggestion(6, []),
-      drawn: ['checkmark-circle 0 of 6', 'cart-outline 6'],
-      spoken: '0 of 6 ingredients in your pantry, 6 to buy',
+      counts: {
+        have: 0,
+        need: 6,
+        spoken: '0 of 6 ingredients in your pantry, 6 to buy',
+      },
     },
   ])(
-    'counts what is held out of all, and what is to buy, with $name',
-    ({ row, drawn, spoken }) => {
-      expect(counts(row)).toEqual(drawn);
-      expect(card(row)?.badge?.text).toBe(spoken);
+    'counts what is held and what is to buy, with $name',
+    ({ row, counts }) => {
+      expect(card(row)?.counts).toEqual(counts);
       expect(card(row)?.status).toBeUndefined();
     },
   );
 
   it('counts nothing for a recipe of basics alone', () => {
-    expect(card(suggestion(0, []))?.badge).toBeUndefined();
+    expect(card(suggestion(0, []))?.counts).toBeUndefined();
   });
 
   it.each([
@@ -145,12 +147,12 @@ describe('a recipe search lists', () => {
   };
 
   it.each([
-    { saved: ['r1'], badge: t('recipes.savedBadge') },
-    { saved: ['r2'], badge: undefined },
+    { saved: ['r1'], mark: { kind: 'saved', text: t('recipes.savedBadge') } },
+    { saved: ['r2'], mark: undefined },
   ])(
     'marks it saved only when the person saved it ($saved)',
-    ({ saved, badge }) => {
-      expect(card(found, new Set(saved))?.badge?.text).toBe(badge);
+    ({ saved, mark }) => {
+      expect(card(found, new Set(saved))?.mark).toEqual(mark);
     },
   );
 });
@@ -160,7 +162,7 @@ describe('a catalog idea', () => {
     expect(card({ source: 'random', hit: stew })).toMatchObject({
       id: 'catalog-SPOONACULAR-7',
       title: 'Catalog stew',
-      badge: { text: t('labels.suggested') },
+      mark: { kind: 'suggested', text: t('labels.suggested') },
       target: {
         catalog: {
           provider: 'SPOONACULAR',
@@ -177,10 +179,11 @@ describe('a catalog idea', () => {
       match: { recipe: stew, usedIngredientCount: 2, missedIngredientCount: 1 },
     };
 
-    expect(counts(row)).toEqual(['checkmark-circle 2 of 3', 'cart-outline 1']);
-    expect(card(row)?.badge?.text).toBe(
-      'Uses 2 you have, Needs 1 more ingredient',
-    );
+    expect(card(row)?.counts).toEqual({
+      have: 2,
+      need: 1,
+      spoken: 'Uses 2 you have, Needs 1 more ingredient',
+    });
     expect(card(row)?.subtitle).toBe('4 servings');
   });
 });

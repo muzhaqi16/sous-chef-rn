@@ -6,7 +6,7 @@ import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import type { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDietaryAlerts';
-import type { RecipeDetailState } from '#features/recipes/screens/RecipeDetail/useRecipeDetail';
+import type { RecipeDetailState } from '#features/recipes/hooks/useRecipeDetail';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { IngredientTile } from './IngredientTile';
 

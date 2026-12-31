@@ -1,7 +1,5 @@
-import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import type { BadgeContent } from '#components/atoms/Badge';
 import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
 import { catalogHintOf } from '#features/recipes/hooks/useOpenCatalogRecipe';
 import {
@@ -13,20 +11,30 @@ import {
   type RecipeSuggestion,
 } from '#features/recipes/domain/discovery';
 import {
+  cardCounts,
   likesText,
+  pantryCardCounts,
   ratingText,
   recipeCardBasics,
-} from '#features/recipes/utils/recipeCardText';
-import { pantryCountBadge } from '#features/recipes/ui/pantryCounts';
-import type { RowStatus } from '#features/recipes/ui/RecipeRowText';
+  type CardCounts,
+  type CardStatus,
+} from './recipeCardText';
+
+/** One word on a card: the person's own mark, or that it is only an idea. */
+export interface CardMark {
+  readonly kind: 'saved' | 'suggested';
+  readonly text: string;
+}
 
 export interface DisplayItem {
   id: string;
   title: string;
   subtitle: string;
   /** The disliked foods it needs. */
-  status?: RowStatus;
-  badge?: BadgeContent;
+  status?: CardStatus;
+  /** Its ingredients held and not, where they were matched. */
+  counts?: CardCounts;
+  mark?: CardMark;
   imageUrl?: string;
   target: RecipeTarget;
 }
@@ -34,7 +42,7 @@ export interface DisplayItem {
 /** A card's content; its id is the row's key. */
 type CardContent = Omit<DisplayItem, 'id'>;
 
-/** A recipe the API holds. Its "Saved" badge is the user's own mark. */
+/** A recipe the API holds. "Saved" is the user's own mark. */
 const recipeDisplayItem = (
   recipe: FoundRecipe,
   translate: Translate<'recipes'>,
@@ -43,8 +51,8 @@ const recipeDisplayItem = (
   const basics = recipeCardBasics(recipe, translate);
   return {
     ...basics,
-    badge: saved.has(recipe.id)
-      ? { text: translate('recipes.savedBadge'), variant: 'success' }
+    mark: saved.has(recipe.id)
+      ? { kind: 'saved', text: translate('recipes.savedBadge') }
       : undefined,
     target: {
       recipeId: recipe.id,
@@ -67,7 +75,7 @@ const randomDisplayItem = (
   translate: Translate<'recipes'>,
 ): CardContent => ({
   ...catalogDisplayItem(hit, translate),
-  badge: { text: translate('labels.suggested') },
+  mark: { kind: 'suggested', text: translate('labels.suggested') },
 });
 
 /** A catalog recipe matched against the held ingredients it was asked for. */
@@ -87,11 +95,8 @@ function pantryDisplayItem(
   );
   return {
     ...catalogDisplayItem(hit, translate),
-    badge: pantryCountBadge(
-      {
-        have: usedIngredientCount,
-        need: missedIngredientCount,
-      },
+    counts: cardCounts(
+      { have: usedIngredientCount, need: missedIngredientCount },
       spoken,
     ),
   };
@@ -112,7 +117,7 @@ function namedOnce(names: readonly string[]): string[] {
 function suggestionStatus(
   { dislikedFoodNames }: RecipeSuggestion,
   translate: Translate<'recipes'>,
-): RowStatus | undefined {
+): CardStatus | undefined {
   const disliked = namedOnce(dislikedFoodNames);
   if (disliked.length === 0) return undefined;
   return {
@@ -135,14 +140,7 @@ function suggestionDisplayItem(
   return {
     ...basics,
     status: suggestionStatus(suggestion, translate),
-    badge: pantryCountBadge(
-      { have, need },
-      translate('recipes.pantryCounts', {
-        used: have,
-        count: have + need,
-        missing: need,
-      }),
-    ),
+    counts: pantryCardCounts({ have, need }, translate),
     target: {
       recipeId: recipe.id,
       row: { name: recipe.name, imageUrl: basics.imageUrl },
@@ -182,10 +180,3 @@ export const toDisplayItems = (
     id: resultKey(row),
     ...cardContent(row, translate, saved),
   }));
-
-/** `toDisplayItems` over this feature's copy, for a screen of another feature. */
-export function useToDisplayItems() {
-  const { t } = useTranslation('recipes');
-  return (rows: readonly RecipeResult[], saved: ReadonlySet<string>) =>
-    toDisplayItems(rows, t, saved);
-}

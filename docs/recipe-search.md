@@ -24,8 +24,8 @@ Switching modes drops the shown search, and the picked ingredients stay picked.
   and its outcome. A newer search or a clear supersedes one still in flight.
 - `src/features/recipes/offline/recipeSearchData.ts`: the requests.
   `filtersInput` maps the app's filters to the API's names for both searches.
-- `src/features/recipes/screens/useRecipeScreen.ts`: what an outcome says, and
-  the list's empty states.
+- `src/features/recipes/hooks/useRecipeScreen.ts`: what an outcome says, and
+  why the list is empty.
 - `src/features/recipes/components/RecipeFilterSheet.tsx` and
   `ActiveFilterChipsRow.tsx`: the filters, and the row of chips over a search
   that took them.

@@ -15,7 +15,6 @@ import {
   useRecipeSearch,
   type SearchOutcome,
 } from '#features/recipes/hooks/useRecipeSearch';
-import type { IconName } from '#components/atoms/Icon';
 import type { Intolerance } from '#domain/diet';
 import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
 import { oneDietPerGroup } from '#domain/dietary';
@@ -24,9 +23,18 @@ import {
   MAX_CATALOG_INGREDIENTS,
   acceptedIngredientNames,
 } from '#domain/catalogRecipes';
-import { toDisplayItems, type DisplayItem } from './recipeDisplayItems';
+import {
+  toDisplayItems,
+  type DisplayItem,
+} from '#features/recipes/utils/recipeDisplayItems';
 
 const tGlobal = translateIn('recipes');
+
+/**
+ * Why the list is empty: out of the API's reach, a read that didn't finish, a
+ * search that found nothing, or nothing asked yet.
+ */
+export type RecipeEmptyReason = 'offline' | 'unfinished' | 'noMatch' | 'idle';
 
 /** Says why a search showed less than it could, in the screen's words. */
 function presentSearchOutcome(outcome: SearchOutcome): void {
@@ -236,7 +244,7 @@ export function useRecipeScreen() {
 
   // ── Empty state: null when it takes an account, which the screen offers ──
   const emptyStateConfig: {
-    icon: IconName;
+    reason: RecipeEmptyReason;
     title: string;
     description: string;
     action?: { label: string; onPress: () => void };
@@ -246,14 +254,14 @@ export function useRecipeScreen() {
     ? {
         // Discovery and search both need the network. Saying "no recipes found"
         // offline blames the library for the connection.
-        icon: 'cloud-offline-outline',
+        reason: 'offline',
         title: t('errors.notAvailableOffline'),
         description: t('errors.offlineSearchUnavailable'),
       }
     : searchPerformed && recipeSearch.failure !== null
     ? {
         // The alert said why; what stays says the search found nothing yet.
-        icon: 'alert-circle-outline',
+        reason: 'unfinished',
         title: t('recipes.discoveryFailedTitle'),
         description:
           recipeSearch.failure === 'rateLimited'
@@ -263,7 +271,7 @@ export function useRecipeScreen() {
     : searchPerformed && recipeSearch.partial
     ? {
         // The catalog was not searched: nothing says it holds no match.
-        icon: 'alert-circle-outline',
+        reason: 'unfinished',
         title: t('recipes.discoveryFailedTitle'),
         description: t('recipes.discoveryFailedDescription'),
       }
@@ -271,7 +279,7 @@ export function useRecipeScreen() {
     ? {
         // No results under the filters a search took: say why and offer a
         // one-tap recovery, which keeps the search's words or ingredients.
-        icon: 'search-outline',
+        reason: 'noMatch',
         title: t('recipes.noRecipesFoundTitle'),
         description: t('recipes.noResultsFiltered', {
           count: activeFilterCount,
@@ -283,18 +291,18 @@ export function useRecipeScreen() {
       }
     : searchPerformed
     ? {
-        icon: 'search-outline',
+        reason: 'noMatch',
         title: t('recipes.noRecipesFoundTitle'),
         description: t('recipes.noRecipesFoundDescription'),
       }
     : discovery.failed
     ? {
-        icon: 'alert-circle-outline',
+        reason: 'unfinished',
         title: t('recipes.discoveryFailedTitle'),
         description: t('recipes.discoveryFailedDescription'),
       }
     : {
-        icon: 'restaurant-outline',
+        reason: 'idle',
         title: t('recipes.discoverTitle'),
         description: t('recipes.discoverDescription'),
       };

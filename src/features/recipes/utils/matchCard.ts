@@ -1,12 +1,14 @@
-import type { BadgeContent } from '#components/atoms/Badge';
 import {
   FEW_TO_BUY,
   type MatchVerdict,
 } from '#features/recipes/domain/pantryMatch';
 import type { Translate } from '#i18n/types';
 import { cappedNames } from '#utils/cappedNames';
-import { pantryCountBadge } from './pantryCounts';
-import type { RowStatus } from './RecipeRowText';
+import {
+  pantryCardCounts,
+  type CardCounts,
+  type CardStatus,
+} from './recipeCardText';
 
 const listed = (
   names: readonly string[],
@@ -25,7 +27,7 @@ const listed = (
 function statusOf(
   match: MatchVerdict,
   translate: Translate<'recipes'>,
-): RowStatus | undefined {
+): CardStatus | undefined {
   if (match === 'leftOut') {
     return { text: translate('recipes.notCheckedYet'), tone: 'neutral' };
   }
@@ -62,20 +64,14 @@ function statusOf(
 export function matchCard(
   match: MatchVerdict,
   translate: Translate<'recipes'>,
-): { status?: RowStatus; badge?: BadgeContent } {
+): { status?: CardStatus; counts?: CardCounts } {
   const status = statusOf(match, translate);
   if (!match || match === 'leftOut' || match.held === null) return { status };
-  const have = match.held;
-  const need = match.toBuy.length;
   return {
     status,
-    badge: pantryCountBadge(
-      { have, need },
-      translate('recipes.pantryCounts', {
-        used: have,
-        count: have + need,
-        missing: need,
-      }),
+    counts: pantryCardCounts(
+      { have: match.held, need: match.toBuy.length },
+      translate,
     ),
   };
 }

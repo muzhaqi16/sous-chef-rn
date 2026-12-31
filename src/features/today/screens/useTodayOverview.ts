@@ -10,7 +10,7 @@ import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import { useMealPlan } from '#features/mealPlan/hooks/useMealPlan';
 import { usePantrySuggestions } from '#features/recipes/hooks/usePantrySuggestions';
-import { useToDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
+import { useToDisplayItems } from '#features/recipes/hooks/useToDisplayItems';
 import { useSavedRecipeIds } from '#entities/recipe/recipeData';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';

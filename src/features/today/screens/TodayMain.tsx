@@ -373,7 +373,6 @@ export const TodayMain: React.FC = () => {
                     id={suggestion.id}
                     title={suggestion.title}
                     {...recipeRowText(suggestion)}
-                    badge={suggestion.badge}
                     leftElement={<RowThumbnail uri={suggestion.imageUrl} />}
                     onPress={() => {
                       countSuggestionOpened(suggestion.target);
