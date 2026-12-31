@@ -179,11 +179,21 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         message: t('mealTemplateBuilder.slotTaken'),
       });
     }
-    if (outcome !== 'saved') return;
+    return outcome === 'saved' ? values : undefined;
+  };
+
+  // The submit marks the form submitted as it ends, so a reset inside it is
+  // undone, and the next meal shows its messages before its own Add.
+  const submitItem = async () => {
+    const saved = await itemForm.handleSubmit(
+      onValidItem,
+      reportValidationErrors,
+    )();
+    if (!saved) return;
     // After an add, the same meal on its next free day.
     resetItemForm(
       editingKey === null
-        ? nextFreeSlot(meals, templateMealOf(values))
+        ? nextFreeSlot(meals, templateMealOf(saved))
         : undefined,
     );
   };
@@ -481,7 +491,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
               : t('mealTemplateBuilder.addMeal')
           }
           onPress={() => {
-            void itemForm.handleSubmit(onValidItem, reportValidationErrors)();
+            void submitItem();
           }}
           testID={mealPlanTestIDs.templateSubmitItemButton}
         />

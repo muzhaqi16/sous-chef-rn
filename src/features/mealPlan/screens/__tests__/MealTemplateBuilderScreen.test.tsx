@@ -236,6 +236,13 @@ describe('a new template', () => {
     };
     await addMeal('Toast');
     expect(dayField().props.value).toBe('2');
+    // The next meal is a new one: nothing is said of it before its own Add.
+    const nameField = screen.getByTestId(mealPlanTestIDs.templateItemNameInput);
+    await user.type(nameField, 'P');
+    await user.clear(nameField);
+    expect(
+      screen.queryByText(t('mealTemplateBuilder.itemNameRequiredMessage')),
+    ).toBeNull();
 
     setCounter(t('mealTemplateBuilder.dayNumber'), '1');
     await addMeal('Porridge');
