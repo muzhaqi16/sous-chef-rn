@@ -22,7 +22,7 @@ import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useWeekPlannerOffer } from '#features/mealPlan/hooks/useWeekPlannerOffer';
 import { useMealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useSetNutritionGoals } from '#features/mealPlan/screens/useSetNutritionGoals';
-import { useActiveMealPlan } from './useActiveMealPlan';
+import { useActiveMealPlan } from '#features/mealPlan/hooks/useActiveMealPlan';
 import { useMealPlanItemHandlers } from './useMealPlanItemHandlers';
 import { useMealPlanGuide } from './useMealPlanGuide';
 import { useMealPlanCalendar } from '#features/mealPlan/hooks/useMealPlanCalendar';

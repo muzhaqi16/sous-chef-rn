@@ -15,7 +15,7 @@ import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions'
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
-import type { ActiveMealPlan } from '#features/mealPlan/screens/useActiveMealPlan';
+import type { ActiveMealPlan } from '#features/mealPlan/hooks/useActiveMealPlan';
 import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
 import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';

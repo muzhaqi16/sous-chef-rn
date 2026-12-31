@@ -31,8 +31,7 @@
     "yourRecipes": "Your recipes",
     "noSavedRecipes": "No recipes yet",
     "typeANameInstead": "Type a meal's name in the search box to add it without a recipe.",
-    "noResults": "No recipes match your search",
-    "addRecipeFailed": "Failed to add recipe. Please try again."
+    "noResults": "No recipes match your search"
   },
   "emptyDay": {
     "title": "No meals planned",

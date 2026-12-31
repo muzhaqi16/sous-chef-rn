@@ -6,7 +6,7 @@ import { aPantry } from '#/test-utils/builders/pantry';
 import { aRecipe } from '#/test-utils/builders/recipe';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { useMealPlan } from '#features/mealPlan/screens/useMealPlan';
+import { useMealPlan } from '#features/mealPlan/hooks/useMealPlan';
 import { useStore } from '#store';
 import { usePlannedMealCook } from '../usePlannedMealCook';
 

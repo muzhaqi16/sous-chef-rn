@@ -8,7 +8,7 @@ import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
-import { useMealPlan } from '#features/mealPlan/screens/useMealPlan';
+import { useMealPlan } from '#features/mealPlan/hooks/useMealPlan';
 import { usePantrySuggestions } from '#features/recipes/hooks/usePantrySuggestions';
 import { useToDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
 import { useSavedRecipeIds } from '#entities/recipe/recipeData';

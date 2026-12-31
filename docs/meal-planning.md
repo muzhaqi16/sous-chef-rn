@@ -183,12 +183,12 @@ template, new template).
 3. The sheet shows:
    - meal-type chips;
    - a `SearchBar` (500 ms debounce);
-   - the user's saved recipes from `useSavedRecipes`, paginated on scroll (`hasMore` /
-     `loadMore`) while the query is empty and filtered client-side by name with
-     `filterByTerm`;
+   - the user's own recipes from `useRecipePicker`: their saves, then the ones they
+     wrote, all held on the device and narrowed by name as they type;
    - once the query is non-empty, an "add custom" row that calls `onAddCustomMeal`;
-   - at 3+ characters, the first page of `searchRecipesConnection` (`useRecipeTextSearch`; a newer
-     query supersedes the one in flight), leaving out saved recipes already listed. A
+   - at 3+ characters, once they ask, the first page of `searchRecipesConnection`
+     (`useRecipeTextSearch`; a newer query supersedes the one in flight), leaving out
+     recipes of theirs already listed. A
      held recipe is added by id; a catalog one is first opened through
      `upsertExternalRecipe`, then the recipe it returns is added;
    - `EmptyState` for no saved recipes or no results.
@@ -494,10 +494,6 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 
 - **A planned meal cannot be edited.** Its servings, notes, date and meal type are set
   when it is added; changing one means deleting the meal and adding it again.
-- **Saved-recipe search in `AddMealSheet` covers loaded pages only.** Filtering is
-  client-side and pagination is suspended while a query is entered.
-- **The template builder authors custom meals only.** It has no recipe picker, and
-  saving an edited item sends `meal: { customMealName }`.
 
 ## Key files
 
@@ -516,7 +512,7 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 | `src/features/mealPlan/domain/acceptedWeek.ts`                       | The plans and meals an accepted week writes              |
 | `src/features/mealPlan/hooks/useMealPlanItemActions.ts`              | Local-first meal writes                                  |
 | `src/features/mealPlan/hooks/useMealPlanActions.ts`                  | Local-first plan writes                                  |
-| `src/features/mealPlan/screens/useActiveMealPlan.ts`                 | Active plan resolution                                   |
+| `src/features/mealPlan/hooks/useActiveMealPlan.ts`                   | Active plan resolution                                   |
 | `src/features/mealPlan/hooks/useGenerateShoppingList.ts`             | Client-derived shopping list                             |
 | `src/features/mealPlan/hooks/useMealTemplateActions.ts`              | Plan ↔ template conversions                              |
 | `src/features/mealPlan/graphql/mealPlan.graphql`                     | Plan and meal mutations                                  |
@@ -525,6 +521,6 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 | `src/features/mealPlan/offline/mealPlanRowFeed.ts`                   | The plan and template feeds over the rows                |
 | `src/features/mealPlan/offline/useRowMealPlans.ts`                   | Row reads of plans, templates and their meals            |
 | `src/features/mealPlan/hooks/useMealPlanFigures.ts`                  | The plan's figures, read online                          |
-| `src/features/recipes/screens/useSavedRecipes.ts`                    | Saved recipes (paginated), read by `AddMealSheet`        |
+| `src/features/recipes/hooks/useRecipePicker.ts`                      | The recipes a meal is picked from, for `AddMealSheet`    |
 | `src/features/recipes/screens/RecipeMain.tsx`                        | Recipe discovery and search                              |
 | `src/features/recipes/screens/RecipeDetail/index.tsx`                | Recipe detail, incl. "Add to meal plan"                  |
