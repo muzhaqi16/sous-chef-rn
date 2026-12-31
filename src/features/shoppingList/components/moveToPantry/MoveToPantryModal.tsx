@@ -10,6 +10,7 @@ import { FormInput } from '#components/atoms/FormInput';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useOpening } from '#hooks/ui/useOpening';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { useExpiryPlaceholder } from '#features/catalog/hooks/useExpiryPlaceholder';
@@ -31,7 +32,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
   useMoveToPantryForm,
   type LoadedMoveItem,
-} from './useMoveToPantryForm';
+} from '#features/shoppingList/hooks/useMoveToPantryForm';
 
 interface MoveToPantryModalProps {
   visible: boolean;
@@ -87,6 +88,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
     onClose,
   });
   const { control } = form;
+  useSheetUnsavedInput(form.isDirty);
   // A missing or zero requested quantity reads as one.
   const lineQuantity =
     purchasedQuantity ?? ((shoppingListItem.quantity ?? 0) || 1);

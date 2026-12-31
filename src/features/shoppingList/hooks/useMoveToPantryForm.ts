@@ -31,8 +31,7 @@ import {
   moveToPantrySchema,
   type MoveToPantryFormValues,
 } from '#features/shoppingList/utils/moveToPantryFormConfig';
-import type { useMoveToPantryItem } from '#features/shoppingList/hooks/useMoveToPantryItem';
-import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import type { useMoveToPantryItem } from './useMoveToPantryItem';
 
 type MoveItem = ReturnType<typeof useMoveToPantryItem>;
 
@@ -124,7 +123,6 @@ export function useMoveToPantryForm({
   const [pickedStore, setPickedStore] = useState<PurchaseStore | null>(null);
   const correctedStore =
     pickedStore && pickedStore.id !== boughtAt?.id ? pickedStore : null;
-  useSheetUnsavedInput(isDirty || correctedStore !== null);
 
   // `useWatch` rather than `watch`: the latter returns a function the React
   // Compiler cannot memoize safely, which is a lint error here.
@@ -140,7 +138,7 @@ export function useMoveToPantryForm({
 
   // Interaction state, not fields: the per-unit price the total was seeded
   // from, the unit it is per, and what the shopper has typed over decide which
-  // survives an edit (`changeQuantity`).
+  // survives an edit (`quantityTyped`).
   const [seededUnitPrice, setSeededUnitPrice] = useState(purchasedUnitPrice);
   const [seededUnit, setSeededUnit] = useState(resolvedUnit);
   const [amountTouched, setAmountTouched] = useState(false);
@@ -256,6 +254,8 @@ export function useMoveToPantryForm({
 
   return {
     control,
+    /** Closing would drop something typed or picked. */
+    isDirty: isDirty || correctedStore !== null,
     pantryError: errors.pantryId?.message,
     unitValue,
     /** The unit the amount is in, where the device holds it. */
