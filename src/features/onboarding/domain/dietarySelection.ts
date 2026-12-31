@@ -94,10 +94,9 @@ export const addOf = (
 });
 
 /**
- * What the person changed, by answer. `known` is what the step showed and has
- * saved since: only that is changed or removed, from the severity known, so an
- * answer left alone stays as another device made it. Of what the step never
- * showed, an answer already `held` is only ever made stricter.
+ * What the person changed, by answer. Only what the step showed or has saved
+ * since (`known`) is changed or removed, from the severity known; an answer it
+ * never showed that is `held` already is only ever made stricter.
  */
 export function answersChanged(
   given: ReadonlyMap<string, GivenAnswer>,

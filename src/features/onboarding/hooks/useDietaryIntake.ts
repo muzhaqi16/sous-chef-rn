@@ -43,9 +43,8 @@ const noSaves = (): OwnSaves => ({ answers: new Map() });
 
 /**
  * Saves the dietary step's selection to the user's own profile on Continue:
- * adds what the profile lacks, and changes or removes only what the person
- * changed of what this step added or showed them. A row the step never showed
- * (a health goal, a constraint, a religious diet) is never touched.
+ * adds what it lacks, and changes or removes only what the person changed of what
+ * this step added or showed them, never a health goal or a religious diet.
  */
 export function useDietaryIntake() {
   const {

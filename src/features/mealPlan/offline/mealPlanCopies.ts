@@ -1,9 +1,7 @@
 /**
- * Copies the device makes from what it holds: a plan onto new dates, a plan
- * laid from a template, a template cut from a plan and a template's copy, each
- * one create, whatever it holds; and a week of dinners the person accepted, a
- * create per plan and per dinner. Every row's id is known here, so a replay
- * converges on it.
+ * Copies made from what the device holds: a plan or a template from either, each
+ * one create, whatever it holds; and an accepted week of dinners, a create per
+ * plan and per dinner. Every id is known here, so a replay converges on it.
  */
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { heldPlanNow } from '#entities/mealPlan/mealPlanData';

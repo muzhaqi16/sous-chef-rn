@@ -2,10 +2,8 @@ import { useDataState } from '#hooks/app/useDataState';
 import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
 
 /**
- * The account's shopping lists, metadata only — no items. Public because other
- * features' list pickers and onboarding read it, and a feature's `graphql/` is
- * private to it. They are the lists the device holds, so a picker shows them
- * offline, less the archived ones, which nothing new goes to.
+ * The lists the device holds, without their items, for other features' pickers.
+ * The archived ones are left out: nothing new goes to them.
  */
 export function useShoppingListsLite({
   skip = false,

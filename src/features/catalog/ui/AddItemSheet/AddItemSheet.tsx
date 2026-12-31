@@ -89,11 +89,9 @@ export interface AddItemSheetContentProps<
   /** Rendered above the action buttons. */
   tutorialHint?: React.ReactNode;
   /**
-   * The details step, rendered IN PLACE in this sheet: one BottomSheetModal,
-   * one backdrop, no stacking. Its form asks the sheet before input is lost.
-   * `itemName` is what the search held: gorhom renders a sheet's content a
-   * render behind its owner, so a name the owner stores reaches a form that
-   * has already read its defaults.
+   * The details step, rendered IN PLACE: one BottomSheetModal, no stacking.
+   * `itemName` is what the search held: gorhom renders a sheet's content a render
+   * behind its owner, whose stored name comes after the form read its defaults.
    */
   renderDetails?: (step: {
     /** Leaves the step: back to the search, or closed if it opened here. */

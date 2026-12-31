@@ -20,10 +20,9 @@ type ResetLinkState =
 const MIN_TOKEN_LENGTH = 10;
 
 /**
- * The server ended every session of the account the link was for, which may be
- * this one, and nothing says whose it was. So a session held here ends through
- * the one sign-out, keeping this account's stored sign-in and unsynced writes:
- * resetting a password is not discarding them.
+ * The server ended every session of the link's account, which may be this one,
+ * and doesn't say whose it was. So a session held here is signed out, keeping the
+ * account's stored sign-in and unsynced writes.
  */
 async function endHeldSession(): Promise<void> {
   if (!holdsSessionTokens()) return;

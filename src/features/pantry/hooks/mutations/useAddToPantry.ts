@@ -129,10 +129,9 @@ export function useAddToPantry({
     // Off the suggestion lists at once; a refusal puts back exactly this.
     suggestions.takeOut(item.id);
 
-    // The pantry answers "do I already stock this?" itself: the server would
-    // refuse the create, and offline it is never asked. A stack this device
-    // does not hold is the one the suggestion names; one neither knows of is
-    // joined by the server, as the add is forced.
+    // "Do I already stock this?" is answered here, as offline the server is never
+    // asked. A stack not held here is the one the suggestion names; one neither
+    // knows of is joined by the server, as the add is forced.
     const heldId =
       findCachedDuplicate(item.id, unitId)?.existingPantryItemId ??
       namedStackId;

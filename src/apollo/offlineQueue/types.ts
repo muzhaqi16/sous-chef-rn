@@ -241,8 +241,7 @@ export type BatchNarrower = (
 ) => NarrowedEntry | null;
 
 /**
- * What a replay's answer leaves to send of what was asked, such as the severity
- * of a restriction the server held already. Null when nothing is left. Read
+ * What a replay's answer leaves to send of what was asked, null for nothing. Read
  * while the device's rows still show what the person asked for since. IDEMPOTENT:
  * a replay a killed app sends again leaves it again.
  */

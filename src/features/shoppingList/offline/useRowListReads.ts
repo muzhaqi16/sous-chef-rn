@@ -192,11 +192,9 @@ export function watchListGone(listId: string, gone: () => void): () => void {
 }
 
 /**
- * The account's lists from the row store, as `useShoppingListsLite` lists them.
- * They are `held` once the reach is read and every list in it read in full:
- * short of that, what the store holds is not every list, so an empty read is
- * not "no lists". Not held, they are loading while the server can be reached.
- * `lists` are those to shop from; the archived ones come apart.
+ * The account's lists, those to shop from and the archived ones apart. They are
+ * `held` once every list in the reach is read in full: until then an empty read
+ * is not "no lists", and they are loading while the server can be reached.
  */
 export function useRowShoppingLists(active: boolean) {
   const store = heldReplica();

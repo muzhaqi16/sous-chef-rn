@@ -89,10 +89,9 @@ export function useFoodDislikes() {
   };
 
   /**
-   * Moves a food avoided by choice here; both lists show it at once. The
-   * restriction is removed only behind the dislike, and only while no allergy,
-   * so a refusal leaves the food avoided. One listed already is sent too, as
-   * its own dislike may yet be refused.
+   * Moves a food avoided by choice here. The restriction goes only behind the
+   * dislike, and only while no allergy, so a refusal leaves the food avoided; one
+   * listed already is sent too, as its own dislike may yet be refused.
    */
   const moveHere = async (
     food: ShownFood,
