@@ -12,7 +12,7 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
-import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
+import { useExpiryPlaceholder } from '#features/catalog/hooks/useExpiryPlaceholder';
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { Text } from '#components/atoms/Text';

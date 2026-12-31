@@ -37,7 +37,7 @@ import { useMarkPrimaryItemImage } from '#features/catalog/hooks/useMarkPrimaryI
 import { useReportWrongPhoto } from '#features/catalog/hooks/useReportWrongPhoto';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
-import { photoCaption } from '#features/catalog/ui/photoCaption';
+import { photoCaption } from '#features/catalog/utils/photoCaption';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { useOpening } from '#hooks/ui/useOpening';
 

@@ -12,9 +12,9 @@ import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDis
 import {
   AddItemSheet,
   AddItemSheetContent,
+  type AddItemSheetContentProps,
 } from '#features/catalog/ui/AddItemSheet/AddItemSheet';
 import { useDeferredSheetFetch } from '#features/catalog/ui/AddItemSheet/useDeferredSheetFetch';
-import type { AddItemSheetContentProps } from '#features/catalog/ui/AddItemSheet/types';
 import { pantrySheetConfig } from '#features/pantry/components/modals/AddToPantrySheet/pantrySheetConfig';
 import { AddDetailsSheet } from './AddDetailsSheet';
 

@@ -1,5 +1,5 @@
-import { entryGallery } from '#features/catalog/ui/entryGallery';
-import { MAX_GALLERY_PHOTOS } from '#utils/imageUtils';
+import { entryGallery } from '#features/catalog/domain/entryGallery';
+import { MAX_GALLERY_PHOTOS } from '#domain/image';
 
 const photos = [{ id: 'front' }, { id: 'back' }, { id: 'label' }];
 

@@ -1,5 +1,8 @@
-import type { EntryImage } from '#domain/image';
-import { galleryPhotos, MAX_GALLERY_PHOTOS } from '#utils/imageUtils';
+import {
+  galleryPhotos,
+  MAX_GALLERY_PHOTOS,
+  type EntryImage,
+} from '#domain/image';
 
 /**
  * The hero's pages for a household entry, the household's choice first: its

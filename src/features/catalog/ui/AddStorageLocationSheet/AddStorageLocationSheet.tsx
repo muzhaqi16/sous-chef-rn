@@ -17,7 +17,7 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
   addStorageLocationSchema,
   type AddStorageLocationFormValues,
-} from './addStorageLocationFormConfig';
+} from '#features/catalog/utils/addStorageLocationFormConfig';
 
 /** Module-level async wrapper to keep try-catch out of the component body (React Compiler). */
 async function executeCreateLocation(

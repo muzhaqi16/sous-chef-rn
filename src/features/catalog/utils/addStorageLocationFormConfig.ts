@@ -1,5 +1,5 @@
 import { object, type ObjectSchema } from 'yup';
-import { storageLocationNameRule } from '#features/catalog/components/storageLocationFormConfig';
+import { storageLocationNameRule } from './storageLocationFormConfig';
 
 export interface AddStorageLocationFormValues {
   name: string;

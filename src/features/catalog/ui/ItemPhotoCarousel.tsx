@@ -14,10 +14,11 @@ import { Pressable } from '#components/atoms/themedComponents';
 import { Icon } from '#components/atoms/Icon';
 import { IconButton } from '#components/atoms/IconButton';
 import { CachedImage } from '#components/atoms/CachedImage';
-import { galleryPhotos, photoDisplayUrl } from '#utils/imageUtils';
+import { galleryPhotos } from '#domain/image';
+import { photoDisplayUrl } from '#utils/imageUtils';
 import type { ItemPhoto } from '#domain/image';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
-import { photoCaption } from '#features/catalog/ui/photoCaption';
+import { photoCaption } from '#features/catalog/utils/photoCaption';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { useTextScale } from '#hooks/ui/useTextEnlarged';
 

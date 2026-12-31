@@ -1,6 +1,6 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { PantryItemSuggestion } from '#features/pantry/domain/suggestions';
-import type { AddItemSheetConfig } from '#features/catalog/ui/AddItemSheet/types';
+import type { AddItemSheetConfig } from '#features/catalog/ui/AddItemSheet/AddItemSheet';
 
 export const pantrySheetConfig: AddItemSheetConfig<PantryItemSuggestion> = {
   titleKey: 'addItemSheet.addToPantry',

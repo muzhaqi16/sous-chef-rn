@@ -20,7 +20,7 @@ import {
   isPickedWhenSized,
   isWholeWhenSized,
   packageContentsFields,
-} from '#features/catalog/ui/packageContentsRules';
+} from '#features/catalog/hooks/packageContentsRules';
 import { stockLevelRule } from '#features/pantry/utils/stockLevelRule';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 

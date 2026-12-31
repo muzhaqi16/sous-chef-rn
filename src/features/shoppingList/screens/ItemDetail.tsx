@@ -17,7 +17,7 @@ import { GalleryHero } from '#features/catalog/ui/GalleryHero';
 import { ItemPhotoViewer } from '#features/catalog/ui/ItemPhotoViewer/ItemPhotoViewer';
 import { FormattedItemSubtitle } from '#components/molecules/FormattedItemSubtitle';
 import { resolveImageUrl } from '#utils/imageUtils';
-import { entryGallery } from '#features/catalog/ui/entryGallery';
+import { entryGallery } from '#features/catalog/domain/entryGallery';
 import { hasNutritionData } from '#domain/nutrition';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';

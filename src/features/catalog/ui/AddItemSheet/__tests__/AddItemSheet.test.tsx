@@ -25,8 +25,11 @@ import type {
   BaseSuggestionItem,
   SuggestionsHookResult,
 } from '#features/catalog/types';
-import type { AddItemSheetConfig } from '../types';
-import { AddItemSheet, AddItemSheetContent } from '../AddItemSheet';
+import {
+  AddItemSheet,
+  AddItemSheetContent,
+  type AddItemSheetConfig,
+} from '../AddItemSheet';
 
 const t = translateIn('catalog');
 

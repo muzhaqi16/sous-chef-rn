@@ -21,7 +21,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { GalleryHero } from '#features/catalog/ui/GalleryHero';
 import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail';
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
-import { entryGallery } from '#features/catalog/ui/entryGallery';
+import { entryGallery } from '#features/catalog/domain/entryGallery';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';

@@ -1,5 +1,5 @@
 import type { ListSuggestion } from '#features/shoppingList/domain/suggestion';
-import type { AddItemSheetConfig } from '#features/catalog/ui/AddItemSheet/types';
+import type { AddItemSheetConfig } from '#features/catalog/ui/AddItemSheet/AddItemSheet';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
 export const shoppingListSheetConfig: AddItemSheetConfig<ListSuggestion> = {

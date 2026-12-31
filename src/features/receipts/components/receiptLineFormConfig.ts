@@ -5,7 +5,7 @@ import { statesContents } from '#domain/stockAmount';
 import {
   isWholeWhenSized,
   packageContentsFields,
-} from '#features/catalog/ui/packageContentsRules';
+} from '#features/catalog/hooks/packageContentsRules';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
   itemNameText,

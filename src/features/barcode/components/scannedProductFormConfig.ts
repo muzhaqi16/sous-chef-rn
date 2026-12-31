@@ -5,7 +5,7 @@ import {
   isPickedWhenSized,
   isWholeWhenSized,
   packageContentsFields,
-} from '#features/catalog/ui/packageContentsRules';
+} from '#features/catalog/hooks/packageContentsRules';
 import { translateIn } from '#i18n';
 import { itemNameText, quantityRule } from '#utils/validation/common';
 

@@ -21,7 +21,7 @@ import {
   COLOR_PRESETS,
   storageLocationSchema,
   type StorageLocationFields,
-} from '#features/catalog/components/storageLocationFormConfig';
+} from '#features/catalog/utils/storageLocationFormConfig';
 import { StorageLocationAdvancedSection } from '#features/catalog/components/StorageLocationAdvancedSection';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';

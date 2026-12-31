@@ -1,4 +1,10 @@
-import { imageUrl, type ImageRendition, type ImageSet } from '#domain/image';
+import {
+  galleryPhotos,
+  imageUrl,
+  MAX_GALLERY_PHOTOS,
+  type ImageRendition,
+  type ImageSet,
+} from '#domain/image';
 
 const NONE: ImageSet = { entryImage: null, renditions: [], originalUrl: null };
 
@@ -90,5 +96,76 @@ describe('imageUrl', () => {
     expect(
       imageUrl({ ...NONE, entryImage: { url: pending, source: 'PENDING' } }),
     ).toBe(pending);
+  });
+});
+
+describe('galleryPhotos', () => {
+  it('returns empty for null/undefined/empty', () => {
+    expect(galleryPhotos(null)).toEqual([]);
+    expect(galleryPhotos(undefined)).toEqual([]);
+    expect(galleryPhotos([])).toEqual([]);
+  });
+
+  // The server's ordering is the contract — re-sorting locally would fight it.
+  it('preserves server order', () => {
+    const photos = [{ id: 'c' }, { id: 'a' }, { id: 'b' }];
+    expect(galleryPhotos(photos).map(p => p.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('caps at MAX_GALLERY_PHOTOS', () => {
+    const photos = Array.from({ length: 12 }, (_, i) => ({ id: String(i) }));
+    expect(galleryPhotos(photos)).toHaveLength(MAX_GALLERY_PHOTOS);
+  });
+
+  // `Item.photos` puts featured photos — any perspective, unbounded — ahead of
+  // the perspective run, so a plain slice drops the label shots on a catalog
+  // item with lots of provider imagery. Those are the whole point of the
+  // fullscreen viewer.
+  it('keeps each perspective when featured photos would crowd them out', () => {
+    const featured = Array.from({ length: 10 }, (_, i) => ({
+      id: `featured-${i}`,
+      perspective: null,
+    }));
+    const photos = [
+      ...featured,
+      { id: 'front', perspective: 'front' },
+      { id: 'nutrition', perspective: 'nutrition_label' },
+      { id: 'ingredients', perspective: 'ingredient_list' },
+    ];
+
+    const ids = galleryPhotos(photos).map(p => p.id);
+    expect(ids).toContain('front');
+    expect(ids).toContain('nutrition');
+    expect(ids).toContain('ingredients');
+    expect(ids).toHaveLength(MAX_GALLERY_PHOTOS);
+  });
+
+  it('returns survivors in server order, not selection order', () => {
+    const photos = [
+      ...Array.from({ length: 10 }, (_, i) => ({
+        id: `f${i}`,
+        perspective: null,
+      })),
+      { id: 'nutrition', perspective: 'nutrition_label' },
+    ];
+
+    const ids = galleryPhotos(photos).map(p => p.id);
+    // The reserved photo is last in the source, so it must stay last.
+    expect(ids[ids.length - 1]).toBe('nutrition');
+  });
+
+  it('keeps only the first photo of a repeated perspective', () => {
+    const photos = [
+      ...Array.from({ length: 10 }, (_, i) => ({
+        id: `f${i}`,
+        perspective: null,
+      })),
+      { id: 'front-a', perspective: 'front' },
+      { id: 'front-b', perspective: 'front' },
+    ];
+
+    const ids = galleryPhotos(photos).map(p => p.id);
+    expect(ids).toContain('front-a');
+    expect(ids).not.toContain('front-b');
   });
 });

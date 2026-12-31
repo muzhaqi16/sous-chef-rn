@@ -6,7 +6,7 @@ import {
   isPickedWhenSized,
   isWholeWhenSized,
   packageContentsFields,
-} from '#features/catalog/ui/packageContentsRules';
+} from '#features/catalog/hooks/packageContentsRules';
 import { splitsOne } from '#domain/wholeOnes';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { optionalMoneyRule, quantityRule } from '#utils/validation/common';

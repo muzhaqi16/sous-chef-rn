@@ -13,7 +13,7 @@ import { DropdownStack } from '#components/atoms/DropdownStack';
 import { FormInput } from '#components/atoms/FormInput';
 import { BrandAutocompleteField } from '#features/catalog/ui/autocomplete/BrandAutocompleteField';
 import { CategoryAutocompleteField } from '#features/catalog/ui/autocomplete/CategoryAutocompleteField';
-import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
+import { useExpiryPlaceholder } from '#features/catalog/hooks/useExpiryPlaceholder';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { StorageStateControl } from '#features/catalog/ui/StorageStateControl';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';

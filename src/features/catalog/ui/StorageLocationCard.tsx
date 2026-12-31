@@ -11,7 +11,7 @@ import {
 } from '#components/organisms/SwipeableItem/commonActions';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 import { StorageLocationIcon } from '#features/catalog/ui/StorageLocationIcon';
-import { STORAGE_TYPE_LABEL_KEYS } from '#features/catalog/components/storageLocationFormConfig';
+import { STORAGE_TYPE_LABEL_KEYS } from '#features/catalog/utils/storageLocationFormConfig';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import { firstNonBlank } from '#domain/firstNonBlank';
