@@ -113,6 +113,8 @@
     "avoidAllergy": "{{name}} (alergia)",
     "avoidIntolerance": "{{name}} (intolerancia)",
     "addFoodFailed": "No se pudo añadir ese alimento. Inténtalo de nuevo.",
+    "changeReason": "Cambiar el motivo",
+    "milderReasonConfirm": "Con un motivo más leve, este alimento se marca con menos rigor, para ti y para los hogares con los que compartes.",
     "changeReasonFailed": "No se pudo cambiar el motivo. Inténtalo de nuevo.",
     "reasonLostFood": "No se pudo guardar el nuevo motivo, así que ya no evitas {{name}}. Elige de nuevo ese alimento para añadirlo.",
     "religiousDietTitle": "Dieta religiosa",

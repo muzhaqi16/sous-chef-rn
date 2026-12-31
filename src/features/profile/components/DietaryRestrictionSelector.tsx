@@ -9,6 +9,7 @@ import {
 } from '#features/profile/components/RestrictionSection/RestrictionSection';
 import { MultiSelectChipSheet } from '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet';
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
+import { avoidedLabel } from '#features/profile/ui/avoidedLabel';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { ShownRestriction } from '#features/profile/hooks/useDietaryProfile';
 import type {
@@ -42,6 +43,8 @@ type DietaryRestrictionSelectorProps = {
   onAdd: (
     restrictions: RestrictionKind[],
     severity: RestrictionSeverity,
+    /** The restriction taken off for this one, where it changes the reason. */
+    replacesId?: string,
   ) => Promise<boolean>;
   onRemove: (item: RestrictionSectionItem) => void;
   /** Takes a restriction off without asking; resolves whether it went. */
@@ -99,11 +102,7 @@ export const DietaryRestrictionSelector: React.FC<
   // An allergen or avoided food says how strict it is: the profile is where
   // the user checks what onboarding and the avoid sheet saved.
   const withSeverity = (name: string, severity: RestrictionSeverity) =>
-    severity === 'ALLERGY'
-      ? t('dietaryProfile.avoidAllergy', { name })
-      : severity === 'INTOLERANCE'
-      ? t('dietaryProfile.avoidIntolerance', { name })
-      : name;
+    avoidedLabel(t, name, severity);
 
   const existingIntoleranceItems = existingRestrictions.flatMap(r =>
     r.intolerance
@@ -120,9 +119,13 @@ export const DietaryRestrictionSelector: React.FC<
     r.healthGoal ? [{ id: r.id, label: t(restrictionLabelKey(r)) }] : [],
   );
 
-  const existingAvoidItems = existingRestrictions.flatMap(r =>
-    r.item ? [{ id: r.id, label: withSeverity(r.item.name, r.severity) }] : [],
+  const avoidedFoods = existingRestrictions.flatMap(({ id, item, severity }) =>
+    item ? [{ id, item, severity }] : [],
   );
+  const existingAvoidItems = avoidedFoods.map(({ id, item, severity }) => ({
+    id,
+    label: withSeverity(item.name, severity),
+  }));
 
   // Prepare available items for sheets. Lifestyle shows all options (including
   // the current pick) so the user can switch; constraints/intolerances/goals
@@ -159,7 +162,7 @@ export const DietaryRestrictionSelector: React.FC<
     food: { id: string; name: string },
     severity: RestrictionSeverity,
   ) => {
-    const held = existingRestrictions.find(r => r.item?.id === food.id);
+    const held = avoidedFoods.find(({ item }) => item.id === food.id);
     if (held?.severity === severity) return true;
     if (held && !(await onTakeOff(held.id))) {
       alertService.alert(
@@ -168,7 +171,7 @@ export const DietaryRestrictionSelector: React.FC<
       );
       return false;
     }
-    const success = await onAdd([{ item: food.id }], severity);
+    const success = await onAdd([{ item: food.id }], severity, held?.id);
     if (!success) {
       alertService.alert(
         t('labels.error'),
@@ -410,9 +413,7 @@ export const DietaryRestrictionSelector: React.FC<
         visible={sheets.active?.type === 'avoid'}
         onDismiss={() => sheets.close('avoid')}
         avoided={
-          new Set(
-            existingRestrictions.flatMap(r => (r.item ? [r.item.id] : [])),
-          )
+          new Map(avoidedFoods.map(({ item, severity }) => [item.id, severity]))
         }
         onPick={handleAvoidFood}
       />

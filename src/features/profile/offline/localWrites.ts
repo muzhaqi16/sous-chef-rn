@@ -65,7 +65,11 @@ const putsRow = <TRow, TFields extends { id: string }>(
 });
 
 /** A food the device has never read has no name, so that row waits for its answer. */
-export type AddRestrictionInputs = { row?: DietaryRestrictionFields };
+export type AddRestrictionInputs = {
+  row?: DietaryRestrictionFields;
+  /** The restriction on the same thing taken off for this one, to change its reason. */
+  replacesId?: string;
+};
 
 /** A profile change as the API names it: each macro target in grams. */
 export const dietaryProfileInputOf = ({
@@ -87,11 +91,22 @@ export const updateDietaryProfileWrite = defineRowWrite(
     rows: accountPartMutator('dietaryProfile'),
   },
 );
+
+const addRestrictionRows: RowMutator<AddRestrictionInputs> = putsRow(
+  DIETARY_RESTRICTION_TABLE,
+);
+
+/**
+ * The API answers an add of a thing still restricted with the row it holds, so
+ * one that replaces a restriction goes only once that one is known as gone.
+ */
 export const addDietaryRestrictionWrite = defineRowWrite(
   AddDietaryRestrictionDocument,
   {
     subject: { mints: true },
-    rows: putsRow(DIETARY_RESTRICTION_TABLE),
+    orderedBy: ({ inputs: { replacesId } }) => replacesId,
+    restsOn: [RemoveDietaryRestrictionDocument],
+    rows: addRestrictionRows,
   },
 );
 

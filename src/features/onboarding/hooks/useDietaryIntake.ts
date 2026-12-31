@@ -120,11 +120,13 @@ export function useDietaryIntake() {
     }
 
     let ok = true;
+    const replaced = new Map<string, string>();
     for (const [key, own] of removable) {
       if (wanted.get(key)?.severity === own.severity) continue;
       const id = existing.get(key)?.id ?? own.id;
       if (await removeDietaryRestriction(id)) {
         existing.delete(key);
+        replaced.set(key, id);
         addedRef.current.delete(key);
       } else {
         ok = false;
@@ -134,12 +136,10 @@ export function useDietaryIntake() {
     for (const [key, entry] of wanted) {
       if (existing.has(key) || addedRef.current.has(key)) continue;
       const id = generateEntityId();
-      const added = await addDietaryRestriction(
-        entry.kind,
-        entry.severity,
-        undefined,
+      const added = await addDietaryRestriction(entry.kind, entry.severity, {
         id,
-      );
+        replacesId: replaced.get(key),
+      });
       if (added) {
         addedRef.current.set(key, { id, severity: entry.severity });
       } else {

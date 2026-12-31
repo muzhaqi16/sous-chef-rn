@@ -18,6 +18,7 @@ import { aHome, noHomes } from '#/test-utils/builders/home';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
+  queueDrained,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { inLanguage } from '#/test-utils/inLanguage';
@@ -30,6 +31,7 @@ import {
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
 import {
@@ -54,6 +56,8 @@ interface Visit {
   /** False: an app update has just added the list of them. */
   dislikesRead?: boolean;
   server?: EdgeServer;
+  /** Writes pass through the app's queue, which keeps one that never arrived. */
+  queued?: boolean;
 }
 
 /** The screen over a vegetarian's profile; the server answers as `server` does. */
@@ -65,6 +69,7 @@ async function openDietary({
   disliked = [],
   dislikesRead = true,
   server = new EdgeServer(),
+  queued = false,
 }: Visit = {}) {
   renderOnDevice(<DietaryProfileScreen />, {
     seed: [
@@ -80,6 +85,7 @@ async function openDietary({
       ...(dislikesRead ? [] : [dislikesNotRead('user-1')]),
     ],
     link: server.link,
+    realLinks: queued,
   });
   await act(async () => undefined);
   return server;
@@ -400,6 +406,78 @@ describe('an avoided food picked again', () => {
     ]);
   });
 
+  describe('while its old reason waits to be taken off', () => {
+    /** The removal never arrives the first time; `then` answers its replay. */
+    const pickedUnreached = async (then = (server: EdgeServer) => server) => {
+      const server = await openDietary({
+        restrictions: [avoided],
+        server: then(
+          adding(
+            catalog().fails(
+              RemoveDietaryRestrictionDocument,
+              new NetworkRequestError('Network request failed'),
+              { times: 1 },
+            ),
+          ),
+        ),
+        queued: true,
+      });
+      await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+      await server.answered(RemoveDietaryRestrictionDocument);
+      return server;
+    };
+    const ALLERGY = t('a11y.removeNamed', {
+      name: t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
+    });
+
+    it('is listed for the new one, sent once the old one is off', async () => {
+      const server = await pickedUnreached();
+      expect(listed()).toEqual([ALLERGY]);
+      expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
+
+      await queueDrained();
+
+      expect(server.requestsFor(AddDietaryRestrictionDocument)).toMatchObject([
+        { input: { severity: 'ALLERGY' } },
+      ]);
+      expect(listed()).toEqual([ALLERGY]);
+    });
+
+    it('stays avoided for the old one when taking that off is refused', async () => {
+      const server = await pickedUnreached(edge =>
+        edge.fails(RemoveDietaryRestrictionDocument, aRefusal('FORBIDDEN')),
+      );
+
+      await queueDrained();
+
+      expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
+      expect(listed()).toEqual([t('a11y.removeNamed', { name: PEANUTS.name })]);
+    });
+  });
+
+  it('takes a milder reason only once that is confirmed', async () => {
+    const allergy = t('dietaryProfile.avoidAllergy', { name: PEANUTS.name });
+    const server = await openDietary({
+      restrictions: [{ ...avoided, severity: 'ALLERGY' }],
+      server: adding(),
+    });
+
+    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.preference'));
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      allergy,
+      t('dietaryProfile.milderReasonConfirm'),
+      expect.any(Array),
+    );
+    await answerAlert(t('labels.cancel'));
+    expect(listed()).toEqual([t('a11y.removeNamed', { name: allergy })]);
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+
+    await press(t('dietaryProfile.avoidNamed', { name: PEANUTS.name }));
+    await answerAlert(t('dietaryProfile.changeReason'));
+    await server.answered(AddDietaryRestrictionDocument);
+    expect(listed()).toEqual([t('a11y.removeNamed', { name: PEANUTS.name })]);
+  });
+
   it('stays as it is for the same reason, with nothing sent', async () => {
     const server = await openDietary({
       restrictions: [avoided],
@@ -484,28 +562,36 @@ describe("a food the person doesn't like", () => {
     jest.useRealTimers();
   });
 
-  it('reads as not downloaded offline, never as none, until an update’s new list is read', async () => {
-    useStore.setState({ isOnline: false, apiReachable: false });
-    await openDietary({
-      restrictions: [
-        {
-          id: 'r-peanut',
-          item: { id: 'peanut', name: 'Peanut' },
-          severity: 'ALLERGY',
-        },
-      ],
-      dislikesRead: false,
-    });
+  it.each([
+    ['none', []],
+    ['one', [OLIVES]],
+  ])(
+    'reads as not downloaded offline until an update’s new list is read, with %s picked since',
+    async (_, disliked) => {
+      useStore.setState({ isOnline: false, apiReachable: false });
+      await openDietary({
+        disliked,
+        restrictions: [
+          {
+            id: 'r-peanut',
+            item: { id: 'peanut', name: 'Peanut' },
+            severity: 'ALLERGY',
+          },
+        ],
+        dislikesRead: false,
+      });
 
-    expect(screen.getByText(t('dataState.offlineBody'))).toBeVisible();
-    expect(
-      screen.getByRole('button', {
-        name: t('a11y.removeNamed', {
-          name: t('dietaryProfile.avoidAllergy', { name: 'Peanut' }),
+      expect(screen.getByText(t('dataState.offlineBody'))).toBeVisible();
+      expect(chips(OLIVES.name)).toHaveLength(disliked.length);
+      expect(
+        screen.getByRole('button', {
+          name: t('a11y.removeNamed', {
+            name: t('dietaryProfile.avoidAllergy', { name: 'Peanut' }),
+          }),
         }),
-      }),
-    ).toBeVisible();
-  });
+      ).toBeVisible();
+    },
+  );
 
   it('is found by a search, which offers nothing first and says where an allergy goes', async () => {
     const server = await openDietary({ server: catalog() });
@@ -624,6 +710,10 @@ describe('an avoided food moved to the foods not liked', () => {
   const avoided = { id: 'r-mushrooms', item: MUSHROOMS } as const;
   const LIST = t('dislikedFoods.title');
   const MOVE = t('dislikedFoods.moveHere', { list: LIST });
+  const OFFERED = [
+    t('dietary.removeRestrictionConfirm'),
+    t('dislikedFoods.moveConfirm'),
+  ].join('\n\n');
 
   /** Takes a food as disliked, then a restriction off. */
   const taking = () =>
@@ -659,7 +749,7 @@ describe('an avoided food moved to the foods not liked', () => {
 
     await press(chip(MUSHROOMS.name));
     expect(asked()).toEqual({
-      text: t('dislikedFoods.moveConfirm'),
+      text: OFFERED,
       choices: [MOVE, t('labels.remove'), t('labels.cancel')],
     });
     await answerAlert(MOVE);
@@ -707,7 +797,7 @@ describe('an avoided food moved to the foods not liked', () => {
     );
     expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
     await press(chip(MUSHROOMS.name));
-    expect(asked().text).toBe(t('dislikedFoods.moveConfirm'));
+    expect(asked().text).toBe(OFFERED);
   });
 
   it('stays avoided when the list is full, with nothing sent', async () => {

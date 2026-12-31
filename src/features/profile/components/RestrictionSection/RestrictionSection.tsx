@@ -22,6 +22,8 @@ export interface RestrictionSectionProps {
   onAddPress: () => void;
   /** Why nothing can be added: shown, and read with the add button's name. */
   addDisabledReason?: string;
+  /** Why the list may lack some of its items: shown with those it has, or in place of none. */
+  unread?: string;
   emptyMessage?: string;
 }
 
@@ -32,6 +34,7 @@ export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
   onRemove,
   onAddPress,
   addDisabledReason,
+  unread,
   emptyMessage,
 }) => {
   const { t } = useTranslation('profile');
@@ -56,7 +59,7 @@ export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
           pulled
         />
       </View>
-      {[note, addDisabledReason].map(line =>
+      {[note, addDisabledReason, unread].map(line =>
         line ? (
           <Text key={line} role="caption" tone="secondary" style={styles.note}>
             {line}
@@ -76,7 +79,7 @@ export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
             />
           ))}
         </View>
-      ) : (
+      ) : unread ? null : (
         <Text role="caption" tone="secondary">
           {emptyMessage ?? t('restrictionSection.empty')}
         </Text>

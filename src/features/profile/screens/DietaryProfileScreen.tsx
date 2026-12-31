@@ -55,9 +55,10 @@ export const DietaryProfileScreen: React.FC = () => {
     const movable = held?.severity === 'PREFERENCE' ? held.item : null;
     alertService.alert(
       t('labels.removeNamed', { name: label }),
-      movable
-        ? t('dislikedFoods.moveConfirm')
-        : t('dietary.removeRestrictionConfirm'),
+      [
+        t('dietary.removeRestrictionConfirm'),
+        ...(movable ? [t('dislikedFoods.moveConfirm')] : []),
+      ].join('\n\n'),
       [
         ...(movable
           ? [
@@ -94,13 +95,14 @@ export const DietaryProfileScreen: React.FC = () => {
   const handleAddRestrictions = async (
     restrictions: RestrictionKind[],
     severity: RestrictionSeverity,
+    replacesId?: string,
   ) => {
     let allSucceeded = false;
     try {
       // Add all restrictions in sequence
       const results = await Promise.all(
         restrictions.map(restriction =>
-          addDietaryRestriction(restriction, severity),
+          addDietaryRestriction(restriction, severity, { replacesId }),
         ),
       );
       // Check if all succeeded

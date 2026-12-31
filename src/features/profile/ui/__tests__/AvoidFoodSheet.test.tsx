@@ -45,7 +45,7 @@ const sheet = (
   <AvoidFoodSheet
     visible={visible}
     onDismiss={onDismiss}
-    avoided={new Set()}
+    avoided={new Map()}
     onPick={onPick}
   />
 );

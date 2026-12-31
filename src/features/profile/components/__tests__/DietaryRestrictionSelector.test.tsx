@@ -279,6 +279,7 @@ describe('DietaryRestrictionSelector', () => {
     expect(onAdd).toHaveBeenCalledWith(
       [{ item: 'bacon' }],
       RestrictionSeverity.Allergy,
+      undefined,
     );
   });
 });

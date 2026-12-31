@@ -2,13 +2,15 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { SEVERITY_LABEL_KEYS } from '#domain/dietary';
+import { isMilderSeverity, SEVERITY_LABEL_KEYS } from '#domain/dietary';
 import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { Text } from '#components/atoms/Text';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { Sheet } from '#components/templates/Sheet';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { commonStyles } from '#styles/commonStyles';
+import { alertService } from '#services/alertService';
+import { avoidedLabel } from '#features/profile/ui/avoidedLabel';
 import { FoodPicker } from '#features/profile/ui/FoodPicker';
 import { useOpening } from '#hooks/ui/useOpening';
 
@@ -22,8 +24,8 @@ const SEVERITIES: RestrictionSeverity[] = [
 interface AvoidFoodSheetProps {
   visible: boolean;
   onDismiss: () => void;
-  /** Item ids already avoided, which the suggestions leave out. */
-  avoided: ReadonlySet<string>;
+  /** Item ids already avoided, each with its reason; the suggestions leave them out. */
+  avoided: ReadonlyMap<string, RestrictionSeverity>;
   /** Resolves whether the food was added; the sheet closes only when it was. */
   onPick: (
     food: { id: string; name: string },
@@ -46,8 +48,33 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
   const [severity, setSeverity] = useState<RestrictionSeverity>('PREFERENCE');
   const [saving, setSaving] = useState(false);
 
+  /** An allergy is never made a preference by a pick alone: the control starts there. */
+  const confirmsMilder = (name: string, held: RestrictionSeverity) =>
+    new Promise<boolean>(resolve => {
+      alertService.alert(
+        avoidedLabel(t, name, held),
+        t('dietaryProfile.milderReasonConfirm'),
+        [
+          {
+            text: t('dietaryProfile.changeReason'),
+            style: 'destructive',
+            onPress: () => resolve(true),
+          },
+          {
+            text: t('labels.cancel'),
+            style: 'cancel',
+            onPress: () => resolve(false),
+          },
+        ],
+      );
+    });
+
   const handlePick = async (food: { id: string; name: string }) => {
     if (saving) return;
+    const held = avoided.get(food.id);
+    if (held && isMilderSeverity(severity, held)) {
+      if (!(await confirmsMilder(food.name, held))) return;
+    }
     setSaving(true);
     const added = await onPick(food, severity);
     setSaving(false);
@@ -73,7 +100,7 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
       <FoodPicker
         active={active}
         rowLabel={name => t('dietaryProfile.avoidNamed', { name })}
-        suggestedWithout={avoided}
+        suggestedWithout={new Set(avoided.keys())}
         onPick={food => {
           void handlePick(food);
         }}

@@ -50,7 +50,7 @@ const sheet = (visible: boolean) => (
   <AvoidFoodSheet
     visible={visible}
     onDismiss={jest.fn()}
-    avoided={new Set()}
+    avoided={new Map()}
     onPick={jest.fn()}
   />
 );
@@ -209,7 +209,7 @@ describe('AvoidFoodSheet search', () => {
         <AvoidFoodSheet
           visible
           onDismiss={jest.fn()}
-          avoided={new Set()}
+          avoided={new Map()}
           onPick={onPick}
         />,
         { link: server.link },
@@ -239,7 +239,7 @@ describe('AvoidFoodSheet search', () => {
         <AvoidFoodSheet
           visible
           onDismiss={jest.fn()}
-          avoided={new Set([MILK.id])}
+          avoided={new Map([[MILK.id, RestrictionSeverity.Allergy]])}
           onPick={jest.fn()}
         />,
         { link: server.link },

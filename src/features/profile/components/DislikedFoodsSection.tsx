@@ -49,7 +49,7 @@ export const DislikedFoodsSection: React.FC<DislikedFoodsSectionProps> = ({
         onRemove={confirmTakeOff}
         onAddPress={() => sheets.open({ type: 'dislike' })}
         addDisabledReason={fullReason ?? undefined}
-        emptyMessage={unread ?? undefined}
+        unread={unread ?? undefined}
       />
       <DislikeFoodSheet
         visible={sheets.active?.type === 'dislike'}
