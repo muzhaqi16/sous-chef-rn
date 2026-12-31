@@ -289,9 +289,16 @@ describe('a restriction', () => {
     ]);
   });
 
-  it('says so when its removal fails', async () => {
+  it.each([
+    ['fails', new Error('boom'), t('dietary.removeRestrictionFailed')],
+    [
+      'finds it changed on another device',
+      aRefusal('VERSION_CONFLICT'),
+      t('errors.changedElsewhereLatestShown'),
+    ],
+  ])('says so when its removal %s', async (_case, answer, told) => {
     const server = await openDietary({
-      server: failing(RemoveDietaryRestrictionDocument),
+      server: new EdgeServer().fails(RemoveDietaryRestrictionDocument, answer),
     });
     await press(t('a11y.removeNamed', { name: 'Vegetarian' }));
 
@@ -300,8 +307,13 @@ describe('a restriction', () => {
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
-      t('dietary.removeRestrictionFailed'),
+      told,
     );
+    expect(
+      screen.getByRole('button', {
+        name: t('a11y.removeNamed', { name: 'Vegetarian' }),
+      }),
+    ).toBeOnTheScreen();
   });
 
   describe('picked with others', () => {
@@ -967,7 +979,7 @@ describe('a diet change', () => {
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
-      t('dietary.removeRestrictionFailed'),
+      t('errors.changedElsewhereLatestShown'),
     );
     expect(chip(t('labels.vegetarian'))).not.toBeOnTheScreen();
     expect(chip(t('recipes.diet.KETO'))).toBeOnTheScreen();

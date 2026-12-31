@@ -27,8 +27,13 @@ export function useRestrictionEdits(
 ) {
   const { t } = useTranslation('profile');
 
-  const sayNotRemoved = () =>
-    alertService.alert(t('labels.error'), t('dietary.removeRestrictionFailed'));
+  const sayNotRemoved = (outcomes: readonly RestrictionOutcome[]) =>
+    alertService.alert(
+      t('labels.error'),
+      outcomes.includes('changed')
+        ? t('errors.changedElsewhereLatestShown')
+        : t('dietary.removeRestrictionFailed'),
+    );
 
   /** Adds them all; whether every one was added. */
   const addAll = async (
@@ -83,9 +88,13 @@ export function useRestrictionEdits(
       restrictions ?? [],
     );
     const outcomes = await saveRestrictions(changes);
-    const failed = changes.filter((_change, at) => outcomes[at] !== 'saved');
-    if (failed.some(({ type }) => type === 'remove')) sayNotRemoved();
-    return failed.every(({ type }) => type !== 'add');
+    const failedOf = (type: RestrictionChange['type']) =>
+      outcomes.filter(
+        (outcome, at) => outcome !== 'saved' && changes[at]?.type === type,
+      );
+    const notRemoved = failedOf('remove');
+    if (notRemoved.length > 0) sayNotRemoved(notRemoved);
+    return failedOf('add').length === 0;
   };
 
   /** Asks before a restriction goes, by the label its row shows. */
@@ -117,7 +126,7 @@ export function useRestrictionEdits(
           style: 'destructive',
           onPress: () => {
             void saveRestrictions([{ type: 'remove', id }]).then(outcomes => {
-              if (!outcomes.includes('saved')) sayNotRemoved();
+              if (!outcomes.includes('saved')) sayNotRemoved(outcomes);
             });
           },
         },
