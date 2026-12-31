@@ -332,6 +332,7 @@ describe('deleteItem', () => {
       customMealName: 'Soup',
       mealType: 'LUNCH' as const,
       servings: 3,
+      calories: 320,
       notes: 'No cream',
     };
     const plan = onPlan(server, [week([held(soup)])]);

@@ -13,7 +13,6 @@ import type {
 import type { NewMealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import type { LeftOutMeal } from '#features/mealPlan/domain/leftOutMeal';
 import type {
-  CopiedMeal,
   DerivedPlan,
   MealSource,
 } from '#features/mealPlan/utils/duplicatePlan';
@@ -63,12 +62,8 @@ const mealInput = (
   mealType: meal.mealType,
   meal: meal.meal,
   servings: meal.servings,
+  calories: meal.calories,
   notes: meal.notes,
-});
-
-const copiedMealInput = ({ calories, ...meal }: CopiedMeal) => ({
-  ...mealInput(meal),
-  calories,
 });
 
 const sourceIdOf = (source: MealSource): string =>
@@ -140,7 +135,7 @@ export function useCreateMealPlan() {
       ...(copied && {
         copied: {
           sourceId: sourceIdOf(copied.source),
-          meals: copied.meals.map(copiedMealInput),
+          meals: copied.meals.map(mealInput),
         },
       }),
     };

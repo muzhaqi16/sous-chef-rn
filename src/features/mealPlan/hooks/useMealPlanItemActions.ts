@@ -16,7 +16,7 @@ import {
 } from '#features/mealPlan/offline/mealPlanWrites';
 import { heldMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
 import { useMealRemoved } from '#features/mealPlan/hooks/useMealRemoved';
-import { restatedMeal } from '#features/mealPlan/utils/mealReference';
+import { restatedPlannedMeal } from '#features/mealPlan/utils/mealReference';
 
 /** The server draws the pantry: queued, nothing is deducted yet. */
 function completionToast(
@@ -79,7 +79,7 @@ export function useMealPlanItemActions() {
   // Completing a meal takes from the pantry, so one put back completed would
   // take from it twice: it is offered no Undo.
   const undoOf = (meal: PlacedMeal) => {
-    const restated = meal.isCompleted ? null : restatedMeal(meal);
+    const restated = meal.isCompleted ? null : restatedPlannedMeal(meal);
     if (!restated) return undefined;
     const { mealPlanId, plannedOn } = meal;
     return () => {
