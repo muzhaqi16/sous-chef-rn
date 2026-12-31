@@ -146,6 +146,12 @@ const readLists = (store: RowStore) =>
     .all()
     .map(({ list, homeName }) => listedOf(list, homeName));
 
+/** The held lists to shop from as they are now, for a reader outside rendering. */
+export const heldListsToShop = (): ListSummary[] => {
+  const store = heldReplica();
+  return store ? readLists(store).filter(list => !isInArchive(list)) : NO_LISTS;
+};
+
 const readList = (store: RowStore, listId: string) =>
   rowDb(store)
     .select()

@@ -14,7 +14,7 @@ import {
   useSetSelectedShoppingListId,
 } from '#store/useAppStore';
 import { useShoppingListsQuery } from '#features/shoppingList/hooks/useShoppingListsQuery';
-import { activeShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
+import { activeShoppingListId } from '#features/shoppingList/domain/activeList';
 import type { BarAction } from '#components/molecules/BarActions';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEnabled';

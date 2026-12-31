@@ -95,6 +95,11 @@ export const pantryCheckShownAt = (userId: string): number | null =>
 export const selectedShoppingListId = (): string | null =>
   useStore.getState().selectedShoppingListId;
 
+/** Shows the list on the Shopping tab. */
+export const showShoppingList = (listId: string): void => {
+  useStore.getState().setSelectedShoppingListId(listId);
+};
+
 /** The plan the Plan tab shows; null before one is picked. */
 export const selectedMealPlanId = (): string | null =>
   useStore.getState().selectedMealPlanId;

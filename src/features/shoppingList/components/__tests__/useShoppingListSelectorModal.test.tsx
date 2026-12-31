@@ -548,6 +548,10 @@ describe('deleting from the switcher', () => {
     expect(toastService.error).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Milk')).toBeOnTheScreen();
     expect(screen.queryByText('Camping')).not.toBeOnTheScreen();
+    // Still picked, alone, to try again or leave.
+    expect(
+      screen.getByText(t('shoppingListSelector.deleteModeTitle', { count: 1 })),
+    ).toBeOnTheScreen();
   });
 
   // The removal shows at once and the List moves off it; the refusal brings
@@ -571,6 +575,34 @@ describe('deleting from the switcher', () => {
 
     expect(toastService.success).not.toHaveBeenCalled();
     expect(useStore.getState().selectedShoppingListId).toBe('list-1');
+    expect(
+      screen.getByText(t('shoppingListSelector.deleteModeTitle', { count: 1 })),
+    ).toBeOnTheScreen();
+  });
+
+  it('leaves the person on the list they opened before it was refused', async () => {
+    const server = await openSwitcher(answering =>
+      answering
+        .answers(DeleteShoppingListDocument, {
+          deleteShoppingList: {
+            __typename: 'ForbiddenError',
+            code: ErrorCode.Forbidden,
+            message: 'No',
+          },
+        })
+        .holds(DeleteShoppingListDocument),
+    );
+    longPress('Groceries');
+    fireEvent.press(deleteButton());
+    answerAlert(t('labels.delete'));
+    await server.receives(DeleteShoppingListDocument);
+    fireEvent.press(screen.getByText(t('labels.cancel')));
+    fireEvent.press(row('Camping'));
+
+    await server.release();
+
+    expect(toastService.error).toHaveBeenCalledTimes(1);
+    expect(useStore.getState().selectedShoppingListId).toBe('list-3');
   });
 
   it('hides invitations while picking', async () => {

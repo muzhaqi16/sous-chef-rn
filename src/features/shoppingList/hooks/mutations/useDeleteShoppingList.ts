@@ -10,11 +10,11 @@ import {
 import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
 import { selectedShoppingListId } from '#store/accessors';
-import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import {
   bulkDeleteShoppingListsWrite,
   deleteShoppingListWrite,
 } from '#features/shoppingList/offline/localWrites';
+import { showListAgain } from '#features/shoppingList/offline/shownList';
 import { chunked } from '#utils/chunked';
 
 /** The API's cap on one bulk delete. */
@@ -22,7 +22,6 @@ const LISTS_PER_DELETE = 100;
 
 export function useDeleteShoppingList() {
   const { t } = useTranslation('shoppingList');
-  const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
   // Toasted rather than alerted: the list simply reappears where it was.
   const settle: WriteSettle = {
@@ -40,12 +39,12 @@ export function useDeleteShoppingList() {
     const wasShown = selectedShoppingListId() === id;
     const settled = await remove.send({ input: { id } });
     if (settled.status !== 'failed') return true;
-    if (wasShown) setSelectedShoppingListId(id);
+    if (wasShown) showListAgain(id);
     return false;
   };
 
-  /** Deletes the lists in one request and returns how many went. */
-  const deletePage = async (ids: readonly string[]): Promise<number> => {
+  /** Deletes the lists in one request and returns those that went. */
+  const deletePage = async (ids: readonly string[]): Promise<string[]> => {
     const shown = selectedShoppingListId();
     const { status, refusedElement, refusedElements } = await removeMany.send({
       input: { ids: [...ids] },
@@ -55,38 +54,42 @@ export function useDeleteShoppingList() {
       status === 'failed'
         ? ids
         : ids.filter((_, at) => refusedElements?.has(at));
-    if (shown && kept.includes(shown)) setSelectedShoppingListId(shown);
-    return ids.length - kept.length;
+    if (shown && kept.includes(shown)) showListAgain(shown, ids);
+    return ids.filter(id => !kept.includes(id));
   };
 
-  const countDeleted = async (ids: readonly string[]): Promise<number> => {
+  /** Adds each list to `gone` as it goes. */
+  const deleteInto = async (gone: Set<string>, ids: readonly string[]) => {
     const [first] = ids;
     if (first !== undefined && ids.length === 1) {
-      return (await deleteShoppingList(first)) ? 1 : 0;
+      if (await deleteShoppingList(first)) gone.add(first);
+      return;
     }
-    let count = 0;
     for (const page of chunked(ids, LISTS_PER_DELETE)) {
-      count += await deletePage(page);
+      for (const id of await deletePage(page)) gone.add(id);
     }
-    return count;
   };
 
   /**
-   * Deletes the lists and says how many went; a refusal is said as it comes.
-   * False when the delete itself failed, with the pick left to try again.
+   * Deletes the lists, says how many went and returns those; a refusal is said
+   * as it comes.
    */
-  const deleteShoppingLists = async (ids: readonly string[]) => {
-    let count = 0;
+  const deleteShoppingLists = async (
+    ids: readonly string[],
+  ): Promise<ReadonlySet<string>> => {
+    const gone = new Set<string>();
     try {
-      count = await countDeleted(ids);
+      await deleteInto(gone, ids);
     } catch {
       toastService.error(t('shoppingListSelector.deleteFailed'));
-      return false;
+      return gone;
     }
-    if (count > 0) {
-      toastService.success(t('shoppingListSelector.deletedToast', { count }));
+    if (gone.size > 0) {
+      toastService.success(
+        t('shoppingListSelector.deletedToast', { count: gone.size }),
+      );
     }
-    return true;
+    return gone;
   };
 
   return { deleteShoppingList, deleteShoppingLists };
