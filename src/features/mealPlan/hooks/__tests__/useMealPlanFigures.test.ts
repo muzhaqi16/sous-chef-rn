@@ -24,7 +24,10 @@ const figuresOf = (server: EdgeServer, seed: readonly Seed[] = []) =>
 
 const answering = () =>
   new EdgeServer().answers(MealPlanFiguresDocument, {
-    mealPlan: { id: 'plan-1' },
+    mealPlan: {
+      id: 'plan-1',
+      mealPlanItemsConnection: { pageInfo: { hasNextPage: false } },
+    },
   });
 
 describe('useMealPlanFigures', () => {
@@ -48,6 +51,50 @@ describe('useMealPlanFigures', () => {
     await server.answered(MealPlanFiguresDocument, 2);
 
     expect(server.requestsFor(MealPlanFiguresDocument)).toHaveLength(2);
+  });
+
+  // Four meals a day for a month, past the server's largest page.
+  it('holds the figures of every meal of a full month, and asks for them all again when one changes', async () => {
+    const meals = Array.from({ length: 124 }, (_, index) => `mpi-${index + 1}`);
+    let cooked: string | null = null;
+    const server = new EdgeServer().answersFrom(
+      MealPlanFiguresDocument,
+      ({ after }) => ({
+        mealPlan: {
+          id: 'plan-1',
+          mealPlanItemsConnection: {
+            edges: (after ? meals.slice(100) : meals.slice(0, 100)).map(id => ({
+              node: {
+                id,
+                nutrition: { calories: 520 },
+                usedPantryItems:
+                  id === cooked ? [{ pantryItemId: 'pi-1' }] : [],
+              },
+            })),
+            pageInfo: after
+              ? { hasNextPage: false, endCursor: 'end' }
+              : { hasNextPage: true, endCursor: 'page-1' },
+          },
+        },
+      }),
+    );
+    const figures = figuresOf(server, [planWith(...meals)]);
+    await server.answered(MealPlanFiguresDocument, 2);
+
+    expect(figures.current.servingNutrition('mpi-1')?.calories).toBe(520);
+    expect(figures.current.servingNutrition('mpi-124')?.calories).toBe(520);
+    expect(figures.current.drewFromPantry('mpi-124')).toBe(false);
+
+    cooked = 'mpi-124';
+    act(() => {
+      seedDevice(planWith(...meals));
+    });
+    await server.answered(MealPlanFiguresDocument, 4);
+
+    expect(figures.current.drewFromPantry('mpi-124')).toBe(true);
+    expect(
+      server.requestsFor(MealPlanFiguresDocument).map(({ after }) => after),
+    ).toEqual([undefined, 'page-1', undefined, 'page-1']);
   });
 
   it('asks again when the person sets a nutrition target', async () => {

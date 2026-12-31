@@ -119,7 +119,9 @@ NotFoundError | ValidationError`); hooks settle them with `settleMutation` /
 **Read online, never held.** `MealPlanFigures` (nutrition, goal progress, spend, used
 pantry items, generated lists) is read at the server's largest page of meals
 (`MEALS_PAGE_SIZE`, a variable: a literal `first` multiplies the server's cost limit),
-and read again when a feed page or a write's answer lands a row of the plan.
+with the later pages after it, as a full month has more meals than one. All of it is
+read again when a feed page or a write's answer lands a row of the plan; until a page
+lands, its meals keep their last figures (`cache/typePolicies.ts`).
 `MealTemplateUsage` is read on each card.
 
 **A planned recipe is held.** Every recipe a held plan or template names is in its
