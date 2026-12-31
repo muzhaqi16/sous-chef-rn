@@ -3,7 +3,7 @@ import type {
   DensityPreference,
   FontScalePreference,
   ThemePreference,
-} from '#store/slices/preferenceTypes';
+} from '#types/preferenceTypes';
 import type { ImageFile } from '#types/media';
 
 /**

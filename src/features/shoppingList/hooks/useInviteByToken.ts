@@ -7,7 +7,7 @@ import {
   useAnswerListInvite,
   type ListInviteAnswer,
 } from '#features/shoppingList/hooks/useAnswerListInvite';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import { useDataState } from '#hooks/app/useDataState';
 import {
   CollaboratorStatus,

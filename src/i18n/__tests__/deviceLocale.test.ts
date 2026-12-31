@@ -3,7 +3,7 @@ import {
   getDeviceDecimalSeparator,
   getDeviceTimezone,
   resetDeviceLocaleCache,
-} from '../deviceLocale';
+} from '#i18n/deviceLocale';
 
 const realNumberFormat = Intl.NumberFormat;
 

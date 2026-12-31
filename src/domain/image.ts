@@ -1,4 +1,4 @@
-import type { PhotoCreditValue } from '#types/attribution';
+import type { PhotoCreditValue } from '#domain/attribution';
 
 /** Where an entry's own image comes from. */
 export type ImageSource = 'CATALOG' | 'HOUSEHOLD' | 'PENDING';

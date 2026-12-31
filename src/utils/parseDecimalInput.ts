@@ -1,4 +1,4 @@
-import { getDeviceDecimalSeparator } from './deviceLocale';
+import { getDeviceDecimalSeparator } from '#i18n/deviceLocale';
 
 /**
  * Parse a user-typed number, accepting `.` or `,` as the decimal separator: the

@@ -1,5 +1,5 @@
-import { emitHistogram } from './emitHistogram';
-import { markSinceStart } from './measureMarks';
+import { emitHistogram } from '#services/telemetry/emitHistogram';
+import { markSinceStart } from '#utils/measureMarks';
 
 /**
  * The moments a cold launch passes before held data is ready. Hydration's is

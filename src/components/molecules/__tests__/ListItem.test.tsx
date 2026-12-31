@@ -6,7 +6,7 @@ import { IconButton } from '#components/atoms/IconButton';
 import type { SwipeRowPress } from '#components/molecules/RowFrame';
 
 import { useDisplayStore } from '#store/displayStore';
-import { FontScalePreference } from '#store/slices/preferenceTypes';
+import { FontScalePreference } from '#types/preferenceTypes';
 import { ListItem } from '../ListItem';
 
 const swipePress = (overrides: Partial<SwipeRowPress> = {}): SwipeRowPress => ({

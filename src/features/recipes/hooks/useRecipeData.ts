@@ -16,7 +16,7 @@ import type { RecipeRowHint } from '#features/recipes/domain/recipeTarget';
 import { nameKey } from '#domain/nameKey';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
 import type { RecipeDetails } from '#features/recipes/domain/recipeContent';
-import type { DataAttributionValue } from '#types/attribution';
+import type { DataAttributionValue } from '#domain/attribution';
 import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 const DETAILS_BY_FETCH: Record<CatalogFetchStatus, RecipeDetails> = {

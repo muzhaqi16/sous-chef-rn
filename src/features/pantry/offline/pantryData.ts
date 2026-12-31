@@ -51,7 +51,7 @@ import { BatchStatus } from '#graphql/generated/schemaTypes';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { usesWithoutAccount } from '#store/accessors';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import { stackAmountIn } from '#entities/pantryItem/domain/stackAmount';
 import { findHeldPantryItemDuplicate } from '#entities/pantryItem/pantryItemData';
 import { stackMeasureOf } from '#entities/pantryItem/stackMeasure';

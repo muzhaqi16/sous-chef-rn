@@ -42,7 +42,7 @@ import {
   useReceiptDraftActions,
   type ReceiptDraft,
 } from '../store/receiptDraftStore';
-import { uploadTogether } from '#utils/uploadTogether';
+import { uploadTogether } from '#services/uploadTogether';
 import { isUploadForbidden } from '#utils/imageValidation';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import type { PhotoMask, PreparedPhoto } from '#types/textRecognition';

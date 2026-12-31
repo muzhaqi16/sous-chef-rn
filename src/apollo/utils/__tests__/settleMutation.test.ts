@@ -21,7 +21,7 @@ import {
   type DeletePantryItemMutation,
 } from '#features/pantry/graphql/pantry.generated';
 import { operationNameOf } from '../documentOperation';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import { settleMutation, settledStatus } from '../settleMutation';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { OfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';

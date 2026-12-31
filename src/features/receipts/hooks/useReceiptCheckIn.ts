@@ -3,7 +3,7 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { todayKey } from '#utils/dateUtils';
-import { getDeviceLocale } from '#utils/deviceLocale';
+import { getDeviceLocale } from '#i18n/deviceLocale';
 import { chunked } from '#utils/chunked';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';

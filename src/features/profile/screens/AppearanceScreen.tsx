@@ -10,7 +10,7 @@ import {
   ThemePreference,
   DensityPreference,
   FontScalePreference,
-} from '#store/slices/preferenceTypes';
+} from '#types/preferenceTypes';
 import {
   DENSITY_META,
   FONT_SCALE_META,

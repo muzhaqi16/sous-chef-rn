@@ -18,7 +18,7 @@ import type { SuggestedUnit } from '#domain/items/itemSuggestion';
 import {
   ItemSuggestionsDocument,
   SearchItemsSemanticDocument,
-} from '#operations/item/item.generated';
+} from '#features/catalog/hooks/useItemAutocomplete.generated';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { useItemAutocomplete } from '#features/catalog/hooks/useItemAutocomplete';

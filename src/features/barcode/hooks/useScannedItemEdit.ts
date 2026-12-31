@@ -11,7 +11,7 @@ import {
   type ScannedPack,
 } from '#domain/items/suggestItemChanges';
 import type { Seen } from '#domain/seen';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 
 interface ScannedItemEditOptions {
   itemId: string;

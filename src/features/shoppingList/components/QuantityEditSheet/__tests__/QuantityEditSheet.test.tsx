@@ -22,7 +22,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { translateIn } from '#i18n';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { alertService } from '#services/alertService';
-import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
+import { getDeviceDecimalSeparator } from '#i18n/deviceLocale';
 import { QuantityEditSheet } from '../QuantityEditSheet';
 
 const t = translateIn('shoppingList');
@@ -30,8 +30,8 @@ const t = translateIn('shoppingList');
 type QuantityEditSheetProps = React.ComponentProps<typeof QuantityEditSheet>;
 type QuantityEditSheetItem = NonNullable<QuantityEditSheetProps['item']>;
 
-jest.mock('#utils/deviceLocale', () => ({
-  ...jest.requireActual('#utils/deviceLocale'),
+jest.mock('#i18n/deviceLocale', () => ({
+  ...jest.requireActual('#i18n/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 

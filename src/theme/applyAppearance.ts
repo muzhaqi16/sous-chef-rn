@@ -16,10 +16,7 @@ import { type as baseType, type TypeRole } from './foundations/type';
 import { brand } from './foundations/brand';
 import { colors } from './foundations/colors';
 import { lightTheme, darkTheme } from './themes';
-import {
-  PREFERENCE_DEFAULTS,
-  ThemePreference,
-} from '#store/slices/preferenceTypes';
+import { PREFERENCE_DEFAULTS, ThemePreference } from '#types/preferenceTypes';
 import type { AppearanceSettings } from '#platform/ports';
 import { logger } from '#utils/environment';
 import {

@@ -21,10 +21,8 @@ import { holds, saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import {
-  ItemSuggestionsDocument,
-  UpdateSuggestionDismissalDocument,
-} from '#operations/item/item.generated';
+import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
+import { ItemSuggestionsDocument } from '#features/catalog/hooks/useItemAutocomplete.generated';
 import {
   CreatePantryItemDocument,
   GetPantryItemSuggestionsDocument,

@@ -15,7 +15,7 @@ import { translateIn } from '#i18n';
 import {
   getDeviceDecimalSeparator,
   type DecimalSeparator,
-} from '#utils/deviceLocale';
+} from '#i18n/deviceLocale';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { lightTheme } from '#theme/themes';
@@ -37,8 +37,8 @@ import {
 
 const t = translateIn('catalog');
 
-jest.mock('#utils/deviceLocale', () => ({
-  ...jest.requireActual('#utils/deviceLocale'),
+jest.mock('#i18n/deviceLocale', () => ({
+  ...jest.requireActual('#i18n/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 

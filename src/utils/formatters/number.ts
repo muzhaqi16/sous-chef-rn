@@ -6,7 +6,7 @@
  */
 import type { ReadingSystem } from '#domain/measure';
 import type { Translate } from '#i18n/types';
-import { getDeviceDecimalSeparator } from '../deviceLocale';
+import { getDeviceDecimalSeparator } from '#i18n/deviceLocale';
 
 /**
  * For a text field `parseDecimalInput` will read back. Deliberately NOT `Intl`:

@@ -24,7 +24,7 @@ import {
   isVersionConflictCode,
 } from '#apollo/utils/versionConflict';
 import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import {
   asDisposition,
   getTopLevelGraphQLError,

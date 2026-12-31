@@ -1,6 +1,9 @@
 import { requirePlatform } from '#platform/install';
 import { Telemetry } from '#services/telemetry';
-import { launchStage, resetLaunchStages } from '#utils/launchStage';
+import {
+  launchStage,
+  resetLaunchStages,
+} from '#services/telemetry/launchStage';
 
 const environment = requirePlatform('environment');
 const start = globalThis as { __APP_START_TIMESTAMP?: number };

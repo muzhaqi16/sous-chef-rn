@@ -9,7 +9,7 @@ import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { TextRecognition } from '#native/TextRecognition';
-import { uploadTogether } from '#utils/uploadTogether';
+import { uploadTogether } from '#services/uploadTogether';
 import type { PreparedPhoto } from '#types/textRecognition';
 import { MAX_CAPTURE_PHOTOS } from '#features/recipes/domain/recipeLimits';
 

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react-native';
 import { UnistylesRuntime } from 'react-native-unistyles';
 import { applyAppearanceToRuntime } from '#theme/applyAppearance';
 import { lightTheme, type Theme } from '#theme/themes';
-import { DensityPreference } from '#store/slices/preferenceTypes';
+import { DensityPreference } from '#types/preferenceTypes';
 import { Icon, type IconSizeName } from '../Icon';
 
 /** The light theme `applyAppearanceToRuntime` hands Unistyles at `density`. */

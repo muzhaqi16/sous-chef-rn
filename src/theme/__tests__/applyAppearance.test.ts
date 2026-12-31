@@ -1,7 +1,7 @@
 import chroma from 'chroma-js';
 import { UnistylesRuntime } from 'react-native-unistyles';
 import type { AppearanceSettings } from '#platform/ports';
-import { FontScalePreference } from '#store/slices/preferenceTypes';
+import { FontScalePreference } from '#types/preferenceTypes';
 import { applyAppearanceToRuntime } from '../applyAppearance';
 import { MAX_FONT_SCALE } from '../foundations/type';
 import { darkTheme, lightTheme, type ThemeColors } from '../themes';

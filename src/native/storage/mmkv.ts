@@ -6,7 +6,7 @@ import {
   DeviceKeyManager,
   type DeviceEncryptionKey,
 } from '#native/storage/deviceKey';
-import { launchStage } from '#utils/launchStage';
+import { launchStage } from '#services/telemetry/launchStage';
 
 // Used when the device key is unavailable: MMKV discards a file it cannot
 // decrypt, so a keychain outage quarantines the session here and leaves the

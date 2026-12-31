@@ -6,7 +6,7 @@ import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { generateId } from '#utils/generateId';
 import { backoffDelay, sleep } from '#utils/backoff';
-import { getDeviceLocale } from '#utils/deviceLocale';
+import { getDeviceLocale } from '#i18n/deviceLocale';
 import { RecipeCaptureReadersFragmentDoc } from '#graphql/readers/recipeCaptureReaders.generated';
 import type { CreateRecipeCaptureInput } from '#graphql/generated/schemaTypes';
 import type { CaptureRequest } from '#features/recipes/domain/capture';

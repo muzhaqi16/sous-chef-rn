@@ -2,7 +2,7 @@ import { useLazyQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
 import { errorCopy, errorService } from '#services/errorService';
-import { getDeviceLocale } from '#utils/deviceLocale';
+import { getDeviceLocale } from '#i18n/deviceLocale';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { ParsedIngredientLinesDocument } from './useIngredientPaste.generated';
 import {

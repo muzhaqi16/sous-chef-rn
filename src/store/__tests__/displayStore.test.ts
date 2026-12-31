@@ -6,7 +6,7 @@ import {
   DensityPreference,
   FontScalePreference,
   ThemePreference,
-} from '#store/slices/preferenceTypes';
+} from '#types/preferenceTypes';
 
 /** The app is opened again: a new store, over the same file. */
 const reopened = (): typeof useDisplayStore => {

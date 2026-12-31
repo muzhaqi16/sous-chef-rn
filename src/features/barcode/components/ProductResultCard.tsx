@@ -20,7 +20,7 @@ import {
 import { Card } from '#components/atoms/Card';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
-import type { PhotoCreditValue } from '#types/attribution';
+import type { PhotoCreditValue } from '#domain/attribution';
 import type { NetWeightKind } from '#domain/items/createItemMapping';
 import type { BrandListing } from '#features/barcode/hooks/useProductBrandListings';
 

@@ -16,7 +16,7 @@ import {
   deletePantryItemWrite,
 } from '#features/pantry/offline/localWrites';
 import { chunked } from '#utils/chunked';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 
 /** The API's cap on one bulk delete. */
 const STACKS_PER_DELETE = 100;

@@ -75,7 +75,7 @@ import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks
 import {
   ItemSuggestionsDocument,
   SearchItemsSemanticDocument,
-} from '#operations/item/item.generated';
+} from '#features/catalog/hooks/useItemAutocomplete.generated';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { isRecord } from '#utils/isRecord';
 import { useModalPresence } from '#components/providers/OverlayBackdropProvider';

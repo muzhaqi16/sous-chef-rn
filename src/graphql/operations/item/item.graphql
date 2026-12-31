@@ -2,31 +2,6 @@
 # QUERIES
 # ============================================
 
-query ItemSuggestions($input: ItemSuggestionsInput!) {
-  itemSuggestions(input: $input) {
-    id
-    ...ItemAutocomplete_itemSuggestion
-  }
-}
-
-query SearchItemsSemantic(
-  $prompt: String!
-  $first: Int
-  $maxDistanceScore: Float
-  $filters: SemanticItemFilters
-) {
-  searchItemsSemantic(
-    prompt: $prompt
-    first: $first
-    maxDistanceScore: $maxDistanceScore
-    filters: $filters
-  ) {
-    version
-    id
-    ...ItemAutocomplete_item
-  }
-}
-
 query SearchBrands($search: String!, $first: Int) {
   brandsConnection(filters: { search: $search }, first: $first) {
     edges {

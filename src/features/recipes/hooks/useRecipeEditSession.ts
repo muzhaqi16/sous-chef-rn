@@ -4,7 +4,7 @@ import { refusedRecipeField } from '#features/recipes/utils/recipeFormConfig';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { localizedErrorMessage } from '#services/errorService';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useCaptureDraft } from './useCaptureDraft';
 import type { useRecipeForm } from './useRecipeForm';

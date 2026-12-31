@@ -55,7 +55,7 @@ import { heldReplica } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
 import { chunked } from '#utils/chunked';
 import { parseFractionalInput } from '#utils/fractionUtils';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 import { startSpan } from '#utils/measureMarks';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import {

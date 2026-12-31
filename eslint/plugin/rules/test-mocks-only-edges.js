@@ -5,7 +5,7 @@ const { TRANSPORT, isJestModuleCall } = require('../jestModuleCalls');
 const APP = /^src\//;
 // The edges among them: the device's native modules and platform ports, and
 // its locale, which the process reads once.
-const EDGE = /^src\/(?:native|platform)(?:\/|$)|^src\/utils\/deviceLocale$/;
+const EDGE = /^src\/(?:native|platform)(?:\/|$)|^src\/i18n\/deviceLocale$/;
 // React Navigation runs for real in a test, as its testing guide advises.
 const NAVIGATION = /^@react-navigation\//;
 
@@ -36,7 +36,7 @@ module.exports = {
     schema: [],
     messages: {
       appModule:
-        "Outside the data layer a test runs every module of the app and fakes only its edges: the network (`EdgeServer`), the clock, `src/native/`, `src/platform/` and `src/utils/deviceLocale`. Seed the device through the builders (`#/test-utils/builders/*`) and render with `renderOnDevice` / `renderHookOnDevice`. What `jest.setup.js` fakes for every test (Environment, Telemetry, toasts, alerts) is adjusted with `jest.mocked(…)`, never mocked again. A mock of the app's own module checks the mock.",
+        "Outside the data layer a test runs every module of the app and fakes only its edges: the network (`EdgeServer`), the clock, `src/native/`, `src/platform/` and `src/i18n/deviceLocale`. Seed the device through the builders (`#/test-utils/builders/*`) and render with `renderOnDevice` / `renderHookOnDevice`. What `jest.setup.js` fakes for every test (Environment, Telemetry, toasts, alerts) is adjusted with `jest.mocked(…)`, never mocked again. A mock of the app's own module checks the mock.",
       navigationLibrary:
         'React Navigation runs for real in a test (https://reactnavigation.org/docs/testing/): render with `renderOnDevice`, `renderScreenOnDevice` or `renderTabOnDevice`, put a `standIn` where the subject navigates, and assert the screen that shows. A mock of the navigator checks the mock.',
     },

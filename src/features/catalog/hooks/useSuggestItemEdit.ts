@@ -29,7 +29,7 @@ import { writesItemDirectly } from '#domain/itemWriteAccess';
 import type { AddItemSubmitPayload } from '#features/catalog/types';
 import { itemUpdateInput } from '#features/catalog/offline/itemEditData';
 import { errorService } from '#services/errorService';
-import { presentFailure } from '#utils/errors/presentFailure';
+import { presentFailure } from '#services/presentFailure';
 
 export type ItemEditResult =
   | { status: 'suggested' }

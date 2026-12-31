@@ -4,7 +4,7 @@ Outside the data layer a test fakes only an edge (the network, the clock, native
 
 ## Reports
 
-- Outside the data layer a test runs every module of the app and fakes only its edges: the network (`EdgeServer`), the clock, `src/native/`, `src/platform/` and `src/utils/deviceLocale`. Seed the device through the builders (`#/test-utils/builders/*`) and render with `renderOnDevice` / `renderHookOnDevice`. What `jest.setup.js` fakes for every test (Environment, Telemetry, toasts, alerts) is adjusted with `jest.mocked(…)`, never mocked again. A mock of the app's own module checks the mock.
+- Outside the data layer a test runs every module of the app and fakes only its edges: the network (`EdgeServer`), the clock, `src/native/`, `src/platform/` and `src/i18n/deviceLocale`. Seed the device through the builders (`#/test-utils/builders/*`) and render with `renderOnDevice` / `renderHookOnDevice`. What `jest.setup.js` fakes for every test (Environment, Telemetry, toasts, alerts) is adjusted with `jest.mocked(…)`, never mocked again. A mock of the app's own module checks the mock.
 - React Navigation runs for real in a test (https://reactnavigation.org/docs/testing/): render with `renderOnDevice`, `renderScreenOnDevice` or `renderTabOnDevice`, put a `standIn` where the subject navigates, and assert the screen that shows. A mock of the navigator checks the mock.
 
 The module a `jest.mock`, `jest.doMock`, `jest.requireActual`, `jest.requireMock` or `jest.createMockFromModule` names counts by where it resolves, so an alias and a relative path are the same module.
@@ -19,6 +19,6 @@ Seed what the hook would read through the builders (`aPantry`, `anAccount`, …)
 
 ## Exempt
 
-Enabled for test files outside the data layer, the scope of `test-fakes-edges`. A module outside `src/` (a native library, `react-native*`) may be mocked, as may `src/native/`, `src/platform/` and `src/utils/deviceLocale`, but not `@react-navigation/*`. `jest.unmock` is never reported, nor `jest.requireActual` of React Navigation.
+Enabled for test files outside the data layer, the scope of `test-fakes-edges`. A module outside `src/` (a native library, `react-native*`) may be mocked, as may `src/native/`, `src/platform/` and `src/i18n/deviceLocale`, but not `@react-navigation/*`. `jest.unmock` is never reported, nor `jest.requireActual` of React Navigation.
 
 Source: [`eslint/plugin/rules/test-mocks-only-edges.js`](../../eslint/plugin/rules/test-mocks-only-edges.js) · spec: [`__tests__/lint/rules/test-mocks-only-edges.test.ts`](../../__tests__/lint/rules/test-mocks-only-edges.test.ts)

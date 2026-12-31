@@ -1,10 +1,6 @@
 import { logger } from '#utils/environment';
 import { useEffect, useState } from 'react';
 import { useLazyQuery } from '@apollo/client/react';
-import {
-  ItemSuggestionsDocument,
-  SearchItemsSemanticDocument,
-} from '#operations/item/item.generated';
 import type {
   HeldItem,
   ItemSuggestion,
@@ -30,6 +26,8 @@ import { dedupeBy } from '#utils/dedupeBy';
 import { heldEntry } from '#utils/heldEntry';
 import { useHeldItems } from './useHeldItems';
 import {
+  ItemSuggestionsDocument,
+  SearchItemsSemanticDocument,
   ItemAutocomplete_ItemFragmentDoc,
   ItemAutocomplete_ItemSuggestionFragmentDoc,
   type ItemAutocomplete_ItemFragment,

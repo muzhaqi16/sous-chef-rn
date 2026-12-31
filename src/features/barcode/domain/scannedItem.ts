@@ -3,7 +3,7 @@ import type { Measure } from '#domain/measure';
 import type { ShownNutritionValues } from '#domain/nutrition';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type { Unit } from '#entities/unit/domain/unit';
-import type { PhotoCreditValue } from '#types/attribution';
+import type { PhotoCreditValue } from '#domain/attribution';
 
 /** The pieces a package's label states it holds ("6 x 250mL"). */
 export interface PackStatement {

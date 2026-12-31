@@ -1,5 +1,5 @@
 import { UnistylesRuntime } from 'react-native-unistyles';
-import { ThemePreference } from '#store/slices/preferenceTypes';
+import { ThemePreference } from '#types/preferenceTypes';
 import { applyThemeToRuntime } from '../applyAppearance';
 
 const runtime = jest.mocked(UnistylesRuntime);

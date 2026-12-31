@@ -14,7 +14,7 @@ import { RelinkItemSheet } from '#features/pantry/components/RelinkItemSheet';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { translateIn } from '#i18n';
-import { ItemSuggestionsDocument } from '#operations/item/item.generated';
+import { ItemSuggestionsDocument } from '#features/catalog/hooks/useItemAutocomplete.generated';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';

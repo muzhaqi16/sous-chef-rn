@@ -1,9 +1,4 @@
-/**
- * Preference enums + defaults, in a leaf module with no imports:
- * `preferencesSlice` and `applyAppearance` form an import cycle, so the runtime
- * enum values must be reachable from either side without an
- * initialization-order crash.
- */
+/** What each appearance setting can be: the ports, the theme and the store read these. */
 export enum FontScalePreference {
   SM = 'sm',
   MD = 'md',
@@ -23,10 +18,7 @@ export enum ThemePreference {
   SYSTEM = 'SYSTEM',
 }
 
-/**
- * The one source of defaults — read by `initialPreferencesState` and the
- * `applyAppearance` null-fallbacks.
- */
+/** The one source of defaults: the store starts at them, the theme falls back to them. */
 export const PREFERENCE_DEFAULTS = {
   theme: ThemePreference.SYSTEM,
   density: DensityPreference.COMFORTABLE,

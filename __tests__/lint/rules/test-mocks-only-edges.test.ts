@@ -6,7 +6,7 @@ testRule('test-mocks-only-edges', {
     "jest.mock('react-native-permissions');",
     "jest.mock('#native/storage/mmkv');",
     "jest.mock('#platform/requirePlatform');",
-    "jest.mock('#utils/deviceLocale');",
+    "jest.mock('#i18n/deviceLocale');",
     'jest.useFakeTimers();',
     "jest.unmock('#utils/environment');",
     "const actual = jest.requireActual('react-native');",

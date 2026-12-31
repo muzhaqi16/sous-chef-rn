@@ -1,5 +1,5 @@
 import { Telemetry } from '#services/telemetry';
-import { uploadTogether } from '../uploadTogether';
+import { uploadTogether } from '#services/uploadTogether';
 
 const options = { limitMs: 1000, operation: 'Upload test photo' };
 
