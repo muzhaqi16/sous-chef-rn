@@ -7,7 +7,9 @@ import {
   REFUSED_ROW_NARROWERS,
   REPLAY_RECONCILERS,
 } from './replayRegistry';
-import { failedPlaces } from './failedElements';
+import { refusedElementsOf } from '#apollo/utils/mutationPayload';
+import { nameOfEntry } from './changeName';
+import { deletesItsSubject } from './queuedSubject';
 import { isRecord } from '#utils/isRecord';
 import type { OperationVariables } from '@apollo/client';
 import { getApolloClient } from '#apollo/clientRegistry';
@@ -88,23 +90,40 @@ export const settleConvergedReplay = (
 export const narrowToRefusedRows = (
   mutation: QueuedMutation,
   payload: unknown,
-): NarrowedEntry | null => narrowToPlaces(mutation, failedPlaces(payload));
+): NarrowedEntry | null =>
+  narrowToPlaces(
+    mutation,
+    new Set(
+      refusedElementsOf(payload, { removal: deletesItsSubject(mutation) }).map(
+        ({ at }) => at,
+      ),
+    ),
+  );
 
 /**
- * A batch's elements at `places`, as the entry they become; null where the
- * operation keeps the entry whole or the narrowing failed.
+ * A batch's elements at `places`, as the entry they become, named for them;
+ * null where the operation keeps the entry whole or the narrowing failed.
  */
 export function narrowToPlaces(
-  mutation: QueuedMutation,
+  entry: QueuedMutation,
   places: ReadonlySet<number>,
 ): NarrowedEntry | null {
-  const narrow = REFUSED_ROW_NARROWERS[mutation.operationName];
+  const narrow = REFUSED_ROW_NARROWERS[entry.operationName];
   if (!narrow) return null;
   try {
-    return narrow(mutation, places);
+    const narrowed = narrow(entry, places);
+    const client = getApolloClient();
+    if (!narrowed || !client) return narrowed;
+    const { name: _whole, ...rest } = entry;
+    const name = nameOfEntry(client.cache, {
+      ...rest,
+      ...narrowed,
+      mutation: narrowed.mutation ?? entry.mutation,
+    });
+    return name ? { ...narrowed, name } : narrowed;
   } catch (error) {
     errorService.reportError(error, {
-      operation: `Queue batch narrowing failed for ${mutation.operationName}`,
+      operation: `Queue batch narrowing failed for ${entry.operationName}`,
     });
     return null;
   }

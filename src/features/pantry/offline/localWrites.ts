@@ -6,7 +6,7 @@
 import type { OperationVariables } from '@apollo/client';
 import type { Money } from '#domain/money';
 import { and, eq, ne } from 'drizzle-orm';
-import { inputIdOf } from '#apollo/pendingWrites/inputId';
+import { inputIdOf, inputIdsOf } from '#apollo/pendingWrites/inputId';
 import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import type { ConflictRead } from '#apollo/pendingWrites/types';
 import type { CaptureContext, LocalInputs } from '#replica/pendingWrite';
@@ -45,6 +45,7 @@ import {
 } from './replayPreparers';
 import {
   AdjustPantryItemQuantityDocument,
+  BulkDeletePantryItemsDocument,
   ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
   CreatePantryItemDocument,
@@ -926,15 +927,13 @@ const discardExpiredRows: RowMutator<DiscardExpiredInputs> = {
 
 const removeItemRows: RowMutator<RemoveItemInputs> = {
   apply: (edit, { variables }) => {
-    const id = stackIdOf(variables);
-    if (!id) return;
-    removeBatchesOf(edit, id);
-    edit.remove(PANTRY_ITEM_TABLE, id);
+    for (const id of inputIdsOf(variables)) {
+      removeBatchesOf(edit, id);
+      edit.remove(PANTRY_ITEM_TABLE, id);
+    }
   },
-  removes: ({ variables }) => {
-    const id = stackIdOf(variables);
-    return id ? [{ table: PANTRY_ITEM_TABLE.name, id }] : [];
-  },
+  removes: ({ variables }) =>
+    inputIdsOf(variables).map(id => ({ table: PANTRY_ITEM_TABLE.name, id })),
 };
 
 const firstByName = <TPantry extends { id: string; name: string }>(
@@ -1037,6 +1036,14 @@ export const deletePantryItemWrite = defineRowWrite(DeletePantryItemDocument, {
   prepare: asQueued,
   gone: settleGone(rowsOfStack),
 });
+export const bulkDeletePantryItemsWrite = defineRowWrite(
+  BulkDeletePantryItemsDocument,
+  {
+    subject: { key: 'ids', deletes: true },
+    rows: removeItemRows,
+    refusedRows: keepElements('ids', inputs => inputs),
+  },
+);
 // A delta queued against a stack the server has since merged into another
 // (USM-3) lands on the survivor: deltas move with it, while a set or a
 // removal is withdrawn, as for a merged create.
@@ -1115,6 +1122,7 @@ export const PANTRY_ROW_WRITES: readonly RegisteredRowWrite[] = [
   recordPantryStockCheckWrite,
   recordPantryAccuracyWrite,
   deletePantryItemWrite,
+  bulkDeletePantryItemsWrite,
   createPantryItemUsageWrite,
   restockPantryItemWrite,
   convertExpiredToWasteWrite,

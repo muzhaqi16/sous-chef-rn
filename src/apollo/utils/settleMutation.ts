@@ -11,13 +11,12 @@ import type { Refusal } from '#domain/refusal';
 import { isTranslationKey, t, type TranslationKey } from '#i18n';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import {
-  elementResultsOf,
   extractMutationPayload,
   firstIssuePath,
   isErrorTypename,
-  isRefusedElement,
   lastNamedSegment,
   namedSegments,
+  refusedElementsOf,
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -73,6 +72,8 @@ export interface Settled<TData> {
    * told it. The rest of the batch landed; that element's rows go.
    */
   refusedElement?: SettledFailure;
+  /** Where in the request each element it refused is; set with `refusedElement`. */
+  refusedPlaces?: ReadonlySet<number>;
   /** What a failure was thrown or resolved as; absent for a refusal member. */
   error?: unknown;
 }
@@ -397,24 +398,23 @@ export const refusalText = (
     { fallback },
   ).body;
 
-/** An applied batch's first refused element, described as a refusal member is. */
-function refusedElementOf(
+/** An applied batch's refused elements, the first described as a refusal member is. */
+function refusedOf(
   data: unknown,
   options: SettleOptions,
-): SettledFailure | undefined {
-  const [refused] = elementResultsOf(extractMutationPayload(data)).flatMap(
-    result =>
-      isRefusedElement(result)
-        ? [isRecord(result.failure) ? result.failure : {}]
-        : [],
-  );
-  if (!refused) return undefined;
-  const failure = failureFromPayload(refused);
+): Pick<Settled<unknown>, 'refusedElement' | 'refusedPlaces'> {
+  const refused = refusedElementsOf(extractMutationPayload(data), options);
+  const [first] = refused;
+  if (!first) return {};
+  const failure = failureFromPayload(first.failure);
   Telemetry.increment('mutation_refused_total', 1, {
     operation: operationNameOf(options.document),
     code: failure.code ?? 'none',
   });
-  return describe(failure, undefined, options);
+  return {
+    refusedElement: describe(failure, undefined, options),
+    refusedPlaces: new Set(refused.map(({ at }) => at)),
+  };
 }
 
 /**
@@ -468,14 +468,10 @@ export async function settleMutation<TData>(
 
   const classified = classify(result, thrown, options.removal ?? false);
   if (classified.status !== 'failed') {
-    const refusedElement =
-      classified.status === 'applied'
-        ? refusedElementOf(result?.data, options)
-        : undefined;
     return {
       status: classified.status,
       data: result?.data,
-      ...(refusedElement && { refusedElement }),
+      ...(classified.status === 'applied' && refusedOf(result?.data, options)),
     };
   }
 

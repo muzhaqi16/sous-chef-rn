@@ -736,7 +736,10 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   `itemResults` (`elementResultsOf`; codegen writes `ELEMENT_RESULT_FIELDS` from the schema).
   Rows answering only `RETRY` reopen that write and defer the entry (`BatchRowDeferredError`); any
   other refused row sends it to the changes not saved (`BatchRowRefusedError`). Online, a batch's
-  first refused row is `Settled.refusedElement`, which the sending hook tells the person.
+  first refused row is `Settled.refusedElement`, which the sending hook tells the person, and
+  `refusedPlaces` says where in the request each was. A delete of several rows settles as one of those
+  the server took, so a refused row comes back with all that was under it, and one the server did not
+  find counts as gone (`refusedElementsOf`).
 - **A replay refused because its row is gone can settle silently.** A write that declares `gone`
   (collected into `GONE_REPLAYS`, `replayRegistry.ts`) treats a replayed `NotFoundError` as settled:
   its reconciler removes the row and what sits under it locally, and the entry dequeues with no

@@ -680,7 +680,9 @@ export class QueueManager {
 
     // A resend under this key answers a failed element as it failed, so the
     // failed ones go on as a write of their own, under a key of its own.
-    const refusedRowCode = refusedBatchRowCode(payload);
+    const refusedRowCode = refusedBatchRowCode(payload, {
+      removal: deletesItsSubject(mutation),
+    });
     const failedRowCode = refusedRowCode ?? transientBatchRowCode(payload);
     if (failedRowCode === null) return result.data;
     const narrowed = narrowToRefusedRows(mutation, payload);

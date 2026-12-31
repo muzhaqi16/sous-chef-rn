@@ -49,6 +49,7 @@ import { FixCountSheet } from '#features/pantry/components/modals/FixCountSheet'
 import {
   AdjustPantryItemQuantityDocument,
   CreatePantryItemUsageDocument,
+  BulkDeletePantryItemsDocument,
   DeletePantryItemDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
@@ -676,7 +677,17 @@ describe('food that has run out', () => {
           pantryItem: { id: isRecord(input) ? String(input.id) : '' },
         },
       }))
-      .holds(DeletePantryItemDocument);
+      .answersFrom(BulkDeletePantryItemsDocument, ({ input }) => ({
+        bulkDeletePantryItems: {
+          __typename: 'BulkDeletePantryItemsPayload',
+          results: input.ids.map((id: string) => ({
+            pantryItemId: id,
+            didSucceed: true,
+            failure: null,
+          })),
+        },
+      }))
+      .holds(BulkDeletePantryItemsDocument);
     renderPantryTab({ pantries: [stocked], writesTo: server });
     await pickPlace('outOfStock');
     const foods = ['Rice', 'Oat drink', 'Oat milk'];
@@ -687,16 +698,16 @@ describe('food that has run out', () => {
       body: t('deleteItem.takesOthers', { names: 'Oat drink' }),
     });
     expect(shownOf(...foods).sort()).toEqual(['Oat milk', 'Rice']);
-    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
+    expect(server.requestsFor(BulkDeletePantryItemsDocument)).toEqual([]);
 
     confirmAlert();
-    await server.receives(DeletePantryItemDocument, 2);
+    await server.receives(BulkDeletePantryItemsDocument);
 
     expect(shownOf(...foods)).toEqual(['Rice']);
     expect(countOn('outOfStock')).toBe('1');
     expect(saidRecorded()).toEqual([]);
     const oatSaid = nextSaid();
-    await server.release(DeletePantryItemDocument);
+    await server.release(BulkDeletePantryItemsDocument);
     await act(() => oatSaid);
     const riceSaid = nextSaid();
     takeRowAction('Rice', 'delete');

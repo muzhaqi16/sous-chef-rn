@@ -8,3 +8,14 @@ export const inputIdOf = ({
   const value: unknown = input;
   return isRecord(value) && typeof value.id === 'string' ? value.id : undefined;
 };
+
+/** The rows a write names: its `input.id`, or each of a batch's `input.ids`. */
+export const inputIdsOf = (variables: OperationVariables): string[] => {
+  const id = inputIdOf(variables);
+  if (id !== undefined) return [id];
+  const input: unknown = variables.input;
+  const ids: unknown = isRecord(input) ? input.ids : undefined;
+  return Array.isArray(ids)
+    ? ids.filter((entry: unknown) => typeof entry === 'string')
+    : [];
+};

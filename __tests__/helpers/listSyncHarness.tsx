@@ -188,6 +188,7 @@ const LINE_FIELDS = ['itemName', 'quantity', 'categoryName', 'notes'] as const;
 export class ListServer {
   readonly lists = new Map<string, ServerList>();
   readonly lines = new Map<string, ServerLine>();
+  private readonly undeletable = new Set<string>();
   /** Requests the server can't be reached for, as with the API down. */
   reachable = true;
   private readonly requests = new Map<string, number>();
@@ -245,6 +246,16 @@ export class ListServer {
     this.lists.set(id, { id, name, version: 1 });
     this.changed();
     return lineNames.map(lineName => this.addLine(id, lineName));
+  }
+
+  /** A list only another member may delete. */
+  keepsFromDeletion(id: string): void {
+    this.undeletable.add(id);
+  }
+
+  /** A list deleted so long ago that the server has forgotten its id. */
+  hasErased(id: string): void {
+    this.lists.delete(id);
   }
 
   /** Whether the server still holds the list `id`. */
@@ -651,6 +662,40 @@ export class ListServer {
       };
     },
 
+    BulkDeleteShoppingLists: variables => {
+      const { ids } = record(variables.input);
+      const results = (Array.isArray(ids) ? ids.map(String) : []).map(id => {
+        const code = !this.lists.has(id)
+          ? ErrorCode.NotFound
+          : this.undeletable.has(id)
+          ? ErrorCode.Forbidden
+          : null;
+        if (code) {
+          return {
+            shoppingListId: id,
+            didSucceed: false,
+            failure: { code, disposition: ErrorDisposition.Fail, issues: [] },
+            shoppingList: null,
+          };
+        }
+        this.lists.delete(id);
+        for (const line of this.linesOf(id)) this.lines.delete(line.id);
+        return {
+          shoppingListId: id,
+          didSucceed: true,
+          failure: null,
+          shoppingList: { __typename: 'ShoppingList', id },
+        };
+      });
+      return {
+        bulkDeleteShoppingLists: {
+          __typename: 'BulkDeleteShoppingListsPayload',
+          converged: false,
+          results,
+        },
+      };
+    },
+
     AddUsualStore: variables => {
       const storeId = this.usualStoreTarget(variables);
       this.usualStores.set(usualStoreIdOf(storeId), storeId);
@@ -932,7 +977,7 @@ export function useListUnderTest(listId: string) {
   const { updateItem } = useShoppingListItemWrites(listId, undefined);
   const { createShoppingList } = useCreateShoppingList('Not created');
   const { lists } = useShoppingListsLite();
-  const { deleteShoppingList } = useDeleteShoppingList();
+  const { deleteShoppingList, deleteShoppingLists } = useDeleteShoppingList();
   const notSaved = useChangesNotSaved();
   const pendingCount = usePendingMutationCount();
   // The person's own usual stores: they hold no household here.
@@ -976,6 +1021,7 @@ export function useListUnderTest(listId: string) {
     /** The names of the lists the overview shows. */
     lists: lists.map(list => list.name),
     deleteList: deleteShoppingList,
+    deleteLists: deleteShoppingLists,
     /** The names of the person's usual stores, once their account is read. */
     stores: (stores ?? []).map(
       ({ choice }) => choice.store?.name ?? choice.chain?.name ?? '',

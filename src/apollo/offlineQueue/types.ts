@@ -214,7 +214,7 @@ export type ReplayReconcilerTable = Record<string, ReplayReconciler>;
  */
 export type NarrowedEntry = Pick<
   QueuedMutation,
-  'variables' | 'pendingWrite'
+  'variables' | 'pendingWrite' | 'name'
 > & {
   mutation?: DocumentNode;
 };

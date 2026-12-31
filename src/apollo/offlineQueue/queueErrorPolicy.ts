@@ -17,9 +17,8 @@ import { serverWait } from '#apollo/utils/rateLimit';
 import { asDisposition, refusalEnvelopeOf } from '#apollo/utils/graphqlErrors';
 import {
   ALREADY_APPLIED,
-  elementResultsOf,
   isErrorTypename,
-  isRefusedElement,
+  refusedElementsOf,
   type MutationErrorTypename,
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
@@ -136,18 +135,11 @@ interface FailedRow {
   disposition: ErrorDisposition | undefined;
 }
 
-function failedRowsOf(payload: unknown): FailedRow[] {
-  return elementResultsOf(payload).flatMap(result => {
-    if (!isRefusedElement(result)) return [];
-    const failure = isRecord(result.failure) ? result.failure : {};
-    return [
-      {
-        code: typeof failure.code === 'string' ? failure.code : '',
-        disposition: asDisposition(failure.disposition),
-      },
-    ];
-  });
-}
+const failedRowsOf = (payload: unknown, removal = false): FailedRow[] =>
+  refusedElementsOf(payload, { removal }).map(({ failure }) => ({
+    code: typeof failure.code === 'string' ? failure.code : '',
+    disposition: asDisposition(failure.disposition),
+  }));
 
 /** The code of the first row of a batch answer that can succeed if sent again. */
 export function transientBatchRowCode(payload: unknown): string | null {
@@ -157,9 +149,15 @@ export function transientBatchRowCode(payload: unknown): string | null {
   return row?.code ?? null;
 }
 
-/** The code of the first row of a batch answer that neither landed nor can retry. */
-export function refusedBatchRowCode(payload: unknown): string | null {
-  const row = failedRowsOf(payload).find(
+/**
+ * The code of the first row of a batch answer that neither landed nor can
+ * retry; a `removal`'s row the server does not have is gone, as asked.
+ */
+export function refusedBatchRowCode(
+  payload: unknown,
+  { removal }: { removal?: boolean } = {},
+): string | null {
+  const row = failedRowsOf(payload, removal).find(
     ({ disposition }) => disposition !== ErrorDisposition.Retry,
   );
   return row?.code ?? null;

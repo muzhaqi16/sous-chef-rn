@@ -2,6 +2,7 @@ import type { ApolloCache } from '@apollo/client';
 import { fieldsFragment } from '#apollo/utils/fieldsFragment';
 import { isRecord } from '#utils/isRecord';
 import { heldReplicaWrites } from '#replica/heldReplica';
+import { queuedSubject, subjectTypeOf } from './queuedSubject';
 import type { QueuedMutation } from './types';
 
 const stringIn = (source: unknown, field: string): string | undefined => {
@@ -65,9 +66,23 @@ export function nameOfRows(
   return names.length > 0 ? names.join(', ') : undefined;
 }
 
-/** What the person calls a row the replica holds, whatever its type. */
-export const nameOfHeldRow = (id: string): string | undefined =>
-  nameIn(heldReplicaWrites()?.heldRow(id, null));
+/**
+ * What a queued write is told apart by, from what it changes as the device
+ * holds that now: as it is made, and again for the part of a batch left of it.
+ */
+export function nameOfEntry(
+  cache: ApolloCache,
+  entry: Omit<QueuedMutation, 'name'>,
+): string | undefined {
+  return (
+    nameOfChange(entry) ??
+    nameOfRows(cache, queuedSubject(entry).subjectIds, subjectTypeOf(entry)) ??
+    // A batch has no name of its own: its stack's says what it is.
+    (entry.orderedBy
+      ? nameIn(heldReplicaWrites()?.heldRow(entry.orderedBy, null))
+      : undefined)
+  );
+}
 
 /** A row's name fields; a type has only one of them. */
 const storedRow = (cache: ApolloCache, type: string, id: string): unknown => {

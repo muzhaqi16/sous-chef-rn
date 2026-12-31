@@ -22,6 +22,7 @@ import { toastService } from '#services/toastService';
 import {
   CollaboratorRole,
   ErrorCode,
+  ErrorDisposition,
   ListStatus,
   SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
@@ -29,7 +30,10 @@ import {
   TabBarActionsProvider,
   useTabBarState,
 } from '#context/TabBarActionsContext';
-import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  BulkDeleteShoppingListsDocument,
+  DeleteShoppingListDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { GoneOffer } from '#features/pantry/ui/GoneOffer';
@@ -508,31 +512,42 @@ describe('deleting from the switcher', () => {
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
   });
 
-  it('counts only what the server deleted', async () => {
-    await openSwitcher(server =>
-      server.answersFrom(DeleteShoppingListDocument, variables =>
-        JSON.stringify(variables).includes('list-3')
-          ? {
-              deleteShoppingList: {
-                __typename: 'ForbiddenError',
+  it('deletes several in one request, and a list the server refuses comes back with its lines', async () => {
+    const server = await openSwitcher(answering =>
+      answering.answers(BulkDeleteShoppingListsDocument, {
+        bulkDeleteShoppingLists: {
+          __typename: 'BulkDeleteShoppingListsPayload',
+          results: [
+            {
+              shoppingListId: 'list-1',
+              didSucceed: false,
+              failure: {
                 code: ErrorCode.Forbidden,
-                message: 'No',
+                disposition: ErrorDisposition.Fail,
+                issues: [],
               },
-            }
-          : {
-              deleteShoppingList: { __typename: 'DeleteShoppingListPayload' },
             },
-      ),
+            { shoppingListId: 'list-3', didSucceed: true, failure: null },
+          ],
+        },
+      }),
     );
 
     longPress('Groceries');
     fireEvent.press(row('Camping'));
     fireEvent.press(deleteButton());
-    const toasted = deletionToasted();
+    const toasted = toastedOn('success', 'list-1');
     answerAlert(t('labels.delete'));
     await act(() => toasted);
 
+    expect(server.requestsFor(BulkDeleteShoppingListsDocument)).toEqual([
+      { input: { ids: ['list-1', 'list-3'] } },
+    ]);
+    expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([]);
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
+    expect(toastService.error).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Milk')).toBeOnTheScreen();
+    expect(screen.queryByText('Camping')).not.toBeOnTheScreen();
   });
 
   // The removal shows at once and the List moves off it; the refusal brings

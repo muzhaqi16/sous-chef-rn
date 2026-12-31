@@ -139,7 +139,21 @@ describe('settleMutation', () => {
       expect(settled.failure).toBeUndefined();
       expect(settled.refusedElement).toMatchObject({ code: 'NOT_FOUND' });
       expect(settled.refusedElement?.body).not.toContain(SERVER_TEXT);
+      expect(settled.refusedPlaces).toEqual(new Set([1]));
       expect(alertService.alert).not.toHaveBeenCalled();
+    });
+
+    it('takes an element a removal did not find as gone', async () => {
+      const settled = await settleMutation(
+        batch(
+          { didSucceed: false, failure: { code: 'NOT_FOUND' } },
+          { didSucceed: false, failure: { code: 'FORBIDDEN' } },
+        ),
+        { ...options, removal: true },
+      );
+
+      expect(settled.refusedElement).toMatchObject({ code: 'FORBIDDEN' });
+      expect(settled.refusedPlaces).toEqual(new Set([1]));
     });
 
     it('says nothing when every element landed', async () => {

@@ -424,6 +424,44 @@ mutation DeleteShoppingList($input: DeleteShoppingListInput!) {
   }
 }
 
+mutation BulkDeleteShoppingLists($input: BulkDeleteShoppingListsInput!) {
+  bulkDeleteShoppingLists(input: $input) {
+    __typename
+    ... on BulkDeleteShoppingListsPayload {
+      converged
+      # One per id, in input order; one already deleted succeeds, naming no list.
+      results {
+        shoppingListId
+        didSucceed
+        failure {
+          code
+          disposition
+          issues {
+            path
+          }
+        }
+        shoppingList {
+          id
+        }
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
 mutation AddCollaborator($input: InviteToShoppingListInput!) {
   inviteToShoppingList(input: $input) {
     __typename

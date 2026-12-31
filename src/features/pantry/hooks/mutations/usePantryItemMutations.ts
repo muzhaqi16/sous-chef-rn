@@ -5,10 +5,21 @@
  */
 
 import type { RemoveItemInputs } from '#features/pantry/offline/localWrites';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import {
+  useLocalWrite,
+  type WriteSettle,
+} from '#apollo/pendingWrites/useLocalWrite';
 import { finishedStacksOf } from '#features/pantry/hooks/finishedFood';
 import { useTranslation } from '#i18n';
-import { deletePantryItemWrite } from '#features/pantry/offline/localWrites';
+import {
+  bulkDeletePantryItemsWrite,
+  deletePantryItemWrite,
+} from '#features/pantry/offline/localWrites';
+import { chunked } from '#utils/chunked';
+import { presentFailure } from '#utils/errors/presentFailure';
+
+/** The API's cap on one bulk delete. */
+const STACKS_PER_DELETE = 100;
 
 interface UsePantryItemMutationsOptions {
   pantryId: string | undefined;
@@ -19,10 +30,12 @@ export function usePantryItemMutations({
 }: UsePantryItemMutationsOptions) {
   const { t } = useTranslation('pantry');
 
-  const deleteItem = useLocalWrite(deletePantryItemWrite, {
+  const settle: WriteSettle = {
     fallback: t('errors.deleteItemFailed'),
     removal: true,
-  });
+  };
+  const deleteOne = useLocalWrite(deletePantryItemWrite, settle);
+  const deleteMany = useLocalWrite(bulkDeletePantryItemsWrite, settle);
 
   /**
    * Deletes a stack, and with a finished one the rest of its food.
@@ -34,14 +47,24 @@ export function usePantryItemMutations({
     }
 
     const inputs: RemoveItemInputs = { pantryId };
-    const others = finishedStacksOf(itemId).filter(({ id }) => id !== itemId);
-    // Its own row goes last: until then it stands for the others in the list.
-    const settled = await Promise.all(
-      [...others.map(({ id }) => id), itemId].map(id =>
-        deleteItem.send({ input: { id } }, inputs),
-      ),
-    );
-    return settled.every(({ status }) => status !== 'failed');
+    const stacks = finishedStacksOf(itemId);
+    if (stacks.length < 2) {
+      const { status } = await deleteOne.send(
+        { input: { id: itemId } },
+        inputs,
+      );
+      return status !== 'failed';
+    }
+    let isGone = true;
+    for (const page of chunked(stacks, STACKS_PER_DELETE)) {
+      const { status, refusedElement } = await deleteMany.send(
+        { input: { ids: page.map(({ id }) => id) } },
+        inputs,
+      );
+      if (refusedElement) presentFailure(refusedElement);
+      if (status === 'failed' || refusedElement) isGone = false;
+    }
+    return isGone;
   };
 
   return { removeItem };

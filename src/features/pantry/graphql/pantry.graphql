@@ -503,6 +503,44 @@ mutation DeletePantryItem($input: DeletePantryItemInput!) {
   }
 }
 
+mutation BulkDeletePantryItems($input: BulkDeletePantryItemsInput!) {
+  bulkDeletePantryItems(input: $input) {
+    __typename
+    ... on BulkDeletePantryItemsPayload {
+      converged
+      # One per id, in input order; one already removed succeeds, naming no stack.
+      results {
+        pantryItemId
+        didSucceed
+        failure {
+          code
+          disposition
+          issues {
+            path
+          }
+        }
+        pantryItem {
+          id
+        }
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
 mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
   createPantryItemUsage(input: $input) {
     __typename
