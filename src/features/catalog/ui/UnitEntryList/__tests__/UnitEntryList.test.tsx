@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { translateIn } from '#i18n';
-import { UnitEntryList, type UnitEntry } from '../UnitEntryList';
+import type { UnitEntry } from '#features/catalog/utils/addItemFormConfig';
+import { UnitEntryList } from '../UnitEntryList';
 
 const t = translateIn('catalog');
 

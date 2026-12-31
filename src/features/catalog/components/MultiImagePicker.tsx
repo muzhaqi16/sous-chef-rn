@@ -11,6 +11,13 @@ import { getPerspectiveLabel, CAPTURE_PERSPECTIVES } from '#utils/imageUtils';
 import { ImagePicker } from '#components/organisms/ImagePicker/ImagePicker';
 import type { ImageFile } from '#types/media';
 import type { SelectedImage } from '#features/catalog/types';
+import {
+  MAX_ITEM_PHOTOS,
+  withMainPhotoAt,
+  withPerspective,
+  withPhotoRemoved,
+  withPhotosAdded,
+} from '#features/catalog/utils/itemPhotos';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import { Text } from '#components/atoms/Text';
 import { LocalImage } from '#components/atoms/LocalImage';
@@ -30,40 +37,12 @@ interface MultiImagePickerProps {
   allowPrimarySelection?: boolean;
 }
 
-/**
- * Guarantees exactly one primary once the affordance is live, so the star is never
- * shown with nothing selected. Index 0 seeds it, matching what the server would
- * pick for a fresh item.
- */
-const withPrimary = (
-  list: SelectedImage[],
-  enabled: boolean,
-): SelectedImage[] => {
-  if (!enabled || list.length === 0) return list;
-  if (list.some(image => image.isPrimary)) return list;
-  return list.map((image, i) =>
-    i === 0 ? { ...image, isPrimary: true } : image,
-  );
-};
-
-const getNextAvailablePerspective = (
-  existingImages: SelectedImage[],
-): string => {
-  const usedPerspectives = new Set(existingImages.map(img => img.perspective));
-  for (const perspective of CAPTURE_PERSPECTIVES) {
-    if (!usedPerspectives.has(perspective)) {
-      return perspective;
-    }
-  }
-  return 'front';
-};
-
 export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
   images,
   onImagesChanged,
   onError,
   disabled = false,
-  maxImages = 6,
+  maxImages = MAX_ITEM_PHOTOS,
   label,
   allowPrimarySelection = false,
 }) => {
@@ -76,53 +55,13 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
     value: p,
   }));
 
-  const handleMultiImagesSelected = (newFiles: ImageFile[]) => {
-    const remaining = maxImages - images.length;
-    const filesToAdd = newFiles.slice(0, remaining);
-
-    // One forward pass, feeding each result back in, so the "already taken" set
-    // stays accurate across files — these labels reach confirmItemImageUpload, so
-    // a collision is persisted catalog data, not just a mislabeled row.
-    const assigned: SelectedImage[] = [];
-    for (const file of filesToAdd) {
-      assigned.push({
-        ...file,
-        perspective: getNextAvailablePerspective([...images, ...assigned]),
-      });
-    }
-
+  const addPhotos = (files: ImageFile[]) =>
     onImagesChanged(
-      withPrimary([...images, ...assigned], allowPrimarySelection),
+      withPhotosAdded(images, files, {
+        max: maxImages,
+        picksMain: allowPrimarySelection,
+      }),
     );
-  };
-
-  const handleSingleImageSelected = (file: ImageFile) => {
-    if (images.length >= maxImages) return;
-    const newImage: SelectedImage = {
-      ...file,
-      perspective: getNextAvailablePerspective(images),
-    };
-    onImagesChanged(withPrimary([...images, newImage], allowPrimarySelection));
-  };
-
-  const handleRemoveImage = (index: number) => {
-    // Re-seed, or the batch silently keeps the item's existing hero.
-    const updated = images.filter((_, i) => i !== index);
-    onImagesChanged(withPrimary(updated, allowPrimarySelection));
-  };
-
-  const handlePerspectiveChange = (index: number, perspective: string) => {
-    const updated = images.map((img, i) =>
-      i === index ? { ...img, perspective } : img,
-    );
-    onImagesChanged(updated);
-  };
-
-  const handleSetPrimary = (index: number) => {
-    onImagesChanged(
-      images.map((img, i) => ({ ...img, isPrimary: i === index })),
-    );
-  };
 
   const [pickerIndex, setPickerIndex] = useState<number | null>(null);
 
@@ -133,8 +72,8 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
           {resolvedLabel}
         </Text>
         <ImagePicker
-          onImageSelected={handleSingleImageSelected}
-          onMultiImageSelected={handleMultiImagesSelected}
+          onImageSelected={file => addPhotos([file])}
+          onMultiImageSelected={addPhotos}
           multiSelect
           onError={onError}
           disabled={disabled}
@@ -171,7 +110,11 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
                 name="close"
                 size="2xsPlus"
                 tone="onScrim"
-                onPress={() => handleRemoveImage(index)}
+                onPress={() =>
+                  onImagesChanged(
+                    withPhotoRemoved(images, index, allowPrimarySelection),
+                  )
+                }
                 accessibilityLabel={t('imagePicker.removeImage')}
                 accessibilityRole="button"
                 disabled={disabled}
@@ -183,7 +126,9 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
                   name={image.isPrimary ? 'star' : 'star-outline'}
                   size="2xsPlus"
                   tone={image.isPrimary ? 'rating' : 'onScrim'}
-                  onPress={() => handleSetPrimary(index)}
+                  onPress={() =>
+                    onImagesChanged(withMainPhotoAt(images, index))
+                  }
                   accessibilityLabel={t(
                     image.isPrimary
                       ? 'itemPhotos.mainPhoto'
@@ -214,8 +159,8 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
 
         {images.length < maxImages && (
           <ImagePicker
-            onImageSelected={handleSingleImageSelected}
-            onMultiImageSelected={handleMultiImagesSelected}
+            onImageSelected={file => addPhotos([file])}
+            onMultiImageSelected={addPhotos}
             multiSelect
             onError={onError}
             disabled={disabled}
@@ -242,7 +187,7 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
         }
         onSelect={value => {
           if (pickerIndex !== null) {
-            handlePerspectiveChange(pickerIndex, value);
+            onImagesChanged(withPerspective(images, pickerIndex, value));
           }
           setPickerIndex(null);
         }}

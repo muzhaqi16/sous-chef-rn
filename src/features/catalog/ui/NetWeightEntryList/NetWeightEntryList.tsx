@@ -9,13 +9,7 @@ import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAut
 import { Button } from '#components/molecules/Button';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-
-export interface NetWeightEntry {
-  id: string;
-  value?: string;
-  unitId?: string;
-  unitName?: string;
-}
+import type { NetWeightEntry } from '#features/catalog/utils/addItemFormConfig';
 
 interface NetWeightEntryListProps {
   entries: NetWeightEntry[];

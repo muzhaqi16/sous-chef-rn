@@ -27,9 +27,9 @@ import {
   withinQuantityCap,
 } from '#utils/validation/common';
 // Pages, order and label keys are the ADD form's, declared once in the catalog's
-// public `ui/`. `PageName` is an IDENTIFIER, never a tab label — resolve it
+// `domain/`. `PageName` is an IDENTIFIER, never a tab label — resolve it
 // through `PAGE_LABEL_KEYS`. Only `TAB_FIELDS` below is this form's own.
-import type { PageName } from '#features/catalog/ui/AddItemForm/fields';
+import type { PageName } from '#features/catalog/domain/itemForm';
 import { parseFractionalInput } from '#utils/fractionUtils';
 
 const t = translateIn('pantry');

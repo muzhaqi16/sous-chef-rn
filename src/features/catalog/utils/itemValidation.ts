@@ -4,6 +4,7 @@ import { number } from '#utils/validation/number';
 import {
   itemNameText,
   normalizeSmartPunctuation,
+  parseCommaTags,
 } from '#utils/validation/common';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import type { KeyUnder } from '#i18n';
@@ -138,13 +139,9 @@ export const vendorRule = string()
 // string (onChange validation fires before the blur transform runs).
 export const tagsRule = array()
   .transform((value: unknown, originalValue: unknown) => {
-    if (typeof originalValue === 'string') {
-      return originalValue
-        .split(',')
-        .map((tag: string) => tag.trim())
-        .filter((tag: string) => tag.length > 0);
-    }
-    return value;
+    return typeof originalValue === 'string'
+      ? parseCommaTags(originalValue)
+      : value;
   })
   .of(string().trim())
   .optional();

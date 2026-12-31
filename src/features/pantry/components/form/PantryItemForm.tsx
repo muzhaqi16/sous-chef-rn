@@ -44,7 +44,7 @@ import {
   PAGES,
   PAGE_LABEL_KEYS,
   type PageName,
-} from '#features/catalog/ui/AddItemForm/fields';
+} from '#features/catalog/domain/itemForm';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';

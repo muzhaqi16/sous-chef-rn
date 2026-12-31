@@ -1,11 +1,12 @@
 import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import type { CreateItemFormData } from '#features/catalog/utils/itemValidation';
 import {
-  ITEM_TYPES,
-  type BaseDimension,
-} from '#domain/items/createItemMapping';
+  DIMENSION_CHOICES,
+  type ItemFormField,
+} from '#features/catalog/utils/addItemFormConfig';
+import { ITEM_TYPES } from '#domain/items/createItemMapping';
 import { STORAGE_STATES } from '#entities/pantryItem/domain/pantryItem';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
@@ -15,58 +16,9 @@ import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { tagFieldList, tagFieldText } from '#utils/validation/common';
-// Type-only, so this does not create a runtime cycle with AddItemForm (which
-// imports the field builders below).
-import type { AddItemFormMode } from './AddItemForm';
 import type { Translate } from '#i18n/types';
 
-/** `edit` proposes changes for review; `directEdit` writes them through. Both
- *  render the same form, so most field logic branches on this rather than mode. */
-export const isEditMode = (mode: AddItemFormMode): boolean =>
-  mode === 'edit' || mode === 'directEdit';
-
-/**
- * Only the review path needs, or can send, a note:
- * `CreateItemEditSuggestionInput.note` is `String!` and the admin's sole context for
- * the diff, while a direct edit's `UpdateItemInput` takes none.
- */
-export const requiresEditNote = (mode: AddItemFormMode): boolean =>
-  mode === 'edit';
-
-/** The dimensions the picker offers after "none", in its order. */
-const DIMENSION_CHOICES: readonly BaseDimension[] = ['VOLUME', 'MASS', 'COUNT'];
-
-export type PageName = 'Basics' | 'Product' | 'Storage' | 'Inventory';
-export const PAGES: readonly [PageName, ...PageName[]] = [
-  'Basics',
-  'Product',
-  'Storage',
-  'Inventory',
-];
-
-/** Page names double as record keys, so the display label is looked up here. */
-export const PAGE_LABEL_KEYS: Record<PageName, TranslationKey<'common'>> = {
-  Basics: 'addItemForm.tabs.basics',
-  Product: 'addItemForm.tabs.product',
-  Storage: 'labels.storage',
-  Inventory: 'labels.stock',
-};
-
-// Helper function to detect if scanned value is barcode or SKU
-export const detectScanType = (value: string): 'barcode' | 'sku' => {
-  // Common barcode formats (UPC, EAN, etc.) are typically 8, 12, 13, or 14 digits
-  const isNumericBarcode = /^\d{8}(\d{4,6})?$/.test(value);
-
-  if (isNumericBarcode) {
-    return 'barcode';
-  }
-
-  return 'sku';
-};
-
-export const ScanUpcButton: React.FC<{ onPress: () => void }> = ({
-  onPress,
-}) => {
+const ScanUpcButton: React.FC<{ onPress: () => void }> = ({ onPress }) => {
   const { t } = useTranslation('catalog');
 
   return (
@@ -81,18 +33,13 @@ export const ScanUpcButton: React.FC<{ onPress: () => void }> = ({
   );
 };
 
-type TabFieldGroups = {
-  primary: FieldDef<CreateItemFormData>[];
-  advanced: FieldDef<CreateItemFormData>[];
-};
-
-export const buildTabFieldGroups = (
+/** How the phone draws each field the item form asks for. */
+export const buildFields = (
   t: Translate<'catalog'>,
   onBrandSelected: (id: string | null) => void,
   onStoreSelected: (id: string | null) => void,
-  mode: AddItemFormMode,
   onScanUpc: (() => void) | undefined,
-): Record<PageName, TabFieldGroups> => {
+): Record<ItemFormField, FieldDef<CreateItemFormData>> => {
   const nameField: FieldDef<CreateItemFormData> = {
     name: 'name',
     label: t('labels.itemName'),
@@ -215,9 +162,6 @@ export const buildTabFieldGroups = (
     component: FormCheckbox,
     props: { componentType: 'checkbox' },
   };
-  // Review path only: the direct-edit path is the viewer's own private item,
-  // which nobody reviews.
-  const noteRequired = requiresEditNote(mode);
   const editReasonField: FieldDef<CreateItemFormData> = {
     name: 'editReason',
     label: t('addItemForm.fields.editNote.label'),
@@ -227,75 +171,21 @@ export const buildTabFieldGroups = (
     testID: catalogTestIDs.addItemFormEditNoteInput,
   };
 
-  const editing = isEditMode(mode);
-
-  const inventoryAdvanced: FieldDef<CreateItemFormData>[] = [
-    tagsField,
-    foodStampField,
-    fsaField,
-  ];
-
   return {
-    Basics: {
-      // The note leads on the review path — burying a required field on the last
-      // tab inside "More options" would block submit with no visible cause.
-      primary: noteRequired
-        ? [editReasonField, nameField, descriptionField, vendorField]
-        : [nameField, descriptionField, vendorField],
-      advanced: [],
-    },
-    Product: {
-      primary: [typeField, upcField],
-      // SKU/store are create-only: Item.storeSkus is a connection the form
-      // never loads, so an edit can't tell an addition from a duplicate.
-      advanced: editing ? [] : [skuField, storeField],
-    },
-    Storage: {
-      primary: [storageStateField, shelfLifeField],
-      advanced: [shelfLifeOpenedField, baseDimensionField],
-    },
-    Inventory: {
-      primary: [],
-      advanced: inventoryAdvanced,
-    },
+    name: nameField,
+    description: descriptionField,
+    vendor: vendorField,
+    type: typeField,
+    upc: upcField,
+    sku: skuField,
+    storeName: storeField,
+    storageState: storageStateField,
+    shelfLifeDays: shelfLifeField,
+    shelfLifeOpenedDays: shelfLifeOpenedField,
+    baseDimension: baseDimensionField,
+    tags: tagsField,
+    isFoodStampItem: foodStampField,
+    isFsaEligible: fsaField,
+    editReason: editReasonField,
   };
-};
-
-/**
- * Per-mode copy, held as i18n keys rather than text so this stays a static
- * literal the form can index by mode. The caller resolves them with `t`.
- */
-export const MODE_CONFIG: Record<
-  AddItemFormMode,
-  {
-    title: TranslationKey<'catalog'>;
-    subtitle: (hasBarcode: boolean) => TranslationKey<'catalog'>;
-    buttonLabel: TranslationKey<'catalog'>;
-  }
-> = {
-  create: {
-    title: 'addItemForm.modes.create.title',
-    subtitle: (hasBarcode: boolean) =>
-      hasBarcode
-        ? 'addItemForm.modes.create.subtitleScanned'
-        : 'addItemForm.modes.create.subtitle',
-    buttonLabel: 'labels.addItem',
-  },
-  edit: {
-    title: 'labels.suggestEdit',
-    subtitle: () => 'addItemForm.modes.edit.subtitle',
-    buttonLabel: 'addItemForm.modes.edit.button',
-  },
-  // Same form as `edit`, but the caller resolved that this user may write
-  // straight through, so the wording promises an immediate change.
-  directEdit: {
-    title: 'labels.editItem',
-    subtitle: () => 'addItemForm.modes.directEdit.subtitle',
-    buttonLabel: 'labels.saveChanges',
-  },
-  variant: {
-    title: 'addItemForm.modes.variant.title',
-    subtitle: () => 'addItemForm.modes.variant.subtitle',
-    buttonLabel: 'addItemForm.modes.variant.button',
-  },
 };

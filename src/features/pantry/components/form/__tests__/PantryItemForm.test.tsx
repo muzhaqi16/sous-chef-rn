@@ -36,7 +36,7 @@ import {
   PAGES,
   PAGE_LABEL_KEYS,
   type PageName,
-} from '#features/catalog/ui/AddItemForm/fields';
+} from '#features/catalog/domain/itemForm';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { PantryItemUnitChangePreviewDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';

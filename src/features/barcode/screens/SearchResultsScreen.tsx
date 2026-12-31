@@ -10,9 +10,8 @@ import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import { ItemNotFound } from '../components/ItemNotFound';
 import { SearchResults } from '../components/SearchResults';
-import AddItemForm, {
-  type AddItemFormMode,
-} from '#features/catalog/ui/AddItemForm/AddItemForm';
+import AddItemForm from '#features/catalog/ui/AddItemForm/AddItemForm';
+import type { AddItemFormMode } from '#features/catalog/domain/itemForm';
 import type { AddItemFormInitialData } from '#domain/items/createItemMapping';
 import { SuggestEditForm } from '../components/SuggestEditForm';
 import type { StaticScreenProps } from '@react-navigation/native';
