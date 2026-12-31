@@ -2,22 +2,16 @@ import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
-import { alertService } from '#services/alertService';
 import { StyleSheet } from 'react-native-unistyles';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { SubScreen } from '#components/templates/SubScreen';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
-import type { Diet } from '#domain/diet';
-import type {
-  RestrictionKind,
-  RestrictionSeverity,
-} from '#entities/account/domain/dietaryRestriction';
+import { useRestrictionEdits } from '#features/profile/hooks/useRestrictionEdits';
+import { hasMacroTarget } from '#features/profile/domain/macroTargets';
 import { InfoRow } from '#components/atoms/InfoRow';
-import { dietGroup } from '#domain/dietary';
 import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
-import type { RestrictionSectionItem } from '#features/profile/components/RestrictionSection/RestrictionSection';
 import { DislikedFoodsSection } from '#features/profile/components/DislikedFoodsSection';
 import { DietarySharingSection } from '#features/profile/components/DietarySharingSection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
@@ -29,120 +23,29 @@ import { CookingPreferencesSheet } from '#features/profile/components/CookingPre
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
 import { Text } from '#components/atoms/Text';
 import { Loading } from '#components/molecules/Loading';
-import { errorService } from '#services/errorService';
 import { motion } from '#theme/motion';
 import { DataStateView } from '#components/organisms/DataStateView';
 
 export const DietaryProfileScreen: React.FC = () => {
   const { t } = useTranslation('profile');
+  const dietary = useDietaryProfile();
   const {
     editableProfile: profile,
     loading,
     state,
     refetch,
     updateDietaryProfile,
-    addDietaryRestriction,
     changeRestrictionSeverity,
-    removeDietaryRestriction,
-  } = useDietaryProfile();
+  } = dietary;
   const sheets = useActiveSheet<DietaryProfileSheet>();
   const sharing = useDietarySharing();
   const dislikes = useFoodDislikes();
   const withoutAccount = useUsesWithoutAccount();
 
-  const handleRemoveRestriction = ({ id, label }: RestrictionSectionItem) => {
-    const held = profile?.restrictions.find(row => row.id === id);
-    // Only a food avoided by choice may be one the person merely dislikes.
-    const movable = held?.severity === 'PREFERENCE' ? held.item : null;
-    alertService.alert(
-      t('labels.removeNamed', { name: label }),
-      [
-        t('dietary.removeRestrictionConfirm'),
-        ...(movable ? [t('dislikedFoods.moveConfirm')] : []),
-      ].join('\n\n'),
-      [
-        ...(movable
-          ? [
-              {
-                text: t('dislikedFoods.moveHere', {
-                  list: t('dislikedFoods.title'),
-                }),
-                onPress: () => {
-                  void dislikes.moveHere(movable, id);
-                },
-              },
-            ]
-          : []),
-        {
-          text: t('labels.remove'),
-          style: 'destructive',
-          onPress: () => {
-            void removeDietaryRestriction(id).then(success => {
-              if (!success) {
-                alertService.alert(
-                  t('labels.error'),
-                  t('dietary.removeRestrictionFailed'),
-                );
-              }
-            });
-          },
-        },
-        { text: t('labels.cancel'), style: 'cancel' },
-      ],
-    );
-  };
-
-  // Batch add restrictions handler
-  const handleAddRestrictions = async (
-    restrictions: RestrictionKind[],
-    severity: RestrictionSeverity,
-  ) => {
-    let allSucceeded = false;
-    try {
-      // Add all restrictions in sequence
-      const results = await Promise.all(
-        restrictions.map(restriction =>
-          addDietaryRestriction(restriction, severity),
-        ),
-      );
-      // Check if all succeeded
-      allSucceeded = results.every(result => result === true);
-    } catch (error) {
-      // A throw means not all succeeded.
-      errorService.reportError(error, {
-        operation: 'DietaryProfile.addRestrictions',
-      });
-    }
-    return allSucceeded;
-  };
-
-  // Adds before it removes: a dropped diet goes only once no add in its group
-  // failed, so a group never holds two and a failed add keeps its old diet.
-  const handleChangeDiets = async (added: Diet[], removedIds: string[]) => {
-    const outcomes = await Promise.all(
-      added.map(diet => addDietaryRestriction({ diet }, 'PREFERENCE')),
-    );
-    const failedGroups = new Set(
-      added.flatMap((diet, index) =>
-        outcomes[index] ? [] : [dietGroup(diet)],
-      ),
-    );
-    const removable = removedIds.filter(id => {
-      const diet = profile?.restrictions.find(row => row.id === id)?.diet;
-      return !diet || !failedGroups.has(dietGroup(diet));
-    });
-    const removed = await Promise.all(
-      removable.map(id => removeDietaryRestriction(id)),
-    );
-    // A silent failure here leaves two diets of one group held.
-    if (!removed.every(Boolean)) {
-      alertService.alert(
-        t('labels.error'),
-        t('dietary.removeRestrictionFailed'),
-      );
-    }
-    return failedGroups.size === 0;
-  };
+  const { addAll, changeDiets, confirmRemove } = useRestrictionEdits(
+    dietary,
+    dislikes,
+  );
 
   const handleSaveCookingPrefs = async (values: {
     maxCookTimeMinutes?: number | null;
@@ -193,13 +96,6 @@ export const DietaryProfileScreen: React.FC = () => {
     );
   }
 
-  const hasMacroTarget = [
-    profile.calorieTarget,
-    profile.proteinTarget,
-    profile.carbsTarget,
-    profile.fatTarget,
-  ].some(target => !!target);
-
   return (
     <SubScreen title={t('dietary.title')}>
       {/* Dietary Restrictions Section */}
@@ -213,10 +109,10 @@ export const DietaryProfileScreen: React.FC = () => {
         <View style={styles.sectionCard}>
           <DietaryRestrictionSelector
             existingRestrictions={profile.restrictions}
-            onAdd={handleAddRestrictions}
-            onRemove={handleRemoveRestriction}
+            onAdd={addAll}
+            onRemove={confirmRemove}
             onChangeSeverity={changeRestrictionSeverity}
-            onChangeDiets={handleChangeDiets}
+            onChangeDiets={changeDiets}
             sheets={sheets}
           />
         </View>
@@ -311,7 +207,7 @@ export const DietaryProfileScreen: React.FC = () => {
               pulled
             />
           </View>
-          {!hasMacroTarget && (
+          {!hasMacroTarget(profile) && (
             <Text role="caption" tone="secondary">
               {t('dietary.macroTargetsEmpty')}
             </Text>

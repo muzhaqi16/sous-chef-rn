@@ -7,7 +7,7 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
-import { useAccountUser } from '#store/useAppStore';
+import { useAccountUser, useUpdateUser } from '#store/useAppStore';
 import { useRereadAccount } from '#entities/account/accountData';
 
 /**
@@ -28,7 +28,8 @@ export type ResendVerificationOutcome =
 /**
  * Spend a verification code, and ask for a fresh one. A spent code or link is
  * refused like a wrong one, so a refusal while signed in re-reads whether the
- * account is verified; resend always answers success.
+ * account is verified; resend always answers success. The signed-in account is
+ * marked verified here, and only where it is the one that was.
  */
 export function useVerifyEmail() {
   const { t } = useTranslation('auth');
@@ -38,6 +39,16 @@ export function useVerifyEmail() {
   );
   const rereadAccount = useRereadAccount();
   const signedInUserId = useAccountUser()?.id;
+  const updateUser = useUpdateUser();
+
+  const verifiedAs = (userId: string | null): VerifyEmailOutcome => {
+    // A patch: `updateUser` assigns onto the user, and re-assigning every field
+    // would republish an identical one.
+    if (userId && userId === signedInUserId) {
+      updateUser({ isEmailVerified: true });
+    }
+    return { status: 'verified', userId };
+  };
 
   // The signed-in account, when the server holds it verified now. A failed
   // read cannot show the account verified.
@@ -80,15 +91,14 @@ export function useVerifyEmail() {
       );
 
       if (settled.status === 'applied') {
-        const verified = appliedPayload(settled.data);
-        return { status: 'verified', userId: verified?.user.id ?? null };
+        return verifiedAs(appliedPayload(settled.data)?.user.id ?? null);
       }
       const body = settled.failure?.body ?? fallback;
       // A refusal member in `data` is the server's ruling on this code.
       if (!settled.data?.verifyEmail) return { status: 'failed', body };
       if (settled.failure?.code === ErrorCode.ValidationFailed) {
         const userId = await verifiedSignedInUserId();
-        if (userId) return { status: 'verified', userId };
+        if (userId) return verifiedAs(userId);
       }
       return { status: 'refused', body };
     },
@@ -108,6 +118,3 @@ export function useVerifyEmail() {
     },
   };
 }
-
-/** The verify call `useVerifyEmail` returns, for callers that pass it on. */
-export type VerifyEmailFn = ReturnType<typeof useVerifyEmail>['verifyEmail'];

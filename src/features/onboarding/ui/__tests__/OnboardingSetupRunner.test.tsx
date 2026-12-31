@@ -22,7 +22,7 @@ import {
   useOnboardingProgressStore,
   useOnboardingSetupStore,
 } from '#features/onboarding/store/onboardingProgressStore';
-import { routesToResume } from '#features/onboarding/screens/useOnboardingNavigation';
+import { routesToResume } from '#features/onboarding/hooks/useOnboardingStepContext';
 import { OnboardingSetupRunner } from '../OnboardingSetupRunner';
 
 const USER = {

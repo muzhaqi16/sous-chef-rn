@@ -15,7 +15,7 @@ import {
   withScannedPack,
   type ScannedPack,
 } from '#domain/items/suggestItemChanges';
-import { writesItemDirectly } from '#domain/itemWriteAccess';
+import { isReadOnlyItem, writesItemDirectly } from '#domain/itemWriteAccess';
 import type { Seen } from '#domain/seen';
 import { presentFailure } from '#utils/errors/presentFailure';
 
@@ -120,7 +120,7 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
   // Neither write path is open — a PRIVATE item this user doesn't own. Catches
   // a scan result whose flags were stale; the form would only be rejected on
   // submit.
-  if (!snapshot.canEdit && !snapshot.canSuggest) {
+  if (isReadOnlyItem(snapshot)) {
     return (
       <>
         {bar}

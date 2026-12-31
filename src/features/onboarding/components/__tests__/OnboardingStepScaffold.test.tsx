@@ -3,7 +3,7 @@ import { screen, userEvent, within } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Text } from '#components/atoms/Text';
 import { OnboardingStepScaffold } from '../OnboardingStepScaffold';
-import { ONBOARDING_STEPS } from '#features/onboarding/screens/useOnboardingNavigation';
+import { ONBOARDING_STEPS } from '#features/onboarding/domain/onboardingSteps';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { useStore } from '#store';

@@ -9,12 +9,12 @@ import { navigationRef } from '#services/NavigationService';
 import { useStore } from '#store';
 import {
   onboardingProgress,
-  useOnboardingNavigation,
-  useOnboardingStepContext,
   visibleOnboardingSteps,
   type OnboardingStep,
   type OnboardingStepId,
-} from '../useOnboardingNavigation';
+} from '#features/onboarding/domain/onboardingSteps';
+import { useOnboardingStepContext } from '#features/onboarding/hooks/useOnboardingStepContext';
+import { useOnboardingNavigation } from '../useOnboardingNavigation';
 import {
   initialOnboardingProgress,
   useOnboardingProgressStore,

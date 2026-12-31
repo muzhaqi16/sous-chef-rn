@@ -55,6 +55,12 @@ export function withDietPicked(diets: readonly Diet[], picked: Diet): Diet[] {
   ];
 }
 
+/** `diets` with `diet` picked, or taken back when it is there already. */
+export const withDietToggled = (diets: readonly Diet[], diet: Diet): Diet[] =>
+  diets.includes(diet)
+    ? diets.filter(held => held !== diet)
+    : withDietPicked(diets, diet);
+
 /** `diets` with at most one of each group, the first held kept. */
 export const oneDietPerGroup = (diets: readonly Diet[]): Diet[] =>
   diets.reduce<Diet[]>(
@@ -99,6 +105,16 @@ export const DIET_OPTIONS: readonly DietaryOption<Diet>[] = [
   { labelKey: 'labels.lowFodmap', value: 'LOW_FODMAP' },
   { labelKey: 'recipes.diet.WHOLE30', value: 'WHOLE30' },
 ];
+
+/** The diets held one per group. */
+export const LIFESTYLE_DIET_OPTIONS = DIET_OPTIONS.filter(({ value }) =>
+  isLifestyleDiet(value),
+);
+
+/** The diets that stack on any other. */
+export const CONSTRAINT_DIET_OPTIONS = DIET_OPTIONS.filter(
+  ({ value }) => !isLifestyleDiet(value),
+);
 
 // Allergies and intolerances
 export const INTOLERANCE_OPTIONS: readonly DietaryOption<Intolerance>[] = [

@@ -89,8 +89,3 @@ export function useResetPassword() {
     },
   };
 }
-
-/** The reset call `useResetPassword` returns, for callers that pass it on. */
-export type ResetPasswordFn = ReturnType<
-  typeof useResetPassword
->['resetPassword'];

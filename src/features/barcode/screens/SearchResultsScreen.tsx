@@ -12,50 +12,18 @@ import { ItemNotFound } from '../components/ItemNotFound';
 import { SearchResults } from '../components/SearchResults';
 import AddItemForm from '#features/catalog/ui/AddItemForm/AddItemForm';
 import type { AddItemFormMode } from '#features/catalog/domain/itemForm';
-import type { AddItemFormInitialData } from '#domain/items/createItemMapping';
 import { SuggestEditForm } from '../components/SuggestEditForm';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useBottomSheetState } from '#features/barcode/store/barcodeScannerStore';
 import { useSearchResults } from '../hooks/useSearchResults';
 import type { BarcodeSource } from '#features/barcode/types';
-import type { ScannedItem } from '#features/barcode/domain/scannedItem';
-import type { ScannedPack } from '#domain/items/suggestItemChanges';
+import {
+  scannedPackOf,
+  variantFormData,
+} from '#features/barcode/utils/scannedItemForm';
 import { Screen } from '#components/templates/Screen';
-import { writesItemDirectly } from '#domain/itemWriteAccess';
+import { isReadOnlyItem, writesItemDirectly } from '#domain/itemWriteAccess';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-
-/**
- * A variant's form, from the scanned item: no photo, since the variant's
- * photos are only those uploaded to it.
- */
-function buildInitialDataFromItem(item: ScannedItem): AddItemFormInitialData {
-  return {
-    name: item.name,
-    description: item.description,
-    upc: item.upc,
-    vendor: item.brandName,
-    brandId: item.brandId,
-    brandName: item.brandName,
-    type: item.type,
-    storageState: item.storageState,
-    shelfLifeDays: item.shelfLifeDays,
-    shelfLifeOpenedDays: item.shelfLifeOpenedDays,
-    tags: item.tags?.slice(),
-    categoryIds: item.categories?.map(c => c.id),
-  };
-}
-
-/** The pack the scanned barcode's record reported, for a correction of it. */
-function scannedPackOf(item: ScannedItem): ScannedPack | undefined {
-  if (!item.variationId) return undefined;
-  return {
-    netWeight: item.netWeight,
-    netWeightKind: item.netWeightKind,
-    displayUnit: item.displayUnit,
-    brandId: item.brandId,
-    brandName: item.brandName,
-  };
-}
 
 export const SearchResultsScreen: React.FC<
   StaticScreenProps<{
@@ -122,9 +90,7 @@ export const SearchResultsScreen: React.FC<
   };
 
   const formInitialData =
-    item && sheetMode === 'variant'
-      ? buildInitialDataFromItem(item)
-      : undefined;
+    item && sheetMode === 'variant' ? variantFormData(item) : undefined;
 
   // Cosmetic only — the sheet re-reads the flags from the item's snapshot.
   const editActionLabel =
@@ -134,7 +100,7 @@ export const SearchResultsScreen: React.FC<
 
   // Withholding onEditItem drops the action rather than offering an edit that
   // could only be refused on submit.
-  const isReadOnly = !!item && !item.canEdit && !item.canSuggest;
+  const isReadOnly = !!item && isReadOnlyItem(item);
 
   const renderContent = () => {
     if (withoutAccount) {

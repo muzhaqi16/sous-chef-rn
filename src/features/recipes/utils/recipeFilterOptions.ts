@@ -2,7 +2,7 @@
 // translated chip label. Shared by RecipeFilterSheet (selection UI) and
 // ActiveFilterChipsRow (active-filter display).
 
-import { isLifestyleDiet, withDietPicked } from '#domain/dietary';
+import { isLifestyleDiet } from '#domain/dietary';
 import type { TranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { Diet, Intolerance } from '#domain/diet';
@@ -106,20 +106,6 @@ export const sameFilters = (a: RecipeFilters, b: RecipeFilters): boolean =>
   a.maxReadyTime === b.maxReadyTime &&
   sameMembers(a.diet, b.diet) &&
   sameMembers(a.intolerances, b.intolerances);
-
-/**
- * A diet picked or taken back. A pick replaces only the diet of its group it
- * rules out (Vegan replaces Vegetarian; Keto sits beside it); constraints stack.
- */
-export const withDietToggled = (
-  filters: RecipeFilters,
-  diet: Diet,
-): RecipeFilters => ({
-  ...filters,
-  diet: filters.diet.includes(diet)
-    ? filters.diet.filter(held => held !== diet)
-    : withDietPicked(filters.diet, diet),
-});
 
 export type RemovableFilterKind =
   | 'diet'

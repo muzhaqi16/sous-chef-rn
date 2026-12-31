@@ -13,11 +13,10 @@ import { Button } from '#components/molecules/Button';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import {
-  DIET_OPTIONS,
   INTOLERANCE_OPTIONS_MAJOR_FIRST,
+  LIFESTYLE_DIET_OPTIONS,
   SEVERITY_LABEL_KEYS,
-  isLifestyleDiet,
-  withDietPicked,
+  withDietToggled,
 } from '#domain/dietary';
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
@@ -37,18 +36,14 @@ const ALLERGEN_SEVERITIES: readonly AllergenSeverity[] = [
   'INTOLERANCE',
 ];
 
-const LIFESTYLE_DIETS = DIET_OPTIONS.filter(option =>
-  isLifestyleDiet(option.value),
-);
+/** Opened from the completion summary, the step saves and returns there. */
+type DietaryStepParams = { returnTo?: 'OnboardingComplete' } | undefined;
 
 /**
  * Allergies, diets and foods to avoid, tapped, never typed except for the food
  * search. Only what the profile already holds starts selected, and nothing
  * is saved until Continue.
  */
-/** Opened from the completion summary, the step saves and returns there. */
-type DietaryStepParams = { returnTo?: 'OnboardingComplete' } | undefined;
-
 export const DietaryStepScreen = ({
   route,
 }: Partial<StaticScreenProps<DietaryStepParams>>) => {
@@ -191,17 +186,13 @@ export const DietaryStepScreen = ({
         <View style={styles.section}>
           <Text role="bodyStrong">{t('onBoarding.dietaryDietTitle')}</Text>
           <View style={styles.chips}>
-            {LIFESTYLE_DIETS.map(option => (
+            {LIFESTYLE_DIET_OPTIONS.map(option => (
               <Chip
                 key={option.value}
                 label={t(option.labelKey)}
                 selected={diets.includes(option.value)}
                 onPress={() =>
-                  setDiets(current =>
-                    current.includes(option.value)
-                      ? current.filter(diet => diet !== option.value)
-                      : withDietPicked(current, option.value),
-                  )
+                  setDiets(current => withDietToggled(current, option.value))
                 }
               />
             ))}

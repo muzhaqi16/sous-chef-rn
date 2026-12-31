@@ -10,6 +10,7 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import type { Diet } from '#domain/diet';
+import { withDietToggled } from '#domain/dietary';
 import {
   type RecipeFilters,
   DEFAULT_FILTERS,
@@ -19,7 +20,6 @@ import {
   MEAL_TYPES,
   COOK_TIMES,
   sameFilters,
-  withDietToggled,
 } from '#features/recipes/utils/recipeFilterOptions';
 
 // ── Props ──
@@ -78,7 +78,10 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
   };
 
   const toggleDiet = (value: Diet) => {
-    setDraftFilters(prev => withDietToggled(prev, value));
+    setDraftFilters(prev => ({
+      ...prev,
+      diet: withDietToggled(prev.diet, value),
+    }));
   };
 
   return (

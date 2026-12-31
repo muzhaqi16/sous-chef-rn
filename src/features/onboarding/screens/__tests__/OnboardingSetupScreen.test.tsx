@@ -23,7 +23,7 @@ import {
   useOnboardingProgressStore,
   useOnboardingSetupStore,
 } from '#features/onboarding/store/onboardingProgressStore';
-import { routesToResume } from '../useOnboardingNavigation';
+import { routesToResume } from '#features/onboarding/hooks/useOnboardingStepContext';
 import { GetMyPendingInvitesDocument } from '#features/onboarding/hooks/useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
 
