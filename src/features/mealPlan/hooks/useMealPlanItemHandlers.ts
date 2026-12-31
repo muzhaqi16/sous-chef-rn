@@ -1,25 +1,24 @@
-import type { MealType } from '#entities/mealPlan/domain/mealPlan';
-import type { MealPlanSheet } from '#features/mealPlan/components/MealPlanSheets';
+import type {
+  MealReference,
+  MealType,
+} from '#entities/mealPlan/domain/mealPlan';
 import { useMealPlanItemActions } from '#features/mealPlan/hooks/useMealPlanItemActions';
 import { usePlannedMealCook } from '#features/mealPlan/hooks/usePlannedMealCook';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
+import { useNavigationIntents } from '#platform/screen';
 import { toDateKey } from '#domain/dateKey';
 import type { ActiveMealPlan } from '#features/mealPlan/hooks/useActiveMealPlan';
 
 interface UseMealPlanItemHandlersOptions {
   plan: ActiveMealPlan;
   selectedDate: Date;
-  sheets: ActiveSheet<MealPlanSheet>;
 }
 
 /** What a meal on the plan does when completed, cooked, added or opened. */
 export function useMealPlanItemHandlers({
   plan: { activePlanId, mealPlan, meals, refetch },
   selectedDate,
-  sheets,
 }: UseMealPlanItemHandlersOptions) {
-  const { toRecipeDetail } = useAppNavigation();
+  const { toRecipeDetail } = useNavigationIntents();
   const { createItem, deleteItem } = useMealPlanItemActions();
   const { toggle, cook } = usePlannedMealCook({
     mealPlan,
@@ -28,18 +27,14 @@ export function useMealPlanItemHandlers({
     startedFrom: 'plan',
   });
 
-  const add = async (
-    meal: { recipeId: string } | { customMealName: string },
-    mealType: MealType,
-  ) => {
+  const add = (meal: MealReference, mealType: MealType) => {
     if (!activePlanId) return;
-    const result = await createItem({
+    void createItem({
       mealPlanId: activePlanId,
       meal,
       mealType,
       plannedOn: toDateKey(selectedDate),
     });
-    if (result) sheets.close('addMeal');
   };
 
   return {

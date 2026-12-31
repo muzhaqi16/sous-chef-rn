@@ -20,7 +20,10 @@ import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrow
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
-import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
+import {
+  useMealTemplateActions,
+  type PlanFromTemplateInput,
+} from '#features/mealPlan/hooks/useMealTemplateActions';
 import { useSaveNewMealPlan } from '#features/mealPlan/hooks/useSaveNewMealPlan';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useHomeQuery } from '#features/home/hooks/useHomeQuery';
@@ -117,13 +120,8 @@ export const CreateMealPlanScreen: React.FC<
     setTemplatePreviewVisible(true);
   };
 
-  const handleCreateFromTemplate = async (config: {
-    templateId: string;
-    startsOn: string;
-    name?: string;
-    servings?: number;
-  }) => {
-    const result = await createPlanFromTemplate(config);
+  const handleCreateFromTemplate = async (plan: PlanFromTemplateInput) => {
+    const result = await createPlanFromTemplate(plan);
     if (result) {
       setTemplatePreviewVisible(false);
       setSelectedTemplateId(null);

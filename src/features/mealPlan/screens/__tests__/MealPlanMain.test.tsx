@@ -1049,30 +1049,32 @@ describe('its + action', () => {
 });
 
 describe('a meal', () => {
-  it('is added on the day on screen, and the sheet closes', async () => {
+  it('is added on the day on screen, its sheet closing at once and free to open for the next', async () => {
     const server = await openPlans(
-      new EdgeServer().answersFrom(CreateMealPlanItemDocument, variables => ({
-        createMealPlanItem: {
-          __typename: 'CreateMealPlanItemPayload',
-          mealPlanItem: {
-            id: mintedIdOf(variables),
-            version: 1,
-            mealPlanId: 'plan-1',
-            plannedOn: toDateKey(TODAY),
-            mealType: MealType.Lunch,
-            servings: 4,
-            recipe: { id: 'recipe-1', version: 1 },
-            customMealName: null,
-            notes: null,
-            calories: null,
-            isCompleted: false,
-            completedAt: null,
-            cookingLogId: null,
-            usedPantryItems: [],
+      new EdgeServer()
+        .answersFrom(CreateMealPlanItemDocument, variables => ({
+          createMealPlanItem: {
+            __typename: 'CreateMealPlanItemPayload',
+            mealPlanItem: {
+              id: mintedIdOf(variables),
+              version: 1,
+              mealPlanId: 'plan-1',
+              plannedOn: toDateKey(TODAY),
+              mealType: MealType.Lunch,
+              servings: 4,
+              recipe: { id: 'recipe-1', version: 1 },
+              customMealName: null,
+              notes: null,
+              calories: null,
+              isCompleted: false,
+              completedAt: null,
+              cookingLogId: null,
+              usedPantryItems: [],
+            },
+            mealPlan: null,
           },
-          mealPlan: null,
-        },
-      })),
+        }))
+        .holds(CreateMealPlanItemDocument),
       { seed: [theSaves({ recipeId: 'recipe-1', card: { name: 'Lasagna' } })] },
     );
     const user = userEvent.setup();
@@ -1084,7 +1086,12 @@ describe('a meal', () => {
         name: t('a11y.quickAdd', { name: 'Lasagna' }),
       }),
     );
+    expect(addMealSearch()).not.toBeOnTheScreen();
+    await pressAdd();
+    await server.release(CreateMealPlanItemDocument);
     await server.answered(CreateMealPlanItemDocument);
+    await act(async () => undefined);
+    expect(addMealSearch()).toBeOnTheScreen();
 
     expect(inputsSent(server, CreateMealPlanItemDocument)).toEqual([
       expect.objectContaining({
@@ -1098,7 +1105,6 @@ describe('a meal', () => {
     expect(
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle(mintedIdOf(sent))),
     ).toBeTruthy();
-    expect(addMealSearch()).not.toBeOnTheScreen();
   });
 
   it('keeps a custom meal its name', async () => {

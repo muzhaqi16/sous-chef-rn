@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { View } from 'react-native';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { RowGroup } from '#components/atoms/RowGroup';
 import { TextLink } from '#components/atoms/TextLink';
@@ -20,7 +20,10 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { useOpening } from '#hooks/ui/useOpening';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
-import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
+import {
+  DIET_TAG_LABEL_KEYS,
+  MEAL_TYPE_LABEL_KEYS,
+} from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import type { RecipeCard } from '#entities/recipe/domain/recipe';
 import { SavedRecipeRow } from './SavedRecipeRow';
@@ -30,10 +33,7 @@ import { SearchBar, type SearchBarRef } from '#components/molecules/SearchBar';
 import { MAX_RECIPE_QUERY_LENGTH } from '#domain/catalogRecipes';
 import { useRecipePicker } from '#features/recipes/hooks/useRecipePicker';
 import { useOpenedRecipeId } from '#features/recipes/store/openedCatalogRecipes';
-import type {
-  PickerDietTag,
-  PickerRecipe,
-} from '#features/recipes/hooks/useRecipeTextSearch';
+import type { PickerRecipe } from '#features/recipes/hooks/useRecipeTextSearch';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -48,13 +48,6 @@ interface AddMealSheetProps {
   onAddRecipe: (recipeId: string, mealType: MealType) => void;
   onAddCustomMeal: (name: string, mealType: MealType) => void;
 }
-
-const DIET_TAG_LABEL_KEYS: Record<PickerDietTag, TranslationKey<'mealPlan'>> = {
-  vegan: 'recipes.diet.VEGAN',
-  vegetarian: 'recipes.diet.VEGETARIAN',
-  glutenFree: 'recipes.diet.GLUTEN_FREE',
-  dairyFree: 'recipes.dairyFree',
-};
 
 /** The recipe a row opened: a saved one, or a search result. */
 type Previewed =
@@ -83,7 +76,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   const [pickedMealType, setSelectedMealType] = useState<MealType | null>(
     initialMealType ?? null,
   );
-  const selectedMealType = pickedMealType ?? mealTypeNow ?? 'DINNER';
+  const selectedMealType = pickedMealType ?? mealTypeNow;
   const {
     words,
     setQuery,

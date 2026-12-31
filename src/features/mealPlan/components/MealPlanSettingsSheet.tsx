@@ -10,12 +10,7 @@ import { NutritionSummaryCard } from './NutritionSummaryCard';
 import { Icon } from '#components/atoms/Icon';
 import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
-import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
-import {
-  useIsApiUnavailable,
-  useUser,
-  useUsesWithoutAccount,
-} from '#store/useAppStore';
+import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
 import type { ViewerMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { useSetNutritionGoals } from '#features/mealPlan/screens/useSetNutritionGoals';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
@@ -28,9 +23,10 @@ import { SettingPressRow } from '#components/molecules/SettingPressRow';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { DangerZone } from '#components/organisms/DangerZone';
 import { destructiveConfirm } from '#services/destructiveConfirm';
-import { personName } from '#utils/formatters/memberFormatters';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
 import { useGeneratedListNames } from '#features/mealPlan/hooks/useGeneratedListNames';
+import { usePlanCreatorName } from '#features/mealPlan/hooks/usePlanCreatorName';
+import { planCostText } from '#features/mealPlan/utils/planCostText';
 
 interface MealPlanSettingsSheetProps {
   visible: boolean;
@@ -68,10 +64,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
 
   const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
   const generatedLists = useGeneratedListNames(figures.generatedListIds);
-  // A home's plan names its creator from the home's members; a personal plan's
-  // creator is the viewer.
-  const members = useHomeMembers(mealPlan?.homeId);
-  const viewer = useUser();
+  const creatorName = usePlanCreatorName(mealPlan);
 
   const [showNutrition, setShowNutrition] = useState(false);
 
@@ -116,31 +109,11 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         )
       : null;
 
-  const { creatorId } = mealPlan;
-  const creator = mealPlan.homeId
-    ? [...members.values()].find(member => member.userId === creatorId)?.user
-    : viewer?.id === creatorId
-    ? viewer
-    : undefined;
-  const creatorName = personName(creator);
-
-  // No recorded spend is unknown, not a spend of zero.
-  let costLine: string | null = null;
-  if (mealPlan.budget != null) {
-    costLine =
-      figures.actualCost != null
-        ? t('mealPlanSettings.budgetSpent', {
-            spent: money(figures.actualCost),
-            budget: money(mealPlan.budget),
-          })
-        : t('mealPlanSettings.budgetOnly', {
-            budget: money(mealPlan.budget),
-          });
-  } else if (figures.actualCost != null && figures.actualCost.amount > 0) {
-    costLine = t('mealPlanSettings.spentAmount', {
-      spent: money(figures.actualCost),
-    });
-  }
+  const costLine = planCostText(
+    { budget: mealPlan.budget, actualCost: figures.actualCost },
+    t,
+    money,
+  );
 
   const notRead = apiUnavailable
     ? t('errors.codes.needsConnection')

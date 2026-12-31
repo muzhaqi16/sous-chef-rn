@@ -55,13 +55,13 @@ export function useMealIsOver() {
 
 /**
  * The meal whose part of the day it is: the first with a time that no later
- * meal has ended. Null until the times are read.
+ * meal has ended. Dinner until the times are read.
  */
-export function useMealTypeNow(): MealType | null {
+export function useMealTypeNow(): MealType {
   const { timed, isOver } = useMealClock();
   return (
     MEAL_TYPE_ORDER.find(
       mealType => timed.has(mealType) && !isOver(mealType),
-    ) ?? null
+    ) ?? 'DINNER'
   );
 }

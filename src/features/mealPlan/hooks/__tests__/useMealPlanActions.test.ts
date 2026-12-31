@@ -21,6 +21,7 @@ import {
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { useCreateMealPlan } from '#features/mealPlan/offline/mealPlanCreates';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { useMealPlanActions } from '../useMealPlanActions';
 
 /** A week's plan as the create form sends it. */
@@ -145,7 +146,7 @@ describe('createMealPlan', () => {
 });
 
 describe('deleteMealPlan', () => {
-  it('takes the plan and its meals off, and answers true', async () => {
+  it('takes the plan and its meals off, and says so', async () => {
     const server = new EdgeServer().answers(DeleteMealPlanDocument, {
       deleteMealPlan: {
         __typename: 'DeleteMealPlanPayload',
@@ -154,12 +155,11 @@ describe('deleteMealPlan', () => {
     });
     const plans = onPlans(server, [heldPlan]);
 
-    let deleted: boolean | undefined;
     await act(async () => {
-      deleted = await plans.current.deleteMealPlan('plan-1');
+      await plans.current.deleteMealPlan('plan-1');
     });
 
-    expect(deleted).toBe(true);
+    expect(toastService.success).toHaveBeenCalledTimes(1);
     expect(server.requestsFor(DeleteMealPlanDocument)).toEqual([
       { input: { id: 'plan-1' } },
     ]);
@@ -167,18 +167,17 @@ describe('deleteMealPlan', () => {
     expect(plans.current.meals).toEqual([]);
   });
 
-  it('counts a plan that is already gone as deleted, saying nothing', async () => {
+  it('counts a plan that is already gone as deleted, alerting nothing', async () => {
     const server = new EdgeServer().answers(DeleteMealPlanDocument, {
       deleteMealPlan: { __typename: 'NotFoundError', code: 'NOT_FOUND' },
     });
     const plans = onPlans(server, [heldPlan]);
 
-    let deleted: boolean | undefined;
     await act(async () => {
-      deleted = await plans.current.deleteMealPlan('plan-1');
+      await plans.current.deleteMealPlan('plan-1');
     });
 
-    expect(deleted).toBe(true);
+    expect(toastService.success).toHaveBeenCalledTimes(1);
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(plans.current.plan).toBeNull();
   });
@@ -189,12 +188,11 @@ describe('deleteMealPlan', () => {
     });
     const plans = onPlans(server, [heldPlan]);
 
-    let deleted: boolean | undefined;
     await act(async () => {
-      deleted = await plans.current.deleteMealPlan('plan-1');
+      await plans.current.deleteMealPlan('plan-1');
     });
 
-    expect(deleted).toBe(false);
+    expect(toastService.success).not.toHaveBeenCalled();
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(plans.current.plan).toBe('Week Plan');
     expect(plans.current.meals).toEqual(['mpi-1']);

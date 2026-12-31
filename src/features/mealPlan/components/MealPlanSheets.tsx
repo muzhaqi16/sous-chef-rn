@@ -1,8 +1,5 @@
 import React from 'react';
-import { useTranslation } from '#i18n';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
-import { toastService } from '#services/toastService';
-import { unselectMealPlan } from '#store/accessors';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import { DuplicatePlanSheet } from '#features/mealPlan/components/DuplicatePlanSheet';
 import { GenerateShoppingListSheet } from '#features/mealPlan/components/GenerateShoppingListSheet';
@@ -16,7 +13,7 @@ import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigure
 import type { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import type { ActiveMealPlan } from '#features/mealPlan/hooks/useActiveMealPlan';
-import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
+import type { MealPlanItemHandlers } from '#features/mealPlan/hooks/useMealPlanItemHandlers';
 import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
@@ -49,7 +46,6 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   items,
   onPlanDinners,
 }) => {
-  const { t } = useTranslation('mealPlan');
   const { toShoppingListMain } = useAppNavigation();
   const { activePlanId, mealPlan } = plan;
   const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
@@ -58,13 +54,6 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
     useGenerateShoppingList(activePlanId);
   const { duplicatePlan, loading: duplicating } = useDuplicateMealPlan();
   const { deleteMealPlan, deleting } = useMealPlanActions();
-
-  const handleDeletePlan = async (id: string) => {
-    if (!(await deleteMealPlan(id))) return;
-    toastService.success(t('mealPlanMain.mealPlanDeleted'));
-    // Its scope stays in reach until the server answers, so nothing else does.
-    unselectMealPlan(id);
-  };
 
   return (
     <>
@@ -120,7 +109,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         onPlanDinners={onPlanDinners}
         onDuplicate={() => open({ type: 'duplicate' })}
         onSaveAsTemplate={() => open({ type: 'saveTemplate' })}
-        onDelete={handleDeletePlan}
+        onDelete={deleteMealPlan}
         deleting={deleting}
       />
 

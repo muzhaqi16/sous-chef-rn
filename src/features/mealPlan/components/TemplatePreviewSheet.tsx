@@ -24,19 +24,19 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState } from '#hooks/app/useDataState';
 import { useOpening } from '#hooks/ui/useOpening';
-import { toDateKey } from '#domain/dateKey';
 import {
   confirmDiscardChanges,
   destructiveConfirm,
 } from '#services/destructiveConfirm';
-import { parseFractionalInput } from '#utils/fractionUtils';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   duplicateTemplateSchema,
+  layingOf,
   planFromTemplateSchema,
   type DuplicateTemplateFormValues,
   type PlanFromTemplateFormValues,
 } from '#features/mealPlan/utils/templatePreviewFormConfig';
+import type { PlanFromTemplateInput } from '#features/mealPlan/hooks/useMealTemplateActions';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { templateSpan } from '#features/mealPlan/utils/templateSpan';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
@@ -45,12 +45,7 @@ interface TemplatePreviewSheetProps {
   visible: boolean;
   template: MealTemplate | null;
   onClose: () => void;
-  onConfirm: (config: {
-    templateId: string;
-    startsOn: string;
-    name?: string;
-    servings?: number;
-  }) => void;
+  onConfirm: (plan: PlanFromTemplateInput) => void;
   confirmLoading: boolean;
   /** Each management action renders only when its handler is passed. */
   onEdit?: (templateId: string) => void;
@@ -176,14 +171,9 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
   useSheetUnsavedInput(isDirty);
   const [copyFormOpen, setCopyFormOpen] = useState(false);
 
-  const createPlan = handleSubmit(({ name, startsOn: startsOn, servings }) => {
-    if (!startsOn) return;
-    onConfirm({
-      templateId: template.id,
-      startsOn: toDateKey(startsOn),
-      name: name || undefined,
-      servings: parseFractionalInput(servings) ?? undefined,
-    });
+  const createPlan = handleSubmit(values => {
+    const laying = layingOf(values);
+    if (laying) onConfirm({ templateId: template.id, ...laying });
   }, reportValidationErrors);
 
   const handleDelete = (confirmDelete: (templateId: string) => void) => {

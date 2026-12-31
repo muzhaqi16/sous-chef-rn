@@ -146,8 +146,8 @@ describe('useMealTypeNow', () => {
     return result.current;
   }
 
-  it('names no meal until the times are read', async () => {
-    expect(await nowAt(at(9), { held: true })).toBeNull();
+  it('names dinner until the times are read', async () => {
+    expect(await nowAt(at(9), { held: true })).toBe('DINNER');
   });
 
   it('names the meal whose part of the day it is', async () => {
