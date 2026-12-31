@@ -47,6 +47,7 @@ import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import {
   ErrorCode,
+  ListStatus,
   MembershipRole,
   UnitType,
 } from '#graphql/generated/schemaTypes';
@@ -63,6 +64,7 @@ import {
   AddItemToShoppingListDocument,
   CorrectPurchasedItemsStoreDocument,
   GetShoppingListSuggestionsDocument,
+  MarkShoppingListAsActiveDocument,
   MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
@@ -1390,6 +1392,50 @@ describe('the + menu', () => {
   });
 });
 
+describe('a completed or archived list', () => {
+  const COMPLETED = { ...GROCERIES, status: ListStatus.Completed };
+  const notice = () => screen.queryByTestId(shoppingListTestIDs.archivedNotice);
+
+  it('says what it is, takes nothing new, and is restored from there', async () => {
+    server.answers(MarkShoppingListAsActiveDocument, {
+      markShoppingListAsActive: null,
+    });
+    await openListTab({ lists: [COMPLETED, WEEKEND], lines: [MILK] });
+
+    expect(screen.getByLabelText('Milk')).toBeTruthy();
+    expect(
+      screen.getByText(t('shoppingListScreen.completedNoticeTitle')),
+    ).toBeVisible();
+    await pressAdd();
+    expect(toastService.info).toHaveBeenLastCalledWith(
+      t('shoppingListScreen.restoreToAdd'),
+    );
+    expect(screen.queryByRole('menuitem')).not.toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.restoreList));
+    await server.answered(MarkShoppingListAsActiveDocument);
+
+    await waitFor(() => expect(notice()).toBeNull());
+    await pressAdd();
+    expect(addMenuEntries()).toEqual(ADDS);
+  });
+
+  it('sends a guest to those who may restore it', async () => {
+    await openListTab({
+      lists: [{ ...GROCERIES, status: ListStatus.Archived }],
+      role: MembershipRole.Guest,
+    });
+
+    expect(
+      screen.getByText(t('shoppingListScreen.archivedNoticeTitle')),
+    ).toBeVisible();
+    expect(
+      screen.getByText(t('shoppingListScreen.archivedNoticeReadOnly')),
+    ).toBeVisible();
+    expect(screen.queryByTestId(shoppingListTestIDs.restoreList)).toBeNull();
+  });
+});
+
 describe('with no lists', () => {
   it('offers to create one', async () => {
     await openListTab({ lists: [] });
@@ -1397,6 +1443,18 @@ describe('with no lists', () => {
     fireEvent.press(screen.getByText(t('shoppingListScreen.noListsAction')));
 
     expect(screen.getByText(standInText('ListSettings'))).toBeVisible();
+  });
+
+  it('offers the archived ones too, where there are some', async () => {
+    await openListTab({
+      lists: [{ ...GROCERIES, status: ListStatus.Archived }],
+      selected: null,
+    });
+
+    fireEvent.press(screen.getByText(t('shoppingListScreen.viewArchived')));
+    fireEvent.press(screen.getByText(GROCERIES.name ?? ''));
+
+    expect(useStore.getState().selectedShoppingListId).toBe(GROCERIES.id);
   });
 
   // Before the lists are read the app does not know whether any exist.

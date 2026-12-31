@@ -15,10 +15,15 @@ import { toastService } from '#services/toastService';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
 import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/types';
 import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelector/SelectorItemContainer';
-import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
+import {
+  isInArchive,
+  type ListSummary,
+} from '#entities/shoppingList/domain/shoppingList';
 import { Text } from '#components/atoms/Text';
 import type { BarAction } from '#components/molecules/BarActions';
 import { personName } from '#utils/formatters/memberFormatters';
+import { formatMonthDayYear } from '#utils/formatters/date';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
 export type ShoppingListSelectorItem = ListSummary & {
@@ -29,6 +34,8 @@ export type ShoppingListSelectorItem = ListSummary & {
 
 interface UseShoppingListSelectorOptions {
   listDataWithOwnership: ShoppingListSelectorItem[];
+  /** Completed and archived, in a group of their own below the rest. */
+  archivedLists: ShoppingListSelectorItem[];
   currentListId: string | undefined;
   setSelectedShoppingListId: (id: string) => void;
 }
@@ -39,10 +46,13 @@ interface SectionHeader {
   title: string;
 }
 
+const ARCHIVE_HEADER = 'header-archived';
+
 type ListItemOrHeader = ShoppingListSelectorItem | SectionHeader;
 
 export function useShoppingListSelectorModal({
   listDataWithOwnership,
+  archivedLists,
   currentListId,
   setSelectedShoppingListId,
 }: UseShoppingListSelectorOptions) {
@@ -63,6 +73,16 @@ export function useShoppingListSelectorModal({
   const [selectedForDeletion, setSelectedForDeletion] = useState<Set<string>>(
     () => new Set(),
   );
+
+  // As the person left it while the selector is open; until they press it, the
+  // archived lists show when one is on screen or there is nothing else to show.
+  const [archiveToggled, setArchiveToggled] = useState<boolean | null>(null);
+  const archiveOpen =
+    archiveToggled ??
+    (listDataWithOwnership.length === 0 ||
+      archivedLists.some(list => list.id === currentListId));
+
+  const everyList = [...listDataWithOwnership, ...archivedLists];
 
   const longPressItemRef = useRef<string | null>(null);
   const { deleteShoppingList } = useDeleteShoppingList();
@@ -129,9 +149,7 @@ export function useShoppingListSelectorModal({
     if (count === 0) return;
     const [onlyId] = selectedForDeletion;
     const only =
-      count === 1
-        ? listDataWithOwnership.find(list => list.id === onlyId)
-        : undefined;
+      count === 1 ? everyList.find(list => list.id === onlyId) : undefined;
 
     alertService.alert(
       only
@@ -147,9 +165,11 @@ export function useShoppingListSelectorModal({
   const handleOverlayClose = () => {
     baseOverlayClose();
     exitDeleteMode();
+    setArchiveToggled(null);
   };
 
-  const deleteHeaderActions: BarAction[] | undefined = isDeleteMode
+  // Picking starts from the bin, or from a long-press with that list picked.
+  const headerActions: BarAction[] | undefined = isDeleteMode
     ? [
         {
           icon: 'trash-outline',
@@ -162,6 +182,18 @@ export function useShoppingListSelectorModal({
           label: t('labels.cancel'),
           variant: 'primary',
           onPress: exitDeleteMode,
+        },
+      ]
+    : everyList.length > 0
+    ? [
+        {
+          icon: 'trash-outline',
+          onPress: () => setIsDeleteMode(true),
+          disabledReason: everyList.some(list => list._canDelete)
+            ? undefined
+            : t('shoppingListSelector.noneDeletable'),
+          accessibilityLabel: t('shoppingListSelector.deleteLists'),
+          testID: shoppingListTestIDs.deleteListsButton,
         },
       ]
     : undefined;
@@ -204,6 +236,17 @@ export function useShoppingListSelectorModal({
       result.push(...lists);
     });
 
+    if (archivedLists.length > 0) {
+      result.push({
+        _isHeader: true,
+        id: ARCHIVE_HEADER,
+        title: t('shoppingListSelector.archivedLists', {
+          count: archivedLists.length,
+        }),
+      });
+      if (archiveOpen) result.push(...archivedLists);
+    }
+
     return result;
   })();
 
@@ -215,6 +258,19 @@ export function useShoppingListSelectorModal({
     onPress: () => void,
   ) => {
     if ('_isHeader' in item) {
+      if (item.id === ARCHIVE_HEADER) {
+        return (
+          <SelectorSectionHeader
+            icon="archive-outline"
+            title={item.title}
+            toggle={{
+              expanded: archiveOpen,
+              onPress: () => setArchiveToggled(!archiveOpen),
+              testID: shoppingListTestIDs.archivedListsToggle,
+            }}
+          />
+        );
+      }
       return (
         <SelectorSectionHeader
           icon={item.id === 'header-personal' ? 'person' : 'home'}
@@ -226,6 +282,22 @@ export function useShoppingListSelectorModal({
     const list = item;
     const [ownership] = list.ownerships;
     const ownerName = personName(ownership?.user);
+    const inArchive = isInArchive(list);
+    const caption = inArchive
+      ? list.completedAt && list.status === 'COMPLETED'
+        ? t('shoppingListSelector.completedOn', {
+            date: formatMonthDayYear(new Date(list.completedAt)),
+          })
+        : t(
+            list.status === 'COMPLETED'
+              ? 'shoppingListScreens.listStatusCompleted'
+              : 'shoppingListScreens.listStatusArchived',
+          )
+      : list._isOwner
+      ? null
+      : t('shoppingListSelector.sharedBy', {
+          name: ownerName ?? t('shoppingListSelector.sharedBySomeone'),
+        });
 
     if (isDeleteMode) {
       const isSelectedForDelete = selectedForDeletion.has(list.id);
@@ -276,15 +348,13 @@ export function useShoppingListSelectorModal({
           <Text role="bodyStrong" numberOfLines={1}>
             {list.name}
           </Text>
-          {!list._isOwner && (
+          {!!caption && (
             <Text role="caption" tone="secondary" numberOfLines={1}>
-              {t('shoppingListSelector.sharedBy', {
-                name: ownerName ?? t('shoppingListSelector.sharedBySomeone'),
-              })}
+              {caption}
             </Text>
           )}
         </View>
-        {list.totalItems > 0 && (
+        {!inArchive && list.totalItems > 0 && (
           <Text role="caption" tone="secondary">
             {t('shoppingListSelector.itemsRemaining', {
               remaining: list.totalItems - list.completedItems,
@@ -343,11 +413,13 @@ export function useShoppingListSelectorModal({
   };
 
   const listConfig: SelectorConfig<ListItemOrHeader> = {
-    title: selectorExtraData.isDeleteMode
+    title: !isDeleteMode
+      ? t('shoppingListSelector.title')
+      : selectedForDeletion.size > 0
       ? t('shoppingListSelector.deleteModeTitle', {
-          count: selectorExtraData.selectedForDeletion.size,
+          count: selectedForDeletion.size,
         })
-      : t('shoppingListSelector.title'),
+      : t('shoppingListSelector.chooseLists'),
     data: groupedData,
     selectedId: currentListId,
     onSelect,
@@ -366,7 +438,7 @@ export function useShoppingListSelectorModal({
     listHeaderLeads: true,
     renderCustomItem: renderListItem,
     actions: listActions,
-    headerActions: deleteHeaderActions,
+    headerActions,
     extraData: selectorExtraData,
   };
 

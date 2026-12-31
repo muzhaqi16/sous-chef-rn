@@ -5,7 +5,7 @@ import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListRe
  * The account's shopping lists, metadata only — no items. Public because other
  * features' list pickers and onboarding read it, and a feature's `graphql/` is
  * private to it. They are the lists the device holds, so a picker shows them
- * offline.
+ * offline, less the archived ones, which nothing new goes to.
  */
 export function useShoppingListsLite({
   skip = false,

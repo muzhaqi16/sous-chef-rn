@@ -6,32 +6,35 @@ import { InfoRow } from '#components/atoms/InfoRow';
 import { listSettingsStyles as styles } from './styles';
 
 interface ListStatusSectionProps {
+  /** Null for a list that isn't completed. */
   completedAt: string | null;
-  completing: boolean;
   formatDate: (date?: string | null) => string;
-  handleArchiveToggle: () => void;
-  handleToggleComplete: () => void;
-  isArchived: boolean;
-  isCompleted: boolean;
+  handleArchive: () => void;
+  handleComplete: () => void;
+  handleRestore: () => void;
+  /** Completed or archived. */
+  inArchive: boolean;
+  /** Other people see the list, so it leaves theirs too. */
+  isShared: boolean;
   /** The API lets the viewer edit the list. */
   canEdit: boolean;
   listId: string | undefined;
-  reactivating: boolean;
+  busy: boolean;
   statusDisplay: string;
 }
 
-/** the complete / reactivate / archive row. Owner-only, and only for a list that already exists. */
+/** Completes, archives or restores the list, each saying what it does. */
 export const ListStatusSection: React.FC<ListStatusSectionProps> = ({
   completedAt,
-  completing,
   formatDate,
-  handleArchiveToggle,
-  handleToggleComplete,
-  isArchived,
-  isCompleted,
+  handleArchive,
+  handleComplete,
+  handleRestore,
+  inArchive,
+  isShared,
   canEdit,
   listId,
-  reactivating,
+  busy,
   statusDisplay,
 }) => {
   const { t } = useTranslation('shoppingList');
@@ -44,7 +47,7 @@ export const ListStatusSection: React.FC<ListStatusSectionProps> = ({
         value={statusDisplay}
         containerStyle={styles.infoRow}
       />
-      {!!isCompleted && !!completedAt && (
+      {!!completedAt && (
         <InfoRow
           label={t('shoppingListScreens.completedOn')}
           value={formatDate(completedAt)}
@@ -52,28 +55,40 @@ export const ListStatusSection: React.FC<ListStatusSectionProps> = ({
         />
       )}
 
-      {!isArchived && (
+      {inArchive ? (
         <SettingPressRow
-          icon={isCompleted ? 'refresh-outline' : 'checkmark-done-outline'}
-          title={
-            isCompleted
-              ? t('shoppingListScreens.reactivateList')
-              : t('shoppingListScreens.markComplete')
-          }
-          onPress={handleToggleComplete}
-          disabled={completing || reactivating}
+          icon="arrow-undo-outline"
+          title={t('shoppingListScreens.restoreList')}
+          description={t('shoppingListScreens.restoreListDesc')}
+          onPress={handleRestore}
+          disabled={busy}
         />
+      ) : (
+        <>
+          <SettingPressRow
+            icon="checkmark-done-outline"
+            title={t('shoppingListScreens.markComplete')}
+            description={
+              isShared
+                ? t('shoppingListScreens.markCompleteSharedDesc')
+                : t('shoppingListScreens.markCompleteDesc')
+            }
+            onPress={handleComplete}
+            disabled={busy}
+          />
+          <SettingPressRow
+            icon="archive-outline"
+            title={t('labels.archiveList')}
+            description={
+              isShared
+                ? t('shoppingListScreens.archiveListSharedDesc')
+                : t('shoppingListScreens.archiveListDesc')
+            }
+            onPress={handleArchive}
+            disabled={busy}
+          />
+        </>
       )}
-
-      <SettingPressRow
-        icon={isArchived ? 'arrow-undo-outline' : 'archive-outline'}
-        title={
-          isArchived
-            ? t('shoppingListScreens.restoreList')
-            : t('labels.archiveList')
-        }
-        onPress={handleArchiveToggle}
-      />
     </SettingsSection>
   );
 };

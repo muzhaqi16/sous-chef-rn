@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Icon, type IconLibrary, type IconTone } from '#components/atoms/Icon';
 import { IconButton } from '#components/atoms/IconButton';
 import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
 import { useTranslation } from '#i18n';
 
 export type AlertBannerVariant = 'error' | 'warning' | 'info' | 'success';
@@ -29,6 +30,13 @@ export interface AlertBannerProps {
   showChevron?: boolean;
   /** Adds a close control beside the banner's own press. */
   onDismiss?: () => void;
+  /** What the person can do about it, on a banner with no press of its own. */
+  action?: {
+    label: string;
+    onPress: () => void;
+    disabled?: boolean;
+    testID?: string;
+  };
   testID?: string;
 }
 
@@ -42,6 +50,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
   onPress,
   showChevron,
   onDismiss,
+  action,
   testID,
 }) => {
   const { t } = useTranslation('common');
@@ -74,6 +83,12 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
           </Text>
         )}
       </View>
+
+      {action ? (
+        <View style={variantStyles.action}>
+          <TextLink {...action} />
+        </View>
+      ) : null}
 
       {!!shouldShowChevron && (
         <Icon name="chevron-forward" size="md" tone={ICON_TONE[variant]} />
@@ -186,6 +201,9 @@ const styles = StyleSheet.create(theme => ({
   },
   content: {
     flex: 1,
+  },
+  action: {
+    marginLeft: theme.spacing.md,
   },
   title: {
     variants: {

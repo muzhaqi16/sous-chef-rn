@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 
 import { useUser } from '#store/useAppStore';
+import {
+  isInArchive,
+  type ListSummary,
+} from '#entities/shoppingList/domain/shoppingList';
 import { requirePlatform } from '#platform/install';
 import { isShoppingListOwner } from '#features/shoppingList/utils/ownershipHelpers';
 import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';
@@ -18,6 +22,7 @@ export function useShoppingListScreen() {
 
   const {
     lists,
+    archivedLists,
     loading: listsLoading,
     error: listsError,
     hasResult: listsHasResult,
@@ -25,7 +30,7 @@ export function useShoppingListScreen() {
   } = useShoppingListsQuery();
 
   const { currentListId, currentList, setSelectedShoppingListId } =
-    useShoppingListSelection(lists);
+    useShoppingListSelection(lists, archivedLists);
 
   const {
     unpurchasedItems: filteredUnpurchasedItems,
@@ -79,7 +84,7 @@ export function useShoppingListScreen() {
   });
 
   const homeRoles = useViewerHomeRoles();
-  const listDataWithOwnership = lists.map(list => {
+  const withOwnership = (list: ListSummary) => {
     const isOwner = isShoppingListOwner(list, user?.id);
     return {
       ...list,
@@ -89,7 +94,7 @@ export function useShoppingListScreen() {
         list.homeId ? homeRoles.get(list.homeId) : undefined,
       ),
     };
-  });
+  };
 
   // Warm the disk cache, deferred to idle so it does not compete with in-flight
   // queries during the critical load.
@@ -119,10 +124,13 @@ export function useShoppingListScreen() {
   return {
     state: {
       lists,
-      listDataWithOwnership,
+      listDataWithOwnership: lists.map(withOwnership),
+      archivedLists: archivedLists.map(withOwnership),
       currentList,
       currentListDetails,
       currentListId,
+      /** The list on screen is completed or archived. */
+      inArchive: !!currentList && isInArchive(currentList),
 
       unpurchasedItems,
       purchasedItems,

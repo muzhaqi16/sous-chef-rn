@@ -14,15 +14,23 @@ import { useActiveShoppingListId } from './useActiveShoppingListId';
  * Selection over ALL the user's lists. Auto-select fills a null selection (a
  * delete just nulls the id) and replaces one the lists lack; a PENDING id,
  * picked but not among them yet, holds it off until the feed has read again.
+ * An archived list is shown when picked, or archived elsewhere while on
+ * screen, and never selected by itself.
  */
-export function useShoppingListSelection(lists: ListSummary[]) {
+export function useShoppingListSelection(
+  lists: ListSummary[],
+  archivedLists: ListSummary[],
+) {
   const { selectedShoppingListId, setSelectedShoppingListId } =
     useShoppingListState();
   const offline = useIsApiUnavailable();
   const withoutAccount = useUsesWithoutAccount();
 
-  const activeListId = useActiveShoppingListId(lists);
-  const isInLists = activeListId === selectedShoppingListId;
+  const openListId = useActiveShoppingListId(lists);
+  const everyList = [...lists, ...archivedLists];
+  const selected = everyList.find(list => list.id === selectedShoppingListId);
+  const isInLists = selected !== undefined;
+  const activeListId = selected?.id ?? openListId;
 
   // An explicit switch (creating a list, say) can target a list the query results
   // do not hold yet; tracking it as pending stops auto-select overriding it.
@@ -34,15 +42,11 @@ export function useShoppingListSelection(lists: ListSummary[]) {
     setPrevSelectedId(selectedShoppingListId);
     // A cleared pick (a deletion) waits for nothing, so auto-select fills it;
     // nor does one on a phone that holds every list there is.
-    setPendingId(
-      withoutAccount || lists.some(l => l.id === selectedShoppingListId)
-        ? null
-        : selectedShoppingListId,
-    );
+    setPendingId(withoutAccount || isInLists ? null : selectedShoppingListId);
   }
 
   // Clear pending when the target list appears in query results
-  if (pendingId && lists.some(l => l.id === pendingId)) {
+  if (pendingId && everyList.some(l => l.id === pendingId)) {
     setPendingId(null);
   }
 
@@ -84,7 +88,7 @@ export function useShoppingListSelection(lists: ListSummary[]) {
 
   return {
     currentListId,
-    currentList: lists.find(list => list.id === currentListId),
+    currentList: everyList.find(list => list.id === currentListId),
     setSelectedShoppingListId,
   };
 }

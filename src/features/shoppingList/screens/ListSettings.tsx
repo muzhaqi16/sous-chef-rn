@@ -71,9 +71,7 @@ const ListSettingsContent: React.FC<
       setShowTemplatePicker,
       isTemplate,
       templateName,
-      marking,
       creating,
-      handleSaveAsTemplate,
       handleCreateFromTemplate,
     },
     recurrence: {
@@ -109,13 +107,13 @@ const ListSettingsContent: React.FC<
     },
     archive: {
       statusDisplay,
-      isCompleted,
-      isArchived,
+      inArchive,
       completedAt,
-      completing,
-      reactivating,
-      handleToggleComplete,
-      handleArchiveToggle,
+      busy,
+      handleComplete,
+      handleArchive,
+      handleRestore,
+      handleSaveAsTemplate,
       handleDelete,
     },
   } = useListSettings(route.params?.listId);
@@ -349,15 +347,15 @@ const ListSettingsContent: React.FC<
 
       <ListStatusSection
         completedAt={completedAt}
-        completing={completing}
         formatDate={formatDate}
-        handleArchiveToggle={handleArchiveToggle}
-        handleToggleComplete={handleToggleComplete}
-        isArchived={isArchived}
-        isCompleted={isCompleted}
+        handleArchive={handleArchive}
+        handleComplete={handleComplete}
+        handleRestore={handleRestore}
+        inArchive={inArchive}
+        isShared={isShared || !!linkedHomeId}
         canEdit={canEdit}
         listId={listId}
-        reactivating={reactivating}
+        busy={busy}
         statusDisplay={statusDisplay}
       />
 
@@ -384,7 +382,7 @@ const ListSettingsContent: React.FC<
         canEdit={canEdit}
         isTemplate={isTemplate}
         listId={listId}
-        marking={marking}
+        busy={busy}
         name={name}
         templateName={templateName}
       />

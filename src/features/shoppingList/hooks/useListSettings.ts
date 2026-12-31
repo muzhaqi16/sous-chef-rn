@@ -49,13 +49,13 @@ export const useListSettings = (listId: string | undefined) => {
     goBack();
   };
 
-  // The list is gone for this person: deleted or left here, or every access
-  // path lost elsewhere. A delete or leave also loses access once it lands, so
-  // the screen is left once, whichever notices first.
-  const leftList = useRef(false);
-  const leaveGoneList = () => {
-    if (leftList.current) return;
-    leftList.current = true;
+  // The list has gone from those the person shops from: archived, deleted or
+  // left here, or every access path lost elsewhere. A delete or leave also loses
+  // access once it lands, so the screen is left once, whichever notices first.
+  const closed = useRef(false);
+  const closeSettings = () => {
+    if (closed.current) return;
+    closed.current = true;
     setSelectedShoppingListId(null);
     goBack();
   };
@@ -63,7 +63,7 @@ export const useListSettings = (listId: string | undefined) => {
   const membership = useListMembershipSection({
     listId,
     details: listDetails,
-    leaveGoneList,
+    closeSettings,
   });
   // The API's EDIT, which every section but the default and sharing takes:
   // the owner, a home's MEMBER and above, a collaborator holding canEdit.
@@ -85,7 +85,7 @@ export const useListSettings = (listId: string | undefined) => {
   const archive = useListArchiveSection({
     listId,
     shoppingList,
-    leaveGoneList,
+    closeSettings,
   });
 
   return {

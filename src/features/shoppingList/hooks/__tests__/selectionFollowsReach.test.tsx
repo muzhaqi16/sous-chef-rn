@@ -32,7 +32,10 @@ it('stays on the selected list until a read of what is shared leaves it out', as
   answerReach(server, [list('list-1'), list('list-2')]);
   useStore.setState({ selectedShoppingListId: 'list-2' });
   const { result } = renderHookOnDevice(
-    () => useShoppingListSelection(useShoppingListsQuery().lists),
+    () => {
+      const { lists, archivedLists } = useShoppingListsQuery();
+      return useShoppingListSelection(lists, archivedLists);
+    },
     {
       seed: [
         anAccount({ id: 'user-1' }),

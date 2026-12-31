@@ -48,8 +48,7 @@ export function useListDetailsSection({
   } = useLazyHomeData();
   const { saveDetails } = useEditList();
   const { setAsDefault } = useSetDefaultShoppingList();
-  const { markAsTemplate, createFromTemplate, marking, creating } =
-    useShoppingListTemplate();
+  const { createFromTemplate, creating } = useShoppingListTemplate();
   const { createShoppingList } = useCreateShoppingList(
     t('errors.createListFailed'),
   );
@@ -115,18 +114,8 @@ export function useListDetailsSection({
     setShowTemplatePicker,
     isTemplate: shoppingList?.status === 'TEMPLATE',
     templateName: shoppingList?.templateName ?? null,
-    marking,
     creating,
-    // Templates take the name as typed, saved or not: this list kept as a
-    // reusable template (with its items), or a new list made from it.
-    handleSaveAsTemplate: (name: string) => {
-      if (listId) {
-        void markAsTemplate(
-          listId,
-          name.trim() || t('shoppingListScreens.thisList'),
-        );
-      }
-    },
+    // A new list made from this one, under the name as typed, saved or not.
     handleCreateFromTemplate: (name: string) => {
       if (!listId) return;
       void runSaving(async () => {

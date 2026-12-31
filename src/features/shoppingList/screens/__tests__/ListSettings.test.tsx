@@ -143,6 +143,15 @@ function answerAlert(label: string) {
   button.onPress();
 }
 
+/** Presses Undo on the last thing the app said it did. */
+function pressUndo() {
+  const [, options] = jest.mocked(toastService.success).mock.calls.at(-1) ?? [];
+  if (options?.action?.label !== t('labels.undo')) {
+    throw new Error('the last toast offers no Undo');
+  }
+  options.action.onPress();
+}
+
 const save = () => screen.getByText(t('labels.save'));
 
 /** The bar's Save reads in the accent only with something to save. */
@@ -332,6 +341,9 @@ describe('an owner’s list', () => {
     expect(opened()).toBeNull();
     expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
     expect(screen.queryByText(t('labels.deleteList'))).toBeNull();
+    expect(toastService.success).toHaveBeenLastCalledWith(
+      t('shoppingListSelector.deletedToast', { count: 1 }),
+    );
   });
 
   it('stays when the delete is refused', async () => {
@@ -365,7 +377,140 @@ type OnePress = [
   DocumentNode,
 ];
 
+/** Refused as the server refuses one who may not. */
+const FORBIDDEN = {
+  __typename: 'ForbiddenError',
+  code: 'FORBIDDEN',
+  message: 'Not yours',
+} as const;
+
+/** What takes a list out of the lists to shop from, and what brings it back. */
+interface TakenOut {
+  control: TranslationKey<'shoppingList'>;
+  said: string;
+  sent: DocumentNode;
+  input: object;
+  back: DocumentNode;
+  backInput: object;
+  refuses: (server: EdgeServer) => EdgeServer;
+}
+
+const NAMED = { name: 'Weekly Groceries' };
+const TAKEN_OUT: readonly [string, TakenOut][] = [
+  [
+    'completed',
+    {
+      control: 'shoppingListScreens.markComplete',
+      said: t('shoppingListScreens.completedToast', NAMED),
+      sent: CompleteShoppingListDocument,
+      input: { id: 'sl1' },
+      back: MarkShoppingListAsActiveDocument,
+      backInput: { id: 'sl1' },
+      refuses: server =>
+        server.answers(CompleteShoppingListDocument, {
+          completeShoppingList: FORBIDDEN,
+        }),
+    },
+  ],
+  [
+    'archived',
+    {
+      control: 'labels.archiveList',
+      said: t('shoppingListScreens.archivedToast', NAMED),
+      sent: UpdateShoppingListDocument,
+      input: { id: 'sl1', status: ListStatus.Archived },
+      back: UpdateShoppingListDocument,
+      backInput: { id: 'sl1', status: ListStatus.Active },
+      refuses: server =>
+        server.answers(UpdateShoppingListDocument, {
+          updateShoppingList: FORBIDDEN,
+        }),
+    },
+  ],
+  [
+    'kept as a template',
+    {
+      control: 'labels.saveAsTemplate',
+      said: t('shoppingListScreens.templateToast', NAMED),
+      sent: MarkShoppingListAsTemplateDocument,
+      input: { id: 'sl1', templateName: 'Weekly Groceries' },
+      back: UpdateShoppingListDocument,
+      backInput: { id: 'sl1', status: ListStatus.Active },
+      refuses: server =>
+        server.answers(MarkShoppingListAsTemplateDocument, {
+          markShoppingListAsTemplate: FORBIDDEN,
+        }),
+    },
+  ],
+];
+
+/** A server that takes every change to a list's status, as the queue does. */
+const takingStatuses = () =>
+  new EdgeServer()
+    .answers(CompleteShoppingListDocument, { completeShoppingList: null })
+    .answers(MarkShoppingListAsActiveDocument, {
+      markShoppingListAsActive: null,
+    })
+    .answers(UpdateShoppingListDocument, { updateShoppingList: null })
+    .answers(MarkShoppingListAsTemplateDocument, {
+      markShoppingListAsTemplate: null,
+    });
+
 describe('its status, repeats, reminder and template', () => {
+  it.each(TAKEN_OUT)(
+    'goes back to the lists once %s, says so, and is brought back by Undo',
+    async (_label, { control, said, sent, input, back, backInput }) => {
+      const server = openSettings({}, { server: takingStatuses() });
+
+      fireEvent.press(screen.getByText(t(control)));
+      await server.answered(sent);
+
+      expect(server.requestsFor(sent)).toMatchObject([{ input }]);
+      expect(opened()).toBeNull();
+      expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
+      expect(toastService.success).toHaveBeenLastCalledWith(
+        said,
+        expect.anything(),
+      );
+
+      await settledInAct(pressUndo);
+      await server.answered(back, back === sent ? 2 : 1);
+
+      expect(server.requestsFor(back).at(-1)).toMatchObject({
+        input: backInput,
+      });
+      expect(opened()).toBe('sl1');
+      expect(toastService.success).toHaveBeenLastCalledWith(
+        t('shoppingListScreens.restoredToast', NAMED),
+      );
+    },
+  );
+
+  it.each(TAKEN_OUT)(
+    'is the list shown again when it may not be %s, and nothing says it was',
+    async (_label, { control, sent, refuses }) => {
+      const server = openSettings({}, { server: refuses(new EdgeServer()) });
+
+      fireEvent.press(screen.getByText(t(control)));
+      await server.answered(sent);
+
+      expect(opened()).toBe('sl1');
+      expect(toastService.error).toHaveBeenCalledTimes(1);
+      expect(toastService.success).not.toHaveBeenCalled();
+    },
+  );
+
+  it('says who it is taken from where others shop from it too', () => {
+    openSettings({ collaborators: [{ personId: 'u3' }] });
+
+    expect(
+      screen.getByText(t('shoppingListScreens.markCompleteSharedDesc')),
+    ).toBeVisible();
+    expect(
+      screen.getByText(t('shoppingListScreens.archiveListSharedDesc')),
+    ).toBeVisible();
+  });
+
   it('is marked done, which counts the shop it ends', async () => {
     const server = openSettings(
       {
@@ -375,31 +520,18 @@ describe('its status, repeats, reminder and template', () => {
           aListLine({ id: 'bread', bought: true }),
         ],
       },
-      {
-        server: new EdgeServer().answers(CompleteShoppingListDocument, {
-          completeShoppingList: null,
-        }),
-      },
+      { server: takingStatuses() },
     );
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
     await server.answered(CompleteShoppingListDocument);
 
-    expect(server.requestsFor(CompleteShoppingListDocument)).toMatchObject([
-      { input: { id: 'sl1' } },
-    ]);
     expect(counted('shop_finished')).toEqual([
       { from: 'list', bought: 1, left: 2 },
     ]);
   });
 
   it.each<OnePress>([
-    [
-      'is made active again once done',
-      { status: ListStatus.Completed },
-      'shoppingListScreens.reactivateList',
-      MarkShoppingListAsActiveDocument,
-    ],
     [
       'stops repeating',
       { repeats: { pattern: RecurringPattern.Weekly } },
@@ -437,28 +569,24 @@ describe('its status, repeats, reminder and template', () => {
     expect(screen.getByText(t('labels.archiveList'))).toBeVisible();
   });
 
-  it('is archived once confirmed', async () => {
-    const server = openSettings();
-
-    fireEvent.press(screen.getByText(t('labels.archiveList')));
-    expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
-    answerAlert(t('labels.archiveList'));
-    await server.receives(UpdateShoppingListDocument);
-
-    expect(server.requestsFor(UpdateShoppingListDocument)).toMatchObject([
-      { input: { status: ListStatus.Archived } },
-    ]);
-  });
-
-  it('is restored from the archive at once', async () => {
-    const server = openSettings({ status: ListStatus.Archived });
+  it.each([
+    [ListStatus.Completed, MarkShoppingListAsActiveDocument, { id: 'sl1' }],
+    [
+      ListStatus.Archived,
+      UpdateShoppingListDocument,
+      { id: 'sl1', status: ListStatus.Active },
+    ],
+  ])('is restored once %s, staying open', async (status, document, input) => {
+    const server = openSettings({ status }, { server: takingStatuses() });
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.restoreList')));
-    await server.receives(UpdateShoppingListDocument);
+    await server.answered(document);
 
-    expect(server.requestsFor(UpdateShoppingListDocument)).toMatchObject([
-      { input: { status: ListStatus.Active } },
-    ]);
+    expect(server.requestsFor(document)).toMatchObject([{ input }]);
+    expect(screen.getByText(t('labels.archiveList'))).toBeVisible();
+    expect(toastService.success).toHaveBeenLastCalledWith(
+      t('shoppingListScreens.restoredToast', NAMED),
+    );
   });
 
   it('repeats on the pattern picked, every time', async () => {
@@ -494,18 +622,6 @@ describe('its status, repeats, reminder and template', () => {
     expect(
       server.requestsFor(UpdateShoppingListReminderDocument),
     ).toMatchObject([{ input: { reminderOn: '2099-06-20' } }]);
-  });
-  it('is saved as a template under its name', async () => {
-    const server = openSettings();
-
-    fireEvent.press(screen.getByText(t('labels.saveAsTemplate')));
-    await server.receives(MarkShoppingListAsTemplateDocument);
-
-    expect(
-      server.requestsFor(MarkShoppingListAsTemplateDocument),
-    ).toMatchObject([
-      { input: { id: 'sl1', templateName: 'Weekly Groceries' } },
-    ]);
   });
 });
 
@@ -651,6 +767,9 @@ describe('a list someone else owns', () => {
     expect(opened()).toBeNull();
     expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
     expect(screen.queryAllByText(t('labels.leaveList'))).toEqual([]);
+    expect(toastService.success).toHaveBeenLastCalledWith(
+      t('shoppingListScreens.leftToast', NAMED),
+    );
   });
 
   // A row left from before the list joined a home must not dead-end them.

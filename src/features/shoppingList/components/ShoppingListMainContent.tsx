@@ -29,6 +29,8 @@ import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import type { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
 import { useShoppingListActions } from '#features/shoppingList/hooks/useShoppingListActions';
+import { useListLifecycle } from '#features/shoppingList/hooks/useListLifecycle';
+import { ArchivedListNotice } from '#features/shoppingList/components/ArchivedListNotice';
 import type { ListShareOffer } from '#features/shoppingList/hooks/useListShareOffer';
 import { useBatchMoveToPantry } from '#features/shoppingList/hooks/useBatchMoveToPantry';
 import { useStoreCorrection } from '#features/shoppingList/hooks/useStoreCorrection';
@@ -92,9 +94,11 @@ export const ShoppingListMainContent: React.FC<
     state: {
       lists,
       listDataWithOwnership,
+      archivedLists,
       currentList,
       currentListDetails,
       currentListId,
+      inArchive,
       unpurchasedItems,
       purchasedItems,
       rawUnpurchasedItems,
@@ -197,6 +201,7 @@ export const ShoppingListMainContent: React.FC<
   // Get current user for permission calculations
   const user = useUser();
   const permissions = useShoppingListPermissions(currentListDetails, user?.id);
+  const { restore, busy: restoring } = useListLifecycle();
 
   // --- Actions Hook ---
   const { handleTogglePurchase, handleDeleteItem, handleClearLines } =
@@ -253,6 +258,7 @@ export const ShoppingListMainContent: React.FC<
     handleOverlayClose,
   } = useShoppingListSelectorModal({
     listDataWithOwnership,
+    archivedLists,
     currentListId,
     setSelectedShoppingListId,
   });
@@ -279,7 +285,8 @@ export const ShoppingListMainContent: React.FC<
     loading: listsLoading,
     error: listsError,
     hasResult: listsHasResult,
-    isEmpty: lists.length === 0,
+    // An archived list on screen is a list to show, with none to shop from.
+    isEmpty: lists.length === 0 && !currentList,
   });
 
   // A failed item read with nothing cached is not an empty list, and saying so
@@ -365,8 +372,23 @@ export const ShoppingListMainContent: React.FC<
         onChangeText={setSearchQuery}
         placeholder={t('shoppingListScreen.searchPlaceholder')}
       />
+      <Reveal open={inArchive}>
+        <View style={styles.aboveTabs}>
+          <ArchivedListNotice
+            list={currentList}
+            onRestore={
+              permissions.canEditList && currentList
+                ? () => {
+                    void restore(currentList);
+                  }
+                : undefined
+            }
+            restoring={restoring}
+          />
+        </View>
+      </Reveal>
       <Reveal open={shareOffer.open} onRest={onShareOfferRest}>
-        <View style={styles.shareOffer}>
+        <View style={styles.aboveTabs}>
           <AlertBanner
             title={t('shoppingListScreen.shareOfferTitle')}
             subtitle={t('shoppingListScreen.shareOfferBody')}
@@ -413,7 +435,7 @@ export const ShoppingListMainContent: React.FC<
     purchasedItems,
     toBuyHeader: searchQuery.trim() ? null : stockCheck,
     toBuyFooter:
-      currentListId && !searchQuery.trim()
+      currentListId && !inArchive && !searchQuery.trim()
         ? drawLeftOff({
             listId: currentListId,
             toBuyIds: unpurchasedItems.map(({ id }) => id),
@@ -508,11 +530,17 @@ export const ShoppingListMainContent: React.FC<
   // nothing may offer to create one — after a failure we do not know whether
   // this person already has lists, and "Create a list" would duplicate them.
   // The remembered list's lines can land first: they stay up meanwhile.
-  if (!isLoadingInitial && listsState !== 'loading' && lists.length === 0) {
+  if (
+    !isLoadingInitial &&
+    listsState !== 'loading' &&
+    lists.length === 0 &&
+    !currentList
+  ) {
+    const hasArchived = archivedLists.length > 0;
     return (
       <Screen
         testID={shoppingListTestIDs.screen}
-        header={tabHeader}
+        header={hasArchived ? selectedListHeader : tabHeader}
         scroll="list"
         gutter="none"
       >
@@ -527,8 +555,16 @@ export const ShoppingListMainContent: React.FC<
               label: t('shoppingListScreen.noListsAction'),
               onPress: () => toListSettings(),
             },
+            secondaryAction: hasArchived
+              ? {
+                  label: t('shoppingListScreen.viewArchived'),
+                  onPress: handleOpenSelector,
+                  testID: shoppingListTestIDs.viewArchivedButton,
+                }
+              : undefined,
           }}
         />
+        {hasArchived ? listSelector : null}
       </Screen>
     );
   }
@@ -583,9 +619,9 @@ export const ShoppingListMainContent: React.FC<
   const emptyStateConfig = {
     icon: 'cart-outline',
     title: t('shoppingListScreen.emptyTitle'),
-    description: permissions.canAddItems
-      ? t('shoppingListScreen.emptyDescription')
-      : undefined,
+    description: addDisabledReason
+      ? undefined
+      : t('shoppingListScreen.emptyDescription'),
     action: {
       label: t('labels.addItem'),
       icon: 'add',
@@ -754,7 +790,7 @@ export const ShoppingListMainContent: React.FC<
 };
 
 const styles = StyleSheet.create(theme => ({
-  shareOffer: {
+  aboveTabs: {
     paddingTop: theme.layout.stackGap,
   },
 }));

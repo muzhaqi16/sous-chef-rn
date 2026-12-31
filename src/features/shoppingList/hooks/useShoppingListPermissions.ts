@@ -3,6 +3,10 @@ import {
   type ShoppingListPermissionFlags,
 } from '#features/shoppingList/utils/shoppingListPermissions';
 import { useRowListPeople } from '#features/shoppingList/offline/useRowListReads';
+import {
+  isInArchive,
+  type ListStatus,
+} from '#entities/shoppingList/domain/shoppingList';
 import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 
 /** What the caller may do to the list it is showing. */
@@ -13,6 +17,8 @@ export interface ShoppingListPermissions extends ShoppingListPermissionFlags {
    * the flags above stay false rather than falling back to allowed.
    */
   resolved: boolean;
+  /** The list is completed or archived: nothing is added until it is restored. */
+  inArchive: boolean;
 }
 
 const NOTHING_ALLOWED: ShoppingListPermissions = {
@@ -22,11 +28,13 @@ const NOTHING_ALLOWED: ShoppingListPermissions = {
   canMarkPurchased: false,
   canEditList: false,
   resolved: false,
+  inArchive: false,
 };
 
 interface ListDetails {
   id: string;
   homeId?: string | null;
+  status?: ListStatus;
 }
 
 /**
@@ -56,5 +64,10 @@ export function useShoppingListPermissions(
     membership,
   );
 
-  return { ...permissions, resolved: true };
+  const { status } = listDetails;
+  return {
+    ...permissions,
+    resolved: true,
+    inArchive: status !== undefined && isInArchive({ status }),
+  };
 }
