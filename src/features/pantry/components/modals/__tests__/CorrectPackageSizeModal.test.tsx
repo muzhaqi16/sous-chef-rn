@@ -70,8 +70,9 @@ const searched = (symbol: string, name: string, type: 'COUNT' | 'WEIGHT') => ({
 });
 
 /**
- * A case of Diet Coke Minis, 75 fl oz in its one batch, read in imperial: the
- * sheet opened on the batch. The unit search finds a pound and a can.
+ * A case of Diet Coke Minis, 75 fl oz in its one batch or `unsized`, read in
+ * imperial: the sheet opened on the batch. The unit search finds a pound and a
+ * can.
  */
 const OUNCE = { id: 'u-oz', name: 'ounce', symbol: 'oz', type: 'WEIGHT' };
 
@@ -79,6 +80,7 @@ const open = (
   server = new EdgeServer(),
   portionUnit: string | null = null,
   units: (typeof OUNCE)[] = [],
+  unsized = false,
 ) => {
   const found = [
     searched('lb', 'pound', 'WEIGHT'),
@@ -97,15 +99,19 @@ const open = (
             id: 'pi-1',
             name: 'Diet Coke Mini',
             unit: { symbol: 'case' },
-            netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
             portionUnit,
-            batches: [
-              aPantryItemBatch({
-                id: 'b-1',
-                netWeight: 75,
-                remainingNetWeight: 75,
-              }),
-            ],
+            ...(unsized
+              ? { batches: [aPantryItemBatch({ id: 'b-1' })] }
+              : {
+                  netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
+                  batches: [
+                    aPantryItemBatch({
+                      id: 'b-1',
+                      netWeight: 75,
+                      remainingNetWeight: 75,
+                    }),
+                  ],
+                }),
           }),
         ],
       }),
@@ -238,6 +244,27 @@ describe('CorrectPackageSizeModal', () => {
           },
         }),
       }),
+    ]);
+  });
+
+  it('gives a stack with no size its first one, with no reason to give', async () => {
+    const server = open(new EdgeServer(), null, [], true);
+    expect(screen.queryByPlaceholderText(REASON())).toBeNull();
+
+    await pickUnit(server, 'lb', 'pound');
+    typeSize('5');
+    expect(screen.queryByPlaceholderText(REASON())).toBeNull();
+    await confirm();
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(sent(server)).toEqual([
+      {
+        input: {
+          id: 'pi-1',
+          version: 1,
+          packageSize: { value: 5, unit: { id: 'unit-lb' } },
+        },
+      },
     ]);
   });
 

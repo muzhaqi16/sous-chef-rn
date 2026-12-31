@@ -69,7 +69,7 @@ const CorrectPackageSizeForm: React.FC<
   }
 > = ({ pantryItemId, batchId, onClose, onConfirm }) => {
   const { t } = useTranslation('pantry');
-  const { control, isDirty, held, definesCount, selectUnit, saving, save } =
+  const { control, isDirty, held, isFirst, selectUnit, saving, save } =
     useCorrectSizeForm({ pantryItemId, batchId, onDone: onClose, onConfirm });
   useSheetUnsavedInput(isDirty);
 
@@ -136,7 +136,7 @@ const CorrectPackageSizeForm: React.FC<
             )}
           />
 
-          {definesCount ? null : (
+          {isFirst ? null : (
             <Controller
               control={control}
               name="reason"

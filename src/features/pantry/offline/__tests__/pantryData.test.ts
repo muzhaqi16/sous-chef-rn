@@ -1232,12 +1232,12 @@ describe('without an account', () => {
       aPantryItemBatch({ id: 'b2', netWeight: 1, remainingNetWeight: 1 }),
     ],
   });
-  const onThePhone = () =>
+  const onThePhone = (item = flour) =>
     onDevice(
       new EdgeServer(),
       [
         aDeviceProfile(),
-        aPantry({ id: 'p1', items: [flour] }),
+        aPantry({ id: 'p1', items: [item] }),
         theKitchenUnits(),
       ],
       true,
@@ -1310,6 +1310,32 @@ describe('without an account', () => {
 
     expect(refused).toBe(t('errors.field.packageSize'));
     expect(writes.current.batch).toMatchObject({ netWeight: 1 });
+  });
+
+  it('weighs what a stack with no size holds by its first one', async () => {
+    const writes = onThePhone(
+      aPantryItem({
+        id: 'jars',
+        quantity: 1,
+        unit: { symbol: 'bag' },
+        batches: [aPantryItemBatch({ id: 'b1' })],
+      }),
+    );
+
+    let refused: string | null | undefined;
+    await act(async () => {
+      refused = await correct(writes.current, {
+        amount: 750,
+        unitId: 'unit-g',
+      });
+    });
+
+    expect(refused).toBeNull();
+    expect(writes.current.stack).toMatchObject({
+      netWeight: 750,
+      remainingNetWeight: 750,
+    });
+    expect(writes.current.batch).toMatchObject({ netWeight: 750 });
   });
 });
 

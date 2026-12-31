@@ -17,8 +17,8 @@ export interface CorrectWeightFormValues {
   unitDisplay: string;
   selectedUnitId: string | null;
   selectedUnitType: UnitType | null;
-  /** A first count of what a package holds: it restates no stock. */
-  definesCount: boolean;
+  /** What a package holds is stated for the first time: it corrects nothing. */
+  isFirst: boolean;
   reason: string;
 }
 
@@ -28,8 +28,8 @@ export const correctWeightSchema: ObjectSchema<CorrectWeightFormValues> =
     unitDisplay: string().defined(),
     selectedUnitId: string().nullable().defined(),
     selectedUnitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
-    definesCount: boolean().defined(),
-    // A correction records why; a first count changes nothing held.
+    isFirst: boolean().defined(),
+    // A correction records why; a first size or count corrects nothing.
     reason: string()
       .trim()
       .defined()
@@ -37,7 +37,7 @@ export const correctWeightSchema: ObjectSchema<CorrectWeightFormValues> =
         'reason-given',
         () => t('correctWeight.reasonRequired'),
         (value, context: { parent: CorrectWeightFormValues }) =>
-          context.parent.definesCount || !!value,
+          context.parent.isFirst || !!value,
       ),
   });
 
@@ -46,7 +46,7 @@ export const correctWeightDefaults = (): CorrectWeightFormValues => ({
   unitDisplay: '',
   selectedUnitId: null,
   selectedUnitType: null,
-  definesCount: false,
+  isFirst: false,
   reason: '',
 });
 
@@ -80,20 +80,33 @@ export function packageHolds(
       };
 }
 
+/** Whether neither the stack nor its batch has a size yet, or a count in this unit. */
+export const isFirstStated = (
+  stack: Pick<PantryItem, 'netWeight' | 'portionUnitId'>,
+  batch: Pick<PantryItemBatch, 'netWeight'>,
+  unitId: string | null,
+  unitType: UnitType | null,
+): boolean =>
+  unitType === 'COUNT'
+    ? unitId !== stack.portionUnitId
+    : (batch.netWeight ?? stack.netWeight) === null;
+
 /**
  * The form as it opens on a batch: its size as stored, never as a reading
  * rounds it, so a correction that leaves it untouched leaves it as it was.
  */
 export function correctWeightValues(
-  ...held: Parameters<typeof packageHolds>
+  stack: PantryItem,
+  batch: Parameters<typeof packageHolds>[1],
 ): CorrectWeightFormValues {
-  const { amount, unit, countType } = packageHolds(...held);
+  const { amount, unit, countType } = packageHolds(stack, batch);
   return {
     ...correctWeightDefaults(),
     weightInput: formatNumberForInput(amount),
     unitDisplay: unitLabel(unit),
     selectedUnitId: unit?.id ?? null,
     selectedUnitType: countType,
+    isFirst: isFirstStated(stack, batch, unit?.id ?? null, countType),
   };
 }
 

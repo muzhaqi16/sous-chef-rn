@@ -155,7 +155,7 @@ export function useCountPantryItem() {
 /**
  * Corrects what a package holds. A measure restates one batch's size: the same
  * fraction remains, so the remaining weight scales. A count is what the stack
- * is used by: a new one defines it, and the one it has corrects the batch's.
+ * is used by. The first of either is the stack's own, which corrects nothing.
  */
 export function useCorrectPackageSize() {
   const { t } = useTranslation('pantry');
@@ -185,38 +185,48 @@ export function useCorrectPackageSize() {
       );
     }
 
-    if (unitType === 'COUNT' && stack.portionUnitId !== unitId) {
-      return refusalOf(
+    const stateFirst = async (
+      input: FieldsInput,
+      fields: Partial<PantryItemRow>,
+    ) =>
+      refusalOf(
         await update.send(
-          {
-            input: {
-              id: pantryItemId,
-              version: stack.version,
-              measurementProfile: {
-                portionUnit: { id: unitId },
-                portionsPerTrackingUnit: amount,
-              },
-            },
-          },
+          { input: { ...input, id: pantryItemId, version: stack.version } },
           {
             entity: { __typename: 'PantryItem', id: pantryItemId },
-            fields: {
-              portionUnitId: unitId,
-              portionsPerTrackingUnit: amount,
-            },
+            fields,
           },
         ),
+      );
+    if (unitType === 'COUNT' && stack.portionUnitId !== unitId) {
+      return stateFirst(
+        {
+          measurementProfile: {
+            portionUnit: { id: unitId },
+            portionsPerTrackingUnit: amount,
+          },
+        },
+        { portionUnitId: unitId, portionsPerTrackingUnit: amount },
       );
     }
 
     const size = { value: amount, unitId };
+    const held =
+      stack.packageSize ??
+      heldRow(PANTRY_ITEM_BATCH_TABLE, batchId)?.packageSize;
     // The server refuses a size of another kind; with no account the phone does.
     if (
       unitType !== 'COUNT' &&
       usesWithoutAccount() &&
-      !convertsTo(size, stack.packageSize?.unit.id)
+      !(held ? convertsTo(size, held.unitId) : takesSize(stack, size))
     ) {
       return t('errors.field.packageSize');
+    }
+    if (unitType !== 'COUNT' && !held) {
+      return stateFirst(
+        { packageSize: { value: amount, unit: { id: unitId } } },
+        { packageSize: packageSizeAt(size) },
+      );
     }
     return refusalOf(
       await correct.send(

@@ -15,6 +15,7 @@ import {
   correctWeightDefaults,
   correctWeightSchema,
   correctWeightValues,
+  isFirstStated,
   packageHolds,
   parseWeight,
   type CorrectWeightFormValues,
@@ -59,16 +60,16 @@ export function useCorrectSizeForm({
         ? correctWeightValues(stack, batch)
         : correctWeightDefaults(),
   });
-  const definesCount = useWatch({ control, name: 'definesCount' });
+  const isFirst = useWatch({ control, name: 'isFirst' });
 
   const takeUnit = (unitId: string | null, unitType: UnitType | null) => {
     setValue('selectedUnitId', unitId, { shouldDirty: true });
     setValue('selectedUnitType', unitType);
     setValue(
-      'definesCount',
-      unitType === 'COUNT' && unitId !== stack?.portionUnitId,
+      'isFirst',
+      !!stack && !!batch && isFirstStated(stack, batch, unitId, unitType),
     );
-    // The reason rule reads `definesCount`.
+    // The reason rule reads `isFirst`.
     if (isSubmitted) void trigger('reason');
   };
   // A unit typed and not picked goes as the unit it names: a held one as it is
@@ -143,8 +144,8 @@ export function useCorrectSizeForm({
           ? formatReading(remainingReading)
           : formatNetWeightDisplay(batch?.remainingNetWeight, holds.weightUnit),
       },
-    /** A first count, which restates no stock, so no reason is asked. */
-    definesCount,
+    /** A first size or count, which corrects nothing, so no reason is asked. */
+    isFirst,
     selectUnit,
     saving,
     save: () =>

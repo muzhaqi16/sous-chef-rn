@@ -50,7 +50,7 @@ describe('the correct-weight schema', () => {
         ...filled,
         reason: '',
         selectedUnitType: UnitType.Count,
-        definesCount: true,
+        isFirst: true,
       }),
     ).resolves.toBeTruthy();
   });
