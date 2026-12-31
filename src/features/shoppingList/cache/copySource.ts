@@ -35,8 +35,8 @@ const COPIED_TABLES: TableNames = [
 
 /**
  * The list a copy starts from, as the device holds it: whole once every line
- * of it is held (`holdsScope`), its lines to buy first. One it holds only part of comes back without its lines: a partial copy is worse
- * than none.
+ * of it is held (`holdsScope`), its lines to buy first. One it holds only part
+ * of comes back without its lines: a partial copy is worse than none.
  */
 export function readCopyableList(id: string): CopySource {
   const store = heldReplica();

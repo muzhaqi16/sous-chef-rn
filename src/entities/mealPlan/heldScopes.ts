@@ -16,8 +16,9 @@ export const MEAL_TEMPLATE_KIND: string = SyncScopeKind.MealTemplate;
 
 /**
  * A read of a kind's root table, the first of `tables`, answered only once
- * every scope of that kind the person reaches is held in all of them: short of that, an absent one is not one gone, so
- * nothing is answered, loading while the server can be reached.
+ * every scope of that kind the person reaches is held in all of them: short of
+ * that, an absent one is not one gone, so nothing is answered, loading while
+ * the server can be reached.
  */
 export function useHeldRoots<T>(
   tables: TableNames,

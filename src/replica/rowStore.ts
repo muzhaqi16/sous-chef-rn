@@ -43,11 +43,10 @@ export const REACH_TABLE = 'reach_read';
 /**
  * The store's own tables: the server's copy of a row a pending write touched,
  * how far each scope has been read (with the feed kind it belongs to), how far
- * one was read before an update emptied a table of its kind, and the tables
- * that update left such a scope whole in, the
- * removals kept against older reads, the rows whose server copy already holds a
- * pending write, and the scopes the server last said the person reaches, with
- * when it said so for each kind.
+ * one was read before an update emptied a table of its kind, the tables a scope
+ * with no position is whole in, the removals kept against older reads, the rows
+ * whose server copy already holds a pending write, and the scopes the server
+ * last said the person reaches, with when it said so for each kind.
  */
 interface KernelTable {
   table: string;
