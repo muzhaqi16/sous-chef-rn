@@ -55,6 +55,19 @@ mutation CreateHome($input: CreateHomeInput!) {
             severity
           }
         }
+        # Its creator's, the only member: the feed brings none of this device's
+        # own write.
+        membersConnection(first: 1) {
+          edges {
+            node {
+              id
+              ...MembershipReaders
+            }
+          }
+          pageInfo {
+            hasNextPage
+          }
+        }
       }
     }
     ... on Error {
