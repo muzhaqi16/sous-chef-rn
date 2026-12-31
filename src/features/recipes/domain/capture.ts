@@ -118,3 +118,13 @@ export interface FinishedCapture {
 
 /** The inputs a capture is sent with that a refusal can name. */
 export type CaptureField = 'url' | 'text' | 'photos' | 'sourceUrl';
+
+/** What a capture is made from. */
+export type CaptureRequest =
+  | { readonly source: 'url'; readonly url: string }
+  | {
+      readonly source: 'text';
+      readonly text: string;
+      readonly sourceUrl?: string;
+    }
+  | { readonly source: 'photo'; readonly photoKeys: readonly string[] };

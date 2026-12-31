@@ -15,6 +15,9 @@ export const MAX_STEP_SECTION_LENGTH = 255;
 /** Text a capture reads. */
 export const MAX_CAPTURE_TEXT = 20_000;
 
+/** The pages one capture reads, as `createRecipeCapture` takes them. */
+export const MAX_CAPTURE_PHOTOS = 3;
+
 /** A review's comment. */
 export const MAX_REVIEW_LENGTH = 2000;
 

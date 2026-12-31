@@ -5,22 +5,21 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { errorCopy } from '#services/errorService';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { reportValidationErrors } from '#utils/validation/common';
-import type {
-  CaptureRequest,
-  CaptureStart,
-} from '#features/recipes/hooks/useRecipeCapture';
+import type { CaptureRequest } from '#features/recipes/domain/capture';
+import type { CaptureStart } from '#features/recipes/hooks/useRecipeCapture';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { MAX_CAPTURE_TEXT } from '#features/recipes/domain/recipeLimits';
 import { CaptureFormFrame, CaptureSheetShell } from './CaptureSheetShell';
+import { captureRefusal } from '#features/recipes/utils/recipeCaptureOutcome';
 import {
   captureFormDefaults,
   captureFormSchema,
+  captureRequestOf,
   type CaptureFormContext,
   type CaptureFormValues,
   type CaptureSheetKind,
@@ -73,57 +72,15 @@ const CaptureForm: React.FC<CaptureFormProps> = ({
     setValue('sourceUrl', getValues('url').trim());
   };
 
-  // A refusal lands on the field that caused it, where the user can fix it.
-  const showRefusal = (refusal: Extract<CaptureStart, { kind: 'refused' }>) => {
-    switch (refusal.field) {
-      case 'url':
-        setError('url', {
-          type: REFUSED,
-          message: textAllowed
-            ? t('recipes.captureLinkRefused')
-            : t('recipes.captureLinkUnreadable'),
-        });
-        return;
-      case 'text':
-        setError('text', {
-          type: REFUSED,
-          message: t('recipes.captureTextTooLong'),
-        });
-        return;
-      case 'sourceUrl':
-        setError('sourceUrl', {
-          type: REFUSED,
-          message: t('recipes.captureLinkInvalid'),
-        });
-        return;
-      case 'photos':
-      case null:
-        setFailure(
-          errorCopy(refusal.error, t, t('recipes.captureFailedUnavailable')),
-        );
-    }
-  };
-
   const send = handleSubmit(async values => {
-    const outcome = await onSend(
-      kind === 'link'
-        ? { source: 'url', url: values.url }
-        : {
-            source: 'text',
-            text: values.text,
-            ...(values.sourceUrl ? { sourceUrl: values.sourceUrl } : {}),
-          },
-    );
-    switch (outcome.kind) {
-      case 'started':
-        onClose();
-        return;
-      case 'limited':
-        setFailure(t('recipes.captureLimited'));
-        return;
-      case 'refused':
-        showRefusal(outcome);
+    const outcome = await onSend(captureRequestOf(kind, values));
+    if (outcome.kind === 'started') {
+      onClose();
+      return;
     }
+    const { field, message } = captureRefusal(outcome, t, { textAllowed });
+    if (field === null || field === 'photos') setFailure(message);
+    else setError(field, { type: REFUSED, message });
   }, reportValidationErrors);
 
   return (

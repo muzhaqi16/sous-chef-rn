@@ -9,28 +9,22 @@ import { backoffDelay, sleep } from '#utils/backoff';
 import { getDeviceLocale } from '#utils/deviceLocale';
 import { RecipeCaptureReadersFragmentDoc } from '#graphql/readers/recipeCaptureReaders.generated';
 import type { CreateRecipeCaptureInput } from '#graphql/generated/schemaTypes';
+import type { CaptureRequest } from '#features/recipes/domain/capture';
 import { CreateRecipeCaptureDocument } from './useRecipeCapture.generated';
 import { useCaptureOutcomeReporter } from './useCaptureOutcomeReporter';
 import {
   captureSummaryOf,
   classifyCaptureCreate,
   type CaptureCreateResult,
+  type CaptureNotStarted,
 } from '#features/recipes/utils/recipeCaptureOutcome';
 import {
   useRecipeCaptureActions,
   type CaptureEntry,
-  type CaptureSource,
 } from '#features/recipes/store/recipeCaptureStore';
 
-export type CaptureRequest =
-  | { source: Extract<CaptureSource, 'url'>; url: string }
-  | { source: Extract<CaptureSource, 'text'>; text: string; sourceUrl?: string }
-  | { source: Extract<CaptureSource, 'photo'>; photoKeys: string[] };
-
 /** How a send ended for the sheet that made it: started, or why it did not. */
-export type CaptureStart =
-  | { kind: 'started' }
-  | Extract<CaptureCreateResult, { kind: 'refused' | 'limited' }>;
+export type CaptureStart = { kind: 'started' } | CaptureNotStarted;
 
 const RESENDS = 3;
 const RESEND_BASE_MS = 2000;
@@ -64,7 +58,7 @@ function describeRequest(request: CaptureRequest): {
       };
     }
     case 'photo':
-      return { input: { photos: request.photoKeys }, label: null };
+      return { input: { photos: [...request.photoKeys] }, label: null };
   }
 }
 

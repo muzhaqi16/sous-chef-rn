@@ -36,6 +36,12 @@ const tGlobal = translateIn('recipes');
  */
 export type RecipeEmptyReason = 'offline' | 'unfinished' | 'noMatch' | 'idle';
 
+/**
+ * By name, or by what the pantry holds. The API cannot combine the two, so they
+ * are modes; the filters narrow either.
+ */
+export type RecipeSearchMode = 'name' | 'ingredients';
+
 /** Says why a search showed less than it could, in the screen's words. */
 function presentSearchOutcome(outcome: SearchOutcome): void {
   if (outcome.status === 'shown') {
@@ -144,6 +150,20 @@ export function useRecipeScreen() {
     },
     activeFilters.mealType,
   );
+
+  // The server matches a pantry's food to recipes.
+  const canSearchByPantry = discovery.hasPantryItems && !needsAccount;
+  const [chosenSearchMode, setSearchMode] = useState<RecipeSearchMode>('name');
+  const searchMode: RecipeSearchMode = canSearchByPantry
+    ? chosenSearchMode
+    : 'name';
+  // A search belongs to the mode that ran it, so switching modes drops it and
+  // the list returns to suggestions. The picked ingredients stay picked.
+  const switchSearchMode = (mode: RecipeSearchMode) => {
+    if (mode === searchMode) return;
+    recipeSearch.clear();
+    setSearchMode(mode);
+  };
 
   const { waitingForApi, retry: retrySearch } = recipeSearch;
   useEffect(() => {
@@ -311,12 +331,14 @@ export function useRecipeScreen() {
     // Data
     discovery,
     pantryItems: discovery.pantryItems,
-    hasPantryItems: discovery.hasPantryItems,
     discoveryHasMore: discovery.discoveryHasMore,
     loadMoreDiscovery: discovery.loadMoreDiscovery,
     items,
 
     // Search state
+    canSearchByPantry,
+    searchMode,
+    switchSearchMode,
     searchQuery,
     searchResults,
     searchPerformed,

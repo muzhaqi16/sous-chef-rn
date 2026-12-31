@@ -1,5 +1,6 @@
 import { object, string, type ObjectSchema } from 'yup';
 import { translateIn } from '#i18n';
+import type { CaptureRequest } from '#features/recipes/domain/capture';
 import { httpUrl } from './recipeFormConfig';
 
 const t = translateIn('recipes');
@@ -46,3 +47,12 @@ export const captureFormSchema: ObjectSchema<CaptureFormValues> = object({
     ),
   sourceUrl: httpUrl('recipes.captureLinkInvalid'),
 });
+
+/** What the sheet sends: the field it shows, and for text the post it came from. */
+export const captureRequestOf = (
+  kind: CaptureSheetKind,
+  { url, text, sourceUrl }: CaptureFormValues,
+): CaptureRequest =>
+  kind === 'link'
+    ? { source: 'url', url }
+    : { source: 'text', text, ...(sourceUrl ? { sourceUrl } : {}) };

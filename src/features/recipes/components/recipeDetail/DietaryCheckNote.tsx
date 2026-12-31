@@ -5,6 +5,7 @@ import { Card } from '#components/atoms/Card';
 import { Text } from '#components/atoms/Text';
 import type { HouseholdCheck } from '#domain/dietary';
 import { HouseholdUncheckedNote } from '#features/profile/ui/HouseholdUncheckedNote';
+import { dietaryNote } from '#features/recipes/domain/dietaryNote';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 
@@ -36,21 +37,25 @@ export const DietaryCheckNote: React.FC<DietaryCheckNoteProps> = ({
   const { t } = useTranslation('recipes');
   const withoutAccount = useUsesWithoutAccount();
 
-  // With nothing to check for, an account would add nothing to say here.
-  if (withoutAccount && !restrictionsApply) return null;
+  const note = dietaryNote({
+    check,
+    flagged,
+    breaksDiet,
+    restrictionsApply,
+    withoutAccount,
+  });
+  if (!note) return null;
 
-  if (check === 'unchecked' || check === 'failed') {
+  if (note.kind === 'notRun') {
     return (
       <HouseholdUncheckedNote
-        check={check}
+        check={note.check}
         restrictionsApply={restrictionsApply}
         onRetry={onRetry}
         testID={recipesTestIDs.householdUnchecked}
       />
     );
   }
-  const isStale = check === 'stale' && (flagged || restrictionsApply);
-  if (!isStale && !breaksDiet) return null;
 
   return (
     <Card
@@ -66,7 +71,7 @@ export const DietaryCheckNote: React.FC<DietaryCheckNoteProps> = ({
           {t('recipes.breaksDiet')}
         </Text>
       ) : null}
-      {isStale ? (
+      {note.isStale ? (
         <Text role="caption" tone="secondary">
           {t('dietaryAlerts.stale')}
         </Text>

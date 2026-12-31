@@ -5,35 +5,19 @@ import { useTranslation } from '#i18n';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
-import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
 import {
-  DIET_OPTIONS,
-  INTOLERANCE_OPTIONS,
-  MEAL_TYPES,
-  filterOptionLabelKey,
-  type RecipeFilterOption,
+  activeFilterList,
+  type RecipeFilters,
+  type RemovableFilterKind,
 } from '#features/recipes/utils/recipeFilterOptions';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import { Chip } from '#components/molecules/Chip';
 
-export type RemovableFilterKind =
-  | 'diet'
-  | 'intolerance'
-  | 'mealType'
-  | 'maxReadyTime';
-
 interface ActiveFilterChipsRowProps {
   filters: RecipeFilters;
   onRemoveFilter: (kind: RemovableFilterKind, value?: string) => void;
   onClearAll: () => void;
-}
-
-interface ChipDescriptor {
-  key: string;
-  label: string;
-  kind: RemovableFilterKind;
-  value?: string;
 }
 
 /**
@@ -49,52 +33,7 @@ export const ActiveFilterChipsRow: React.FC<ActiveFilterChipsRowProps> = ({
   const { t } = useTranslation('recipes');
   const [expanded, setExpanded] = useState(false);
 
-  // A value no option lists (an enum member added after this build) shows as written.
-  const labelFor = <V extends string>(
-    options: readonly RecipeFilterOption<V>[],
-    value: V,
-  ) => {
-    const labelKey = filterOptionLabelKey(options, value);
-    return labelKey ? t(labelKey) : value;
-  };
-
-  const chips: ChipDescriptor[] = [
-    ...filters.diet.map(
-      (value): ChipDescriptor => ({
-        key: `diet-${value}`,
-        label: labelFor(DIET_OPTIONS, value),
-        kind: 'diet',
-        value,
-      }),
-    ),
-    ...filters.intolerances.map(
-      (value): ChipDescriptor => ({
-        key: `intolerance-${value}`,
-        label: labelFor(INTOLERANCE_OPTIONS, value),
-        kind: 'intolerance',
-        value,
-      }),
-    ),
-    ...(filters.mealType
-      ? [
-          {
-            key: `mealType-${filters.mealType}`,
-            label: labelFor(MEAL_TYPES, filters.mealType),
-            kind: 'mealType',
-          } satisfies ChipDescriptor,
-        ]
-      : []),
-    ...(filters.maxReadyTime
-      ? [
-          {
-            key: `maxReadyTime-${filters.maxReadyTime}`,
-            label: t('recipes.maxTimeChip', { count: filters.maxReadyTime }),
-            kind: 'maxReadyTime',
-          } satisfies ChipDescriptor,
-        ]
-      : []),
-  ];
-
+  const chips = activeFilterList(filters, t);
   if (chips.length === 0) return null;
 
   return (

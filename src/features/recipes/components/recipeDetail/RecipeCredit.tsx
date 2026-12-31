@@ -2,10 +2,10 @@ import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { firstNonBlank } from '#domain/firstNonBlank';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
+import { recipeCredit } from '#features/recipes/utils/recipePageText';
 
 interface RecipeCreditProps {
   author?: string;
@@ -25,12 +25,9 @@ export const RecipeCredit: React.FC<RecipeCreditProps> = ({
   onOpenSource,
 }) => {
   const { t } = useTranslation('recipes');
-  const url = firstNonBlank(sourceUrl);
-  const source =
-    firstNonBlank(sourceName) ??
-    (url && !author ? t('recipes.externalSource') : undefined);
-
-  if (!author && !source) return null;
+  const credit = recipeCredit({ author, sourceName, sourceUrl }, t);
+  if (!credit) return null;
+  const { lines, url } = credit;
 
   return (
     <Pressable
@@ -41,16 +38,11 @@ export const RecipeCredit: React.FC<RecipeCreditProps> = ({
       onPress={onOpenSource}
       disabled={!url}
     >
-      {!!author && (
-        <Text role="caption" style={styles.creditText}>
-          {t('recipes.byAuthor', { author })}
+      {lines.map(line => (
+        <Text key={line} role="caption" style={styles.creditText}>
+          {line}
         </Text>
-      )}
-      {!!source && (
-        <Text role="caption" style={styles.creditText}>
-          {t('recipes.recipeFrom', { source })}
-        </Text>
-      )}
+      ))}
       {!!url && (
         <View style={styles.viewOriginalLink}>
           <Text role="label" style={styles.viewOriginalText}>

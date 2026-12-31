@@ -1,5 +1,7 @@
 import type { TranslationKey } from '#i18n';
+import type { Translate } from '#i18n/types';
 import type { Refusal } from '#domain/refusal';
+import { errorCopy } from '#services/errorService';
 import type {
   CaptureFailure,
   CaptureField,
@@ -177,4 +179,43 @@ export function classifyCaptureCreate({
     return { kind: 'refused', field, error };
   }
   return { kind: 'resend' };
+}
+
+/** A capture that did not start: the day's allowance is spent, or it was refused. */
+export type CaptureNotStarted = Extract<
+  CaptureCreateResult,
+  { kind: 'refused' | 'limited' }
+>;
+
+/**
+ * Why a capture did not start, in words, and the input it lands on, where the
+ * person can fix it; no field, and it is about the capture as a whole.
+ */
+export function captureRefusal(
+  outcome: CaptureNotStarted,
+  t: Translate<'recipes'>,
+  /** The page's text can be pasted in place of a link the API refuses. */
+  { textAllowed = false }: { textAllowed?: boolean } = {},
+): { field: CaptureField | null; message: string } {
+  if (outcome.kind === 'limited') {
+    return { field: null, message: t('recipes.captureLimited') };
+  }
+  const { field } = outcome;
+  switch (field) {
+    case 'url':
+      return {
+        field,
+        message: textAllowed
+          ? t('recipes.captureLinkRefused')
+          : t('recipes.captureLinkUnreadable'),
+      };
+    case 'text':
+      return { field, message: t('recipes.captureTextTooLong') };
+    case 'sourceUrl':
+      return { field, message: t('recipes.captureLinkInvalid') };
+    case 'photos':
+      return { field, message: t('recipes.capturePhotosRefused') };
+    case null:
+      return { field, message: errorCopy(outcome.error, t, t(UNAVAILABLE)) };
+  }
 }

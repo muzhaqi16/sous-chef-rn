@@ -12,6 +12,19 @@ import type {
 } from '#entities/recipe/domain/recipeCategories';
 import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
 
+/**
+ * How much of a recipe there is to show. A catalog recipe the API has not
+ * fetched carries only its name and image: `pending` until a save brings the
+ * rest in, `unavailable` when its provider does not have it. Offline, one never
+ * opened on this device is `held`: what the row showed.
+ */
+export type RecipeDetails =
+  | 'complete'
+  | 'opening'
+  | 'pending'
+  | 'unavailable'
+  | 'held';
+
 /** One ingredient line as its author wrote it. */
 export interface RecipeLineContent {
   readonly name: string;

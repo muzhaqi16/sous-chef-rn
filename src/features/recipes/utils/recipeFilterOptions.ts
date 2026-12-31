@@ -2,8 +2,9 @@
 // translated chip label. Shared by RecipeFilterSheet (selection UI) and
 // ActiveFilterChipsRow (active-filter display).
 
-import { isLifestyleDiet } from '#domain/dietary';
+import { isLifestyleDiet, withDietPicked } from '#domain/dietary';
 import type { TranslationKey } from '#i18n';
+import type { Translate } from '#i18n/types';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { RecipeCategory } from '#entities/recipe/domain/recipeCategories';
 
@@ -85,10 +86,102 @@ export const MEAL_TYPES: RecipeFilterOption<MealTypeCategory>[] = [
   { labelKey: 'labels.dessert', value: 'DESSERT' },
 ];
 
+/** The longest times a search offers, in minutes. */
+export const COOK_TIMES = [15, 30, 45, 60];
+
 /** The i18n label key for a filter value; undefined for a value no option lists. */
-export function filterOptionLabelKey<V extends string>(
+function filterOptionLabelKey<V extends string>(
   options: readonly RecipeFilterOption<V>[],
   value: V,
 ): TranslationKey<'recipes'> | undefined {
   return options.find(option => option.value === value)?.labelKey;
+}
+
+const sameMembers = <V>(a: readonly V[], b: readonly V[]): boolean =>
+  a.length === b.length && a.every(value => b.includes(value));
+
+/** Whether a search by either would ask the same. */
+export const sameFilters = (a: RecipeFilters, b: RecipeFilters): boolean =>
+  a.mealType === b.mealType &&
+  a.maxReadyTime === b.maxReadyTime &&
+  sameMembers(a.diet, b.diet) &&
+  sameMembers(a.intolerances, b.intolerances);
+
+/**
+ * A diet picked or taken back. A pick replaces only the diet of its group it
+ * rules out (Vegan replaces Vegetarian; Keto sits beside it); constraints stack.
+ */
+export const withDietToggled = (
+  filters: RecipeFilters,
+  diet: Diet,
+): RecipeFilters => ({
+  ...filters,
+  diet: filters.diet.includes(diet)
+    ? filters.diet.filter(held => held !== diet)
+    : withDietPicked(filters.diet, diet),
+});
+
+export type RemovableFilterKind =
+  | 'diet'
+  | 'intolerance'
+  | 'mealType'
+  | 'maxReadyTime';
+
+/** One filter a search took, worded, and what takes it off. */
+export interface ActiveFilter {
+  key: string;
+  label: string;
+  kind: RemovableFilterKind;
+  value?: string;
+}
+
+export function activeFilterList(
+  filters: RecipeFilters,
+  t: Translate<'recipes'>,
+): ActiveFilter[] {
+  // A value no option lists (an enum member added after this build) shows as written.
+  const labelFor = <V extends string>(
+    options: readonly RecipeFilterOption<V>[],
+    value: V,
+  ) => {
+    const labelKey = filterOptionLabelKey(options, value);
+    return labelKey ? t(labelKey) : value;
+  };
+  const { diet, intolerances, mealType, maxReadyTime } = filters;
+  return [
+    ...diet.map(
+      (value): ActiveFilter => ({
+        key: `diet-${value}`,
+        label: labelFor(DIET_OPTIONS, value),
+        kind: 'diet',
+        value,
+      }),
+    ),
+    ...intolerances.map(
+      (value): ActiveFilter => ({
+        key: `intolerance-${value}`,
+        label: labelFor(INTOLERANCE_OPTIONS, value),
+        kind: 'intolerance',
+        value,
+      }),
+    ),
+    ...(mealType
+      ? [
+          {
+            key: `mealType-${mealType}`,
+            label: labelFor(MEAL_TYPES, mealType),
+            kind: 'mealType',
+          } satisfies ActiveFilter,
+        ]
+      : []),
+    ...(maxReadyTime
+      ? [
+          {
+            key: `maxReadyTime-${maxReadyTime}`,
+            label: t('recipes.maxTimeChip', { count: maxReadyTime }),
+            kind: 'maxReadyTime',
+          } satisfies ActiveFilter,
+        ]
+      : []),
+  ];
 }
