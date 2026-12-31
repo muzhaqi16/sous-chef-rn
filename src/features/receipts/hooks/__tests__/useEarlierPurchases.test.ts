@@ -124,6 +124,23 @@ describe('useEarlierPurchases', () => {
     expect(result.current.purchases.map(({ id }) => id)).toEqual([EGGS]);
   });
 
+  it('offers none, and says so, where a later page fails', async () => {
+    const server = new EdgeServer().answersFrom(
+      EarlierPurchasesOfItemDocument,
+      (variables: OperationVariables) => {
+        if (variables.after) throw new Error('Network request failed');
+        return purchasesAnswer(
+          [purchase(EGGS, '2026-11-15T15:00:00.000Z', ME)],
+          'c1',
+        );
+      },
+    );
+    const { result } = onDevice(() => useEarlierPurchases('item-eggs'), server);
+    await server.answered(EarlierPurchasesOfItemDocument, 2);
+
+    expect(result.current).toEqual({ purchases: [], state: 'error' });
+  });
+
   // Offering none would read as "you bought none".
   it('says it could not check, offline or not', async () => {
     const server = new EdgeServer().fails(

@@ -823,6 +823,9 @@ Always pass `isFetchingMore` — without it the footer falls back to `hasMore`
 and shows persistent skeleton rows at the bottom of a list that merely _has_
 another page, which reads as flicker.
 
+A connection needed whole, such as a plan's figures or a template's use, reads
+its later pages with `useRemainingPages` (`src/hooks/utils/useRemainingPages.ts`).
+
 New paginated connections use `mergeConnectionByNodeId()` for merge logic, and
 `extractNodes()` to read edges.
 

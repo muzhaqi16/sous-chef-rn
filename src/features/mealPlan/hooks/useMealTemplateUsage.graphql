@@ -1,8 +1,9 @@
 # How many plans were made from each template. The server counts it without
 # stepping the template's version, so it is read online each time the browser
-# opens, for every card at once, never held (`docs/data-tiers.md`).
-query MealTemplateUsage {
-  mealTemplatesConnection(first: 100) {
+# opens, for every card at once, never held (`docs/data-tiers.md`). Templates
+# past the server's largest page, 100, follow `$after`.
+query MealTemplateUsage($after: String) {
+  mealTemplatesConnection(first: 100, after: $after) {
     edges {
       node {
         id
@@ -11,6 +12,7 @@ query MealTemplateUsage {
     }
     pageInfo {
       hasNextPage
+      endCursor
     }
   }
 }
