@@ -1,24 +1,20 @@
 import type { Ref } from 'react';
 import type { NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
-import type { LocationFilter } from '#features/pantry/utils/pantryFilters';
-import type { ChipOption } from '#components/molecules/ChipScrollRow';
+import type {
+  LocationFilter,
+  PantryTab,
+} from '#features/pantry/utils/pantryFilters';
 import type {
   PantrySortOption,
   PantrySortDirection,
 } from '#features/pantry/domain/pantrySort';
-import type { DataState } from '#hooks/app/useDataState';
+import type { PantryItemsFailure } from '#features/pantry/hooks/usePantryScreen';
 import type { PantryListNode } from './renderItem';
 
 // Aliases of the pantry's sort enums, so the display and the account's order
 // share one source of truth.
 export type SortOption = PantrySortOption;
 export type SortDirection = PantrySortDirection;
-
-/** A failed items read; it replaces the empty state, which would claim none exist. */
-export interface PantryItemsFailure {
-  state: Extract<DataState, 'error' | 'offline'>;
-  onRetry: () => void;
-}
 
 export interface PantryContentRef {
   scrollToTop(): void;
@@ -37,7 +33,7 @@ export interface PantryContentProps {
   locationCounts: Record<string, number>;
 
   /** Falls back to `getDefaultPantryTabs()`. */
-  tabs?: ChipOption<LocationFilter>[];
+  tabs?: PantryTab[];
   onAddLocation?: () => void;
 
   searchQuery: string;
@@ -92,7 +88,7 @@ export interface PantryEmptyStateProps {
   searchQuery: string;
   itemCount: number;
   locationFilter: LocationFilter;
-  tabs: ChipOption<LocationFilter>[];
+  tabs: PantryTab[];
   onAddItem?: () => void;
   /** Why the member may not add, which the greyed action says. */
   addDisabledReason?: string;

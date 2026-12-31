@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import { StyleSheet, withUnistyles } from 'react-native-unistyles';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { AppPressable } from '#components/atoms/AppPressable';
@@ -12,9 +12,6 @@ import { useUsesWithoutAccount } from '#store/useAppStore';
 import { TrendLineChart as BaseTrendLineChart } from '#features/pantry/components/charts/TrendLineChart';
 import { TopItemsBarChart as BaseTopItemsBarChart } from '#features/pantry/components/charts/TopItemsBarChart';
 import type { usePantryAnalytics } from '#features/pantry/hooks/usePantryAnalytics';
-import type { Translate } from '#i18n/types';
-import { isOwnKey } from '#domain/isOwnKey';
-import type { UsageSource } from '#entities/pantryItem/domain/usage';
 
 // Wrapped only so `uniProps` type-checks at the call sites; no static theme
 // mapping — every theme read happens via `uniProps={t => ({ … })}`.
@@ -27,66 +24,6 @@ export type AnalyticsResult = ReturnType<typeof usePantryAnalytics>;
 export interface SharedTabProps {
   refreshing: boolean;
   onRefresh: () => void;
-}
-
-// The server can send a member newer than this build's codegen; with no copy
-// here it reads as unknown, never as the raw member.
-const SOURCE_LABEL_KEYS: Record<UsageSource, TranslationKey<'pantry'>> = {
-  MANUAL: 'pantryAnalytics.sourceManual',
-  RECIPE_AUTO: 'pantryAnalytics.sourceRecipeAuto',
-  RECIPE_MANUAL: 'pantryAnalytics.sourceRecipeManual',
-  TRANSFER: 'usagePurpose.TRANSFER',
-  WASTE: 'usagePurpose.WASTE',
-};
-
-interface ItemTotal {
-  itemId: string;
-  count: number;
-  valueByCurrency?: readonly { currencyCode: string; amount: number }[];
-}
-
-/**
- * One row per item, most first. An item used from stacks in two units comes
- * back as one entry per unit, and `count` is a number of events, so they add.
- */
-export function totalsByItem<T extends ItemTotal>(entries: readonly T[]): T[] {
-  const merged = new Map<string, T>();
-  for (const entry of entries) {
-    const held = merged.get(entry.itemId);
-    if (!held) {
-      merged.set(entry.itemId, entry);
-      continue;
-    }
-    const amounts = new Map<string, number>();
-    for (const { currencyCode, amount } of [
-      ...(held.valueByCurrency ?? []),
-      ...(entry.valueByCurrency ?? []),
-    ]) {
-      amounts.set(currencyCode, (amounts.get(currencyCode) ?? 0) + amount);
-    }
-    merged.set(entry.itemId, {
-      ...held,
-      count: held.count + entry.count,
-      ...(held.valueByCurrency || entry.valueByCurrency
-        ? {
-            valueByCurrency: [...amounts].map(([currencyCode, amount]) => ({
-              currencyCode,
-              amount,
-            })),
-          }
-        : {}),
-    });
-  }
-  return [...merged.values()].sort((a, b) => b.count - a.count);
-}
-
-export function formatSource(
-  source: UsageSource,
-  t: Translate<'pantry'>,
-): string {
-  return isOwnKey(SOURCE_LABEL_KEYS, source)
-    ? t(SOURCE_LABEL_KEYS[source])
-    : t('labels.unknown');
 }
 
 /**

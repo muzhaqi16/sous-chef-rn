@@ -55,7 +55,7 @@ import {
   startTutorialSession,
   tutorialSession,
   useTutorialSession,
-} from '#hooks/ui/tutorialSession';
+} from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';

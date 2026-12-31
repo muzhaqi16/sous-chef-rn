@@ -44,12 +44,24 @@ export function resolveCurrency(
   return firstNonBlank(code, preferred) ?? DEFAULT_CURRENCY;
 }
 
+/** One total per currency, never one across them, in the order they first appear. */
+export function addByCurrency(amounts: readonly Money[]): Money[] {
+  const totals = new Map<string, number>();
+  for (const { currencyCode, amount } of amounts) {
+    totals.set(currencyCode, (totals.get(currencyCode) ?? 0) + amount);
+  }
+  return [...totals].map(([currencyCode, amount]) => ({
+    currencyCode,
+    amount,
+  }));
+}
+
 /**
  * Amounts in different currencies are never summed. Undefined when there are
  * none, which a caller shows as unknown or omits, never as zero.
  */
 export function moneyByCurrency(
-  amounts: readonly { currencyCode: string; amount: number }[],
+  amounts: readonly Money[],
   format: FormatCurrency,
 ): string | undefined {
   if (amounts.length === 0) return undefined;

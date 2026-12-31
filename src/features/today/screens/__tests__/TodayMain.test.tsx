@@ -13,7 +13,7 @@ import { addDaysToKey } from '#domain/dateKey';
 import { kitTestIDs } from '#components/testIDs';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
 import * as tutorialSequence from '#hooks/ui/useTutorialSequence';
-import { tutorialSession } from '#hooks/ui/tutorialSession';
+import { tutorialSession } from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { anAccount } from '#/test-utils/builders/account';

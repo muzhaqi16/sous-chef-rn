@@ -133,7 +133,7 @@ const CASES: Case[] = [
   },
   {
     label: 'a row type, from a kit hook',
-    filePath: 'src/hooks/ui/tutorialSession.ts',
+    filePath: 'src/hooks/app/tutorialSession.ts',
     code: "import type { PantryItemRow as X } from '#entities/pantryItem/pantryRows.generated';\nexport type Y = X;\n",
     rule: VIEW_MODEL,
     blocked: true,

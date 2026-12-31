@@ -30,7 +30,7 @@ import {
 import {
   startTutorialSession,
   useTutorialSession,
-} from '#hooks/ui/tutorialSession';
+} from '#hooks/app/tutorialSession';
 import { kitTestIDs } from '#components/testIDs';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { onboardingScreens } from '../registration';

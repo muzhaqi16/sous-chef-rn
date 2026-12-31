@@ -3,6 +3,7 @@ import { View, ScrollView } from 'react-native';
 import { moneyByCurrency } from '#domain/money';
 import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { formatPercent } from '#utils/formatters/number';
+import { totalsByItem } from '#features/pantry/domain/analytics';
 import { wasteReasonLabel } from '#features/pantry/utils/wasteReasons';
 import { useTranslation } from '#i18n';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
@@ -12,7 +13,6 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
 import { BreakdownPieChart } from '#features/pantry/components/charts/BreakdownPieChart';
 import {
-  totalsByItem,
   AnalyticsSummaryCard,
   OfflineTabState,
   TopItemsBarChart,

@@ -9,15 +9,18 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import { Text } from '#components/atoms/Text';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
-import type { PeriodGranularity } from '#features/pantry/domain/analytics';
-import { safeParseDate } from '#utils/dateUtils';
-import { formatMonthDay, formatMonthYear } from '#utils/formatters/date';
+import {
+  totalsByItem,
+  type PeriodGranularity,
+} from '#features/pantry/domain/analytics';
+import {
+  costUnitLabel,
+  periodText,
+} from '#features/pantry/utils/analyticsText';
 import {
   formatQuantityDisplay,
   formatQuantityForDisplay,
-  unitLabel,
   type ShownUnit,
-  type UnitLabelSource,
 } from '#utils/formatQuantity';
 import {
   AnalyticsSummaryCard,
@@ -25,24 +28,8 @@ import {
   OfflineTabState,
   TopItemsBarChart,
   styles,
-  totalsByItem,
 } from './shared';
 import type { AnalyticsResult, SharedTabProps } from './shared';
-
-/**
- * `periodLabel` is the period's first day or month on the household's calendar
- * (`2026-09-14`, `2026-09`), read as a date and written in the app's language.
- */
-const formatPeriod = (
-  label: string,
-  granularity: PeriodGranularity,
-): string => {
-  const date = safeParseDate(label);
-  if (!date) return '';
-  return granularity === 'MONTHLY'
-    ? formatMonthYear(date)
-    : formatMonthDay(date);
-};
 
 /** The periods the tab lists, the latest last. */
 const LISTED_PERIODS = 7;
@@ -52,12 +39,6 @@ const totalIn = (
   total: number | null | undefined,
   unit: ShownUnit | null | undefined,
 ): string | null => (total == null ? null : formatQuantityDisplay(total, unit));
-
-/** What a cost is per ("lata"): its unit, else the symbol it was tallied by. */
-const costUnitOf = (cost: {
-  unit: UnitLabelSource | null;
-  unitSymbol: string | null;
-}): string => unitLabel(cost.unit ?? { symbol: cost.unitSymbol });
 
 /** The pantry analytics tab for every movement, as a running log. */
 export const LedgerTab: React.FC<
@@ -91,7 +72,7 @@ export const LedgerTab: React.FC<
 
   const ledgerPeriodData =
     ledgerData?.periodData.slice(-LISTED_PERIODS).map(period => ({
-      date: formatPeriod(period.periodLabel, ledgerGranularity),
+      date: periodText(period.periodLabel, ledgerGranularity),
       // Counts of each movement: amounts in different units do not add.
       additions: period.additionCount,
       consumptions: period.consumptionCount,
@@ -233,9 +214,9 @@ export const LedgerTab: React.FC<
                   icon="calculator-outline"
                   uniProps={theme => ({ color: theme.colors.warning })}
                   subtitle={
-                    costUnitOf(onlyUnitCost)
+                    costUnitLabel(onlyUnitCost)
                       ? t('pantryAnalytics.perUnit', {
-                          unit: costUnitOf(onlyUnitCost),
+                          unit: costUnitLabel(onlyUnitCost),
                         })
                       : undefined
                   }
@@ -259,10 +240,10 @@ export const LedgerTab: React.FC<
                     <Text role="bodyStrong">
                       {money(cost.cost.amount, cost.cost.currencyCode)}
                     </Text>
-                    {!!costUnitOf(cost) && (
+                    {!!costUnitLabel(cost) && (
                       <Text role="caption" tone="secondary">
                         {t('pantryAnalytics.perUnit', {
-                          unit: costUnitOf(cost),
+                          unit: costUnitLabel(cost),
                         })}
                       </Text>
                     )}

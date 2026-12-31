@@ -30,7 +30,7 @@ import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/Spo
 import { InlineTourHint } from '#components/molecules/InlineTourHint';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useTutorialSession } from '#hooks/ui/tutorialSession';
+import { useTutorialSession } from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import {
   useHasOwnRecipe,

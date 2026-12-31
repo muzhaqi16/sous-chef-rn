@@ -9,25 +9,28 @@ import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStora
 import { usePantrySort } from '#features/pantry/hooks/usePantrySort';
 import {
   type LocationFilter,
+  type PantryTab,
   filterByLocation,
+  getDefaultPantryTabs,
 } from '#features/pantry/utils/pantryFilters';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { endSpansAtPaint, startSpan } from '#utils/measureMarks';
-import { useDataState } from '#hooks/app/useDataState';
-import type { ChipOption } from '#components/molecules/ChipScrollRow';
-import { getDefaultPantryTabs } from '#features/pantry/components/pantryDisplay/constants';
-import type { PantryItemsFailure } from '#features/pantry/components/pantryDisplay/types';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 import type {
   PantrySortOption,
   PantrySortDirection,
 } from '#features/pantry/domain/pantrySort';
 
+/** A failed items read; it replaces the empty state, which would claim none exist. */
+export interface PantryItemsFailure {
+  state: Extract<DataState, 'error' | 'offline'>;
+  onRetry: () => void;
+}
+
 /** Facade hook for PantryMain: the screen only renders and wires navigation. */
 export function usePantryScreen() {
   const { t } = useTranslation('pantry');
-  // 1. User info
-
-  // 2. Home/pantry resolution
+  // Home/pantry resolution
   const {
     pantry,
     pantries,
@@ -41,14 +44,14 @@ export function usePantryScreen() {
     isReady,
   } = useCurrentPantry();
 
-  // 3. The pantry's sort, the account's
+  // The pantry's sort, the account's
   const {
     option: pantrySortOption,
     direction: pantrySortDirection,
     setSort,
   } = usePantrySort();
 
-  // 4. Location filter + pantry read + search, all over the stacks held
+  // Location filter + pantry read + search, all over the stacks held
   const [locationFilter, setLocationFilter] = useState<LocationFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -81,7 +84,7 @@ export function usePantryScreen() {
     ? foodsOutFound.flat().length
     : pantryItems.length;
 
-  // 5. Create storage location + tab construction + count merging
+  // Create storage location + tab construction + count merging
   const { createLocation, creating: creatingLocation } =
     useCreateStorageLocation(selectedHomeId ?? undefined);
 
@@ -99,31 +102,29 @@ export function usePantryScreen() {
       .map(location => location.name.trim().toLowerCase())
       .filter((name, index, names) => names.indexOf(name) !== index),
   );
-  const customTabs: ChipOption<LocationFilter>[] = pantryStorageLocations.map(
-    location => {
-      const parent = location.parentName;
-      const shared = sharedNames.has(location.name.trim().toLowerCase());
-      return {
-        key: location.id,
-        label:
-          shared && parent
-            ? t('pantryScreen.locationInParent', {
-                parent,
-                name: location.name,
-              })
-            : location.name,
-      };
-    },
-  );
+  const customTabs: PantryTab[] = pantryStorageLocations.map(location => {
+    const parent = location.parentName;
+    const shared = sharedNames.has(location.name.trim().toLowerCase());
+    return {
+      key: location.id,
+      label:
+        shared && parent
+          ? t('pantryScreen.locationInParent', {
+              parent,
+              name: location.name,
+            })
+          : location.name,
+    };
+  });
 
   // Only when something is in it. The API counts a DELIBERATE shelf-stable
   // choice as ambient, so an unassigned item has no other tab to appear
   // under — but most pantries have none, and an always-empty tab is noise.
-  const unassignedTabs: ChipOption<LocationFilter>[] = isOffered('unassigned')
+  const unassignedTabs: PantryTab[] = isOffered('unassigned')
     ? [{ key: 'unassigned', label: t('pantryScreen.tabUnassigned') }]
     : [];
 
-  const combinedTabs: ChipOption<LocationFilter>[] = [
+  const combinedTabs: PantryTab[] = [
     ...defaultTabs,
     ...unassignedTabs,
     ...customTabs,
@@ -135,7 +136,7 @@ export function usePantryScreen() {
     ...locationCounts,
   };
 
-  // 6. Derived states
+  // Derived states
   const noHomeSelected =
     isReady && !selectedHomeId && homeCount !== null && homeCount > 0;
   const noHomes = isReady && !selectedHomeId && homeCount === 0;
@@ -157,7 +158,7 @@ export function usePantryScreen() {
   const isLoadingInitial =
     (!isReady || loading || pantriesPending) && pantryItems.length === 0;
 
-  // 7. Sort change handler
+  // Sort change handler
   const handleSortChange = (
     option: PantrySortOption,
     direction: PantrySortDirection,

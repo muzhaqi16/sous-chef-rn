@@ -1,4 +1,5 @@
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import type { Translate } from '#i18n/types';
 
 export type BuiltInLocationFilter =
   | 'all'
@@ -37,3 +38,26 @@ export function filterByLocation<
     }
   });
 }
+
+/** A filter the pantry offers, and its name. */
+export interface PantryTab {
+  key: LocationFilter;
+  label: string;
+}
+
+// A function of the caller's `t`, not a const: a const would keep the language
+// the module loaded in, and the module's own `t` the one a caller first
+// rendered in.
+export const getDefaultPantryTabs = (
+  translate: Translate<'pantry'>,
+  /** Whether something is out of stock, or a person is looking at what is. */
+  { outOfStock = false } = {},
+): PantryTab[] => [
+  { key: 'all', label: translate('pantryScreen.tabAll') },
+  ...(outOfStock
+    ? [{ key: 'outOfStock', label: translate('pantryScreen.tabOutOfStock') }]
+    : []),
+  { key: 'fridge', label: translate('storageState.REFRIGERATED') },
+  { key: 'freezer', label: translate('storageState.FROZEN') },
+  { key: 'pantry', label: translate('storageState.AMBIENT') },
+];

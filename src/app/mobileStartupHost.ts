@@ -12,7 +12,7 @@ import { getApolloClient } from '#apollo/clientRegistry';
 import { addPackage, EMPTY_SCAN_LIST } from '#features/pantry/domain/scanList';
 import { changeScanList } from '#features/pantry/store/scanListStore';
 import { suppressFeatureHintsForE2E } from '#hooks/settings/useFeatureHint';
-import { tutorialSession } from '#hooks/ui/tutorialSession';
+import { tutorialSession } from '#hooks/app/tutorialSession';
 import { HapticService } from '#services/haptic/HapticService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
 import { MemoryMonitor } from '#services/performance/MemoryMonitor';

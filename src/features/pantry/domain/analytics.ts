@@ -1,5 +1,5 @@
 import type { DaySpan } from '#domain/dateKey';
-import type { Money } from '#domain/money';
+import { addByCurrency, type Money } from '#domain/money';
 import type {
   UsagePurpose,
   UsageSource,
@@ -63,6 +63,38 @@ export interface RankedFood {
   readonly imageUrl: string | null;
   readonly count: number;
   readonly unitName: string | null;
+}
+
+/**
+ * One row per food, most first. A food moved in two units comes back as one
+ * entry per unit, and `count` is a number of events, so they add.
+ */
+export function totalsByItem<
+  T extends Pick<RankedFood, 'itemId' | 'count'> & {
+    readonly valueByCurrency?: readonly Money[];
+  },
+>(entries: readonly T[]): T[] {
+  const merged = new Map<string, T>();
+  for (const entry of entries) {
+    const held = merged.get(entry.itemId);
+    if (!held) {
+      merged.set(entry.itemId, entry);
+      continue;
+    }
+    merged.set(entry.itemId, {
+      ...held,
+      count: held.count + entry.count,
+      ...(held.valueByCurrency || entry.valueByCurrency
+        ? {
+            valueByCurrency: addByCurrency([
+              ...(held.valueByCurrency ?? []),
+              ...(entry.valueByCurrency ?? []),
+            ]),
+          }
+        : {}),
+    });
+  }
+  return [...merged.values()].sort((a, b) => b.count - a.count);
 }
 
 /** A unit a total is stated in, with what its label reads. */

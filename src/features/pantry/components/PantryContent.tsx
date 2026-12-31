@@ -9,7 +9,10 @@ import { StyleSheet } from 'react-native-unistyles';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
-import type { LocationFilter } from '#features/pantry/utils/pantryFilters';
+import {
+  getDefaultPantryTabs,
+  type LocationFilter,
+} from '#features/pantry/utils/pantryFilters';
 import { DEFAULT_PANTRY_SORT } from '#features/pantry/domain/pantrySort';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
@@ -35,7 +38,7 @@ import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTrac
 import { useListStartsAtTop } from '#hooks/ui/useListStartsAtTop';
 
 import { MVCP_DISABLED } from '#constants/flashListDefaults';
-import { DRAW_DISTANCE, getDefaultPantryTabs } from './pantryDisplay/constants';
+import { DRAW_DISTANCE } from './pantryDisplay/constants';
 import {
   renderItem,
   pantryListKeyExtractor,

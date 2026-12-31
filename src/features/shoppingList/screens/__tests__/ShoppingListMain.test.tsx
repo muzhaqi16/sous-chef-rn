@@ -55,7 +55,7 @@ import { hintKey } from '#entities/account/domain/tutorialProgress';
 import {
   startTutorialSession,
   tutorialSession,
-} from '#hooks/ui/tutorialSession';
+} from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { kitTestIDs } from '#components/testIDs';
 import { Telemetry } from '#services/telemetry';

@@ -12,7 +12,7 @@ import { featureHintsSuppressed } from '#hooks/settings/useFeatureHint';
 import {
   useTutorialSession,
   useUnpromptedSlot,
-} from '#hooks/ui/tutorialSession';
+} from '#hooks/app/tutorialSession';
 import { useTranslation } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { Telemetry } from '#services/telemetry';
@@ -27,7 +27,7 @@ import {
   useSelectedHomeId,
   useUsageDataConsent,
 } from '#store/useAppStore';
-import { useRecordPantryAccuracy } from '../hooks/useRecordPantryAccuracy';
+import { useRecordPantryAccuracy } from './useRecordPantryAccuracy';
 
 const PANTRY_CHECK = 'pantry_check';
 

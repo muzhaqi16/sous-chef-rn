@@ -9,7 +9,7 @@ import { Button } from '#components/molecules/Button';
 import { PANTRY_ACCURACIES } from '#domain/pantryCheck';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { useTranslation } from '#i18n';
-import { usePantryCheck } from './usePantryCheck';
+import { usePantryCheck } from '#features/pantry/hooks/usePantryCheck';
 
 /**
  * How close the pantry is to the kitchen, in one tap. It brings the space

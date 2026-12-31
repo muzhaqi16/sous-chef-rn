@@ -28,7 +28,7 @@ import { kitTestIDs } from '#components/testIDs';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
-import { tutorialSession } from '#hooks/ui/tutorialSession';
+import { tutorialSession } from '#hooks/app/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import {

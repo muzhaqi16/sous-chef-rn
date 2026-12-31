@@ -12,7 +12,7 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { Text } from '#components/atoms/Text';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { useOnboardingSummary } from '#features/onboarding/hooks/useOnboardingSummary';
-import { tutorialSession } from '#hooks/ui/tutorialSession';
+import { tutorialSession } from '#hooks/app/tutorialSession';
 import { useHouseholdAnswer } from '#features/onboarding/hooks/useHouseholdAnswer';
 import { useOnboardingNavigation } from './useOnboardingNavigation';
 

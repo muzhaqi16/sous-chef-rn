@@ -5,7 +5,7 @@ import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import {
   startTutorialSession,
   tutorialSession,
-} from '#hooks/ui/tutorialSession';
+} from '#hooks/app/tutorialSession';
 import { translateIn } from '#i18n';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { useStore } from '#store';
@@ -22,7 +22,7 @@ import {
 import { counted } from '#/test-utils/countedEvents';
 import { RecordPantryAccuracyDocument } from '../../hooks/useRecordPantryAccuracy.generated';
 import { PantryCheck } from '../PantryCheck';
-import { THANKS_MS } from '../usePantryCheck';
+import { THANKS_MS } from '#features/pantry/hooks/usePantryCheck';
 
 const t = translateIn('pantry');
 

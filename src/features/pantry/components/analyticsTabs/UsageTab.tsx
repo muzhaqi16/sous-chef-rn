@@ -1,6 +1,8 @@
 import React from 'react';
 import { formatDecimal } from '#utils/formatters/number';
 import { View, ScrollView } from 'react-native';
+import { totalsByItem } from '#features/pantry/domain/analytics';
+import { usageSourceLabel } from '#features/pantry/utils/analyticsText';
 import { usagePurposeLabel } from '#features/pantry/utils/usagePurposes';
 import { useTranslation } from '#i18n';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
@@ -9,12 +11,10 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
 import { BreakdownPieChart } from '#features/pantry/components/charts/BreakdownPieChart';
 import {
-  totalsByItem,
   AnalyticsSummaryCard,
   OfflineTabState,
   TopItemsBarChart,
   TrendLineChart,
-  formatSource,
   styles,
 } from './shared';
 import type { AnalyticsResult, SharedTabProps } from './shared';
@@ -45,7 +45,7 @@ export const UsageTab: React.FC<
     })) ?? [];
   const usageSourceData =
     usageData?.usageBySource.map(item => ({
-      label: formatSource(item.source, t),
+      label: usageSourceLabel(item.source, t),
       value: item.count,
       percentage: item.percentage,
     })) ?? [];

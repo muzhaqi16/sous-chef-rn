@@ -27,7 +27,7 @@ import {
   useTutorialSequence,
   type TutorialStep,
 } from '#hooks/ui/useTutorialSequence';
-import { useTutorialSession } from '#hooks/ui/tutorialSession';
+import { useTutorialSession } from '#hooks/app/tutorialSession';
 import {
   useActivationReached,
   useNoteActivationStep,
@@ -39,7 +39,7 @@ import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
 import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { useStillGood } from '#features/pantry/hooks/useStillGood';
 import { useLinkedPantry } from './useLinkedPantry';
-import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
+import { usePantryScreen } from '#features/pantry/hooks/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
   PantryModalsProvider,
@@ -48,13 +48,15 @@ import {
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import { PantryContent } from '#features/pantry/components/PantryContent';
 import type { PantryContentRef } from '#features/pantry/components/pantryDisplay/types';
-import type { LocationFilter } from '#features/pantry/utils/pantryFilters';
+import {
+  getDefaultPantryTabs,
+  type LocationFilter,
+} from '#features/pantry/utils/pantryFilters';
 import { PantryErrorBoundary } from '#components/providers/ScreenErrorBoundary';
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { PantryScreenSkeleton } from '#features/pantry/components/skeletons/PantryScreenSkeleton';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
-import { getDefaultPantryTabs } from '#features/pantry/components/pantryDisplay/constants';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import type { Translate } from '#i18n/types';
 import { Screen } from '#components/templates/Screen';
