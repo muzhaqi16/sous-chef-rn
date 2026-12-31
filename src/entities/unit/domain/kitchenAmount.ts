@@ -24,7 +24,8 @@ function measurable(quantity: number, unit: Unit): number | null {
  * `amount` as a cook measures it, for showing only: 3/32 of a cup is 1 1/2 tbsp.
  * In its own unit where that has a mark for it, else the next smaller one of its
  * kind that has; `beside`, the unit of the food it stands in for, comes before
- * its own where smaller, so 2 tbsp of butter is 2 tbsp of oil, not 1/8 cup.
+ * its own where smaller, so 2 tbsp of butter is 2 tbsp of oil, not 1/8 cup, but
+ * only short of the next unit up: 1/2 cup is never 24 tsp.
  */
 export function kitchenAmount(
   amount: Amount,
@@ -38,21 +39,33 @@ export function kitchenAmount(
     const quantity = quantityIn(amount, unit.id, units);
     return quantity === null ? [] : [{ unit, quantity }];
   };
-  const isSmaller = (unit: Unit) =>
-    unit.conversionFactor < own.conversionFactor;
-  const wanted = beside ? units.get(beside) : undefined;
-  const smaller = [...units.values()]
-    .filter(
-      unit =>
-        unit.isCommon &&
-        unit.isMetric === own.isMetric &&
-        unit.isDisplayedAsFraction === own.isDisplayedAsFraction &&
-        isSmaller(unit),
-    )
-    .sort((a, b) => b.conversionFactor - a.conversionFactor);
+  const isSmaller = (unit: Unit, than: Unit) =>
+    unit.conversionFactor < than.conversionFactor;
+  /** The common units marked as `unit` is, the largest first. */
+  const markedLike = (unit: Unit) =>
+    [...units.values()]
+      .filter(
+        other =>
+          other.isCommon &&
+          other.type === unit.type &&
+          other.isMetric === unit.isMetric &&
+          other.isDisplayedAsFraction === unit.isDisplayedAsFraction,
+      )
+      .sort((a, b) => b.conversionFactor - a.conversionFactor);
+  const smaller = markedLike(own).filter(unit => isSmaller(unit, own));
   const steps = [own, ...smaller].flatMap(inUnit);
 
-  const preferred = wanted && isSmaller(wanted) ? inUnit(wanted) : [];
+  const wanted = beside ? units.get(beside) : undefined;
+  const nextUp =
+    wanted &&
+    markedLike(wanted)
+      .filter(unit => isSmaller(wanted, unit))
+      .at(-1);
+  const fillsNextUp = nextUp
+    ? inUnit(nextUp).some(({ quantity }) => quantity >= 1)
+    : false;
+  const preferred =
+    wanted && isSmaller(wanted, own) && !fillsNextUp ? inUnit(wanted) : [];
   for (const { unit, quantity } of [...preferred, ...steps]) {
     const figure = measurable(quantity, unit);
     if (figure !== null) return { quantity: figure, unitId: unit.id };

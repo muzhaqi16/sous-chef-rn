@@ -67,6 +67,9 @@ describe('kitchenAmount', () => {
     expect(measured(0.5, tsp, ml)).toEqual([0.5, 'tsp']);
     expect(measured(2, tbsp, cup)).toEqual([2, 'tbsp']);
     expect(measured(1 / 8, cup, gram)).toEqual([0.125, 'cup']);
+    // A tablespoon's worth or more is never counted in teaspoons.
+    expect(measured(1 / 2, cup, tsp)).toEqual([0.5, 'cup']);
+    expect(measured(0.5, tbsp, tsp)).toEqual([1.5, 'tsp']);
   });
 
   it('leaves a count, and an amount in a unit the device lacks, as stated', () => {
