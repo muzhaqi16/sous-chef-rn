@@ -662,6 +662,41 @@ function showMove(
   if (moved) showMovedDates(edit, id, moved);
 }
 
+/**
+ * Shows a freeze undone: the dates it moved are put back as they were. A package
+ * the freeze was not read with, as one bought in the same check, takes only the
+ * dates leaving the freezer gives it, and the stack its date where it is sooner.
+ */
+function showFreezeUndone(
+  edit: RowEdit,
+  before: PantryItemFields,
+  { stack: dates, batches }: DatesBeforeFreeze,
+  today: string | undefined,
+): void {
+  const { id } = before;
+  const read = new Set(batches.map(batch => batch.id));
+  const addedSince = () =>
+    activePackagesOf(edit, id).filter(batch => !read.has(batch.id));
+  const stack = edit.read(PANTRY_ITEM_TABLE, id);
+  const moved = stack && datesOnceMoved(before, stack, addedSince(), today);
+  for (const { id: packageId, dates: own } of moved?.packages ?? []) {
+    edit.patch(PANTRY_ITEM_BATCH_TABLE, packageId, own);
+  }
+  for (const { id: packageId, ...own } of batches) {
+    edit.patch(PANTRY_ITEM_BATCH_TABLE, packageId, own);
+  }
+  const soonest = soonestDated([dates, ...addedSince()]);
+  edit.patch(PANTRY_ITEM_TABLE, id, {
+    ...dates,
+    ...(soonest &&
+      soonest !== dates && {
+        expiresOn: soonest.expiresOn,
+        expiryKind: soonest.expiryKind,
+        earliestBatchExpiresOn: soonest.expiresOn,
+      }),
+  });
+}
+
 // A date edit moves the date of the batches it names, else of every active one,
 // with the stack's, and the answer restates the batches.
 const updateItemRows: RowMutator<PantryRowInputs> = {
@@ -698,10 +733,7 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
     const stack = edit.read(PANTRY_ITEM_TABLE, entity.id);
     if (!stack) return;
     if (datesBefore) {
-      edit.patch(PANTRY_ITEM_TABLE, entity.id, datesBefore.stack);
-      for (const { id, ...dates } of datesBefore.batches) {
-        edit.patch(PANTRY_ITEM_BATCH_TABLE, id, dates);
-      }
+      showFreezeUndone(edit, before, datesBefore, today);
       return;
     }
     const expiresOn = expiryOf(variables);
