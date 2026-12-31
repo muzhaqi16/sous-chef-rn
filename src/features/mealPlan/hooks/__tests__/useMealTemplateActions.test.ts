@@ -107,11 +107,13 @@ function onTemplates(server: EdgeServer, seed: readonly Seed[] = []) {
 const inputsSent = (server: EdgeServer) =>
   server.requestsFor(CreateMealTemplateDocument).map(({ input }) => input);
 
+/** The id a create's input carries. */
+const idIn = (input: unknown): string =>
+  isRecord(input) && typeof input.id === 'string' ? input.id : '';
+
 /** The id the client minted for the first `document` it sent. */
-const mintedId = (server: EdgeServer, document: DocumentNode): string => {
-  const [sent] = server.requestsFor(document).map(({ input }) => input);
-  return isRecord(sent) && typeof sent.id === 'string' ? sent.id : '';
-};
+const mintedId = (server: EdgeServer, document: DocumentNode): string =>
+  idIn(server.requestsFor(document)[0]?.input);
 
 /** The server queueing every create, as the offline queue answers. */
 const queueing = () =>
@@ -136,7 +138,7 @@ const takingTemplates = () =>
               .flat()
               .filter(isRecord)
               .map(({ meal, ...item }) => ({
-                node: { ...item, version: 1, templateId: template.id },
+                node: { ...item, version: 1, templateId: idIn(input) },
               })),
           },
         },
