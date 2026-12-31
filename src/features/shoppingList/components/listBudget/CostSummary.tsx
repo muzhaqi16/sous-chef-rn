@@ -6,7 +6,12 @@ import { InfoRow } from '#components/atoms/InfoRow';
 import { useTranslation } from '#i18n';
 import { commonStyles } from '#styles/commonStyles';
 import type { Money } from '#domain/money';
-import { useFormatCurrency, useMoney } from '#hooks/settings/useMoney';
+import {
+  useCurrencyDecimals,
+  useFormatCurrency,
+  useMoney,
+} from '#hooks/settings/useMoney';
+import { leftOfBudget } from '#features/shoppingList/domain/listBudget';
 import {
   formatCostToGo,
   type ListCostToGo,
@@ -36,6 +41,7 @@ export const CostSummary: React.FC<CostSummaryProps> = ({
   const { t } = useTranslation('shoppingList');
   const format = useFormatCurrency();
   const money = useMoney();
+  const decimalsOf = useCurrencyDecimals();
   const price = costToGo ? formatCostToGo(costToGo, format) : null;
 
   const toGoText = () => {
@@ -59,12 +65,11 @@ export const CostSummary: React.FC<CostSummaryProps> = ({
         />
       );
     }
-    // What is left is in the budget's currency; an amount in another is left
-    // out, as an unknown one is: a sum across currencies is not a value.
-    const inBudget = (amount: Money | null | undefined) =>
-      amount?.currencyCode === budgetAmount.currencyCode ? amount.amount : 0;
-    const remaining =
-      budgetAmount.amount - inBudget(totalCost) - inBudget(costToGo?.total);
+    const remaining = leftOfBudget(
+      budgetAmount,
+      [totalCost, costToGo?.total],
+      decimalsOf(budgetAmount.currencyCode),
+    );
     const inBudgetCurrency = (amount: number) =>
       format(amount, budgetAmount.currencyCode);
     return (

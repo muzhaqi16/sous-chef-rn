@@ -1,3 +1,5 @@
+import { roundedTotal } from '#domain/money';
+
 /**
  * The list's per-unit prices (`estimatedPrice`, `purchasedPrice`) are recorded
  * as `total = price × quantity`, while Mark Purchased and the move sheet ask
@@ -25,11 +27,8 @@ export const lineTotal = (
   unitPrice: number,
   quantity: number,
   decimalPlaces = 2,
-): number => {
-  const total = quantity > 0 ? unitPrice * quantity : unitPrice;
-  const coins = 10 ** decimalPlaces;
-  return Math.round(total * coins) / coins;
-};
+): number =>
+  roundedTotal(quantity > 0 ? unitPrice * quantity : unitPrice, decimalPlaces);
 
 export const totalFromUnitPrice = (
   unitPrice: number | null,

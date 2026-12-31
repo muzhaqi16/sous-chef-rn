@@ -17,6 +17,7 @@ import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistorySc
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
 import { moneyByCurrency, type Money } from '#domain/money';
 import {
+  useCurrencyDecimals,
   useFormatCurrency,
   useMoney,
   usePreferredCurrency,
@@ -228,10 +229,15 @@ export const PurchaseHistoryScreen: React.FC<
   } = useItemPurchaseHistory(itemId);
   const preferredCurrency = usePreferredCurrency();
   const money = useFormatCurrency();
+  const decimalsOf = useCurrencyDecimals();
 
   // With no priced purchase the spend is unknown, never zero. The API states no
   // money totals, so they stay unknown until every page is loaded.
-  const spend = purchaseSpend(hasNextPage ? [] : purchases, preferredCurrency);
+  const spend = purchaseSpend(
+    hasNextPage ? [] : purchases,
+    preferredCurrency,
+    decimalsOf,
+  );
   const totalSpent = moneyByCurrency(spend.totals, money) ?? UNKNOWN_AMOUNT;
   const averageSpent = moneyByCurrency(spend.averages, money) ?? UNKNOWN_AMOUNT;
 

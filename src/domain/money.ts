@@ -9,6 +9,16 @@ export interface Money {
   readonly currencyCode: string;
 }
 
+/**
+ * A total worked out on the device, to its currency's `decimalPlaces` as the
+ * API records one. Unrounded, it would print as finely as a price per unit.
+ */
+export const roundedTotal = (amount: number, decimalPlaces = 2): number => {
+  const coins = 10 ** decimalPlaces;
+  // `+ 0`: a rounded -0 would print as -$0.00.
+  return Math.round(amount * coins) / coins + 0;
+};
+
 /** What a shelf price is per. */
 export type PriceBasis = 'EACH' | 'PER_KG' | 'PER_L';
 

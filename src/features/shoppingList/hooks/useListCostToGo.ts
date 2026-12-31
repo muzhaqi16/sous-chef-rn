@@ -1,5 +1,8 @@
-import type { FormatCurrency, Money } from '#domain/money';
-import { usePreferredCurrency } from '#hooks/settings/useMoney';
+import { roundedTotal, type FormatCurrency, type Money } from '#domain/money';
+import {
+  useCurrencyDecimals,
+  usePreferredCurrency,
+} from '#hooks/settings/useMoney';
 import { usePricedLines } from '#features/shoppingList/offline/pricedLines';
 
 /**
@@ -17,25 +20,24 @@ export interface ListCostToGo {
 /**
  * The list's cost to go from the held lines, as the server sums it, so it
  * shows offline and moves with each tick; null until the device holds the
- * list. The amount shows at its currency's places.
+ * list.
  */
 export function useListCostToGo(
   listId: string | null | undefined,
 ): ListCostToGo | null {
   const priced = usePricedLines(listId, usePreferredCurrency());
+  const decimalsOf = useCurrencyDecimals();
   if (!priced) return null;
+  const total = (sum: number): Money => ({
+    amount: roundedTotal(sum, decimalsOf(priced.currency)),
+    currencyCode: priced.currency,
+  });
   return {
     // Null when no line counted is priced, so an unknown cost never reads 0.
-    total:
-      priced.pricedLines === 0
-        ? null
-        : { amount: priced.sum, currencyCode: priced.currency },
+    total: priced.pricedLines === 0 ? null : total(priced.sum),
     pricedLines: priced.pricedLines,
     lines: priced.lines,
-    spent:
-      priced.spent === null
-        ? null
-        : { amount: priced.spent, currencyCode: priced.currency },
+    spent: priced.spent === null ? null : total(priced.spent),
   };
 }
 

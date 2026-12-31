@@ -8,6 +8,7 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
 import { reachRead, reachReads, refuseReach } from '#/test-utils/builders/feed';
 import {
   aListLine,
@@ -108,6 +109,9 @@ async function openTrip({
   renderStoreMode({
     seed: [
       anAccount({ id: ME.id, pricesOn: true }),
+      theReference({
+        currencies: [{ id: 'usd', currencyCode: 'USD', decimalPlaces: 2 }],
+      }),
       aShoppingList({ ...GROCERIES, lines, ...list }),
     ],
     link: server.link,
@@ -216,16 +220,22 @@ describe('the trip', () => {
     ]);
   });
 
-  it('prices what is left from the lines still to buy', async () => {
-    await openTrip({
-      lines: [
-        aListLine({ id: 'priced-1', estimate: usd(5) }),
-        aListLine({ id: 'priced-2', estimate: usd(7.5) }),
-      ],
-    });
+  it.each([
+    ['from the lines still to buy', [5, 7.5], /≈ \$12\.50 to go/],
+    ['to the cent, however little it is', [0.0042, 0.0051], /≈ \$0\.01 to go/],
+  ])(
+    'prices what is left %s',
+    async (_case, [first = 0, second = 0], price) => {
+      await openTrip({
+        lines: [
+          aListLine({ id: 'priced-1', estimate: usd(first) }),
+          aListLine({ id: 'priced-2', estimate: usd(second) }),
+        ],
+      });
 
-    expect(screen.getByText(/12\.50/)).toBeTruthy();
-  });
+      expect(screen.getByText(price)).toBeTruthy();
+    },
+  );
 });
 
 describe('a line', () => {

@@ -4,6 +4,7 @@ import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -85,7 +86,12 @@ function openHistory(
     },
   });
   renderHistory({
-    seed: [anAccount({ id: 'user-1', pricesOn })],
+    seed: [
+      anAccount({ id: 'user-1', pricesOn }),
+      theReference({
+        currencies: [{ id: 'usd', currencyCode: 'USD', decimalPlaces: 2 }],
+      }),
+    ],
     link: server.link,
   });
   return server;
@@ -278,6 +284,18 @@ describe('PurchaseHistoryScreen', () => {
     ).toBeTruthy();
     // Neither the sum of all three nor their mean.
     expect(screen.queryByText(/12\.00/)).toBeNull();
+  });
+
+  it('gives the average to the cent, however little was paid', async () => {
+    await showHistory([
+      { ...purchase, unitPrice: usd(0.04), totalPrice: usd(0.04) },
+      { ...purchase, id: 'p6', unitPrice: usd(0.04), totalPrice: usd(0.04) },
+      { ...purchase, id: 'p7', unitPrice: usd(0.05), totalPrice: usd(0.05) },
+    ]);
+
+    expect(
+      screen.getByText(summaryLine('purchaseHistory.averagePrice', '$0.04')),
+    ).toBeTruthy();
   });
 
   it('names the store of each purchase that has one', async () => {
