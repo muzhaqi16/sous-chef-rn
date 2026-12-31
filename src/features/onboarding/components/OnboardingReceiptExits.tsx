@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { ReceiptFlowExitsProvider } from '#features/receipts/screens/receiptFlowExits';
+import { ReceiptFlowExitsProvider } from '#features/receipts/screens/ReceiptFlowExitsContext';
 import { useRecordOnboardingProgress } from '#features/onboarding/store/onboardingProgressStore';
 import { useOnboardingNavigation } from '#features/onboarding/screens/useOnboardingNavigation';
 

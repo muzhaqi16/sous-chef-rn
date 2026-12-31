@@ -11,7 +11,7 @@ import { useUsesWithoutAccount } from '#store/useAppStore';
 import { Loading } from '#components/molecules/Loading';
 import { AlertBanner } from '#components/molecules/AlertBanner';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useReceiptFlowExits } from './receiptFlowExits';
+import { useReceiptFlowExits } from './ReceiptFlowExitsContext';
 import { alertService } from '#services/alertService';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { useReceiptReading } from '#features/receipts/hooks/useReceiptReading';

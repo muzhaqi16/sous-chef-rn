@@ -4,7 +4,7 @@ import { Text } from '#components/atoms/Text';
 import { screen, userEvent } from '@testing-library/react-native';
 import { useStore } from '#store';
 import { renderOnDevice, standIn } from '#/test-utils/builders/renderOnDevice';
-import { useReceiptFlowExits } from '#features/receipts/screens/receiptFlowExits';
+import { useReceiptFlowExits } from '#features/receipts/screens/ReceiptFlowExitsContext';
 import {
   initialOnboardingProgress,
   useOnboardingProgressStore,

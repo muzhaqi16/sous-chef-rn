@@ -4,7 +4,7 @@ import { SubScreen } from '#components/templates/SubScreen';
 import { ItemList } from '#components/organisms/ItemList';
 import { Button } from '#components/molecules/Button';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useReceiptFlowExits } from './receiptFlowExits';
+import { useReceiptFlowExits } from './ReceiptFlowExitsContext';
 import { ReceiptLineSheet } from '../components/ReceiptLineSheet';
 import { ReceiptOldFood } from '../components/ReceiptOldFood';
 import { ReceiptReviewHeader } from '../components/ReceiptReviewHeader';

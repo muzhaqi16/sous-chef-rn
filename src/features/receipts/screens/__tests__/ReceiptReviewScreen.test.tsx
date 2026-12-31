@@ -59,7 +59,7 @@ import { ReceiptReviewScreen } from '../ReceiptReviewScreen';
 import {
   ReceiptFlowExitsProvider,
   type ReceiptFlowExits,
-} from '../receiptFlowExits';
+} from '#features/receipts/screens/ReceiptFlowExitsContext';
 
 const t = translateIn('receipts');
 
