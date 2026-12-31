@@ -188,6 +188,48 @@ mutation AddDietaryRestriction($input: AddRestrictionInput!) {
   }
 }
 
+mutation UpdateDietaryRestriction($input: UpdateRestrictionInput!) {
+  updateRestriction(input: $input) {
+    __typename
+    ... on UpdateRestrictionPayload {
+      converged
+      dietaryRestriction {
+        id
+        diet
+        intolerance
+        healthGoal
+        religiousDiet
+        item {
+          version
+          id
+          name
+          displayNames {
+            language
+            text
+          }
+        }
+        severity
+        notes
+        createdAt
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
 mutation RemoveDietaryRestriction($input: RemoveRestrictionInput!) {
   removeRestriction(input: $input) {
     __typename

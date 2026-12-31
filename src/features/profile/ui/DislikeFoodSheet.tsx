@@ -15,9 +15,10 @@ interface DislikeFoodSheetProps {
   onPick: (food: { id: string; name: string }) => Promise<boolean>;
 }
 
-const DislikeFoodContent: React.FC<
-  Omit<DislikeFoodSheetProps, 'visible'> & { active: boolean }
-> = ({ active, onDismiss, onPick }) => {
+const DislikeFoodContent: React.FC<Omit<DislikeFoodSheetProps, 'visible'>> = ({
+  onDismiss,
+  onPick,
+}) => {
   const { t } = useTranslation('profile');
   const [saving, setSaving] = useState(false);
 
@@ -36,7 +37,6 @@ const DislikeFoodContent: React.FC<
       </Text>
       {/* Nothing before a search: the foods people avoid are mostly allergens. */}
       <FoodPicker
-        active={active}
         rowLabel={name =>
           t('dislikedFoods.pickNamed', {
             name,
@@ -67,9 +67,7 @@ export const DislikeFoodSheet: React.FC<DislikeFoodSheetProps> = ({
       title={t('dislikedFoods.sheetTitle')}
       contentContainerStyle={commonStyles.bottomSheetContent}
     >
-      {opening ? (
-        <DislikeFoodContent key={opening.id} active={visible} {...content} />
-      ) : null}
+      {opening ? <DislikeFoodContent key={opening.id} {...content} /> : null}
     </Sheet>
   );
 };

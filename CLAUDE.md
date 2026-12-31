@@ -138,10 +138,10 @@ old code moves when a change touches it. Map, folder roles and reasoning:
 - **Where shared code lives.** The kit (`src/hooks/`, `src/components/`) holds
   only what 2+ features use, with no `#features/*` import, no `.graphql`, no
   domain-named file and no kernel module named after a feature (navigation
-  stacks exempt). `src/entities/<entity>/` is an entity 2+ features write and
-  imports no feature. `src/domain/` is logic 2+ features share and imports no
-  feature, a type included. `src/app/` is the composition root; `src/bootstrap/`
-  (core) is what every host runs to start the core.
+  stacks exempt). `src/entities/<entity>/` is an entity 2+ features write or
+  read, and imports no feature. `src/domain/` is logic 2+ features share and
+  imports no feature, a type included. `src/app/` is the composition root;
+  `src/bootstrap/` (core) is what every host runs to start the core.
 - **A shared mechanism changes on one feature first**, and its contract is fixed
   before the rest move.
 - **Two layers, by folder**: **core** is every path `tsconfig.core.json`

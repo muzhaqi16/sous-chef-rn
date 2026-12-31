@@ -42,6 +42,7 @@ export const DietaryProfileScreen: React.FC = () => {
     refetch,
     updateDietaryProfile,
     addDietaryRestriction,
+    changeRestrictionSeverity,
     removeDietaryRestriction,
   } = useDietaryProfile();
   const sheets = useActiveSheet<DietaryProfileSheet>();
@@ -95,14 +96,13 @@ export const DietaryProfileScreen: React.FC = () => {
   const handleAddRestrictions = async (
     restrictions: RestrictionKind[],
     severity: RestrictionSeverity,
-    replacesId?: string,
   ) => {
     let allSucceeded = false;
     try {
       // Add all restrictions in sequence
       const results = await Promise.all(
         restrictions.map(restriction =>
-          addDietaryRestriction(restriction, severity, { replacesId }),
+          addDietaryRestriction(restriction, severity),
         ),
       );
       // Check if all succeeded
@@ -215,7 +215,7 @@ export const DietaryProfileScreen: React.FC = () => {
             existingRestrictions={profile.restrictions}
             onAdd={handleAddRestrictions}
             onRemove={handleRemoveRestriction}
-            onTakeOff={removeDietaryRestriction}
+            onChangeSeverity={changeRestrictionSeverity}
             onChangeDiets={handleChangeDiets}
             sheets={sheets}
           />

@@ -33,7 +33,7 @@ const defaultProps = {
   existingRestrictions: [],
   onAdd: jest.fn().mockResolvedValue(true),
   onRemove: jest.fn(),
-  onTakeOff: jest.fn().mockResolvedValue(true),
+  onChangeSeverity: jest.fn().mockResolvedValue('saved'),
   onChangeDiets: jest.fn().mockResolvedValue(true),
 };
 
@@ -279,7 +279,6 @@ describe('DietaryRestrictionSelector', () => {
     expect(onAdd).toHaveBeenCalledWith(
       [{ item: 'bacon' }],
       RestrictionSeverity.Allergy,
-      undefined,
     );
   });
 });

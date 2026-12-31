@@ -6102,9 +6102,10 @@ input FoundStockInput @oneOf {
   True: it is more of the current stock and joins that batch, taking its date and
   its cost. The current stock is the sealed batch dated soonest, else the open one.
   An opened package takes no other: beside one alone the find is a batch of its own,
-  as separate with no expiresOn. Food opened by hand in a unit that is no container
-  (8 pieces) is one open pack, and takes it. Refused when the stack holds nothing.
-  Accepts only true.
+  as separate with no expiresOn. In a unit that is no container, one opened with
+  OpenPantryItemBatchInput.quantity is first filled up to that, and food opened by hand
+  as a whole (8 pieces) is one open pack and takes it all. Refused when the stack holds
+  nothing. Accepts only true.
   """
   isCombined: Boolean
   """
@@ -10273,7 +10274,11 @@ type Mutation {
     """The recipe to save, and how to file it"""
     input: AddRecipeToFavoritesInput!
   ): AddRecipeToFavoritesResult!
-  """Add a dietary restriction to the user's profile."""
+  """
+  Add a dietary restriction to the user's profile. One the profile already holds
+  answers as it stands, converged, whatever severity is sent: change that with
+  updateRestriction.
+  """
   addRestriction(
     """The restriction to add: what it restricts and how strictly"""
     input: AddRestrictionInput!
@@ -11377,6 +11382,14 @@ type Mutation {
     input: UpdateRecipeReviewInput!
   ): UpdateRecipeReviewResult!
   """
+  Change how strictly a restriction on the user's profile holds. It stays on the
+  profile throughout, where a removal and a new add leave a gap between them.
+  """
+  updateRestriction(
+    """The restriction and its new severity"""
+    input: UpdateRestrictionInput!
+  ): UpdateRestrictionResult!
+  """
   Set the caller's helpful vote on another person's review to the value sent,
   and answer the review with its helpful count as it now stands. Sending the
   vote as it stands changes nothing. A replay of a review deleted meanwhile is
@@ -12292,9 +12305,10 @@ input OpenPantryItemBatchInput {
   Omitted, it is one package where the unit is a container (a can, a bag), the part-used
   one first, and everything the batch holds in any other. Send it for food counted in
   pieces, where one may be a pack or a slice of one. Refused on quantity when it is
-  nothing, more than the batch holds, in another unit, leaves a part of a package
-  sealed in a unit that counts, or leaves some sealed in a batch whose count and weight
-  disagree. Omitted for such a batch, all of it is opened.
+  nothing, more than the batch holds, leaves a part of a package sealed in a unit that
+  counts, or leaves some sealed in a batch whose count and weight disagree, and on
+  quantity.unit when it is in another unit. Omitted for a batch whose count and weight
+  disagree, all of it is opened.
   """
   quantity: QuantityInput
   """
@@ -22706,6 +22720,38 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union UpdateRecipeReviewResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | UpdateRecipeReviewPayload | ValidationError
+
+"""A change to one of the caller's restrictions."""
+input UpdateRestrictionInput {
+  """
+  The restriction to change; it must be the caller's own, and one already removed is NotFoundError
+  """
+  id: ID!
+  """
+  How strictly the restriction holds from now on, from ALLERGY (must avoid) to GOAL (trying to follow)
+  """
+  severity: RestrictionSeverity!
+}
+
+"""What the updateRestriction mutation returns when it succeeds"""
+type UpdateRestrictionPayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """The restriction as the update left it"""
+  dietaryRestriction: DietaryRestriction!
+}
+
+"""
+Result of UpdateRestriction. UpdateRestrictionPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union UpdateRestrictionResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | UpdateRestrictionPayload | ValidationError
 
 """A helpful vote on another user's review."""
 input UpdateReviewHelpfulInput {

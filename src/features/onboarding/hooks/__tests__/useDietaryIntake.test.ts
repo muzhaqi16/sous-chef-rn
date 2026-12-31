@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount, type RestrictionSeed } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -8,8 +9,8 @@ import {
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
+  UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
-import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
 import type { DietarySelection } from '#features/onboarding/domain/dietarySelection';
 import { useDietaryIntake } from '../useDietaryIntake';
@@ -25,6 +26,7 @@ const NONE: DietarySelection = {
 const queueing = () =>
   new EdgeServer()
     .answers(AddDietaryRestrictionDocument, { addRestriction: null })
+    .answers(UpdateDietaryRestrictionDocument, { updateRestriction: null })
     .answers(RemoveDietaryRestrictionDocument, { removeRestriction: null })
     .answers(UpdateDietaryProfileDocument, { updateDietaryProfile: null });
 
@@ -34,12 +36,9 @@ function intake(
   {
     restrictions = [],
     religiousDiet = null,
-    queued = false,
   }: {
     restrictions?: readonly RestrictionSeed[];
     religiousDiet?: 'HALAL' | 'KOSHER' | null;
-    /** Writes pass through the app's queue, which keeps one that never arrived. */
-    queued?: boolean;
   } = {},
 ) {
   return renderHookOnDevice(() => useDietaryIntake(), {
@@ -51,7 +50,6 @@ function intake(
       }),
     ],
     link: server.link,
-    realLinks: queued,
   }).result;
 }
 
@@ -72,6 +70,9 @@ const added = (server: EdgeServer) =>
 
 const removed = (server: EdgeServer) =>
   server.requestsFor(RemoveDietaryRestrictionDocument);
+
+const changed = (server: EdgeServer) =>
+  server.requestsFor(UpdateDietaryRestrictionDocument);
 
 const addedId = (server: EdgeServer, nth = 0): unknown => {
   const input = added(server)[nth];
@@ -190,50 +191,74 @@ describe('useDietaryIntake', () => {
     expect(removed(server)).toEqual([{ input: { id: 'r-veg' } }]);
   });
 
-  it('replaces its own allergy with an intolerance when switched', async () => {
-    const server = queueing();
-    const result = intake(server);
-    await save(result, {
-      ...NONE,
-      allergens: [{ value: 'DAIRY', severity: 'ALLERGY' }],
-    });
-
-    await save(result, {
-      ...NONE,
-      allergens: [{ value: 'DAIRY', severity: 'INTOLERANCE' }],
-    });
-
-    expect(removed(server)).toEqual([{ input: { id: addedId(server) } }]);
-    expect(added(server)[1]).toMatchObject({
-      restrictionKind: { intolerance: 'DAIRY' },
-      severity: 'INTOLERANCE',
-    });
+  const dairy = (severity: 'ALLERGY' | 'INTOLERANCE'): DietarySelection => ({
+    ...NONE,
+    allergens: [{ value: 'DAIRY', severity }],
   });
 
-  it('holds the new severity back until the old one is off', async () => {
-    const server = new EdgeServer().fails(
-      RemoveDietaryRestrictionDocument,
-      new NetworkRequestError('Network request failed'),
-    );
-    const result = intake(server, {
-      restrictions: [
-        { id: 'r-dairy', intolerance: 'DAIRY', severity: 'ALLERGY' },
-      ],
-      queued: true,
+  it('changes the severity of its own answer in place, and still undoes it', async () => {
+    const server = queueing();
+    const result = intake(server);
+    await save(result, dairy('ALLERGY'));
+
+    await save(result, dairy('INTOLERANCE'));
+
+    const id = addedId(server);
+    expect(changed(server)).toEqual([
+      { input: { id, severity: 'INTOLERANCE' } },
+    ]);
+    expect(added(server)).toHaveLength(1);
+    expect(removed(server)).toEqual([]);
+
+    await save(result, NONE);
+    expect(removed(server)).toEqual([{ input: { id } }]);
+  });
+
+  describe('a saved answer shown with another severity', () => {
+    const switched = async (server: EdgeServer) => {
+      const result = intake(server, {
+        restrictions: [
+          { id: 'r-dairy', intolerance: 'DAIRY', severity: 'INTOLERANCE' },
+        ],
+      });
+      return save(result, dairy('ALLERGY'), dairy('INTOLERANCE'));
+    };
+
+    it('changes on the profile, never taken off', async () => {
+      const server = queueing();
+
+      expect(await switched(server)).toBe(true);
+
+      expect(changed(server)).toEqual([
+        { input: { id: 'r-dairy', severity: 'ALLERGY' } },
+      ]);
+      expect(removed(server)).toEqual([]);
+      expect(added(server)).toEqual([]);
     });
 
-    const saved = await save(
-      result,
-      {
-        ...NONE,
-        allergens: [{ value: 'DAIRY', severity: 'INTOLERANCE' }],
-      },
-      { ...NONE, allergens: [{ value: 'DAIRY', severity: 'ALLERGY' }] },
-    );
+    it('is added again when another device took it off', async () => {
+      const server = queueing().fails(
+        UpdateDietaryRestrictionDocument,
+        aRefusal('NOT_FOUND'),
+      );
 
-    expect(saved).toBe(true);
-    expect(removed(server)).toEqual([{ input: { id: 'r-dairy' } }]);
-    expect(added(server)).toEqual([]);
+      expect(await switched(server)).toBe(true);
+
+      expect(added(server)).toMatchObject([
+        { restrictionKind: { intolerance: 'DAIRY' }, severity: 'ALLERGY' },
+      ]);
+    });
+
+    it('is reported when the change is refused', async () => {
+      const server = queueing().fails(
+        UpdateDietaryRestrictionDocument,
+        aRefusal('FORBIDDEN'),
+      );
+
+      expect(await switched(server)).toBe(false);
+
+      expect(added(server)).toEqual([]);
+    });
   });
 
   it('clears a religious diet only when the step showed it', async () => {

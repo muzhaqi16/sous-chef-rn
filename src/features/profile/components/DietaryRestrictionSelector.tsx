@@ -11,7 +11,10 @@ import { MultiSelectChipSheet } from '#components/organisms/MultiSelectChipSheet
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
 import { avoidedLabel } from '#features/profile/ui/avoidedLabel';
 import type { Diet, Intolerance } from '#domain/diet';
-import type { ShownRestriction } from '#features/profile/hooks/useDietaryProfile';
+import type {
+  SeverityChange,
+  ShownRestriction,
+} from '#features/profile/hooks/useDietaryProfile';
 import type {
   HealthGoal,
   RestrictionKind,
@@ -43,12 +46,12 @@ type DietaryRestrictionSelectorProps = {
   onAdd: (
     restrictions: RestrictionKind[],
     severity: RestrictionSeverity,
-    /** The restriction taken off for this one, where it changes the reason. */
-    replacesId?: string,
   ) => Promise<boolean>;
+  onChangeSeverity: (
+    id: string,
+    severity: RestrictionSeverity,
+  ) => Promise<SeverityChange>;
   onRemove: (item: RestrictionSectionItem) => void;
-  /** Takes a restriction off without asking; resolves whether it went. */
-  onTakeOff: (id: string) => Promise<boolean>;
   /** Adds the diets picked, then removes the rows of those dropped. */
   onChangeDiets: (added: Diet[], removedIds: string[]) => Promise<boolean>;
   /** The screen's one open sheet, these five among them. */
@@ -60,8 +63,8 @@ export const DietaryRestrictionSelector: React.FC<
 > = ({
   existingRestrictions,
   onAdd,
+  onChangeSeverity,
   onRemove,
-  onTakeOff,
   onChangeDiets,
   sheets,
 }) => {
@@ -156,31 +159,32 @@ export const DietaryRestrictionSelector: React.FC<
     label: t(h.labelKey),
   }));
 
-  // An avoided food picked again takes the new reason. The API answers an add
-  // of a held food with the row as held, so the old row goes first.
+  // An avoided food picked again takes the new reason.
   const handleAvoidFood = async (
     food: { id: string; name: string },
     severity: RestrictionSeverity,
   ) => {
     const held = avoidedFoods.find(({ item }) => item.id === food.id);
     if (held?.severity === severity) return true;
-    if (held && !(await onTakeOff(held.id))) {
-      alertService.alert(
-        t('labels.error'),
-        t('dietaryProfile.changeReasonFailed'),
-      );
-      return false;
+    if (!held) {
+      const added = await onAdd([{ item: food.id }], severity);
+      if (!added) {
+        alertService.alert(
+          t('labels.error'),
+          t('dietaryProfile.addFoodFailed'),
+        );
+      }
+      return added;
     }
-    const success = await onAdd([{ item: food.id }], severity, held?.id);
-    if (!success) {
-      alertService.alert(
-        t('labels.error'),
-        held
-          ? t('dietaryProfile.reasonLostFood', { name: food.name })
-          : t('dietaryProfile.addFoodFailed'),
-      );
-    }
-    return success;
+    const change = await onChangeSeverity(held.id, severity);
+    if (change === 'saved') return true;
+    alertService.alert(
+      t('labels.error'),
+      change === 'gone'
+        ? t('dietaryProfile.reasonLostFood', { name: food.name })
+        : t('dietaryProfile.changeReasonFailed'),
+    );
+    return false;
   };
 
   // Each save below already alerts when the mutation RESOLVES unsuccessfully.

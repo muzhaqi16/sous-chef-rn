@@ -30,7 +30,9 @@ import {
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
+  UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
+import { toastService } from '#services/toastService';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
@@ -326,40 +328,28 @@ describe('an avoided food picked again', () => {
     severity: 'PREFERENCE',
   } as const;
 
-  /** Finds peanuts, and takes a restriction off; adding is each case's own. */
+  /** Finds peanuts; what becomes of a new reason is each case's own. */
   const catalog = () =>
-    new EdgeServer()
-      .answers(SearchCatalogFoodsDocument, {
-        searchItemsConnection: { edges: [{ node: PEANUTS }] },
-      })
-      .answers(RemoveDietaryRestrictionDocument, {
-        removeRestriction: {
-          __typename: 'RemoveRestrictionPayload',
-          dietaryRestriction: { id: avoided.id },
-        },
-      });
-
-  /** Adds as the server does: a food it still holds is answered as held. */
-  const adding = (server = catalog()) =>
-    server.answersFrom(AddDietaryRestrictionDocument, ({ input }) => {
-      const held =
-        server.requestsFor(RemoveDietaryRestrictionDocument).length === 0;
-      return {
-        addRestriction: {
-          __typename: 'AddRestrictionPayload',
-          converged: held,
-          dietaryRestriction: {
-            id: held ? avoided.id : String(input.id),
-            diet: null,
-            intolerance: null,
-            healthGoal: null,
-            religiousDiet: null,
-            item: PEANUTS,
-            severity: held ? avoided.severity : input.severity,
-          },
-        },
-      };
+    new EdgeServer().answers(SearchCatalogFoodsDocument, {
+      searchItemsConnection: { edges: [{ node: PEANUTS }] },
     });
+
+  /** Changes the reason as the server does: on the restriction it holds. */
+  const changing = (server = catalog()) =>
+    server.answersFrom(UpdateDietaryRestrictionDocument, ({ input }) => ({
+      updateRestriction: {
+        __typename: 'UpdateRestrictionPayload',
+        dietaryRestriction: {
+          id: avoided.id,
+          diet: null,
+          intolerance: null,
+          healthGoal: null,
+          religiousDiet: null,
+          item: PEANUTS,
+          severity: input.severity,
+        },
+      },
+    }));
 
   /** Opens the avoid sheet, finds peanuts and picks them for `reason`. */
   const pickPeanuts = async (server: EdgeServer, reason: string) => {
@@ -390,128 +380,145 @@ describe('an avoided food picked again', () => {
     jest.useRealTimers();
   });
 
-  it('is listed once, for the new reason', async () => {
+  const PREFERENCE = t('a11y.removeNamed', { name: PEANUTS.name });
+  const ALLERGY = t('a11y.removeNamed', {
+    name: t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
+  });
+
+  it('is listed once, for the new reason, and never taken off', async () => {
     const server = await openDietary({
       restrictions: [avoided],
-      server: adding(),
+      server: changing(),
     });
 
     await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
-    await server.answered(AddDietaryRestrictionDocument);
+    await server.answered(UpdateDietaryRestrictionDocument);
 
-    expect(listed()).toEqual([
-      t('a11y.removeNamed', {
-        name: t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
-      }),
+    expect(listed()).toEqual([ALLERGY]);
+    expect(server.requestsFor(UpdateDietaryRestrictionDocument)).toEqual([
+      { input: { id: avoided.id, severity: 'ALLERGY' } },
     ]);
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
   });
 
-  describe('while its old reason waits to be taken off', () => {
-    /** The removal never arrives the first time; `then` answers its replay. */
-    const pickedUnreached = async (then = (server: EdgeServer) => server) => {
+  describe('while the server is out of reach', () => {
+    /** The new reason never arrives the first time; `then` answers its replay. */
+    const pickedUnreached = async (
+      then: (server: EdgeServer) => EdgeServer,
+    ) => {
       const server = await openDietary({
         restrictions: [avoided],
         server: then(
-          adding(
-            catalog().fails(
-              RemoveDietaryRestrictionDocument,
-              new NetworkRequestError('Network request failed'),
-              { times: 1 },
-            ),
+          catalog().fails(
+            UpdateDietaryRestrictionDocument,
+            new NetworkRequestError('Network request failed'),
+            { times: 1 },
           ),
         ),
         queued: true,
       });
       await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
-      await server.answered(RemoveDietaryRestrictionDocument);
+      await server.answered(UpdateDietaryRestrictionDocument);
       return server;
     };
-    const ALLERGY = t('a11y.removeNamed', {
-      name: t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
-    });
 
-    it('is listed for the new one, sent once the old one is off', async () => {
-      const server = await pickedUnreached();
+    it('is listed for the new reason, sent once it can be', async () => {
+      const server = await pickedUnreached(changing);
       expect(listed()).toEqual([ALLERGY]);
-      expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
 
       await queueDrained();
 
-      expect(server.requestsFor(AddDietaryRestrictionDocument)).toMatchObject([
+      expect(
+        server.requestsFor(UpdateDietaryRestrictionDocument),
+      ).toMatchObject([
+        { input: { severity: 'ALLERGY' } },
         { input: { severity: 'ALLERGY' } },
       ]);
       expect(listed()).toEqual([ALLERGY]);
     });
 
-    it('stays avoided for the old one when taking that off is refused', async () => {
-      const server = await pickedUnreached(edge =>
-        edge.fails(RemoveDietaryRestrictionDocument, aRefusal('FORBIDDEN')),
+    it('stays avoided for the old reason when the new one is refused, and is told by name', async () => {
+      await pickedUnreached(edge =>
+        edge.fails(UpdateDietaryRestrictionDocument, aRefusal('FORBIDDEN')),
       );
 
       await queueDrained();
 
-      expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
-      expect(listed()).toEqual([t('a11y.removeNamed', { name: PEANUTS.name })]);
+      expect(listed()).toEqual([PREFERENCE]);
+      expect(toastService.error).toHaveBeenLastCalledWith(
+        t('errors.queuedChangeKeptNamed', { name: PEANUTS.name }),
+        undefined,
+      );
     });
   });
 
   it('takes a milder reason only once that is confirmed', async () => {
-    const allergy = t('dietaryProfile.avoidAllergy', { name: PEANUTS.name });
     const server = await openDietary({
       restrictions: [{ ...avoided, severity: 'ALLERGY' }],
-      server: adding(),
+      server: changing(),
     });
 
     await pickPeanuts(server, t('dietaryProfile.avoidSeverity.preference'));
     expect(alertService.alert).toHaveBeenLastCalledWith(
-      allergy,
+      t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
       t('dietaryProfile.milderReasonConfirm'),
       expect.any(Array),
     );
     await answerAlert(t('labels.cancel'));
-    expect(listed()).toEqual([t('a11y.removeNamed', { name: allergy })]);
-    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    expect(listed()).toEqual([ALLERGY]);
+    expect(server.requestsFor(UpdateDietaryRestrictionDocument)).toEqual([]);
 
     await press(t('dietaryProfile.avoidNamed', { name: PEANUTS.name }));
     await answerAlert(t('dietaryProfile.changeReason'));
-    await server.answered(AddDietaryRestrictionDocument);
-    expect(listed()).toEqual([t('a11y.removeNamed', { name: PEANUTS.name })]);
+    await server.answered(UpdateDietaryRestrictionDocument);
+    expect(listed()).toEqual([PREFERENCE]);
   });
 
   it('stays as it is for the same reason, with nothing sent', async () => {
     const server = await openDietary({
       restrictions: [avoided],
-      server: adding(),
+      server: changing(),
     });
 
     await pickPeanuts(server, t('dietaryProfile.avoidSeverity.preference'));
 
-    expect(listed()).toEqual([t('a11y.removeNamed', { name: PEANUTS.name })]);
+    expect(listed()).toEqual([PREFERENCE]);
     expect(
       screen.queryByTestId(profileTestIDs.avoidSheet),
     ).not.toBeOnTheScreen();
-    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    expect(server.requestsFor(UpdateDietaryRestrictionDocument)).toEqual([]);
     expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
   });
 
-  it('is told as no longer avoided when the new reason is refused', async () => {
-    const server = await openDietary({
-      restrictions: [avoided],
-      server: catalog().fails(
-        AddDietaryRestrictionDocument,
-        aRefusal('VALIDATION_FAILED'),
-      ),
-    });
-
-    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
-    await server.answered(AddDietaryRestrictionDocument);
-
-    expect(alertService.alert).toHaveBeenLastCalledWith(
-      t('labels.error'),
+  it.each([
+    [
+      'taken off on another device',
+      'NOT_FOUND',
       t('dietaryProfile.reasonLostFood', { name: PEANUTS.name }),
-    );
-    expect(listed()).toEqual([]);
-  });
+    ],
+    ['refused', 'FORBIDDEN', t('dietaryProfile.changeReasonFailed')],
+  ] as const)(
+    'says what became of a new reason for one %s',
+    async (_case, code, told) => {
+      const server = await openDietary({
+        restrictions: [avoided],
+        server: catalog().fails(
+          UpdateDietaryRestrictionDocument,
+          aRefusal(code),
+        ),
+      });
+
+      await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+      await server.answered(UpdateDietaryRestrictionDocument);
+
+      expect(alertService.alert).toHaveBeenLastCalledWith(
+        t('labels.error'),
+        told,
+      );
+      expect(listed()).toEqual([PREFERENCE]);
+    },
+  );
 });
 
 describe("a food the person doesn't like", () => {
