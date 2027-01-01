@@ -4,7 +4,13 @@ import React, {
   useLayoutEffect,
   useRef,
 } from 'react';
-import { View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import {
+  useWindowDimensions,
+  View,
+  type DimensionValue,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import type { ScreenRefresh } from '#components/templates/Screen';
 import { MealScroll } from '#features/mealPlan/components/DayMealList';
@@ -17,6 +23,13 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
  */
 const TWO_ACROSS = 704;
 const THREE_ACROSS = 1048;
+
+const dayWidthIn = (windowWidth: number): DimensionValue =>
+  windowWidth >= THREE_ACROSS
+    ? '33.33%'
+    : windowWidth >= TWO_ACROSS
+    ? '50%'
+    : '100%';
 
 export interface WeekDaysHandle {
   /** Brings a day of the week into view. */
@@ -49,6 +62,9 @@ export const WeekDays: React.FC<WeekDaysProps> = ({
   refresh,
 }) => {
   const scrollClearance = useScrollClearance();
+  // Not Unistyles' `rt.screen`: on Android 10 and older that is the whole
+  // display, in split screen too. (react-native-unistyles 3.9.2)
+  const { width } = useWindowDimensions();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const dayRefs = useRef(new Map<string, ViewInstance>());
 
@@ -93,7 +109,7 @@ export const WeekDays: React.FC<WeekDaysProps> = ({
               };
             }}
             collapsable={false}
-            style={styles.day}
+            style={styles.day(dayWidthIn(width))}
             testID={mealPlanTestIDs.weekDay(key)}
           >
             {renderDay(key)}
@@ -104,7 +120,7 @@ export const WeekDays: React.FC<WeekDaysProps> = ({
   );
 };
 
-const styles = StyleSheet.create((theme, rt) => ({
+const styles = StyleSheet.create(theme => ({
   // Each day holds half the gap on either side, so a line's days share its
   // width evenly; the week steps out of its outer halves. A day is as tall as
   // its own meals, which is what has to fit for it to be in view.
@@ -115,14 +131,9 @@ const styles = StyleSheet.create((theme, rt) => ({
     marginHorizontal: -theme.layout.stackGap / 2,
     rowGap: theme.layout.sectionGap,
   },
-  day: {
-    width:
-      rt.screen.width >= THREE_ACROSS
-        ? '33.33%'
-        : rt.screen.width >= TWO_ACROSS
-        ? '50%'
-        : '100%',
+  day: (width: DimensionValue) => ({
+    width,
     paddingHorizontal: theme.layout.stackGap / 2,
     gap: theme.spacing.sm,
-  },
+  }),
 }));

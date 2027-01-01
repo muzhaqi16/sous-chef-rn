@@ -985,6 +985,28 @@ describe('the week on a tablet', () => {
     await pressAdd();
     expect(screen.getByText(addTo('2026-12-21'))).toBeVisible();
   });
+
+  it('puts as many days on a line as the window fits, and keeps the week through a turn', async () => {
+    await openPlans(undefined, {
+      plans: aMealPlan({
+        id: 'plan-1',
+        startsOn: '2026-12-14',
+        endsOn: '2026-12-25',
+        meals: [],
+      }),
+    });
+    await userEvent.setup().press(screen.getByLabelText(t('a11y.nextWeek')));
+    const monday = () =>
+      screen.getByTestId(mealPlanTestIDs.weekDay('2026-12-21'));
+    expect(monday()).toHaveStyle({ width: '50%' });
+
+    windowIs({ width: 1194, height: 834 });
+    expect(monday()).toHaveStyle({ width: '33.33%' });
+
+    // Half of a tablet on its side.
+    windowIs({ width: 640, height: 800 });
+    expect(monday()).toHaveStyle({ width: '100%' });
+  });
 });
 
 describe('planning the dinners', () => {
