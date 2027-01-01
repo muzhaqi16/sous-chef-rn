@@ -17,8 +17,8 @@
     "saved": {
       "title": "Fatura u ruajt",
       "body": "Ruhet vetëm teksti i faturës, pa numrat e kartës e të besnikërisë.",
-      "bodyText": "Telefoni yt nuk e lexoi dot vetë këtë faturë, ndaj teksti i saj dërgohet për t’u lexuar, pa numrat e kartës e të besnikërisë.",
-      "bodyDevice": "U lexua në telefonin tënd, ndaj nuk u dërgua asgjë. Numrat e kartës dhe të besnikërisë hiqen nga ajo që ruhet.",
+      "bodyText": "Pajisja jote nuk e lexoi dot vetë këtë faturë, ndaj teksti i saj dërgohet për t’u lexuar, pa numrat e kartës e të besnikërisë.",
+      "bodyDevice": "U lexua në pajisjen tënde, ndaj nuk u dërgua asgjë. Numrat e kartës dhe të besnikërisë hiqen nga ajo që ruhet.",
       "review_one": "Shqyrto {{count}} artikull",
       "review_other": "Shqyrto {{count}} artikuj",
       "reading": "Po dallohen produktet…",
@@ -33,8 +33,8 @@
       "tooLongBody": "U ruajt vetëm teksti. Skanoje në dy pjesë që të dallohen produktet.",
       "limitedTitle": "U arrit kufiri i faturave për sot",
       "limitedBody": "Teksti u ruajt. Hape sërish këtë faturë pas {{time}} për të dalluar produktet.",
-      "bodyPhoto": "Telefoni yt nuk e lexoi dot vetë këtë faturë, ndaj fotoja e saj u dërgua ashtu siç është për t’u lexuar. Fotoja fshihet sapo të lexohet.",
-      "bodyPhotoMasked": "Telefoni yt nuk e lexoi dot vetë këtë faturë, ndaj fotoja e saj u dërgua për t’u lexuar, me numrat e kartës, numrat e anëtarësisë dhe emrat të mbuluar. Fotoja fshihet sapo të lexohet.",
+      "bodyPhoto": "Pajisja jote nuk e lexoi dot vetë këtë faturë, ndaj fotoja e saj u dërgua ashtu siç është për t’u lexuar. Fotoja fshihet sapo të lexohet.",
+      "bodyPhotoMasked": "Pajisja jote nuk e lexoi dot vetë këtë faturë, ndaj fotoja e saj u dërgua për t’u lexuar, me numrat e kartës, numrat e anëtarësisë dhe emrat të mbuluar. Fotoja fshihet sapo të lexohet.",
       "photoNotReadTitle": "Fotoja nuk u lexua",
       "photoNotReadBody": "Nuk u ruajt asgjë. Skano sërish faturën për të provuar përsëri.",
       "unavailableTitle": "Leximi i faturave nuk është i disponueshëm tani",
@@ -47,7 +47,7 @@
       "failedTitle_other": "{{count}} rreshta nuk u shtuan",
       "failedBody": "{{names}}. Hap shqyrtimin për të parë pse, korrigjoji dhe shtoji sërish.",
       "queuedTitle": "Do të shtohen kur të jesh sërish në linjë",
-      "queuedBody": "Artikujt janë tashmë në qilar dhe regjistrohen kur telefoni të rilidhet."
+      "queuedBody": "Artikujt janë tashmë në qilar dhe regjistrohen kur pajisja të rilidhet."
     },
     "replace": {
       "title": "Të zëvendësohet fatura e ruajtur?",
@@ -56,7 +56,7 @@
     },
     "photo": {
       "title": "Bëj një foto në vend të kësaj",
-      "body": "Ky telefon nuk mund të skanojë dokumente. Fotografoje faturën të shtrirë dhe në dritë të mirë, ose zgjidh një foto që ke bërë."
+      "body": "Kjo pajisje nuk mund të skanojë dokumente. Fotografoje faturën të shtrirë dhe në dritë të mirë, ose zgjidh një foto që ke bërë."
     },
     "review": {
       "title": "Fatura",
@@ -170,15 +170,15 @@
     },
     "photoSend": {
       "title": "Ta dërgojmë foton për ta lexuar?",
-      "body": "Ky telefon nuk e lexoi dot tekstin e faturës. Me miratimin tënd, fotoja i dërgohet {{appName}} ashtu siç është, për t’u lexuar dhe pastaj fshihet.",
+      "body": "Kjo pajisje nuk e lexoi dot tekstin e faturës. Me miratimin tënd, fotoja i dërgohet {{appName}} ashtu siç është, për t’u lexuar dhe pastaj fshihet.",
       "send": "Dërgo foton",
       "dontSend": "Mos e dërgo",
       "offline": "Lidhu me internetin për të dërguar foton.",
       "sending": "Po dërgohet fotoja…"
     },
     "photoConsent": {
-      "title": "Të dërgohen fotot e faturave që telefoni yt nuk i lexon dot?",
-      "body": "Fotot lexohen më saktë se teksti. Numrat e kartës që gjen telefoni yt mbulohen më parë, dhe fotot fshihen sapo të lexohen. Përgjigjja jote vlen në çdo pajisje ku je identifikuar me llogarinë tënde, dhe mund ta ndryshosh te Cilësimet e aplikacionit.",
+      "title": "Të dërgohen fotot e faturave që pajisja jote nuk i lexon dot?",
+      "body": "Fotot lexohen më saktë se teksti. Numrat e kartës që gjenden mbulohen më parë, dhe fotot fshihen sapo të lexohen. Përgjigjja jote vlen në çdo pajisje ku je identifikuar me llogarinë tënde, dhe mund ta ndryshosh te Cilësimet e aplikacionit.",
       "bodyUnmasked": "Fotot lexohen më saktë se teksti. Dërgohet e gjithë fatura, dhe fshihet sapo të lexohet. Përgjigjja jote vlen në çdo pajisje ku je identifikuar me llogarinë tënde, dhe mund ta ndryshosh te Cilësimet e aplikacionit.",
       "send": "Dërgo fotot",
       "textOnly": "Vetëm tekst"

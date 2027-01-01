@@ -83,7 +83,7 @@
     "brandColor": "Color de marca",
     "density": "Densidad",
     "fontScale": "Tamaño del texto",
-    "fontScaleDesc": "Ajusta en esta app el tamaño del texto de tu teléfono",
+    "fontScaleDesc": "Ajusta en esta app el tamaño del texto de tu dispositivo",
     "highContrast": "Alto contraste",
     "highContrastDesc": "Aumenta el contraste de texto y bordes para mejor accesibilidad"
   },
@@ -365,7 +365,7 @@
   },
   "receipts": {
     "photoSetting": {
-      "title": "Enviar fotos de los recibos que tu teléfono no puede leer",
+      "title": "Enviar fotos de los recibos que tu dispositivo no puede leer",
       "description": "Se leen con más precisión a partir de sus fotos, que se eliminan una vez leídas. Desactivado, solo se envía el texto del recibo."
     }
   }

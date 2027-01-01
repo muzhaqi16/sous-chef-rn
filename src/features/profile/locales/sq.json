@@ -83,7 +83,7 @@
     "brandColor": "Ngjyra e markës",
     "density": "Densiteti",
     "fontScale": "Madhësia e shkronjave",
-    "fontScaleDesc": "Përshtat në këtë aplikacion madhësinë e tekstit të telefonit",
+    "fontScaleDesc": "Përshtat në këtë aplikacion madhësinë e tekstit të pajisjes",
     "highContrast": "Kontrast i lartë",
     "highContrastDesc": "Rrit kontrastin e tekstit dhe të kornizave për aksesueshmëri"
   },
@@ -365,7 +365,7 @@
   },
   "receipts": {
     "photoSetting": {
-      "title": "Dërgo fotot e faturave që telefoni yt nuk i lexon dot",
+      "title": "Dërgo fotot e faturave që pajisja jote nuk i lexon dot",
       "description": "Ato lexohen më saktë nga fotot, të cilat fshihen pasi lexohen. Kur është çaktivizuar, dërgohet vetëm teksti i faturës."
     }
   }

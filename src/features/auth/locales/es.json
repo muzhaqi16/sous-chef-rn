@@ -82,12 +82,12 @@
     "remember": "Recordar"
   },
   "deviceUpload": {
-    "askTitle": "¿Añadir los datos de este teléfono a {{email}}?",
+    "askTitle": "¿Añadir los datos de este dispositivo a {{email}}?",
     "askBody": "Se añaden como un hogar propio, junto a los hogares de la cuenta. Tus restricciones alimentarias se suman a las de la cuenta, y sus ajustes no cambian.",
-    "askOther": "Si no es la cuenta que quieres, cierra sesión. Todo sigue en este teléfono.",
+    "askOther": "Si no es la cuenta que quieres, cierra sesión. Todo sigue en este dispositivo.",
     "add": "Añadirlos",
     "leave": "No añadirlos",
-    "leaveTitle": "¿Eliminar los datos de este teléfono?",
+    "leaveTitle": "¿Eliminar los datos de este dispositivo?",
     "sendingTitle": "Añadiendo tus datos a tu cuenta",
     "sendingBody": "Mantén la app abierta hasta que termine. Si se cierra, continúa donde se quedó.",
     "progress": "{{answered}} de {{total}}",
@@ -95,12 +95,12 @@
     "stalledTitle": "Tus datos no se están añadiendo ahora",
     "stuck": "Tu cuenta no los acepta en este momento. La app sigue intentándolo.",
     "stopped": "Algo salió mal y se dejó de añadir.",
-    "signOutKeeps": "Todo sigue en este teléfono. Si cierras sesión, puedes terminar al iniciarla de nuevo.",
+    "signOutKeeps": "Todo sigue en este dispositivo. Si cierras sesión, puedes terminar al iniciarla de nuevo.",
     "signOut": "Cerrar sesión",
     "doneTitle": "Tus datos están en tu cuenta",
-    "doneBody": "Todo lo de este teléfono está ahora en tu cuenta.",
+    "doneBody": "Todo lo de este dispositivo está ahora en tu cuenta.",
     "notAddedTitle": "Algunos datos no se añadieron",
-    "notAddedBody": "Tu cuenta no aceptó todo esto. Lo que falta se elimina de este teléfono cuando cierres esta pantalla.",
+    "notAddedBody": "Tu cuenta no aceptó todo esto. Lo que falta se elimina de este dispositivo cuando cierres esta pantalla.",
     "detailsNotAdded": "En tu cuenta, sin algunos de sus detalles"
   }
 }

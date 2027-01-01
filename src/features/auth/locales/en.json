@@ -82,12 +82,12 @@
     "remember": "Remember"
   },
   "deviceUpload": {
-    "askTitle": "Add this phone's data to {{email}}?",
+    "askTitle": "Add this device's data to {{email}}?",
     "askBody": "It comes in as a home of its own, beside the account's homes. Your dietary restrictions are added to the account's, and its settings stay as they are.",
-    "askOther": "If this isn't the account you want, sign out. Everything stays on this phone.",
+    "askOther": "If this isn't the account you want, sign out. Everything stays on this device.",
     "add": "Add it",
     "leave": "Don't add it",
-    "leaveTitle": "Delete this phone's data?",
+    "leaveTitle": "Delete this device's data?",
     "sendingTitle": "Adding your data to your account",
     "sendingBody": "Keep the app open until it's done. If it closes, adding picks up where it stopped.",
     "progress": "{{answered}} of {{total}}",
@@ -95,12 +95,12 @@
     "stalledTitle": "Your data isn't being added right now",
     "stuck": "Your account isn't accepting it at the moment. The app keeps trying.",
     "stopped": "Something went wrong, so adding stopped.",
-    "signOutKeeps": "Everything is still on this phone. If you sign out, you can finish by signing in again.",
+    "signOutKeeps": "Everything is still on this device. If you sign out, you can finish by signing in again.",
     "signOut": "Sign out",
     "doneTitle": "Your data is in your account",
-    "doneBody": "Everything from this phone is in your account now.",
+    "doneBody": "Everything from this device is in your account now.",
     "notAddedTitle": "Some of it wasn't added",
-    "notAddedBody": "Your account didn't take all of this. What's missing is deleted from this phone when you close this.",
+    "notAddedBody": "Your account didn't take all of this. What's missing is deleted from this device when you close this.",
     "detailsNotAdded": "Added without some of its details"
   }
 }

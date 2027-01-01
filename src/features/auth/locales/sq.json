@@ -82,12 +82,12 @@
     "remember": "Kujto"
   },
   "deviceUpload": {
-    "askTitle": "Të shtohen të dhënat e këtij telefoni te {{email}}?",
+    "askTitle": "Të shtohen të dhënat e kësaj pajisjeje te {{email}}?",
     "askBody": "Shtohen si një shtëpi më vete, pranë shtëpive të llogarisë. Kufizimet e tua ushqimore u shtohen atyre të llogarisë, dhe cilësimet e saj mbeten siç janë.",
-    "askOther": "Nëse kjo nuk është llogaria që do, dil. Gjithçka mbetet në këtë telefon.",
+    "askOther": "Nëse kjo nuk është llogaria që do, dil. Gjithçka mbetet në këtë pajisje.",
     "add": "Shtoji",
     "leave": "Mos i shto",
-    "leaveTitle": "Të fshihen të dhënat e këtij telefoni?",
+    "leaveTitle": "Të fshihen të dhënat e kësaj pajisjeje?",
     "sendingTitle": "Po shtohen të dhënat e tua te llogaria",
     "sendingBody": "Mbaje aplikacionin hapur derisa të mbarojë. Nëse mbyllet, vazhdon aty ku ndaloi.",
     "progress": "{{answered}} nga {{total}}",
@@ -95,12 +95,12 @@
     "stalledTitle": "Të dhënat e tua nuk po shtohen tani",
     "stuck": "Llogaria jote nuk po i pranon për momentin. Aplikacioni vazhdon të provojë.",
     "stopped": "Diçka shkoi keq dhe shtimi u ndal.",
-    "signOutKeeps": "Gjithçka është ende në këtë telefon. Nëse del, mund ta përfundosh duke hyrë sërish.",
+    "signOutKeeps": "Gjithçka është ende në këtë pajisje. Nëse del, mund ta përfundosh duke hyrë sërish.",
     "signOut": "Dil",
     "doneTitle": "Të dhënat e tua janë në llogari",
-    "doneBody": "Gjithçka nga ky telefon është tani në llogarinë tënde.",
+    "doneBody": "Gjithçka nga kjo pajisje është tani në llogarinë tënde.",
     "notAddedTitle": "Disa nuk u shtuan",
-    "notAddedBody": "Llogaria jote nuk i pranoi të gjitha këto. Ajo që mungon fshihet nga ky telefon kur ta mbyllësh këtë ekran.",
+    "notAddedBody": "Llogaria jote nuk i pranoi të gjitha këto. Ajo që mungon fshihet nga kjo pajisje kur ta mbyllësh këtë ekran.",
     "detailsNotAdded": "Në llogarinë tënde, pa disa nga detajet"
   }
 }

@@ -103,21 +103,21 @@ const SAVED: [string, Partial<ReceiptDraft>, boolean, string, string[]][] = [
     'says a photo went as it was',
     { photoKeys: ['k1'] },
     true,
-    "Your phone couldn't read this receipt on its own, so its photo was sent to be read as it is. The photo is deleted once read.",
+    "Your device couldn't read this receipt on its own, so its photo was sent to be read as it is. The photo is deleted once read.",
     [],
   ],
   [
     'says a masked photo went with the personal details covered',
     { photoKeys: ['k1'], hasMaskedPhotos: true },
     true,
-    "Your phone couldn't read this receipt on its own, so its photo was sent to be read, with card numbers, member numbers and names covered. The photo is deleted once read.",
+    "Your device couldn't read this receipt on its own, so its photo was sent to be read, with card numbers, member numbers and names covered. The photo is deleted once read.",
     [],
   ],
   [
     'says the text of a receipt the phone could not read is sent to be read',
     {},
     true,
-    "Your phone couldn't read this receipt on its own, so its text is sent to be read, without card and loyalty numbers.",
+    "Your device couldn't read this receipt on its own, so its text is sent to be read, without card and loyalty numbers.",
     ['Picking out the items…'],
   ],
   [
@@ -131,7 +131,7 @@ const SAVED: [string, Partial<ReceiptDraft>, boolean, string, string[]][] = [
     'says a receipt read on the phone sent nothing',
     { parsedBy: 'device', parsed: READ_LINES },
     true,
-    "Read on your phone, so nothing was sent. Card and loyalty numbers are removed from what's kept.",
+    "Read on your device, so nothing was sent. Card and loyalty numbers are removed from what's kept.",
     ['Review 1 item'],
   ],
 ];

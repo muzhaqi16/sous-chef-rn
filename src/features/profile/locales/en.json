@@ -83,7 +83,7 @@
     "brandColor": "Brand color",
     "density": "Density",
     "fontScale": "Text size",
-    "fontScaleDesc": "Adjusts your phone's text size in this app",
+    "fontScaleDesc": "Adjusts your device's text size in this app",
     "highContrast": "High contrast",
     "highContrastDesc": "Increases text and border contrast for accessibility"
   },
@@ -365,7 +365,7 @@
   },
   "receipts": {
     "photoSetting": {
-      "title": "Send photos of receipts your phone can't read",
+      "title": "Send photos of receipts your device can't read",
       "description": "They're read more accurately from their photos, and deleted once read. Off, only the receipt's text is sent."
     }
   }
