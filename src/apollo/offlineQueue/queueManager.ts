@@ -19,6 +19,8 @@ import type {
   WriteFaults,
 } from './types';
 import {
+  QueueCapacityError,
+  queueFullError,
   QueueStatus,
   type FailedMutationInfo,
   type FailureHandler,
@@ -89,6 +91,7 @@ import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
 import { withJitter } from '#apollo/utils/rateLimit';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { replicaNow } from '#replica/replicaClock';
 import {
   conflictOutcome,
@@ -594,10 +597,19 @@ export class QueueManager {
     return this.replayVariables(mutation).catch(() => null);
   }
 
+  /** Shows what is left of a write, under the later ones, as the queue sends it. */
   private reopenNarrowed(narrowed: QueuedMutation): void {
     pendingWritesOf(requireApolloClient().cache).reopen(
       pendingWriteOf(narrowed),
+      queueStore.getSendOrder(),
     );
+  }
+
+  /** The other writes still to land, as the person made them since or before. */
+  private waitingBeside({ pendingWrite }: QueuedMutation): PendingWrite[] {
+    return pendingWritesOf(requireApolloClient().cache)
+      .pending()
+      .filter(({ id }) => id !== pendingWrite?.id);
   }
 
   /** Replays a queued write as the canonical mutation it was queued as. */
@@ -700,7 +712,7 @@ export class QueueManager {
 
     // Decided before the later writes to its rows follow a merge below, as they
     // tell what the person asked for since.
-    const left = followUpOf(mutation, data);
+    const left = followUpOf(mutation, data, this.waitingBeside(mutation));
     // A replay runs with no `update` callback, so a server answer naming a
     // DIFFERENT row than the local write is settled here; the foreground path's
     // reconciliation returned when the call classified as `'queued'`.
@@ -1234,19 +1246,15 @@ export class QueueManager {
   }
 
   /**
-   * An answer online that the server merged: what waits on the minted row goes
-   * to the row that survives, as behind a replay. A removal or a quantity
-   * overwrite on its way stays on the minted row, which refuses it.
+   * An answer online, followed as a replay's is. What waits on a row the server
+   * merged goes to the row that survives; a removal or a quantity overwrite on
+   * its way stays on the minted row, which refuses it. What the answer leaves to
+   * send is queued, and what waits on its rows then waits behind it.
    */
-  followAnsweredMerge(
-    operationName: string,
-    variables: OperationVariables,
-    data: unknown,
-  ): void {
-    const userId = queueStore.getCurrentUserId();
-    if (!userId) return;
-    reportMergedRow(operationName, variables, data, adoption => {
-      this.adoptSurvivingRow({ id: operationName, userId }, adoption);
+  followAnswer(sent: QueuedMutation, data: unknown): void {
+    const left = followUpOf(sent, data, this.waitingBeside(sent));
+    reportMergedRow(sent.operationName, sent.variables, data, adoption => {
+      this.adoptSurvivingRow(sent, adoption);
       pendingWritesOf(requireApolloClient().cache).followMerge(
         adoption,
         write =>
@@ -1254,6 +1262,18 @@ export class QueueManager {
           !overwritesMergedQuantity(write),
       );
     });
+    if (left) this.queueFollowUp(followUpEntry(sent, left));
+  }
+
+  private queueFollowUp(next: QueuedMutation): void {
+    try {
+      queueStore.addMutation(next);
+    } catch (error) {
+      if (!(error instanceof QueueCapacityError)) throw error;
+      this.withdrawUnqueueableWrite(next, queueFullError());
+      return;
+    }
+    this.reopenNarrowed(next);
   }
 
   /**

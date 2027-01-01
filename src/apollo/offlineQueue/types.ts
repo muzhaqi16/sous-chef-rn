@@ -4,7 +4,7 @@ import type {
   DefaultContext,
   OperationVariables,
 } from '@apollo/client';
-import type { LocalInputs } from '#replica/pendingWrite';
+import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 import type { Typename } from '#apollo/utils/entityKey';
 
 export enum QueueStatus {
@@ -33,6 +33,15 @@ export class QueueCapacityError extends Error {
     this.name = 'QueueCapacityError';
   }
 }
+
+/** What a change is kept under when the queue had no room for it. */
+export const queueFullError = (): QueueError => ({
+  type: 'unknown',
+  message: 'Offline queue is full — change could not be queued',
+  code: QUEUE_FULL_CODE,
+  timestamp: Date.now(),
+  retryable: false,
+});
 
 /** What a row of a batch was refused for. */
 export interface RowRefusal {
@@ -241,11 +250,13 @@ export type BatchNarrower = (
 ) => NarrowedEntry | null;
 
 /**
- * What a replay's answer leaves to send of what was asked, null for nothing. Read
- * while the device's rows still show what the person asked for since. IDEMPOTENT:
- * a replay a killed app sends again leaves it again.
+ * What an answer leaves to send of what was asked, null for nothing. `waiting` is
+ * every other write still to land, oldest first, before any follows a merge: what
+ * the person asked for since. IDEMPOTENT: a replay a killed app sends again leaves
+ * it again.
  */
 export type ReplayFollowUp = (
   mutation: QueuedMutation,
   data: unknown,
+  waiting: readonly PendingWrite[],
 ) => NarrowedEntry | null;

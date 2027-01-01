@@ -381,15 +381,26 @@ export class PendingWrites {
     this.replica?.landRead(data);
   }
 
-  /** Writes the person sent back: they show again, and the queue carries them. */
-  reopen(writes: readonly PendingWrite[]): void {
+  /** Every change the server has not taken, oldest first in what holds it. */
+  pending(): readonly PendingWrite[] {
+    return [...this.unshown.pending(), ...(this.replica?.pending() ?? [])];
+  }
+
+  /**
+   * Writes the queue is to send after all, such as one the person sent back:
+   * they show again, each in its place in the order the queue sends them.
+   */
+  reopen(writes: readonly PendingWrite[], sendOrder: readonly string[]): void {
     writes.forEach(write => this.queued.add(write.id));
     const replica = this.replica;
     const bound = replica
       ? writes.filter(write => replica.binds(write.operationName))
       : [];
-    if (replica && bound.length > 0) replica.reopen(bound);
-    this.unshown.reopen(writes.filter(write => !bound.includes(write)));
+    if (replica && bound.length > 0) replica.reopen(bound, sendOrder);
+    this.unshown.reopen(
+      writes.filter(write => !bound.includes(write)),
+      sendOrder,
+    );
   }
 
   /**

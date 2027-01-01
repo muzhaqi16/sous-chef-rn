@@ -19,7 +19,11 @@ export const deniesAccess = (error: QueueError | undefined): boolean =>
  * against the row as it stands, or could not.
  */
 export async function retryRefusedChange(id: string): Promise<void> {
-  pendingWritesOf(requireApolloClient().cache).reopen(queueStore.reopen(id));
+  const reopened = queueStore.reopen(id);
+  pendingWritesOf(requireApolloClient().cache).reopen(
+    reopened,
+    queueStore.getSendOrder(),
+  );
   queueManager.drainAfterPass();
   await queueManager.whenIdle();
 }

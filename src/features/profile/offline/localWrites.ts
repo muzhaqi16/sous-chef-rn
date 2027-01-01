@@ -18,6 +18,7 @@ import {
   keptIds,
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   appliedPayload,
   extractMutationPayload,
@@ -51,13 +52,13 @@ import type {
   BulkUpdateRestrictionsInput,
   RemoveRestrictionInput,
   RestrictionChangeInput,
+  RestrictionSeverity,
   UpdateDietaryProfileInput,
 } from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 import type { RowEdit, RowKey, RowMutator } from '#replica/rowWrites';
 import { columnFieldsOf, type RowTable } from '#replica/rowTables';
-import { heldRow } from '#replica/useRow';
 import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -228,6 +229,25 @@ const adoptHeld =
     }
   };
 
+/** The choice each write of one change is, in a batch. */
+const CHOICE_ALONE: ReadonlyMap<string, keyof RestrictionChangeInput> = new Map(
+  [
+    [operationNameOf(AddDietaryRestrictionDocument), 'newRestriction'],
+    [operationNameOf(UpdateDietaryRestrictionDocument), 'severityChange'],
+    [operationNameOf(RemoveDietaryRestrictionDocument), 'removal'],
+  ],
+);
+
+/** What a write changes, one change sent alone as a batch lists it. */
+const changesOf = ({
+  operationName,
+  variables,
+}: PendingWrite): ListedChange[] => {
+  const alone = CHOICE_ALONE.get(operationName);
+  const { input }: { input?: unknown } = variables;
+  return alone ? [{ [alone]: input }] : changesIn(variables);
+};
+
 /** What a write called its new restriction `id`: a batch names each it makes. */
 function nameGiven(
   inputs: LocalInputs | undefined,
@@ -244,31 +264,36 @@ function nameGiven(
 
 /**
  * Whether the person still asks for a new restriction: since, they may have
- * taken it off or made it milder than the one that stands. One the device could
- * not show, as of a food it never read, they had no way to change.
+ * taken it off or made it milder than the one that stands. Read off the writes
+ * `waiting`, as its row may be unreadable: after an update, or with no replica.
  */
 const isStillAsked =
-  (inputs: LocalInputs | undefined) =>
+  (waiting: readonly PendingWrite[]) =>
   ({ asked, stands }: AnsweredAdd): boolean => {
-    const shown: readonly unknown[] = Array.isArray(inputs?.added)
-      ? inputs.added
-      : [inputs?.row];
-    if (!shown.some(row => idIn(row) === asked.id)) return true;
-    const now = heldRow(DIETARY_RESTRICTION_TABLE, asked.id);
-    return !!now && !isMilderSeverity(now.severity, stands.severity);
+    let now: RestrictionSeverity | null = asked.severity;
+    for (const change of waiting.flatMap(changesOf)) {
+      const made = atSeverity(change.severityChange);
+      if (made?.id === asked.id) now = made.severity;
+      const takenOff = [
+        idIn(change.removal),
+        replacedBy(change.newRestriction),
+      ];
+      if (takenOff.includes(asked.id)) now = null;
+    }
+    return now !== null && !isMilderSeverity(now, stands.severity);
   };
 
 /** A restriction held already takes the stricter severity a write asked for. */
 const raiseHeld =
   (answered: AddsAnswered): ReplayFollowUp =>
-  ({ variables, pendingWrite }, data) => {
+  ({ variables, pendingWrite }, data, waiting) => {
     const raises = raisesLeft(
-      answered(variables, data).filter(isStillAsked(pendingWrite?.inputs)),
+      answered(variables, data).filter(isStillAsked(waiting)),
     );
     if (raises.length === 0) return null;
     const inputs: BulkUpdateRestrictionsInputs = {
       added: [],
-      rows: raises.map(({ input, adds: [{ asked }] }) => ({
+      rows: raises.map(({ input, asked }) => ({
         id: input.id,
         itemName: nameGiven(pendingWrite?.inputs, asked.id),
       })),

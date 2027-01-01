@@ -105,6 +105,7 @@ const mockPendingWrites = {
   confirm: jest.fn(),
   conflictOf: jest.fn(),
   drop: jest.fn(),
+  pending: jest.fn(() => []),
   reopen: jest.fn(),
   restore: jest.fn(),
   sendPolicyOf: jest.fn(() => ({})),
@@ -118,6 +119,7 @@ jest.mock('../queueStore', () => ({
   queueStore: {
     getPendingMutationsForUser: jest.fn(() => []),
     getPendingWrites: jest.fn(() => []),
+    getSendOrder: jest.fn(() => []),
     resetProcessingToPending: jest.fn(() => 0),
     expireStalePending: jest.fn(() => []),
     updateMutation: jest.fn(() => true),

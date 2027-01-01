@@ -58,10 +58,10 @@ export function addAnswered(input: unknown, data: unknown): AnsweredAdd[] {
     : [];
 }
 
-/** A change an answer leaves to send, and the new restrictions it is for. */
-interface Raise<T extends AnsweredAdd> {
+/** A change an answer leaves to send, and the new restriction it is for. */
+interface Raise {
   readonly input: UpdateRestrictionInput;
-  readonly adds: readonly [T, ...T[]];
+  readonly asked: AtSeverity;
 }
 
 /**
@@ -69,25 +69,21 @@ interface Raise<T extends AnsweredAdd> {
  * asked for more strictly, it is still to change. One change for each that
  * stands, to the strictest asked.
  */
-export function raisesLeft<T extends AnsweredAdd>(
-  answered: readonly T[],
-): Raise<T>[] {
-  const short = new Map<string, readonly [T, ...T[]]>();
+export function raisesLeft(answered: readonly AnsweredAdd[]): Raise[] {
+  const strictest = new Map<string, AnsweredAdd>();
   for (const add of answered) {
     const { asked, stands } = add;
     if (asked.id === stands.id) continue;
-    if (!isMilderSeverity(stands.severity, asked.severity)) continue;
-    const others = short.get(stands.id);
-    short.set(stands.id, others ? [...others, add] : [add]);
+    const least = strictest.get(stands.id)?.asked ?? stands;
+    if (isMilderSeverity(least.severity, asked.severity)) {
+      strictest.set(stands.id, add);
+    }
   }
-  return [...short].map(([id, adds]) => {
-    const strictest = adds.reduce((one, other) =>
-      isMilderSeverity(one.asked.severity, other.asked.severity) ? other : one,
-    );
-    const { severity } = strictest.asked;
-    return {
-      input: severityChangeInput({ id, severity }, strictest.stands.severity),
-      adds,
-    };
-  });
+  return [...strictest].map(([id, { asked, stands }]) => ({
+    input: severityChangeInput(
+      { id, severity: asked.severity },
+      stands.severity,
+    ),
+    asked,
+  }));
 }

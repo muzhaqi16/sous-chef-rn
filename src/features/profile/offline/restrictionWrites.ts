@@ -26,7 +26,7 @@ import {
   removeDietaryRestrictionWrite,
   updateDietaryRestrictionWrite,
 } from './localWrites';
-import { raisesLeft, severityChangeInput } from './restrictionRaises';
+import { severityChangeInput } from './restrictionRaises';
 import { newRestrictionRow, restrictionKindInputOf } from './restrictionRow';
 
 /** The API's cap on the changes one request makes. */
@@ -52,8 +52,6 @@ type ReadyChange = { itemName?: string } & (
 interface Answer {
   /** Set for one it did not take. */
   refusal?: { code: string | null };
-  /** What stands for a new one, which may be another held already. */
-  stands?: { id: string; severity: RestrictionSeverity } | null;
 }
 
 const listedAs = (ready: ReadyChange): RestrictionChangeInput => {
@@ -152,18 +150,11 @@ export function useRestrictionWrites(held: readonly HeldRestriction[]) {
   const sendOne = async (ready: ReadyChange): Promise<Answer> => {
     const fields = { itemName: ready.itemName };
     if ('add' in ready) {
-      const { status, data, failure } = await adding.send(
+      const { status, failure } = await adding.send(
         { input: ready.add },
         { row: ready.row, fields },
       );
-      if (status === 'failed') return refusedAs(failure?.code);
-      const answer = data?.addRestriction;
-      return {
-        stands:
-          answer?.__typename === 'AddRestrictionPayload'
-            ? answer.dietaryRestriction
-            : null,
-      };
+      return status === 'failed' ? refusedAs(failure?.code) : {};
     }
     const { status, failure } =
       'change' in ready
@@ -173,7 +164,7 @@ export function useRestrictionWrites(held: readonly HeldRestriction[]) {
   };
 
   const sendMany = async (page: readonly ReadyChange[]): Promise<Answer[]> => {
-    const { status, data, refusedElements } = await changingMany.send(
+    const { status, refusedElements } = await changingMany.send(
       { input: { restrictionChanges: page.map(listedAs) } },
       {
         added: page.flatMap(ready => ('row' in ready ? ready.row ?? [] : [])),
@@ -183,16 +174,9 @@ export function useRestrictionWrites(held: readonly HeldRestriction[]) {
         })),
       },
     );
-    const answer = data?.bulkUpdateRestrictions;
-    const results =
-      answer?.__typename === 'BulkUpdateRestrictionsPayload'
-        ? answer.results
-        : [];
     return page.map((_ready, at): Answer => {
       const refused = refusedElements?.get(at);
-      if (status === 'failed' || refused) return refusedAs(refused?.code);
-      const result = results.find(({ index }) => index === at);
-      return { stands: result?.dietaryRestriction };
+      return status === 'failed' || refused ? refusedAs(refused?.code) : {};
     });
   };
 
@@ -206,37 +190,17 @@ export function useRestrictionWrites(held: readonly HeldRestriction[]) {
     return answers;
   };
 
-  /** What became of each change, in their order. */
+  /**
+   * What became of each change, in their order. One held already and asked for
+   * more strictly is still to change: the queue sends that (`raiseHeld`).
+   */
   const save = async (
     changes: readonly RestrictionChange[],
   ): Promise<RestrictionOutcome[]> => {
-    const ready = changes.map(readied);
-    const answers = await send(ready);
-    // A write still queued has no answer: its replay raises what is left.
-    const raises = raisesLeft(
-      answers.flatMap(({ stands }, at) => {
-        const sent = ready[at];
-        return stands && sent && 'add' in sent
-          ? [{ at, asked: sent.add, stands, itemName: sent.itemName }]
-          : [];
-      }),
-    );
-    const raised = await send(
-      raises.map(({ input, adds: [{ itemName }] }) => ({
-        itemName,
-        change: input,
-      })),
-    );
-    const settled = answers.map(
-      (answer, at) =>
-        raised.find(
-          ({ refusal }, place) =>
-            refusal && raises[place]?.adds.some(add => add.at === at),
-        ) ?? answer,
-    );
-    const isStale = settled.some(answer => isGone(answer) || isChanged(answer));
+    const answers = await send(changes.map(readied));
+    const isStale = answers.some(answer => isGone(answer) || isChanged(answer));
     const latest = isStale ? await readFeedAgain() : null;
-    return settled.map((answer, at) => {
+    return answers.map((answer, at) => {
       if (!answer.refusal) return 'saved';
       if (isChanged(answer) && !latest?.error) return 'changed';
       return changes[at]?.type === 'severity' && isGone(answer)

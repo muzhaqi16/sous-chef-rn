@@ -17,7 +17,7 @@ import {
   UpdateDietaryRestrictionDocument,
   type BulkUpdateDietaryRestrictionsMutation,
 } from '#operations/user/user.generated';
-import { heldReplicaWrites } from '#replica/heldReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { isRecord } from '#utils/isRecord';
 import { restrictionRow, type RestrictionSeed } from './account';
 import type { EdgeServer } from './edgeServer';
@@ -28,6 +28,15 @@ export const takenOff = (id: string): Seed => ({
   land() {
     heldReplicaWrites()?.applyServer({
       removed: [{ table: DIETARY_RESTRICTION_TABLE.name, id }],
+    });
+  },
+});
+
+/** Restriction `id` as an app update leaves it: a column it added is not filled. */
+export const leftByAnUpdate = (id: string): Seed => ({
+  land() {
+    heldReplica()?.transaction(tx => {
+      tx.patch(DIETARY_RESTRICTION_TABLE.name, id, { createdAt: null });
     });
   },
 });

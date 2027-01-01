@@ -13,6 +13,7 @@ import { nameOfEntry } from './changeName';
 import { deletesItsSubject } from './queuedSubject';
 import { isRecord } from '#utils/isRecord';
 import type { OperationVariables } from '@apollo/client';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { getApolloClient } from '#apollo/clientRegistry';
 import type {
   NarrowedEntry,
@@ -143,14 +144,18 @@ export function narrowToPlaces(
     : null;
 }
 
-/** What an accepted replay's answer leaves to send of what `entry` asked. */
+/**
+ * What an answer leaves to send of what `entry` asked, given the other writes
+ * still `waiting` to land.
+ */
 export function followUpOf(
   entry: QueuedMutation,
   data: unknown,
+  waiting: readonly PendingWrite[],
 ): NarrowedEntry | null {
   const followUp = FOLLOW_UPS[entry.operationName];
   return followUp
-    ? entryLeftOf(entry, 'follow-up', () => followUp(entry, data))
+    ? entryLeftOf(entry, 'follow-up', () => followUp(entry, data, waiting))
     : null;
 }
 

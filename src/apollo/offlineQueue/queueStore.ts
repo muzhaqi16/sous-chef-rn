@@ -592,6 +592,11 @@ export class QueueStore {
       .flatMap(pendingWriteOf);
   }
 
+  /** The ids of the pending writes still to land, in the order they are sent. */
+  getSendOrder(): string[] {
+    return this.getPendingWrites().map(({ id }) => id);
+  }
+
   /** The ids of the pending writes the queue carries, whatever their status. */
   getQueuedWriteIds(): Set<string> {
     return new Set(
