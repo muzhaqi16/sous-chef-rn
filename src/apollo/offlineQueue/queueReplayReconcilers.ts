@@ -33,13 +33,14 @@ function runReconciler(
   variables: OperationVariables,
   data: unknown,
   adopt?: (adoption: RowAdoption) => void,
+  waiting?: readonly PendingWrite[],
 ): boolean {
   const reconcile = table[operationName];
   if (!reconcile) return false;
   const client = getApolloClient();
   if (!client) return true;
   try {
-    reconcile(client.cache, variables, data, adopt);
+    reconcile(client.cache, variables, data, adopt, waiting);
   } catch (error) {
     errorService.reportError(error, {
       operation: `Queue replay reconciliation failed for ${operationName}`,
@@ -54,8 +55,16 @@ export function reconcileReplaySuccess(
   variables: OperationVariables,
   data: unknown,
   adopt?: (adoption: RowAdoption) => void,
+  waiting?: readonly PendingWrite[],
 ): void {
-  runReconciler(REPLAY_RECONCILERS, operationName, variables, data, adopt);
+  runReconciler(
+    REPLAY_RECONCILERS,
+    operationName,
+    variables,
+    data,
+    adopt,
+    waiting,
+  );
 }
 
 /** A write answered online that the server merged is reported through `adopt`. */
@@ -64,8 +73,16 @@ export function reportMergedRow(
   variables: OperationVariables,
   data: unknown,
   adopt: (adoption: RowAdoption) => void,
+  waiting: readonly PendingWrite[],
 ): void {
-  runReconciler(MERGE_REPORTERS, operationName, variables, data, adopt);
+  runReconciler(
+    MERGE_REPORTERS,
+    operationName,
+    variables,
+    data,
+    adopt,
+    waiting,
+  );
 }
 
 /**

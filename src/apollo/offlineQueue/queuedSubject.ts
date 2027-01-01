@@ -375,8 +375,8 @@ export function inputOnSurvivingRow(
   input: Record<string, unknown>,
   { mintedId, survivingId, version, restate }: RowAdoption,
 ): Record<string, unknown> {
-  const stated = restate ? restate(input) : input;
-  const moved = replaceId(stated, mintedId, survivingId);
+  if (restate) return restate(input);
+  const moved = replaceId(input, mintedId, survivingId);
   if (!isRecord(moved)) return input;
   return version !== undefined && typeof moved.version === 'number'
     ? { ...moved, version }

@@ -20,7 +20,9 @@ import {
   BulkUpdateDietaryRestrictionsDocument,
   RemoveDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
+import { t } from '#i18n';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { useDietaryProfile } from '../useDietaryProfile';
 
@@ -509,8 +511,25 @@ describe('useDietaryProfile', () => {
   // What the account holds already was never on this screen, so what the person
   // makes of their own add since never lowers it or takes it off.
   const SINCE = [
-    ['takes off', { type: 'remove' }],
-    ['makes milder', { type: 'severity', severity: 'PREFERENCE' }],
+    { what: 'takes off', asked: 'ALLERGY', since: [{ type: 'remove' }] },
+    {
+      what: 'makes milder',
+      asked: 'ALLERGY',
+      since: [{ type: 'severity', severity: 'PREFERENCE' }],
+    },
+    {
+      what: 'makes an allergy and then takes off',
+      asked: 'PREFERENCE',
+      since: [{ type: 'severity', severity: 'ALLERGY' }, { type: 'remove' }],
+    },
+    {
+      what: 'makes an allergy and then milder',
+      asked: 'INTOLERANCE',
+      since: [
+        { type: 'severity', severity: 'ALLERGY' },
+        { type: 'severity', severity: 'PREFERENCE' },
+      ],
+    },
   ] as const;
   const WHILE = [
     ['INTOLERANCE', 'made with no connection'],
@@ -518,18 +537,29 @@ describe('useDietaryProfile', () => {
     ['INTOLERANCE', 'still on its way'],
     ['ALLERGY', 'still on its way'],
   ] as const;
+  const adding = (
+    id: string,
+    intolerance: 'PEANUT' | 'SESAME',
+    severity: 'ALLERGY' | 'INTOLERANCE' | 'PREFERENCE' = 'ALLERGY',
+  ) => ({ type: 'add', id, restriction: { intolerance }, severity } as const);
+  const staysAsHeld = (what: 'removal' | 'change') => {
+    const resource = t('errors.resourceNames.DietaryRestriction');
+    return what === 'removal'
+      ? t('errors.queuedRemovalKeptResource', { resource })
+      : t('errors.queuedChangeMergedResource', { resource });
+  };
   it.each(
-    SINCE.flatMap(([what, since]) =>
+    SINCE.flatMap(since =>
       WHILE.flatMap(([severity, sent]) =>
         [[], ['SESAME'] as const].map(others => ({
-          ...{ what, since, severity, sent, others },
+          ...{ ...since, severity, sent, others },
           along: others.length > 0 ? 'beside another' : 'alone',
         })),
       ),
     ),
   )(
-    'leaves an $severity as the account holds it when the person $what, $along, the allergy they added, $sent',
-    async ({ since, severity, sent, others }) => {
+    'leaves an $severity as the account holds it, and says so once, when the person $what, $along, what they added, $sent',
+    async ({ asked, since, severity, sent, others }) => {
       const server = new EdgeServer();
       const held = holdingRestrictions(server, [
         { id: 'r-peanut', intolerance: 'PEANUT', severity },
@@ -539,13 +569,6 @@ describe('useDietaryProfile', () => {
         link: server.link,
         realLinks: true,
       });
-      const adding = (id: string, intolerance: 'PEANUT' | 'SESAME') =>
-        ({
-          type: 'add',
-          id,
-          restriction: { intolerance },
-          severity: 'ALLERGY',
-        } as const);
       const offline = sent === 'made with no connection';
       if (offline) useStore.setState({ isOnline: false });
       else server.holds(AddDietaryRestrictionDocument);
@@ -557,14 +580,17 @@ describe('useDietaryProfile', () => {
           saves.push(result.current.saveRestrictions(changes));
           await (offline ? saves.at(-1) : undefined);
         });
-      await save(adding('r-new', 'PEANUT'));
-      await save(
-        { ...since, id: 'r-new' },
-        ...others.map(other => adding('r-other', other)),
-      );
+      await save(adding('r-new', 'PEANUT', asked));
+      for (const [at, change] of since.entries()) {
+        const isLast = at === since.length - 1;
+        await save(
+          { ...change, id: 'r-new' },
+          ...(isLast ? others : []).map(other => adding('r-other', other)),
+        );
+      }
       if (offline) useStore.setState({ isOnline: true });
       else await act(() => server.release());
-      await act(() => Promise.all(saves));
+      const outcomes = await act(() => Promise.all(saves));
       await queueDrained();
 
       const kept = [
@@ -575,6 +601,60 @@ describe('useDietaryProfile', () => {
       expect(
         result.current.restrictions?.filter(row => row.intolerance),
       ).toMatchObject(kept);
+      expect(new Set(outcomes.flat())).toEqual(new Set(['saved']));
+      expect(jest.mocked(toastService.info).mock.calls).toEqual([
+        [staysAsHeld(since.at(-1)?.type === 'remove' ? 'removal' : 'change')],
+      ]);
+      expect(toastService.error).not.toHaveBeenCalled();
+    },
+  );
+
+  // Another device may change it before the change beside another lands.
+  it.each(SINCE)(
+    'keeps what the account holds on screen, as it is changed elsewhere, while what the person $what waits beside another',
+    async ({ asked, since }) => {
+      const server = new EdgeServer();
+      const held = holdingRestrictions(server, [
+        { id: 'r-peanut', intolerance: 'PEANUT', severity: 'INTOLERANCE' },
+      ]);
+      useStore.setState({ isOnline: false });
+      const { result } = renderHookOnDevice(() => useDietaryProfile(), {
+        seed: [holding()],
+        link: server.link,
+        realLinks: true,
+      });
+      await act(() =>
+        result.current.saveRestrictions([adding('r-new', 'PEANUT', asked)]),
+      );
+      for (const [at, change] of since.entries()) {
+        const beside =
+          at === since.length - 1 ? [adding('r-other', 'SESAME')] : [];
+        await act(() =>
+          result.current.saveRestrictions([
+            { ...change, id: 'r-new' },
+            ...beside,
+          ]),
+        );
+      }
+      server.holds(BulkUpdateDietaryRestrictionsDocument);
+      useStore.setState({ isOnline: true });
+      const draining = drainQueue();
+      await server.receives(BulkUpdateDietaryRestrictionsDocument);
+
+      expect(
+        result.current.restrictions?.find(({ id }) => id === 'r-peanut'),
+      ).toMatchObject({ severity: 'INTOLERANCE' });
+
+      held.set('r-peanut', {
+        id: 'r-peanut',
+        intolerance: 'PEANUT',
+        severity: 'GOAL',
+      });
+      await server.release();
+      await act(() => draining);
+
+      expect(held.get('r-peanut')).toMatchObject({ severity: 'GOAL' });
+      expect(held.get('r-other')).toMatchObject({ severity: 'ALLERGY' });
     },
   );
 

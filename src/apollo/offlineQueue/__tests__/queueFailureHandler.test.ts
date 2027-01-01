@@ -9,7 +9,7 @@ import { safeEvict } from '#apollo/utils/cacheUpdaters';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
 import { queueStore } from '../queueStore';
-import type { FailedMutationInfo } from '../types';
+import type { FailedMutationInfo, MergedRowKeptHandler } from '../types';
 import { classifyError } from '../queueErrorPolicy';
 import { subjectTypeOf } from '../queuedSubject';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
@@ -129,40 +129,41 @@ describe('queue failure handler', () => {
     },
   );
 
-  describe('a removal the queue kept because its entry merged', () => {
+  describe('a merged entry that stays as it was', () => {
     const registeredNotice = () => {
-      const spy = jest.spyOn(queueManager, 'setRemovalKeptHandler');
+      const spy = jest.spyOn(queueManager, 'setMergedRowKeptHandler');
       registerQueueFailureHandler();
-      const [[notice]] = spy.mock.calls as [[(type: string | null) => void]];
+      const [[notice]] = spy.mock.calls as [[MergedRowKeptHandler]];
       spy.mockRestore();
       return notice;
     };
+    const resource = t('errors.resourceNames.ShoppingListItem');
 
-    it('is told to the person, naming the entry that stays', () => {
-      registeredNotice()('ShoppingListItem');
-
-      expect(toastService.info).toHaveBeenCalledWith(
-        t('errors.queuedRemovalKeptResource', {
-          resource: t('errors.resourceNames.ShoppingListItem'),
-        }),
-      );
-      expect(toastService.error).not.toHaveBeenCalled();
-    });
-
-    it('is told without a name when the entry has none', () => {
-      const notice = registeredNotice();
-      notice(null);
-      notice('NoSuchEntity');
-
-      expect(toastService.info).toHaveBeenNthCalledWith(
-        1,
+    it.each([
+      [
+        'removal',
+        t('errors.queuedRemovalKeptResource', { resource }),
         t('errors.queuedRemovalKept'),
-      );
-      expect(toastService.info).toHaveBeenNthCalledWith(
-        2,
-        t('errors.queuedRemovalKept'),
-      );
-    });
+      ],
+      [
+        'change',
+        t('errors.queuedChangeMergedResource', { resource }),
+        t('errors.queuedChangeMerged'),
+      ],
+    ] as const)(
+      'is told to the person for a %s of theirs, named where it is known',
+      (unfollowed, named, unnamed) => {
+        const notice = registeredNotice();
+        notice('ShoppingListItem', unfollowed);
+        notice(null, unfollowed);
+
+        expect(jest.mocked(toastService.info).mock.calls).toEqual([
+          [named],
+          [unnamed],
+        ]);
+        expect(toastService.error).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('a write with a local write', () => {

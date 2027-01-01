@@ -1,7 +1,9 @@
+import type { UnfollowedChange } from '#apollo/offlineQueue/types';
 import { extractMutationPayload } from '#apollo/utils/mutationPayload';
 import { isMilderSeverity } from '#domain/dietary';
 import {
   RestrictionSeverity,
+  type RestrictionChangeInput,
   type UpdateRestrictionInput,
 } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
@@ -23,6 +25,18 @@ export const severityChangeInput = (
   severity === 'ALLERGY'
     ? { id, severity }
     : { id, severity, expectedSeverity: seen };
+
+/** A change as a batch lists it, under the one choice it states. */
+export type ListedChange = {
+  readonly [K in keyof RestrictionChangeInput]?: unknown;
+};
+
+export const idIn = (fields: unknown): string | undefined =>
+  isRecord(fields) && typeof fields.id === 'string' ? fields.id : undefined;
+
+/** The row a new restriction takes the place of, by its id. */
+export const replacedBy = (restriction: unknown): string | undefined =>
+  isRecord(restriction) ? idIn(restriction.replaces) : undefined;
 
 /** A new restriction, and the one that stands for it by the server's answer. */
 export interface AnsweredAdd {
@@ -56,6 +70,39 @@ export function addAnswered(input: unknown, data: unknown): AnsweredAdd[] {
   return isRecord(payload)
     ? answeredAdd(input, payload.dietaryRestriction)
     : [];
+}
+
+/** What the person made of a new restriction before its answer came. */
+interface MadeSince {
+  /** The add as they ask for it by now; none once the one that stands is stricter. */
+  readonly wanted?: AnsweredAdd;
+  /** What they did that the one that stands does not follow. */
+  readonly unfollowed?: UnfollowedChange;
+}
+
+/**
+ * The one that stands was never on their screen, so it is raised to what they
+ * ask for and never lowered or taken off for it. Read off the writes still to
+ * land, as the row they made may be unreadable: after an update, say.
+ */
+export function madeSince(
+  { asked, stands }: AnsweredAdd,
+  changes: readonly ListedChange[],
+): MadeSince {
+  let { severity } = asked;
+  let unfollowed: UnfollowedChange | undefined;
+  for (const { newRestriction, severityChange, removal } of changes) {
+    if (replacedBy(newRestriction) === asked.id) return {};
+    if (idIn(removal) === asked.id) return { unfollowed: 'removal' };
+    const made = atSeverity(severityChange);
+    if (made?.id === asked.id) {
+      severity = made.severity;
+      unfollowed = 'change';
+    }
+  }
+  return isMilderSeverity(severity, stands.severity)
+    ? { unfollowed }
+    : { wanted: { asked: { ...asked, severity }, stands } };
 }
 
 /** A change an answer leaves to send, and the new restriction it is for. */

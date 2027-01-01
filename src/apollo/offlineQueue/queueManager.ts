@@ -24,7 +24,7 @@ import {
   QueueStatus,
   type FailedMutationInfo,
   type FailureHandler,
-  type RemovalKeptHandler,
+  type MergedRowKeptHandler,
   type RowAdoption,
 } from './types';
 import { goingOutAs, heldAsSent, prepareReplay } from './prepareReplay';
@@ -196,7 +196,7 @@ export class QueueManager {
   private isProcessing = false;
   private processingPromise: Promise<void> | null = null;
   private failureHandler: FailureHandler | null = null;
-  private removalKeptHandler: RemovalKeptHandler | null = null;
+  private mergedRowKeptHandler: MergedRowKeptHandler | null = null;
   private drainedHandler: ((by: DrainedBy) => void) | null = null;
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
   /** Epoch ms `drainTimer` fires at. */
@@ -227,9 +227,9 @@ export class QueueManager {
     this.failureHandler = handler;
   }
 
-  /** Invoked when a queued removal is dropped because its entry merged into another. */
-  setRemovalKeptHandler(handler: RemovalKeptHandler): void {
-    this.removalKeptHandler = handler;
+  /** Invoked when a row the person made merged into one that stays as it was. */
+  setMergedRowKeptHandler(handler: MergedRowKeptHandler): void {
+    this.mergedRowKeptHandler = handler;
   }
 
   /** Invoked when a pass or a pull leaves nothing pending for the user. */
@@ -712,12 +712,17 @@ export class QueueManager {
 
     // Decided before the later writes to its rows follow a merge below, as they
     // tell what the person asked for since.
-    const left = followUpOf(mutation, data, this.waitingBeside(mutation));
+    const waiting = this.waitingBeside(mutation);
+    const left = followUpOf(mutation, data, waiting);
     // A replay runs with no `update` callback, so a server answer naming a
     // DIFFERENT row than the local write is settled here; the foreground path's
     // reconciliation returned when the call classified as `'queued'`.
-    reconcileReplaySuccess(mutation.operationName, variables, data, adoption =>
-      this.adoptSurvivingRow(mutation, adoption),
+    reconcileReplaySuccess(
+      mutation.operationName,
+      variables,
+      data,
+      adoption => this.adoptSurvivingRow(mutation, adoption),
+      waiting,
     );
     if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data, sentAt);
     if (left) this.keepFollowUp(mutation, left);
@@ -1198,15 +1203,17 @@ export class QueueManager {
       dropped.push(removal);
     }
     // The minted row is already evicted; the survivor's type names the change.
+    const unfollowed =
+      adoption.unfollowed ?? (removals.length > 0 ? 'removal' : undefined);
     const survivingType =
-      removals.length > 0 || overwrites.length > 0
-        ? this.typenamesById().get(survivingId)
+      unfollowed || overwrites.length > 0
+        ? this.typenamesById().get(survivingId) ?? adoption.entityType
         : undefined;
-    if (removals.length > 0) {
+    if (unfollowed) {
       logger.info(
-        `🔀 Queue: removal of ${mintedId} dropped, merged into ${survivingId}`,
+        `🔀 Queue: ${unfollowed} of ${mintedId} not followed, merged into ${survivingId}`,
       );
-      this.removalKeptHandler?.(survivingType ?? null);
+      this.mergedRowKeptHandler?.(survivingType ?? null, unfollowed);
     }
     for (const overwrite of overwrites) {
       this.withdrawAsConflict(overwrite, survivingType);
@@ -1252,8 +1259,9 @@ export class QueueManager {
    * send is queued, and what waits on its rows then waits behind it.
    */
   followAnswer(sent: QueuedMutation, data: unknown): void {
-    const left = followUpOf(sent, data, this.waitingBeside(sent));
-    reportMergedRow(sent.operationName, sent.variables, data, adoption => {
+    const waiting = this.waitingBeside(sent);
+    const left = followUpOf(sent, data, waiting);
+    const adopt = (adoption: RowAdoption) => {
       this.adoptSurvivingRow(sent, adoption);
       pendingWritesOf(requireApolloClient().cache).followMerge(
         adoption,
@@ -1261,7 +1269,8 @@ export class QueueManager {
           !deletesItsSubject({ mutation: write.document }) &&
           !overwritesMergedQuantity(write),
       );
-    });
+    };
+    reportMergedRow(sent.operationName, sent.variables, data, adopt, waiting);
     if (left) this.queueFollowUp(followUpEntry(sent, left));
   }
 

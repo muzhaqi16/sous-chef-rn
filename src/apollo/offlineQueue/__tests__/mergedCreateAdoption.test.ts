@@ -573,7 +573,7 @@ describe("a merged create's queued writes", () => {
     const failed = jest.fn();
     const kept = jest.fn();
     manager.setFailureHandler(failed);
-    manager.setRemovalKeptHandler(kept);
+    manager.setMergedRowKeptHandler(kept);
     return { manager, failed, kept };
   };
 
@@ -870,11 +870,15 @@ describe("a merged create's queued writes", () => {
 
 /** Peanuts restricted as an allergy, which the account held as a preference. */
 describe('what a merged add leaves to send', () => {
-  const RAISE = {
-    restrictionChanges: [
-      { severityChange: { id: 'held', severity: 'ALLERGY' } },
-    ],
+  const ALLERGY = { id: 'held', severity: 'ALLERGY' };
+  const INTOLERANCE = {
+    id: 'held',
+    severity: 'INTOLERANCE',
+    expectedSeverity: 'PREFERENCE',
   };
+  const raiseTo = (severityChange: typeof ALLERGY) => ({
+    restrictionChanges: [{ severityChange }],
+  });
   const restriction = (severity: string) => ({
     __typename: 'DietaryRestriction',
     id: 'held',
@@ -934,8 +938,8 @@ describe('what a merged add leaves to send', () => {
       }),
     );
 
-  /** What the person made of it after. */
-  const queueChange = () =>
+  /** What the person made of it after, both as a launch finds them. */
+  const queueChange = () => {
     queueStore.addMutation(
       makeQueuedMutation({
         id: 'change',
@@ -951,6 +955,8 @@ describe('what a merged add leaves to send', () => {
         createdAt: NOW + 1,
       }),
     );
+    pendingWritesOf(mockClient.cache).restore(queueStore.getPendingWrites());
+  };
 
   it('goes before the later writes to its row, under a key of its own', async () => {
     queueAdd();
@@ -962,10 +968,7 @@ describe('what a merged add leaves to send', () => {
 
     await new QueueManager().processQueue();
 
-    expect(sentInputs().slice(1)).toEqual([
-      RAISE,
-      { id: 'held', severity: 'INTOLERANCE', expectedSeverity: 'ALLERGY' },
-    ]);
+    expect(sentInputs().slice(1)).toEqual([raiseTo(INTOLERANCE), INTOLERANCE]);
     const keys = mockClient.mutate.mock.calls.map(
       ([{ context }]) => context.pendingWriteId,
     );
@@ -992,10 +995,7 @@ describe('what a merged add leaves to send', () => {
 
     await new QueueManager().processQueue();
 
-    expect(sentInputs()).toEqual([
-      RAISE,
-      { id: 'held', severity: 'INTOLERANCE', expectedSeverity: 'ALLERGY' },
-    ]);
+    expect(sentInputs()).toEqual([raiseTo(INTOLERANCE), INTOLERANCE]);
   });
 
   it('is kept for the person when the server refuses it, named as they added it', async () => {
@@ -1009,7 +1009,7 @@ describe('what a merged add leaves to send', () => {
     await manager.processQueue();
 
     expect(queueStore.getRefused()).toMatchObject([
-      { variables: { input: RAISE }, name: 'Peanuts' },
+      { variables: { input: raiseTo(ALLERGY) }, name: 'Peanuts' },
     ]);
   });
 });
@@ -1066,7 +1066,7 @@ describe('a delta queued against a stack merged since', () => {
     const failed = jest.fn();
     const kept = jest.fn();
     manager.setFailureHandler(failed);
-    manager.setRemovalKeptHandler(kept);
+    manager.setMergedRowKeptHandler(kept);
     return { manager, failed, kept };
   };
 
