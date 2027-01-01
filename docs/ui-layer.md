@@ -37,7 +37,11 @@ because no check can tell them apart:
   `commonStyles.pageColumn` centres at most `theme.sizes.pageMaxWidth` (640)
   on what `Screen` lays out (its content, tab header and footer) and on
   `CollapsingHeroDetail`'s photo and card; the background and the platform's
-  bar stay full width. The barcode scanner has no template and puts the same
+  bar stay full width. In `list` the body spans the window too, so a drag on
+  the empty margin scrolls: the column is the list's content, set by the scroll
+  host (`SwipeAwareScrollComponent`), `ListWithControls`, `PageCentre` and the
+  loading covers, and anything else fixed beside the list takes `pageColumn`
+  itself. The barcode scanner has no template and puts the same
   style on its tray and instruction card. An overlay is placed by its margins,
   so it reads the numbers from `usePageColumn()`: `useStandardBottomSheet`'s
   `BottomSheetModal`, since gorhom pins a sheet to both sides, and `Toast`.

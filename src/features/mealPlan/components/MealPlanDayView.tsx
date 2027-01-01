@@ -1,4 +1,5 @@
 import React from 'react';
+import { View } from 'react-native';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { dayNutritionOf } from '#entities/mealPlan/domain/planFigures';
 import { MonthCalendar } from '#components/molecules/MonthCalendar';
@@ -13,6 +14,7 @@ import type { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { useMealPlanCalendar } from '#features/mealPlan/hooks/useMealPlanCalendar';
 import type { MealPlanItemHandlers } from '#features/mealPlan/hooks/useMealPlanItemHandlers';
+import { commonStyles } from '#styles/commonStyles';
 
 interface MealPlanDayViewProps {
   /** What the server computes over the plan, read online. */
@@ -90,7 +92,9 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
 
   return (
     <>
-      {isShort ? null : dayPicker}
+      {isShort ? null : (
+        <View style={commonStyles.pageColumn}>{dayPicker}</View>
+      )}
       <DayMealList
         selectedDate={calendar.selectedDate}
         dailyMeals={day.dailyMeals}

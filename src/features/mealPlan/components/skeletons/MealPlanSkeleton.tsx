@@ -8,6 +8,7 @@ import { Icon } from '#components/atoms/Icon';
 import { addDays, isToday, startOfWeek } from 'date-fns';
 import { WEEK_STARTS_ON } from '#domain/week';
 import { toDateKey } from '#domain/dateKey';
+import { commonStyles } from '#styles/commonStyles';
 
 interface MealPlanSkeletonProps {
   /** Date keys of the days holding a meal: each draws the strip's dot. */
@@ -26,7 +27,7 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
   );
   return (
     <View style={styles.container}>
-      <View style={styles.weekStrip}>
+      <View style={[commonStyles.pageColumn, styles.weekStrip]}>
         <View style={styles.arrowButton}>
           <Icon name="chevron-back" size="sm" tone="border" />
         </View>
@@ -76,7 +77,7 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
         </View>
       </View>
 
-      <View style={styles.toggleBar}>
+      <View style={[commonStyles.pageColumn, styles.toggleBar]}>
         <View style={styles.toggleLine} />
         <Icon name="chevron-down" size="xs" tone="border" />
         <View style={styles.toggleLine} />
@@ -84,7 +85,10 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
 
       <ScrollView
         style={styles.list}
-        contentContainerStyle={styles.listContent(scrollClearance)}
+        contentContainerStyle={[
+          commonStyles.pageColumn,
+          styles.listContent(scrollClearance),
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.nutritionHeader}>
@@ -121,8 +125,8 @@ const styles = StyleSheet.create(theme => ({
     flex: 1,
   },
   listContent: (scrollClearance: number) => ({
-    // Match DayMealList's gutter and stack; the fixed calendar above spans
-    // the screen.
+    // Match DayMealList's gutter and stack; the fixed calendar above brings
+    // its own.
     paddingHorizontal: theme.layout.pageGutter,
     paddingBottom: scrollClearance,
     gap: theme.layout.stackGap,

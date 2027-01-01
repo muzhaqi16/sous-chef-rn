@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { ItemCardSkeleton } from '#components/molecules/ItemCardSkeleton';
+import { commonStyles } from '#styles/commonStyles';
 
 const ITEM_COUNT = 10;
 
@@ -15,7 +16,7 @@ export const RecipeSkeleton: React.FC<{ header?: React.ReactNode }> = ({
   header,
 }) => (
   <ScrollView
-    contentContainerStyle={styles.container}
+    contentContainerStyle={[commonStyles.pageColumn, styles.container]}
     showsVerticalScrollIndicator={false}
   >
     {header}

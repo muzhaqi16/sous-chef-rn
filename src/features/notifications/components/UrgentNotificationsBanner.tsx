@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import type { Notification } from '#features/notifications/domain/notification';
 import { Text } from '#components/atoms/Text';
+import { commonStyles } from '#styles/commonStyles';
 
 interface UrgentNotificationsBannerProps {
   urgentNotifications: readonly Notification[];
@@ -21,7 +22,7 @@ export const UrgentNotificationsBanner: React.FC<
   }
 
   return (
-    <View style={styles.urgentBanner}>
+    <View style={[commonStyles.pageColumn, styles.urgentBanner]}>
       <Icon name="warning-outline" size="sm" tone="onError" />
       <Text role="label" style={styles.urgentText}>
         {t('notifications.urgentUnread', { count: unreadUrgentCount })}

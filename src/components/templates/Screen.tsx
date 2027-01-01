@@ -218,11 +218,7 @@ export const Screen: React.FC<ScreenProps> = props => {
       // The list is the child; it takes the RNGH control because an RNGH
       // scrollable only routes its scroll gesture into a control from
       // `createNativeWrapper`.
-      return (
-        <View style={[commonStyles.pageColumn, variantStyles.listBody]}>
-          {body}
-        </View>
-      );
+      return <View style={variantStyles.listBody}>{body}</View>;
     }
     if (scroll === 'scroll') {
       // Every scrolling page keeps a focused field above the keyboard: a page
@@ -330,8 +326,9 @@ const styles = StyleSheet.create(theme => ({
   body: {
     flex: 1,
   },
-  // In `list` the lead-in sits above the child, so a list that starts the page
-  // opts out and takes it in its own content.
+  // In `list` the body spans the window, so the list scrolls from the margins
+  // and its content takes the column. The lead-in sits above the child, so a
+  // list that starts the page opts out and takes it in its own content.
   listBody: {
     flex: 1,
     variants: {

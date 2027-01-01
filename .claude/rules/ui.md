@@ -34,7 +34,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 ## Screens and headers (§ Screen scaffold and sheet shell; § Navigation)
 
 - `Screen` never applies the top inset: the navigator does; a bare `<SafeAreaView>` (no `edges`) insets all four sides. (react-native-safe-area-context 5.9.1)
-- The template owns a page's width (`commonStyles.pageColumn`, or `usePageColumn()` for an overlay's margins), so no screen or sheet caps its own. Only the page, the tab bar and an overlay ask for the window's size; what sits inside uses flex, a maximum width or the width it is laid out at ([Support different display sizes](https://developer.android.com/develop/ui/compose/layouts/adaptive/support-different-display-sizes)).
+- The template owns a page's width (`commonStyles.pageColumn`, or `usePageColumn()` for an overlay's margins), so no screen or sheet caps its own, except what a `list` screen fixes beside its list, which takes `pageColumn` itself: there the body spans the window, so the margins scroll. Only the page, the tab bar and an overlay ask for the window's size; what sits inside uses flex, a maximum width or the width it is laid out at ([Support different display sizes](https://developer.android.com/develop/ui/compose/layouts/adaptive/support-different-display-sizes)).
 - A screen scrolls as one page: never a `ScrollView` inside a `Screen`; use `scroll="scroll"` or `"form"` and hand `refresh` to the template.
 - The loading branch stays inside the header wrapper.
 - A screen presented as a modal takes `close`; a step inside a modal flow pushes as a card, since a `Sheet` opened from a screen presented over another shows behind it on iOS. A pushed screen shows back; one presented from the bottom shows close in the same slot.

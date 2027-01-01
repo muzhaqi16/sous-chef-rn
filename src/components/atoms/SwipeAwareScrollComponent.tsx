@@ -2,6 +2,7 @@ import type React from 'react';
 import type { ScrollViewProps } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
+import { commonStyles } from '#styles/commonStyles';
 import { PAGE_KEYBOARD_TAPS } from './keyboardTaps';
 import { ThemedKeyboardAwareScrollView } from './themedComponents';
 
@@ -21,13 +22,15 @@ interface SwipeAwareScrollComponentProps extends ScrollViewProps {
 }
 
 /**
- * The app's RNGH scroll host — FlashList's `renderScrollComponent` and a
- * standalone scroller alike. RNGH's refresh control throws outside one, and RN
- * turns `nestedScrollEnabled` on under a `refreshControl`, parking the spinner.
- * A tap on a row or button works while a search still has the keyboard up.
+ * A page's RNGH scroll host — FlashList's `renderScrollComponent` and a
+ * standalone scroller alike. It spans the window and only its content keeps the
+ * page's column, so a drag on the empty margin scrolls. RNGH's refresh control
+ * throws outside an RNGH host, and RN turns `nestedScrollEnabled` on under a
+ * `refreshControl`, parking the spinner.
  */
 export const SwipeAwareScrollComponent = ({
   clearsKeyboard = false,
+  contentContainerStyle,
   ...props
 }: SwipeAwareScrollComponentProps) =>
   clearsKeyboard ? (
@@ -36,11 +39,13 @@ export const SwipeAwareScrollComponent = ({
       nestedScrollEnabled={false}
       {...PAGE_KEYBOARD_TAPS}
       {...props}
+      contentContainerStyle={[commonStyles.pageColumn, contentContainerStyle]}
     />
   ) : (
     <ScrollView
       nestedScrollEnabled={false}
       {...PAGE_KEYBOARD_TAPS}
       {...props}
+      contentContainerStyle={[commonStyles.pageColumn, contentContainerStyle]}
     />
   );

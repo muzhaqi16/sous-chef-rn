@@ -9,6 +9,7 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import { Text } from '#components/atoms/Text';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
+import { commonStyles } from '#styles/commonStyles';
 import {
   totalsByItem,
   type PeriodGranularity,
@@ -105,7 +106,7 @@ export const LedgerTab: React.FC<
     <ScrollView
       testID={pantryTestIDs.analyticsTab}
       style={styles.tabContent}
-      contentContainerStyle={styles.tabScrollContent}
+      contentContainerStyle={[commonStyles.pageColumn, styles.tabScrollContent]}
       refreshControl={
         <PlainScrollRefreshControl
           refreshing={refreshing}

@@ -1,5 +1,6 @@
 import React, { useEffect, useEffectEvent, useState } from 'react';
 import {
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -32,7 +33,6 @@ import {
   type ShoppingListTabData,
 } from './ShoppingListDataContext';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
-import { usePageColumn } from '#hooks/ui/usePageColumn';
 import { useFinishedAnnouncement } from '#features/shoppingList/hooks/useFinishedAnnouncement';
 import { StyleSheet } from 'react-native-unistyles';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -166,7 +166,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
 }) => {
   const { t } = useTranslation('shoppingList');
   const permissions = useShoppingListItemPermissions();
-  const { width: pageWidth } = usePageColumn();
+  const { width: windowWidth } = useWindowDimensions();
   const tour = useFirstShopTourContext();
   const tabForGuide = tour?.tabForGuide ?? null;
 
@@ -445,7 +445,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
                   renderScene={renderSceneDataFree}
                   renderTabBar={noTabBar}
                   onIndexChange={handleIndexChange}
-                  initialLayout={{ width: pageWidth }}
+                  initialLayout={{ width: windowWidth }}
                   swipeEnabled={false}
                   // `auto` closes the keyboard as the tabs mount, which a search
                   // begun on an empty list does under the typing.
