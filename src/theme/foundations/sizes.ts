@@ -80,9 +80,6 @@ export const sizes = {
     md: 400,
     lg: 600,
   },
-  // The widest a page's content or a sheet grows, centred in a wider window:
-  // Material's sheet width. Here, not in `layout`, which density scales.
-  pageMaxWidth: 640,
   // Input heights
   input: {
     sm: 36,
