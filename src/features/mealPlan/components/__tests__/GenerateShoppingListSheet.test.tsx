@@ -94,11 +94,15 @@ describe('GenerateShoppingListSheet', () => {
     expect(screen.getByText('Generating shopping list...')).toBeTruthy();
   });
 
-  it('shows home sharing info when homeName is provided', () => {
+  it('says a new list is shared with the home, and not one the person has', async () => {
+    const user = userEvent.setup();
     renderSheet({ homeName: 'My Home' });
     expect(
       screen.getByText('The shopping list will be shared with My Home'),
-    ).toBeTruthy();
+    ).toBeOnTheScreen();
+
+    await user.press(screen.getByText('Existing list'));
+    expect(screen.queryByText(/shared with/)).toBeNull();
   });
 
   it('does not show home sharing info when homeName is not provided', () => {
@@ -214,9 +218,7 @@ describe('GenerateShoppingListSheet', () => {
     ]);
     await user.press(screen.getByText('Existing list'));
     const shared = screen.getByText(
-      tShoppingList('shoppingListPicker.noAddPermission', {
-        listName: 'Weekly Groceries',
-      }),
+      tShoppingList('shoppingListPicker.cantAddHere'),
     );
 
     await user.press(shared);

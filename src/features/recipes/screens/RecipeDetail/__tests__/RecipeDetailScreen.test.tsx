@@ -790,7 +790,9 @@ describe('its ingredients', () => {
       await server.answered(RecipeMissingIngredientsDocument);
 
       fireEvent.press(screen.getByText(t('recipes.addAll')));
-      fireEvent.press(screen.getByText(why));
+      fireEvent.press(
+        screen.getByText(tShoppingList('shoppingListPicker.cantAddHere')),
+      );
       expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
 
       fireEvent.press(screen.getByText('Weekend'));

@@ -491,7 +491,9 @@ describe('the cart', () => {
       });
 
       fireEvent.press(headerCart());
-      fireEvent.press(screen.getByText(takesNothing('Groceries')));
+      fireEvent.press(
+        screen.getByText(tShoppingList('shoppingListPicker.cantAddHere')),
+      );
       expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
 
       const said = nextSaid();

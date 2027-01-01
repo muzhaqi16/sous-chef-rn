@@ -2,10 +2,8 @@ import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
-import {
-  ListPickerRow,
-  type PickableList,
-} from '#features/shoppingList/ui/ListPickerRow';
+import { ListPickerRow } from '#features/shoppingList/ui/ListPickerRow';
+import type { PickableList } from '#features/shoppingList/ui/PickableListText';
 import { useTranslation } from '#i18n';
 
 interface UnboughtItemsSheetProps {

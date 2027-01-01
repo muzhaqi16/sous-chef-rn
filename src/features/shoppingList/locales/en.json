@@ -411,7 +411,8 @@
     "createAndAddIngredients": "Create & add ingredients",
     "newList": "New list",
     "noLists": "No shopping lists yet",
-    "noAddPermission": "You don't have permission to add items to “{{listName}}”"
+    "noAddPermission": "You don't have permission to add items to “{{listName}}”",
+    "cantAddHere": "You can't add items here"
   },
   "invitationAcceptance": {
     "shoppingListAccepted": "Shopping list invitation accepted!",

@@ -14,6 +14,7 @@ import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { FormInput } from '#components/atoms/FormInput';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
+import { PickableListText } from '#features/shoppingList/ui/PickableListText';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useOpening } from '#hooks/ui/useOpening';
@@ -100,20 +101,6 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
         />
       </SheetHeaderSlot>
 
-      {/* Home sharing info */}
-      {!!homeName && (
-        <View style={styles.infoNote}>
-          <Icon
-            name="information-circle-outline"
-            size="xsPlus"
-            tone="primary"
-          />
-          <Text role="caption" tone="accent" style={styles.infoNoteText}>
-            {t('generateShoppingList.sharedWithHome', { name: homeName })}
-          </Text>
-        </View>
-      )}
-
       {madeBefore.length > 0 && (
         <View style={styles.infoNote}>
           <Icon name="list-outline" size="xsPlus" tone="primary" />
@@ -182,6 +169,20 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
         />
       )}
 
+      {/* Only a new list joins the plan's home */}
+      {mode.value === 'new' && !!homeName && (
+        <View style={styles.infoNote}>
+          <Icon
+            name="information-circle-outline"
+            size="xsPlus"
+            tone="primary"
+          />
+          <Text role="caption" tone="accent" style={styles.infoNoteText}>
+            {t('generateShoppingList.sharedWithHome', { name: homeName })}
+          </Text>
+        </View>
+      )}
+
       {/* Existing list picker */}
       {mode.value === 'existing' && (
         <Controller
@@ -220,18 +221,7 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
                       field.value === list.id && styles.listItemSelected,
                     ]}
                   >
-                    <View style={styles.listItemContent}>
-                      <Text
-                        role="bodyStrong"
-                        tone={list.addRefusal ? 'tertiary' : 'primary'}
-                      >
-                        {list.name}
-                      </Text>
-                      <Text role="caption" tone="secondary">
-                        {list.addRefusal ??
-                          t('labels.itemCount', { count: list.totalItems })}
-                      </Text>
-                    </View>
+                    <PickableListText list={list} />
                   </RadioRow>
                 ))
               )}
@@ -325,9 +315,6 @@ const styles = StyleSheet.create(theme => ({
   },
   listItemSelected: {
     borderColor: theme.colors.primary,
-  },
-  listItemContent: {
-    flex: 1,
   },
   emptyMessage: {
     paddingVertical: theme.spacing.md,

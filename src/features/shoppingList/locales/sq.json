@@ -411,7 +411,8 @@
     "createAndAddIngredients": "Krijo dhe shto përbërësit",
     "newList": "Listë e re",
     "noLists": "Ende nuk ka lista blerjesh",
-    "noAddPermission": "Nuk ke leje të shtosh artikuj te «{{listName}}»"
+    "noAddPermission": "Nuk ke leje të shtosh artikuj te «{{listName}}»",
+    "cantAddHere": "Nuk mund të shtosh artikuj këtu"
   },
   "invitationAcceptance": {
     "shoppingListAccepted": "Ftesa për listën e blerjeve u pranua!",
