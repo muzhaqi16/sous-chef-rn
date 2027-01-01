@@ -11,37 +11,36 @@ import { WEEK_STARTS_ON } from '#domain/week';
 import { toDateKey } from '#domain/dateKey';
 import { commonStyles } from '#styles/commonStyles';
 import { dayPaneStyles } from '#features/mealPlan/components/dayPaneStyles';
+import { useNutritionPane } from '#features/mealPlan/components/useNutritionPane';
 
 interface MealPlanSkeletonProps {
-  /** The day's nutrition stands open beside its meals, as on a tablet. */
-  hasSidePane: boolean;
   /** Date keys of the days holding a meal: each draws the strip's dot. */
   daysWithMeals: ReadonlySet<string>;
 }
 
 /** Mirrors MealPlanMain's fixed calendar and scrolling meal sections. */
 export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
-  hasSidePane,
   daysWithMeals,
 }) => {
+  const pane = useNutritionPane();
   const scrollClearance = useScrollClearance();
   // The strip opens on today's week (`useMealPlanCalendar`).
   const weekStart = startOfWeek(new Date(), { weekStartsOn: WEEK_STARTS_ON });
   const week = Array.from({ length: 7 }, (_, index) =>
     addDays(weekStart, index),
   );
-  const column = hasSidePane ? null : commonStyles.pageColumn;
+  const column = pane.isOpen ? null : commonStyles.pageColumn;
   const sections = Array.from({ length: 4 }, (_, sectionIndex) => (
     <View key={sectionIndex}>
       <View style={styles.sectionHeader}>
         <View style={styles.headingLine}>
           <SkeletonBase width={60} height={16} borderRadius={4} />
         </View>
-        {hasSidePane ? null : (
+        {pane.hasRoom ? null : (
           <SkeletonBase width={20} height={20} borderRadius={10} />
         )}
       </View>
-      {hasSidePane ? (
+      {pane.hasRoom ? (
         <View style={dayPaneStyles.place} />
       ) : (
         <MealPlanItemCardSkeleton />
@@ -111,9 +110,11 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
         contentContainerStyle={[column, styles.listContent(scrollClearance)]}
         showsVerticalScrollIndicator={false}
       >
-        {hasSidePane ? (
+        {pane.isOpen ? (
           <View style={dayPaneStyles.panes}>
-            <View style={dayPaneStyles.mealsPane}>{sections}</View>
+            <View style={[dayPaneStyles.meals, dayPaneStyles.mealsBesidePane]}>
+              {sections}
+            </View>
             <View style={dayPaneStyles.sidePane}>
               <View style={styles.headingLine}>
                 <SkeletonBase width={140} height={16} borderRadius={4} />

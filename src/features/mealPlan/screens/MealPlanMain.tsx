@@ -6,7 +6,7 @@ import { parseISO } from 'date-fns';
 import type { BarAction } from '#components/molecules/BarActions';
 import { MealPlanEmptyState } from '#features/mealPlan/components/MealPlanEmptyState';
 import { MealPlanDayView } from '#features/mealPlan/components/MealPlanDayView';
-import { useHasSidePane } from '#features/mealPlan/components/useHasSidePane';
+import { useNutritionPane } from '#features/mealPlan/components/useNutritionPane';
 import {
   MealPlanSheets,
   type MealPlanSheet,
@@ -69,7 +69,7 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
   );
   const meals = usePlannedMeals(plan?.id ?? null);
   const { canGenerateShoppingList } = useMealPlanPermissions(plan);
-  const hasSidePane = useHasSidePane();
+  const pane = useNutritionPane();
   const headerActions: BarAction[] = [];
   if (canGenerateShoppingList) {
     headerActions.push({
@@ -98,10 +98,9 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
       }
       scroll="list"
       gutter="none"
-      width={hasSidePane ? 'window' : 'page'}
+      width={pane.isOpen ? 'window' : 'page'}
     >
       <MealPlanSkeleton
-        hasSidePane={hasSidePane}
         daysWithMeals={new Set(meals.map(meal => meal.plannedOn))}
       />
     </Screen>
@@ -217,7 +216,7 @@ const MealPlanMainInner: React.FC = () => {
   const selectedDay = toDateKey(calendar.selectedDate);
   const openAddMeal = (mealType?: MealType) =>
     sheets.open({ type: 'addMeal', day: selectedDay, mealType });
-  const hasSidePane = useHasSidePane();
+  const pane = useNutritionPane();
 
   const createPlan = () => toCreateMealPlan();
 
@@ -358,13 +357,12 @@ const MealPlanMainInner: React.FC = () => {
       }}
       scroll="list"
       gutter="none"
-      width={hasSidePane ? 'window' : 'page'}
+      width={pane.isOpen ? 'window' : 'page'}
     >
       {planUnavailable ? (
         <DataStateView state={planState} onRetry={handleRefresh} />
       ) : (
         <MealPlanDayView
-          hasSidePane={hasSidePane}
           figures={figures}
           calendar={calendar}
           day={day}

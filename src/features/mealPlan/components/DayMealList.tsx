@@ -30,6 +30,8 @@ interface DayMealListProps {
   /** The calendar, where it scrolls with the meals. */
   dayPicker?: React.ReactNode;
   listHeader?: React.ReactNode;
+  /** A meal with none keeps a place to add it, so every day has one shape. */
+  keepsPlaces?: boolean;
   /**
    * Stands beside the meals, on a page of the window's width; null keeps its
    * place for what is still on its way.
@@ -52,6 +54,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   onAddMeal,
   dayPicker,
   listHeader,
+  keepsPlaces = false,
   sidePane,
   servingNutrition,
   refreshing = false,
@@ -62,8 +65,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
     useSwipeableCoordinator();
   const scrollClearance = useScrollClearance();
   const hasSidePane = sidePane !== undefined;
-  // Beside the pane a day keeps its shape, so an empty one shows its places.
-  const showsEmptyState = isEmpty && !hasSidePane;
+  const showsEmptyState = isEmpty && !keepsPlaces;
   const meals = (
     <>
       {listHeader}
@@ -79,7 +81,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
               label={group.label}
               items={group.items}
               pantryUpdated={pantryUpdated}
-              holdsPlace={hasSidePane}
+              holdsPlace={keepsPlaces}
               onToggleCompleted={onToggleCompleted}
               servingNutrition={servingNutrition}
               onItemPress={onItemPress}
@@ -112,10 +114,20 @@ export const DayMealList: React.FC<DayMealListProps> = ({
       }
     >
       {dayPicker ? <View style={styles.dayPicker}>{dayPicker}</View> : null}
-      {hasSidePane ? (
-        <View style={dayPaneStyles.panes}>
-          <View style={dayPaneStyles.mealsPane}>{meals}</View>
-          <View style={dayPaneStyles.sidePane}>{sidePane}</View>
+      {/* One tree with the pane open or folded, so the rows stay mounted. */}
+      {keepsPlaces ? (
+        <View style={hasSidePane ? dayPaneStyles.panes : null}>
+          <View
+            style={[
+              dayPaneStyles.meals,
+              hasSidePane && dayPaneStyles.mealsBesidePane,
+            ]}
+          >
+            {meals}
+          </View>
+          {hasSidePane ? (
+            <View style={dayPaneStyles.sidePane}>{sidePane}</View>
+          ) : null}
         </View>
       ) : (
         meals

@@ -9,7 +9,9 @@ import { NutritionPanel } from '#features/mealPlan/components/NutritionPanel';
 import { NutritionSummaryCard } from '#features/mealPlan/components/NutritionSummaryCard';
 import { PlanDinnersCard } from '#features/mealPlan/components/PlanDinnersCard';
 import { WeekStrip } from '#features/mealPlan/components/WeekStrip';
+import { useNutritionPane } from '#features/mealPlan/components/useNutritionPane';
 import { useShortWindow } from '#hooks/ui/useShortWindow';
+import { setNutritionBesideMeals } from '#store/displaySettings';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import type { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
@@ -18,8 +20,6 @@ import type { MealPlanItemHandlers } from '#features/mealPlan/hooks/useMealPlanI
 import { commonStyles } from '#styles/commonStyles';
 
 interface MealPlanDayViewProps {
-  /** The day's nutrition stands open beside its meals, as on a tablet. */
-  hasSidePane: boolean;
   /** What the server computes over the plan, read online. */
   figures: MealPlanFigures;
   calendar: ReturnType<typeof useMealPlanCalendar>;
@@ -40,7 +40,6 @@ interface MealPlanDayViewProps {
  * window it scrolls with them: held in place, it would leave them no room.
  */
 export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
-  hasSidePane,
   figures,
   calendar,
   day,
@@ -52,6 +51,7 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
   onSetGoals,
 }) => {
   const canEdit = !!onAddMeal;
+  const pane = useNutritionPane();
   const withoutAccount = useUsesWithoutAccount();
   const isShort = useShortWindow();
   const isMonth = calendar.viewMode === 'month';
@@ -94,22 +94,26 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
     </>
   );
 
-  const Nutrition = hasSidePane ? NutritionPanel : NutritionSummaryCard;
-  const nutrition =
-    figures.nutritionSummary ||
-    (figures.state === 'offline' && !withoutAccount) ? (
-      <Nutrition
-        nutritionSummary={figures.nutritionSummary}
-        day={{ date: calendar.selectedDate, nutrition: dayNutrition }}
-        nutritionGoalProgress={figures.nutritionGoalProgress}
-        onSetGoals={onSetGoals}
-      />
-    ) : null;
+  const hasNutrition =
+    !!figures.nutritionSummary ||
+    (figures.state === 'offline' && !withoutAccount);
+  const nutrition = {
+    nutritionSummary: figures.nutritionSummary,
+    day: { date: calendar.selectedDate, nutrition: dayNutrition },
+    nutritionGoalProgress: figures.nutritionGoalProgress,
+    onSetGoals,
+  };
+  const panel = hasNutrition ? (
+    <NutritionPanel
+      {...nutrition}
+      onFold={() => setNutritionBesideMeals(false)}
+    />
+  ) : null;
 
   return (
     <>
       {isShort ? null : (
-        <View style={hasSidePane ? null : commonStyles.pageColumn}>
+        <View style={pane.isOpen ? null : commonStyles.pageColumn}>
           {dayPicker}
         </View>
       )}
@@ -128,11 +132,19 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         listHeader={
           <>
             {onPlanDinners ? <PlanDinnersCard onPress={onPlanDinners} /> : null}
-            {hasSidePane ? null : nutrition}
+            {hasNutrition && !pane.isOpen ? (
+              <NutritionSummaryCard
+                {...nutrition}
+                onOpenBeside={
+                  pane.hasRoom ? () => setNutritionBesideMeals(true) : undefined
+                }
+              />
+            ) : null}
           </>
         }
-        sidePane={hasSidePane ? nutrition : undefined}
-        servingNutrition={hasSidePane ? figures.servingNutrition : undefined}
+        keepsPlaces={pane.hasRoom}
+        sidePane={pane.isOpen ? panel : undefined}
+        servingNutrition={pane.hasRoom ? figures.servingNutrition : undefined}
       />
     </>
   );

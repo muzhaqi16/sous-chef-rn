@@ -1,8 +1,8 @@
 /**
  * How this device shows the app: theme, accent, density, text size, contrast,
- * haptics and the tab bar's labels. Its own unencrypted file, which the OS
- * backup carries to a new phone, so nothing secret or an account's goes in;
- * a session end leaves it.
+ * haptics, the tab bar's labels and what a tablet stands beside the meals. Its
+ * own unencrypted file, which the OS backup carries to a new phone, so nothing
+ * secret or an account's goes in; a session end leaves it.
  */
 import { create } from 'zustand';
 import {
@@ -29,6 +29,8 @@ export interface DisplaySettings {
   highContrast: boolean;
   hapticFeedbackEnabled: boolean;
   showNavigationLabels: boolean;
+  /** The Plan tab's nutrition stands beside the meals where there is room. */
+  nutritionBesideMeals: boolean;
 }
 
 /** What the phone asks for now; read again at every launch, never saved. */
@@ -44,6 +46,7 @@ export interface DisplayActions {
   setHighContrast: (enabled: boolean) => void;
   setHapticFeedbackEnabled: (enabled: boolean) => void;
   setShowNavigationLabels: (enabled: boolean) => void;
+  setNutritionBesideMeals: (shown: boolean) => void;
   setPhoneAsksHighContrast: (on: boolean) => void;
 }
 
@@ -57,6 +60,7 @@ export const DISPLAY_DEFAULTS: DisplaySettings = {
   highContrast: false,
   hapticFeedbackEnabled: true,
   showNavigationLabels: true,
+  nutritionBesideMeals: true,
 };
 
 // Synchronous, so the store hydrates as the host starts it, before the root
@@ -89,6 +93,7 @@ const persistedOf = ({
   highContrast,
   hapticFeedbackEnabled,
   showNavigationLabels,
+  nutritionBesideMeals,
 }: DisplayState): DisplaySettings => ({
   theme,
   primaryColorOverride,
@@ -97,6 +102,7 @@ const persistedOf = ({
   highContrast,
   hapticFeedbackEnabled,
   showNavigationLabels,
+  nutritionBesideMeals,
 });
 
 export const useDisplayStore = create<DisplayState>()(
@@ -138,6 +144,8 @@ export const useDisplayStore = create<DisplayState>()(
             set({ hapticFeedbackEnabled }),
           setShowNavigationLabels: showNavigationLabels =>
             set({ showNavigationLabels }),
+          setNutritionBesideMeals: nutritionBesideMeals =>
+            set({ nutritionBesideMeals }),
           setPhoneAsksHighContrast: phoneAsksHighContrast => {
             if (get().phoneAsksHighContrast === phoneAsksHighContrast) return;
             showAppearance({ phoneAsksHighContrast });

@@ -952,9 +952,6 @@ describe('a day on a tablet', () => {
     await openWithFigures();
     const user = userEvent.setup();
 
-    expect(
-      screen.getByRole('header', { name: t('nutritionSummary.title') }),
-    ).toBeVisible();
     expect(dayNutrition()).toBeVisible();
     expect(servingOnItsRow()).toBeVisible();
 
@@ -977,6 +974,28 @@ describe('a day on a tablet', () => {
         }),
       ),
     ).toBeVisible();
+  });
+
+  it('folds it to one line over the meals when its heading is pressed, and keeps it so', async () => {
+    windowIs(TABLET);
+    await openWithFigures();
+    const user = userEvent.setup();
+    const pressHeading = () =>
+      user.press(screen.getByText(t('nutritionSummary.title')));
+
+    await pressHeading();
+    expect(dayNutrition()).not.toBeOnTheScreen();
+    expect(
+      screen.getByText(t('nutritionSummary.kcalPerServing', { count: 500 })),
+    ).toBeVisible();
+    expect(servingOnItsRow()).toBeVisible();
+
+    screen.unmount();
+    await openWithFigures();
+    expect(dayNutrition()).not.toBeOnTheScreen();
+
+    await pressHeading();
+    expect(dayNutrition()).toBeVisible();
   });
 
   it.each([

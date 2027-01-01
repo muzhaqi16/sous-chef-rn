@@ -26,6 +26,8 @@ export const useFontScalePreference = () =>
   useDisplayStore(state => state.fontScalePreference);
 export const useShowNavigationLabels = () =>
   useDisplayStore(state => state.showNavigationLabels);
+export const useNutritionBesideMeals = () =>
+  useDisplayStore(state => state.nutritionBesideMeals);
 export const useThemePreferences = () =>
   useDisplayStore(useShallow(selectThemePreferences));
 
@@ -59,4 +61,9 @@ export const watchDisplaySettings = (listener: () => void): (() => void) =>
 /** Shows or hides the tab bar's labels. */
 export const setNavigationLabelsShown = (shown: boolean): void => {
   useDisplayStore.getState().setShowNavigationLabels(shown);
+};
+
+/** Stands the Plan tab's nutrition beside the meals, or folds it over them. */
+export const setNutritionBesideMeals = (shown: boolean): void => {
+  useDisplayStore.getState().setNutritionBesideMeals(shown);
 };

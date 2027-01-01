@@ -6,13 +6,17 @@ export const dayPaneStyles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     gap: theme.spacing.lg,
   },
-  mealsPane: {
-    flex: 3,
+  meals: {
     gap: theme.layout.stackGap,
+  },
+  // By width, never `flex`: Yoga keeps a mounted view's first basis, so the
+  // pane opening beside the meals would not narrow them. (react-native 0.88.2)
+  mealsBesidePane: {
+    width: '58%',
   },
   // A heading over its panel, spaced as a meal's is over its rows.
   sidePane: {
-    flex: 2,
+    flex: 1,
     gap: theme.spacing.sm,
   },
   place: {

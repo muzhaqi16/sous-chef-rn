@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
-import { Pressable } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
 import {
   NutritionFigures,
   type NutritionFiguresProps,
 } from './NutritionFigures';
-import { Text } from '#components/atoms/Text';
+import { NutritionHeading } from './NutritionHeading';
 import type { NutritionSummary } from '#entities/mealPlan/domain/planFigures';
-import { ExpandChevron } from '#components/atoms/ExpandChevron';
 
 interface NutritionSummaryCardProps
   extends Omit<NutritionFiguresProps, 'nutritionSummary' | 'onPanel'> {
   /** Null offline before the server answered: the card says it shows once online. */
   nutritionSummary: NutritionSummary | null;
+  /** Opens the nutrition beside the meals; absent, it opens in place. */
+  onOpenBeside?: () => void;
 }
 
 /** The nutrition folded to one figure, until a press opens all of it. */
@@ -23,22 +23,17 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   nutritionGoalProgress,
   day,
   onSetGoals,
+  onOpenBeside,
 }) => {
   const { t } = useTranslation('mealPlan');
   const [expanded, setExpanded] = useState(false);
 
-  const toggle = () => setExpanded(prev => !prev);
-
   if (!nutritionSummary) {
     return (
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text role="bodyStrong">{t('nutritionSummary.title')}</Text>
-          <Text role="caption" tone="secondary">
-            {t('mealPlanMain.nutritionNotHeld')}
-          </Text>
-        </View>
-      </View>
+      <NutritionHeading
+        note={t('mealPlanMain.nutritionNotHeld')}
+        expanded={false}
+      />
     );
   }
 
@@ -52,22 +47,18 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
       : t('nutritionSummary.kcalPerServing', {
           count: Math.round(dayCalories),
         });
+  const isOpen = expanded && !onOpenBeside;
+  const foldedNote = day ? dayFigure : kcalPerDay;
 
   return (
     <View>
-      <Pressable onPress={toggle} style={styles.header}>
-        <View style={styles.headerText}>
-          <Text role="bodyStrong">{t('nutritionSummary.title')}</Text>
-          {!expanded ? (
-            <Text role="caption" tone="secondary">
-              {day ? dayFigure : kcalPerDay}
-            </Text>
-          ) : null}
-        </View>
-        <ExpandChevron expanded={expanded} tone="textTertiary" />
-      </Pressable>
+      <NutritionHeading
+        note={isOpen ? undefined : foldedNote}
+        expanded={isOpen}
+        onPress={onOpenBeside ?? (() => setExpanded(prev => !prev))}
+      />
 
-      {expanded ? (
+      {isOpen ? (
         <View style={styles.body}>
           <NutritionFigures
             nutritionSummary={nutritionSummary}
@@ -84,21 +75,6 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
 NutritionSummaryCard.displayName = 'NutritionSummaryCard';
 
 const styles = StyleSheet.create(theme => ({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-    paddingVertical: theme.spacing.sm,
-  },
-  // The figure takes a line of its own when the two don't fit on one.
-  headerText: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    columnGap: theme.spacing.sm,
-  },
   body: {
     paddingBottom: theme.spacing.md,
   },
