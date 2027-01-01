@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReligiousDiet } from '#entities/account/domain/account';
 import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { generateEntityId } from '#utils/generateEntityId';
@@ -57,6 +57,14 @@ export function useDietaryIntake() {
   const { recordDietarySaved } = useRecordOnboardingProgress();
   // Before the profile exists on the device, no read lists what was saved.
   const ownSaves = useRef(noSaves());
+  // Each restriction, by id, and religious diet the profile has listed since
+  // the step opened: only one of those, missing now, was taken off elsewhere.
+  const everListed = useRef(new Set<string>());
+  const religiousDietHeld = editableProfile?.religiousDiet;
+  useEffect(() => {
+    heldRestrictions?.forEach(({ id }) => everListed.current.add(id));
+    if (religiousDietHeld) everListed.current.add(religiousDietHeld);
+  }, [heldRestrictions, religiousDietHeld]);
 
   const restrictions = heldRestrictions ?? [];
   const heldBy = (
@@ -110,11 +118,12 @@ export function useDietaryIntake() {
     }
 
     const refusals = new Set<'changed' | 'failed'>();
-    // This step's own saves are left out: the profile may not list them yet.
-    const shownOnly = new Map(
-      [...(shown?.saved ?? [])].filter(([key]) => !own.answers.has(key)),
+    const listed = new Map(
+      [...known].filter(
+        ([key, { id }]) => existing.has(key) || everListed.current.has(id),
+      ),
     );
-    if (heldRestrictions && isHeldOtherwise(given, shownOnly, existing)) {
+    if (heldRestrictions && isHeldOtherwise(given, listed, existing)) {
       refusals.add('changed');
     }
     /** Saves the changes; the answers found taken off elsewhere. */
@@ -181,7 +190,7 @@ export function useDietaryIntake() {
       else refusals.add('failed');
     } else if (
       religiousDiet !== null &&
-      own.religiousDiet === undefined &&
+      everListed.current.has(religiousDiet) &&
       editableProfile &&
       editableProfile.religiousDiet !== religiousDiet
     ) {

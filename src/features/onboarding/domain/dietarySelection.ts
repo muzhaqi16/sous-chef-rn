@@ -94,8 +94,8 @@ export const addOf = (
 });
 
 /**
- * Whether an answer the step showed, left as it was by the person, is held
- * another way or not at all. A diet is shown without its severity.
+ * Whether an answer the step showed or saved, left as it was by the person, is
+ * held another way or not at all. A diet is shown without its severity.
  */
 export const isHeldOtherwise = (
   given: ReadonlyMap<string, GivenAnswer>,

@@ -375,11 +375,12 @@ describe('useDietaryIntake', () => {
       restrictions,
     });
 
-  it.each([
-    ['stricter', profileOf([heldDairy('ALLERGY')])],
-    ['milder', profileOf([heldDairy('PREFERENCE')])],
-    ['no longer there', takenOff('r-dairy')],
-  ])(
+  const ELSEWHERE: [string, (id: string) => Seed][] = [
+    ['stricter', id => profileOf([{ ...heldDairy('ALLERGY'), id }])],
+    ['milder', id => profileOf([{ ...heldDairy('PREFERENCE'), id }])],
+    ['no longer there', takenOff],
+  ];
+  it.each(ELSEWHERE)(
     'leaves an answer nobody touched as another device made it, and says so: %s',
     async (_, change) => {
       const server = queueing();
@@ -387,7 +388,7 @@ describe('useDietaryIntake', () => {
         restrictions: [heldDairy('INTOLERANCE')],
       });
       const shown = result.current.held;
-      await changesElsewhere(change);
+      await changesElsewhere(change('r-dairy'));
       expect(result.current.held?.saved).not.toEqual(shown?.saved);
 
       const outcome = await save(result, dairy('INTOLERANCE'), shown);
@@ -396,6 +397,41 @@ describe('useDietaryIntake', () => {
       expect(outcome).toBe('changed');
     },
   );
+
+  it.each(ELSEWHERE)(
+    'leaves an answer saved here as another device made it since, and says so: %s',
+    async (_, change) => {
+      const server = new EdgeServer();
+      holdingRestrictions(server, []);
+      const result = intake(server);
+      const answers = dairy('INTOLERANCE');
+      expect(await save(result, answers)).toBe('saved');
+      await changesElsewhere(change(String(mintedIn(server))));
+
+      expect(await save(result, answers)).toBe('changed');
+      expect(restrictionSaves(server)).toHaveLength(1);
+
+      // Said once: what the profile holds now is what the step starts from.
+      const { held } = result.current;
+      expect(await save(result, { ...NONE, ...held }, held)).toBe('saved');
+    },
+  );
+
+  // Nothing on the device says what the food is, so its row comes with the answer.
+  it('says nothing of an answer saved here that the profile doesn’t list yet', async () => {
+    const server = queueing();
+    const result = intake(server);
+    const answers: DietarySelection = {
+      ...NONE,
+      foods: [{ id: 'bacon', name: 'Bacon', severity: 'PREFERENCE' }],
+    };
+    expect(await save(result, answers)).toBe('saved');
+    expect(result.current.held?.foods).toEqual([]);
+
+    expect(await save(result, answers)).toBe('saved');
+
+    expect(restrictionSaves(server)).toHaveLength(1);
+  });
 
   it('leaves a diet nobody touched as strict as the profile holds it', async () => {
     const server = queueing();
@@ -440,22 +476,40 @@ describe('useDietaryIntake', () => {
     ]);
   });
 
-  it('leaves a religious diet nobody touched as another device set it, and says so', async () => {
-    const server = queueing();
-    const result = intake(server, { religiousDiet: 'KOSHER' });
-    const shown = result.current.held;
-    await changesElsewhere(profileOf([], 'HALAL'));
+  it.each(['shown', 'saved here'] as const)(
+    'leaves a religious diet %s and not touched since as another device set it, and says so',
+    async known => {
+      const server = queueing().answersFrom(
+        UpdateDietaryProfileDocument,
+        ({ input: { religiousDiet } }) => ({
+          updateDietaryProfile: {
+            __typename: 'UpdateDietaryProfilePayload',
+            dietaryProfile: {
+              id: 'dp-1',
+              religiousDiet,
+              user: { id: 'user-1', dietaryProfile: { religiousDiet } },
+            },
+          },
+        }),
+      );
+      const kosher = { ...NONE, religiousDiet: 'KOSHER' } as const;
+      const saves = known === 'saved here' ? 1 : 0;
+      const result = intake(server, {
+        religiousDiet: saves ? null : 'KOSHER',
+      });
+      const shown = result.current.held;
+      if (saves) expect(await save(result, kosher, shown)).toBe('saved');
+      await changesElsewhere(profileOf([], 'HALAL'));
 
-    const outcome = await save(
-      result,
-      { ...NONE, religiousDiet: 'KOSHER' },
-      shown,
-    );
+      const outcome = await save(result, kosher, shown);
 
-    expect(outcome).toBe('changed');
-    expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
-    expect(result.current.held?.religiousDiet).toBe('HALAL');
-  });
+      expect(outcome).toBe('changed');
+      expect(server.requestsFor(UpdateDietaryProfileDocument)).toHaveLength(
+        saves,
+      );
+      expect(result.current.held?.religiousDiet).toBe('HALAL');
+    },
+  );
 
   it('clears a religious diet only when the step showed it', async () => {
     const server = queueing();
