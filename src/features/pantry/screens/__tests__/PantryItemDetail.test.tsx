@@ -1305,7 +1305,7 @@ describe('nutrition', () => {
   it("shows the stack's own facts as its nutrition", async () => {
     await openDetail({ stack: { ...MILK, nutrition: { calories: 64 } } });
 
-    expect(shown(t('pantryItemDetail.nutrition'))).toBe(true);
+    expect(shown(t('labels.nutrition'))).toBe(true);
     expect(shown('64')).toBe(true);
   });
 
@@ -1322,7 +1322,7 @@ describe('nutrition', () => {
     });
 
     expect(shown(t('labels.typicalFor', { concept: 'milk' }))).toBe(true);
-    expect(shown(t('pantryItemDetail.nutrition'))).toBe(false);
+    expect(shown(t('labels.nutrition'))).toBe(false);
     await inLanguage('es', () => {
       expect(shown(t('labels.typicalFor', { concept: 'leche' }))).toBe(true);
     });

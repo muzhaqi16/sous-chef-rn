@@ -60,11 +60,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
     <>
       {hasNutritionData(nutritionFacts) && (
         <DetailSection
-          title={
-            typicalOf
-              ? typicalForLabel(typicalOf)
-              : t('pantryItemDetail.nutrition')
-          }
+          title={typicalOf ? typicalForLabel(typicalOf) : t('labels.nutrition')}
         >
           <NutritionSummary
             nutritionFacts={nutritionFacts}
