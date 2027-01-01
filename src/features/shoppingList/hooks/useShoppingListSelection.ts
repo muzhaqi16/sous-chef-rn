@@ -3,6 +3,7 @@ import { selectedShoppingListId as selectionNow } from '#store/accessors';
 import {
   useIsApiUnavailable,
   useShoppingListState,
+  useShowListUnasked,
   useUsesWithoutAccount,
 } from '#store/useAppStore';
 import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
@@ -21,6 +22,7 @@ export function useShoppingListSelection(
 ) {
   const { selectedShoppingListId, setSelectedShoppingListId } =
     useShoppingListState();
+  const showListUnasked = useShowListUnasked();
   const offline = useIsApiUnavailable();
   const withoutAccount = useUsesWithoutAccount();
 
@@ -69,13 +71,13 @@ export function useShoppingListSelection(
     if (!activeListId || isInLists || pendingId) return;
     // A pick made as this render landed, such as a link's, stands.
     if (selectionNow() !== selectedShoppingListId) return;
-    setSelectedShoppingListId(activeListId);
+    showListUnasked(activeListId);
   }, [
     activeListId,
     isInLists,
     pendingId,
     selectedShoppingListId,
-    setSelectedShoppingListId,
+    showListUnasked,
   ]);
 
   // The list on screen, for its reads and for everything done to it: the

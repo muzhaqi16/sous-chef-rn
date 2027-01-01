@@ -95,6 +95,13 @@ export const pantryCheckShownAt = (userId: string): number | null =>
 export const selectedShoppingListId = (): string | null =>
   useStore.getState().selectedShoppingListId;
 
+/** The person opened none: the Shopping tab shows no list, or one it chose. */
+export const isListShownUnasked = (): boolean => {
+  const { selectedShoppingListId: shown, isListShownUnasked: unasked } =
+    useStore.getState();
+  return shown === null || unasked;
+};
+
 /** Shows the list on the Shopping tab. */
 export const showShoppingList = (listId: string): void => {
   useStore.getState().setSelectedShoppingListId(listId);

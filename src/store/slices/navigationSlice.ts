@@ -31,6 +31,8 @@ export interface NavigationState {
   selectedHomeId: string | null;
   selectedPantryId: string | null;
   selectedShoppingListId: string | null;
+  /** The app put the selected list on screen by itself: nobody opened it. */
+  isListShownUnasked: boolean;
   selectedMealPlanId: string | null;
 
   // Home selection ready flag - true when home selection is complete and valid
@@ -47,6 +49,8 @@ export interface NavigationState {
   setSelectedHomeId: (id: string | null) => void;
   setSelectedPantryId: (id: string | null) => void;
   setSelectedShoppingListId: (id: string | null) => void;
+  /** Selects the list for a person who has opened none. */
+  showListUnasked: (id: string) => void;
   setSelectedMealPlanId: (id: string | null) => void;
   setIsHomeSelectionReady: (value: boolean) => void;
   setHomeAndPantry: (homeId: string | null, pantryId: string | null) => void;
@@ -64,6 +68,7 @@ const initialNavigationState = {
   selectedHomeId: null,
   selectedPantryId: null,
   selectedShoppingListId: null,
+  isListShownUnasked: false,
   selectedMealPlanId: null,
   isHomeSelectionReady: false,
   userNavigationStates: {},
@@ -93,6 +98,14 @@ export const createNavigationSlice: StateCreator<
   setSelectedShoppingListId: id => {
     set(state => {
       state.selectedShoppingListId = id;
+      state.isListShownUnasked = false;
+    });
+  },
+
+  showListUnasked: id => {
+    set(state => {
+      state.selectedShoppingListId = id;
+      state.isListShownUnasked = true;
     });
   },
 

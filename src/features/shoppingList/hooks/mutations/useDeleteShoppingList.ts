@@ -54,7 +54,7 @@ export function useDeleteShoppingList() {
       status === 'failed'
         ? ids
         : ids.filter((_, at) => refusedElements?.has(at));
-    if (shown && kept.includes(shown)) showListAgain(shown, ids);
+    if (shown && kept.includes(shown)) showListAgain(shown);
     return ids.filter(id => !kept.includes(id));
   };
 

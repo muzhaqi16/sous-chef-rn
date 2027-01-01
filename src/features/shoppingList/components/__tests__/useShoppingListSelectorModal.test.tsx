@@ -580,30 +580,46 @@ describe('deleting from the switcher', () => {
     ).toBeOnTheScreen();
   });
 
-  it('leaves the person on the list they opened before it was refused', async () => {
-    const server = await openSwitcher(answering =>
-      answering
-        .answers(DeleteShoppingListDocument, {
-          deleteShoppingList: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            message: 'No',
-          },
-        })
-        .holds(DeleteShoppingListDocument),
-    );
-    longPress('Groceries');
-    fireEvent.press(deleteButton());
-    answerAlert(t('labels.delete'));
-    await server.receives(DeleteShoppingListDocument);
-    fireEvent.press(screen.getByText(t('labels.cancel')));
-    fireEvent.press(row('Camping'));
+  // The app moves to Party by itself as Groceries goes.
+  it.each([
+    ['another', ['Camping'], 'list-3'],
+    ['the one the app had moved to', ['Party'], 'list-2'],
+    ['that one again, after another', ['Camping', 'Party'], 'list-2'],
+  ])(
+    'leaves the person on the list they opened before it was refused: %s',
+    async (_which, opened, shown) => {
+      const server = await openSwitcher(answering =>
+        answering
+          .answers(DeleteShoppingListDocument, {
+            deleteShoppingList: {
+              __typename: 'ForbiddenError',
+              code: ErrorCode.Forbidden,
+              message: 'No',
+            },
+          })
+          .holds(DeleteShoppingListDocument),
+      );
+      longPress('Groceries');
+      fireEvent.press(deleteButton());
+      answerAlert(t('labels.delete'));
+      await server.receives(DeleteShoppingListDocument);
+      fireEvent.press(screen.getByText(t('labels.cancel')));
+      const [first, ...then] = opened;
+      fireEvent.press(row(first!));
+      for (const name of then) {
+        await act(() => Promise.resolve());
+        fireEvent.press(
+          screen.getByTestId(shoppingListTestIDs.listSelectorButton),
+        );
+        fireEvent.press(row(name));
+      }
 
-    await server.release();
+      await server.release();
 
-    expect(toastService.error).toHaveBeenCalledTimes(1);
-    expect(useStore.getState().selectedShoppingListId).toBe('list-3');
-  });
+      expect(toastService.error).toHaveBeenCalledTimes(1);
+      expect(useStore.getState().selectedShoppingListId).toBe(shown);
+    },
+  );
 
   it('hides invitations while picking', async () => {
     await openSwitcher(undefined, [HOLIDAY_INVITE]);
