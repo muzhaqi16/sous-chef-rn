@@ -218,7 +218,7 @@ body{background:radial-gradient(120% 70% at 50% 0%,${t.bg1} 0%,${
 .h em{font-style:normal;color:${t.accent}}
 .s{font-weight:500;font-size:${Math.round(hs * 0.46)}px;line-height:1.3;color:${
     t.sub
-  };margin:${Math.round(hs * 0.32)}px auto 0;max-width:92%}
+  };margin:${Math.round(hs * 0.32)}px auto 0;max-width:92%;text-wrap:balance}
 .dev{position:absolute;left:50%;top:${Math.round(
     h * layout.deviceTop,
   )}px;width:${dw}px;transform:translateX(-50%);border:${Math.round(

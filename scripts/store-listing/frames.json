@@ -263,34 +263,92 @@
     ]
   },
   "demoNames": {
-    "_note": "What the demo account's home, pantry, plan, list and storage spots (Pantry, Counter, Freezer, Fridge) are called while a language is captured; English after.",
+    "_note": "What the demo account's home, pantry, plan, list, storage spots (Counter) and foods are called while a language is captured; English after. An entry keeps the name it was added with, so a food is renamed too.",
     "en": {
       "home": "Our Kitchen",
       "pantry": "Kitchen",
       "plan": "This week",
       "list": "Weekly groceries",
-      "storage": ["Pantry", "Counter", "Freezer", "Fridge"]
+      "storage": ["Counter"]
     },
     "es": {
       "home": "Nuestra cocina",
       "pantry": "Cocina",
       "plan": "Esta semana",
       "list": "Compra semanal",
-      "storage": ["Despensa", "Encimera", "Congelador", "Nevera"]
+      "storage": ["Encimera"],
+      "foods": {
+        "Apples": "Manzanas",
+        "Avocado": "Aguacate",
+        "Bananas": "Plátanos",
+        "Bell Pepper": "Pimiento",
+        "Blueberries": "Arándanos",
+        "Bread": "Pan",
+        "Butter": "Mantequilla",
+        "Carrots": "Zanahorias",
+        "Chicken Breast": "Pechuga de pollo",
+        "Cilantro": "Cilantro",
+        "Egg": "Huevos",
+        "Garlic": "Ajo",
+        "Greek Yogurt": "Yogur griego",
+        "Honey": "Miel",
+        "Lemon": "Limón",
+        "Limes": "Limas",
+        "Milk": "Leche",
+        "Mozzarella": "Mozzarella",
+        "Mushrooms": "Champiñones",
+        "Olive Oil": "Aceite de oliva",
+        "Onion": "Cebolla",
+        "Parmesan": "Parmesano",
+        "Pasta": "Pasta",
+        "Rice": "Arroz",
+        "Salmon": "Salmón",
+        "Spinach": "Espinacas",
+        "Tomato": "Tomates"
+      }
     },
     "it": {
       "home": "La nostra cucina",
       "pantry": "Cucina",
       "plan": "Questa settimana",
       "list": "Spesa settimanale",
-      "storage": ["Dispensa", "Bancone", "Congelatore", "Frigo"]
+      "storage": ["Bancone"],
+      "foods": {
+        "Apples": "Mele",
+        "Avocado": "Avocado",
+        "Bananas": "Banane",
+        "Bell Pepper": "Peperone",
+        "Blueberries": "Mirtilli",
+        "Bread": "Pane",
+        "Butter": "Burro",
+        "Carrots": "Carote",
+        "Chicken Breast": "Petto di pollo",
+        "Cilantro": "Coriandolo",
+        "Egg": "Uova",
+        "Garlic": "Aglio",
+        "Greek Yogurt": "Yogurt greco",
+        "Honey": "Miele",
+        "Lemon": "Limone",
+        "Limes": "Lime",
+        "Milk": "Latte",
+        "Mozzarella": "Mozzarella",
+        "Mushrooms": "Funghi",
+        "Olive Oil": "Olio d'oliva",
+        "Onion": "Cipolla",
+        "Parmesan": "Parmigiano",
+        "Pasta": "Pasta",
+        "Rice": "Riso",
+        "Salmon": "Salmone",
+        "Spinach": "Spinaci",
+        "Tomato": "Pomodori"
+      }
     },
     "sq": {
       "home": "Kuzhina jonë",
       "pantry": "Kuzhina",
       "plan": "Kjo javë",
       "list": "Pazari i javës",
-      "storage": ["Qilari", "Banaku", "Ngrirësi", "Frigoriferi"]
+      "storage": ["Banaku"]
     }
   }
 }

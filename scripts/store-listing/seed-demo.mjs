@@ -62,34 +62,35 @@ const day = offset => {
   )}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-// [catalog item id, quantity, unit symbol, days until expiry, storage state, location, low-stock minimum]
+// [catalog item id, quantity, unit symbol, days until expiry, storage state, location, low-stock minimum];
+// a location named like a storage state shows twice in the pantry's filters
 const PANTRY = [
-  ['6947193f0347cb1c521221f4', 1, 'gal', 11, 'REFRIGERATED', 'Fridge'], // milk
-  ['6947193f0347cb1c521221f0', 4, 'pc', 15, 'REFRIGERATED', 'Fridge', 6], // eggs
-  ['69088b42915c6f81a11b9d38', 1, 'tub', 3, 'REFRIGERATED', 'Fridge'], // Greek yogurt
-  ['6946dccf0b857e2533329f37', 1, 'bag', 2, 'REFRIGERATED', 'Fridge'], // spinach
-  ['cmlzknz09002bxdepsswjbami', 1, 'block', 53, 'REFRIGERATED', 'Fridge'], // parmesan
-  ['6946caa3f4dc0edac5ef7a9a', 1, 'lb', 48, 'REFRIGERATED', 'Fridge'], // butter
-  ['cmlzknz0x002exdepm9q1s5yf', 8, 'oz', 13, 'REFRIGERATED', 'Fridge'], // mozzarella
-  ['cmlq3riq3000b9yepgq24sacm', 1.5, 'lb', 2, 'REFRIGERATED', 'Fridge'], // chicken breast
-  ['6947193f0347cb1c521221f6', 3, 'pc', 12, 'REFRIGERATED', 'Fridge'], // bell pepper
-  ['6945cf3a52eb5549977864a7', 2, 'lb', 18, 'REFRIGERATED', 'Fridge'], // carrots
-  ['69088e04c7ae5f3915baaefa', 1, 'bunch', 9, 'REFRIGERATED', 'Fridge'], // cilantro
-  ['69471a170347cb1c52122207', 8, 'oz', 10, 'REFRIGERATED', 'Fridge'], // mushrooms
-  ['694826e16a94df1a161816dd', 4, 'pc', 17, 'REFRIGERATED', 'Fridge'], // lemon
-  ['69088b50915c6f81a11b9fd4', 1, 'pt', 9, 'REFRIGERATED', 'Fridge'], // blueberries
-  ['6948b05d7fd1126814df4ab4', 1, 'lb', 84, 'FROZEN', 'Freezer'], // salmon
-  ['69613846b78a12477dd0df20', 1, 'lb', 216, 'AMBIENT', 'Pantry'], // pasta
-  ['698ead40a2821e1f8e4441e9', 2, 'lb', 308, 'AMBIENT', 'Pantry'], // rice
-  ['69088b48915c6f81a11b9e5c', 1, 'btl', 185, 'AMBIENT', 'Pantry', 1], // olive oil
-  ['69088b49915c6f81a11b9e8e', 2, 'head', 23, 'AMBIENT', 'Pantry'], // garlic
-  ['6945d12552eb5549977864ec', 3, 'pc', 28, 'AMBIENT', 'Pantry'], // onion
+  ['6947193f0347cb1c521221f4', 1, 'gal', 11, 'REFRIGERATED'], // milk
+  ['6947193f0347cb1c521221f0', 4, 'pc', 15, 'REFRIGERATED', null, 6], // eggs
+  ['69088b42915c6f81a11b9d38', 1, 'tub', 3, 'REFRIGERATED'], // Greek yogurt
+  ['6946dccf0b857e2533329f37', 1, 'bag', 2, 'REFRIGERATED'], // spinach
+  ['cmlzknz09002bxdepsswjbami', 1, 'block', 53, 'REFRIGERATED'], // parmesan
+  ['6946caa3f4dc0edac5ef7a9a', 1, 'lb', 48, 'REFRIGERATED'], // butter
+  ['cmlzknz0x002exdepm9q1s5yf', 8, 'oz', 13, 'REFRIGERATED'], // mozzarella
+  ['cmlq3riq3000b9yepgq24sacm', 1.5, 'lb', 2, 'REFRIGERATED'], // chicken breast
+  ['6947193f0347cb1c521221f6', 3, 'pc', 12, 'REFRIGERATED'], // bell pepper
+  ['6945cf3a52eb5549977864a7', 2, 'lb', 18, 'REFRIGERATED'], // carrots
+  ['69088e04c7ae5f3915baaefa', 1, 'bunch', 9, 'REFRIGERATED'], // cilantro
+  ['69471a170347cb1c52122207', 8, 'oz', 10, 'REFRIGERATED'], // mushrooms
+  ['694826e16a94df1a161816dd', 4, 'pc', 17, 'REFRIGERATED'], // lemon
+  ['69088b50915c6f81a11b9fd4', 1, 'pt', 9, 'REFRIGERATED'], // blueberries
+  ['6948b05d7fd1126814df4ab4', 1, 'lb', 84, 'FROZEN'], // salmon
+  ['69613846b78a12477dd0df20', 1, 'lb', 216, 'AMBIENT'], // pasta
+  ['698ead40a2821e1f8e4441e9', 2, 'lb', 308, 'AMBIENT'], // rice
+  ['69088b48915c6f81a11b9e5c', 1, 'btl', 185, 'AMBIENT', null, 1], // olive oil
+  ['69088b49915c6f81a11b9e8e', 2, 'head', 23, 'AMBIENT'], // garlic
+  ['6945d12552eb5549977864ec', 3, 'pc', 28, 'AMBIENT'], // onion
   ['6946cc4470c2a5c982cad698', 4, 'pc', 10, 'AMBIENT', 'Counter'], // tomato
   ['695caf5689d026e70b81b877', 1, 'loaf', 9, 'AMBIENT', 'Counter'], // bread
   ['cmlq3rjrh000b8qeplep5snjf', 6, 'pc', 4, 'AMBIENT', 'Counter'], // bananas
   ['cmlq3rkd0000g8qepradiojix', 6, 'pc', 21, 'AMBIENT', 'Counter'], // apples
   ['cmlzku6r6003kxdep9ywnzouf', 2, 'pc', 2, 'AMBIENT', 'Counter'], // avocado
-  ['e9pbsi0fsqqulqc877p3lq2l', 1, 'jar', 430, 'AMBIENT', 'Pantry'], // honey
+  ['e9pbsi0fsqqulqc877p3lq2l', 1, 'jar', 430, 'AMBIENT'], // honey
 ];
 // [days from today, meal type, catalog recipe id]
 const MEALS = [
@@ -183,7 +184,10 @@ for (const [
     today: day(0),
     stockAmount: { measured: { value: quantity, unit: { symbol } } },
     expiresOn: day(expiresIn),
-    storage: { storageState, storageLocation: { name: location } },
+    storage: {
+      storageState,
+      ...(location && { storageLocation: { name: location } }),
+    },
     ...(minQuantity && {
       thresholds: { minQuantity: { value: minQuantity, unit: { symbol } } },
     }),
