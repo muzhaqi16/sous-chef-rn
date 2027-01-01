@@ -214,7 +214,6 @@ describe('editing a pantry', () => {
         input: {
           id: 'p1',
           name: 'Garage',
-          description: 'Main pantry',
           version: 1,
         },
       },

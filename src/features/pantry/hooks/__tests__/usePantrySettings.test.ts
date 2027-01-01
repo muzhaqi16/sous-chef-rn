@@ -179,6 +179,11 @@ describe('a save waiting while the pantry changes elsewhere', () => {
       { name: 'Larder' },
       [5, 5, 6],
     ],
+    [
+      'is sent again when another described it, whose words stand',
+      { name: 'Larder', description: 'By the back door' },
+      [5, 5, 6],
+    ],
     ['is refused when another gave it a name', { name: 'Cellar' }, [5, 5]],
   ])('%s', async (_, changed, versions) => {
     let sent = 0;
@@ -192,7 +197,7 @@ describe('a save waiting while the pantry changes elsewhere', () => {
                 __typename: 'UpdatePantryPayload',
                 pantry: {
                   id: 'pantry-1',
-                  ...save,
+                  name: save.name,
                   isDefault: true,
                   version: 7,
                 },
@@ -217,7 +222,7 @@ describe('a save waiting while the pantry changes elsewhere', () => {
 
     expect(server.requestsFor(UpdatePantryDocument)).toEqual(
       versions.map(version => ({
-        input: { id: 'pantry-1', ...save, version },
+        input: { id: 'pantry-1', name: save.name, version },
       })),
     );
   });
