@@ -214,7 +214,8 @@
       "inexpressible": "Le scorte di questo articolo non possono essere misurate in quell'unità."
     },
     "unitRefusedTryUnits": "{{reason}} Unità che funzionano qui: {{units}}.",
-    "onlyAvailable": "Ne restano solo {{amount}} {{unit}}."
+    "onlyAvailable": "Ne restano solo {{amount}} {{unit}}.",
+    "refusedNamed": "{{names}}: {{why}}"
   },
   "success": {
     "storageLocationDeleted": "Posizione eliminata",

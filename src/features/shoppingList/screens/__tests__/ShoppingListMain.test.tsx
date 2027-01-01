@@ -962,6 +962,29 @@ describe('the move of everything bought', () => {
     ]);
   });
 
+  it('names the line refused of several corrected at once', async () => {
+    correcting(['line-1']);
+    await openListTab({ lines: [EGGS_AT_ALDI, MILK_AT_ALDI] });
+    openMoveAll();
+    fireEvent.press(screen.getByText('2 from ALDI'));
+    await pickGiantEagle(
+      shoppingListTestIDs.moveAllStore(ALDI.id),
+      shoppingListTestIDs.moveAllStoreField(ALDI.id),
+    );
+
+    await confirmMoveAll();
+    await server.answered(CorrectPurchasedItemsStoreDocument);
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      expect.any(String),
+      t('errors.refusedNamed', {
+        names: 'Eggs',
+        why: t('shoppingListScreens.storeNotCorrected'),
+      }),
+    );
+    expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toEqual([]);
+  });
+
   it('moves nothing and stays open when a store is refused, saying so', async () => {
     correcting(['line-1']);
     await openListTab({ lines: [EGGS_AT_ALDI, MILK_AT_ALDI] });

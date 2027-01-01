@@ -13,6 +13,7 @@ import {
   ErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { t } from '#i18n';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { useAddShoppingRows, type AddedBatch } from '../useAddShoppingRows';
 
@@ -175,5 +176,41 @@ describe('adding lines in the app’s values to a list', () => {
 
     expect(refused).toMatchObject({ code: ErrorCode.Forbidden });
     expect(adding.current.lines).toEqual(['Bread']);
+  });
+
+  it('takes back only the line refused in a batch, and hands back its name and why', async () => {
+    const server = new EdgeServer().answers(AddItemToShoppingListDocument, {
+      addItemsToShoppingList: {
+        __typename: 'AddItemsToShoppingListPayload',
+        results: [
+          {
+            index: 0,
+            didSucceed: true,
+            outcome: CreateOutcome.Created,
+            item: { id: 'line-1', itemName: 'Tomatoes' },
+          },
+          {
+            index: 1,
+            didSucceed: false,
+            item: null,
+            failure: { code: ErrorCode.NotFound },
+          },
+        ],
+      },
+    });
+    const adding = addingToWeekly(server);
+    const salsa = { id: 'line-2', name: 'Salsa', itemId: 'item-2' };
+
+    const refused = await act(() =>
+      adding.current.addLines('list-1', [PLANNED, salsa], 'Not added'),
+    );
+
+    expect(refused?.body).toBe(
+      t('errors.refusedNamed', {
+        names: 'Salsa',
+        why: t('errors.notFoundGeneric'),
+      }),
+    );
+    expect(adding.current.lines).not.toContain('Salsa');
   });
 });

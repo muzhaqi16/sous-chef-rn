@@ -9,6 +9,7 @@ import {
   useLocalWrite,
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
+import { pantryItemsNow } from '#entities/pantryItem/pantryItemData';
 import { finishedStacksOf } from '#features/pantry/hooks/finishedFood';
 import { useTranslation } from '#i18n';
 import {
@@ -16,6 +17,7 @@ import {
   deletePantryItemWrite,
 } from '#features/pantry/offline/localWrites';
 import { chunked } from '#utils/chunked';
+import { refusedNames } from '#utils/errors/refusedNames';
 import { presentFailure } from '#services/presentFailure';
 
 /** The API's cap on one bulk delete. */
@@ -52,7 +54,14 @@ export function usePantryItemMutations({
         { input: { ids: page } },
         inputs,
       );
-      if (refusedElement) presentFailure(refusedElement);
+      if (refusedElement && refusedElements) {
+        // Each is back among the rows by now, so it still has its name.
+        const body = refusedNames(
+          refusedElements,
+          at => pantryItemsNow(page.slice(at, at + 1))[0]?.name,
+        );
+        presentFailure({ ...refusedElement, body });
+      }
       if (status !== 'failed') {
         count += page.length - (refusedElements?.size ?? 0);
       }

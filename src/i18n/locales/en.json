@@ -214,7 +214,8 @@
       "inexpressible": "This item's stock can't be measured in that unit."
     },
     "unitRefusedTryUnits": "{{reason}} Units that work here: {{units}}.",
-    "onlyAvailable": "There's only {{amount}} {{unit}} left."
+    "onlyAvailable": "There's only {{amount}} {{unit}} left.",
+    "refusedNamed": "{{names}}: {{why}}"
   },
   "success": {
     "storageLocationDeleted": "Storage location deleted successfully",

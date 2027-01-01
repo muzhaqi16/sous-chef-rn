@@ -285,7 +285,7 @@ describe('a list made with its lines', () => {
     ]);
   });
 
-  it('takes back a line its answer refused, keeping the rest, and says why', async () => {
+  it('takes back a line its answer refused, keeping the rest, and says which and why', async () => {
     const server = new EdgeServer().answersFrom(
       CreateShoppingListDocument,
       variables => {
@@ -330,7 +330,10 @@ describe('a list made with its lines', () => {
     ]);
     expect(outcome).toMatchObject({
       status: 'created',
-      refusedLines: t('errors.notFoundGeneric'),
+      refusedLines: t('errors.refusedNamed', {
+        names: 'Salsa',
+        why: t('errors.notFoundGeneric'),
+      }),
     });
   });
 

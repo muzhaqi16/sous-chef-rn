@@ -747,8 +747,8 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   `itemResults` (`elementResultsOf`; codegen writes `ELEMENT_RESULT_FIELDS` from the schema).
   Rows answering only `RETRY` reopen that write and defer the entry (`BatchRowDeferredError`); any
   other refused row sends it to the changes not saved (`BatchRowRefusedError`). Online, a batch's
-  first refused row is `Settled.refusedElement`, which the sending hook tells the person, and
-  `refusedElements` holds each by its place in the request. A write refused after waiting keeps each
+  refused rows are `Settled.refusedElements`, each by its place in the request, which the sending
+  hook names to the person through `refusedNames`; `refusedElement` is the first of them. A write refused after waiting keeps each
   row's own code and field (`QueueError.rows`), so a list of adds can say what is wrong with each. A delete of several rows settles as one of those
   the server took, so a refused row comes back with all that was under it, and one the server did not
   find counts as gone (`refusedElementsOf`).

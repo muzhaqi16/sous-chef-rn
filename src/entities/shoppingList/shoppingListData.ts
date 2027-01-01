@@ -134,6 +134,10 @@ export function useShoppingList(id: string | null): ShoppingList | null {
 export const heldListHomeId = (id: string): string | null =>
   heldRow(SHOPPING_LIST_TABLE, id)?.homeId ?? null;
 
+/** A held list's name, read once with no watcher; null for none. */
+export const heldListName = (id: string): string | null =>
+  heldRow(SHOPPING_LIST_TABLE, id)?.name ?? null;
+
 /** A line left to buy: the food it names, how much of it, and its note. */
 interface LineToBuy extends NamedFood {
   readonly id: string;

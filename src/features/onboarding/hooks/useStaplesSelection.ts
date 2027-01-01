@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import type { TranslationKey } from '#i18n';
+import { useTranslation, type TranslationKey } from '#i18n';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import { stockAmountOf } from '#domain/stockAmount';
+import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
+import { refusedNames } from '#utils/errors/refusedNames';
 import { executeWriteWithFinally } from '#utils/finallyHelpers';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { usePantryItemSelection } from '#features/pantry/hooks/usePantryItemSelection';
@@ -32,6 +34,7 @@ export type StaplesState = 'loading' | 'failed' | 'unread' | 'ready';
  * takes out the ones unpicked, and counts what landed for the summary.
  */
 export function useStaplesSelection() {
+  const { t } = useTranslation();
   const pantryId = useSelectedPantryId();
   const { recordStapleItems } = useRecordOnboardingProgress();
   const staples = useOnboardingItems();
@@ -102,6 +105,14 @@ export function useStaplesSelection() {
         recordStapleItems(
           added.filter(({ status }) => status === 'added').length - removed,
         );
+        const refused = new Map<number, { body: string }>();
+        added.forEach((outcome, at) => {
+          if (outcome.status === 'rejected') {
+            refused.set(at, { body: outcome.reason });
+          }
+        });
+        const why = refusedNames(refused, at => toAdd[at]?.name);
+        if (why) alertService.alert(t('labels.error'), why);
       },
       setSaving,
       error => {

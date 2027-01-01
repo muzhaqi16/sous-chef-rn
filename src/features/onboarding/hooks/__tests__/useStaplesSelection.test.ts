@@ -25,6 +25,8 @@ import {
   useOnboardingProgressStore,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { isRecord } from '#utils/isRecord';
 import { GetOnboardingItemsDocument } from '../useOnboardingItems.generated';
 import { useStaplesSelection } from '../useStaplesSelection';
@@ -194,7 +196,7 @@ describe('useStaplesSelection', () => {
     ]);
   });
 
-  it('never counts a refused add', async () => {
+  it('names a refused add, and never counts it', async () => {
     const server = offering().answersFrom(
       BulkCreatePantryItemsDocument,
       ({ input }) =>
@@ -214,6 +216,14 @@ describe('useStaplesSelection', () => {
 
     expect(created(server)).toHaveLength(2);
     expect(useOnboardingProgressStore.getState().stapleItems).toBe(1);
+    expect(jest.mocked(alertService.alert).mock.calls).toEqual([
+      [
+        t('labels.error'),
+        expect.stringContaining(
+          t('errors.refusedNamed', { names: 'Milk', why: '' }),
+        ),
+      ],
+    ]);
   });
 
   it("never takes out what it does not offer: a receipt's items, a food left out", async () => {

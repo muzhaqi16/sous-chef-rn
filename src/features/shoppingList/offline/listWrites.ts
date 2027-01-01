@@ -54,6 +54,7 @@ import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import { heldReplica } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
 import { chunked } from '#utils/chunked';
+import { refusedNames } from '#utils/errors/refusedNames';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { presentFailure } from '#services/presentFailure';
 import { startSpan } from '#utils/measureMarks';
@@ -507,11 +508,19 @@ export function useCorrectPurchaseStore() {
     store: PurchaseStore,
   ): Promise<boolean> => {
     for (const ids of chunked(lineIds, LINES_PER_WRITE)) {
-      const { status, refusedElement } = await correct.send(
+      const { status, refusedElement, refusedElements } = await correct.send(
         { input: { shoppingListId: listId, ids, storeId: store.id } },
         { store: storeRow(store) },
       );
-      if (refusedElement) presentFailure(refusedElement);
+      if (refusedElement && refusedElements) {
+        // One line alone is the one the person is correcting.
+        const nameAt = (at: number) =>
+          lineIds.length > 1
+            ? heldRow(SHOPPING_LIST_ITEM_TABLE, ids[at] ?? '')?.itemName
+            : null;
+        const why = refusedNames(refusedElements, nameAt);
+        presentFailure({ ...refusedElement, body: why });
+      }
       if (!stands(status) || refusedElement) return false;
     }
     Telemetry.trackEvent('purchase_store_corrected', {

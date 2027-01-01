@@ -18,6 +18,7 @@ import {
 } from '#features/shoppingList/offline/newLines';
 import { useUser } from '#store/useAppStore';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
+import { refusedNames } from '#utils/errors/refusedNames';
 import { generateEntityId } from '#utils/generateEntityId';
 
 /** The created list: the server's when it answered, the local one when queued. */
@@ -25,7 +26,7 @@ export type CreateShoppingListOutcome =
   | {
       status: 'created';
       shoppingList: { id: string; name: string };
-      /** Why a line it was made with was refused; the list stands without it. */
+      /** The lines it was made with that were refused, and why; the list stands without them. */
       refusedLines: string | null;
     }
   | { status: 'failed'; body: string };
@@ -64,7 +65,12 @@ export function useCreateShoppingList(fallbackErrorMessage: string) {
       return {
         status: 'created',
         shoppingList: created,
-        refusedLines: settled.refusedElement?.body ?? null,
+        refusedLines: settled.refusedElements
+          ? refusedNames(
+              settled.refusedElements,
+              at => write.inputs.rows[at]?.itemName,
+            )
+          : null,
       };
     }
     // Queued: the local list stands and the create replays under the same id.
@@ -96,10 +102,8 @@ export function useCreateShoppingList(fallbackErrorMessage: string) {
       rest,
       fallbackErrorMessage,
     );
-    return {
-      ...made,
-      refusedLines: made.refusedLines ?? refused?.body ?? null,
-    };
+    const whys = [made.refusedLines, refused?.body].filter(Boolean);
+    return { ...made, refusedLines: whys.join(' ') || null };
   };
 
   return { createShoppingList, loading: create.sending || adding };
