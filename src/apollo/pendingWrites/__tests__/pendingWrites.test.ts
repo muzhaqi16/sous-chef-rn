@@ -236,6 +236,60 @@ describe('PendingWrites', () => {
       await clear.result;
     });
 
+    const failing = (code: string) => ({
+      code,
+      field: null,
+      fieldPath: null,
+      title: '',
+      body: '',
+    });
+    it.each([
+      [
+        'a change to that row refused as its create was',
+        RecordPantryStockCheckDocument,
+        {
+          pantryId: 'pantry-1',
+          entries: ['row-9', 'row-1', 'row-2'].map(pantryItemId => ({
+            pantryItemId,
+            answer: 'ALL_GONE',
+            version: 1,
+          })),
+        },
+        new Map([
+          [0, failing('ITS_CREATE')],
+          [2, failing('ITS_OWN')],
+        ]),
+      ],
+      [
+        'a removal of that row not refused',
+        BulkRemoveItemsFromShoppingListDocument,
+        { shoppingListId: 'list-1', ids: ['row-9', 'row-1', 'row-2'] },
+        new Map([[2, failing('ITS_OWN')]]),
+      ],
+    ])(
+      'says what became of each row of a batch in the place it was made with, %s',
+      async (_which, document, input, refusedElements) => {
+        const pending = seeded();
+        const create = held(pending, CREATE_ROW, { id: 'row-9' });
+        await Promise.resolve();
+        const batch = held(pending, document, input);
+
+        create.answer({
+          status: 'failed',
+          data: undefined,
+          failure: failing('ITS_CREATE'),
+        });
+        await create.result;
+        await new Promise(resolve => setImmediate(resolve));
+        batch.answer({
+          ...applied({}),
+          refusedElements: new Map([[1, failing('ITS_OWN')]]),
+        });
+
+        await expect(batch.result).resolves.toMatchObject({ refusedElements });
+      },
+    );
+
     describe('after an answer, before a read brings the row', () => {
       const answeredAtTwo = async (pending: PendingWrites) => {
         const first = held(pending, SET_QUANTITY, {

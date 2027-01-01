@@ -67,6 +67,15 @@ function entryId(entry: unknown, subject: WriteSubject): unknown {
   return isRecord(fields) ? fields[subject.rowKey ?? 'id'] : undefined;
 }
 
+function isNamedIn(
+  ids: ReadonlySet<string>,
+  entry: unknown,
+  subject: WriteSubject,
+): boolean {
+  const id = entryId(entry, subject);
+  return isId(id) && ids.has(id);
+}
+
 /** Whether a queued write deletes the entity its subject names. */
 export const deletesItsSubject = ({
   mutation,
@@ -211,14 +220,24 @@ export function withoutSubjects(
   if (!Array.isArray(value)) {
     return isId(value) && drop.has(value) ? undefined : write.variables;
   }
-  const kept = value.filter((row: unknown) => {
-    const id = entryId(row, subject);
-    return !(isId(id) && drop.has(id));
-  });
+  const kept = value.filter((row: unknown) => !isNamedIn(drop, row, subject));
   if (kept.length === value.length) return write.variables;
   return kept.length === 0
     ? undefined
     : { ...write.variables, input: { ...fields, [key]: kept } };
+}
+
+/** Each place in a write's batch, and whether `withoutSubjects` takes it out. */
+export function placesDropped(
+  write: { mutation: DocumentNode; variables: QueuedMutation['variables'] },
+  drop: ReadonlySet<string>,
+): boolean[] {
+  const subject = subjectOf(write.mutation);
+  const fields: unknown = write.variables.input;
+  const value = isRecord(fields) ? fields[subject.key ?? 'id'] : undefined;
+  return Array.isArray(value)
+    ? value.map((row: unknown) => isNamedIn(drop, row, subject))
+    : [];
 }
 
 /**

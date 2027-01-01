@@ -5,6 +5,7 @@ import {
   dependencyIdsOf,
   holdsBack,
   inputOnSurvivingRow,
+  placesDropped,
   queuedSubject,
   restatedVersions,
   withoutSubjects,
@@ -17,7 +18,7 @@ import {
   refusedElementsOf,
 } from '#apollo/utils/mutationPayload';
 import { returnedVersionOf } from '#apollo/utils/returnedVersion';
-import type { Settled } from '#apollo/utils/settleMutation';
+import type { Settled, SettledFailure } from '#apollo/utils/settleMutation';
 import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
 import { errorService } from '#services/errorService';
@@ -45,6 +46,27 @@ export interface LocalWriteSend<
   update: (cache: ApolloCache, result: { data?: unknown }) => void;
   /** Set for a write the replica holds, whose answer settles in its rows only. */
   fetchPolicy?: 'no-cache';
+}
+
+/**
+ * What became of a batch sent without some of its places, told by the places it
+ * was made with. `failure` is what the places left out were refused for.
+ */
+function toldAsMade<TData>(
+  settled: Settled<TData>,
+  dropped: readonly boolean[],
+  failure: SettledFailure | undefined,
+): Settled<TData> {
+  if (settled.status === 'failed') return settled;
+  const refusedElements = new Map<number, SettledFailure>();
+  let sentAt = 0;
+  dropped.forEach((isDropped, at) => {
+    const refusal = isDropped
+      ? failure
+      : settled.refusedElements?.get(sentAt++);
+    if (refusal) refusedElements.set(at, refusal);
+  });
+  return refusedElements.size > 0 ? { ...settled, refusedElements } : settled;
 }
 
 const REPLICA_SEND: { fetchPolicy: 'no-cache' } = { fetchPolicy: 'no-cache' };
@@ -284,8 +306,9 @@ export class PendingWrites {
         outcome = { settled: refused.settled, data: undefined };
         return { ...refused.settled, data: undefined };
       }
+      const isNarrowed = !!remaining && remaining !== current;
       // It is the write of what it sends, whose answer names rows by place.
-      if (remaining && remaining !== current) {
+      if (isNarrowed) {
         this.holderOf(write.id)?.follow(new Map([[write.id, remaining]]), []);
       }
 
@@ -312,7 +335,14 @@ export class PendingWrites {
         this.drop(write.id);
       }
       outcome = { settled, data };
-      return settled;
+      if (!isNarrowed) return settled;
+      const made = { mutation: document, variables: current };
+      // A removal of a row never made has nothing left to take off.
+      return toldAsMade(
+        settled,
+        placesDropped(made, refusedRows),
+        deletesItsSubject(made) ? undefined : refused?.settled.failure,
+      );
     } catch (error) {
       // Only reporting a failure can throw.
       this.drop(write.id);
