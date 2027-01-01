@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { useRef, useEffect, useContext, useState } from 'react';
-import { Keyboard, View } from 'react-native';
+import { Keyboard, useWindowDimensions, View } from 'react-native';
 import {
   BottomSheetModal as GorhomBottomSheetModal,
   type BottomSheetBackgroundProps,
@@ -13,6 +13,7 @@ import { useSharedBottomSheetConfigs } from '#hooks/ui/useSharedBottomSheetConfi
 import { useBottomSheetBackHandler } from '#hooks/ui/useBottomSheetBackHandler';
 import { useBottomSheetBackdropClaim } from '#hooks/ui/useBottomSheetBackdropClaim';
 import { usePageColumn } from '#hooks/ui/usePageColumn';
+import { spacing } from '#theme/foundations/spacing';
 
 // gorhom's default background is an "adjustable" TalkBack stop ("Bottom
 // Sheet") ahead of the content; this paints the same and takes no stop. A
@@ -33,6 +34,14 @@ const ThemedModalShell = withUnistyles(GorhomBottomSheetModal, theme => ({
   handleIndicatorStyle: { backgroundColor: theme.colors.textSecondary },
 }));
 
+/**
+ * What a sheet as tall as the window leaves free above it. Never none: when the
+ * window changes its size gorhom skips a move to the very top, and a sheet open
+ * as a phone turns sideways stays half off the screen. (@gorhom/bottom-sheet
+ * 5.2.14; seen on a simulator)
+ */
+const TOP_GAP = spacing.sm;
+
 type ThemedBottomSheetModalProps = Omit<
   ComponentProps<typeof ThemedModalShell>,
   'children'
@@ -50,8 +59,11 @@ const ThemedBottomSheetModal = ({
   ...props
 }: ThemedBottomSheetModalProps) => {
   const { left, right } = usePageColumn();
+  const { height } = useWindowDimensions();
+  const { top } = useSafeAreaInsets();
   return (
     <ThemedModalShell
+      maxDynamicContentSize={height - top - TOP_GAP}
       // gorhom makes the content one accessible element by default, which hides
       // every row and button inside it from VoiceOver.
       accessible={false}

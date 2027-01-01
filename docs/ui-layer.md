@@ -600,6 +600,12 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   `activeOffsetY` and `failOffsetX`, its own props, so a sideways move fails the
   sheet's pan and stays with what is under the finger. `failOffsetX` is twice
   `activeOffsetY`, so a slanted swipe down still moves the sheet.
+- **A sheet never reaches the very top.** When the window changes its size
+  (a turn, a resized iPad window), gorhom sets the sheet's new place without
+  animating, and that step skips a place of exactly 0, the top of a sheet
+  taller than the window. The themed `BottomSheetModal` gives it
+  `maxDynamicContentSize`, a small gap short of the window, so the place is
+  never 0. (5.2.14)
 - **What changes while a sheet is open is read under its portal.**
   `BottomSheetModal` sends its content through gorhom's portal, which hands
   the host new children in an effect, so a re-render of the owner that gives
