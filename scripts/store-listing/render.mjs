@@ -1,26 +1,31 @@
 #!/usr/bin/env node
 /**
  * Renders the store screenshots, the Play feature graphic and the App Store
- * header for one app language, from raw iPhone captures in that language,
- * outside the repo (the system temp dir's `sous-chef-store-listing` by
- * default). Captions and order are `frames.json`; the store copy they must
- * agree with is `listing.json`.
+ * header for one app language, from raw captures in that language, outside the
+ * repo (the system temp dir's `sous-chef-store-listing` by default). Captions
+ * and order are `frames.json`; the store copy they must agree with is
+ * `listing.json`.
  *
- *   node scripts/store-listing/render.mjs [--locale en|es|it|sq] [raw-root] [out-root]
+ *   node scripts/store-listing/render.mjs [--locale en|es|it|sq]
+ *     [--target ios-6.9|ios-6.3|ios-ipad-13|play-phone|graphics]... [raw-root] [out-root]
  *
- * `<raw-root>/<locale>/` holds full-resolution captures named as `frames.json`
- * names them, taken on an iPhone 18 Pro simulator signed in to the account
- * `seed-demo.mjs` fills, the app in that language, with
+ * With no `--target` it draws them all, and a capture missing for what it draws
+ * stops it before the first image.
+ *
+ * `<raw-root>/<iphone|ipad>/<locale>/` holds full-resolution captures named as
+ * `frames.json` names them, taken on an iPhone 18 Pro and, upright, on an
+ * iPad Pro 13-inch simulator signed in to the account `seed-demo.mjs` fills,
+ * the app in that language, with
  * `xcrun simctl status_bar <udid> override --time 9:41`, its names set to
  * `frames.json` `demoNames` and its catalog names re-asked in that language.
- * The images land in
- * `<out-root>/<locale>/`, each custom product page's iPhone and Play sets (the
- * same frames, reordered) under `cpp-<page>/`.
+ * The images land in `<out-root>/<locale>/`, each custom product page's sets
+ * (the same frames, reordered) under `cpp-<page>/`.
  * Needs Google Chrome (`CHROME` overrides its path) and macOS `sips`.
  */
 import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -29,15 +34,21 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
 const WORK = join(tmpdir(), 'sous-chef-store-listing');
-const args = process.argv.slice(2);
-const localeAt = args.indexOf('--locale');
-const LOCALE = localeAt === -1 ? 'en' : args.splice(localeAt, 2)[1];
-const RAW = join(resolve(args[0] ?? join(WORK, 'raw')), LOCALE);
-const OUT = join(resolve(args[1] ?? join(WORK, 'out')), LOCALE);
+const { values: options, positionals } = parseArgs({
+  options: {
+    locale: { type: 'string', default: 'en' },
+    target: { type: 'string', multiple: true },
+  },
+  allowPositionals: true,
+});
+const LOCALE = options.locale;
+const RAW = resolve(positionals[0] ?? join(WORK, 'raw'));
+const OUT = join(resolve(positionals[1] ?? join(WORK, 'out')), LOCALE);
 const CHROME =
   process.env.CHROME ??
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -54,13 +65,54 @@ function copyIn(copy, what) {
   return found;
 }
 
-// The App Store's required iPhone sizes, then Play's 9:16 phone size: a Play
-// side may be at most twice the other, which 1320×2868 is not.
-const TARGETS = {
-  'ios-6.9': [1320, 2868],
-  'ios-6.3': [1206, 2622],
-  'play-phone': [1080, 1920],
+// Where the caption and the device sit, as shares of the picture's width or
+// height; `radius` is a share of the device's width.
+const TALL_PHONE = {
+  headline: 0.078,
+  captionTop: 0.055,
+  deviceTop: 0.225,
+  deviceWidth: 0.76,
+  bezel: 0.012,
+  radius: 0.11,
 };
+const SHORT_PHONE = {
+  headline: 0.072,
+  captionTop: 0.045,
+  deviceTop: 0.215,
+  deviceWidth: 0.66,
+  bezel: 0.012,
+  radius: 0.11,
+};
+const TABLET = {
+  headline: 0.06,
+  captionTop: 0.045,
+  deviceTop: 0.235,
+  deviceWidth: 0.72,
+  bezel: 0.016,
+  radius: 0.05,
+};
+// The App Store's required iPhone sizes and its iPad size, which it scales for
+// smaller iPads, then Play's 9:16 phone size: a Play side may be at most twice
+// the other, which 1320×2868 is not.
+const TARGETS = {
+  'ios-6.9': { size: [1320, 2868], device: 'iphone', layout: TALL_PHONE },
+  'ios-6.3': { size: [1206, 2622], device: 'iphone', layout: TALL_PHONE },
+  'ios-ipad-13': { size: [2064, 2752], device: 'ipad', layout: TABLET },
+  'play-phone': { size: [1080, 1920], device: 'iphone', layout: SHORT_PHONE },
+};
+/** The Play feature graphic and the App Store header, which show iPhones. */
+const GRAPHICS = 'graphics';
+const KNOWN = [...Object.keys(TARGETS), GRAPHICS];
+const wanted = options.target ?? KNOWN;
+const unknown = wanted.filter(name => !KNOWN.includes(name));
+if (unknown.length > 0) {
+  throw new Error(
+    `no target ${unknown.join(', ')}; there are ${KNOWN.join(', ')}`,
+  );
+}
+const targets = Object.entries(TARGETS).filter(([name]) =>
+  wanted.includes(name),
+);
 const TONES = {
   light: {
     bg1: '#FFF7ED',
@@ -91,7 +143,8 @@ const BRAND_BG =
   'radial-gradient(90% 120% at 15% 20%, #fb923b 0%, #f58234 40%, #ea590c 100%)';
 
 const img = file => pathToFileURL(file).href;
-const raw = name => img(join(RAW, name));
+const capture = (device, name) => join(RAW, device, LOCALE, name);
+const raw = (device, name) => img(capture(device, name));
 
 function sipsInfo(file) {
   const out = execFileSync(
@@ -147,11 +200,10 @@ function render(html, [w, h], out, scale = 1) {
   console.log(`${out}  ${info.w}×${info.h}`);
 }
 
-function framePage(frame, [w, h]) {
+function framePage(frame, { size: [w, h], device, layout }) {
   const t = TONES[frame.tone];
-  const tall = h / w > 2;
-  const hs = Math.round(w * (tall ? 0.078 : 0.072));
-  const dw = Math.round(w * (tall ? 0.76 : 0.66));
+  const hs = Math.round(w * layout.headline);
+  const dw = Math.round(w * layout.deviceWidth);
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;width:${w}px;height:${h}px;overflow:hidden}
 body{background:radial-gradient(120% 70% at 50% 0%,${t.bg1} 0%,${
@@ -161,18 +213,18 @@ body{background:radial-gradient(120% 70% at 50% 0%,${t.bg1} 0%,${
   };position:relative}
 .cap{position:absolute;left:${Math.round(w * 0.07)}px;right:${Math.round(
     w * 0.07,
-  )}px;top:${Math.round(h * (tall ? 0.055 : 0.045))}px;text-align:center}
+  )}px;top:${Math.round(h * layout.captionTop)}px;text-align:center}
 .h{font-weight:800;font-size:${hs}px;line-height:1.06;letter-spacing:-0.02em;margin:0}
 .h em{font-style:normal;color:${t.accent}}
 .s{font-weight:500;font-size:${Math.round(hs * 0.46)}px;line-height:1.3;color:${
     t.sub
   };margin:${Math.round(hs * 0.32)}px auto 0;max-width:92%}
 .dev{position:absolute;left:50%;top:${Math.round(
-    h * (tall ? 0.225 : 0.215),
+    h * layout.deviceTop,
   )}px;width:${dw}px;transform:translateX(-50%);border:${Math.round(
-    w * 0.012,
+    w * layout.bezel,
   )}px solid ${t.bezel};border-radius:${Math.round(
-    dw * 0.11,
+    dw * layout.radius,
   )}px;overflow:hidden;box-shadow:0 ${Math.round(w * 0.02)}px ${Math.round(
     w * 0.06,
   )}px rgba(33,30,24,.28)}
@@ -181,7 +233,7 @@ body{background:radial-gradient(120% 70% at 50% 0%,${t.bg1} 0%,${
 <div class="cap"><p class="h">${
     copyIn(frame.copy, frame.id).headline
   }</p><p class="s">${copyIn(frame.copy, frame.id).sub}</p></div>
-<div class="dev"><img src="${raw(frame.shot)}"></div>
+<div class="dev"><img src="${raw(device, frame.shot)}"></div>
 </body></html>`;
 }
 
@@ -200,6 +252,7 @@ function phones(shots, h, share) {
       }px solid #211E18;border-radius:${
         pw * 0.12
       }px;transform:translateY(${dy}px) rotate(${r}deg)"><img src="${raw(
+        'iphone',
         s,
       )}"></div>`;
     })
@@ -263,53 +316,67 @@ body{padding:0 ${w * 0.11}px}
   )}</div></body></html>`;
 }
 
-for (const [target, size] of Object.entries(TARGETS)) {
-  const dir = join(OUT, target);
+const shotsOf = graphic => graphic.shots.map(shot => capture('iphone', shot));
+const needed = [
+  ...targets.flatMap(([, { device }]) =>
+    spec.frames.map(frame => capture(device, frame.shot)),
+  ),
+  ...(wanted.includes(GRAPHICS)
+    ? [...shotsOf(spec.featureGraphic), ...shotsOf(spec.header)]
+    : []),
+];
+const missing = [...new Set(needed)].filter(file => !existsSync(file));
+if (missing.length > 0) {
+  throw new Error(`missing captures:\n${missing.join('\n')}`);
+}
+
+const imageName = (id, i) => `${String(i + 1).padStart(2, '0')}-${id}.png`;
+for (const [name, target] of targets) {
+  const dir = join(OUT, name);
   mkdirSync(dir, { recursive: true });
   spec.frames.forEach((frame, i) => {
     render(
-      framePage(frame, size),
-      size,
-      join(dir, `${String(i + 1).padStart(2, '0')}-${frame.id}.png`),
+      framePage(frame, target),
+      target.size,
+      join(dir, imageName(frame.id, i)),
     );
   });
 }
 const shotName = id => {
   const i = spec.frames.findIndex(frame => frame.id === id);
   if (i === -1) throw new Error(`frames.json has no frame ${id}`);
-  return `${String(i + 1).padStart(2, '0')}-${id}.png`;
+  return imageName(id, i);
 };
 for (const [page, order] of Object.entries(spec.customProductPages)) {
-  for (const target of Object.keys(TARGETS)) {
-    const dir = join(OUT, `cpp-${page}`, target);
+  for (const [name] of targets) {
+    const dir = join(OUT, `cpp-${page}`, name);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     order.forEach((id, i) => {
-      copyFileSync(
-        join(OUT, target, shotName(id)),
-        join(dir, `${String(i + 1).padStart(2, '0')}-${id}.png`),
-      );
+      copyFileSync(join(OUT, name, shotName(id)), join(dir, imageName(id, i)));
     });
   }
 }
-const { shots: featureShots, copy: featureCopy } = spec.featureGraphic;
-render(
-  featureGraphicPage(
-    { shots: featureShots, ...copyIn(featureCopy, 'the feature graphic') },
-    [1024, 500],
-  ),
-  [1024, 500],
-  join(OUT, 'play-feature-graphic.png'),
-);
-// A header only for a language the App Store lists (`listing.json` _storeLanguages).
-if (spec.header.copy[LOCALE]) {
+if (wanted.includes(GRAPHICS)) {
+  const { shots, copy } = spec.featureGraphic;
   render(
-    headerPage(
-      { shots: spec.header.shots, ...spec.header.copy[LOCALE] },
-      [2622, 1475],
+    featureGraphicPage(
+      { shots, ...copyIn(copy, 'the feature graphic') },
+      [1024, 500],
     ),
-    [2622, 1475],
-    join(OUT, 'appstore-header-5244x2950.png'),
-    2,
+    [1024, 500],
+    join(OUT, 'play-feature-graphic.png'),
   );
+  // A header only for a language the App Store lists (`listing.json` _storeLanguages).
+  if (spec.header.copy[LOCALE]) {
+    render(
+      headerPage(
+        { shots: spec.header.shots, ...spec.header.copy[LOCALE] },
+        [2622, 1475],
+      ),
+      [2622, 1475],
+      join(OUT, 'appstore-header-5244x2950.png'),
+      2,
+    );
+  }
 }
