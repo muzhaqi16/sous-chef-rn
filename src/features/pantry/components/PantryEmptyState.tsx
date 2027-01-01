@@ -2,13 +2,10 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import React from 'react';
 import { useTranslation } from '#i18n';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
-import { View } from 'react-native';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { PantryScreenSkeleton } from '#features/pantry/components/skeletons/PantryScreenSkeleton';
-import { EMPTY_STATE_MIN_HEIGHT } from './pantryDisplay/constants';
 import type { PantryEmptyStateProps } from './pantryDisplay/types';
-import { StyleSheet } from 'react-native-unistyles';
 
 export function PantryEmptyState({
   showSkeletons,
@@ -16,11 +13,7 @@ export function PantryEmptyState({
 }: PantryEmptyStateProps) {
   if (showSkeletons) return <PantryScreenSkeleton />;
 
-  return (
-    <View style={styles.emptyState}>
-      <EmptyReason {...reason} />
-    </View>
-  );
+  return <EmptyReason {...reason} />;
 }
 
 function EmptyReason({
@@ -230,11 +223,3 @@ function EmptyReason({
     />
   );
 }
-
-// Every branch is the same height, so the list does not jump as the reason for
-// being empty changes.
-const styles = StyleSheet.create({
-  emptyState: {
-    minHeight: EMPTY_STATE_MIN_HEIGHT,
-  },
-});
