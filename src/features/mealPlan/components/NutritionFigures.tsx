@@ -244,12 +244,13 @@ const statStyles = StyleSheet.create(theme => ({
   container: {
     alignItems: 'center',
     flexGrow: 1,
+    // A least width, so a long nutrient name widens its column and stays whole.
     // Never by `flex` or `flexBasis`: Yoga keeps a mounted view's first basis,
     // so a new text size would not move it. (react-native 0.88.2)
     variants: {
       twoByTwo: {
-        true: { width: '40%' },
-        false: { width: '20%' },
+        true: { minWidth: '40%' },
+        false: { minWidth: '20%' },
       },
       onPanel: {
         true: {},
