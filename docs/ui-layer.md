@@ -645,9 +645,12 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   tour away until the next session; End marks every step shown.
 - **`ThemedTextInput` in a sheet.** A plain RN `TextInput` leaves the sheet
   blind to the keyboard: gorhom's keyboard handling waits on an input telling
-  it of its focus, as `SheetTextInput` does with
+  it of its focus, as `SheetTextInput` does through `useSheetKeyboard`. On
+  Android it hands over the focus as
   [gorhom's own handlers](https://gorhom.dev/react-native-bottom-sheet/keyboard-handling)
-  moved to the UI thread. It throws outside a sheet, so `ThemedTextInput`
+  do, moved to the UI thread. On iOS it gives gorhom how much of the window the
+  keyboard covers, since gorhom takes the window to fill the screen and an
+  iPad's may not. It throws outside a sheet, so `ThemedTextInput`
   asks gorhom where it renders (`useInBottomSheet`, over
   `useBottomSheetInternal(true)`, `null` outside a sheet), and every kit input,
   search field and counter is right in any sheet mode with no prop; one ref

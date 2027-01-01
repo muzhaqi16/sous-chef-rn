@@ -23,6 +23,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
     STOPPED: 2,
     INTERRUPTED: 3,
   };
+  const KEYBOARD_STATUS = { UNDETERMINED: 0, SHOWN: 1, HIDDEN: 2 };
   const sharedValue = initial => {
     const sv = {
       value: initial,
@@ -44,7 +45,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
       animatedIndex: sharedValue(0),
       animatedPosition: sharedValue(0),
       animatedKeyboardState: sharedValue({
-        status: 0,
+        status: KEYBOARD_STATUS.UNDETERMINED,
         height: 0,
         heightWithinContainer: 0,
         easing: 'keyboard',
@@ -154,6 +155,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
     BottomSheetScrollView: props => React.createElement(View, props),
     BottomSheetFlatList: props => React.createElement(View, props),
     ANIMATION_STATUS,
+    KEYBOARD_STATUS,
     useBottomSheetInternal,
     modalsPresented: mockModalsPresented,
     BottomSheetFooter: props => React.createElement(View, props),

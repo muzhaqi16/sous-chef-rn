@@ -1,18 +1,28 @@
 import React from 'react';
 import {
+  DeviceEventEmitter,
+  Dimensions,
+  Platform,
+  type KeyboardEvent,
+  type KeyboardMetrics,
+} from 'react-native';
+import {
+  act,
   render,
   renderHook,
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { ANIMATION_STATUS, useBottomSheetInternal } from '@gorhom/bottom-sheet';
+import {
+  ANIMATION_STATUS,
+  KEYBOARD_STATUS,
+  useBottomSheetInternal,
+} from '@gorhom/bottom-sheet';
 import { useAnimatedReaction } from 'react-native-reanimated';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Sheet, type SheetMode } from '#components/templates/Sheet';
 import { ThemedTextInput, type ThemedTextInputRef } from '../themedComponents';
 
-// Gorhom's keyboard handling waits for one of its sheet's inputs to say it has
-// the focus.
 const fieldIn = (mode: SheetMode) =>
   function SheetHoldingField({ children }: { children: React.ReactNode }) {
     return (
@@ -23,24 +33,87 @@ const fieldIn = (mode: SheetMode) =>
     );
   };
 
+const openKeyboard = (at: Pick<KeyboardMetrics, 'screenY' | 'height'>) => {
+  const opening: KeyboardEvent = {
+    duration: 0,
+    easing: 'keyboard',
+    endCoordinates: { screenX: 0, width: 400, ...at },
+  };
+  act(() => {
+    DeviceEventEmitter.emit('keyboardWillShow', opening);
+  });
+};
+
 describe('ThemedTextInput in a sheet', () => {
-  it.each<SheetMode>(['view', 'form', 'list'])(
-    "hands its focus to a %s sheet's keyboard handling",
-    async mode => {
+  const windowHeight = Dimensions.get('window').height;
+  const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+  afterEach(() => platform.replaceValue('ios'));
+  afterAll(() => platform.restore());
+
+  const renderIn = (mode: SheetMode) => {
+    const { result } = renderHook(() => useBottomSheetInternal(), {
+      wrapper: fieldIn(mode),
+    });
+    return () => result.current.animatedKeyboardState.get();
+  };
+
+  describe.each<SheetMode>(['view', 'form', 'list'])('of mode %s', mode => {
+    it('lifts the sheet over the keyboard while it has the focus', async () => {
       const user = userEvent.setup();
-      const { result } = renderHook(() => useBottomSheetInternal(), {
-        wrapper: fieldIn(mode),
-      });
-      const keyboardTarget = () =>
-        result.current.animatedKeyboardState.get().target;
-      expect(keyboardTarget()).toBeUndefined();
+      const keyboard = renderIn(mode);
+
+      // Another field's keyboard, which is none of the sheet's.
+      openKeyboard({ screenY: windowHeight - 200, height: 200 });
+      expect(keyboard().status).not.toBe(KEYBOARD_STATUS.SHOWN);
 
       await user.type(screen.getByTestId('input'), 'milk', { skipBlur: true });
-      expect(keyboardTarget()).toBeDefined();
+      expect(keyboard()).toMatchObject({
+        status: KEYBOARD_STATUS.SHOWN,
+        height: 200,
+      });
+
+      // The keyboard grows by its row of suggestions.
+      openKeyboard({ screenY: windowHeight - 250, height: 250 });
+      expect(keyboard().height).toBe(250);
 
       // Clearing it ends in a blur, which takes the focus back.
       await user.clear(screen.getByTestId('input'));
-      expect(keyboardTarget()).toBeUndefined();
+      openKeyboard({ screenY: windowHeight - 300, height: 300 });
+      expect(keyboard().height).toBe(250);
+    });
+
+    it('hands gorhom its focus on Android', async () => {
+      platform.replaceValue('android');
+      const user = userEvent.setup();
+      const keyboard = renderIn(mode);
+      expect(keyboard().target).toBeUndefined();
+
+      await user.type(screen.getByTestId('input'), 'milk', { skipBlur: true });
+      expect(keyboard().target).toBeDefined();
+
+      await user.clear(screen.getByTestId('input'));
+      expect(keyboard().target).toBeUndefined();
+    });
+  });
+
+  // An iPad's window can be smaller than the screen the keyboard spans.
+  it.each([
+    ['reaches past its bottom', windowHeight - 120, 400, 120],
+    ['lies below it', windowHeight + 30, 400, 0],
+    ['floats over it', windowHeight - 500, 260, 0],
+  ])(
+    'counts only what the keyboard covers of a window when it %s',
+    async (_, screenY, height, covered) => {
+      const user = userEvent.setup();
+      const keyboard = renderIn('form');
+
+      await user.type(screen.getByTestId('input'), 'milk', { skipBlur: true });
+      openKeyboard({ screenY, height });
+
+      expect(keyboard()).toMatchObject({
+        status: KEYBOARD_STATUS.SHOWN,
+        height: covered,
+      });
     },
   );
 
