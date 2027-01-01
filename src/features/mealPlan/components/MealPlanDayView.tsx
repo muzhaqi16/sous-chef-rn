@@ -33,8 +33,7 @@ interface MealPlanDayViewProps {
   onPlanDinners: (() => void) | undefined;
   refreshing: boolean;
   onRefresh: () => void;
-  /** Absent where the goals the plan tracks are not the person's to set. */
-  onSetGoals: (() => void) | undefined;
+  onSetGoals: () => void;
 }
 
 /**
@@ -105,7 +104,8 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
     nutritionSummary: figures.nutritionSummary,
     unread: figures.state === 'error' ? t('dataState.errorTitle') : notHeld,
     day: { date: calendar.selectedDate, nutrition: dayNutrition },
-    nutritionGoalProgress: figures.nutritionGoalProgress,
+    goals: figures.goals,
+    goalProgress: figures.goalProgress,
     onSetGoals,
   };
 

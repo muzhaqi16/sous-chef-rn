@@ -22,7 +22,6 @@ import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useWeekPlannerOffer } from '#features/mealPlan/hooks/useWeekPlannerOffer';
 import { useMealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
-import { useSetNutritionGoals } from '#features/mealPlan/hooks/useSetNutritionGoals';
 import { useActiveMealPlan } from '#features/mealPlan/hooks/useActiveMealPlan';
 import { useMealAdd } from '#features/mealPlan/hooks/useMealAdd';
 import { useMealPlanItemHandlers } from '#features/mealPlan/hooks/useMealPlanItemHandlers';
@@ -159,7 +158,8 @@ const MealPlanMainInner: React.FC = () => {
   const plan = useActiveMealPlan(currentPlan?.id ?? null);
   const { activePlanId, mealPlan: activeMealPlan, meals, refetch } = plan;
   const figures = useMealPlanFigures(activePlanId);
-  const goals = useSetNutritionGoals(activeMealPlan?.dietaryProfileId ?? null);
+  const [settingGoals, setSettingGoals] = useState(false);
+  const openGoals = () => setSettingGoals(true);
 
   // Lifecycle: perf tracking
   useTabScreenLifecycle({
@@ -288,7 +288,9 @@ const MealPlanMainInner: React.FC = () => {
       figures={figures}
       permissions={permissions}
       items={itemHandlers}
-      goals={goals}
+      settingGoals={settingGoals}
+      onSetGoals={openGoals}
+      onCloseGoals={() => setSettingGoals(false)}
       onPlanDinners={plansDinners ? planWeekInView : undefined}
     />
   );
@@ -372,7 +374,7 @@ const MealPlanMainInner: React.FC = () => {
           onPlanDinners={offersPlannerHere ? planWeekInView : undefined}
           refreshing={refreshing}
           onRefresh={handleRefresh}
-          onSetGoals={goals.open}
+          onSetGoals={openGoals}
         />
       )}
 

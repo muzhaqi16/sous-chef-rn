@@ -1,73 +1,89 @@
 'use no memo';
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
+import type { GoalProgress } from '#entities/mealPlan/domain/planFigures';
+import { translateIn } from '#i18n';
 import { NutritionGoalProgress } from '../NutritionGoalProgress';
-import type {
-  GoalProgress,
-  GoalStatus,
-} from '#entities/mealPlan/domain/planFigures';
 
-const makeProgress = (
-  current: number,
-  target: number,
-  percentage: number,
-  status: GoalStatus,
-): GoalProgress => ({
-  current,
-  target,
-  percentage,
-  status,
-});
+const t = translateIn('mealPlan');
+
+const SCORED: GoalProgress = {
+  scored: { fullDays: 4, score: 84.6 },
+  onlyMealType: null,
+  nutrients: {
+    calories: {
+      target: 2000,
+      current: 1800,
+      percentage: 90,
+      status: 'ON_TARGET',
+    },
+    protein: {
+      target: 150,
+      current: 120,
+      percentage: 80,
+      status: 'UNDER_TARGET',
+    },
+    carbs: {
+      target: 200,
+      current: 250,
+      percentage: 125,
+      status: 'OVER_TARGET',
+    },
+    fat: null,
+  },
+};
 
 describe('NutritionGoalProgress', () => {
-  const defaultProps: React.ComponentProps<typeof NutritionGoalProgress> = {
-    overallScore: 85,
-    caloriesProgress: makeProgress(1800, 2000, 90, 'ON_TARGET'),
-    proteinProgress: makeProgress(120, 150, 80, 'UNDER_TARGET'),
-    carbsProgress: makeProgress(250, 200, 125, 'OVER_TARGET'),
-    fatProgress: makeProgress(60, 70, 86, 'ON_TARGET'),
-  };
+  it('shows the score, the full days it rests on, and each goal set', () => {
+    render(<NutritionGoalProgress progress={SCORED} />);
 
-  it('renders the overall score', () => {
-    render(<NutritionGoalProgress {...defaultProps} />);
-    expect(screen.getByText('Overall score')).toBeTruthy();
-    expect(screen.getByText('85/100')).toBeTruthy();
-  });
-
-  it('renders calories progress bar', () => {
-    render(<NutritionGoalProgress {...defaultProps} />);
-    expect(screen.getByText('Calories')).toBeTruthy();
+    expect(
+      screen.getByText(t('nutritionGoal.scoreFormat', { score: 85 })),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t('nutritionGoal.basedOn', { count: 4 })),
+    ).toBeTruthy();
     expect(screen.getByText('1800 / 2000')).toBeTruthy();
-    expect(screen.getByText('90%')).toBeTruthy();
-  });
-
-  it('renders protein progress bar', () => {
-    render(<NutritionGoalProgress {...defaultProps} />);
-    expect(screen.getByText('Protein (g)')).toBeTruthy();
+    expect(screen.getByText(t('nutritionGoal.statusOnTarget'))).toBeTruthy();
     expect(screen.getByText('120 / 150')).toBeTruthy();
-  });
-
-  it('renders carbs progress bar', () => {
-    render(<NutritionGoalProgress {...defaultProps} />);
-    expect(screen.getByText('Carbs (g)')).toBeTruthy();
+    expect(screen.getByText(t('nutritionGoal.statusUnder'))).toBeTruthy();
     expect(screen.getByText('250 / 200')).toBeTruthy();
+    expect(screen.getByText(t('nutritionGoal.statusOver'))).toBeTruthy();
+    expect(screen.queryByText(t('nutritionGoal.labelFatG'))).toBeNull();
   });
 
-  it('renders fat progress bar', () => {
-    render(<NutritionGoalProgress {...defaultProps} />);
-    expect(screen.getByText('Fat (g)')).toBeTruthy();
-    expect(screen.getByText('60 / 70')).toBeTruthy();
-  });
+  it('shows the share the planned meals give, with no score, when no day is full', () => {
+    render(
+      <NutritionGoalProgress
+        progress={{
+          scored: null,
+          onlyMealType: 'DINNER',
+          nutrients: {
+            calories: {
+              target: 2000,
+              current: 700,
+              percentage: 35,
+              status: null,
+            },
+            protein: {
+              target: 100,
+              current: null,
+              percentage: null,
+              status: null,
+            },
+            carbs: null,
+            fat: null,
+          },
+        }}
+      />,
+    );
 
-  it('shows status labels for each macro', () => {
-    render(<NutritionGoalProgress {...defaultProps} />);
-    expect(screen.getAllByText('On target').length).toBeGreaterThan(0);
-    expect(screen.getByText('Under')).toBeTruthy();
-    expect(screen.getByText('Over')).toBeTruthy();
-  });
-
-  it('does not render progress bar when data is null', () => {
-    render(<NutritionGoalProgress {...defaultProps} fatProgress={null} />);
-    expect(screen.queryByText('Fat (g)')).toBeNull();
+    expect(screen.getByText(t('nutritionGoal.planned.DINNER'))).toBeTruthy();
+    expect(screen.getByText('700 / 2000')).toBeTruthy();
+    expect(screen.getByText('35%')).toBeTruthy();
+    expect(screen.getByText('– / 100')).toBeTruthy();
+    expect(screen.getByText(t('nutritionGoal.fullDaysOnly'))).toBeTruthy();
+    expect(screen.queryByText(t('nutritionGoal.overallScore'))).toBeNull();
+    expect(screen.queryByText(t('nutritionGoal.statusUnder'))).toBeNull();
   });
 });

@@ -28,7 +28,8 @@ const figuresWith = (
   overrides?: Partial<MealPlanFigures>,
 ): MealPlanFigures => ({
   nutritionSummary: null,
-  nutritionGoalProgress: null,
+  goals: null,
+  goalProgress: null,
   actualCost: null,
   generatedListIds: [],
   drewFromPantry: () => false,
@@ -98,6 +99,7 @@ const renderSheet = (
       figures={figures}
       permissions={permissions}
       onClose={() => {}}
+      onSetGoals={() => {}}
       onDuplicate={() => {}}
       onSaveAsTemplate={() => {}}
       onDelete={() => {}}
@@ -117,6 +119,7 @@ function SharedPlanSettings({ spies }: { spies: Record<Gated, jest.Mock> }) {
       permissions={permissions}
       onClose={() => {}}
       onSaveAsTemplate={spies.template}
+      onSetGoals={() => {}}
       onDuplicate={spies.duplicate}
       onDelete={spies.delete}
       deleting={false}

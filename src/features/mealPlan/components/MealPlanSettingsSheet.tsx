@@ -39,8 +39,7 @@ interface MealPlanSettingsSheetProps {
   onClose: () => void;
   /** Opens the week planner; absent where it is not offered. */
   onPlanDinners?: () => void;
-  /** Opens the goals the plan tracks; absent where they are not the person's to set. */
-  onSetGoals?: () => void;
+  onSetGoals: () => void;
   onDuplicate: () => void;
   onSaveAsTemplate: () => void;
   onDelete: (id: string) => void;
@@ -73,8 +72,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   const [showNutrition, setShowNutrition] = useState(false);
 
   // Nutrition-goal tracking = linking the user's (single) dietary profile to the
-  // plan. Linking populates nutritionGoalProgress server-side; the toggle only
-  // shows when the user actually has a profile to link.
+  // plan; the toggle only shows when the user actually has a profile to link.
   const { profile: dietaryProfile } = useDietaryProfile();
   const { updateMealPlan } = useMealPlanActions();
   const isDietaryLinked = !!mealPlan?.dietaryProfileId;
@@ -233,7 +231,8 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
       {!!showNutrition && !!figures.nutritionSummary && (
         <NutritionSummaryCard
           nutritionSummary={figures.nutritionSummary}
-          nutritionGoalProgress={figures.nutritionGoalProgress}
+          goals={figures.goals}
+          goalProgress={figures.goalProgress}
           onSetGoals={onSetGoals}
         />
       )}

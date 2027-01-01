@@ -20,54 +20,6 @@ fragment MealPlanReaders on MealPlan {
   endsOn
   homeId
   name
-  nutritionGoalProgress {
-    caloriesProgress {
-      calorieTarget
-      currentCalories
-      percent
-      status
-    }
-    carbsProgress {
-      currentGrams
-      percent
-      status
-      targetGrams
-    }
-    fatProgress {
-      currentGrams
-      percent
-      status
-      targetGrams
-    }
-    overallScore
-    proteinProgress {
-      currentGrams
-      percent
-      status
-      targetGrams
-    }
-  }
-  nutritionSummary {
-    avgDailyCalories
-    avgDailyCarbsGrams
-    avgDailyFatGrams
-    avgDailyProteinGrams
-    mealsWithNutrition
-    mealsWithNutritionPercent
-    mealTypeBreakdown {
-      mealCount
-      mealType
-      totalCalories
-      totalCarbsGrams
-      totalFatGrams
-      totalProteinGrams
-    }
-    totalCalories
-    totalCarbsGrams
-    totalFatGrams
-    totalMeals
-    totalProteinGrams
-  }
   planType
   planServings: servings
   startsOn

@@ -9,54 +9,6 @@ query MealPlanFigures($id: ID!, $mealsFirst: Int!, $after: String) {
       amount
       currencyCode
     }
-    nutritionSummary {
-      totalCalories
-      totalProteinGrams
-      totalCarbsGrams
-      totalFatGrams
-      avgDailyCalories
-      avgDailyProteinGrams
-      avgDailyCarbsGrams
-      avgDailyFatGrams
-      totalMeals
-      mealsWithNutrition
-      mealsWithNutritionPercent
-      mealTypeBreakdown {
-        mealCount
-        mealType
-        totalCalories
-        totalCarbsGrams
-        totalFatGrams
-        totalProteinGrams
-      }
-    }
-    nutritionGoalProgress {
-      overallScore
-      caloriesProgress {
-        calorieTarget
-        currentCalories
-        percent
-        status
-      }
-      proteinProgress {
-        targetGrams
-        currentGrams
-        percent
-        status
-      }
-      carbsProgress {
-        targetGrams
-        currentGrams
-        percent
-        status
-      }
-      fatProgress {
-        targetGrams
-        currentGrams
-        percent
-        status
-      }
-    }
     # The server's default page: only the lists the viewer may view.
     generatedShoppingListsConnection {
       edges {

@@ -23,7 +23,8 @@ interface NutritionPanelProps
 export const NutritionPanel: React.FC<NutritionPanelProps> = ({
   nutritionSummary,
   unread,
-  nutritionGoalProgress,
+  goals,
+  goalProgress,
   day,
   onSetGoals,
   onFold,
@@ -42,7 +43,8 @@ export const NutritionPanel: React.FC<NutritionPanelProps> = ({
         {nutritionSummary ? (
           <NutritionFigures
             nutritionSummary={nutritionSummary}
-            nutritionGoalProgress={nutritionGoalProgress}
+            goals={goals}
+            goalProgress={goalProgress}
             day={day}
             onSetGoals={onSetGoals}
             onPanel

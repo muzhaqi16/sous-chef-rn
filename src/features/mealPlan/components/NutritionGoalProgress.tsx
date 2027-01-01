@@ -3,19 +3,25 @@ import { View } from 'react-native';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text, type TextTone } from '#components/atoms/Text';
-import type {
-  GoalProgress,
-  GoalStatus,
+import {
+  NUTRIENTS,
+  type GoalProgress,
+  type GoalStatus,
+  type Nutrient,
+  type NutrientProgress,
 } from '#entities/mealPlan/domain/planFigures';
 import { ProgressBar } from '#components/atoms/ProgressBar';
 
 interface NutritionGoalProgressProps {
-  overallScore: number;
-  caloriesProgress: GoalProgress | null | undefined;
-  proteinProgress: GoalProgress | null | undefined;
-  carbsProgress: GoalProgress | null | undefined;
-  fatProgress: GoalProgress | null | undefined;
+  progress: GoalProgress;
 }
+
+const NUTRIENT_LABEL_KEYS: Record<Nutrient, TranslationKey<'mealPlan'>> = {
+  calories: 'labels.calories',
+  protein: 'labels.proteinG',
+  carbs: 'labels.carbsG',
+  fat: 'nutritionGoal.labelFatG',
+};
 
 const STATUS_LABEL_KEYS: Record<GoalStatus, TranslationKey<'mealPlan'>> = {
   ON_TARGET: 'nutritionGoal.statusOnTarget',
@@ -35,77 +41,88 @@ const STATUS_TEXT_TONE: Record<GoalStatus, TextTone> = {
   OVER_TARGET: 'danger',
 };
 
-function MacroProgressBar({
+function NutrientBar({
   label,
-  progress,
+  progress: { target, current, percentage, status },
 }: {
   label: string;
-  progress: GoalProgress | null | undefined;
+  progress: NutrientProgress;
 }) {
   const { t } = useTranslation('mealPlan');
-  if (!progress) return null;
-
-  const percentage = Math.min(progress.percentage, 100);
-
   return (
     <View style={barStyles.container}>
       <View style={barStyles.labelRow}>
         <Text role="label">{label}</Text>
-        <Text role="label" tone={STATUS_TEXT_TONE[progress.status]}>
-          {t(STATUS_LABEL_KEYS[progress.status])}
-        </Text>
+        {status ? (
+          <Text role="label" tone={STATUS_TEXT_TONE[status]}>
+            {t(STATUS_LABEL_KEYS[status])}
+          </Text>
+        ) : null}
       </View>
-      <ProgressBar
-        value={percentage / 100}
-        tone={STATUS_BAR_TONE[progress.status]}
-        accessibilityLabel={label}
-      />
+      {percentage === null ? null : (
+        <ProgressBar
+          value={percentage / 100}
+          tone={status ? STATUS_BAR_TONE[status] : 'accent'}
+          accessibilityLabel={label}
+        />
+      )}
       <View style={barStyles.valueRow}>
         <Text role="caption" tone="secondary">
-          {Math.round(progress.current)} / {Math.round(progress.target)}
+          {current === null ? '–' : Math.round(current)} / {Math.round(target)}
         </Text>
-        <Text role="caption" tone="tertiary">
-          {Math.round(progress.percentage)}%
-        </Text>
+        {percentage === null ? null : (
+          <Text role="caption" tone="tertiary">
+            {Math.round(percentage)}%
+          </Text>
+        )}
       </View>
     </View>
   );
 }
 
+/** The score over the plan's full days; with none, the share its meals give. */
 export const NutritionGoalProgress: React.FC<NutritionGoalProgressProps> = ({
-  overallScore,
-  caloriesProgress,
-  proteinProgress,
-  carbsProgress,
-  fatProgress,
+  progress: { scored, onlyMealType, nutrients },
 }) => {
   const { t } = useTranslation('mealPlan');
   return (
     <View style={styles.container}>
-      <View style={styles.scoreRow}>
-        <Text role="bodyStrong">{t('nutritionGoal.overallScore')}</Text>
-        <Text role="heading" tone="accent">
-          {t('nutritionGoal.scoreFormat', {
-            score: Math.round(overallScore),
-          })}
+      {scored ? (
+        <View>
+          <View style={styles.scoreRow}>
+            <Text role="bodyStrong">{t('nutritionGoal.overallScore')}</Text>
+            <Text role="heading" tone="accent">
+              {t('nutritionGoal.scoreFormat', {
+                score: Math.round(scored.score),
+              })}
+            </Text>
+          </View>
+          <Text role="caption" tone="secondary">
+            {t('nutritionGoal.basedOn', { count: scored.fullDays })}
+          </Text>
+        </View>
+      ) : (
+        <Text role="bodyStrong">
+          {t(`nutritionGoal.planned.${onlyMealType ?? 'SEVERAL'}`)}
         </Text>
-      </View>
+      )}
 
       <View style={styles.barsContainer}>
-        <MacroProgressBar
-          label={t('labels.calories')}
-          progress={caloriesProgress}
-        />
-        <MacroProgressBar
-          label={t('labels.proteinG')}
-          progress={proteinProgress}
-        />
-        <MacroProgressBar label={t('labels.carbsG')} progress={carbsProgress} />
-        <MacroProgressBar
-          label={t('nutritionGoal.labelFatG')}
-          progress={fatProgress}
-        />
+        {NUTRIENTS.map(nutrient => {
+          const progress = nutrients[nutrient];
+          return progress ? (
+            <NutrientBar
+              key={nutrient}
+              label={t(NUTRIENT_LABEL_KEYS[nutrient])}
+              progress={progress}
+            />
+          ) : null;
+        })}
       </View>
+
+      <Text role="caption" tone="secondary">
+        {t('nutritionGoal.fullDaysOnly')}
+      </Text>
     </View>
   );
 };

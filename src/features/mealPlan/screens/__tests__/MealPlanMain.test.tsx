@@ -827,22 +827,28 @@ describe('the meal plan tab', () => {
     ).toBeTruthy();
   });
 
-  it.each([
-    ['their own goals, set over the plan', 'dp-1', true],
-    ["someone else's goals, with no way to set them", 'dp-2', false],
-  ])(
-    'gives no score with no goal set: %s',
-    async (_whose, dietaryProfileId, theirs) => {
+  describe('the goals the plan tracks', () => {
+    /** Lasagna tonight, 500 kcal a serving, on a plan tracking this profile. */
+    const openTracking = async (dietaryProfileId: string) => {
       const server = await openPlans(
         new EdgeServer().answers(MealPlanFiguresDocument, {
           mealPlan: {
             id: 'plan-1',
-            nutritionGoalProgress: {
-              overallScore: 0,
-              caloriesProgress: null,
-              proteinProgress: null,
-              carbsProgress: null,
-              fatProgress: null,
+            mealPlanItemsConnection: {
+              edges: [
+                {
+                  node: {
+                    id: 'mpi-1',
+                    usedPantryItems: [],
+                    nutrition: {
+                      calories: 500,
+                      proteinGrams: 30,
+                      carbsGrams: 40,
+                      fatGrams: 12,
+                    },
+                  },
+                },
+              ],
             },
           },
         }),
@@ -857,24 +863,30 @@ describe('the meal plan tab', () => {
         },
       );
       await server.answered(MealPlanFiguresDocument);
+      await userEvent
+        .setup()
+        .press(screen.getByText(t('nutritionSummary.title')));
+      return server;
+    };
+    const setCalories = async (calories: string) => {
       const user = userEvent.setup();
-      await user.press(screen.getByText(t('nutritionSummary.title')));
-
-      expect(screen.getByText(t('nutritionGoal.noneSet'))).toBeTruthy();
-      expect(screen.queryByText(t('nutritionGoal.overallScore'))).toBeNull();
-      const setGoals = screen.queryByText(t('nutritionGoal.setGoals'));
-      expect(!!setGoals).toBe(theirs);
-      if (!setGoals) return;
-      await user.press(setGoals);
+      await user.press(screen.getByText(t('nutritionGoal.setGoals')));
       await user.type(
         screen.getByPlaceholderText(
           tProfile('macroTargets.caloriesPlaceholder'),
         ),
-        '2000',
+        calories,
       );
       await user.press(
         screen.getByRole('button', { name: tProfile('labels.save') }),
       );
+    };
+
+    it('are set over the plan, which then shows what its dinners give of them', async () => {
+      const server = await openTracking('dp-1');
+      expect(screen.getByText(t('nutritionGoal.noneSet'))).toBeTruthy();
+
+      await setCalories('2000');
       await server.receives(UpdateDietaryProfileDocument);
 
       expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([
@@ -885,9 +897,32 @@ describe('the meal plan tab', () => {
           tProfile('macroTargets.caloriesPlaceholder'),
         ),
       ).toBeNull();
-      expect(screen.getByText(t('nutritionSummary.title'))).toBeTruthy();
-    },
-  );
+      expect(screen.getByText(t('nutritionGoal.planned.DINNER'))).toBeTruthy();
+      expect(screen.getByText('500 / 2000')).toBeTruthy();
+      expect(screen.queryByText(t('nutritionGoal.overallScore'))).toBeNull();
+      expect(screen.queryByText(t('nutritionGoal.statusUnder'))).toBeNull();
+    });
+
+    it("say so when the picked day's meals pass one by themselves", async () => {
+      await openTracking('dp-1');
+
+      await setCalories('400');
+
+      expect(
+        await screen.findByText(
+          t('nutritionSummary.dayOver', { nutrients: t('labels.calories') }),
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(t('nutritionGoal.statusOver'))).toBeTruthy();
+    });
+
+    it("stay out of the plan when they are someone else's", async () => {
+      await openTracking('dp-2');
+
+      expect(screen.getByText(t('nutritionSummary.planTotals'))).toBeTruthy();
+      expect(screen.queryByText(t('nutritionSummary.goalProgress'))).toBeNull();
+    });
+  });
 
   // The figures are the server's: offline they say so, never zeros.
   it('shows the meals offline, and the nutrition once online', async () => {

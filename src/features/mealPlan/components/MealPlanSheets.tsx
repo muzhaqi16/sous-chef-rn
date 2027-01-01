@@ -14,7 +14,6 @@ import type { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPla
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import type { ActiveMealPlan } from '#features/mealPlan/hooks/useActiveMealPlan';
 import type { MealPlanItemHandlers } from '#features/mealPlan/hooks/useMealPlanItemHandlers';
-import type { SetNutritionGoals } from '#features/mealPlan/hooks/useSetNutritionGoals';
 import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
@@ -36,7 +35,10 @@ interface MealPlanSheetsProps {
   figures: MealPlanFigures;
   permissions: ReturnType<typeof useMealPlanPermissions>;
   items: MealPlanItemHandlers;
-  goals: SetNutritionGoals;
+  /** The person's nutrition goals are open, over the plan or its settings. */
+  settingGoals: boolean;
+  onSetGoals: () => void;
+  onCloseGoals: () => void;
   /** Opens the week planner from the plan's menu; absent where it is not offered. */
   onPlanDinners?: () => void;
 }
@@ -48,7 +50,9 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   figures,
   permissions,
   items,
-  goals,
+  settingGoals,
+  onSetGoals,
+  onCloseGoals,
   onPlanDinners,
 }) => {
   const { toShoppingListMain } = useAppNavigation();
@@ -116,7 +120,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         permissions={permissions}
         onClose={() => close('settings')}
         onPlanDinners={onPlanDinners}
-        onSetGoals={goals.open}
+        onSetGoals={onSetGoals}
         onDuplicate={() => open({ type: 'duplicate' })}
         onSaveAsTemplate={() => open({ type: 'saveTemplate' })}
         onDelete={deleteMealPlan}
@@ -136,7 +140,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
       />
 
       {/* Over the plan's settings, which show the progress once it is saved. */}
-      <NutritionGoalsSheet visible={goals.visible} onClose={goals.close} />
+      <NutritionGoalsSheet visible={settingGoals} onClose={onCloseGoals} />
 
       <PlannedMealCook {...items.cook} />
     </>

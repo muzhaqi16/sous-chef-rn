@@ -134,7 +134,7 @@ create, update and delete mutations for plans, templates and their meals; each i
 NotFoundError | ValidationError`); hooks settle them with `settleMutation` /
 `appliedPayload`.
 
-**Read online, never held.** `MealPlanFigures` (nutrition, goal progress, spend, used
+**Read online, never held.** `MealPlanFigures` (each meal's nutrition, spend, used
 pantry items, generated lists) is read at the server's largest page of meals
 (`MEALS_PAGE_SIZE`, a variable: a literal `first` multiplies the server's cost limit),
 with the later pages after it, as a full month has more meals than one. All of it is
@@ -142,6 +142,15 @@ read again when a feed page or a write's answer lands a row of the plan, and wit
 resync, so figures missed offline show once the API is back; until a page lands, its
 meals keep their last figures (`cache/typePolicies.ts`).
 `MealTemplateUsage` is read once for every card when the template browser shows them.
+
+**Averages and goals.** The plan's daily averages and its progress towards the person's
+goals are worked out on the device (`src/entities/mealPlan/domain/planFigures.ts`) from
+each meal's nutrition, the held meals and the held dietary profile; goals show only where
+the plan tracks the person's own. An average leaves out the days that state nothing. A
+goal is for a whole day, so only full days are scored: breakfast, lunch and dinner planned
+(brunch stands for the first two), each stating every nutrient with a goal. With no full
+day the planned meals show as their share of the goal, with no score and never "Under";
+"Over" shows either way, since more food cannot undo it.
 
 **A planned recipe is held.** Every recipe a held plan or template names is in its
 planner's RECIPE reach, so a meal's recipe card and the list derive read its rows. Until

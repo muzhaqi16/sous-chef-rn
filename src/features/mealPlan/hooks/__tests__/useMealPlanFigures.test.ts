@@ -97,76 +97,11 @@ describe('useMealPlanFigures', () => {
     ).toEqual([undefined, 'page-1', undefined, 'page-1']);
   });
 
-  it('asks again when the person sets a nutrition target', async () => {
-    const accountAiming = (calorieTarget: number | null) =>
-      anAccount({
-        id: 'user-1',
-        dietaryProfile: { id: 'dp-1', calorieTarget },
-      });
-    const server = answering();
-    figuresOf(server, [accountAiming(null), planWith('mpi-1')]);
-    await server.answered(MealPlanFiguresDocument);
-
-    act(() => {
-      seedDevice(accountAiming(2000));
-    });
-    await server.answered(MealPlanFiguresDocument, 2);
-
-    expect(server.requestsFor(MealPlanFiguresDocument)).toHaveLength(2);
-  });
-
-  it("hands back the server's figures in the app's terms", async () => {
-    const summary = {
-      avgDailyCalories: 2000,
-      avgDailyProtein: 80,
-      avgDailyCarbs: 250,
-      avgDailyFat: 70,
-      totalMeals: 21,
-      mealsWithNutrition: 18,
-      coveragePercentage: 85.7,
-    };
-    const calories = {
-      target: 2000,
-      current: 1800,
-      percentage: 90,
-      status: 'ON_TARGET' as const,
-    };
-    const protein = {
-      target: 120,
-      current: 80,
-      percentage: 67,
-      status: 'UNDER_TARGET' as const,
-    };
+  it("hands back the server's figures in the app's terms, and what the plan's meals and goals make of them", async () => {
     const server = new EdgeServer().answers(MealPlanFiguresDocument, {
       mealPlan: {
         id: 'plan-1',
         actualCost: { amount: '42.5', currencyCode: 'EUR' },
-        nutritionSummary: {
-          avgDailyCalories: summary.avgDailyCalories,
-          avgDailyProteinGrams: summary.avgDailyProtein,
-          avgDailyCarbsGrams: summary.avgDailyCarbs,
-          avgDailyFatGrams: summary.avgDailyFat,
-          totalMeals: summary.totalMeals,
-          mealsWithNutrition: summary.mealsWithNutrition,
-          mealsWithNutritionPercent: summary.coveragePercentage,
-        },
-        nutritionGoalProgress: {
-          overallScore: 80,
-          caloriesProgress: {
-            calorieTarget: calories.target,
-            currentCalories: calories.current,
-            percent: calories.percentage,
-            status: calories.status,
-          },
-          proteinProgress: {
-            targetGrams: protein.target,
-            currentGrams: protein.current,
-            percent: protein.percentage,
-            status: protein.status,
-          },
-          carbsProgress: null,
-          fatProgress: null,
-        },
         generatedShoppingListsConnection: { edges: [{ node: { id: 'sl-1' } }] },
         mealPlanItemsConnection: {
           edges: [
@@ -187,21 +122,50 @@ describe('useMealPlanFigures', () => {
                 ],
               },
             },
-            { node: { id: 'mpi-2', usedPantryItems: [] } },
+            {
+              node: {
+                id: 'mpi-2',
+                nutrition: {
+                  calories: null,
+                  proteinGrams: null,
+                  carbsGrams: null,
+                  fatGrams: null,
+                },
+                usedPantryItems: [],
+              },
+            },
           ],
         },
       },
     });
-    const figures = figuresOf(server, [planWith('mpi-1', 'mpi-2')]);
+    const figures = figuresOf(server, [
+      anAccount({
+        id: 'user-1',
+        dietaryProfile: { id: 'dp-1', calorieTarget: 2000, proteinTarget: 80 },
+      }),
+      aMealPlan({
+        id: 'plan-1',
+        dietaryProfileId: 'dp-1',
+        meals: [aPlannedMeal({ id: 'mpi-1' }), aPlannedMeal({ id: 'mpi-2' })],
+      }),
+    ]);
     await server.answered(MealPlanFiguresDocument);
 
-    expect(figures.current.nutritionSummary).toEqual(summary);
-    expect(figures.current.nutritionGoalProgress).toEqual({
-      overallScore: 80,
-      caloriesProgress: calories,
-      proteinProgress: protein,
-      carbsProgress: null,
-      fatProgress: null,
+    expect(figures.current.nutritionSummary).toEqual({
+      dailyAverage: { calories: 520, protein: 20, carbs: 60, fat: null },
+      totalMeals: 2,
+      mealsWithNutrition: 1,
+      coveragePercentage: 50,
+    });
+    expect(figures.current.goals).toEqual({
+      calories: 2000,
+      protein: 80,
+      carbs: null,
+      fat: null,
+    });
+    expect(figures.current.goalProgress?.nutrients).toMatchObject({
+      calories: { target: 2000, current: 520 },
+      protein: { target: 80, current: 20 },
     });
     expect(figures.current.actualCost).toEqual({
       amount: 42.5,
