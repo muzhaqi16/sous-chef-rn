@@ -80,6 +80,8 @@ export const sizes = {
     md: 400,
     lg: 600,
   },
+  // The widest a page's content gets, as wide as Material's sheets.
+  pageMaxWidth: 640,
   // Input heights
   input: {
     sm: 36,

@@ -1,7 +1,9 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native-unistyles';
+import { render, screen, within } from '@testing-library/react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '#components/atoms/Text';
+import { kitTestIDs } from '#components/testIDs';
 import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail';
 
 describe('CollapsingHeroDetail', () => {
@@ -39,53 +41,29 @@ describe('CollapsingHeroDetail', () => {
     });
   });
 
-  // It skips the navigator's inset layout so its hero can reach the edge; the
-  // content still keeps clear of a landscape cutout.
-  describe('in landscape with a cutout at the left', () => {
-    const CUTOUT = 48;
-    const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
+  // It skips the navigator's inset layout to draw behind the status bar, so it
+  // keeps clear of the sides itself, its photo centred over its content.
+  it('insets the photo and the content together beside a landscape cutout', () => {
+    jest
+      .mocked(useSafeAreaInsets)
+      .mockReturnValueOnce({ top: 0, bottom: 0, left: 48, right: 0 });
+    render(
+      <CollapsingHeroDetail
+        title="Sim Cola"
+        onBack={jest.fn()}
+        renderHero={() => <Text>Hero</Text>}
+        testID="detail"
+      >
+        <Text>Body</Text>
+      </CollapsingHeroDetail>,
+    );
 
-    afterEach(() => {
-      jest.mocked(useSafeAreaInsets).mockReturnValue(NO_INSETS);
+    const page = screen.getByTestId(kitTestIDs.detailScroll('detail'));
+    expect(StyleSheet.flatten(page.props.contentContainerStyle)).toMatchObject({
+      paddingLeft: 48,
+      paddingRight: 0,
     });
-
-    /** The nearest ancestor whose own style sets `key`. */
-    const styleAbove = (
-      node: ReturnType<typeof screen.getByText>,
-      key: string,
-    ): Record<string, unknown> => {
-      for (let at = node.parent; at; at = at.parent) {
-        const entries: unknown[] = [at.props.style].flat(Infinity);
-        const style: Record<string, unknown> = Object.assign(
-          {},
-          ...entries.filter(Boolean),
-        );
-        if (key in style) return style;
-      }
-      return {};
-    };
-
-    it('insets the content, not the hero', () => {
-      jest
-        .mocked(useSafeAreaInsets)
-        .mockReturnValue({ ...NO_INSETS, left: CUTOUT });
-      render(
-        <CollapsingHeroDetail
-          title="Sim Cola"
-          onBack={jest.fn()}
-          actions={[]}
-          renderHero={() => <Text>Hero</Text>}
-        >
-          <Text>Body</Text>
-        </CollapsingHeroDetail>,
-      );
-
-      // The cutout side carries the gutter plus the inset; the other, the gutter.
-      const content = styleAbove(screen.getByText('Body'), 'paddingLeft');
-      expect(Number(content.paddingLeft) - Number(content.paddingRight)).toBe(
-        CUTOUT,
-      );
-      expect(styleAbove(screen.getByText('Hero'), 'paddingLeft')).toEqual({});
-    });
+    expect(within(page).getByText('Hero')).toBeOnTheScreen();
+    expect(within(page).getByText('Body')).toBeOnTheScreen();
   });
 });

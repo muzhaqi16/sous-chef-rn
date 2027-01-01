@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
-import { BackHandler, Modal, ScrollView, View } from 'react-native';
+import { BackHandler, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { StyleSheet } from 'react-native-unistyles';
 import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
+import { AppModal } from '#components/atoms/AppModal';
 import { PAGE_KEYBOARD_TAPS } from '#components/atoms/keyboardTaps';
 
 interface DialogProps {
@@ -72,14 +73,14 @@ export const Dialog: React.FC<DialogProps> = ({
   }
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="fade"
       onRequestClose={onRequestClose}
     >
       {surface}
-    </Modal>
+    </AppModal>
   );
 };
 

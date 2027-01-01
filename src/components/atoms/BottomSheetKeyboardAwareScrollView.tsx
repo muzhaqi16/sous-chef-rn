@@ -33,6 +33,6 @@ const BottomSheetKeyboardAwareScrollViewBase =
 export const BottomSheetKeyboardAwareScrollView = withUnistyles(
   BottomSheetKeyboardAwareScrollViewBase,
   (theme, rt) => ({
-    bottomOffset: focusedFieldClearance(theme, rt.fontScale),
+    bottomOffset: focusedFieldClearance(theme, rt),
   }),
 );

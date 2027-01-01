@@ -33,6 +33,7 @@ import {
 import { bringIntoView } from '#hooks/ui/useFocusedFieldInView';
 import { focusedFieldClearance } from '#theme/focusedFieldClearance';
 import { kitTestIDs } from '#components/testIDs';
+import { commonStyles } from '#styles/commonStyles';
 import { ScreenHeader } from './ScreenHeader';
 
 const NO_AUTOMATIC_INSET: ScrollViewProps['contentInsetAdjustmentBehavior'] =
@@ -217,7 +218,11 @@ export const Screen: React.FC<ScreenProps> = props => {
       // The list is the child; it takes the RNGH control because an RNGH
       // scrollable only routes its scroll gesture into a control from
       // `createNativeWrapper`.
-      return <View style={variantStyles.listBody}>{body}</View>;
+      return (
+        <View style={[commonStyles.pageColumn, variantStyles.listBody]}>
+          {body}
+        </View>
+      );
     }
     if (scroll === 'scroll') {
       // Every scrolling page keeps a focused field above the keyboard: a page
@@ -227,6 +232,7 @@ export const Screen: React.FC<ScreenProps> = props => {
           ref={scrollRef}
           style={variantStyles.body}
           contentContainerStyle={[
+            commonStyles.pageColumn,
             variantStyles.scrollContent,
             variantStyles.contentBottom(contentBottom),
           ]}
@@ -241,8 +247,7 @@ export const Screen: React.FC<ScreenProps> = props => {
           testID={scrollTestID}
           // A focused field keeps its clearance above the footer that shows.
           uniProps={(theme, rt) => ({
-            bottomOffset:
-              focusedFieldClearance(theme, rt.fontScale) + footerOverKeyboard,
+            bottomOffset: focusedFieldClearance(theme, rt) + footerOverKeyboard,
           })}
         >
           <ScrollToViewProvider value={scrollToView}>
@@ -254,6 +259,7 @@ export const Screen: React.FC<ScreenProps> = props => {
     return (
       <View
         style={[
+          commonStyles.pageColumn,
           variantStyles.fixed,
           variantStyles.contentBottom(contentBottom),
         ]}
@@ -265,7 +271,14 @@ export const Screen: React.FC<ScreenProps> = props => {
 
   return (
     <View style={[variantStyles.container, style]} testID={testID}>
-      <View style={variantStyles.chromeInset}>{chrome}</View>
+      <View
+        style={[
+          variant === 'tab' && commonStyles.pageColumn,
+          variantStyles.chromeInset,
+        ]}
+      >
+        {chrome}
+      </View>
       {content}
       {footer && scroll === 'scroll' ? (
         // Open, the keyboard covers the home indicator, so its inset drops.
@@ -275,6 +288,7 @@ export const Screen: React.FC<ScreenProps> = props => {
         >
           <View
             style={[
+              commonStyles.pageColumn,
               variantStyles.footer,
               variantStyles.footerBottom(insets.bottom),
             ]}
@@ -287,6 +301,7 @@ export const Screen: React.FC<ScreenProps> = props => {
       ) : footer ? (
         <View
           style={[
+            commonStyles.pageColumn,
             variantStyles.footer,
             variantStyles.footerBottom(insets.bottom),
           ]}

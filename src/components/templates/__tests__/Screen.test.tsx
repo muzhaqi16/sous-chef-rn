@@ -158,15 +158,15 @@ describe('Screen', () => {
       });
     };
 
+    const UPRIGHT = { fontScale: 1, screen: { width: 390, height: 844 } };
+    const ON_ITS_SIDE = { fontScale: 1, screen: { width: 844, height: 390 } };
+
     // The Unistyles mock hands `uniProps` to the host unapplied.
-    const fieldClearance = (): unknown => {
+    const fieldClearance = (rt = UPRIGHT): unknown => {
       const props: {
-        uniProps?: (
-          theme: typeof lightTheme,
-          rt: { fontScale: number },
-        ) => unknown;
+        uniProps?: (theme: typeof lightTheme, rt: typeof UPRIGHT) => unknown;
       } = screen.getByTestId(PAGE).props;
-      return props.uniProps?.(lightTheme, { fontScale: 1 });
+      return props.uniProps?.(lightTheme, rt);
     };
 
     afterEach(() => {
@@ -186,7 +186,11 @@ describe('Screen', () => {
       expect(sticky).toContainElement(screen.getByText('Continue'));
       layOutFooter(120);
       expect(fieldClearance()).toEqual({
-        bottomOffset: 120 + focusedFieldClearance(lightTheme, 1),
+        bottomOffset: 120 + focusedFieldClearance(lightTheme, UPRIGHT),
+      });
+      // A phone on its side has no room above the keyboard for an error line.
+      expect(fieldClearance(ON_ITS_SIDE)).toEqual({
+        bottomOffset: 120 + lightTheme.spacing.sm,
       });
     });
 
@@ -203,7 +207,7 @@ describe('Screen', () => {
 
       layOutFooter(120);
       expect(fieldClearance()).toEqual({
-        bottomOffset: 120 - 34 + focusedFieldClearance(lightTheme, 1),
+        bottomOffset: 120 - 34 + focusedFieldClearance(lightTheme, UPRIGHT),
       });
     });
 

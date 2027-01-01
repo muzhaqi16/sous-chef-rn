@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   FlatList,
-  useWindowDimensions,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -20,6 +19,7 @@ import type { ItemPhoto } from '#domain/image';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
 import { photoCaption } from '#features/catalog/utils/photoCaption';
 import { catalogTestIDs } from '#features/catalog/testIDs';
+import { usePageColumn } from '#hooks/ui/usePageColumn';
 import { useTextScale } from '#hooks/ui/useTextEnlarged';
 
 // The current page's dot; the credit clears the pill it sets the height of.
@@ -81,8 +81,8 @@ export const ItemPhotoCarousel: React.FC<ItemPhotoCarouselProps> = ({
   onUnrenderable,
 }) => {
   const { t } = useTranslation('catalog');
-  const { width: windowWidth } = useWindowDimensions();
-  const [pageWidth, setPageWidth] = useState(windowWidth);
+  const column = usePageColumn();
+  const [pageWidth, setPageWidth] = useState(column.width);
   const [index, setIndex] = useState(0);
 
   const leadPages: CarouselPage[] = leadImageUrl
@@ -138,6 +138,9 @@ export const ItemPhotoCarousel: React.FC<ItemPhotoCarouselProps> = ({
   return (
     <View style={[styles.container, style]} onLayout={handleLayout}>
       <FlatList
+        // Scrolled by page widths: another width starts it again on its page.
+        key={pageWidth}
+        initialScrollIndex={index}
         testID={catalogTestIDs.photoCarouselPages}
         data={pages}
         horizontal

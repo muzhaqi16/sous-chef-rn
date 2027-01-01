@@ -19,6 +19,7 @@ import { Pressable } from '#components/atoms/themedComponents';
 import { scheduleOnRN } from 'react-native-worklets';
 import { StyleSheet, withUnistyles } from 'react-native-unistyles';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
+import { usePageColumn } from '#hooks/ui/usePageColumn';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { _setToastDispatch, _setToastsShowing } from '#services/toastService';
@@ -168,14 +169,15 @@ function ToastCard({
     type: type === 'default' ? undefined : type,
   });
 
+  const { margin } = usePageColumn();
   const animatedTheme = useAnimatedTheme();
   const surfaceStyle = useAnimatedStyle(() => {
     const theme = animatedTheme.get();
     const banner =
       type === 'default' ? undefined : theme.colors.alertBanner[type];
     return {
-      left: theme.spacing.md,
-      right: theme.spacing.md,
+      left: margin + theme.spacing.md,
+      right: margin + theme.spacing.md,
       marginTop: theme.spacing.md,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.base,

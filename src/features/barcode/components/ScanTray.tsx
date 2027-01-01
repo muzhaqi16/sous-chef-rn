@@ -7,6 +7,7 @@ import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { useTranslation } from '#i18n';
+import { commonStyles } from '#styles/commonStyles';
 import { motion } from '#theme/motion';
 import { ScannedProductRow } from './ScannedProductRow';
 
@@ -46,7 +47,10 @@ export const ScanTray: React.FC<ScanTrayProps> = ({
       style={styles.host}
       offset={{ closed: 0, opened: bottom }}
     >
-      <View style={styles.tray(bottom)} testID={barcodeTestIDs.scanTray}>
+      <View
+        style={[commonStyles.pageColumn, styles.tray(bottom)]}
+        testID={barcodeTestIDs.scanTray}
+      >
         {last ? (
           <ScannedProductRow
             {...last}

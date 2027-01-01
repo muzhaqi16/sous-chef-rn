@@ -119,6 +119,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     )
   }
 
+  // The safe area makes room for a resized iPad window's buttons; the default
+  // style draws them over the page, on the start of its title.
+  @available(iOS 26.0, *)
+  func preferredWindowingControlStyle(
+    for windowScene: UIWindowScene
+  ) -> UIWindowScene.WindowingControlStyle {
+    .minimal
+  }
+
   // RCTLinkingManager's `application(…)` handlers do nothing in a scene app.
   // Custom URL scheme (souschef://)
   func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
