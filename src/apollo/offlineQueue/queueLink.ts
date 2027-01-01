@@ -191,9 +191,9 @@ export const createQueueLink = () => {
           }
           received = true;
           // Ahead of `settle`: killed between, the app sends the write again,
-          // and its answer leaves the same to follow.
-          if (sent) queueManager.followAnswer(sent, result.data);
-          settle();
+          // and its answer leaves the same to follow. So does a write whose
+          // session has ended, at that person's next sign-in.
+          if (!sent || queueManager.followAnswer(sent, result.data)) settle();
           observer.next(result);
           // Proof the API is reachable, covering the API-down-while-online
           // recovery the offline→online trigger misses. Debounced, and a no-op

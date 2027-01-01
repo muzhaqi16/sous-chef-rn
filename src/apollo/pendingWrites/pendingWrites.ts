@@ -66,7 +66,10 @@ function toldAsMade<TData>(
       : settled.refusedElements?.get(sentAt++);
     if (refusal) refusedElements.set(at, refusal);
   });
-  return refusedElements.size > 0 ? { ...settled, refusedElements } : settled;
+  const [refusedElement] = refusedElements.values();
+  return refusedElement
+    ? { ...settled, refusedElement, refusedElements }
+    : settled;
 }
 
 const REPLICA_SEND: { fetchPolicy: 'no-cache' } = { fetchPolicy: 'no-cache' };

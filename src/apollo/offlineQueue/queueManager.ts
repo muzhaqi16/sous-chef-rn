@@ -1256,9 +1256,23 @@ export class QueueManager {
    * An answer online, followed as a replay's is. What waits on a row the server
    * merged goes to the row that survives; a removal or a quantity overwrite on
    * its way stays on the minted row, which refuses it. What the answer leaves to
-   * send is queued, and what waits on its rows then waits behind it.
+   * send is queued, and what waits on its rows then waits behind it. False, with
+   * nothing followed, once the session it was sent in has ended.
    */
-  followAnswer(sent: QueuedMutation, data: unknown): void {
+  followAnswer(sent: QueuedMutation, data: unknown): boolean {
+    if (queueStore.getCurrentUserId() !== sent.userId) return false;
+    try {
+      this.followLanded(sent, data);
+    } catch (error) {
+      // The server has the write, so its sender still hears the answer.
+      errorService.reportError(error, {
+        operation: `Follow the answer to ${sent.operationName}`,
+      });
+    }
+    return true;
+  }
+
+  private followLanded(sent: QueuedMutation, data: unknown): void {
     const waiting = this.waitingBeside(sent);
     const left = followUpOf(sent, data, waiting);
     const adopt = (adoption: RowAdoption) => {

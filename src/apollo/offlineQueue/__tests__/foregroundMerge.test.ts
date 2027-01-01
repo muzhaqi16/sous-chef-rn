@@ -21,12 +21,18 @@ import {
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  AddDietaryRestrictionDocument,
+  type AddDietaryRestrictionMutationVariables,
+} from '#operations/user/user.generated';
 import { createQueueLink } from '../queueLink';
+import { queueManager } from '../queueManager';
 import { queueStore } from '../queueStore';
 
 /**
  * An add answered online that the server merged into a row it held: what waits
- * on the row the device minted goes to the row that survives.
+ * on the row the device minted goes to the row that survives, and what the
+ * answer leaves to send goes after it.
  */
 
 let mockClient: ApolloClient | null = null;
@@ -229,5 +235,92 @@ it('moves a write queued behind the add onto the surviving row', async () => {
 
   expect(queueStore.getMutation('queued edit')?.variables).toEqual({
     input: { id: SURVIVOR, version: 7, notes: 'oat' },
+  });
+});
+
+/** Peanuts added as an allergy, which the account held as a preference. */
+describe('what an answer leaves to send', () => {
+  const heldAsPreference = () =>
+    recordMock(AddDietaryRestrictionDocument, {
+      data: {
+        addRestriction: {
+          __typename: 'AddRestrictionPayload',
+          dietaryRestriction: {
+            __typename: 'DietaryRestriction',
+            id: 'held',
+            severity: 'PREFERENCE',
+          },
+        },
+      },
+    });
+
+  const ALLERGY: AddDietaryRestrictionMutationVariables = {
+    input: {
+      id: 'minted',
+      restrictionKind: { intolerance: 'PEANUT' },
+      severity: 'ALLERGY',
+    },
+  };
+
+  const addAllergy = (client: ApolloClient) =>
+    pendingWritesOf(client.cache).send(
+      AddDietaryRestrictionDocument,
+      ALLERGY,
+      write =>
+        settleMutation(
+          () =>
+            client.mutate({
+              mutation: AddDietaryRestrictionDocument,
+              ...write,
+            }),
+          { document: AddDietaryRestrictionDocument, fallback: 'failed' },
+        ),
+      { itemName: 'Peanuts' },
+    );
+
+  const waitingFor = (userId: string) =>
+    queueStore
+      .getPendingMutationsForUser(userId)
+      .map(({ operationName }) => operationName);
+
+  // The next sign-in sends the add again, and its answer leaves the same.
+  it.each([
+    ['signed out', () => queueManager.onLogout('user-1'), []],
+    [
+      'lost their session',
+      () => queueStore.clearCurrentUserId(),
+      ['AddDietaryRestriction'],
+    ],
+  ])(
+    'is not kept for someone who %s before it came',
+    async (_how, endSession, waiting) => {
+      const held = heldRequests();
+      const client = clientAnswering([held.link], heldAsPreference());
+      const added = addAllergy(client);
+      await held.reached;
+      endSession();
+      queueStore.setCurrentUserId('user-2');
+
+      held.answer();
+
+      await expect(added).resolves.toMatchObject({ status: 'applied' });
+      expect(waitingFor('user-1')).toEqual(waiting);
+      expect(waitingFor('user-2')).toEqual([]);
+    },
+  );
+
+  it('keeps no answer from its sender when the device can’t show it', async () => {
+    const client = clientAnswering([], heldAsPreference());
+    jest
+      .spyOn(pendingWritesOf(client.cache), 'reopen')
+      .mockImplementationOnce(() => {
+        throw new Error('database or disk is full');
+      });
+
+    await expect(addAllergy(client)).resolves.toMatchObject({
+      status: 'applied',
+    });
+
+    expect(waitingFor('user-1')).toEqual(['BulkUpdateDietaryRestrictions']);
   });
 });

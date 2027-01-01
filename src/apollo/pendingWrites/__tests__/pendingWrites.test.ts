@@ -296,7 +296,11 @@ describe('PendingWrites', () => {
           refusedElements: new Map([[1, failing('ITS_OWN')]]),
         });
 
-        await expect(batch.result).resolves.toMatchObject({ refusedElements });
+        const [refusedElement] = refusedElements.values();
+        await expect(batch.result).resolves.toMatchObject({
+          refusedElement,
+          refusedElements,
+        });
       },
     );
 
