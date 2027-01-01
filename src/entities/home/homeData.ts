@@ -231,6 +231,21 @@ function readListings(
     });
 }
 
+/** Whether the device holds every home the person reaches, live. */
+export function useHoldsEveryHome(): boolean {
+  return useTableRead(
+    heldReplica(),
+    [HOME_TABLE.name, REACH_TABLE],
+    'homes-held',
+    store =>
+      holdsKind(store, HOME_KIND, [
+        HOME_TABLE.name,
+        HOME_MEMBERSHIP_TABLE.name,
+      ]),
+    false,
+  );
+}
+
 /**
  * The person's homes from the replica. An answer only once every home the
  * person reaches is held: short of that, an absent home is not a home gone, so
@@ -255,14 +270,7 @@ export function useHomeListings({
 } {
   const store = heldReplica();
   const stalled = useFeedStalled();
-  const held = useTableRead(
-    store,
-    [HOME_TABLE.name, REACH_TABLE],
-    'homes-held',
-    open =>
-      holdsKind(open, HOME_KIND, [HOME_TABLE.name, HOME_MEMBERSHIP_TABLE.name]),
-    false,
-  );
+  const held = useHoldsEveryHome();
   const homes = useTableRead<HomeListing[] | undefined>(
     active && held ? store : null,
     [

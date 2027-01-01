@@ -90,7 +90,7 @@ export function useShoppingListScreen() {
     rawPurchasedItems: filteredPurchasedItems,
   });
 
-  const homeRoles = useViewerHomeRoles();
+  const { roles: homeRoles } = useViewerHomeRoles();
   const withOwnership = (list: ListSummary) => {
     const isOwner = isShoppingListOwner(list, user?.id);
     return {

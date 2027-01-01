@@ -83,6 +83,16 @@ describe('useShoppingListsLite', () => {
     ],
     ['a list of a home they are a member of', AT_HOME, 'MEMBER', true],
     ['a list of a home they are a guest of', AT_HOME, 'GUEST', false],
+    [
+      'one to look at, of a home they are not in',
+      {
+        ...SHARED,
+        home: { id: 'home-2', name: 'Theirs' },
+        collaborators: [{ personId: ME }],
+      },
+      'OWNER',
+      false,
+    ],
   ] as const)(
     'says whether the person may add to %s',
     (_which, list, role, mayAdd) => {
@@ -101,6 +111,18 @@ describe('useShoppingListsLite', () => {
       ]);
     },
   );
+
+  it('refuses no list of a home before the person’s role in it is read', () => {
+    const lists = renderLists([anAccount({ id: ME }), aShoppingList(AT_HOME)]);
+    const refusals = () => lists.current.lists.map(list => list.addRefusal);
+    expect(refusals()).toEqual([undefined]);
+
+    act(() => {
+      seedDevice(aHome({ id: 'home-1', role: 'GUEST' }));
+    });
+
+    expect(refusals()).toEqual([expect.any(String)]);
+  });
 
   it('shows a list the feed lands while it is mounted', () => {
     const lists = renderLists([weekly]);

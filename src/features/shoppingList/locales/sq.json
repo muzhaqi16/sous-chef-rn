@@ -412,6 +412,7 @@
     "createAndAddIngredients": "Krijo dhe shto përbërësit",
     "newList": "Listë e re",
     "noLists": "Ende nuk ka lista blerjesh",
+    "loadingLists": "Po ngarkohen listat e blerjeve...",
     "noAddPermission": "Nuk ke leje të shtosh artikuj te «{{listName}}»",
     "cantAddHere": "Nuk mund të shtosh artikuj këtu"
   },

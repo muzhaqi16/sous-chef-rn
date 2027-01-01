@@ -308,7 +308,6 @@
     "reviewSubmitted": "Vlerësimi u dërgua",
     "reviewUpdated": "Vlerësimi u përditësua",
     "reviewDeleted": "Vlerësimi u fshi",
-    "loadingShoppingLists": "Po ngarkohen listat e blerjeve...",
     "addIngredientToListFailed": "Shtimi i përbërësit në listën e blerjeve dështoi.",
     "addIngredientsToListFailed": "Shtimi i përbërësve në listën e blerjeve dështoi.",
     "addedToList": "U shtua te \"{{listName}}\"",

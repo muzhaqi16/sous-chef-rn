@@ -412,6 +412,7 @@
     "createAndAddIngredients": "Create & add ingredients",
     "newList": "New list",
     "noLists": "No shopping lists yet",
+    "loadingLists": "Loading shopping lists...",
     "noAddPermission": "You don't have permission to add items to “{{listName}}”",
     "cantAddHere": "You can't add items here"
   },

@@ -22,7 +22,10 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
-import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import {
+  aShoppingList,
+  noShoppingLists,
+} from '#/test-utils/builders/shoppingList';
 import { nextSaid, saidRecorded } from '#/test-utils/stockMessages';
 import { inLanguage } from '#/test-utils/inLanguage';
 import {
@@ -723,7 +726,7 @@ describe('adding it to the shopping list', () => {
   });
 
   it('asks for a list to add to when there is none', async () => {
-    const server = await openDetail();
+    const server = await openDetail({ lists: [noShoppingLists] });
 
     add();
 

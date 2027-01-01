@@ -12,7 +12,8 @@ import { useUserId } from '#store/useAppStore';
 /**
  * The lists the device holds, without their items, for other features' pickers.
  * The archived ones are left out: nothing new goes to them. `addRefusal` says
- * why the person can't add to one, and is left out of one they can.
+ * why the person can't add to one; it is left out of one they can, and of one
+ * in a home whose members are not read yet.
  */
 export function useShoppingListsLite({
   skip = false,
@@ -20,7 +21,7 @@ export function useShoppingListsLite({
   const { t } = useTranslation('shoppingList');
   const { lists, held, loading, refetch } = useRowShoppingLists(!skip);
   const viewerId = useUserId();
-  const roles = useViewerHomeRoles();
+  const { roles, areAllRead } = useViewerHomeRoles();
   const collaborations = useRowCollaborations(skip ? undefined : viewerId);
   const state = useDataState({
     loading,
@@ -44,7 +45,8 @@ export function useShoppingListsLite({
       viewerId,
       role && { role },
     );
-    return canAddItems
+    const isRoleUnknown = !!list.homeId && !role && !areAllRead;
+    return canAddItems || isRoleUnknown
       ? undefined
       : t('shoppingListPicker.noAddPermission', { listName: list.name });
   };

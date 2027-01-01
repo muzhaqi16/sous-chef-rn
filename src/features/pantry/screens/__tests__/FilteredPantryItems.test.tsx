@@ -23,7 +23,10 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import {
+  aShoppingList,
+  noShoppingLists,
+} from '#/test-utils/builders/shoppingList';
 import { confirmAlert, lastAlert } from '#/test-utils/alerts';
 import { rowActions, takeRowAction } from '#/test-utils/rowActions';
 import { nextSaid, saidRecorded } from '#/test-utils/stockMessages';
@@ -427,7 +430,7 @@ describe('the cart', () => {
   });
 
   it('asks for a list to add to when there is none', async () => {
-    const server = openScreen({ lists: [] });
+    const server = openScreen({ lists: [noShoppingLists] });
 
     fireEvent.press(rowCarts()[0]!);
 
@@ -436,6 +439,26 @@ describe('the cart', () => {
     ).toBeVisible();
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
   });
+
+  it.each([
+    ['a row', () => rowCarts()[0]!],
+    ['all of them', headerCart],
+  ])(
+    'says the lists are loading when %s is added before they are read',
+    (_which, cart) => {
+      // The feed has yet to read the person's lists.
+      openScreen({ lists: [] });
+
+      fireEvent.press(cart());
+
+      expect(toastService.info).toHaveBeenCalledWith(
+        tShoppingList('shoppingListPicker.loadingLists'),
+      );
+      expect(
+        screen.queryByText(tShoppingList('shoppingListPicker.newList')),
+      ).toBeNull();
+    },
+  );
 
   it('says why when the list refuses the add', async () => {
     const server = openScreen({

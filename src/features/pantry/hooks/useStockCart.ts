@@ -4,6 +4,7 @@ import {
 } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import { useLowStockListPicker } from '#features/pantry/hooks/useLowStockListPicker';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
+import { useSayListsLoading } from '#features/shoppingList/hooks/useSayListsLoading';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -24,6 +25,7 @@ interface Options {
  */
 export function useStockCart({ rows, skip = false }: Options) {
   const { t } = useTranslation('pantry');
+  const sayListsLoading = useSayListsLoading();
   const homeId = useSelectedHomeId();
   const { lists, state, refetch } = useShoppingListsLite({ skip });
   const listId = useActiveShoppingListId(lists);
@@ -35,6 +37,12 @@ export function useStockCart({ rows, skip = false }: Options) {
     lists,
     homeId: homeId ?? undefined,
   });
+
+  // A list to add to may be among those not read yet.
+  const pickOnceRead = (open: () => void) => {
+    if (state === 'loading') sayListsLoading();
+    else open();
+  };
 
   const addTo = async (
     { id, name }: (typeof lists)[number],
@@ -57,11 +65,11 @@ export function useStockCart({ rows, skip = false }: Options) {
     refusal: list?.addRefusal,
     add: (stack: StackToRestock) => {
       if (list) void addTo(list, stack);
-      else picker.openForRow(stack);
+      else pickOnceRead(() => picker.openForRow(stack));
     },
     /** An add is on its way. */
     isAdding: adding,
-    addAll: picker.openForAll,
+    addAll: () => pickOnceRead(picker.openForAll),
     busy: picker.busy,
     sheet: {
       visible: picker.pickerVisible,
