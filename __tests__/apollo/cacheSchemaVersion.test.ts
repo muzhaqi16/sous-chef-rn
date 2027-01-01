@@ -100,7 +100,7 @@ const REVIEWED_CACHE_VERSION = 'shape-14';
  * `QUEUE_FORMAT` (`src/apollo/offlineQueue/queueStore.ts`); then record the
  * package here.
  */
-const REVIEWED_API_SCHEMA = '5.6.0-9891840-s68e24086d0138e61';
+const REVIEWED_API_SCHEMA = '5.7.0-9c8506c-s20e38f8a8afc0d51';
 
 it('the stored shapes were reviewed against the installed API contract', () => {
   const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
