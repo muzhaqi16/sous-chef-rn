@@ -93,8 +93,6 @@ export interface LineRequest {
  */
 export interface LineEdit extends Omit<LineRequest, 'item' | 'recipeContext'> {
   readonly itemName?: string | null;
-  /** The barcode it is bought as: the server takes only one of the line's item. */
-  readonly upc?: string | null;
 }
 
 /** What an edit's fields show where it sends only an id. */

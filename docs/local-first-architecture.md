@@ -209,7 +209,7 @@ because a write restored from the queue carries a deserialized document.
 |                               | `makes`                                                                                                     | Names the rows it makes that its input names nowhere, as a copied plan's meals           |
 |                               | `reads`                                                                                                     | Names rows it needs as they are, as the lines of a list it moves: writes on one go first |
 |                               | `restsOn`                                                                                                   | Names the writes whose refusal, on a row its input names, keeps that row back unsent     |
-|                               | `recoverable`, `conflict`, `settlesFromFeed`                                                                | How a refusal, a stale write, a feed pull and a resend settle it                         |
+|                               | `recoverable`, `isAnswer`, `conflict`, `settlesFromFeed`                                                    | How a refusal, a stale write, a feed pull and a resend settle it                         |
 | Row mutator (`RowMutator`)    | `capture`                                                                                                   | Once, as the write is made: reads from the rows what its caller did not pass             |
 |                               | `apply`                                                                                                     | When made, over every newer server copy, after a restart: shows the change               |
 |                               | `removes`, `leftOut`                                                                                        | Names the rows the write takes away, or its answer leaves out                            |
@@ -226,9 +226,10 @@ removal states the severity the changes before it left, so it goes behind them. 
 `LOCAL_WRITES` is on the launch path.
 
 `recoverable: false` marks a write whose `refused` hands it back to a retry of its own, as a receipt
-check-in does, so it stays out of the list of changes not saved. `conflict` declares the row a stale
-write is compared with: its query, a fragment of the fields a write can change, and what the write
-changed. The write's `baseline` holds that fragment as the person saw it, and `conflictOutcome`
+check-in does, so it stays out of the list of changes not saved. `isAnswer` says which refusal the write
+asked for, as a delete meant only for an empty list: its rows go back, with nothing said or kept.
+`conflict` declares the row a stale write is compared with: its query, a fragment of the fields a write
+can change, and what the write changed. The write's `baseline` holds that fragment as the person saw it, and `conflictOutcome`
 (`conflictRead.ts`) compares it with the server's row.
 
 `apply` gives the same result from the same variables, inputs and rows, because it runs again whenever

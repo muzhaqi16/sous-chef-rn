@@ -29,6 +29,7 @@ import type { RowEdit, RowKey, RowMutator, RowRead } from '#replica/rowWrites';
 import {
   extractMutationPayload,
   refusedElementsOf,
+  type MutationErrorTypename,
 } from '#apollo/utils/mutationPayload';
 import {
   movedLinesOf,
@@ -42,6 +43,7 @@ import {
   ListStatus,
   StoreDepartment,
   type BulkRemoveItemsFromShoppingListInput,
+  type DeleteShoppingListInput,
 } from '#graphql/generated/schemaTypes';
 import { unitsReadIn } from '#entities/unit/unitData';
 import { addedLineFields } from './editedLineFields';
@@ -784,9 +786,17 @@ export const createShoppingListWrite = defineRowWrite(
     },
   },
 );
+/** The input that keeps a list with a line on it, and what refuses it then. */
+const ONLY_IF_EMPTY = 'onlyIfEmpty' satisfies keyof DeleteShoppingListInput;
+const NOT_EMPTY = 'ConflictError' satisfies MutationErrorTypename;
 export const deleteShoppingListWrite = defineRowWrite(
   DeleteShoppingListDocument,
-  { rows: deleteListsMutator, gone: settleGone(rowsOfShoppingList) },
+  {
+    rows: deleteListsMutator,
+    gone: settleGone(rowsOfShoppingList),
+    isAnswer: (variables, code) =>
+      code === NOT_EMPTY && inputOf(variables)[ONLY_IF_EMPTY] === true,
+  },
 );
 export const bulkDeleteShoppingListsWrite = defineRowWrite(
   BulkDeleteShoppingListsDocument,

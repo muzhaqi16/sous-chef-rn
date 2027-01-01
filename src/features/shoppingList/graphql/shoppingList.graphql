@@ -195,34 +195,10 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
       movedLines: itemResults {
         shoppingListItemId
         didSucceed
-        # What the other list's line held, which no row keeps: an Undo's to put back.
+        # An Undo takes off only a line the other list had none for, as the move left it.
         landedVersion
         lineBeforeMerge {
-          isPurchased
-          notes
-          packageSize {
-            unit {
-              id
-            }
-            value
-          }
-          positionKey
-          quantity {
-            unitId
-            value
-          }
-          quantityInput
-          unitPrice {
-            money {
-              amount
-              currencyCode
-            }
-            per {
-              unitId
-              value
-            }
-          }
-          upc
+          __typename
         }
         shoppingListItem {
           id

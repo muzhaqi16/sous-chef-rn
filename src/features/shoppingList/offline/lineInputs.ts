@@ -183,7 +183,6 @@ export function lineUpdateInput(
       pricing: pricingInputOf(edit.pricing, editedUnit(edit.unit, line)),
     }),
     ...(edit.storePrefs !== undefined && { storePrefs: edit.storePrefs }),
-    ...(edit.upc !== undefined && { upc: edit.upc }),
   };
 }
 

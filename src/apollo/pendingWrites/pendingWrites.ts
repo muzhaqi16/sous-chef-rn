@@ -416,6 +416,18 @@ export class PendingWrites {
     return this.table[operationName]?.recoverable !== false;
   }
 
+  /** The refusal is one the write asks for (`LocalWrite.isAnswer`). */
+  isAnswer(
+    operationName: string,
+    variables: OperationVariables,
+    code: string | undefined,
+  ): boolean {
+    return (
+      code !== undefined &&
+      this.table[operationName]?.isAnswer?.(variables, code) === true
+    );
+  }
+
   conflictOf(operationName: string): RegisteredConflict | undefined {
     return this.table[operationName]?.conflict;
   }

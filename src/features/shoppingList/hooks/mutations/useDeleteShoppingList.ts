@@ -45,6 +45,16 @@ export function useDeleteShoppingList() {
     return false;
   };
 
+  /** Whether it went or its delete is queued: one with a line on it stays, unsaid. */
+  const deleteIfEmpty = async (id: string): Promise<boolean> => {
+    const { status } = await remove.send(
+      { input: { id, onlyIfEmpty: true } },
+      {},
+      { settle: { present: 'none' } },
+    );
+    return status !== 'failed';
+  };
+
   /** Deletes the lists in one request and returns those that went. */
   const deletePage = async (ids: readonly string[]): Promise<string[]> => {
     const shown = selectedShoppingListId();
@@ -97,5 +107,5 @@ export function useDeleteShoppingList() {
     return gone;
   };
 
-  return { deleteShoppingList, deleteShoppingLists };
+  return { deleteShoppingList, deleteShoppingLists, deleteIfEmpty };
 }

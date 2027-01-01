@@ -87,9 +87,9 @@ export function useListLifecycle() {
     bringBack?: () => Promise<readonly string[] | null>,
   ): Promise<void> => {
     if (!(await putIn(list, now))) return;
-    const also = bringBack ? await bringBack() : [];
     // A template is no list to show.
     if (list.status !== 'TEMPLATE') setSelectedShoppingListId(list.id);
+    const also = bringBack ? await bringBack() : [];
     if (also) toastService.success([putBackToast(list), ...also].join('. '));
     // The server passes the mark on as a list leaves ACTIVE and never gives it
     // back. Offline the row still holds it, so only `list` says it was there.
@@ -134,10 +134,7 @@ export function useListLifecycle() {
   ): Promise<boolean> => {
     const { id, name } = list;
     const went = await move.completeAndMove(list, target);
-    if (!went) {
-      showListAgain(id);
-      return false;
-    }
+    if (!went) return false;
     const { moved, stayed, undo } = went;
     const done = [
       moved === 0
@@ -153,7 +150,7 @@ export function useListLifecycle() {
         ? [t('unboughtItems.stayed', { count: stayed, name })]
         : []),
     ].join('. ');
-    if (undo) {
+    if (undo && target.canRemoveItems) {
       sayWithUndo(done, () =>
         putBack(list, 'COMPLETED', () => move.bringBack(id, target, undo)),
       );

@@ -27,6 +27,7 @@ import { lightTheme } from '#theme/themes';
 import { kitTestIDs } from '#components/testIDs';
 import {
   CollaboratorRole,
+  ErrorCode,
   ListStatus,
   MembershipRole,
   Priority,
@@ -46,7 +47,6 @@ import {
   MarkShoppingListAsDefaultDocument,
   RemoveCollaboratorDocument,
   UpdateShoppingListDocument,
-  UpdateShoppingListItemDocument,
   UpdateShoppingListReminderDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MAX_LIST_NAME_LENGTH } from '#entities/shoppingList/domain/shoppingList';
@@ -772,8 +772,39 @@ describe('its status, repeats, reminder and template', () => {
       },
     ]);
     // Others may have put something on it that this device has yet to see.
-    expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([]);
+    expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([
+      { input: { id: madeId, onlyIfEmpty: true } },
+    ]);
     expect(opened()).toBe('sl1');
+    expect(toastService.success).toHaveBeenLastCalledWith(
+      t('shoppingListScreens.restoredToast', NAMED),
+    );
+  });
+
+  /** What the server answers a delete only of an empty list, with a line on it. */
+  const NOT_EMPTY = {
+    deleteShoppingList: {
+      __typename: 'ConflictError',
+      code: ErrorCode.Conflict,
+      message: 'List is not empty',
+    },
+  } as const;
+
+  it('says the new list is still there with Undo where others put something on it', async () => {
+    const server = openSettings(
+      { lines: TWO_LEFT },
+      { server: takingMoves().answers(DeleteShoppingListDocument, NOT_EMPTY) },
+    );
+
+    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+    fireEvent.press(screen.getByText(t('unboughtItems.moveToNew')));
+    await server.answered(CompleteShoppingListDocument);
+    await settledInAct(pressUndo);
+    await server.answered(DeleteShoppingListDocument);
+    await settledInAct(() => undefined);
+
+    expect(opened()).toBe('sl1');
+    expect(toastService.error).not.toHaveBeenCalled();
     expect(toastService.success).toHaveBeenLastCalledWith(
       [
         t('shoppingListScreens.restoredToast', NAMED),
@@ -822,90 +853,6 @@ describe('its status, repeats, reminder and template', () => {
     expect(opened()).toBe('sl1');
   });
 
-  it('puts a line that took an item back as it was with Undo', async () => {
-    const server = openSettings(
-      { lines: TWO_LEFT },
-      {
-        server: takingMoves()
-          .answers(UpdateShoppingListItemDocument, {
-            updateShoppingListItem: null,
-          })
-          .answers(CompleteShoppingListDocument, {
-            completeShoppingList: {
-              __typename: 'CompleteShoppingListPayload',
-              movedLines: [
-                {
-                  shoppingListItemId: 'milk',
-                  didSucceed: true,
-                  landedVersion: 5,
-                  lineBeforeMerge: {
-                    isPurchased: false,
-                    notes: 'Oat',
-                    packageSize: { value: 500, unit: { id: 'unit-ml' } },
-                    positionKey: 'a7',
-                    quantity: { value: 2, unitId: 'unit-pc' },
-                    quantityInput: '2',
-                    unitPrice: null,
-                    upc: null,
-                  },
-                  // Of another package size than the moved one: it keeps none.
-                  shoppingListItem: {
-                    id: 'milk2',
-                    itemName: 'Milk',
-                    item: { id: 'item-milk' },
-                    shoppingList: { id: 'sl2' },
-                    quantityInput: '3',
-                    notes: 'Oat',
-                    packageSize: null,
-                    positionKey: 'a0',
-                    purchaseInfo: { isPurchased: false },
-                    version: 5,
-                  },
-                },
-              ],
-            },
-          }),
-        also: [
-          aShoppingList({
-            id: 'sl2',
-            name: 'Camping',
-            owner: ME,
-            lines: [
-              aListLine({
-                id: 'milk2',
-                version: 4,
-                name: 'Milk',
-                itemId: 'item-milk',
-                quantity: 2,
-                unit: 'pc',
-                notes: 'Oat',
-                packageSize: { weight: 500, unit: 'ml' },
-              }),
-            ],
-          }),
-        ],
-      },
-    );
-
-    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
-    fireEvent.press(screen.getByText('Camping'));
-    await server.answered(CompleteShoppingListDocument);
-    await settledInAct(pressUndo);
-    await server.answered(UpdateShoppingListItemDocument);
-
-    expect(server.requestsFor(UpdateShoppingListItemDocument)).toMatchObject([
-      {
-        input: {
-          id: 'milk2',
-          quantity: { value: '2', unit: { id: 'unit-pc' } },
-          packageSize: { value: 500, unit: { id: 'unit-ml' } },
-          positionKey: 'a7',
-          upc: null,
-        },
-      },
-    ]);
-  });
-
   /** Camping, with its beans where it has any. */
   const campingWith = (beans?: Partial<ShoppingListLineSeed>) =>
     aShoppingList({
@@ -930,17 +877,20 @@ describe('its status, repeats, reminder and template', () => {
     version: number;
     /** What the move left it at, where that is not the version answered. */
     landedVersion?: number | null;
-    /** What the list showed of it before, if it did. */
-    had?: { quantity: number; isPurchased?: boolean };
+    /** The list had the line before, bought or not. */
+    isMerged?: boolean;
   }
-
-  /** The barcode beans on Camping were to be bought as. */
-  const UPC = '036000291452';
 
   /** One pack of beans moved to `camping`, where the server lands it as told. */
   const movesBeans = async (
     camping: Seed,
-    { id = 'beans2', quantity, version, landedVersion = version, had }: Landed,
+    {
+      id = 'beans2',
+      quantity,
+      version,
+      landedVersion = version,
+      isMerged = false,
+    }: Landed,
   ) => {
     const server = openSettings(
       {
@@ -955,54 +905,41 @@ describe('its status, repeats, reminder and template', () => {
         ],
       },
       {
-        server: takingMoves()
-          .answers(UpdateShoppingListItemDocument, {
-            updateShoppingListItem: null,
-          })
-          .answers(CompleteShoppingListDocument, {
-            completeShoppingList: {
-              __typename: 'CompleteShoppingListPayload',
-              movedLines: [
-                {
-                  shoppingListItemId: 'beans',
-                  didSucceed: true,
-                  landedVersion,
-                  lineBeforeMerge: had
-                    ? {
-                        isPurchased: had.isPurchased ?? false,
-                        notes: null,
-                        packageSize: null,
-                        positionKey: 'a7',
-                        quantity: { value: had.quantity, unitId: 'unit-pc' },
-                        quantityInput: null,
-                        unitPrice: null,
-                        upc: UPC,
-                      }
-                    : null,
-                  shoppingListItem: {
-                    id,
-                    itemName: 'Beans',
-                    item: { id: 'item-beans' },
-                    shoppingList: { id: 'sl2' },
-                    quantity: {
-                      value: quantity,
-                      unitId: 'unit-pc',
-                      unit: { id: 'unit-pc' },
-                    },
-                    quantityInput: null,
-                    notes: null,
-                    brand: null,
-                    packageSize: null,
-                    priceEstimate: { unitPrice: null },
-                    purchaseInfo: { isPurchased: false },
-                    storeInfo: { preferredStore: null },
-                    unitLabel: null,
-                    version,
+        server: takingMoves().answers(CompleteShoppingListDocument, {
+          completeShoppingList: {
+            __typename: 'CompleteShoppingListPayload',
+            movedLines: [
+              {
+                shoppingListItemId: 'beans',
+                didSucceed: true,
+                landedVersion,
+                lineBeforeMerge: isMerged
+                  ? { __typename: 'LineBeforeMerge' }
+                  : null,
+                shoppingListItem: {
+                  id,
+                  itemName: 'Beans',
+                  item: { id: 'item-beans' },
+                  shoppingList: { id: 'sl2' },
+                  quantity: {
+                    value: quantity,
+                    unitId: 'unit-pc',
+                    unit: { id: 'unit-pc' },
                   },
+                  quantityInput: null,
+                  notes: null,
+                  brand: null,
+                  packageSize: null,
+                  priceEstimate: { unitPrice: null },
+                  purchaseInfo: { isPurchased: false },
+                  storeInfo: { preferredStore: null },
+                  unitLabel: null,
+                  version,
                 },
-              ],
-            },
-          }),
+              },
+            ],
+          },
+        }),
         also: [camping],
       },
     );
@@ -1020,82 +957,24 @@ describe('its status, repeats, reminder and template', () => {
       Parameters<typeof campingWith>[0],
       Landed,
       Parameters<typeof campingWith>[0],
-      number,
-      { positionKey?: string; upc?: string },
     ]
   >([
     [
-      'the device had yet to see',
-      undefined,
-      { quantity: 4, version: 7, had: { quantity: 3 } },
-      undefined,
-      3,
-      { positionKey: 'a7', upc: UPC },
-    ],
-    [
-      'was added to and noted on since',
+      'was there to buy already',
       { quantity: 3, version: 1 },
-      { quantity: 4, version: 2, had: { quantity: 3 } },
-      { quantity: 6, notes: 'Red ones', version: 3 },
-      5,
-      // The device holds no line's barcode, which may be what changed.
-      {},
-    ],
-    [
-      'the move made, and was added to since',
+      { quantity: 4, version: 2, isMerged: true },
       undefined,
-      { id: MADE, quantity: 1, version: 1 },
-      { id: MADE, quantity: 3, version: 2 },
-      2,
-      {},
     ],
-  ])(
-    'takes only what it moved off a line that %s with Undo',
-    async (_label, before, landed, since, left, restored) => {
-      const server = await movesBeans(campingWith(before), landed);
-      if (since) act(() => seedDevice(campingWith(since)));
-      await settledInAct(pressUndo);
-      await server.answered(UpdateShoppingListItemDocument);
-
-      const [sent, ...more] = server.requestsFor(
-        UpdateShoppingListItemDocument,
-      );
-      expect(more).toEqual([]);
-      expect(sent).toEqual({
-        input: {
-          id: landed.id ?? 'beans2',
-          version: since?.version ?? landed.version,
-          quantity: { value: left, unit: { id: 'unit-pc' } },
-          ...restored,
-        },
-      });
-      expect(
-        server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
-      ).toEqual([]);
-      expect(toastService.success).toHaveBeenLastCalledWith(
-        t('shoppingListScreens.restoredToast', NAMED),
-      );
-    },
-  );
-
-  it.each<
     [
-      string,
-      Parameters<typeof campingWith>[0],
-      Landed,
-      Parameters<typeof campingWith>[0],
-    ]
-  >([
+      'was there already, which the device had yet to see',
+      undefined,
+      { quantity: 4, version: 7, isMerged: true },
+      undefined,
+    ],
     [
       'had been bought there',
       { bought: true, quantity: 9 },
-      { quantity: 1, version: 2, had: { quantity: 9, isPurchased: true } },
-      undefined,
-    ],
-    [
-      'had been bought there, which the device had yet to see',
-      undefined,
-      { quantity: 1, version: 7, had: { quantity: 9, isPurchased: true } },
+      { quantity: 1, version: 2, isMerged: true },
       undefined,
     ],
     [
@@ -1107,8 +986,14 @@ describe('its status, repeats, reminder and template', () => {
     [
       'was added to before the answer came',
       undefined,
-      { quantity: 6, version: 8, landedVersion: 7, had: { quantity: 3 } },
+      { id: MADE, quantity: 6, version: 2, landedVersion: 1 },
       undefined,
+    ],
+    [
+      'was added to since',
+      undefined,
+      { id: MADE, quantity: 1, version: 1 },
+      { id: MADE, quantity: 3, version: 2 },
     ],
     [
       'was noted on since',
@@ -1125,7 +1010,6 @@ describe('its status, repeats, reminder and template', () => {
       await settledInAct(() => undefined);
 
       expect(server.requestsFor(AddItemToShoppingListDocument)).toHaveLength(1);
-      expect(server.requestsFor(UpdateShoppingListItemDocument)).toEqual([]);
       expect(
         server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
       ).toEqual([]);
@@ -1209,30 +1093,32 @@ describe('its status, repeats, reminder and template', () => {
     );
   });
 
+  /** What a server answers for a moved line it put on a list. */
+  const madeLine = (listId: string, id: string, itemName: string) => ({
+    shoppingListItemId: id,
+    didSucceed: true,
+    landedVersion: 1,
+    lineBeforeMerge: null,
+    shoppingListItem: {
+      id: movedLineId(listId, id),
+      itemName,
+      item: { id: `item-${id}` },
+      shoppingList: { id: listId },
+      purchaseInfo: { isPurchased: false },
+      priority: Priority.Low,
+      // As a line says that names none of them.
+      brand: null,
+      notes: null,
+      packageSize: null,
+      priceEstimate: { unitPrice: null },
+      quantity: null,
+      storeInfo: { preferredStore: null },
+      unitLabel: null,
+      version: 1,
+    },
+  });
+
   it('leaves on the new list, with Undo, what was added to it or bought since', async () => {
-    const madeLine = (listId: string, id: string, itemName: string) => ({
-      shoppingListItemId: id,
-      didSucceed: true,
-      landedVersion: 1,
-      lineBeforeMerge: null,
-      shoppingListItem: {
-        id: movedLineId(listId, id),
-        itemName,
-        item: { id: `item-${id}` },
-        shoppingList: { id: listId },
-        purchaseInfo: { isPurchased: false },
-        priority: Priority.Low,
-        // As a line says that names none of them.
-        brand: null,
-        notes: null,
-        packageSize: null,
-        priceEstimate: { unitPrice: null },
-        quantity: null,
-        storeInfo: { preferredStore: null },
-        unitLabel: null,
-        version: 1,
-      },
-    });
     const server = openSettings(
       { lines: TWO_LEFT },
       {
@@ -1289,6 +1175,12 @@ describe('its status, repeats, reminder and template', () => {
       server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
     ).toMatchObject([{ input: { ids: [movedLineId(madeId, 'milk')] } }]);
     expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([]);
+    expect(toastService.success).toHaveBeenLastCalledWith(
+      [
+        t('shoppingListScreens.restoredToast', NAMED),
+        t('unboughtItems.newListKept'),
+      ].join('. '),
+    );
   });
 
   it('says only what failed when the other list keeps the items with Undo', async () => {
@@ -1315,7 +1207,7 @@ describe('its status, repeats, reminder and template', () => {
     );
   });
 
-  it('offers no Undo where the list picked had bought one of them, until the server says what became of it', async () => {
+  it('offers no Undo where the list picked is one the person may only add to', async () => {
     const server = openSettings(
       { lines: TWO_LEFT },
       {
@@ -1324,14 +1216,9 @@ describe('its status, repeats, reminder and template', () => {
           aShoppingList({
             id: 'sl2',
             name: 'Camping',
-            owner: ME,
-            lines: [
-              aListLine({
-                id: 'milk2',
-                name: 'Milk',
-                itemId: 'item-milk',
-                bought: true,
-              }),
+            owner: ALEX,
+            collaborators: [
+              { personId: USER_ID, canAddItems: true, canRemoveItems: false },
             ],
           }),
         ],
@@ -1344,6 +1231,34 @@ describe('its status, repeats, reminder and template', () => {
 
     expect(toastService.success).toHaveBeenLastCalledWith(
       t('unboughtItems.movedTo', { count: 2, ...NAMED, target: 'Camping' }),
+    );
+  });
+
+  it('counts an item others added that the device had yet to see, which no Undo could bring back', async () => {
+    const server = openSettings(
+      { lines: TWO_LEFT },
+      {
+        server: takingMoves().answers(CompleteShoppingListDocument, {
+          completeShoppingList: {
+            __typename: 'CompleteShoppingListPayload',
+            movedLines: [
+              madeLine('sl2', 'eggs', 'Eggs'),
+              madeLine('sl2', 'milk', 'Milk'),
+              madeLine('sl2', 'butter', 'Butter'),
+            ],
+          },
+        }),
+        also: [CAMPING],
+      },
+    );
+
+    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+    fireEvent.press(screen.getByText('Camping'));
+    await server.answered(CompleteShoppingListDocument);
+    await settledInAct(() => undefined);
+
+    expect(toastService.success).toHaveBeenLastCalledWith(
+      t('unboughtItems.movedTo', { count: 3, ...NAMED, target: 'Camping' }),
     );
   });
 
@@ -1367,33 +1282,45 @@ describe('its status, repeats, reminder and template', () => {
     expect(toastService.success).not.toHaveBeenCalled();
   });
 
-  it('is the list shown again when the move is refused, and the new list stays', async () => {
-    const server = openSettings(
-      { lines: TWO_LEFT },
-      {
-        server: takingMoves().answers(CompleteShoppingListDocument, {
-          completeShoppingList: FORBIDDEN,
-        }),
-      },
-    );
+  it.each([
+    ['goes', { deleteShoppingList: null }, []],
+    [
+      'stays, which is said, where others put something on it',
+      NOT_EMPTY,
+      [[t('unboughtItems.newListKept')]],
+    ],
+  ])(
+    'is the list shown again when the move is refused, and the new list %s',
+    async (_label, deleted, said) => {
+      const server = openSettings(
+        { lines: TWO_LEFT },
+        {
+          server: takingMoves()
+            .answers(CompleteShoppingListDocument, {
+              completeShoppingList: FORBIDDEN,
+            })
+            .answers(DeleteShoppingListDocument, deleted),
+        },
+      );
 
-    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
-    fireEvent.press(screen.getByText(t('unboughtItems.moveToNew')));
-    const madeId = opened();
-    await server.answered(CompleteShoppingListDocument);
-    await settledInAct(() => undefined);
+      fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+      fireEvent.press(screen.getByText(t('unboughtItems.moveToNew')));
+      const madeId = opened();
+      await server.answered(DeleteShoppingListDocument);
+      await settledInAct(() => undefined);
 
-    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
-      { input: { id: madeId } },
-    ]);
-    expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([]);
-    expect(opened()).toBe('sl1');
-    expect(toastService.error).toHaveBeenCalledTimes(1);
-    expect(toastService.info).toHaveBeenCalledWith(
-      t('unboughtItems.newListKept'),
-    );
-    expect(toastService.success).not.toHaveBeenCalled();
-  });
+      expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+        { input: { id: madeId } },
+      ]);
+      expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([
+        { input: { id: madeId, onlyIfEmpty: true } },
+      ]);
+      expect(opened()).toBe('sl1');
+      expect(toastService.error).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(toastService.info).mock.calls).toEqual(said);
+      expect(toastService.success).not.toHaveBeenCalled();
+    },
+  );
 
   it.each<[string, Partial<ShoppingListSeed>]>([
     [

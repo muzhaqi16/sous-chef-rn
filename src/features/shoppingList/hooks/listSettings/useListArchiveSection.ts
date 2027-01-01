@@ -121,9 +121,11 @@ export function useListArchiveSection({
       leave: () => {
         if (shoppingList) completeAsIs(shoppingList);
       },
-      moveTo: ({ id, name }: { id: string; name: string }) => {
-        if (shoppingList)
-          completeInto(shoppingList, { id, name, isNew: false });
+      moveTo: (picked: { id: string }) => {
+        const list = listsToMoveTo.find(({ id }) => id === picked.id);
+        if (!shoppingList || !list) return;
+        const { id, name, canRemoveItems } = list;
+        completeInto(shoppingList, { id, name, canRemoveItems, isNew: false });
       },
       /** The shop carries on under the same name. */
       moveToNew: () => {
@@ -132,6 +134,7 @@ export function useListArchiveSection({
           id: generateEntityId(),
           name: shoppingList.name,
           isNew: true,
+          canRemoveItems: true,
         });
       },
     },

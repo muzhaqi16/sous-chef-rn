@@ -52,6 +52,7 @@ const mockRefuse = jest.fn();
 jest.mock('#apollo/pendingWrites/pendingWrites', () => ({
   pendingWritesOf: () => ({
     refuse: mockRefuse,
+    isAnswer: () => false,
     keepsRefusal: (operationName: string) => {
       const { LOCAL_WRITES } = jest.requireActual<{
         LOCAL_WRITES: LocalWriteTable;

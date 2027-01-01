@@ -21,6 +21,7 @@ import {
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
 import { heldRow } from '#replica/useRow';
+import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
 import { DIETARY_RESTRICTION_TABLE } from '#entities/account/accountRows.generated';
 import {
   DISLIKED_FOOD_TABLE,
@@ -59,6 +60,7 @@ import {
   BulkRemoveItemsFromShoppingListDocument,
   CorrectPurchasedItemsStoreDocument,
   CreateShoppingListDocument,
+  DeleteShoppingListDocument,
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -1128,6 +1130,53 @@ describe('a refused change others wait for', () => {
       added: [1],
       checkIn: { state: 'idle' },
     });
+  });
+});
+
+describe('a delete meant only for an empty list', () => {
+  const LIST = 'list-1';
+
+  it.each([
+    [
+      'puts the list back unsaid where it has a line',
+      ErrorCode.Conflict,
+      false,
+    ],
+    [
+      'is kept for the person when refused otherwise',
+      ErrorCode.Forbidden,
+      true,
+    ],
+  ])('%s', async (_outcome, code, isKept) => {
+    landLists([homeShoppingList(LIST, 'Groceries')]);
+    const refused = recordMock(DeleteShoppingListDocument, {
+      data: {
+        deleteShoppingList: {
+          __typename: isKept ? 'ForbiddenError' : 'ConflictError',
+          code,
+          message: 'refused',
+        },
+      },
+      maxUsageCount: 1,
+    });
+    queueWrite(
+      serverAnswers(refused),
+      { id: EDIT },
+      DeleteShoppingListDocument,
+      { id: LIST, onlyIfEmpty: true },
+      {},
+    );
+    expect(heldRow(SHOPPING_LIST_TABLE, LIST)).toBeNull();
+
+    await drain();
+
+    expect(refused.fired).toHaveLength(1);
+    expect(heldRow(SHOPPING_LIST_TABLE, LIST)?.name).toBe('Groceries');
+    expect(toastError).toHaveBeenCalledTimes(isKept ? 1 : 0);
+    expect(queueStore.getRefused().map(({ id }) => id)).toEqual(
+      isKept ? [EDIT] : [],
+    );
+    expect(queueStore.getPendingMutationsForUser('user-1')).toEqual([]);
   });
 });
 
