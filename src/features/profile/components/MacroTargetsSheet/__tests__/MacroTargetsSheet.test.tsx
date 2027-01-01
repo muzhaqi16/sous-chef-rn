@@ -73,7 +73,7 @@ describe('MacroTargetsSheet', () => {
 
   it('renders the title', () => {
     render(<MacroTargetsSheet {...defaultProps} />);
-    expect(screen.getByText('Macro targets')).toBeTruthy();
+    expect(screen.getByText(t('macroTargets.title'))).toBeTruthy();
   });
 
   it('renders description text', () => {
@@ -98,7 +98,7 @@ describe('MacroTargetsSheet', () => {
 
   it('renders without initial values', () => {
     render(<MacroTargetsSheet {...defaultProps} initialValues={undefined} />);
-    expect(screen.getByText('Macro targets')).toBeTruthy();
+    expect(screen.getByText(t('macroTargets.title'))).toBeTruthy();
   });
 
   it('calls onClose when cancel is pressed', async () => {

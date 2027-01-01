@@ -12,7 +12,6 @@ import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
 import type { ViewerMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
-import { useSetNutritionGoals } from '#features/mealPlan/screens/useSetNutritionGoals';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
 import { Text } from '#components/atoms/Text';
@@ -40,6 +39,8 @@ interface MealPlanSettingsSheetProps {
   onClose: () => void;
   /** Opens the week planner; absent where it is not offered. */
   onPlanDinners?: () => void;
+  /** Opens the goals the plan tracks; absent where they are not the person's to set. */
+  onSetGoals?: () => void;
   onDuplicate: () => void;
   onSaveAsTemplate: () => void;
   onDelete: (id: string) => void;
@@ -53,6 +54,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   permissions,
   onClose,
   onPlanDinners,
+  onSetGoals,
   onDuplicate,
   onSaveAsTemplate,
   onDelete,
@@ -76,7 +78,6 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   const { profile: dietaryProfile } = useDietaryProfile();
   const { updateMealPlan } = useMealPlanActions();
   const isDietaryLinked = !!mealPlan?.dietaryProfileId;
-  const setGoals = useSetNutritionGoals(mealPlan?.dietaryProfileId ?? null);
 
   const handleToggleDietary = () => {
     if (!mealPlan || !dietaryProfile) return;
@@ -233,14 +234,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         <NutritionSummaryCard
           nutritionSummary={figures.nutritionSummary}
           nutritionGoalProgress={figures.nutritionGoalProgress}
-          onSetGoals={
-            setGoals
-              ? () => {
-                  onClose();
-                  setGoals();
-                }
-              : undefined
-          }
+          onSetGoals={onSetGoals}
         />
       )}
 

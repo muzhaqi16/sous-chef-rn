@@ -1334,7 +1334,7 @@ describe('its settings', () => {
       'cookingPreferences.updateFailed',
     ],
     [
-      'macro targets',
+      'nutrition goals',
       'macroTargets.title',
       'macroTargets.caloriesPlaceholder',
       'macroTargets.updateFailed',

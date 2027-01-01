@@ -47,6 +47,7 @@ export const MacroTargetsSheet: React.FC<MacroTargetsSheetProps> = ({
       visible={visible}
       onDismiss={onClose}
       headerFromContent
+      modalOptions={{ stackBehavior: 'push' }}
       style={styles.scrollView}
       contentContainerStyle={styles.contentContainer}
     >

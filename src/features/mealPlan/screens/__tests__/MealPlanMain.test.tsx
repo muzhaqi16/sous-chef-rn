@@ -68,6 +68,7 @@ import {
 } from '#features/pantry/hooks/useStockCheck.generated';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanDetailScreens } from '#features/mealPlan/screens/registration';
+import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
 import { navigationRef } from '#services/NavigationService';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -77,6 +78,7 @@ import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const t = translateIn('mealPlan');
 const tPantry = translateIn('pantry');
+const tProfile = translateIn('profile');
 const tRecipes = translateIn('recipes');
 
 const ME = 'user-1';
@@ -826,7 +828,7 @@ describe('the meal plan tab', () => {
   });
 
   it.each([
-    ['their own goals, and opens them', 'dp-1', true],
+    ['their own goals, set over the plan', 'dp-1', true],
     ["someone else's goals, with no way to set them", 'dp-2', false],
   ])(
     'gives no score with no goal set: %s',
@@ -864,7 +866,26 @@ describe('the meal plan tab', () => {
       expect(!!setGoals).toBe(theirs);
       if (!setGoals) return;
       await user.press(setGoals);
-      expect(screen.getByText(standInText('DietaryProfile'))).toBeTruthy();
+      await user.type(
+        screen.getByPlaceholderText(
+          tProfile('macroTargets.caloriesPlaceholder'),
+        ),
+        '2000',
+      );
+      await user.press(
+        screen.getByRole('button', { name: tProfile('labels.save') }),
+      );
+      await server.receives(UpdateDietaryProfileDocument);
+
+      expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([
+        { input: { calorieTarget: 2000 } },
+      ]);
+      expect(
+        screen.queryByPlaceholderText(
+          tProfile('macroTargets.caloriesPlaceholder'),
+        ),
+      ).toBeNull();
+      expect(screen.getByText(t('nutritionSummary.title'))).toBeTruthy();
     },
   );
 
