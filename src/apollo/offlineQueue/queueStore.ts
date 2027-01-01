@@ -296,6 +296,9 @@ export class QueueStore {
     const mintedHere = new Set<string>();
     // Newest first, as a write is queued after what it needs.
     const needed = new Set<string>();
+    // The rows kept writes change, as a batch does beside others or an edit to a
+    // copied meal behind its plan: each needs what makes the row, nothing else.
+    const changed = new Set<string>();
     for (const m of [...queue].reverse()) {
       const { subjectIds, mintedIds } = queuedSubject(m);
       const mayHaveLanded = mintedIds.length > 0 && heldAsSent(m) !== undefined;
@@ -306,11 +309,13 @@ export class QueueStore {
           (m.status === QueueStatus.AUTH_ERROR && mintedIds.length === 0)) &&
         subjectIds.length > 0 &&
         subjectIds.every(id => deletedIds.has(id)) &&
-        ![...subjectIds, ...mintedIds].some(id => needed.has(id));
+        ![...subjectIds, ...mintedIds].some(id => needed.has(id)) &&
+        !mintedIds.some(id => changed.has(id));
       if (!superseded) {
         kept.unshift(m);
         if (UNDELIVERED.includes(m.status)) {
           dependencyIdsOf(m).forEach(id => needed.add(id));
+          holdsBack(m).forEach(id => changed.add(id));
         }
         continue;
       }

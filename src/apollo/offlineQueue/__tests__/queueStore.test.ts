@@ -10,7 +10,13 @@ import {
 import {
   CreateMealPlanDocument,
   DeleteMealPlanDocument,
+  UpdateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
+import {
+  CreateMealTemplateDocument,
+  DeleteMealTemplateDocument,
+  UpdateMealTemplateItemDocument,
+} from '#features/mealPlan/graphql/mealTemplate.generated';
 import {
   ForkRecipeDocument,
   MarkRecipeAsCookedDocument,
@@ -18,6 +24,7 @@ import {
 import {
   AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
+  BulkUpdateShoppingListItemNotesDocument,
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
   MoveShoppingItemToPantryDocument,
@@ -27,6 +34,16 @@ import {
 
 // `storage` is the in-memory platform's key-value store, which jest.setup.js
 // installs.
+
+/** A plan copied on the device, whose meals only the copy's inputs name. */
+const COPIED_PLAN: Partial<QueuedMutation> = {
+  ...queuedMutationFor(CreateMealPlanDocument),
+  variables: { input: { id: 'made' } },
+  pendingWrite: {
+    id: 'write-copy',
+    inputs: { copied: { sourceId: 'plan-1', meals: [{ id: 'mpi-new' }] } },
+  },
+};
 
 describe('QueueStore', () => {
   let store: QueueStore;
@@ -650,24 +667,11 @@ describe('QueueStore', () => {
         expect(store.getMutationsForUser('user-1')).toEqual([]);
       });
 
-      it('keeps a plan copied for the cook of a meal it makes', () => {
-        store.addMutation(
-          makeQueuedMutation({
-            id: 'copy',
-            ...queuedMutationFor(CreateMealPlanDocument),
-            variables: { input: { id: 'plan-new' } },
-            pendingWrite: {
-              id: 'write-copy',
-              inputs: {
-                copied: { sourceId: 'plan-1', meals: [{ id: 'mpi-new' }] },
-              },
-            },
-            createdAt: 1_000,
-          }),
-        );
-        store.addMutation(
-          makeQueuedMutation({
-            id: 'cook',
+      it.each([
+        [
+          'a copied plan for the cook of a meal it makes',
+          COPIED_PLAN,
+          {
             ...queuedMutationFor(MarkRecipeAsCookedDocument),
             variables: {
               input: {
@@ -676,22 +680,87 @@ describe('QueueStore', () => {
                 mealPlanItemId: 'mpi-new',
               },
             },
-            createdAt: 2_000,
-          }),
+          },
+          DeleteMealPlanDocument,
+        ],
+        [
+          'a copied plan for a change to a meal it makes',
+          COPIED_PLAN,
+          {
+            ...queuedMutationFor(UpdateMealPlanItemDocument),
+            variables: { input: { id: 'mpi-new', version: 1, servings: 2 } },
+            orderedBy: 'made',
+          },
+          DeleteMealPlanDocument,
+        ],
+        [
+          'a template for a change to a meal it is made with',
+          {
+            ...queuedMutationFor(CreateMealTemplateDocument),
+            variables: { input: { id: 'made', items: [{ id: 'mti-new' }] } },
+          },
+          {
+            ...queuedMutationFor(UpdateMealTemplateItemDocument),
+            variables: { input: { id: 'mti-new', version: 1, servings: 2 } },
+            orderedBy: 'made',
+          },
+          DeleteMealTemplateDocument,
+        ],
+      ])('keeps %s, and the delete follows', (_, made, later, deletion) => {
+        store.addMutation(
+          makeQueuedMutation({ id: 'make', ...made, createdAt: 1_000 }),
+        );
+        store.addMutation(
+          makeQueuedMutation({ id: 'later', ...later, createdAt: 2_000 }),
         );
 
         store.addMutation(
           makeQueuedMutation({
             id: 'delete',
-            ...queuedMutationFor(DeleteMealPlanDocument),
-            variables: { input: { id: 'plan-new' } },
+            ...queuedMutationFor(deletion),
+            variables: { input: { id: 'made' } },
             createdAt: 9_000,
           }),
         );
 
         expect(
           store.getPendingMutationsForUser('user-1').map(m => m.id),
-        ).toEqual(['copy', 'cook', 'delete']);
+        ).toEqual(['make', 'later', 'delete']);
+      });
+
+      it('keeps a create that a change to it among others needs', () => {
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'create',
+            ...queuedMutationFor(AddItemToShoppingListDocument),
+            variables: {
+              input: {
+                shoppingListId: 'list-1',
+                items: [{ id: 'sli-new', itemName: 'Milk' }],
+              },
+            },
+            createdAt: 1_000,
+          }),
+        );
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'several',
+            ...queuedMutationFor(BulkUpdateShoppingListItemNotesDocument),
+            variables: {
+              input: {
+                shoppingListId: 'list-1',
+                lineNotes: [{ id: 'sli-new' }, { id: 'sli-held' }],
+              },
+            },
+            createdAt: 2_000,
+          }),
+        );
+
+        store.addMutation(remove('delete', 'sli-new'));
+
+        expect(
+          store.getPendingMutationsForUser('user-1').map(m => m.id),
+        ).toEqual(['create', 'several', 'delete']);
       });
 
       it('keeps a multi-row create that also minted other rows', () => {
