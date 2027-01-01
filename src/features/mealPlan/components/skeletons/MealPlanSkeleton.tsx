@@ -3,8 +3,7 @@ import { View, ScrollView } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { SkeletonBase } from '#components/atoms/Skeleton/SkeletonBase';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
-import { getScrollClearancePadding } from '#constants/layout';
-import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { useScrollClearance } from '#hooks/ui/useScrollClearance';
 import { Icon } from '#components/atoms/Icon';
 import { addDays, isToday, startOfWeek } from 'date-fns';
 import { WEEK_STARTS_ON } from '#domain/week';
@@ -19,7 +18,7 @@ interface MealPlanSkeletonProps {
 export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
   daysWithMeals,
 }) => {
-  const tabBarHeight = useTabBarHeight();
+  const scrollClearance = useScrollClearance();
   // The strip opens on today's week (`useMealPlanCalendar`).
   const weekStart = startOfWeek(new Date(), { weekStartsOn: WEEK_STARTS_ON });
   const week = Array.from({ length: 7 }, (_, index) =>
@@ -85,7 +84,7 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
 
       <ScrollView
         style={styles.list}
-        contentContainerStyle={styles.listContent(tabBarHeight)}
+        contentContainerStyle={styles.listContent(scrollClearance)}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.nutritionHeader}>
@@ -114,18 +113,18 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
   );
 };
 
-const styles = StyleSheet.create((theme, rt) => ({
+const styles = StyleSheet.create(theme => ({
   container: {
     flex: 1,
   },
   list: {
     flex: 1,
   },
-  listContent: (tabBarHeight: number) => ({
+  listContent: (scrollClearance: number) => ({
     // Match DayMealList's gutter and stack; the fixed calendar above spans
     // the screen.
     paddingHorizontal: theme.layout.pageGutter,
-    paddingBottom: getScrollClearancePadding(rt.insets.bottom, tabBarHeight),
+    paddingBottom: scrollClearance,
     gap: theme.layout.stackGap,
   }),
   weekStrip: {

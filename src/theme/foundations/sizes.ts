@@ -74,20 +74,15 @@ export const sizes = {
     md: 56,
     lg: 64,
   },
-  // Modal and container widths
+  // Modal widths
   modal: {
     sm: 280,
     md: 400,
     lg: 600,
   },
-  // Layout sizes
-  container: {
-    xs: 320,
-    sm: 576,
-    md: 768,
-    lg: 992,
-    xl: 1200,
-  },
+  // The widest a page's content or a sheet grows, centred in a wider window:
+  // Material's sheet width. Here, not in `layout`, which density scales.
+  pageMaxWidth: 640,
   // Input heights
   input: {
     sm: 36,

@@ -34,6 +34,7 @@ import {
   TAB_BAR_HEIGHT,
   FLOATING_BUTTON_GAP,
   getTabBarBottomOffset,
+  isChromeOneRow,
 } from '#constants/layout';
 import { kitTestIDs } from '#components/testIDs';
 import { sizes } from '#theme/foundations/sizes';
@@ -50,7 +51,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
 }) => {
   const { showAddButton, addButtonConfig, addMenu, isAddMenuOpen, activeTab } =
     useTabBarState();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const windowSize = useWindowDimensions();
+  const { width: windowWidth } = windowSize;
   const isNarrow = windowWidth < NARROW_WIDTH;
   // Every label is drawn at one size: the largest at which each fits its tab.
   const [labelMeasures, setLabelMeasures] = useState<
@@ -68,9 +70,9 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const maxLabelScale = isShort
     ? Math.min(1, SHORT_WINDOW_LABEL_SCALE / textScale)
     : 1;
-  // Landscape keeps the chrome to one row: a capped, centred bar with the `+`
-  // beside it, inside the side insets a cutout or rounded corner takes.
-  const isLandscape = windowWidth > windowHeight;
+  // One row is a capped, centred bar with the `+` beside it, inside the side
+  // insets a cutout or rounded corner takes.
+  const isOneRow = isChromeOneRow(windowSize);
 
   // True for every backdrop claim, sheets and selectors alike, from the global
   // backdrop's slot count — broader than the selector-only `isOverlayOpen`.
@@ -162,8 +164,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const animatedTheme = useAnimatedTheme();
   const barSurfaceStyle = useAnimatedStyle(() => {
     const theme = animatedTheme.get();
-    const row = isLandscape
-      ? landscapeRow(
+    const row = isOneRow
+      ? chromeRow(
           windowWidth,
           safeLeft,
           safeRight,
@@ -182,13 +184,12 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         : { backgroundColor: theme.colors.navigationSurface }),
     };
   });
-  // Flush with the bar's right edge, or beside it in landscape.
+  // Flush with the bar's right edge, or beside it in one row.
   const addButtonOffsetStyle = useAnimatedStyle(() => {
     const gutter = animatedTheme.get().layout.pageGutter;
     return {
-      right: isLandscape
-        ? landscapeRow(windowWidth, safeLeft, safeRight, gutter, true)
-            .buttonRight
+      right: isOneRow
+        ? chromeRow(windowWidth, safeLeft, safeRight, gutter, true).buttonRight
         : gutter,
     };
   });
@@ -211,7 +212,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   const containerStyle = { bottom: barBottom };
 
   const floatingButtonStyle = {
-    bottom: isLandscape
+    bottom: isOneRow
       ? barBottom + (tabBarHeight - sizes.fab.md) / 2
       : barBottom + tabBarHeight + FLOATING_BUTTON_GAP,
   };
@@ -381,14 +382,14 @@ function sharedLabelScale(
   }
   return scale;
 }
-/** The widest the bar grows in landscape (dp): five tabs need no more. */
-const LANDSCAPE_BAR_MAX_WIDTH = 520;
+/** The widest the bar grows in one row (dp): five tabs need no more. */
+const BAR_MAX_WIDTH = 520;
 
 /**
- * Landscape's one row, centred between the side insets: the bar, then the `+`
- * a gap to its right. Offsets are from each screen edge.
+ * The one row, centred between the side insets: the bar, then the `+` a gap to
+ * its right. Offsets are from each window edge.
  */
-function landscapeRow(
+function chromeRow(
   windowWidth: number,
   safeLeft: number,
   safeRight: number,
@@ -400,7 +401,7 @@ function landscapeRow(
   const rightEdge = safeRight + gutter;
   const button = withButton ? sizes.fab.md + FLOATING_BUTTON_GAP : 0;
   const available = windowWidth - leftEdge - rightEdge;
-  const barWidth = Math.min(available - button, LANDSCAPE_BAR_MAX_WIDTH);
+  const barWidth = Math.min(available - button, BAR_MAX_WIDTH);
   const offset = (available - barWidth - button) / 2;
   const barLeft = leftEdge + offset;
   return {

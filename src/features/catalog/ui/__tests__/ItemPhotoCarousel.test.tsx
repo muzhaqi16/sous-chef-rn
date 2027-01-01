@@ -226,10 +226,12 @@ describe('ItemPhotoCarousel', () => {
     const user = userEvent.setup();
     const pages = screen.getByTestId(catalogTestIDs.photoCarouselPages);
 
+    const { width: page } = Dimensions.get('window');
+
     // Dragged past half a page, the paging fling lands on the next page.
-    await user.scrollTo(pages, { x: 400, momentumX: 750 });
+    await user.scrollTo(pages, { x: page * 0.6, momentumX: page });
     // Nudged on that page, it settles back where it was.
-    await user.scrollTo(pages, { x: 760, momentumX: 750 });
+    await user.scrollTo(pages, { x: page + 10, momentumX: page });
 
     expect(onPageChange.mock.calls).toEqual([[1]]);
   });

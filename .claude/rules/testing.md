@@ -26,7 +26,7 @@ and the test `no-restricted-syntax` entries hold the rest. Patterns:
 - A probe is a test that runs an installed library to pin behaviour a rule rests on; it is named `*.library.test.*`, and the rule names it (`probe <file>`).
 - In a hook test, an `act` around a persisted store action takes a block body, so persist's save promise isn't returned. (zustand 5.0.15)
 - `import()` throws in the mobile Jest project, whose React Native preset leaves it alone: move what needs cover out of it, or, for core code, test it in the `core-portability` project, whose transform turns it into a `require`; never add `--experimental-vm-modules`. (jest 29.7.0, @react-native/jest-preset 0.88.2)
-- The RN Jest preset's window reports `fontScale: 2` (Unistyles' mock `rt.fontScale` is 1), so a test that means the default text size pins `Dimensions.get`. (@react-native/jest-preset 0.88.2)
+- Every test runs in an upright phone's window, 390 × 844 with text at its default size (`jest.setup.js`; React Native's preset reports 750 × 1334 at twice the size): one that means a tablet, a phone on its side or larger text sets its own with `Dimensions.set` and puts it back. (@react-native/jest-preset 0.88.2)
 - A test probe component and the `jest.fn()` it calls are declared at module scope, or the React Compiler loses the closure. (babel-plugin-react-compiler 1.0.0)
 - A link test builds a real `new ApolloClient({ cache, link: ApolloLink.empty() })`, never a plain-object stand-in.
 - In an e2e `it` body, a `not.toBeVisible()` target is established earlier in the spec; prefer `expectDisappearsAfter` when the disappearance is the assertion.

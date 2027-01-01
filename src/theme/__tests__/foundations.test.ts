@@ -5,7 +5,6 @@ import { radii } from '../foundations/radii';
 import { shadows } from '../foundations/shadows';
 import { sizes } from '../foundations/sizes';
 import { zIndex } from '../foundations/zIndex';
-import { breakpoints } from '../foundations/breakpoints';
 import { spring } from '../foundations/motion';
 import { lightTheme, darkTheme } from '../themes';
 
@@ -300,33 +299,6 @@ describe('theme foundations', () => {
       ];
       for (let i = 1; i < layers.length; i++) {
         expect(layers[i]).toBeGreaterThan(layers[i - 1]!);
-      }
-    });
-  });
-
-  describe('breakpoints', () => {
-    it('exports breakpoint values', () => {
-      expect(breakpoints.xs).toBe(0);
-      expect(breakpoints.sm).toBe(576);
-      expect(breakpoints.md).toBe(768);
-      expect(breakpoints.lg).toBe(992);
-      expect(breakpoints.xl).toBe(1200);
-      expect(breakpoints.superLarge).toBe(2000);
-      expect(breakpoints.tvLike).toBe(4000);
-    });
-
-    it('breakpoints are in ascending order', () => {
-      const values = [
-        breakpoints.xs,
-        breakpoints.sm,
-        breakpoints.md,
-        breakpoints.lg,
-        breakpoints.xl,
-        breakpoints.superLarge,
-        breakpoints.tvLike,
-      ];
-      for (let i = 1; i < values.length; i++) {
-        expect(values[i]).toBeGreaterThan(values[i - 1]!);
       }
     });
   });

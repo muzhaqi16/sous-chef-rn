@@ -9,14 +9,12 @@ import {
 } from '@shopify/flash-list';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { ItemCard } from './ItemCard';
 import type { BadgeContent } from '#components/atoms/Badge';
 import type { IconName } from '#components/atoms/Icon';
-import { getScrollClearancePadding } from '#constants/layout';
-import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { useScrollClearance } from '#hooks/ui/useScrollClearance';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 
 import {
@@ -199,8 +197,7 @@ export const ItemList: React.FC<ItemListProps> = ({
   cover,
 }) => {
   const flashListRef = useRef<FlashListRef<Item>>(null);
-  const { bottom: safeBottom } = useSafeAreaInsets();
-  const tabBarHeight = useTabBarHeight();
+  const scrollClearance = useScrollClearance();
   // `items` reaches FlashList as-is, never via `useDeferredValue`: an interrupted
   // deferred render throws "not enough layouts", fatal in release
   // (docs/flashlist-layout-index-race.md).
@@ -231,10 +228,7 @@ export const ItemList: React.FC<ItemListProps> = ({
 
   useListStartsAtTop(flashListRef, dataMode);
 
-  // Dynamic content style with proper bottom padding for tab bar
-  const contentStyle = {
-    paddingBottom: getScrollClearancePadding(safeBottom, tabBarHeight),
-  };
+  const contentStyle = { paddingBottom: scrollClearance };
 
   // `flexGrow` lets the empty state fill the viewport rather than sit at the top.
   const emptyContentStyle = { ...contentStyle, flexGrow: 1 };

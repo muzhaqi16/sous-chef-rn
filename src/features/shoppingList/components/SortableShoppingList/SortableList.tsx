@@ -1,6 +1,5 @@
 import React, { useRef } from 'react';
 import { View, Dimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
@@ -31,8 +30,7 @@ import {
   type SortableListThemeColors,
   type ShoppingListRowOptions,
 } from './SortableListThemeContext';
-import { getScrollClearancePadding } from '#constants/layout';
-import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { useScrollClearance } from '#hooks/ui/useScrollClearance';
 import { useRestoreRefusal } from '#features/shoppingList/hooks/useAddRefusal';
 import { useShoppingListItemPermissions } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -135,8 +133,7 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
     border: theme.colors.border,
   };
 
-  const insets = useSafeAreaInsets();
-  const tabBarHeight = useTabBarHeight();
+  const scrollClearance = useScrollClearance();
 
   const internalCoordinator = useSwipeableCoordinator();
   const handleSwipeableWillOpen =
@@ -175,7 +172,7 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
   };
 
   const contentContainerStyle = {
-    paddingBottom: getScrollClearancePadding(insets.bottom, tabBarHeight),
+    paddingBottom: scrollClearance,
     flexGrow: 1,
   };
 

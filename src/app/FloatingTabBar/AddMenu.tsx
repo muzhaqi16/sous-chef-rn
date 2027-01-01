@@ -31,7 +31,7 @@ interface AddMenuProps {
   fade: SharedValue<number>;
   /** Distance from the window's bottom to the `+`. */
   buttonBottom: number;
-  /** The `+`'s own `right`, which landscape moves inward. */
+  /** The `+`'s own `right`, further in beside the bar. */
   buttonRightStyle?: React.ComponentProps<typeof Animated.View>['style'];
   onClose: () => void;
 }

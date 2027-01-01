@@ -4,9 +4,14 @@ import { Text } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getScrollClearancePadding, TAB_BAR_HEIGHT } from '#constants/layout';
+import {
+  FLOATING_BUTTON_GAP,
+  getTabBarBottomOffset,
+  TAB_BAR_HEIGHT,
+} from '#constants/layout';
 import { focusedFieldClearance } from '#theme/focusedFieldClearance';
 import { lightTheme } from '#theme/themes';
+import { windowIs } from '#/test-utils/deviceWindow';
 import {
   TabBarActionsProvider,
   useTabBarSetters,
@@ -26,6 +31,11 @@ const scrollContentBottom = () => {
   return flat.paddingBottom;
 };
 
+/** Where the tab bar ends, up from the window's edge, and the `+` above it. */
+const barTop = (height = TAB_BAR_HEIGHT) => getTabBarBottomOffset(0) + height;
+const buttonTop = (height?: number) =>
+  barTop(height) + FLOATING_BUTTON_GAP + lightTheme.sizes.fab.md;
+
 /** The tab bar, reporting the height a wrapped label grew it to on a press. */
 const GrownBar = () => {
   const { setTabBarHeight } = useTabBarSetters();
@@ -37,21 +47,33 @@ describe('Screen', () => {
 
   // The floating tab bar and its + overlay a tab root: without the clearance
   // its last rows sit under them, and a short overflow cannot scroll at all.
-  it("scrolls a tab root's content out from under the floating tab bar", () => {
-    render(
-      <Screen
-        header={{ variant: 'tab', title: 'Today' }}
-        scroll="scroll"
-        scrollTestID={PAGE}
-      >
-        <Text>Shopping list</Text>
-      </Screen>,
-    );
+  // Where the + sits in the bar's row, its own row would be left empty.
+  it.each([
+    { on: 'an upright phone', width: 390, height: 844, above: 'button' },
+    { on: 'a phone on its side', width: 844, height: 390, above: 'bar' },
+    { on: 'an upright tablet', width: 834, height: 1194, above: 'bar' },
+    { on: 'a tablet on its side', width: 1194, height: 834, above: 'bar' },
+  ] as const)(
+    "scrolls a tab root's content just clear of the $above, on $on",
+    ({ width, height, above }) => {
+      windowIs({ width, height });
+      render(
+        <Screen
+          header={{ variant: 'tab', title: 'Today' }}
+          scroll="scroll"
+          scrollTestID={PAGE}
+        >
+          <Text>Shopping list</Text>
+        </Screen>,
+      );
 
-    expect(scrollContentBottom()).toBeGreaterThanOrEqual(
-      getScrollClearancePadding(0, TAB_BAR_HEIGHT),
-    );
-  });
+      const clears = above === 'button' ? buttonTop() : barTop();
+      expect(scrollContentBottom()).toBeGreaterThanOrEqual(clears);
+      expect(scrollContentBottom()).toBeLessThan(
+        clears + lightTheme.sizes.fab.md,
+      );
+    },
+  );
 
   it.each([
     { on: 'the page itself', platform: 'android', depth: 0, closes: 1 },
@@ -111,7 +133,7 @@ describe('Screen', () => {
     fireEvent.press(screen.getByText('Grow'));
 
     expect(scrollContentBottom()).toBeGreaterThanOrEqual(
-      getScrollClearancePadding(0, TAB_BAR_HEIGHT + 30),
+      buttonTop(TAB_BAR_HEIGHT + 30),
     );
   });
 
@@ -126,9 +148,7 @@ describe('Screen', () => {
       </Screen>,
     );
 
-    expect(scrollContentBottom()).toBeLessThan(
-      getScrollClearancePadding(0, TAB_BAR_HEIGHT),
-    );
+    expect(scrollContentBottom()).toBeLessThan(barTop());
   });
 
   describe('a footer on a scrolling page', () => {
