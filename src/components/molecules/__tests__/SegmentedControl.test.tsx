@@ -110,19 +110,27 @@ describe('SegmentedControl', () => {
   /** Lays out `option`'s label in these lines, as the platform reports them. */
   const layOut = (option: string, lines: string[]) =>
     fireEvent(screen.getByText(option), 'textLayout', {
-      nativeEvent: { lines: lines.map(text => ({ text })) },
+      nativeEvent: {
+        lines: lines.map(text => ({ text, width: text.length * 10 })),
+      },
+    });
+  const widthIs = (width: number) =>
+    fireEvent(screen.getByLabelText('Frequency'), 'layout', {
+      nativeEvent: { layout: { width } },
     });
 
   // At the phone's 200% text, "Comfortable" broke inside the word in a third
   // of the row.
-  it('stacks its options once a label breaks inside a word', () => {
+  it('stacks its options while a label would break inside a word', () => {
     render(<SegmentedControl {...named} />);
+    const control = screen.getByLabelText('Frequency');
 
+    widthIs(180);
     layOut('monthly', ['month', 'ly']);
+    expect(control).toHaveStyle({ flexDirection: 'column' });
 
-    expect(screen.getByLabelText('Frequency')).toHaveStyle({
-      flexDirection: 'column',
-    });
+    widthIs(600);
+    expect(control).toHaveStyle({ flexDirection: 'row' });
   });
 
   it('keeps its options in a row while labels wrap between words', () => {

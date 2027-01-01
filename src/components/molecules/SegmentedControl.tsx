@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { kitTestIDs } from '#components/testIDs';
-import { StyleSheet } from 'react-native-unistyles';
+import { StyleSheet, UnistylesRuntime } from 'react-native-unistyles';
 import { AnimatedText } from '#components/atoms/Text';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { useTextScale } from '#hooks/ui/useTextEnlarged';
@@ -25,12 +25,26 @@ import { motion } from '#theme/motion';
 const identity = <T extends string>(v: T): string => v;
 
 /**
- * Whether a label's lines break inside a word: a wrapped line's text keeps the
- * space or hyphen it broke at (react-native 0.88.2: Android's `getLineEnd`,
- * iOS's line fragment range; Android emulator, iOS unchecked; no probe).
+ * How wide the widest word a label's lines break inside is, 0 when none does: a
+ * wrapped line's text keeps the space or hyphen it broke at (react-native
+ * 0.88.2: Android's `getLineEnd`, iOS's line fragment range; Android emulator,
+ * iOS simulator; no probe).
  */
-const splitsAWord = (lines: TextLayoutEvent['nativeEvent']['lines']): boolean =>
-  lines.slice(0, -1).some(line => !/[\s\u00AD-]$/.test(line.text));
+const brokenWordWidth = (
+  lines: TextLayoutEvent['nativeEvent']['lines'],
+): number => {
+  let widest = 0;
+  let word = 0;
+  lines.forEach((line, index) => {
+    const isBroken = word > 0;
+    word += line.width;
+    const goesOn = index < lines.length - 1 && !/[\s\u00AD-]$/.test(line.text);
+    if (goesOn) return;
+    if (isBroken) widest = Math.max(widest, word);
+    word = 0;
+  });
+  return widest;
+};
 
 /**
  * What a screen reader calls the group: the label drawn above it, or, under a
@@ -144,15 +158,27 @@ export const SegmentedControl = <T extends string>({
 }: SegmentedControlProps<T>) => {
   const isCompact = size === 'compact';
   const textScale = useTextScale();
-  // A label wider than its segment at this text size breaks inside a word, so
-  // the segments stack, each the control's full width, until the size changes.
-  const [stackedAtScale, setStackedAtScale] = useState<number | null>(null);
-  const stacked = stackedAtScale === textScale;
+  const [contentWidth, setContentWidth] = useState(0);
+  // The width a row needs at this text size, known once a label broke inside a
+  // word. In less the segments stack, each the control's full width. A turning
+  // window breaks labels at a width `onLayout` never reports, so a break alone
+  // does not say the row is too narrow. (react-native 0.88.2; iOS simulator)
+  const [rowNeeds, setRowNeeds] = useState({ textScale, width: 0 });
+  const stacked =
+    rowNeeds.textScale === textScale && contentWidth < rowNeeds.width;
   const handleLabelLayout = (event: TextLayoutEvent) => {
-    if (splitsAWord(event.nativeEvent.lines)) setStackedAtScale(textScale);
+    const word = brokenWordWidth(event.nativeEvent.lines);
+    if (word === 0) return;
+    const { spacing } = UnistylesRuntime.getTheme();
+    const segment = Math.ceil(word) + 1 + 2 * spacing.xs;
+    const width = segment * options.length;
+    setRowNeeds(last =>
+      last.textScale === textScale && last.width >= width
+        ? last
+        : { textScale, width },
+    );
   };
 
-  const [contentWidth, setContentWidth] = useState(0);
   const tabWidth = contentWidth > 0 ? contentWidth / options.length : 0;
   const selectedIndex = Math.max(0, options.indexOf(value));
 
