@@ -1,5 +1,5 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useState } from 'react';
+import { Keyboard, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
@@ -14,14 +14,22 @@ import { RowGroup } from '#components/atoms/RowGroup';
 export const SEARCH_QUIET_MS = 500;
 
 interface FoodPickerProps {
+  /** Takes a food; the search then empties, showing it among those `picked`. */
   onPick: (food: { id: string; name: string }) => void;
   /** How a food's row is read aloud: what picking it does. */
   rowLabel: (name: string) => string;
+  /** The foods picked so far, shown while nothing is typed. */
+  picked: React.ReactNode;
   /**
    * Lists the foods people commonly avoid before anything is typed, less
    * these; left out, nothing is listed until a search.
    */
   suggestedWithout?: ReadonlySet<string>;
+  /** What else the same search finds, above the foods, which then take a heading. */
+  alsoFinds?: {
+    placeholder: string;
+    render: (searchTerm: string) => React.ReactNode;
+  };
 }
 
 /**
@@ -32,10 +40,23 @@ interface FoodPickerProps {
 export const FoodPicker: React.FC<FoodPickerProps> = ({
   onPick,
   rowLabel,
+  picked,
   suggestedWithout,
+  alsoFinds,
 }) => {
   const { t } = useTranslation('profile');
   const search = useFoodSearch({ suggestedWithout });
+  const [term, setTerm] = useState('');
+
+  const handleTerm = (text: string) => {
+    setTerm(text);
+    search.onSearchTermChange(text);
+  };
+  const handlePick = (food: { id: string; name: string }) => {
+    Keyboard.dismiss();
+    handleTerm('');
+    onPick(food);
+  };
 
   const notice = search.unavailable
     ? t(
@@ -54,7 +75,7 @@ export const FoodPicker: React.FC<FoodPickerProps> = ({
         <FoodPickerRow
           key={food.id}
           food={food}
-          onPress={onPick}
+          onPress={handlePick}
           accessibilityLabel={rowLabel(food.name)}
         />
       ))}
@@ -65,13 +86,23 @@ export const FoodPicker: React.FC<FoodPickerProps> = ({
     <>
       <SearchBar
         testID={profileTestIDs.foodSearchInput}
-        placeholder={t('dietaryProfile.foodSearchPlaceholder')}
-        onChangeText={search.onSearchTermChange}
+        placeholder={
+          alsoFinds?.placeholder ?? t('dietaryProfile.foodSearchPlaceholder')
+        }
+        value={term}
+        onChangeText={handleTerm}
         debounceMs={SEARCH_QUIET_MS}
         autoCapitalize="words"
         returnKeyType="search"
         isLoading={search.searching}
       />
+      {alsoFinds?.render(search.searchTerm)}
+      {alsoFinds ? (
+        <Text role="label" tone="secondary">
+          {t('dietaryProfile.foodsTitle')}
+        </Text>
+      ) : null}
+      {search.searchTerm === '' ? picked : null}
       {search.suggestions.length > 0 ? (
         <View>
           <Text role="label" tone="secondary" style={styles.listTitle}>

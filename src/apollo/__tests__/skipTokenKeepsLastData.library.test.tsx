@@ -17,7 +17,7 @@ const Lookup: TypedDocumentNode<{ lookup: string }, { code: string }> = gql`
   }
 `;
 
-function setup() {
+function setup(valueOf = (code: unknown) => `value-${String(code)}`) {
   const client = new ApolloClient({
     cache: new InMemoryCache(),
     defaultOptions: APOLLO_DEFAULT_OPTIONS,
@@ -25,7 +25,7 @@ function setup() {
       operation =>
         new Observable(observer => {
           observer.next({
-            data: { lookup: `value-${String(operation.variables.code)}` },
+            data: { lookup: valueOf(operation.variables.code) },
           });
           observer.complete();
         }),
@@ -37,8 +37,7 @@ function setup() {
   return { client, wrapper };
 }
 
-// A hook whose subject can change while skipped compares `result.variables`
-// with its subject before it serves `data`.
+// A hook whose subject can change serves `data` only while it asks for one.
 describe('a query switched to skipToken after a run', () => {
   it("keeps the last run's data and variables", async () => {
     const { client, wrapper } = setup();
@@ -61,5 +60,33 @@ describe('a query switched to skipToken after a run', () => {
 
     expect(result.current.data?.lookup).toBe('value-A');
     expect(result.current.variables).toEqual({ code: 'A' });
+  });
+});
+
+describe('a query given other variables', () => {
+  it("holds their answer, `variables` still the last ones' where both answers are equal and held", async () => {
+    const { client, wrapper } = setup(() => 'none');
+    for (const code of ['A', 'B']) {
+      await client.query({ query: Lookup, variables: { code } });
+    }
+    const subject = { code: 'A' };
+    const { result, rerender } = renderHook(
+      () =>
+        useQuery(Lookup, {
+          variables: { code: subject.code },
+          fetchPolicy: 'cache-first',
+        }),
+      { wrapper },
+    );
+
+    subject.code = 'B';
+    rerender({});
+
+    expect(result.current.observable.variables).toEqual({ code: 'B' });
+    expect(result.current).toMatchObject({
+      data: { lookup: 'none' },
+      loading: false,
+      variables: { code: 'A' },
+    });
   });
 });

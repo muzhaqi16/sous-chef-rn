@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { displayNames } from '#/test-utils/builders/itemNames';
 import {
   EdgeServer,
@@ -9,7 +9,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { inLanguage } from '#/test-utils/inLanguage';
 import { translateIn } from '#i18n';
-import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
+import type { AvoidedFood } from '#features/profile/domain/dietaryAnswers';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { SearchCatalogFoodsDocument } from '#features/profile/hooks/useFoodSearch.generated';
 import { AvoidFoodSheet } from '../AvoidFoodSheet';
@@ -34,19 +34,18 @@ const findingBacon = () =>
     },
   });
 
-const sheet = (
-  visible: boolean,
-  onPick: (
-    food: { id: string; name: string },
-    severity: RestrictionSeverity,
-  ) => void,
-  onDismiss = jest.fn(),
-) => (
+const ONION = { id: 'onion', name: 'Onion', severity: 'PREFERENCE' } as const;
+const BACON = { id: 'bacon', name: 'Bacon', severity: 'PREFERENCE' } as const;
+
+const onDone = jest.fn();
+const onDismiss = jest.fn();
+
+const sheet = (visible: boolean, foods: readonly AvoidedFood[] = []) => (
   <AvoidFoodSheet
     visible={visible}
     onDismiss={onDismiss}
-    avoided={new Map()}
-    onPick={onPick}
+    avoided={{ allergens: [], foods }}
+    onDone={onDone}
   />
 );
 
@@ -63,21 +62,25 @@ const searchFor = async (server: EdgeServer, term: string) => {
   await act(() => jest.advanceTimersByTimeAsync(0));
   await server.requested(SearchCatalogFoodsDocument);
   await server.answered(SearchCatalogFoodsDocument);
-  expect(screen.getByText('Bacon')).toBeTruthy();
+  expect(screen.getByText('Turkey Bacon')).toBeTruthy();
 };
 
-const pick = (name: string) => fireEvent.press(screen.getByText(name));
+const pick = (name: string) =>
+  fireEvent.press(
+    screen.getByLabelText(t('dietaryProfile.avoidNamed', { name })),
+  );
 
-const renderSheet = async () => {
-  const onDismiss = jest.fn();
-  const onPick = jest.fn();
+const done = () => fireEvent.press(screen.getByLabelText(t('labels.done')));
+
+const renderSheet = async (foods?: readonly AvoidedFood[]) => {
   const server = findingBacon();
-  renderOnDevice(sheet(true, onPick, onDismiss), { link: server.link });
+  const view = renderOnDevice(sheet(true, foods), { link: server.link });
   await searchFor(server, 'bacon');
-  return { onDismiss, onPick };
+  return view;
 };
 
 beforeEach(() => {
+  jest.clearAllMocks();
   jest.useFakeTimers();
 });
 
@@ -86,13 +89,6 @@ afterEach(() => {
 });
 
 describe('AvoidFoodSheet', () => {
-  it('names the choice of why the food is avoided', async () => {
-    await renderSheet();
-
-    const group = screen.getByLabelText(t('dietaryProfile.avoidSeverityLabel'));
-    expect(group).toHaveProp('accessibilityRole', 'radiogroup');
-  });
-
   it("lists each food found in the app's language, else by its own name", async () => {
     await renderSheet();
 
@@ -102,52 +98,64 @@ describe('AvoidFoodSheet', () => {
     });
   });
 
-  it('avoids the picked food by default and closes, taking one pick', async () => {
-    const { onDismiss, onPick } = await renderSheet();
+  it('shows a food picked with a choice of why, named by it, in place of the search', async () => {
+    await renderSheet();
 
     pick('Bacon');
-    pick('Turkey Bacon');
+
+    expect(
+      screen.getByTestId(profileTestIDs.foodSearchInput),
+    ).toHaveDisplayValue('');
+    expect(screen.queryByText('Turkey Bacon')).not.toBeOnTheScreen();
+    expect(screen.getByLabelText('Bacon')).toHaveProp(
+      'accessibilityRole',
+      'radiogroup',
+    );
+  });
+
+  it('hands over what is avoided, each for its own reason, once Done closes it', async () => {
+    await renderSheet([ONION]);
+
+    pick('Bacon');
+    fireEvent.press(
+      within(screen.getByTestId(profileTestIDs.avoidReason('onion'))).getByText(
+        t('dietaryProfile.avoidSeverity.allergy'),
+      ),
+    );
+    expect(onDone).not.toHaveBeenCalled();
+    done();
+    done();
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
-    expect(onPick).toHaveBeenCalledTimes(1);
-    expect(onPick).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'bacon', name: 'Bacon' }),
-      RestrictionSeverity.Preference,
+    expect(onDone.mock.calls).toEqual([
+      [
+        { allergens: [], foods: [BACON, { ...ONION, severity: 'ALLERGY' }] },
+        { allergens: [], foods: [ONION] },
+      ],
+    ]);
+  });
+
+  it('puts a food picked again first, for the reason it has', async () => {
+    const allergy = { ...BACON, severity: 'ALLERGY' } as const;
+    await renderSheet([ONION, allergy]);
+
+    pick('Bacon');
+    done();
+
+    expect(onDone).toHaveBeenCalledWith(
+      { allergens: [], foods: [allergy, ONION] },
+      expect.anything(),
     );
   });
 
-  it('records an allergy when that is chosen first', async () => {
-    const { onPick } = await renderSheet();
-
-    fireEvent.press(
-      screen.getByText(t('dietaryProfile.avoidSeverity.allergy')),
-    );
-    pick('Turkey Bacon');
-
-    expect(onPick).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'turkey-bacon' }),
-      RestrictionSeverity.Allergy,
-    );
-  });
-
-  it('opens again at the mildest severity', async () => {
-    const onPick = jest.fn();
-    const server = findingBacon();
-    const { rerender } = renderOnDevice(sheet(true, onPick), {
-      link: server.link,
-    });
-    fireEvent.press(
-      screen.getByText(t('dietaryProfile.avoidSeverity.allergy')),
-    );
-
-    rerender(sheet(false, onPick));
-    rerender(sheet(true, onPick));
-    await searchFor(server, 'bacon');
+  it('opens again on what is avoided, with nothing picked before kept', async () => {
+    const { rerender } = await renderSheet([ONION]);
     pick('Bacon');
 
-    expect(onPick).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'bacon' }),
-      RestrictionSeverity.Preference,
-    );
+    rerender(sheet(false, [ONION]));
+    rerender(sheet(true, [ONION]));
+
+    expect(screen.getByLabelText('Onion')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Bacon')).not.toBeOnTheScreen();
   });
 });

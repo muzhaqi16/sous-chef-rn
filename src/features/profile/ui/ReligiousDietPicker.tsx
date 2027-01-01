@@ -36,6 +36,11 @@ export const ReligiousDietPicker = ({
           />
         ))}
       </View>
+      {RELIGIOUS_DIET_OPTIONS.map(option => (
+        <Text key={option.value} role="caption" tone="secondary">
+          {t(`dietaryProfile.religiousDietCovers.${option.value}`)}
+        </Text>
+      ))}
       <Text role="caption" tone="secondary">
         {t('dietaryProfile.religiousDietPrivate')}
       </Text>

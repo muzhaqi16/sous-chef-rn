@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { alertService } from '#services/alertService';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
@@ -20,8 +19,8 @@ import {
 interface CookingPreferencesSheetProps {
   visible: boolean;
   onClose: () => void;
-  /** An emptied limit arrives as null, which clears it. */
-  onSave: (values: { maxCookTimeMinutes?: number | null }) => Promise<boolean>;
+  /** Closes the sheet and saves; an emptied limit arrives as null, which clears it. */
+  onSave: (values: { maxCookTimeMinutes?: number | null }) => void;
   initialValues?: { maxCookTimeMinutes?: number | null };
 }
 
@@ -36,7 +35,6 @@ const CookingPreferencesForm: React.FC<CookingPreferencesFormProps> = ({
   initialValues,
 }) => {
   const { t } = useTranslation('profile');
-  const [saving, setSaving] = useState(false);
   const stored = initialValues?.maxCookTimeMinutes;
   const {
     control,
@@ -48,23 +46,14 @@ const CookingPreferencesForm: React.FC<CookingPreferencesFormProps> = ({
   });
   useSheetUnsavedInput(isDirty);
 
-  const save = handleSubmit(async ({ cookTime }) => {
+  const save = handleSubmit(({ cookTime }) => {
     const updates: { maxCookTimeMinutes?: number | null } = {};
     const minutes = parseFractionalInput(cookTime);
     // Left blank sends nothing; emptied from a stored limit, it clears it.
     if (minutes !== null || stored != null)
       updates.maxCookTimeMinutes = minutes;
 
-    setSaving(true);
-    const success = await onSave(updates);
-    setSaving(false);
-
-    if (!success) {
-      alertService.alert(
-        t('labels.error'),
-        t('cookingPreferences.updateFailed'),
-      );
-    }
+    onSave(updates);
   }, reportValidationErrors);
 
   return (
@@ -77,7 +66,6 @@ const CookingPreferencesForm: React.FC<CookingPreferencesFormProps> = ({
             onPress: () => {
               void save();
             },
-            loading: saving,
           }}
         />
       </SheetHeaderSlot>

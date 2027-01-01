@@ -2,20 +2,31 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { isMilderSeverity, SEVERITY_LABEL_KEYS } from '#domain/dietary';
+import { INTOLERANCE_OPTIONS } from '#domain/dietary';
 import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { Text } from '#components/atoms/Text';
-import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { Sheet } from '#components/templates/Sheet';
+import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import {
+  answersDiffering,
+  lessenedIn,
+  type Avoided,
+} from '#features/profile/domain/dietaryAnswers';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { commonStyles } from '#styles/commonStyles';
-import { alertService } from '#services/alertService';
-import { avoidedLabel } from '#features/profile/utils/avoidedLabel';
-import { FoodPicker } from '#features/profile/ui/FoodPicker';
+import { avoidedLabels } from '#features/profile/utils/avoidedLabel';
+import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useOpening } from '#hooks/ui/useOpening';
+import { alertService } from '#services/alertService';
+import { destructiveConfirm } from '#services/destructiveConfirm';
+import { commonStyles } from '#styles/commonStyles';
+import { AllergenPicker } from './AllergenPicker';
+import { AvoidReason } from './AvoidReason';
+import { FoodPicker } from './FoodPicker';
 
 /** Mildest first: avoiding a food is the common case, so it leads. */
-const SEVERITIES: RestrictionSeverity[] = [
+const SEVERITIES: readonly RestrictionSeverity[] = [
   'PREFERENCE',
   'INTOLERANCE',
   'ALLERGY',
@@ -24,115 +35,213 @@ const SEVERITIES: RestrictionSeverity[] = [
 interface AvoidFoodSheetProps {
   visible: boolean;
   onDismiss: () => void;
-  /** Item ids already avoided, each with its reason; the suggestions leave them out. */
-  avoided: ReadonlyMap<string, RestrictionSeverity>;
-  /** Adds the food, telling a refusal itself: the sheet closes on the pick. */
-  onPick: (
-    food: { id: string; name: string },
-    severity: RestrictionSeverity,
-  ) => void;
+  /** What is avoided already, each with its reason: each opening starts from it. */
+  avoided: Avoided;
+  /** Offers the allergens too, over the foods; onboarding asks for them itself. */
+  withAllergens?: boolean;
+  /** What is avoided as Done is pressed, and as the sheet opened; it has closed. */
+  onDone: (given: Avoided, shown: Avoided) => void;
 }
 
-type AvoidFoodContentProps = Omit<AvoidFoodSheetProps, 'visible'>;
+type AvoidFoodContentProps = Omit<
+  AvoidFoodSheetProps,
+  'visible' | 'avoided'
+> & {
+  shown: Avoided;
+};
 
-/** One opening: the severity starts at the mildest, the search empty. */
+/** One opening: the picks stay the sheet's until Done, the search starts empty. */
 const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
   onDismiss,
-  avoided,
-  onPick,
+  shown,
+  withAllergens = false,
+  onDone,
 }) => {
   const { t } = useTranslation('profile');
-  const [severity, setSeverity] = useState<RestrictionSeverity>('PREFERENCE');
-  const [picked, setPicked] = useState(false);
-  // As on opening: the picked food leaving them would resize a closing sheet.
-  const [suggestedWithout] = useState(() => new Set(avoided.keys()));
+  const [given, setGiven] = useState(shown);
+  const [done, setDone] = useState(false);
+  useSheetUnsavedInput(answersDiffering(shown, given).size > 0);
 
-  /** An allergy is never made a preference by a pick alone: the control starts there. */
-  const confirmsMilder = (name: string, held: RestrictionSeverity) =>
-    new Promise<boolean>(resolve => {
-      alertService.alert(
-        avoidedLabel(t, name, held),
-        t('dietaryProfile.milderReasonConfirm'),
-        [
-          {
-            text: t('dietaryProfile.changeReason'),
-            style: 'destructive',
-            onPress: () => resolve(true),
-          },
-          {
-            text: t('labels.cancel'),
-            style: 'cancel',
-            onPress: () => resolve(false),
-          },
+  const finish = () => {
+    if (done) return;
+    setDone(true);
+    onDismiss();
+    onDone(given, shown);
+  };
+
+  /** An allergy is never made less of without being asked about by name. */
+  const handleDone = () => {
+    const lessened = avoidedLabels(t, lessenedIn(shown, given));
+    if (lessened.length === 0) {
+      finish();
+      return;
+    }
+    alertService.alert(
+      lessened.join(', '),
+      t('dietaryProfile.milderReasonConfirm'),
+      destructiveConfirm(t('labels.save'), finish),
+    );
+  };
+
+  /** Puts the food first, by the search, keeping the reason it has already. */
+  const pickFood = (food: { id: string; name: string }) =>
+    setGiven(current => {
+      const held = current.foods.find(({ id }) => id === food.id);
+      return {
+        ...current,
+        foods: [
+          held ?? { id: food.id, name: food.name, severity: 'PREFERENCE' },
+          ...current.foods.filter(({ id }) => id !== food.id),
         ],
-      );
+      };
     });
 
-  const handlePick = async (food: { id: string; name: string }) => {
-    if (picked) return;
-    const held = avoided.get(food.id);
-    if (held && isMilderSeverity(severity, held)) {
-      if (!(await confirmsMilder(food.name, held))) return;
-    }
-    setPicked(true);
-    onDismiss();
-    onPick(food, severity);
-  };
+  const pickedFoods =
+    given.foods.length > 0 ? (
+      <View style={styles.picked}>
+        {given.foods.map(({ id, name, severity }) => (
+          <AvoidReason
+            key={id}
+            name={name}
+            id={id}
+            severity={severity}
+            severities={SEVERITIES}
+            onChange={next =>
+              setGiven(current => ({
+                ...current,
+                foods: current.foods.map(food =>
+                  food.id === id ? { ...food, severity: next } : food,
+                ),
+              }))
+            }
+            onRemove={() =>
+              setGiven(current => ({
+                ...current,
+                foods: current.foods.filter(food => food.id !== id),
+              }))
+            }
+          />
+        ))}
+      </View>
+    ) : withAllergens ? (
+      <Text role="caption" tone="secondary">
+        {t('dietaryProfile.avoidFoodsEmpty')}
+      </Text>
+    ) : null;
 
   return (
     <View testID={profileTestIDs.avoidSheet} style={styles.content}>
+      <SheetHeaderSlot>
+        <SheetHeader
+          title={t(
+            withAllergens
+              ? 'dietaryProfile.avoidListTitle'
+              : 'dietaryProfile.avoidSheetTitle',
+          )}
+          onClose={onDismiss}
+          confirm={{
+            onPress: handleDone,
+            accessibilityLabel: t('labels.done'),
+          }}
+        />
+      </SheetHeaderSlot>
       <Text role="body" tone="secondary">
         {t('dietaryProfile.avoidHint')}
       </Text>
-      <SegmentedControl
-        accessibilityLabel={t('dietaryProfile.avoidSeverityLabel')}
-        options={SEVERITIES}
-        value={severity}
-        onChange={setSeverity}
-        formatLabel={option => {
-          const key = SEVERITY_LABEL_KEYS[option];
-          return key ? t(key) : t('labels.unknown');
-        }}
-        testID={profileTestIDs.avoidSeverity}
-      />
       <FoodPicker
         rowLabel={name => t('dietaryProfile.avoidNamed', { name })}
-        suggestedWithout={suggestedWithout}
-        onPick={food => {
-          void handlePick(food);
-        }}
+        onPick={pickFood}
+        picked={pickedFoods}
+        suggestedWithout={
+          withAllergens ? undefined : new Set(given.foods.map(({ id }) => id))
+        }
+        alsoFinds={
+          withAllergens
+            ? {
+                placeholder: t('dietaryProfile.avoidSearchPlaceholder'),
+                render: searchTerm => (
+                  <AllergensFound
+                    searchTerm={searchTerm}
+                    picked={given.allergens}
+                    onChange={allergens =>
+                      setGiven(current => ({ ...current, allergens }))
+                    }
+                  />
+                ),
+              }
+            : undefined
+        }
+      />
+    </View>
+  );
+};
+
+/** The allergens a search names, or all of them before one; none, nothing. */
+const AllergensFound: React.FC<{
+  searchTerm: string;
+  picked: Avoided['allergens'];
+  onChange: (picked: Avoided['allergens']) => void;
+}> = ({ searchTerm, picked, onChange }) => {
+  const { t } = useTranslation('profile');
+  const found = useLocalSearch(INTOLERANCE_OPTIONS, searchTerm, [
+    ({ labelKey }) => t(labelKey),
+  ]);
+  if (found.length === 0) return null;
+  return (
+    <View style={styles.allergens}>
+      <Text role="label" tone="secondary">
+        {t('dietaryProfile.allergensTitle')}
+      </Text>
+      <AllergenPicker
+        picked={picked}
+        onChange={onChange}
+        severities={SEVERITIES}
+        startsAs="ALLERGY"
+        offered={found.map(({ value }) => value)}
       />
     </View>
   );
 };
 
 /**
- * Picks a catalog food to avoid, with the search in a sheet so its results
- * stay above the keyboard. The server stores the pick as its root, so avoiding
- * bacon avoids every kind of bacon. The profile and onboarding share it.
+ * Picks what to avoid, each for its own reason: catalog foods, and with
+ * `withAllergens` the allergens. The server stores a food as its root, so
+ * avoiding bacon avoids every kind of bacon. The profile and onboarding share it.
  */
 export const AvoidFoodSheet: React.FC<AvoidFoodSheetProps> = ({
   visible,
+  avoided,
   ...content
 }) => {
-  const { t } = useTranslation('profile');
-  const opening = useOpening(visible);
+  const opening = useOpening(visible, avoided);
 
   return (
     <Sheet
       mode="form"
       visible={visible}
       onDismiss={content.onDismiss}
-      title={t('dietaryProfile.avoidSheetTitle')}
+      headerFromContent
       contentContainerStyle={commonStyles.bottomSheetContent}
     >
-      {opening ? <AvoidFoodContent key={opening.id} {...content} /> : null}
+      {opening ? (
+        <AvoidFoodContent
+          key={opening.id}
+          {...content}
+          shown={opening.payload ?? avoided}
+        />
+      ) : null}
     </Sheet>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
   content: {
+    gap: theme.layout.stackGap,
+  },
+  allergens: {
+    gap: theme.spacing.sm,
+  },
+  picked: {
     gap: theme.layout.stackGap,
   },
 }));

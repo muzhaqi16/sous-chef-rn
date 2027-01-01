@@ -86,12 +86,17 @@ export const useDietaryProfile = () => {
 
   const writes = useRestrictionWrites(shownRestrictions ?? []);
 
-  const updateDietaryProfile = async (updates: DietaryProfileChanges) => {
+  /** `failed` is what a refusal says, where a screen has words for it. */
+  const updateDietaryProfile = async (
+    updates: DietaryProfileChanges,
+    failed?: string,
+  ) => {
     // Null clears a field, as the API reads it; a field left out is kept.
     const input = dietaryProfileInputOf(updates);
     const settled = await updateProfile.send(
       { input },
       { userId: user?.id, fields: input },
+      failed === undefined ? undefined : { settle: { fallback: failed } },
     );
     return settled.status !== 'failed';
   };

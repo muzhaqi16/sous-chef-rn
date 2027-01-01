@@ -125,6 +125,25 @@ async function pickIn(section: string, chips: string[]) {
   await press(t('labels.done'));
 }
 
+/** Types a food's name in the open sheet, and waits for the catalog's answer. */
+async function searchFoods(server: EdgeServer, term: string, times = 1) {
+  jest.useFakeTimers();
+  fireEvent.changeText(
+    screen.getByTestId(profileTestIDs.foodSearchInput),
+    term,
+  );
+  await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
+  await act(() => jest.advanceTimersByTimeAsync(0));
+  jest.useRealTimers();
+  await server.answered(SearchCatalogFoodsDocument, times);
+}
+
+/** A server whose catalog finds `foods`, for any term. */
+const finding = (...foods: readonly { id: string; name: string }[]) =>
+  new EdgeServer().answers(SearchCatalogFoodsDocument, {
+    searchItemsConnection: { edges: foods.map(node => ({ node })) },
+  });
+
 /** A server that saves the profile as it stands. */
 const savingProfile = () =>
   new EdgeServer().answers(UpdateDietaryProfileDocument, {
@@ -161,6 +180,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   useStore.setState({ user: null });
 });
 
@@ -171,24 +191,16 @@ const SHEETS = [
     'dietaryProfile.dietSheetTitle',
   ],
   [
-    t('labels.addNamed', { name: t('dietaryProfile.constraintsTitle') }),
-    'dietaryProfile.constraintsSheetTitle',
-  ],
-  [
-    t('labels.addNamed', { name: t('labels.allergiesIntolerances') }),
-    'dietaryProfile.intolerancesSheetTitle',
-  ],
-  [
     t('labels.addNamed', { name: t('dietaryProfile.goalsTitle') }),
     'dietaryProfile.goalsSheetTitle',
   ],
   [
-    t('labels.addNamed', { name: t('dietaryProfile.avoidTitle') }),
-    'dietaryProfile.avoidSheetTitle',
+    t('labels.addNamed', { name: t('dietaryProfile.avoidListTitle') }),
+    'dietaryProfile.avoidListTitle',
   ],
   [
     t('labels.addNamed', { name: t('dislikedFoods.title') }),
-    'dislikedFoods.sheetTitle',
+    'dislikedFoods.title',
   ],
   [
     t('a11y.editNamed', { name: t('labels.cookingPreferences') }),
@@ -211,6 +223,40 @@ describe('the dietary profile', () => {
       expect(bars).toHaveLength(1);
       expect(bars[0]).toHaveTextContent(t(title));
     }
+  });
+
+  it('lists what is held, saying how strict an allergy or intolerance is', async () => {
+    await openDietary({
+      restrictions: [
+        { id: 'r-vegan', diet: 'VEGAN' },
+        { id: 'r-gluten', diet: 'GLUTEN_FREE' },
+        { id: 'r-carb', healthGoal: 'LOW_CARB', severity: 'GOAL' },
+        { id: 'r-peanut', intolerance: 'PEANUT', severity: 'ALLERGY' },
+        { id: 'r-dairy', intolerance: 'DAIRY', severity: 'INTOLERANCE' },
+        { id: 'r-bacon', item: { id: 'bacon', name: 'Bacon' } },
+      ],
+    });
+
+    for (const name of [
+      'Vegan',
+      'Gluten free',
+      'Low carb',
+      'Peanut (allergy)',
+      'Dairy (intolerance)',
+      'Bacon',
+    ]) {
+      expect(
+        screen.getByRole('button', { name: t('a11y.removeNamed', { name }) }),
+      ).toBeVisible();
+    }
+  });
+
+  it('says what each empty section is for', async () => {
+    await openDietary({ restrictions: [] });
+
+    expect(screen.getByText(t('dietaryProfile.dietEmpty'))).toBeVisible();
+    expect(screen.getByText(t('dietaryProfile.avoidEmpty'))).toBeVisible();
+    expect(screen.getByText(t('dietaryProfile.goalsEmpty'))).toBeVisible();
   });
 
   it('says it is loading, never that nothing is avoided, until its restrictions are read', async () => {
@@ -341,7 +387,7 @@ describe('a restriction', () => {
         ),
       });
 
-      await pickIn(t('dietaryProfile.constraintsTitle'), PICKED);
+      await pickIn(t('labels.diet'), PICKED);
       await server.answered(BulkUpdateDietaryRestrictionsDocument);
 
       expect(restrictionSaves(server)).toMatchObject([
@@ -356,21 +402,21 @@ describe('a restriction', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('is told when refused, the rest saved, and goes alone on another Done', async () => {
+    it('is told when refused, the rest saved, and goes alone when picked again', async () => {
       const server = await openDietary({
         server: refusingLowFodmap().holds(AddDietaryRestrictionDocument),
       });
 
-      await pickIn(t('dietaryProfile.constraintsTitle'), PICKED);
+      await pickIn(t('labels.diet'), PICKED);
       await server.answered(BulkUpdateDietaryRestrictionsDocument);
 
       expect(alertService.alert).toHaveBeenLastCalledWith(
         t('labels.error'),
-        t('dietaryProfile.addConstraintsFailed'),
+        t('dietaryProfile.updateDietFailed'),
       );
       expect(listed()).toEqual(PICKED.slice(0, 1));
 
-      await press(t('labels.done'));
+      await pickIn(t('labels.diet'), PICKED.slice(1));
       await server.receives(AddDietaryRestrictionDocument);
       expect(restrictionSaves(server).slice(1)).toMatchObject([
         [{ newRestriction: { restrictionKind: { diet: 'LOW_FODMAP' } } }],
@@ -388,7 +434,7 @@ describe('a restriction', () => {
         ),
         queued: true,
       });
-      await pickIn(t('dietaryProfile.constraintsTitle'), PICKED);
+      await pickIn(t('labels.diet'), PICKED);
       await server.answered(BulkUpdateDietaryRestrictionsDocument);
       expect(listed()).toEqual(PICKED);
 
@@ -403,7 +449,8 @@ describe('a restriction', () => {
   });
 });
 
-describe('an avoided food picked again', () => {
+describe('what the person avoids', () => {
+  const AVOIDED = t('dietaryProfile.avoidListTitle');
   const PEANUTS = { id: 'peanuts', name: 'Peanuts' };
   const avoided = {
     id: 'r-peanuts',
@@ -411,14 +458,27 @@ describe('an avoided food picked again', () => {
     severity: 'PREFERENCE',
   } as const;
 
-  /** Finds peanuts; what becomes of a new reason is each case's own. */
-  const catalog = () =>
-    new EdgeServer().answers(SearchCatalogFoodsDocument, {
-      searchItemsConnection: { edges: [{ node: PEANUTS }] },
-    });
+  const openSheet = () => press(t('labels.addNamed', { name: AVOIDED }));
+
+  /** Gives `id`, an allergen's value or a food's id, another reason. */
+  const giveReason = (id: string, reason: string) =>
+    userEvent
+      .setup()
+      .press(
+        within(screen.getByTestId(profileTestIDs.avoidReason(id))).getByText(
+          reason,
+        ),
+      );
+
+  /** Changes the reason peanuts are avoided for, and saves it. */
+  const changeReason = async (reason: string) => {
+    await openSheet();
+    await giveReason(PEANUTS.id, reason);
+    await press(t('labels.done'));
+  };
 
   /** Changes the reason as the server does: on the restriction it holds. */
-  const changing = (server = catalog()) =>
+  const changing = (server = new EdgeServer()) =>
     server.answersFrom(UpdateDietaryRestrictionDocument, ({ input }) => ({
       updateRestriction: {
         __typename: 'UpdateRestrictionPayload',
@@ -434,47 +494,123 @@ describe('an avoided food picked again', () => {
       },
     }));
 
-  /** Opens the avoid sheet, finds peanuts and picks them for `reason`. */
-  const pickPeanuts = async (server: EdgeServer, reason: string) => {
-    await press(t('labels.addNamed', { name: t('dietaryProfile.avoidTitle') }));
-    jest.useFakeTimers();
-    fireEvent.press(
-      within(screen.getByTestId(profileTestIDs.avoidSeverity)).getByText(
-        reason,
-      ),
-    );
-    fireEvent.changeText(
-      screen.getByTestId(profileTestIDs.foodSearchInput),
-      'peanuts',
-    );
-    await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    jest.useRealTimers();
-    await server.answered(SearchCatalogFoodsDocument);
-    await press(t('dietaryProfile.avoidNamed', { name: PEANUTS.name }));
-  };
-
-  const listed = () =>
+  const listed = (name = PEANUTS.name) =>
     screen
-      .queryAllByRole('button', { name: /^Remove Peanuts/ })
+      .queryAllByRole('button', { name: new RegExp(`^Remove ${name}`) })
       .map(chip => chip.props.accessibilityLabel);
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
 
   const PREFERENCE = t('a11y.removeNamed', { name: PEANUTS.name });
   const ALLERGY = t('a11y.removeNamed', {
     name: t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
   });
 
-  it('is listed once, for the new reason, and never taken off', async () => {
+  it('finds an allergen before any food, and saves it as an allergy', async () => {
+    const server = await openDietary({
+      server: finding({ id: 'paella', name: 'Paella with Seafood' }).holds(
+        AddDietaryRestrictionDocument,
+      ),
+    });
+
+    await openSheet();
+    await searchFoods(server, 'seafood');
+    const found = JSON.stringify(screen.toJSON());
+    expect(found.indexOf('"Seafood"')).toBeLessThan(
+      found.indexOf('"Paella with Seafood"'),
+    );
+    expect(
+      screen.queryByRole('button', { name: t('recipes.intolerance.DAIRY') }),
+    ).not.toBeOnTheScreen();
+    await press(t('recipes.intolerance.SEAFOOD'));
+    await press(t('labels.done'));
+    await server.receives(AddDietaryRestrictionDocument);
+
+    expect(
+      screen.queryByTestId(profileTestIDs.avoidSheet),
+    ).not.toBeOnTheScreen();
+    expect(listed('Seafood')).toEqual(['Remove Seafood (allergy)']);
+    expect(restrictionSaves(server)).toMatchObject([
+      [
+        {
+          newRestriction: {
+            restrictionKind: { intolerance: 'SEAFOOD' },
+            severity: 'ALLERGY',
+          },
+        },
+      ],
+    ]);
+  });
+
+  it('is saved in one request, each pick for its own reason, one refused told by name', async () => {
+    const server = await openDietary({
+      server: finding(PEANUTS).answersFrom(
+        BulkUpdateDietaryRestrictionsDocument,
+        ({ input }) =>
+          restrictionsAnswered(input, ({ newRestriction }) =>
+            newRestriction?.restrictionKind.itemId === PEANUTS.id
+              ? 'VALIDATION_FAILED'
+              : null,
+          ),
+      ),
+    });
+
+    await openSheet();
+    await press(t('recipes.intolerance.DAIRY'));
+    await giveReason('DAIRY', t('dietaryProfile.avoidSeverity.intolerance'));
+    await searchFoods(server, 'peanuts');
+    await press(t('dietaryProfile.avoidNamed', { name: PEANUTS.name }));
+    await press(t('labels.done'));
+    await server.answered(BulkUpdateDietaryRestrictionsDocument);
+
+    expect(restrictionSaves(server)).toMatchObject([
+      [
+        {
+          newRestriction: {
+            restrictionKind: { intolerance: 'DAIRY' },
+            severity: 'INTOLERANCE',
+          },
+        },
+        {
+          newRestriction: {
+            restrictionKind: { itemId: PEANUTS.id },
+            severity: 'PREFERENCE',
+          },
+        },
+      ],
+    ]);
+    expect(listed('Dairy')).toEqual(['Remove Dairy (intolerance)']);
+    expect(listed()).toEqual([]);
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      t('dietaryProfile.avoidSaveFailed', { names: PEANUTS.name }),
+    );
+  });
+
+  it('makes an intolerance an allergy', async () => {
+    const server = await openDietary({
+      restrictions: [
+        { id: 'r-dairy', intolerance: 'DAIRY', severity: 'INTOLERANCE' },
+      ],
+      server: new EdgeServer().holds(UpdateDietaryRestrictionDocument),
+    });
+
+    await openSheet();
+    await giveReason('DAIRY', t('dietaryProfile.avoidSeverity.allergy'));
+    await press(t('labels.done'));
+    await server.receives(UpdateDietaryRestrictionDocument);
+
+    expect(listed('Dairy')).toEqual(['Remove Dairy (allergy)']);
+    expect(server.requestsFor(UpdateDietaryRestrictionDocument)).toEqual([
+      { input: { id: 'r-dairy', severity: 'ALLERGY' } },
+    ]);
+  });
+
+  it('is listed once for a new reason, and never taken off', async () => {
     const server = await openDietary({
       restrictions: [avoided],
       server: changing().holds(UpdateDietaryRestrictionDocument),
     });
 
-    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+    await changeReason(t('dietaryProfile.avoidSeverity.allergy'));
     await server.receives(UpdateDietaryRestrictionDocument);
     expect(
       screen.queryByTestId(profileTestIDs.avoidSheet),
@@ -494,13 +630,13 @@ describe('an avoided food picked again', () => {
 
   describe('while the server is out of reach', () => {
     /** The new reason never arrives the first time; `then` answers its replay. */
-    const pickedUnreached = async (
+    const changedUnreached = async (
       then: (server: EdgeServer) => EdgeServer,
     ) => {
       const server = await openDietary({
         restrictions: [avoided],
         server: then(
-          catalog().fails(
+          new EdgeServer().fails(
             UpdateDietaryRestrictionDocument,
             new NetworkRequestError('Network request failed'),
             { times: 1 },
@@ -508,13 +644,13 @@ describe('an avoided food picked again', () => {
         ),
         queued: true,
       });
-      await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+      await changeReason(t('dietaryProfile.avoidSeverity.allergy'));
       await server.answered(UpdateDietaryRestrictionDocument);
       return server;
     };
 
     it('is listed for the new reason, sent once it can be', async () => {
-      const server = await pickedUnreached(changing);
+      const server = await changedUnreached(changing);
       expect(listed()).toEqual([ALLERGY]);
 
       await queueDrained();
@@ -529,7 +665,7 @@ describe('an avoided food picked again', () => {
     });
 
     it('stays avoided for the old reason when the new one is refused, and is told by name', async () => {
-      await pickedUnreached(edge =>
+      await changedUnreached(edge =>
         edge.fails(UpdateDietaryRestrictionDocument, aRefusal('FORBIDDEN')),
       );
 
@@ -543,26 +679,45 @@ describe('an avoided food picked again', () => {
     });
   });
 
-  it('takes a milder reason only once that is confirmed', async () => {
+  it('takes a milder reason for an allergy only once that is confirmed', async () => {
     const server = await openDietary({
       restrictions: [{ ...avoided, severity: 'ALLERGY' }],
       server: changing(),
     });
 
-    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.preference'));
+    await changeReason(t('dietaryProfile.avoidSeverity.preference'));
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('dietaryProfile.avoidAllergy', { name: PEANUTS.name }),
       t('dietaryProfile.milderReasonConfirm'),
       expect.any(Array),
     );
-    await answerAlert(t('labels.cancel'));
-    expect(listed()).toEqual([ALLERGY]);
+    expect(screen.getByTestId(profileTestIDs.avoidSheet)).toBeVisible();
     expect(server.requestsFor(UpdateDietaryRestrictionDocument)).toEqual([]);
 
-    await press(t('dietaryProfile.avoidNamed', { name: PEANUTS.name }));
-    await answerAlert(t('dietaryProfile.changeReason'));
+    await answerAlert(t('labels.save'));
     await server.answered(UpdateDietaryRestrictionDocument);
     expect(listed()).toEqual([PREFERENCE]);
+  });
+
+  it('loses an allergy deselected only once that is confirmed', async () => {
+    const server = await openDietary({
+      restrictions: [
+        { id: 'r-dairy', intolerance: 'DAIRY', severity: 'ALLERGY' },
+      ],
+      server: new EdgeServer().holds(RemoveDietaryRestrictionDocument),
+    });
+
+    await openSheet();
+    await press(t('recipes.intolerance.DAIRY'));
+    await press(t('labels.done'));
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
+    await answerAlert(t('labels.save'));
+    await server.receives(RemoveDietaryRestrictionDocument);
+
+    expect(listed('Dairy')).toEqual([]);
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([
+      { input: { id: 'r-dairy', expectedSeverity: 'ALLERGY' } },
+    ]);
   });
 
   it('stays as it is for the same reason, with nothing sent', async () => {
@@ -571,14 +726,13 @@ describe('an avoided food picked again', () => {
       server: changing(),
     });
 
-    await pickPeanuts(server, t('dietaryProfile.avoidSeverity.preference'));
+    await changeReason(t('dietaryProfile.avoidSeverity.preference'));
 
     expect(listed()).toEqual([PREFERENCE]);
     expect(
       screen.queryByTestId(profileTestIDs.avoidSheet),
     ).not.toBeOnTheScreen();
-    expect(server.requestsFor(UpdateDietaryRestrictionDocument)).toEqual([]);
-    expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([]);
+    expect(server.received).toEqual([]);
   });
 
   it.each([
@@ -592,19 +746,23 @@ describe('an avoided food picked again', () => {
       'VERSION_CONFLICT',
       t('errors.changedElsewhereLatestShown'),
     ],
-    ['refused', 'FORBIDDEN', t('dietaryProfile.changeReasonFailed')],
+    [
+      'refused',
+      'FORBIDDEN',
+      t('dietaryProfile.avoidSaveFailed', { names: PEANUTS.name }),
+    ],
   ] as const)(
     'says what became of a new reason for one %s',
     async (_case, code, told) => {
       const server = await openDietary({
         restrictions: [avoided],
-        server: catalog().fails(
+        server: new EdgeServer().fails(
           UpdateDietaryRestrictionDocument,
           aRefusal(code),
         ),
       });
 
-      await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+      await changeReason(t('dietaryProfile.avoidSeverity.allergy'));
       await server.answered(UpdateDietaryRestrictionDocument);
 
       expect(alertService.alert).toHaveBeenLastCalledWith(
@@ -621,47 +779,41 @@ describe("a food the person doesn't like", () => {
   const OLIVES = { id: 'olives', name: 'Olives' };
   const LIST = t('dislikedFoods.title');
   const NOTE = t('dislikedFoods.note', {
-    list: t('dietaryProfile.avoidTitle'),
+    list: t('dietaryProfile.avoidListTitle'),
   });
   const ADD = t('labels.addNamed', { name: LIST });
   const FULL = t('dislikedFoods.full', { max: 100 });
 
-  /** Finds mushrooms, and records what it is sent. */
+  /** Finds mushrooms and olives, and records what it is sent. */
   const catalog = () =>
-    new EdgeServer()
-      .answers(SearchCatalogFoodsDocument, {
-        searchItemsConnection: { edges: [{ node: MUSHROOMS }] },
-      })
-      .answersFrom(UpdateFoodDislikeDocument, ({ input }) => ({
+    finding(MUSHROOMS, OLIVES).answersFrom(
+      UpdateFoodDislikeDocument,
+      ({ input }) => ({
         updateFoodDislike: {
           __typename: 'UpdateFoodDislikePayload',
           itemId: input.itemId,
           isDisliked: input.isDisliked,
         },
-      }));
+      }),
+    );
 
-  /** Opens the list's sheet, finds mushrooms and picks them. */
-  const pickMushrooms = async (server: EdgeServer) => {
+  /** Opens the list's sheet and picks `foods`, a search for each, then saves. */
+  const pickFoods = async (
+    server: EdgeServer,
+    foods: readonly { name: string }[],
+    searched = 0,
+  ) => {
     const list = t('dislikedFoods.title');
     await press(t('labels.addNamed', { name: list }));
-    jest.useFakeTimers();
-    fireEvent.changeText(
-      screen.getByTestId(profileTestIDs.foodSearchInput),
-      'mushrooms',
-    );
-    await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    jest.useRealTimers();
-    await server.answered(SearchCatalogFoodsDocument);
-    await press(t('dislikedFoods.pickNamed', { name: MUSHROOMS.name, list }));
+    for (const [at, { name }] of foods.entries()) {
+      await searchFoods(server, name, searched + at + 1);
+      await press(t('dislikedFoods.pickNamed', { name, list }));
+    }
+    await press(t('labels.done'));
   };
 
   const chips = (name: string) =>
     screen.queryAllByRole('button', { name: t('a11y.removeNamed', { name }) });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
 
   it.each([
     ['none', []],
@@ -701,7 +853,7 @@ describe("a food the person doesn't like", () => {
 
     expect(
       screen.getByText(
-        t('dislikedFoods.hint', { list: t('dietaryProfile.avoidTitle') }),
+        t('dislikedFoods.hint', { list: t('dietaryProfile.avoidListTitle') }),
       ),
     ).toBeVisible();
     expect(
@@ -717,7 +869,7 @@ describe("a food the person doesn't like", () => {
     });
     expect(chips(MUSHROOMS.name)).toHaveLength(1);
 
-    await pickMushrooms(server);
+    await pickFoods(server, [MUSHROOMS]);
     await server.receives(UpdateFoodDislikeDocument);
     expect(
       screen.queryByTestId(profileTestIDs.foodSearchInput),
@@ -731,6 +883,30 @@ describe("a food the person doesn't like", () => {
     expect(server.requestsFor(UpdateFoodDislikeDocument)).toEqual([
       { input: { itemId: MUSHROOMS.id, isDisliked: true } },
     ]);
+  });
+
+  it('is added with the others picked', async () => {
+    const server = await openDietary({ server: catalog() });
+
+    await pickFoods(server, [MUSHROOMS, OLIVES]);
+    await server.answered(UpdateFoodDislikeDocument, 2);
+
+    expect(chips(MUSHROOMS.name)).toHaveLength(1);
+    expect(chips(OLIVES.name)).toHaveLength(1);
+  });
+
+  it('is refused as it is picked where the others picked fill the list', async () => {
+    const server = await openDietary({
+      disliked: aFullList().slice(1),
+      server: catalog(),
+    });
+
+    await pickFoods(server, [MUSHROOMS, OLIVES]);
+    await server.answered(UpdateFoodDislikeDocument);
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(LIST, FULL);
+    expect(chips(MUSHROOMS.name)).toHaveLength(1);
+    expect(chips(OLIVES.name)).toEqual([]);
   });
 
   it('is taken off with no connection, once confirmed', async () => {
@@ -789,7 +965,7 @@ describe("a food the person doesn't like", () => {
       }),
     });
 
-    await pickMushrooms(server);
+    await pickFoods(server, [MUSHROOMS]);
     await server.answered(UpdateFoodDislikeDocument);
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
@@ -798,7 +974,7 @@ describe("a food the person doesn't like", () => {
     expect(chips(MUSHROOMS.name)).toEqual([]);
 
     await inLanguage('es', async () => {
-      await pickMushrooms(server);
+      await pickFoods(server, [MUSHROOMS], 1);
       await server.answered(UpdateFoodDislikeDocument, 2);
       expect(alertService.alert).toHaveBeenLastCalledWith(
         t('labels.error'),
@@ -896,7 +1072,9 @@ describe('an avoided food moved to the foods not liked', () => {
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
-      t('dislikedFoods.moveFailed', { list: t('dietaryProfile.avoidTitle') }),
+      t('dislikedFoods.moveFailed', {
+        list: t('dietaryProfile.avoidListTitle'),
+      }),
     );
     expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
     await press(chip(MUSHROOMS.name));
@@ -959,6 +1137,19 @@ describe('a diet change', () => {
     );
     expect(chip(t('labels.vegan'))).not.toBeOnTheScreen();
     expect(chip(t('labels.vegetarian'))).toBeOnTheScreen();
+  });
+
+  it('keeps one animal-food diet, with an eating style beside it', async () => {
+    const server = await openDietary({
+      server: new EdgeServer().holds(BulkUpdateDietaryRestrictionsDocument),
+    });
+
+    await pickIn(t('labels.diet'), [t('recipes.diet.KETO'), t('labels.vegan')]);
+    await server.receives(BulkUpdateDietaryRestrictionsDocument);
+
+    expect(chip(t('recipes.diet.KETO'))).toBeOnTheScreen();
+    expect(chip(t('labels.vegan'))).toBeOnTheScreen();
+    expect(chip(t('labels.vegetarian'))).not.toBeOnTheScreen();
   });
 
   it('keeps one of several diets dropped that the server would not remove, and says so', async () => {
@@ -1027,21 +1218,48 @@ describe('its settings', () => {
     ]);
   });
 
+  it('says what each religious diet covers', async () => {
+    await openDietary();
+
+    expect(
+      screen.getByText(t('dietaryProfile.religiousDietCovers.HALAL')),
+    ).toBeVisible();
+    expect(
+      screen.getByText(t('dietaryProfile.religiousDietCovers.KOSHER')),
+    ).toBeVisible();
+  });
+
   it.each([
     [
       'cooking preferences',
       'labels.cookingPreferences',
       'cookingPreferences.cookTimePlaceholder',
+      'cookingPreferences.updateFailed',
     ],
-    ['macro targets', 'macroTargets.title', 'macroTargets.caloriesPlaceholder'],
-  ] as const)('closes the %s editor once saved', async (_, name, field) => {
-    const server = await openDietary({ server: savingProfile() });
-    await press(t('a11y.editNamed', { name: t(name) }));
-    expect(screen.getByPlaceholderText(t(field))).toBeVisible();
+    [
+      'macro targets',
+      'macroTargets.title',
+      'macroTargets.caloriesPlaceholder',
+      'macroTargets.updateFailed',
+    ],
+  ] as const)(
+    'closes the %s editor as it saves, and says when that is refused',
+    async (_, name, field, failed) => {
+      const server = await openDietary({
+        server: savingProfile().holds(UpdateDietaryProfileDocument),
+      });
+      await press(t('a11y.editNamed', { name: t(name) }));
+      fireEvent.changeText(screen.getByPlaceholderText(t(field)), '60');
+      await press(t('labels.save'));
+      await server.receives(UpdateDietaryProfileDocument);
+      expect(screen.queryByPlaceholderText(t(field))).not.toBeOnTheScreen();
 
-    await press(t('labels.save'));
-    await server.answered(UpdateDietaryProfileDocument);
+      server.fails(UpdateDietaryProfileDocument, new Error('boom'));
+      await server.release(UpdateDietaryProfileDocument);
 
-    expect(screen.queryByPlaceholderText(t(field))).not.toBeOnTheScreen();
-  });
+      expect(jest.mocked(alertService.alert).mock.calls).toEqual([
+        [t('labels.error'), t(failed)],
+      ]);
+    },
+  );
 });

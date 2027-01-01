@@ -13,7 +13,7 @@ import { CookingPreferencesSheet } from '#features/profile/components/CookingPre
 const t = translateIn('profile');
 
 const onClose = jest.fn();
-const onSave = jest.fn(() => Promise.resolve(true));
+const onSave = jest.fn();
 
 type Stored = { maxCookTimeMinutes?: number | null };
 
@@ -83,18 +83,6 @@ describe('CookingPreferencesSheet', () => {
       expect(onSave).not.toHaveBeenCalled();
     },
   );
-
-  it('says a refused save failed, and stays open on what was typed', async () => {
-    onSave.mockResolvedValueOnce(false);
-    render(sheet());
-    fireEvent.changeText(cookTime(), '40');
-    await save();
-    expect(alertService.alert).toHaveBeenCalledWith(
-      t('labels.error'),
-      t('cookingPreferences.updateFailed'),
-    );
-    expect(cookTime()).toHaveDisplayValue('40');
-  });
 
   it('opens fresh: what was typed and its error go with the closing', async () => {
     const view = render(sheet({ initialValues: { maxCookTimeMinutes: 60 } }));

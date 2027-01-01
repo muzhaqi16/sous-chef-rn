@@ -1,14 +1,16 @@
 import type { Diet } from '#domain/diet';
 import {
-  CONSTRAINT_DIET_OPTIONS,
+  DIET_OPTIONS,
   HEALTH_GOAL_OPTIONS,
-  INTOLERANCE_OPTIONS,
-  LIFESTYLE_DIET_OPTIONS,
-  isLifestyleDiet,
+  restrictionLabel,
   restrictionLabelKey,
   type DietaryOption,
 } from '#domain/dietary';
 import type { TranslateFn } from '#i18n';
+import {
+  avoidedIn,
+  type Avoided,
+} from '#features/profile/domain/dietaryAnswers';
 import type { ShownRestriction } from '#features/profile/hooks/useDietaryProfile';
 import { avoidedLabel } from '#features/profile/utils/avoidedLabel';
 
@@ -18,38 +20,23 @@ export type SectionRestriction = Pick<
   'id' | 'diet' | 'intolerance' | 'healthGoal' | 'item' | 'severity'
 >;
 
-const holdsLifestyleDiet = ({ diet }: SectionRestriction) =>
-  diet !== null && isLifestyleDiet(diet);
-
-const holdsConstraint = ({ diet }: SectionRestriction) =>
-  diet !== null && !isLifestyleDiet(diet);
-
-/** The diets held one per group, which the diet sheet starts from. */
-export const lifestyleDietsOf = (
-  restrictions: readonly SectionRestriction[],
-): Diet[] =>
-  restrictions
-    .filter(holdsLifestyleDiet)
-    .flatMap(({ diet }) => (diet ? [diet] : []));
-
 /** What a new pick of diets adds, and the rows of those it drops. */
 export const dietChanges = (
   restrictions: readonly SectionRestriction[],
   picked: readonly Diet[],
-): { added: Diet[]; removedIds: string[] } => {
-  const held = lifestyleDietsOf(restrictions);
-  return {
-    added: picked.filter(diet => !held.includes(diet)),
-    removedIds: restrictions
-      .filter(holdsLifestyleDiet)
-      .flatMap(({ id, diet }) => (diet && !picked.includes(diet) ? [id] : [])),
-  };
-};
+): { added: Diet[]; removedIds: string[] } => ({
+  added: picked.filter(
+    picking => !restrictions.some(({ diet }) => diet === picking),
+  ),
+  removedIds: restrictions.flatMap(({ id, diet }) =>
+    diet && !picked.includes(diet) ? [id] : [],
+  ),
+});
 
 /**
- * A person's restrictions under the profile's five headings, and what each may
- * still add. The diet sheet offers every diet, as a pick there may replace one;
- * the others leave out what is held.
+ * A person's restrictions under the profile's three headings, and what their
+ * sheets start from. The diet sheet offers every diet, as a pick there may
+ * replace one; the goals leave out what is held.
  */
 export function restrictionSections(
   restrictions: readonly SectionRestriction[],
@@ -59,39 +46,13 @@ export function restrictionSections(
     rows.map(row => ({ id: row.id, label: t(restrictionLabelKey(row)) }));
   const offered = <T extends string>(options: readonly DietaryOption<T>[]) =>
     options.map(({ value, labelKey }) => ({ id: value, label: t(labelKey) }));
-
-  const avoided = restrictions.flatMap(({ id, item, severity }) =>
-    item ? [{ id, item, severity }] : [],
-  );
+  const avoided: Avoided = avoidedIn(restrictions);
 
   return {
     diet: {
-      held: named(restrictions.filter(holdsLifestyleDiet)),
-      offered: offered(LIFESTYLE_DIET_OPTIONS),
-    },
-    constraint: {
-      held: named(restrictions.filter(holdsConstraint)),
-      offered: offered(
-        CONSTRAINT_DIET_OPTIONS.filter(
-          ({ value }) => !restrictions.some(({ diet }) => diet === value),
-        ),
-      ),
-    },
-    intolerance: {
-      // An allergen or avoided food says how strict it is: the profile is where
-      // the person checks what onboarding and the avoid sheet saved.
-      held: restrictions
-        .filter(({ intolerance }) => intolerance)
-        .map(row => ({
-          id: row.id,
-          label: avoidedLabel(t, t(restrictionLabelKey(row)), row.severity),
-        })),
-      offered: offered(
-        INTOLERANCE_OPTIONS.filter(
-          ({ value }) =>
-            !restrictions.some(({ intolerance }) => intolerance === value),
-        ),
-      ),
+      held: named(restrictions.filter(({ diet }) => diet)),
+      offered: offered(DIET_OPTIONS),
+      picked: restrictions.flatMap(({ diet }) => (diet ? [diet] : [])),
     },
     goal: {
       held: named(restrictions.filter(({ healthGoal }) => healthGoal)),
@@ -103,14 +64,16 @@ export function restrictionSections(
       ),
     },
     avoid: {
-      held: avoided.map(({ id, item, severity }) => ({
-        id,
-        label: avoidedLabel(t, item.name, severity),
+      // Each says how strict it is: the profile is where the person checks
+      // what onboarding and the sheet saved.
+      held: [
+        ...restrictions.filter(({ intolerance }) => intolerance),
+        ...restrictions.filter(({ item }) => item),
+      ].map(row => ({
+        id: row.id,
+        label: avoidedLabel(t, restrictionLabel(row, t), row.severity),
       })),
-      /** Why each food is avoided, by the food's id. */
-      reasons: new Map(
-        avoided.map(({ item, severity }) => [item.id, severity]),
-      ),
+      avoided,
     },
   };
 }

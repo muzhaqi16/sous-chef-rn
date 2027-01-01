@@ -19,7 +19,7 @@ describe('MacroTargetsSheet', () => {
   const defaultProps = {
     visible: true,
     onClose: jest.fn(),
-    onSave: jest.fn(() => Promise.resolve(true)),
+    onSave: jest.fn(),
     initialValues: {},
   };
 

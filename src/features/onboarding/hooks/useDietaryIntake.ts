@@ -14,11 +14,14 @@ import {
   answerKeyOf,
   answersChanged,
   answersOf,
+  avoidedIn,
+  type SavedAnswer,
+} from '#features/profile/domain/dietaryAnswers';
+import {
   isHeldOtherwise,
   type AllergenSeverity,
   type DietarySelection,
   type HeldAnswers,
-  type SavedAnswer,
 } from '#features/onboarding/domain/dietarySelection';
 
 const isAllergenSeverity = (
@@ -79,17 +82,14 @@ export function useDietaryIntake() {
   /** What the profile already holds that the step shows; null until read. */
   const held: HeldAnswers | null = editableProfile
     ? {
-        allergens: restrictions.flatMap(({ intolerance, severity }) =>
-          intolerance && isAllergenSeverity(severity)
-            ? [{ value: intolerance, severity }]
-            : [],
+        allergens: avoidedIn(restrictions).allergens.flatMap(
+          ({ value, severity }) =>
+            isAllergenSeverity(severity) ? [{ value, severity }] : [],
         ),
         diets: restrictions.flatMap(({ diet }) =>
           diet && isLifestyleDiet(diet) ? [diet] : [],
         ),
-        foods: restrictions.flatMap(({ item, severity }) =>
-          item ? [{ id: item.id, name: item.name, severity }] : [],
-        ),
+        foods: avoidedIn(restrictions).foods,
         religiousDiet: editableProfile.religiousDiet,
         saved: heldBy(
           ({ diet, intolerance, severity }) =>

@@ -16,7 +16,7 @@ import {
   CommonlyAvoidedFoodsDocument,
   SearchCatalogFoodsDocument,
 } from '#features/profile/hooks/useFoodSearch.generated';
-import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
+import type { AvoidedFood } from '#features/profile/domain/dietaryAnswers';
 import { AvoidFoodSheet } from '../AvoidFoodSheet';
 import { SEARCH_QUIET_MS } from '../FoodPicker';
 
@@ -46,12 +46,12 @@ const suggesting = (
 const searches = (server: EdgeServer) =>
   server.requestsFor(SearchCatalogFoodsDocument);
 
-const sheet = (visible: boolean) => (
+const sheet = (visible: boolean, foods: readonly AvoidedFood[] = []) => (
   <AvoidFoodSheet
     visible={visible}
     onDismiss={jest.fn()}
-    avoided={new Map()}
-    onPick={jest.fn()}
+    avoided={{ allergens: [], foods }}
+    onDone={jest.fn()}
   />
 );
 
@@ -202,45 +202,30 @@ describe('AvoidFoodSheet search', () => {
   });
 
   describe('with nothing typed', () => {
-    it('lists the foods people commonly avoid, and a tap picks one', async () => {
-      const onPick = jest.fn();
+    it('lists the foods people commonly avoid, less those picked', async () => {
       const server = suggesting([MILK, PEANUTS]);
-      renderOnDevice(
-        <AvoidFoodSheet
-          visible
-          onDismiss={jest.fn()}
-          avoided={new Map()}
-          onPick={onPick}
-        />,
-        { link: server.link },
-      );
+      renderOnDevice(sheet(true), { link: server.link });
       await server.answered(CommonlyAvoidedFoodsDocument);
 
       expect(
         screen.getByText(t('dietaryProfile.avoidSuggestionsTitle')),
       ).toBeTruthy();
       expect(row(MILK.id)).toBeTruthy();
-      expect(row(PEANUTS.id)).toBeTruthy();
 
       fireEvent.press(screen.getByText('Milk'));
 
-      expect(onPick).toHaveBeenCalledWith(
-        expect.objectContaining({ id: MILK.id, name: 'Milk' }),
-        RestrictionSeverity.Preference,
-      );
+      expect(row(MILK.id)).toBeNull();
+      expect(row(PEANUTS.id)).toBeTruthy();
+      expect(
+        screen.getByTestId(profileTestIDs.avoidReason(MILK.id)),
+      ).toBeTruthy();
     });
 
     it('leaves out a food already avoided', async () => {
       const server = suggesting([MILK, PEANUTS]);
-      renderOnDevice(
-        <AvoidFoodSheet
-          visible
-          onDismiss={jest.fn()}
-          avoided={new Map([[MILK.id, RestrictionSeverity.Allergy]])}
-          onPick={jest.fn()}
-        />,
-        { link: server.link },
-      );
+      renderOnDevice(sheet(true, [{ ...MILK, severity: 'ALLERGY' }]), {
+        link: server.link,
+      });
       await server.answered(CommonlyAvoidedFoodsDocument);
 
       expect(row(MILK.id)).toBeNull();

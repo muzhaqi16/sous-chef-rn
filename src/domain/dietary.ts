@@ -111,11 +111,6 @@ export const LIFESTYLE_DIET_OPTIONS = DIET_OPTIONS.filter(({ value }) =>
   isLifestyleDiet(value),
 );
 
-/** The diets that stack on any other. */
-export const CONSTRAINT_DIET_OPTIONS = DIET_OPTIONS.filter(
-  ({ value }) => !isLifestyleDiet(value),
-);
-
 // Allergies and intolerances
 export const INTOLERANCE_OPTIONS: readonly DietaryOption<Intolerance>[] = [
   { labelKey: 'recipes.intolerance.DAIRY', value: 'DAIRY' },

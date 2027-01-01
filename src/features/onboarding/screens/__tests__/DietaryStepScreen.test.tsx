@@ -124,7 +124,7 @@ describe('DietaryStepScreen — the primary button and the notices', () => {
     await arrive();
 
     const tree = JSON.stringify(screen.toJSON());
-    expect(tree.indexOf(t('dietaryProfile.avoidTitle'))).toBeLessThan(
+    expect(tree.indexOf(t('onBoarding.dietaryFoodsTitle'))).toBeLessThan(
       tree.indexOf(t('dietaryAlerts.checkLabel')),
     );
   });
@@ -262,9 +262,7 @@ describe('DietaryStepScreen', () => {
     const server = await arrive();
 
     await tap(user, t('recipes.intolerance.DAIRY'));
-    const control = screen.getByTestId(
-      onboardingTestIDs.dietarySeverity('DAIRY'),
-    );
+    const control = screen.getByTestId(profileTestIDs.avoidReason('DAIRY'));
     await user.press(
       within(control).getByText(t('dietaryProfile.avoidSeverity.intolerance')),
     );
@@ -302,17 +300,18 @@ describe('DietaryStepScreen', () => {
     const server = await arrive();
 
     await user.press(screen.getByTestId(onboardingTestIDs.dietaryAddFood));
-    await user.press(
-      within(screen.getByTestId(profileTestIDs.avoidSeverity)).getByText(
-        t('dietaryProfile.avoidSeverity.allergy'),
-      ),
-    );
     await server.answered(CommonlyAvoidedFoodsDocument);
     await user.press(
       within(
         screen.getByTestId(profileTestIDs.foodCandidate('bacon')),
       ).getByText('Bacon'),
     );
+    await user.press(
+      within(screen.getByTestId(profileTestIDs.avoidReason('bacon'))).getByText(
+        t('dietaryProfile.avoidSeverity.allergy'),
+      ),
+    );
+    await user.press(screen.getByRole('button', { name: t('labels.done') }));
     expect(primary()).toHaveTextContent('Save 1 choice');
     await continueStep(user);
     await server.answered(AddDietaryRestrictionDocument);
@@ -375,12 +374,13 @@ describe('DietaryStepScreen', () => {
       await screen.findByText(t('errors.changedElsewhereLatestShown')),
     ).toBeVisible();
     expect(
-      within(
-        screen.getByTestId(onboardingTestIDs.dietarySeverity('DAIRY')),
-      ).getByRole('radio', {
-        name: t('dietaryProfile.avoidSeverity.allergy'),
-        checked: true,
-      }),
+      within(screen.getByTestId(profileTestIDs.avoidReason('DAIRY'))).getByRole(
+        'radio',
+        {
+          name: t('dietaryProfile.avoidSeverity.allergy'),
+          checked: true,
+        },
+      ),
     ).toBeVisible();
     expect(receiptStep()).toBeNull();
   });
