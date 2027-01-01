@@ -1,7 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
 import { useTranslation } from '#i18n';
@@ -27,11 +26,6 @@ export const ListPickerRow: React.FC<{
           </Text>
         </View>
       )}
-      <Icon
-        name="chevron-forward"
-        size="sm"
-        tone={list.addRefusal ? 'iconDisabled' : 'textSecondary'}
-      />
     </Pressable>
   );
 };
