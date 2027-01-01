@@ -6,9 +6,11 @@ import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { readFeedAgain } from '#hooks/data/feedState';
 import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
+import { useMealsOnDays } from '#entities/mealPlan/mealPlanData';
+import type { PlacedMeal } from '#entities/mealPlan/domain/mealPlan';
+import { isPlanActiveOn } from '#features/mealPlan/domain/planInView';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
-import { useMealPlan } from '#features/mealPlan/hooks/useMealPlan';
 import { usePantrySuggestions } from '#features/recipes/hooks/usePantrySuggestions';
 import { useToDisplayItems } from '#features/recipes/hooks/useToDisplayItems';
 import { useSavedRecipeIds } from '#entities/recipe/recipeData';
@@ -18,6 +20,7 @@ import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnr
 import { useMealIsOver } from '#features/mealPlan/hooks/useMealIsOver';
 import { usePlannedMealCook } from '#features/mealPlan/hooks/usePlannedMealCook';
 import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
+import { useSelectedMealPlanId } from '#store/useAppStore';
 
 /** How many of Recipes' pantry suggestions Today previews. */
 export const SUGGESTION_PREVIEW = 3;
@@ -55,48 +58,59 @@ export function useTodayOverview() {
   const held = useHeldPantryCounts(pantry?.id ?? null, today);
   const stats = held.counts ?? null;
 
-  // The plan covering today, not the one last opened on the Meal Plan tab:
-  // the plans are the device's, so it is named with no request.
+  // Every plan covering today, whichever one the Plan tab shows: a home can
+  // hold several for the same days.
   const {
     mealPlans,
-    todaysPlan: currentPlan,
     hasResult: plansHaveResult,
     loading: plansLoading,
   } = useMealPlans();
-  const {
-    meals: planMeals,
-    mealPlan: activePlan,
-    refetch: refetchPlan,
-  } = useMealPlan(currentPlan?.id ?? null);
-  // Meals the device does not hold are not the same as nothing planned.
-  const mealsState = useDataState({
-    loading: plansLoading,
-    hasResult: !!activePlan,
-    isEmpty: false,
-    skipped: plansHaveResult && !currentPlan,
-  });
-  const { dailyMeals } = useDailyMeals(planMeals, fromDateKey(today));
+  const todaysPlans = mealPlans.filter(plan => isPlanActiveOn(plan, today));
+  const planOf = (meal: PlacedMeal) =>
+    todaysPlans.find(plan => plan.id === meal.mealPlanId) ?? null;
+  const todaysMeals = useMealsOnDays({ startsOn: today, endsOn: today }).filter(
+    meal => planOf(meal) !== null,
+  );
+  const { dailyMeals } = useDailyMeals(todaysMeals, fromDateKey(today));
   const mealIsOver = useMealIsOver();
   const dayMeals = dailyMeals.flatMap(group =>
     group.items.map(item => ({ group, item })),
   );
-  const meals = dayMeals
+  const listedMeals = dayMeals
     .filter(
       ({ group, item }) => !item.isCompleted && !mealIsOver(group.mealType),
     )
-    .slice(0, MEAL_PREVIEW)
-    .map(({ group, item }) => ({
+    .slice(0, MEAL_PREVIEW);
+  const { toggleOn, cook } = usePlannedMealCook({
+    meals: listedMeals.map(({ item }) => item),
+    planOf,
+    refetch: readFeedAgain,
+    startedFrom: 'today',
+  });
+  const meals = listedMeals.map(({ group, item }) => {
+    const plan = planOf(item);
+    return {
       id: item.id,
       item,
       mealTypeLabel: group.label,
+      /** Its plan's name, where several plans cover today. */
+      planName: todaysPlans.length > 1 ? plan?.name : undefined,
       recipeId: item.recipe?.id ?? null,
-    }));
-  const { toggle: toggleMeal, cook } = usePlannedMealCook({
-    mealPlan: activePlan,
-    meals: meals.map(({ item }) => item),
-    refetch: refetchPlan,
-    startedFrom: 'today',
+      /** Ticks it; absent for a person who may not edit its plan. */
+      onToggle: toggleOn(plan),
+    };
   });
+  // No meal to show is an answer only once every plan is held.
+  const mealsState = useDataState({
+    loading: plansLoading,
+    hasResult: plansHaveResult || meals.length > 0,
+    isEmpty: false,
+  });
+  const pickedPlanId = useSelectedMealPlanId();
+  const nextMeal = listedMeals[0] ?? dayMeals[0];
+  const planToShow =
+    nextMeal?.item.mealPlanId ??
+    (todaysPlans.find(plan => plan.id === pickedPlanId) ?? todaysPlans[0])?.id;
 
   const suggestions = usePantrySuggestions(isFocused, {
     fetchPolicy: 'cache-first',
@@ -164,8 +178,8 @@ export function useTodayOverview() {
     meals,
     /** Today holds meals `meals` leaves out: done, passed, or past the preview. */
     moreMeals: dayMeals.length > meals.length,
-    /** Ticks one of `meals`; absent for a person who may not edit the plan. */
-    toggleMeal,
+    /** The plan the Plan tab opens on from here: the next meal's, else today's. */
+    planToShow,
     /** The cook a ticked recipe meal opens, for `PlannedMealCook`. */
     cook,
     mealsState,

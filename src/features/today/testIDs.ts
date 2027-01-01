@@ -13,7 +13,7 @@ export const todayTestIDs = {
   mealRow: (id: string) => `today-meal-${id}`,
   nothingPlanned: 'today-nothing-planned',
   nothingLeft: 'today-nothing-left',
-  mealsSeeAll: 'today-meals-see-all',
+  mealsSeePlan: 'today-meals-see-plan',
   suggestionsSeeAll: 'today-suggestions-see-all',
   shoppingRow: 'today-shopping-row',
   firstRun: 'today-first-run',

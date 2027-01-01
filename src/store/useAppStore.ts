@@ -239,6 +239,9 @@ export const usePantryCheckMoments = (userId: string | undefined) =>
 /** The plan the Plan tab shows; null lets the current plan show. */
 export const useSelectedMealPlanId = () =>
   useAppStore(state => state.selectedMealPlanId);
+/** The day that plan was picked, as a `LocalDate` key. */
+export const useMealPlanPickedOn = () =>
+  useAppStore(state => state.mealPlanPickedOn);
 export const useSetSelectedMealPlanId = () =>
   useAppStore(state => state.setSelectedMealPlanId);
 

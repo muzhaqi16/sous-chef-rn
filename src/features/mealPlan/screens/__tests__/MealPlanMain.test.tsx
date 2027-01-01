@@ -216,6 +216,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   useStore.setState({
     selectedMealPlanId: null,
+    mealPlanPickedOn: null,
     pendingTabAdd: null,
     isOnline: true,
     apiReachable: true,
@@ -231,6 +232,44 @@ describe('the meal plan tab', () => {
     expect(
       screen.getByText(standInText('RecipeDetail', { recipeId: 'recipe-1' })),
     ).toBeVisible();
+  });
+
+  it('opens a plan it is asked for by name on today, over the plan and day on screen', async () => {
+    await openPlans(undefined, {
+      seed: [
+        aMealPlan({
+          id: 'plan-2',
+          name: 'Kids’ meals',
+          ...WEEK,
+          meals: [
+            aPlannedMeal({
+              id: 'mpi-kids',
+              plannedOn: toDateKey(TODAY),
+              customMealName: 'Pancakes',
+            }),
+          ],
+        }),
+      ],
+    });
+    const today = mealPlanTestIDs.weekStripDay(toDateKey(TODAY));
+    const otherDay = toDateKey(
+      addDays(TODAY, THIS_MONDAY === toDateKey(TODAY) ? 1 : -1),
+    );
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(mealPlanTestIDs.weekStripDay(otherDay)));
+    expect(screen.getByTestId(today)).not.toBeSelected();
+
+    act(() => {
+      navigationRef.navigate('Home', {
+        screen: 'MealPlan',
+        params: { screen: 'MealPlanMain', params: { planId: 'plan-2' } },
+      });
+    });
+
+    expect(screen.getByText('Pancakes')).toBeVisible();
+    expect(screen.queryByText('Lasagna')).not.toBeOnTheScreen();
+    expect(screen.getByTestId(today)).toBeSelected();
   });
 
   it('makes a shopping list from the plan, and opens it', async () => {

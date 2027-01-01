@@ -24,8 +24,8 @@ export type NotificationDestination =
     }
   | { kind: 'pantryWeek'; week: DaySpan | null }
   | { kind: 'recipe'; recipeId: string }
-  /** The Meal Plan, with the planned meal's recipe open over it when known. */
-  | { kind: 'mealPlan'; recipeId: string | null }
+  /** The meal's plan, with the planned meal's recipe open over it when known. */
+  | { kind: 'mealPlan'; planId: string | null; recipeId: string | null }
   | { kind: 'detail'; id: string }
   /** The notification itself, with the stock check of its stacks open over it. */
   | { kind: 'stockCheck'; id: string }
@@ -61,7 +61,7 @@ export function notificationDestination({
   week: DaySpan | null;
   /** The recipes it names that the device holds (`heldNotificationRecipesNow`). */
   recipeIds: readonly string[];
-  /** The list or the pantry it is about (`heldNotificationPlaceNow`). */
+  /** The list, pantry or meal plan it is about (`heldNotificationPlaceNow`). */
   place: NotificationPlace | null;
 }): NotificationDestination {
   if (id && action) {
@@ -75,7 +75,11 @@ export function notificationDestination({
   const [recipeId, ...more] = recipeIds;
   const onlyRecipe = more.length === 0 ? recipeId : undefined;
   if (isType(type, 'COOKING_REMINDER') || isType(type, 'MEAL_PLAN_REMINDER')) {
-    return { kind: 'mealPlan', recipeId: onlyRecipe ?? null };
+    return {
+      kind: 'mealPlan',
+      planId: place && 'planId' in place ? place.planId : null,
+      recipeId: onlyRecipe ?? null,
+    };
   }
   if (isType(type, 'RECIPE_RECOMMENDATIONS') && id) {
     return onlyRecipe
@@ -132,12 +136,17 @@ export function notificationDestinationActions(
       return [rootNavigate('RecipeDetail', { recipeId: destination.recipeId })];
     case 'mealPlan': {
       // Back from the recipe lands on the plan, where its meal is cooked.
+      const { planId, recipeId } = destination;
       const mealPlan = rootNavigate(
         'Home',
-        { screen: 'MealPlan' },
+        planId
+          ? {
+              screen: 'MealPlan',
+              params: { screen: 'MealPlanMain', params: { planId } },
+            }
+          : { screen: 'MealPlan' },
         { pop: true },
       );
-      const { recipeId } = destination;
       return recipeId
         ? [mealPlan, rootNavigate('RecipeDetail', { recipeId })]
         : [mealPlan];

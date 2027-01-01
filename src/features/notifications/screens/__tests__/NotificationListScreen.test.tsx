@@ -138,6 +138,14 @@ const mealsReminder = (mealIds: readonly string[]) =>
     read: true,
   });
 
+/** The Meal Plan tab, and it on the plan `planId`, as the tabs' stand-in says. */
+const tabShown = standInText('Home', { screen: 'MealPlan' });
+const planShown = (planId: string) =>
+  standInText('Home', {
+    screen: 'MealPlan',
+    params: { screen: 'MealPlanMain', params: { planId } },
+  });
+
 /** The day's plan: `meal-1` and `meal-2` cook a recipe, `meal-3` does not. */
 const todaysPlan = () =>
   aMealPlan({
@@ -400,9 +408,7 @@ describe('pressing a notification', () => {
       navigationRef.goBack();
     });
 
-    expect(
-      screen.getByText(standInText('Home', { screen: 'MealPlan' })),
-    ).toBeVisible();
+    expect(screen.getByText(planShown('plan-1'))).toBeVisible();
   });
 
   it('opens a reminder of the day’s one meal on its recipe, over the meal plan', () => {
@@ -418,16 +424,15 @@ describe('pressing a notification', () => {
       navigationRef.goBack();
     });
 
-    expect(
-      screen.getByText(standInText('Home', { screen: 'MealPlan' })),
-    ).toBeVisible();
+    expect(screen.getByText(planShown('plan-1'))).toBeVisible();
   });
 
   it.each([
-    ['several meals', ['meal-1', 'meal-2']],
-    ['a meal planned without a recipe', ['meal-3']],
-    ['a meal since removed', ['meal-gone']],
-  ])('opens the meal plan for a reminder of %s', (_, mealIds) => {
+    ['several meals', ['meal-1', 'meal-2'], 'plan-1'],
+    ['a meal planned without a recipe', ['meal-3'], 'plan-1'],
+    ['a removed meal and one still planned', ['meal-gone', 'meal-3'], 'plan-1'],
+    ['a meal since removed', ['meal-gone'], null],
+  ])('opens the meal plan for a reminder of %s', (_, mealIds, planId) => {
     openList([todaysPlan(), mealsReminder(mealIds)]);
 
     fireEvent.press(
@@ -435,7 +440,7 @@ describe('pressing a notification', () => {
     );
 
     expect(
-      screen.getByText(standInText('Home', { screen: 'MealPlan' })),
+      screen.getByText(planId ? planShown(planId) : tabShown),
     ).toBeVisible();
   });
 

@@ -71,7 +71,7 @@ const t = translateIn('today');
 const tRecipes = translateIn('recipes');
 
 /**
- * The routes Today opens beside the tabs. Its adds and "See all"s open the
+ * The routes Today opens beside the tabs. Its adds and section actions open the
  * other tabs, which mount for real over what the device holds.
  */
 const reached = {
@@ -118,9 +118,11 @@ const COOK = {
 };
 
 /** A plan covering today, holding `meals`; the person's own unless `shared`. */
+const THIS_WEEK = 'This week';
 const thisWeek = (meals: readonly PlannedMeal[], shared: boolean) =>
   aMealPlan({
     id: 'mp1',
+    name: THIS_WEEK,
     ...(shared ? { ownerId: 'user-2', homeId: 'h1' } : {}),
     startsOn: addDaysToKey(TODAY, -1),
     endsOn: addDaysToKey(TODAY, 5),
@@ -282,6 +284,8 @@ interface Visit {
   stock?: Stock;
   /** The lists the device holds: the weekly list, or none. */
   lists?: 'weekly' | 'none';
+  /** More the device holds. */
+  more?: readonly Seed[];
   /** The change feed runs, reading what the account reaches. */
   feed?: boolean;
   /** Where the device lays out each view as it mounts. */
@@ -300,6 +304,7 @@ async function openToday({
   homes = 'kitchen',
   stock = STOCKED,
   lists = 'weekly',
+  more = [],
   feed = false,
   layout,
 }: Visit = {}) {
@@ -331,6 +336,7 @@ async function openToday({
         lists === 'weekly' ? WEEKLY : noShoppingLists,
         ...(plans === 'week' ? [thisWeek(meals, guest)] : []),
         ...(plans === 'none' ? [noMealPlans] : []),
+        ...more,
         ...PLANNED_RECIPES,
         ...Array.from({ length: unread }, (_, index) =>
           aNotification({ id: `notification-${index}` }),
@@ -616,7 +622,7 @@ describe("today's meals", () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('lists the next three meals, leaving out a passed one, and opens Meal Plan for the rest', async () => {
+  it('lists the next three meals, leaving out a passed one', async () => {
     await openToday({ meals: fullDay(), due: 'BRUNCH' });
     await everything();
 
@@ -629,10 +635,6 @@ describe("today's meals", () => {
     expect(
       screen.queryByTestId(todayTestIDs.mealRow('dessert')),
     ).not.toBeOnTheScreen();
-
-    await userEvent.setup().press(screen.getByTestId(todayTestIDs.mealsSeeAll));
-
-    expect(showingTab('MealPlan')).toBeVisible();
   });
 
   it('leaves out a meal marked done', async () => {
@@ -650,14 +652,46 @@ describe("today's meals", () => {
     }
   });
 
-  it('offers no "See all" when every meal of the day is listed', async () => {
-    await openToday();
+  it('names each meal’s plan where several cover today, and opens the next meal’s', async () => {
+    useStore.getState().setSelectedMealPlanId('mp1');
+    await openToday({
+      more: [
+        aMealPlan({
+          id: 'mp-kids',
+          name: 'Kids’ meals',
+          startsOn: TODAY,
+          endsOn: TODAY,
+          meals: [
+            aPlannedMeal({
+              id: 'mi-kids',
+              plannedOn: TODAY,
+              mealType: 'BREAKFAST',
+              customMealName: 'Pancakes',
+            }),
+          ],
+        }),
+      ],
+    });
     await everything();
 
-    expect(screen.getByTestId(todayTestIDs.mealRow('mi1'))).toBeTruthy();
     expect(
-      screen.queryByTestId(todayTestIDs.mealsSeeAll),
-    ).not.toBeOnTheScreen();
+      within(screen.getByTestId(todayTestIDs.mealRow('mi-kids'))).getByText(
+        /Kids’ meals/,
+      ),
+    ).toBeVisible();
+    expect(
+      within(screen.getByTestId(todayTestIDs.mealRow('mi1'))).getByText(
+        new RegExp(THIS_WEEK),
+      ),
+    ).toBeVisible();
+
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(todayTestIDs.mealsSeePlan));
+
+    const plan = within(showingTab('MealPlan'));
+    expect(plan.getByText('Pancakes')).toBeVisible();
+    expect(plan.queryByText('Shakshuka')).not.toBeOnTheScreen();
   });
 
   it('cooks a ticked meal in the cook sheet, and leaves it out from then on', async () => {
@@ -702,7 +736,7 @@ describe("today's meals", () => {
       screen.queryByTestId(todayTestIDs.nothingPlanned),
     ).not.toBeOnTheScreen();
     expect(
-      screen.queryByTestId(todayTestIDs.mealsSeeAll),
+      screen.queryByTestId(todayTestIDs.mealsSeePlan),
     ).not.toBeOnTheScreen();
 
     await userEvent

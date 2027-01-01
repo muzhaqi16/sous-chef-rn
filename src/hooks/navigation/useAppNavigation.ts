@@ -134,8 +134,18 @@ export function useAppNavigation() {
       navigation.navigate('Home', { screen: 'ShoppingList' }, { pop: true }),
     toRecipeMain: () =>
       navigation.navigate('Home', { screen: 'Recipe' }, { pop: true }),
-    toMealPlanMain: () =>
-      navigation.navigate('Home', { screen: 'MealPlan' }, { pop: true }),
+    /** On the plan named, at today; on the one the tab shows without one. */
+    toMealPlanMain: (planId?: string) =>
+      navigation.navigate(
+        'Home',
+        planId
+          ? {
+              screen: 'MealPlan',
+              params: { screen: 'MealPlanMain', params: { planId } },
+            }
+          : { screen: 'MealPlan' },
+        { pop: true },
+      ),
 
     // ─── Profile / home management ────────────────────────────────────────
     toProfile: () => navigation.navigate('Profile'),

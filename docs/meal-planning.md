@@ -85,8 +85,16 @@ way. Without an account, which has no figures, neither is there.
 
 The active plan is resolved by `useActiveMealPlan`: the persisted
 `selectedMealPlanId`, then `useMealPlans`' `currentPlan` (active today → nearest
-upcoming → the first held). A plan the person can no longer reach is taken off the
-device by the feed, and a pick of it is cleared from the store.
+upcoming → the first held), by the rules in `domain/planInView.ts`. A picked plan
+that covers today stays picked. One that doesn't is shown for the day it was picked
+(`mealPlanPickedOn`), then gives way to the current plan, if there is one. A plan the
+person can no longer reach is taken off the device by the feed, and a pick of it is
+cleared from the store.
+
+A home's plans may cover the same days, so Today lists the day's meals of every plan
+covering it, each naming its plan when there are several. "See plan" there, and a
+reminder of planned meals, open the tab on the plan of the meal they show, at today:
+the route's `planId` picks it (`useLinkedId`).
 
 Edit controls (tab-bar add button, checkbox, swipe-delete, "+") render only when
 `useMealPlanPermissions(plan).canEdit` is true. Permissions follow the home-linked
@@ -100,7 +108,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealPlans`                                                    | The held plans, newest first, and `currentPlan`                                              |
 | `useMealPlan`                                                     | One held plan and its meals; loading while the feed can still bring it                       |
 | `useMealPlanFigures`                                              | `MealPlanFigures` online, re-read when the server changes the plan, and with each resync     |
-| `useActiveMealPlan`                                               | Picks the plan the screen shows and drops a pick that is gone (above)                        |
+| `useActiveMealPlan`                                               | Picks the plan the screen shows and drops a pick that is gone or over (above)                |
 | `useMealPlanCalendar`                                             | Selected date, week/month mode, week navigation clamped to the plan's range                  |
 | `useDailyMeals`                                                   | Filters items to the selected day, groups by `MealType`, sorts by name                       |
 | `useMealPlanItemActions`                                          | Local-first create / toggle-completed / delete of meals                                      |
@@ -118,6 +126,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Don't suggest", and accepting it           |
 | `useWeekPlannerOffer`                                             | Whether the Plan tab offers the planner for the week in view                                 |
 | `useMealPlanPermissions`                                          | `canEdit`, `canDelete`, `canDuplicate`, `canGenerateShoppingList`, `canSaveAsTemplate`       |
+| `useCanEditPlan`                                                  | `canEdit` of any held plan, where several are on screen or to choose from                    |
 | `useMealPlanSelectorConfig`                                       | Config for the plan selector (rows, create / from template / new template actions)           |
 
 ## GraphQL

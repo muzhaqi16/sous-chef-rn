@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { CommonActions, useRoute } from '@react-navigation/native';
 import { useAppNavigation } from './useAppNavigation';
 
@@ -27,10 +27,14 @@ export function useLinkedParam(name: string): LinkedParam {
 /** Hands `open` the id in the route param `name`, once. */
 export function useLinkedId(name: string, open: (id: string) => void): void {
   const { id, drop } = useLinkedParam(name);
+  // The param goes in a transition, which what `open` sets can render ahead of:
+  // keyed on the id alone, the Effect does not hand it over again meanwhile.
+  const handOver = useEffectEvent((linkedId: string) => {
+    open(linkedId);
+    drop();
+  });
 
   useEffect(() => {
-    if (!id) return;
-    open(id);
-    drop();
-  }, [id, open, drop]);
+    if (id) handOver(id);
+  }, [id]);
 }

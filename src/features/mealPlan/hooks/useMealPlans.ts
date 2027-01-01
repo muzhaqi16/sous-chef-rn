@@ -9,7 +9,7 @@ import { useHasViewer } from '#hooks/auth/useHasViewer';
 import {
   planToOpen,
   resolveCurrentMealPlan,
-} from '#features/mealPlan/utils/mealPlanFilters';
+} from '#features/mealPlan/domain/planInView';
 
 const NO_PLANS: readonly MealPlan[] = [];
 

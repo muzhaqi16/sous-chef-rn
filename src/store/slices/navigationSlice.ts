@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand';
+import { todayKey } from '#utils/dateUtils';
 import type { RootState } from '../index';
 
 /**
@@ -34,6 +35,8 @@ export interface NavigationState {
   /** The app put the selected list on screen by itself: nobody opened it. */
   isListShownUnasked: boolean;
   selectedMealPlanId: string | null;
+  /** The day the selected plan was picked, as a `LocalDate` key. */
+  mealPlanPickedOn: string | null;
 
   // Home selection ready flag - true when home selection is complete and valid
   // Gates pantry queries to prevent race conditions on first login
@@ -70,6 +73,7 @@ const initialNavigationState = {
   selectedShoppingListId: null,
   isListShownUnasked: false,
   selectedMealPlanId: null,
+  mealPlanPickedOn: null,
   isHomeSelectionReady: false,
   userNavigationStates: {},
   pendingDeepLinkAction: null,
@@ -112,6 +116,7 @@ export const createNavigationSlice: StateCreator<
   setSelectedMealPlanId: id => {
     set(state => {
       state.selectedMealPlanId = id;
+      state.mealPlanPickedOn = id === null ? null : todayKey();
     });
   },
 

@@ -155,8 +155,9 @@ another home switches the app to that home; the account's default home stays. On
 that names neither, or one the device lacks, leaves the tab on what it showed,
 except a push the feed has not brought yet, whose list may still be on its way.
 
-A reminder of planned meals opens the Meal Plan tab, and the recipe of the one
-meal it names over the plan when the device holds that meal and its recipe. A
+A reminder of planned meals opens the Meal Plan tab at today, on the plan of the
+first meal it names that the device holds, and the recipe of the one meal it names
+over the plan when the device holds that too. A
 `COOKING_REMINDER`'s source is its `MEAL_PLAN_ITEM`, so its push finds the meal
 before the feed brings the notification; a `MEAL_PLAN_REMINDER` names its meals
 only in its data (`mealPlanItemId`), so its push finds them once the feed has

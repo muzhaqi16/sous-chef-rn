@@ -136,6 +136,7 @@ export const TodayMain: React.FC = () => {
   ]);
 
   const openHousehold = () => toHomeManagement();
+  const openTodaysPlan = () => toMealPlanMain(overview.planToShow);
 
   const notifications: BarAction = {
     icon: 'notifications-outline',
@@ -301,11 +302,11 @@ export const TodayMain: React.FC = () => {
         <SectionHeaderRow
           title={t('today.mealsTitle')}
           action={
-            meals.length > 0 && moreMeals
+            meals.length > 0
               ? {
-                  label: t('labels.seeAll'),
-                  onPress: toMealPlanMain,
-                  testID: todayTestIDs.mealsSeeAll,
+                  label: t('today.seePlan'),
+                  onPress: openTodaysPlan,
+                  testID: todayTestIDs.mealsSeePlan,
                 }
               : undefined
           }
@@ -316,18 +317,23 @@ export const TodayMain: React.FC = () => {
         ) : (
           <RowGroup>
             {meals.length > 0 ? (
-              meals.map(({ id, item, mealTypeLabel, recipeId }) => (
-                <View key={id} testID={todayTestIDs.mealRow(id)}>
-                  <MealPlanItemCard
-                    item={item}
-                    mealTypeLabel={mealTypeLabel}
-                    onToggleCompleted={overview.toggleMeal}
-                    onPress={
-                      recipeId ? () => toRecipeDetail({ recipeId }) : undefined
-                    }
-                  />
-                </View>
-              ))
+              meals.map(
+                ({ id, item, mealTypeLabel, planName, recipeId, onToggle }) => (
+                  <View key={id} testID={todayTestIDs.mealRow(id)}>
+                    <MealPlanItemCard
+                      item={item}
+                      mealTypeLabel={mealTypeLabel}
+                      planName={planName}
+                      onToggleCompleted={onToggle}
+                      onPress={
+                        recipeId
+                          ? () => toRecipeDetail({ recipeId })
+                          : undefined
+                      }
+                    />
+                  </View>
+                ),
+              )
             ) : mealsState === 'loading' ? (
               <MealPlanItemCardSkeleton />
             ) : moreMeals ? (
@@ -335,7 +341,7 @@ export const TodayMain: React.FC = () => {
                 id="nothing-left"
                 title={t('today.nothingLeft')}
                 subtitle={t('today.openMealPlan')}
-                onPress={toMealPlanMain}
+                onPress={openTodaysPlan}
                 testID={todayTestIDs.nothingLeft}
               />
             ) : (
@@ -343,7 +349,7 @@ export const TodayMain: React.FC = () => {
                 id="nothing-planned"
                 title={t('today.nothingPlanned')}
                 subtitle={t('today.planMeal')}
-                onPress={toMealPlanMain}
+                onPress={openTodaysPlan}
                 testID={todayTestIDs.nothingPlanned}
               />
             )}

@@ -16,9 +16,9 @@ export function useMealPlanItemHandlers({
 }: ActiveMealPlan) {
   const { toRecipeDetail } = useNavigationIntents();
   const { createItem, deleteItem } = useMealPlanItemActions();
-  const { toggle, cook } = usePlannedMealCook({
-    mealPlan,
+  const { toggleOn, cook } = usePlannedMealCook({
     meals,
+    planOf: () => mealPlan,
     refetch,
     startedFrom: 'plan',
   });
@@ -34,7 +34,7 @@ export function useMealPlanItemHandlers({
   };
 
   return {
-    toggle,
+    toggle: toggleOn(mealPlan),
     cook,
     remove: (id: string) => {
       void deleteItem(id);
