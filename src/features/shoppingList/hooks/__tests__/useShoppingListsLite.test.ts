@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
@@ -7,6 +8,7 @@ import {
   noShoppingLists,
 } from '#/test-utils/builders/shoppingList';
 import { ListStatus } from '#graphql/generated/schemaTypes';
+import { translateIn } from '#i18n';
 import { useShoppingListsLite } from '../useShoppingListsLite';
 
 const weekly = aShoppingList({ id: 'sl-1', name: 'Weekly' });
@@ -59,6 +61,46 @@ describe('useShoppingListsLite', () => {
       'Theirs',
     ]);
   });
+
+  const ME = 'user-1';
+  const ANA = { id: 'user-2', name: 'Ana' };
+  const SHARED = { id: 'sl-1', name: 'Weekly', owner: ANA };
+  const AT_HOME = { ...SHARED, home: { id: 'home-1', name: 'Home' } };
+
+  it.each([
+    ['their own', { ...SHARED, owner: { id: ME, name: 'Sam' } }, 'GUEST', true],
+    [
+      'one shared with them to add to',
+      { ...SHARED, collaborators: [{ personId: ME, canAddItems: true }] },
+      'OWNER',
+      true,
+    ],
+    [
+      'one shared with them to look at',
+      { ...SHARED, collaborators: [{ personId: ME }] },
+      'OWNER',
+      false,
+    ],
+    ['a list of a home they are a member of', AT_HOME, 'MEMBER', true],
+    ['a list of a home they are a guest of', AT_HOME, 'GUEST', false],
+  ] as const)(
+    'says whether the person may add to %s',
+    (_which, list, role, mayAdd) => {
+      const { current } = renderLists([
+        anAccount({ id: ME }),
+        aHome({ id: 'home-1', role }),
+        aShoppingList(list),
+      ]);
+
+      expect(current.lists.map(({ addRefusal }) => addRefusal)).toEqual([
+        mayAdd
+          ? undefined
+          : translateIn('shoppingList')('shoppingListPicker.noAddPermission', {
+              listName: 'Weekly',
+            }),
+      ]);
+    },
+  );
 
   it('shows a list the feed lands while it is mounted', () => {
     const lists = renderLists([weekly]);

@@ -69,6 +69,7 @@ import { translateIn } from '#i18n';
 
 const t = translateIn('pantry');
 const tNotifications = translateIn('notifications');
+const tShoppingList = translateIn('shoppingList');
 
 const kitchen: PantrySeed = {
   id: 'p1',
@@ -818,7 +819,9 @@ describe('food that has run out', () => {
     renderPantryTab({ pantries: [stocked], role: 'GUEST' });
     await pickPlace('outOfStock');
 
-    const why = t('cart.noAddPermission', { listName: 'Groceries' });
+    const why = tShoppingList('shoppingListPicker.noAddPermission', {
+      listName: 'Groceries',
+    });
     const [cart] = screen.getAllByLabelText(
       accessibilityLabelOf(t('labels.addToShoppingList'), why),
     );

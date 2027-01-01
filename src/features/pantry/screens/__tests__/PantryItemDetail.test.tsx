@@ -715,7 +715,9 @@ describe('adding it to the shopping list', () => {
     add();
 
     expect(toastService.info).toHaveBeenCalledWith(
-      t('cart.noAddPermission', { listName: 'Groceries' }),
+      tShoppingList('shoppingListPicker.noAddPermission', {
+        listName: 'Groceries',
+      }),
     );
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
   });

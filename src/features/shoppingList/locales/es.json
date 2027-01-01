@@ -391,7 +391,8 @@
     "newListNamePlaceholder": "Nombre de la nueva lista",
     "createAndAddIngredients": "Crear y añadir ingredientes",
     "newList": "Nueva lista",
-    "noLists": "Aún no hay listas de la compra"
+    "noLists": "Aún no hay listas de la compra",
+    "noAddPermission": "No tienes permiso para añadir artículos a «{{listName}}»"
   },
   "invitationAcceptance": {
     "shoppingListAccepted": "¡Invitación a la lista de la compra aceptada!",

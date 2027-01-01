@@ -214,17 +214,22 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
                     key={list.id}
                     selected={field.value === list.id}
                     onPress={() => field.onChange(list.id)}
+                    disabled={!!list.addRefusal}
                     style={[
                       styles.listItem,
                       field.value === list.id && styles.listItemSelected,
                     ]}
                   >
                     <View style={styles.listItemContent}>
-                      <Text role="bodyStrong">{list.name}</Text>
+                      <Text
+                        role="bodyStrong"
+                        tone={list.addRefusal ? 'tertiary' : 'primary'}
+                      >
+                        {list.name}
+                      </Text>
                       <Text role="caption" tone="secondary">
-                        {t('labels.itemCount', {
-                          count: list.totalItems,
-                        })}
+                        {list.addRefusal ??
+                          t('labels.itemCount', { count: list.totalItems })}
                       </Text>
                     </View>
                   </RadioRow>

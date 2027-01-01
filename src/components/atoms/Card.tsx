@@ -2,6 +2,8 @@ import React from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { AppPressable } from '#components/atoms/AppPressable';
+import { toastService } from '#services/toastService';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 export interface CardProps {
   children: React.ReactNode;
@@ -13,6 +15,8 @@ export interface CardProps {
   /** Given, the whole card is the touch target. */
   onPress?: () => void;
   disabled?: boolean;
+  /** Why it can't be pressed: read with the name, and a tap says it. */
+  disabledReason?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
@@ -31,6 +35,7 @@ export const Card: React.FC<CardProps> = ({
   radius = 'lg',
   onPress,
   disabled = false,
+  disabledReason,
   accessibilityLabel,
   accessibilityHint,
   style,
@@ -40,9 +45,17 @@ export const Card: React.FC<CardProps> = ({
   if (onPress) {
     return (
       <AppPressable
-        onPress={onPress}
-        disabled={disabled}
-        accessibilityLabel={accessibilityLabel}
+        onPress={
+          disabledReason ? () => toastService.info(disabledReason) : onPress
+        }
+        // Pressable writes any non-null `disabled` over the state's own.
+        disabled={disabled || undefined}
+        accessibilityLabel={
+          disabledReason
+            ? accessibilityLabelOf(accessibilityLabel, disabledReason)
+            : accessibilityLabel
+        }
+        accessibilityState={{ disabled: disabled || !!disabledReason }}
         accessibilityHint={accessibilityHint}
         style={[variantStyles.card, style]}
         testID={testID}

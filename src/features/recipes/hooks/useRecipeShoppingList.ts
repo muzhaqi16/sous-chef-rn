@@ -313,6 +313,8 @@ export function useRecipeShoppingList({
     creatingList,
 
     handleAddSingleIngredient,
+    /** Why the list a single one goes to takes nothing from the person. */
+    addRefusal: getShoppingListById(targetListId)?.addRefusal,
     handleAddAll,
     /** What the pantry lacks and no list holds yet; null until the server says. */
     missingIngredients: missing,

@@ -124,6 +124,7 @@ export const RecipeDetailSheets: React.FC<RecipeDetailSheetsProps> = ({
             : []
         }
         isAdded={!!flagged && detail.listedIngredients.has(flagged.id)}
+        addRefusal={detail.addRefusal}
         onAdd={() => {
           if (flagged) void detail.handleAddSingleIngredient(flagged);
         }}

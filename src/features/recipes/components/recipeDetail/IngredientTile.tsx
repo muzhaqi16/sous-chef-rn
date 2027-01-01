@@ -38,6 +38,8 @@ interface IngredientTileProps {
   showPrice: boolean;
   /** Left out where the recipe is only shown: the tile neither adds nor opens. */
   onPress?: () => void;
+  /** Why the list takes no ingredient from the person; a flagged one still opens. */
+  addRefusal?: string;
   /** A row-height pill, its photo beside the text, for a rail that only shows. */
   compact?: boolean;
   testID?: string;
@@ -55,6 +57,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
   alerts,
   showPrice,
   onPress,
+  addRefusal,
   compact = false,
   testID,
 }) => {
@@ -73,8 +76,9 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
     t,
   );
   const textScale = useTextScale();
+  const refusal = isAdded || summary ? undefined : addRefusal;
   const variantStyles = styles.useVariants({
-    corner: isAdded ? 'added' : 'add',
+    corner: isAdded ? 'added' : refusal ? 'refused' : 'add',
     compact,
   });
 
@@ -89,13 +93,14 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
       }
       onPress={onPress}
       disabled={isAdded ? !summary : false}
+      disabledReason={refusal}
       accessibilityLabel={spoken}
       accessibilityHint={
         !onPress
           ? undefined
           : summary
           ? t('dietaryAlerts.hint')
-          : isAdded
+          : isAdded || refusal
           ? undefined
           : t('labels.addToShoppingList')
       }
@@ -140,7 +145,11 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
         </View>
       ) : summary || !onPress ? null : (
         <View style={variantStyles.corner}>
-          <Icon name="add" size="xs" tone="onPrimary" />
+          <Icon
+            name="add"
+            size="xs"
+            tone={refusal ? 'iconDisabled' : 'onPrimary'}
+          />
         </View>
       )}
     </Card>
@@ -225,6 +234,7 @@ const styles = StyleSheet.create(theme => ({
       corner: {
         add: { backgroundColor: theme.colors.primary },
         added: { backgroundColor: theme.colors.success },
+        refused: { backgroundColor: theme.colors.surfaceVariant },
       },
     },
   },

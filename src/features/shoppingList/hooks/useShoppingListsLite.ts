@@ -1,14 +1,27 @@
+import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
+import { useViewerHomeRoles } from '#features/home/hooks/useViewerMembership';
+import { getShoppingListPermissionsWithOwner } from '#features/shoppingList/domain/shoppingListPermissions';
+import {
+  useRowCollaborations,
+  useRowShoppingLists,
+} from '#features/shoppingList/offline/useRowListReads';
 import { useDataState } from '#hooks/app/useDataState';
-import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
+import { useTranslation } from '#i18n';
+import { useUserId } from '#store/useAppStore';
 
 /**
  * The lists the device holds, without their items, for other features' pickers.
- * The archived ones are left out: nothing new goes to them.
+ * The archived ones are left out: nothing new goes to them. `addRefusal` says
+ * why the person can't add to one, and is left out of one they can.
  */
 export function useShoppingListsLite({
   skip = false,
 }: { skip?: boolean } = {}) {
+  const { t } = useTranslation('shoppingList');
   const { lists, held, loading, refetch } = useRowShoppingLists(!skip);
+  const viewerId = useUserId();
+  const roles = useViewerHomeRoles();
+  const collaborations = useRowCollaborations(skip ? undefined : viewerId);
   const state = useDataState({
     loading,
     error: undefined,
@@ -16,5 +29,30 @@ export function useShoppingListsLite({
     isEmpty: lists.length === 0,
     skipped: skip,
   });
-  return { lists, loading, state, refetch };
+
+  const refusalOf = (list: ListSummary): string | undefined => {
+    const role = list.homeId ? roles.get(list.homeId) : undefined;
+    const [ownership] = list.ownerships;
+    const { canAddItems } = getShoppingListPermissionsWithOwner(
+      {
+        homeId: list.homeId,
+        collaboratorsConnection: {
+          edges: [{ node: collaborations.get(list.id) }],
+        },
+        ownership,
+      },
+      viewerId,
+      role && { role },
+    );
+    return canAddItems
+      ? undefined
+      : t('shoppingListPicker.noAddPermission', { listName: list.name });
+  };
+
+  return {
+    lists: lists.map(list => ({ ...list, addRefusal: refusalOf(list) })),
+    loading,
+    state,
+    refetch,
+  };
 }

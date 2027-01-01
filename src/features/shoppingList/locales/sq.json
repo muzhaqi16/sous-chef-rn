@@ -391,7 +391,8 @@
     "newListNamePlaceholder": "Emri i listës së re",
     "createAndAddIngredients": "Krijo dhe shto përbërësit",
     "newList": "Listë e re",
-    "noLists": "Ende nuk ka lista blerjesh"
+    "noLists": "Ende nuk ka lista blerjesh",
+    "noAddPermission": "Nuk ke leje të shtosh artikuj te «{{listName}}»"
   },
   "invitationAcceptance": {
     "shoppingListAccepted": "Ftesa për listën e blerjeve u pranua!",

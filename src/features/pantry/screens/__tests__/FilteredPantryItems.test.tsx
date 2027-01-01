@@ -95,6 +95,7 @@ const addsAll = () =>
     },
   });
 
+const ME = 'user-1';
 const FAMILY = { id: 'h1', name: 'Family' };
 
 /** What Groceries lists to buy, by name, as its tab shows it. */
@@ -456,21 +457,50 @@ describe('the cart', () => {
     );
   });
 
+  const takesNothing = (listName: string) =>
+    tShoppingList('shoppingListPicker.noAddPermission', { listName });
+
+  it('tells a guest of the chosen list why a row can’t add to it', async () => {
+    const server = openScreen({ role: 'GUEST' });
+    const [cart] = rowCarts();
+
+    expect(cart).toBeDisabled();
+    fireEvent.press(cart!);
+
+    expect(toastService.info).toHaveBeenCalledWith(takesNothing('Groceries'));
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+  });
+
   it.each([
-    ['a row', () => rowCarts()[0]!],
-    ['the header', headerCart],
+    ['the chosen list', 'list-1'],
+    ['another list', 'list-2'],
   ])(
-    'tells a guest of the chosen list why %s can’t add to it',
-    async (_where, cart) => {
-      const server = openScreen({ role: 'GUEST' });
+    'adds from the header to a list the person picks, and says in its row why %s takes nothing',
+    async (_which, chosen) => {
+      useStore.setState({ selectedShoppingListId: chosen });
+      const server = openScreen({
+        role: 'GUEST',
+        lists: [
+          aShoppingList({ id: 'list-1', name: 'Groceries', home: FAMILY }),
+          aShoppingList({
+            id: 'list-2',
+            name: 'Weekend',
+            owner: { id: ME, name: 'Sam' },
+          }),
+        ],
+      });
 
-      expect(cart()).toBeDisabled();
-      fireEvent.press(cart());
-
-      expect(toastService.info).toHaveBeenCalledWith(
-        t('cart.noAddPermission', { listName: 'Groceries' }),
-      );
+      fireEvent.press(headerCart());
+      fireEvent.press(screen.getByText(takesNothing('Groceries')));
       expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+
+      const said = nextSaid();
+      fireEvent.press(screen.getByText('Weekend'));
+      await act(() => said);
+
+      expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+        { input: expect.objectContaining({ shoppingListId: 'list-2' }) },
+      ]);
     },
   );
 

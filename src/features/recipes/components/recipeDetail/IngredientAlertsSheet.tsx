@@ -23,6 +23,8 @@ interface IngredientAlertsSheetProps {
   /** What can stand in for it; none offers no swaps. */
   options: SubstituteOption[];
   isAdded: boolean;
+  /** Why the list takes no ingredient from the person. */
+  addRefusal?: string;
   onAdd: () => void;
   onDismiss: () => void;
 }
@@ -40,6 +42,7 @@ export const IngredientAlertsSheet: React.FC<IngredientAlertsSheetProps> = ({
   stale,
   options,
   isAdded,
+  addRefusal,
   onAdd,
   onDismiss,
 }) => {
@@ -109,6 +112,7 @@ export const IngredientAlertsSheet: React.FC<IngredientAlertsSheetProps> = ({
         icon={isAdded ? 'checkmark' : 'add'}
         onPress={onAdd}
         disabled={isAdded}
+        disabledReason={isAdded ? undefined : addRefusal}
         fullWidth
         testID={recipesTestIDs.ingredientSheetAdd}
       >

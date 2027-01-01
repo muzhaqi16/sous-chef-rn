@@ -4,13 +4,11 @@ import {
 } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import { useLowStockListPicker } from '#features/pantry/hooks/useLowStockListPicker';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
-import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
-import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { useSelectedHomeId, useUser } from '#store/useAppStore';
+import { useSelectedHomeId } from '#store/useAppStore';
 
 interface Options {
   /** The rows on screen, which the cart for all of them adds. */
@@ -27,11 +25,9 @@ interface Options {
 export function useStockCart({ rows, skip = false }: Options) {
   const { t } = useTranslation('pantry');
   const homeId = useSelectedHomeId();
-  const user = useUser();
   const { lists, state, refetch } = useShoppingListsLite({ skip });
   const listId = useActiveShoppingListId(lists);
-  const { shoppingList } = useShoppingListDetails(listId);
-  const permissions = useShoppingListPermissions(shoppingList, user?.id);
+  const list = lists.find(({ id }) => id === listId);
   const { addToList, addAllToList, adding } = useAddPantryItemToShoppingList();
   const picker = useLowStockListPicker({
     addAllToList,
@@ -55,15 +51,11 @@ export function useStockCart({ rows, skip = false }: Options) {
 
   return {
     /**
-     * Why the cart can't run: the list it writes to takes nothing from the
-     * person. Only a known refusal says so: with no list yet, the cart asks.
+     * Why `add` can't run: the list it writes to takes nothing from the person.
+     * `addAll` always can, as they pick the list or make one.
      */
-    refusal:
-      shoppingList && permissions.resolved && !permissions.canAddItems
-        ? t('cart.noAddPermission', { listName: shoppingList.name })
-        : undefined,
+    refusal: list?.addRefusal,
     add: (stack: StackToRestock) => {
-      const list = lists.find(({ id }) => id === listId);
       if (list) void addTo(list, stack);
       else picker.openForRow(stack);
     },

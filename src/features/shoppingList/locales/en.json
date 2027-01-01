@@ -391,7 +391,8 @@
     "newListNamePlaceholder": "New list name",
     "createAndAddIngredients": "Create & add ingredients",
     "newList": "New list",
-    "noLists": "No shopping lists yet"
+    "noLists": "No shopping lists yet",
+    "noAddPermission": "You don't have permission to add items to “{{listName}}”"
   },
   "invitationAcceptance": {
     "shoppingListAccepted": "Shopping list invitation accepted!",

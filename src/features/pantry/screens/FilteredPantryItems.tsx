@@ -199,7 +199,6 @@ const FilteredPantryItemsContent: React.FC<
       icon: 'cart-outline',
       accessibilityLabel: t('labels.addToShoppingList'),
       onPress: cart.addAll,
-      disabledReason: cart.refusal,
       loading: cart.busy,
       testID: pantryTestIDs.addAllLowStockButton,
       onMeasure: setHeaderCartRect,
