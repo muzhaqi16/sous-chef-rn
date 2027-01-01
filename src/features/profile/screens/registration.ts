@@ -41,7 +41,6 @@ const VerifyEmailScreen = React.lazy(() =>
 /**
  * `Profile` and `ChangePassword` are email link targets; a new path also needs
  * claiming in the API's `apple-app-site-association` and `assetlinks.json`.
- * Onboarding registers its own `ImageCrop` so cropping stays in its flow.
  */
 export const profileScreens = {
   Profile: createNativeStackScreen({
@@ -59,7 +58,8 @@ export const profileScreens = {
   }),
   ImageCrop: createNativeStackScreen({
     screen: ImageCropScreen,
-    options: { presentation: 'modal', animation: 'slide_from_bottom' },
+    // A step of the upload: a modal remounts its screen as its bar turns on.
+    options: { presentation: 'card', animation: 'slide_from_bottom' },
     linking: 'crop-image',
   }),
   DeleteAccount: createNativeStackScreen({

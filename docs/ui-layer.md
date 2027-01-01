@@ -59,7 +59,9 @@ because no check can tell them apart:
   out when nothing is beneath in the same stack, as on a nested stack's first
   screen. A screen presented as a modal starts a bar of its own with no back
   in it, which is why it takes `close`, and a step inside a modal flow pushes
-  as a card (`ReceiptReview`). `TopInsetLayout` leaves the top inset to it.
+  as a card (`ReceiptReview`, `ImageCrop`): on iOS a route that is itself a
+  modal mounts its screen again as the bar turns on, and the bar stays hidden.
+  `TopInsetLayout` leaves the top inset to it.
   The system's back pops without asking the screen's `back`, which is why a
   state shown in place of a screen's content takes every back with
   `usePreventRemove` (`LoginScreen`'s code entry), as an unsaved form does
