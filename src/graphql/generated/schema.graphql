@@ -8858,6 +8858,10 @@ type LineBeforeMerge {
   notes: String
   """The size of one package; null when it stated none"""
   packageSize: Quantity
+  """
+  Its place on the list, as ShoppingListItem.positionKey; the move brought it to the top
+  """
+  positionKey: String!
   """How much it asked to buy, in its unit; null when it stated no amount"""
   quantity: Quantity
   """quantity as text, as ShoppingListItem.quantityInput answers it"""
@@ -8866,6 +8870,8 @@ type LineBeforeMerge {
   Its estimated price per one of its unit, in the list's currency; null when it had none
   """
   unitPrice: UnitPrice
+  """The barcode it was to be bought as; null when it had none"""
+  upc: String
 }
 
 """A shopping list's reminder date has come (LIST_REMINDER)."""
@@ -10544,14 +10550,15 @@ type MoveUnboughtLineOutcome implements BatchElementOutcome {
   """
   The version the move left the line at, which a resend answers too, whatever
   shoppingListItem holds by then. An undo sends it, so that a line changed since
-  the move is kept as it is. Null when didSucceed is false
+  the move is kept as it is. Null when didSucceed is false, and on a resend of a
+  move that kept no version: an undo leaves that line where it is
   """
   landedVersion: Int
   """
   What the line held before, when the other list showed one for the item, bought or
   still to buy. Null when the move put the line on that list, as a new line or a
-  removed one brought back: an undo removes that one. Null too when didSucceed is
-  false
+  removed one brought back: an undo removes that one. Null too when landedVersion
+  is, which says nothing of the line
   """
   lineBeforeMerge: LineBeforeMerge
   """
@@ -23507,6 +23514,13 @@ input UpdateShoppingListItemInput {
   storePrefs: StorePreferencesInput
   """The label shown for the line's unit; null clears it"""
   unitLabel: String
+  """
+  The barcode the line is bought as, which its purchase is recorded under: one
+  a product record of the line's item holds (ValidationError otherwise), as
+  LineBeforeMerge.upc answers it. Omit it to leave the barcode alone; null
+  clears it.
+  """
+  upc: String
   """
   The version the caller read; a stale one is refused (VERSION_CONFLICT). An
   update carrying only purchaseTracking is not held to it.
