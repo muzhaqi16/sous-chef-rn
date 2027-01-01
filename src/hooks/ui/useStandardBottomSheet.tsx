@@ -40,8 +40,8 @@ type ThemedBottomSheetModalProps = Omit<
 
 /**
  * Theme-reactive `BottomSheetModal`, re-exported under the gorhom name so only
- * the import source changes at a call site. In a window wider than a page's
- * column it is that column's width, over it.
+ * the import source changes at a call site. It lies over the page's column, as
+ * wide as it.
  */
 const ThemedBottomSheetModal = ({
   children,
@@ -49,7 +49,7 @@ const ThemedBottomSheetModal = ({
   style,
   ...props
 }: ThemedBottomSheetModalProps) => {
-  const { margin } = usePageColumn();
+  const { left, right } = usePageColumn();
   return (
     <ThemedModalShell
       // gorhom makes the content one accessible element by default, which hides
@@ -60,7 +60,7 @@ const ThemedBottomSheetModal = ({
       backgroundComponent={SheetBackground}
       {...props}
       // gorhom pins a sheet to both sides, so its margins set its width.
-      style={[style, margin > 0 && { marginHorizontal: margin }]}
+      style={[style, { marginLeft: left, marginRight: right }]}
       // Android hands the focus of an input unmounted with the sheet to the
       // first field on the screen beneath, keyboard and all; blurred as the
       // close starts, it goes nowhere.

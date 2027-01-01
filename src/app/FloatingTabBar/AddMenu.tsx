@@ -210,8 +210,6 @@ const styles = StyleSheet.create((theme, rt) => ({
   entry: (pageWidth: number) => ({
     maxWidth:
       pageWidth -
-      rt.insets.left -
-      rt.insets.right -
       theme.layout.pageGutter * 2 -
       (theme.sizes.fab.md - theme.sizes.fab.sm) / 2,
     flexDirection: 'row',

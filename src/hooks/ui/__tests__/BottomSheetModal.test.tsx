@@ -1,6 +1,10 @@
 import React, { createRef } from 'react';
 import { Keyboard } from 'react-native';
+import { StyleSheet } from 'react-native-unistyles';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { windowIs } from '#/test-utils/deviceWindow';
+import { modalsPresented } from '#/test-utils/gorhomEdge';
 import { Text } from '#components/atoms/Text';
 import {
   BottomSheetModal,
@@ -49,5 +53,19 @@ describe('BottomSheetModal', () => {
     animate(0, 1, 300, 100);
 
     expect(dismissKeyboard).not.toHaveBeenCalled();
+  });
+
+  it('lies over the page’s column, centred between the side insets', () => {
+    jest
+      .mocked(useSafeAreaInsets)
+      .mockReturnValueOnce({ top: 0, bottom: 0, left: 48, right: 0 });
+    windowIs({ width: 848, height: 411 });
+    renderSheet();
+
+    const [sheet] = modalsPresented();
+    expect(StyleSheet.flatten(sheet?.style)).toMatchObject({
+      marginLeft: 128,
+      marginRight: 80,
+    });
   });
 });

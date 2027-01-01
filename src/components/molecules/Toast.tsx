@@ -169,16 +169,15 @@ function ToastCard({
     type: type === 'default' ? undefined : type,
   });
 
-  const { margin } = usePageColumn();
+  const { left, right } = usePageColumn();
   const animatedTheme = useAnimatedTheme();
   const surfaceStyle = useAnimatedStyle(() => {
     const theme = animatedTheme.get();
     const banner =
       type === 'default' ? undefined : theme.colors.alertBanner[type];
     return {
-      left: margin + theme.spacing.md,
-      right: margin + theme.spacing.md,
       marginTop: theme.spacing.md,
+      marginHorizontal: theme.spacing.md,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.base,
       borderRadius: theme.radii.lg,
@@ -204,7 +203,7 @@ function ToastCard({
       // effect. `marginTop` (spacing.md) is the gap below it.
       style={[
         variantStyles.toastContainer,
-        { top: topInset },
+        { top: topInset, left, right },
         surfaceStyle,
         animatedStyle,
       ]}
