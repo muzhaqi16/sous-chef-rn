@@ -5,6 +5,7 @@
 import type { ApolloCache } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
 import { eq } from 'drizzle-orm';
+import { sameValue } from '#apollo/pendingWrites/conflictRead';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   useLocalWrite,
@@ -595,7 +596,8 @@ export function useMovePantryItem() {
 
 /**
  * A pantry's name and description, set absolutely, so a queued replay lands
- * the same; one changed elsewhere since is refused, not overwritten.
+ * the same; one changed elsewhere since is refused, not overwritten. One left
+ * as it is goes unsent, so it stands against no change made elsewhere.
  */
 export function useSavePantry() {
   const { t } = useTranslation('pantry');
@@ -610,13 +612,18 @@ export function useSavePantry() {
   /** Resolves whether the save stands or waits to be sent. */
   const savePantry = async (
     id: string,
-    fields: { name: string; description: string },
+    { name, description }: { name: string; description: string },
   ): Promise<boolean> => {
     const pantry = heldRow(PANTRY_TABLE, id);
     if (!pantry) {
       await unread({ ...settle, document: updatePantryWrite.document });
       return false;
     }
+    const fields = {
+      ...(name !== pantry.name && { name }),
+      ...(!sameValue(description, pantry.description) && { description }),
+    };
+    if (Object.keys(fields).length === 0) return true;
     const settled = await update.send(
       { input: { id, ...fields, version: pantry.version } },
       { entity: { __typename: 'Pantry', id }, fields, baseline: { ...pantry } },

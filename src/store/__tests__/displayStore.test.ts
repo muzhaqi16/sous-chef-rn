@@ -28,6 +28,7 @@ const pickEach = () => {
   store.setHighContrast(true);
   store.setHapticFeedbackEnabled(false);
   store.setShowNavigationLabels(false);
+  store.setNutritionBesideMeals(false);
 };
 
 const PICKED = {
@@ -38,6 +39,7 @@ const PICKED = {
   highContrast: true,
   hapticFeedbackEnabled: false,
   showNavigationLabels: false,
+  nutritionBesideMeals: false,
 };
 
 beforeEach(() => {

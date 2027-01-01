@@ -12,6 +12,7 @@ import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { LocalWriteBinding } from '#apollo/pendingWrites/types';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
+import { refusedNames } from '#utils/errors/refusedNames';
 import { generateEntityId } from '#utils/generateEntityId';
 import { isRecord } from '#utils/isRecord';
 import { itemIdOf } from '#utils/refInput';
@@ -92,8 +93,8 @@ export const ADD_ITEMS_BATCH_LIMIT = 50;
  * Sends lines as batch adds the API accepts, each slice settled on its own and
  * holding only its own rows, so a refusal takes back exactly those. Returns the
  * first failure, for the caller to present, or null when every slice applied or
- * queued; a line the server refused counts unless `linesReported` (the caller
- * reads each line's outcome).
+ * queued. It names the lines refused out of the other slices, unless
+ * `linesReported` (the caller reads each line's outcome).
  */
 export async function addItemsInSlices<
   TItem extends LineRequest & { readonly id: string },
@@ -118,6 +119,7 @@ export async function addItemsInSlices<
   },
 ): Promise<SettledFailure | null> {
   let firstFailure: SettledFailure | null = null;
+  const refused: [number, SettledFailure][] = [];
   let landed = false;
   // In order: a queued slice replays behind the one before it.
   for (let start = 0; start < items.length; start += ADD_ITEMS_BATCH_LIMIT) {
@@ -144,15 +146,24 @@ export async function addItemsInSlices<
       { fallback: settle.fallback, present: 'none' },
       inputs,
     );
-    firstFailure ??=
-      settled.failure ??
-      (settle.linesReported ? undefined : settled.refusedElement) ??
-      null;
+    firstFailure ??= settled.failure ?? null;
+    settled.refusedElements?.forEach((failure, at) =>
+      refused.push([start + at, failure]),
+    );
     landed ||= settled.failure === undefined;
   }
   // A tour step waiting for an add continues, whichever way it came.
   if (landed) emitTutorialEvent('list.itemAdded');
-  return firstFailure;
+  const [first] = refused;
+  if (settle.linesReported || !first) return firstFailure;
+  const nameAt = (at: number) => {
+    const line = items[at];
+    return line && rowOf(line)?.itemName;
+  };
+  const named = refusedNames(refused, nameAt);
+  return firstFailure
+    ? { ...firstFailure, body: `${firstFailure.body}\n${named}` }
+    : { ...first[1], body: named };
 }
 
 export async function createShoppingListRow<TData>(

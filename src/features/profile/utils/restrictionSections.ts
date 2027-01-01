@@ -1,4 +1,3 @@
-import type { Diet } from '#domain/diet';
 import {
   DIET_OPTIONS,
   HEALTH_GOAL_OPTIONS,
@@ -20,19 +19,6 @@ export type SectionRestriction = Pick<
   'id' | 'diet' | 'intolerance' | 'healthGoal' | 'item' | 'severity'
 >;
 
-/** What a new pick of diets adds, and the rows of those it drops. */
-export const dietChanges = (
-  restrictions: readonly SectionRestriction[],
-  picked: readonly Diet[],
-): { added: Diet[]; removedIds: string[] } => ({
-  added: picked.filter(
-    picking => !restrictions.some(({ diet }) => diet === picking),
-  ),
-  removedIds: restrictions.flatMap(({ id, diet }) =>
-    diet && !picked.includes(diet) ? [id] : [],
-  ),
-});
-
 /**
  * A person's restrictions under the profile's three headings, and what their
  * sheets start from. The diet sheet offers every diet, as a pick there may
@@ -47,12 +33,14 @@ export function restrictionSections(
   const offered = <T extends string>(options: readonly DietaryOption<T>[]) =>
     options.map(({ value, labelKey }) => ({ id: value, label: t(labelKey) }));
   const avoided: Avoided = avoidedIn(restrictions);
+  const diets = restrictions.filter(({ diet }) => diet);
 
   return {
     diet: {
-      held: named(restrictions.filter(({ diet }) => diet)),
+      held: named(diets),
       offered: offered(DIET_OPTIONS),
-      picked: restrictions.flatMap(({ diet }) => (diet ? [diet] : [])),
+      picked: diets.flatMap(({ diet }) => diet ?? []),
+      shown: diets,
     },
     goal: {
       held: named(restrictions.filter(({ healthGoal }) => healthGoal)),

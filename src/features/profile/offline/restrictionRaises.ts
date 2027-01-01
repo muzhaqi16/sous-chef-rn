@@ -3,6 +3,8 @@ import { extractMutationPayload } from '#apollo/utils/mutationPayload';
 import { isMilderSeverity } from '#domain/dietary';
 import {
   RestrictionSeverity,
+  type AddRestrictionInput,
+  type RemoveRestrictionInput,
   type RestrictionChangeInput,
   type UpdateRestrictionInput,
 } from '#graphql/generated/schemaTypes';
@@ -34,9 +36,17 @@ export type ListedChange = {
 export const idIn = (fields: unknown): string | undefined =>
   isRecord(fields) && typeof fields.id === 'string' ? fields.id : undefined;
 
+/** What a new restriction takes the place of, as the person saw it. */
+export const replacesIn = (restriction: unknown): unknown => {
+  if (!isRecord(restriction)) return undefined;
+  const { replaces }: { readonly [K in keyof AddRestrictionInput]?: unknown } =
+    restriction;
+  return replaces;
+};
+
 /** The row a new restriction takes the place of, by its id. */
 export const replacedBy = (restriction: unknown): string | undefined =>
-  isRecord(restriction) ? idIn(restriction.replaces) : undefined;
+  idIn(replacesIn(restriction));
 
 /** A new restriction, and the one that stands for it by the server's answer. */
 export interface AnsweredAdd {
@@ -47,6 +57,15 @@ export interface AnsweredAdd {
 const SEVERITIES = new Set<string>(Object.values(RestrictionSeverity));
 const isSeverity = (value: unknown): value is RestrictionSeverity =>
   typeof value === 'string' && SEVERITIES.has(value);
+
+/** The severity a change was made from, when it is held to one. */
+export const severitySeen = (change: unknown): RestrictionSeverity | null => {
+  if (!isRecord(change)) return null;
+  const {
+    expectedSeverity,
+  }: { readonly [K in keyof RemoveRestrictionInput]?: unknown } = change;
+  return isSeverity(expectedSeverity) ? expectedSeverity : null;
+};
 
 /** What a restriction, or a change of one, names and holds it at. */
 export const atSeverity = (value: unknown): AtSeverity | null =>

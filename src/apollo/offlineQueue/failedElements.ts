@@ -34,12 +34,14 @@ export const rowsAmong = (
 /**
  * A batch narrowed to the elements under `key` at the places given, as a write
  * with an id of its own, which is its key: a resend under the first key answers
- * what that send did. `inputsOf` keeps what the local rows need of them.
+ * what that send did. `inputsOf` keeps what the local rows need of them, and
+ * `versions` names the list stating the versions of a list of ids.
  */
 export const keepElements =
   (
     key: string,
     inputsOf: (inputs: LocalInputs, elements: KeptElements) => LocalInputs,
+    versions?: string,
   ): BatchNarrower =>
   ({ variables, pendingWrite }, places) => {
     const input: unknown = variables.input;
@@ -50,8 +52,16 @@ export const keepElements =
     const kept = elements.filter((_element: unknown, at: number) =>
       places.has(at),
     );
+    const narrowed = { ...input, [key]: kept };
+    const ids = new Set(kept.filter(id => typeof id === 'string'));
     return {
-      variables: { ...variables, input: { ...input, [key]: kept } },
+      variables: {
+        ...variables,
+        input:
+          versions && versions in input
+            ? { ...narrowed, [versions]: rowsAmong(input[versions], ids) }
+            : narrowed,
+      },
       pendingWrite: pendingWrite && {
         id: generateId(),
         inputs: inputsOf(pendingWrite.inputs, { kept, places }),

@@ -12,6 +12,7 @@ import {
 } from '#features/profile/utils/restrictionSections';
 import { withDietToggled } from '#domain/dietary';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
+import { useOpening } from '#hooks/ui/useOpening';
 
 /** The sheets Dietary Profile opens, one at a time. */
 export type DietaryProfileSheet =
@@ -39,6 +40,9 @@ export const DietaryRestrictionSelector: React.FC<
 }) => {
   const { t } = useTranslation('profile');
   const sections = restrictionSections(restrictions, t);
+  const isPickingDiets = sheets.active?.type === 'diet';
+  // A save compares with what the sheet showed, never with what has synced since.
+  const dietOpening = useOpening(isPickingDiets, sections.diet.shown);
 
   return (
     <View style={styles.container}>
@@ -66,7 +70,7 @@ export const DietaryRestrictionSelector: React.FC<
       />
 
       <MultiSelectChipSheet
-        visible={sheets.active?.type === 'diet'}
+        visible={isPickingDiets}
         title={t('dietaryProfile.dietSheetTitle')}
         items={sections.diet.offered}
         initialSelected={sections.diet.picked}
@@ -74,7 +78,7 @@ export const DietaryRestrictionSelector: React.FC<
         onClose={() => sheets.close('diet')}
         onDone={picked => {
           sheets.close('diet');
-          void saveDiets(picked);
+          void saveDiets(picked, dietOpening?.payload ?? []);
         }}
       />
       <AvoidFoodSheet

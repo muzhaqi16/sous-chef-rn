@@ -76,6 +76,8 @@ import {
   madeSince,
   raisesLeft,
   replacedBy,
+  replacesIn,
+  severitySeen,
   type AnsweredAdd,
   type ListedChange,
 } from '#features/profile/offline/restrictionRaises';
@@ -121,17 +123,39 @@ export const updateDietaryProfileWrite = defineRowWrite(
 /** What is restricted, for the list of changes not saved. */
 type NamedRestriction = { fields?: { itemName?: string } };
 
+/**
+ * Whether a change was made of a restriction as it stands: the server refuses
+ * one made from another severity, so until it answers the row shows as held.
+ */
+function isAsSeen(edit: RowEdit, change: unknown): boolean {
+  const id = idIn(change);
+  const seen = severitySeen(change);
+  const held = id && seen && edit.read(DIETARY_RESTRICTION_TABLE, id);
+  return !held || held.severity === seen;
+}
+
+const restrictionKeys = (...ids: readonly (string | undefined)[]): RowKey[] =>
+  ids.flatMap(id =>
+    id ? [{ table: DIETARY_RESTRICTION_TABLE.name, id }] : [],
+  );
+
 /** A new restriction on the device: its row, and without the one it replaces. */
 function addRestriction(
   edit: RowEdit,
   restriction: unknown,
   row: DietaryRestrictionFields | undefined,
 ): void {
+  if (!isAsSeen(edit, replacesIn(restriction))) return;
   if (row && !edit.read(DIETARY_RESTRICTION_TABLE, row.id)) {
     edit.put(DIETARY_RESTRICTION_TABLE, row);
   }
   const replaced = replacedBy(restriction);
   if (replaced) edit.remove(DIETARY_RESTRICTION_TABLE, replaced);
+}
+
+function removeRestriction(edit: RowEdit, removal: unknown): void {
+  const id = idIn(removal);
+  if (id && isAsSeen(edit, removal)) edit.remove(DIETARY_RESTRICTION_TABLE, id);
 }
 
 /** The list of a batch's changes, each an `@oneOf`. */
@@ -303,6 +327,7 @@ const addRestrictionRows: RowMutator<AddRestrictionInputs> = {
   apply: (edit, { variables, inputs: { row } }) => {
     addRestriction(edit, variables.input, row);
   },
+  removes: ({ variables }) => restrictionKeys(replacedBy(variables.input)),
 };
 
 export const addDietaryRestrictionWrite = defineRowWrite(
@@ -319,6 +344,7 @@ export const addDietaryRestrictionWrite = defineRowWrite(
 /** A restriction's severity as an update's input states it. */
 function changeSeverity(edit: RowEdit, input: unknown): void {
   if (!isRecord(input) || typeof input.id !== 'string') return;
+  if (!isAsSeen(edit, input)) return;
   edit.patch(
     DIETARY_RESTRICTION_TABLE,
     input.id,
@@ -340,6 +366,11 @@ export type RemoveRestrictionInputs = NamedRestriction & {
   movedFoodId?: string;
 };
 
+const removeRestrictionRows: RowMutator<RemoveRestrictionInputs> = {
+  apply: (edit, { variables }) => removeRestriction(edit, variables.input),
+  removes: deleteRow(DIETARY_RESTRICTION_TABLE).removes,
+};
+
 /** A food moved stays avoided until it is known as disliked, so it is never on neither list. */
 export const removeDietaryRestrictionWrite = defineRowWrite(
   RemoveDietaryRestrictionDocument,
@@ -350,7 +381,7 @@ export const removeDietaryRestrictionWrite = defineRowWrite(
       inputs: { movedFoodId },
     }: PendingWrite<RemoveRestrictionInputs>) => movedFoodId,
     restsOn: [UpdateFoodDislikeDocument],
-    rows: deleteRow(DIETARY_RESTRICTION_TABLE),
+    rows: removeRestrictionRows,
     prepare: retryAtHeldSeverity,
   },
 );
@@ -370,18 +401,20 @@ const bulkUpdateRestrictionRows: RowMutator<BulkUpdateRestrictionsInputs> = {
       } else if (severityChange) {
         changeSeverity(edit, severityChange);
       } else {
-        const id = idIn(removal);
-        if (id) edit.remove(DIETARY_RESTRICTION_TABLE, id);
+        removeRestriction(edit, removal);
       }
     }
   },
+  removes: ({ variables }) =>
+    changesIn(variables).flatMap(({ newRestriction, removal }) =>
+      restrictionKeys(idIn(removal), replacedBy(newRestriction)),
+    ),
   // A refused removal or replacement leaves its row with the server.
   keeps: ({ variables }, data) => {
     const changes = changesIn(variables);
     return refusedElementsOf(extractMutationPayload(data)).flatMap(({ at }) => {
       const { newRestriction, removal } = changes[at] ?? {};
-      const id = idIn(removal) ?? replacedBy(newRestriction);
-      return id ? [{ table: DIETARY_RESTRICTION_TABLE.name, id }] : [];
+      return restrictionKeys(idIn(removal), replacedBy(newRestriction));
     });
   },
 };

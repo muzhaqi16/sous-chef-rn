@@ -19,6 +19,8 @@ const AnimatedScrollView = Animated.createAnimatedComponent(
 interface SwipeAwareScrollComponentProps extends ScrollViewProps {
   /** Its rows hold fields: the focused one is kept above the keyboard. */
   clearsKeyboard?: boolean;
+  /** `window` on a page that runs the window's whole width (`Screen`'s `width`). */
+  width?: 'page' | 'window';
 }
 
 /**
@@ -30,22 +32,28 @@ interface SwipeAwareScrollComponentProps extends ScrollViewProps {
  */
 export const SwipeAwareScrollComponent = ({
   clearsKeyboard = false,
+  width = 'page',
   contentContainerStyle,
   ...props
-}: SwipeAwareScrollComponentProps) =>
-  clearsKeyboard ? (
+}: SwipeAwareScrollComponentProps) => {
+  const content = [
+    width === 'page' && commonStyles.pageColumn,
+    contentContainerStyle,
+  ];
+  return clearsKeyboard ? (
     <ThemedKeyboardAwareScrollView
       ScrollViewComponent={AnimatedScrollView}
       nestedScrollEnabled={false}
       {...PAGE_KEYBOARD_TAPS}
       {...props}
-      contentContainerStyle={[commonStyles.pageColumn, contentContainerStyle]}
+      contentContainerStyle={content}
     />
   ) : (
     <ScrollView
       nestedScrollEnabled={false}
       {...PAGE_KEYBOARD_TAPS}
       {...props}
-      contentContainerStyle={[commonStyles.pageColumn, contentContainerStyle]}
+      contentContainerStyle={content}
     />
   );
+};

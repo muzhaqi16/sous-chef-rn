@@ -27,7 +27,7 @@ import { generateId } from '#utils/generateId';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { replayWindowMs } from './replayWindow';
 
-const QUEUE_STORAGE_KEY = 'apollo-mutation-queue';
+export const QUEUE_STORAGE_KEY = 'apollo-mutation-queue';
 const CURRENT_USER_KEY = 'apollo-queue-current-user';
 
 // Hard cap on total queued mutations across all users. When reached, terminal
@@ -130,6 +130,8 @@ export class QueueStore {
   private lastRefused: QueuedMutation[] = [];
   /** Entries a send in this run still holds, which a drain must leave alone. */
   private sending = new Set<string>();
+  /** While {@link atOnce} runs: whether it has changed the queue. */
+  private batch: { hasChanged: boolean } | null = null;
 
   // Lets UI read live queue state (the offline banner's pending count) through
   // useSyncExternalStore instead of polling MMKV.
@@ -190,12 +192,30 @@ export class QueueStore {
     }
   }
 
+  /**
+   * Stores what `change` does to the queue in one write, also where it throws:
+   * an app closed meanwhile finds all of it or none.
+   */
+  atOnce<T>(change: () => T): T {
+    if (this.batch) return change();
+    const batch = { hasChanged: false };
+    this.batch = batch;
+    try {
+      return change();
+    } finally {
+      this.batch = null;
+      if (batch.hasChanged) this.saveQueue(this.loadQueue());
+    }
+  }
+
   private saveQueue(mutations: QueuedMutation[]): void {
     try {
       // A queued mutation carries its full variables, so it is written only to
       // the encrypted instance. The in-memory cache below still updates, so a
       // quarantined session queues and replays normally within its lifetime.
-      if (!storage.isRecovery()) {
+      if (this.batch) {
+        this.batch.hasChanged = true;
+      } else if (!storage.isRecovery()) {
         storage.set(QUEUE_STORAGE_KEY, serializeQueue(mutations));
       }
 

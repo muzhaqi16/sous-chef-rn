@@ -27,6 +27,11 @@ export interface WriteSubject {
   deletes?: true | 'afterChanges';
   /** Whose version the input states, where not its own: the row `orderedBy` names. */
   versionOf?: 'orderedBy';
+  /**
+   * The input field listing the rows' versions, where the list names them by id
+   * alone. The server refuses a write with one for a row it does not name.
+   */
+  versions?: string;
 }
 
 /**
@@ -77,6 +82,12 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
   restsOn?: readonly DocumentNode[];
   /** False when a refusal hands it back to a retry of its own, so none holds it. */
   recoverable?: false;
+  /**
+   * Whether a refusal is an answer the write asks for, such as a delete meant
+   * only for an empty list: its rows go back, with nothing said or kept. Its
+   * `code` is the queue's (`QueueError`), a refusal's typename.
+   */
+  isAnswer?: (variables: OperationVariables, code: string) => boolean;
   /** How a stale write learns what became of it; absent, the person decides. */
   conflict?: ConflictRead<TInputs>;
   /**
@@ -131,6 +142,7 @@ export interface RegisteredWrite {
   reads?(inputs: LocalInputs): readonly string[];
   restsOn?: readonly DocumentNode[];
   recoverable?: false;
+  isAnswer?(variables: OperationVariables, code: string): boolean;
   conflict?: RegisteredConflict;
   settlesFromFeed?: true;
   narrowsEarlier?(

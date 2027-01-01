@@ -5,9 +5,9 @@ import {
   dependencyIdsOf,
   holdsBack,
   inputOnSurvivingRow,
-  placesDropped,
   queuedSubject,
   restatedVersions,
+  rowsDropped,
   withoutSubjects,
 } from '#apollo/offlineQueue/queuedSubject';
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
@@ -50,20 +50,22 @@ export interface LocalWriteSend<
 
 /**
  * What became of a batch sent without some of its places, told by the places it
- * was made with. `failure` is what the places left out were refused for.
+ * was made with. `dropped` is the row left out at each place, null where none
+ * was, and `failures` what each was refused for.
  */
 function toldAsMade<TData>(
   settled: Settled<TData>,
-  dropped: readonly boolean[],
-  failure: SettledFailure | undefined,
+  dropped: readonly (string | null)[],
+  failures: ReadonlyMap<string, SettledFailure>,
 ): Settled<TData> {
   if (settled.status === 'failed') return settled;
   const refusedElements = new Map<number, SettledFailure>();
   let sentAt = 0;
-  dropped.forEach((isDropped, at) => {
-    const refusal = isDropped
-      ? failure
-      : settled.refusedElements?.get(sentAt++);
+  dropped.forEach((rowId, at) => {
+    const refusal =
+      rowId === null
+        ? settled.refusedElements?.get(sentAt++)
+        : failures.get(rowId);
     if (refusal) refusedElements.set(at, refusal);
   });
   const [refusedElement] = refusedElements.values();
@@ -341,11 +343,13 @@ export class PendingWrites {
       if (!isNarrowed) return settled;
       const made = { mutation: document, variables: current };
       // A removal of a row never made has nothing left to take off.
-      return toldAsMade(
-        settled,
-        placesDropped(made, refusedRows),
-        deletesItsSubject(made) ? undefined : refused?.settled.failure,
-      );
+      const failures = new Map<string, SettledFailure>();
+      for (const { settled: refusal, mintedIds: minted } of landed) {
+        const { failure } = refusal;
+        if (!failure || deletesItsSubject(made)) continue;
+        minted.forEach(id => failures.set(id, failure));
+      }
+      return toldAsMade(settled, rowsDropped(made, refusedRows), failures);
     } catch (error) {
       // Only reporting a failure can throw.
       this.drop(write.id);
@@ -410,6 +414,18 @@ export class PendingWrites {
   /** A refusal keeps the write for the person, unless it has a retry of its own. */
   keepsRefusal(operationName: string): boolean {
     return this.table[operationName]?.recoverable !== false;
+  }
+
+  /** The refusal is one the write asks for (`LocalWrite.isAnswer`). */
+  isAnswer(
+    operationName: string,
+    variables: OperationVariables,
+    code: string | undefined,
+  ): boolean {
+    return (
+      code !== undefined &&
+      this.table[operationName]?.isAnswer?.(variables, code) === true
+    );
   }
 
   conflictOf(operationName: string): RegisteredConflict | undefined {

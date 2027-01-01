@@ -7,8 +7,20 @@ import { Icon, type IconTone, type IconSizeName } from '#components/atoms/Icon';
 import { useMotionEnabled } from '#hooks/animations/useMotionEnabled';
 import { motion } from '#theme/motion';
 
-const POINTS_DOWN: ViewStyle = { transform: [{ rotate: '0deg' }] };
-const POINTS_UP: ViewStyle = { transform: [{ rotate: '180deg' }] };
+/** Where a press sends what it opens, and back. */
+const POINTS: Record<
+  'below' | 'right',
+  Record<'closed' | 'open', ViewStyle>
+> = {
+  below: {
+    closed: { transform: [{ rotate: '0deg' }] },
+    open: { transform: [{ rotate: '180deg' }] },
+  },
+  right: {
+    closed: { transform: [{ rotate: '-90deg' }] },
+    open: { transform: [{ rotate: '90deg' }] },
+  },
+};
 
 const TURN: CSSTransitionProperties = {
   transitionProperty: 'transform',
@@ -18,14 +30,17 @@ const TURN: CSSTransitionProperties = {
 
 interface ExpandChevronProps {
   expanded: boolean;
+  /** The side it opens on. Default `below`. */
+  opens?: keyof typeof POINTS;
   size?: IconSizeName;
   /** Default `textSecondary`. */
   tone?: IconTone;
 }
 
-/** A chevron that turns to point up while what it opens is open. */
+/** A chevron that points where it opens, and turns to point back while open. */
 export const ExpandChevron: React.FC<ExpandChevronProps> = ({
   expanded,
+  opens = 'below',
   size = 'sm',
   tone = 'textSecondary',
 }) => {
@@ -33,7 +48,10 @@ export const ExpandChevron: React.FC<ExpandChevronProps> = ({
   const motionEnabled = useMotionEnabled();
   return (
     <Animated.View
-      style={[expanded ? POINTS_UP : POINTS_DOWN, motionEnabled ? TURN : null]}
+      style={[
+        POINTS[opens][expanded ? 'open' : 'closed'],
+        motionEnabled ? TURN : null,
+      ]}
     >
       <Icon name="chevron-down" size={size} tone={tone} />
     </Animated.View>

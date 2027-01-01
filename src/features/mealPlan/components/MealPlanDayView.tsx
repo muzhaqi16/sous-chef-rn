@@ -5,11 +5,15 @@ import { dayNutritionOf } from '#entities/mealPlan/domain/planFigures';
 import { MonthCalendar } from '#components/molecules/MonthCalendar';
 import { CalendarToggleBar } from '#features/mealPlan/components/CalendarToggleBar';
 import { DayMealList } from '#features/mealPlan/components/DayMealList';
+import { NutritionPanel } from '#features/mealPlan/components/NutritionPanel';
 import { NutritionSummaryCard } from '#features/mealPlan/components/NutritionSummaryCard';
 import { PlanDinnersCard } from '#features/mealPlan/components/PlanDinnersCard';
 import { WeekStrip } from '#features/mealPlan/components/WeekStrip';
+import type { NutritionPane } from '#features/mealPlan/components/useNutritionPane';
 import { useShortWindow } from '#hooks/ui/useShortWindow';
-import { useUsesWithoutAccount } from '#store/useAppStore';
+import { setNutritionBesideMeals } from '#store/displaySettings';
+import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
+import { useTranslation } from '#i18n';
 import type { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { useMealPlanCalendar } from '#features/mealPlan/hooks/useMealPlanCalendar';
@@ -17,6 +21,7 @@ import type { MealPlanItemHandlers } from '#features/mealPlan/hooks/useMealPlanI
 import { commonStyles } from '#styles/commonStyles';
 
 interface MealPlanDayViewProps {
+  pane: NutritionPane;
   /** What the server computes over the plan, read online. */
   figures: MealPlanFigures;
   calendar: ReturnType<typeof useMealPlanCalendar>;
@@ -37,6 +42,7 @@ interface MealPlanDayViewProps {
  * window it scrolls with them: held in place, it would leave them no room.
  */
 export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
+  pane,
   figures,
   calendar,
   day,
@@ -47,8 +53,10 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
   onRefresh,
   onSetGoals,
 }) => {
+  const { t } = useTranslation('mealPlan');
   const canEdit = !!onAddMeal;
   const withoutAccount = useUsesWithoutAccount();
+  const apiUnavailable = useIsApiUnavailable();
   const isShort = useShortWindow();
   const isMonth = calendar.viewMode === 'month';
 
@@ -90,10 +98,23 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
     </>
   );
 
+  const notHeld = apiUnavailable
+    ? t('mealPlanMain.nutritionNotHeld')
+    : undefined;
+  const nutrition = {
+    nutritionSummary: figures.nutritionSummary,
+    unread: figures.state === 'error' ? t('dataState.errorTitle') : notHeld,
+    day: { date: calendar.selectedDate, nutrition: dayNutrition },
+    nutritionGoalProgress: figures.nutritionGoalProgress,
+    onSetGoals,
+  };
+
   return (
     <>
       {isShort ? null : (
-        <View style={commonStyles.pageColumn}>{dayPicker}</View>
+        <View style={pane.isOpen ? null : commonStyles.pageColumn}>
+          {dayPicker}
+        </View>
       )}
       <DayMealList
         selectedDate={calendar.selectedDate}
@@ -110,20 +131,26 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         listHeader={
           <>
             {onPlanDinners ? <PlanDinnersCard onPress={onPlanDinners} /> : null}
-            {figures.nutritionSummary ||
-            (figures.state === 'offline' && !withoutAccount) ? (
+            {withoutAccount || pane.isOpen ? null : (
               <NutritionSummaryCard
-                nutritionSummary={figures.nutritionSummary}
-                day={{
-                  date: calendar.selectedDate,
-                  nutrition: dayNutrition,
-                }}
-                nutritionGoalProgress={figures.nutritionGoalProgress}
-                onSetGoals={onSetGoals}
+                {...nutrition}
+                onOpenBeside={
+                  pane.hasRoom ? () => setNutritionBesideMeals(true) : undefined
+                }
               />
-            ) : null}
+            )}
           </>
         }
+        keepsPlaces={pane.hasRoom}
+        sidePane={
+          pane.isOpen ? (
+            <NutritionPanel
+              {...nutrition}
+              onFold={() => setNutritionBesideMeals(false)}
+            />
+          ) : undefined
+        }
+        servingNutrition={pane.hasRoom ? figures.servingNutrition : undefined}
       />
     </>
   );

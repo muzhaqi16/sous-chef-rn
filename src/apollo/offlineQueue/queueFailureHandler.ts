@@ -30,7 +30,7 @@ export function setChangesNotSavedOpener(open: () => void): void {
  * Takes a change the server will not take off the screen, as the queue keeps no
  * pre-change snapshot: a create's row goes, an update's entity is read back
  * from the server. The change stays for the person to retry or discard, unless
- * its flow has a retry of its own.
+ * its flow has a retry of its own or asked for the refusal.
  */
 export function handleQueueFailure(info: FailedMutationInfo): void {
   const {
@@ -56,6 +56,12 @@ export function handleQueueFailure(info: FailedMutationInfo): void {
     });
   } else {
     withdrawLocalChange(info);
+  }
+
+  if (pendingWrites.isAnswer(operationName, info.variables, error.code)) {
+    queueStore.removeMutation(mutationId);
+    scheduleReread();
+    return;
   }
 
   // The app's own words: `error.message` is written for developers and can

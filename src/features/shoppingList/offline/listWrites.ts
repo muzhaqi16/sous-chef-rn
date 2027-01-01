@@ -9,6 +9,7 @@ import {
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import {
   settleMutation,
+  type Settled,
   type SettleStatus,
 } from '#apollo/utils/settleMutation';
 import { resolveCurrency } from '#domain/money';
@@ -54,6 +55,7 @@ import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import { heldReplica } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
 import { chunked } from '#utils/chunked';
+import { refusedNames } from '#utils/errors/refusedNames';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { presentFailure } from '#services/presentFailure';
 import { startSpan } from '#utils/measureMarks';
@@ -507,11 +509,19 @@ export function useCorrectPurchaseStore() {
     store: PurchaseStore,
   ): Promise<boolean> => {
     for (const ids of chunked(lineIds, LINES_PER_WRITE)) {
-      const { status, refusedElement } = await correct.send(
+      const { status, refusedElement, refusedElements } = await correct.send(
         { input: { shoppingListId: listId, ids, storeId: store.id } },
         { store: storeRow(store) },
       );
-      if (refusedElement) presentFailure(refusedElement);
+      if (refusedElement && refusedElements) {
+        // One line alone is the one the person is correcting.
+        const nameAt = (at: number) =>
+          lineIds.length > 1
+            ? heldRow(SHOPPING_LIST_ITEM_TABLE, ids[at] ?? '')?.itemName
+            : null;
+        const why = refusedNames(refusedElements, nameAt);
+        presentFailure({ ...refusedElement, body: why });
+      }
       if (!stands(status) || refusedElement) return false;
     }
     Telemetry.trackEvent('purchase_store_corrected', {
@@ -537,22 +547,51 @@ export function useRemoveListLines({ refused }: { refused?: string } = {}) {
     fallback: refused ?? t('shoppingListScreens.failedToClear'),
   });
 
+  /** How many the server kept; null once a removal is refused. */
+  const removeIn = async (
+    listId: string,
+    lines: readonly { readonly id: string; readonly version?: number }[],
+  ): Promise<number | null> => {
+    let kept = 0;
+    for (const page of chunked(lines, LINES_PER_WRITE)) {
+      const versions = page.flatMap(({ id, version }) =>
+        version === undefined ? [] : [{ id, version }],
+      );
+      const { status, refusedElements } = await removeMany.send(
+        {
+          input: {
+            shoppingListId: listId,
+            ids: page.map(({ id }) => id),
+            ...(versions.length > 0 && { versions }),
+          },
+        },
+        { listId },
+      );
+      if (!stands(status)) return null;
+      kept += refusedElements?.size ?? 0;
+    }
+    return kept;
+  };
+
   return {
     removeLine: async (listId: string, lineId: string) =>
       stands(
         (await removeOne.send({ input: { id: lineId } }, { listId })).status,
       ),
     /** The lines named, never a filter: a replay removes none added since. */
-    removeLines: async (listId: string, lineIds: readonly string[]) => {
-      for (const ids of chunked(lineIds, LINES_PER_WRITE)) {
-        const { status } = await removeMany.send(
-          { input: { shoppingListId: listId, ids } },
-          { listId },
-        );
-        if (!stands(status)) return false;
-      }
-      return true;
-    },
+    removeLines: async (listId: string, lineIds: readonly string[]) =>
+      (await removeIn(
+        listId,
+        lineIds.map(id => ({ id })),
+      )) !== null,
+    /**
+     * Each line only as its version left it: one changed since comes back.
+     * Resolves how many did, and null once the removal is refused.
+     */
+    removeUnchanged: (
+      listId: string,
+      lines: readonly { readonly id: string; readonly version: number }[],
+    ) => removeIn(listId, lines),
   };
 }
 
@@ -578,18 +617,18 @@ export function useHeldListWrite<
   const send = async (
     listId: string,
     build: (list: ShoppingListRow) => ListSet<TInput>,
-  ): Promise<SettleStatus> => {
+  ): Promise<Pick<Settled<TData>, 'status' | 'data'>> => {
     const list = heldRow(SHOPPING_LIST_TABLE, listId);
     if (!list) {
       await settleMutation(
         () => Promise.reject(new UnreadVersionError('ShoppingList')),
         { ...settle, document: write.document },
       );
-      return 'failed';
+      return { status: 'failed', data: undefined };
     }
     const { input, fields } = build(list);
     // The list as the device held it: a stale change is compared with it.
-    const settled = await local.send(
+    return local.send(
       { input },
       {
         entity: { __typename: 'ShoppingList', id: listId },
@@ -597,7 +636,6 @@ export function useHeldListWrite<
         baseline: { ...list },
       },
     );
-    return settled.status;
   };
   return { send, sending: local.sending };
 }
@@ -605,19 +643,21 @@ export function useHeldListWrite<
 /** An update of the list's settings, stamped as edited now. */
 function useListUpdate(settle: WriteSettle) {
   const { send } = useHeldListWrite(updateShoppingListWrite, settle);
-  return (
+  return async (
     listId: string,
     build: (
       list: ShoppingListRow,
     ) => ListSet<Omit<UpdateShoppingListInput, 'id' | 'version'>>,
-  ): Promise<SettleStatus> =>
-    send(listId, list => {
+  ): Promise<SettleStatus> => {
+    const { status } = await send(listId, list => {
       const { input, fields } = build(list);
       return {
         input: { ...input, id: listId, version: list.version },
         fields: { ...fields, updatedAt: new Date().toISOString() },
       };
     });
+    return status;
+  };
 }
 
 /**
@@ -635,12 +675,22 @@ export function useEditList() {
   });
 
   return {
-    /** Its name, and its default flag turned off; turning it on is its own write. */
+    /**
+     * Its name, and its default flag turned off; turning it on is its own
+     * write. A name left as it is goes unsent, so it stands against none given
+     * elsewhere.
+     */
     saveDetails: async (
       listId: string,
-      details: { name: string; isDefault?: boolean },
-    ) =>
-      stands(await send(listId, () => ({ input: details, fields: details }))),
+      { name, ...flag }: { name: string; isDefault?: boolean },
+    ) => {
+      const isRenamed = name !== heldRow(SHOPPING_LIST_TABLE, listId)?.name;
+      const details = { ...(isRenamed && { name }), ...flag };
+      if (Object.keys(details).length === 0) return true;
+      return stands(
+        await send(listId, () => ({ input: details, fields: details })),
+      );
+    },
     /** The API takes the other statuses, and reopening a completed list, as writes of their own. */
     setStatus: async (
       listId: string,

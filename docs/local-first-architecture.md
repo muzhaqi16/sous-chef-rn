@@ -209,7 +209,7 @@ because a write restored from the queue carries a deserialized document.
 |                               | `makes`                                                                                                     | Names the rows it makes that its input names nowhere, as a copied plan's meals           |
 |                               | `reads`                                                                                                     | Names rows it needs as they are, as the lines of a list it moves: writes on one go first |
 |                               | `restsOn`                                                                                                   | Names the writes whose refusal, on a row its input names, keeps that row back unsent     |
-|                               | `recoverable`, `conflict`, `settlesFromFeed`                                                                | How a refusal, a stale write, a feed pull and a resend settle it                         |
+|                               | `recoverable`, `isAnswer`, `conflict`, `settlesFromFeed`                                                    | How a refusal, a stale write, a feed pull and a resend settle it                         |
 | Row mutator (`RowMutator`)    | `capture`                                                                                                   | Once, as the write is made: reads from the rows what its caller did not pass             |
 |                               | `apply`                                                                                                     | When made, over every newer server copy, after a restart: shows the change               |
 |                               | `removes`, `leftOut`                                                                                        | Names the rows the write takes away, or its answer leaves out                            |
@@ -226,9 +226,10 @@ removal states the severity the changes before it left, so it goes behind them. 
 `LOCAL_WRITES` is on the launch path.
 
 `recoverable: false` marks a write whose `refused` hands it back to a retry of its own, as a receipt
-check-in does, so it stays out of the list of changes not saved. `conflict` declares the row a stale
-write is compared with: its query, a fragment of the fields a write can change, and what the write
-changed. The write's `baseline` holds that fragment as the person saw it, and `conflictOutcome`
+check-in does, so it stays out of the list of changes not saved. `isAnswer` says which refusal the write
+asked for, as a delete meant only for an empty list: its rows go back, with nothing said or kept.
+`conflict` declares the row a stale write is compared with: its query, a fragment of the fields a write
+can change, and what the write changed. The write's `baseline` holds that fragment as the person saw it, and `conflictOutcome`
 (`conflictRead.ts`) compares it with the server's row.
 
 `apply` gives the same result from the same variables, inputs and rows, because it runs again whenever
@@ -718,7 +719,9 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   (offline→online), `useAppStateLifecycle` (every return to `active`), `onUserChange`,
   `onSessionToken`, the resync's `whenIdle`, `drainAfterPass` (a write queued while a pass runs) and
   the drain-on-recovery above. At drain start, an entry a killed process left PROCESSING goes back to
-  PENDING; a replay times out after 30 s. A network/server error that exhausts in-run retries stays
+  PENDING. An answer, with what it does to the writes still waiting, is stored in one write
+  (`queueStore.atOnce`), so an app closed meanwhile never sends the entry again without them. A replay
+  times out after 30 s. A network/server error that exhausts in-run retries stays
   **PENDING** (never silently FAILED); only a real (validation) error → FAILED.
 - **Failed-mutation entity identity is derived from the cache, not maintained.** The failure
   handler names the entity's `__typename` in its toast, and needs it to evict for a write the rows do not hold;
@@ -747,8 +750,8 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   `itemResults` (`elementResultsOf`; codegen writes `ELEMENT_RESULT_FIELDS` from the schema).
   Rows answering only `RETRY` reopen that write and defer the entry (`BatchRowDeferredError`); any
   other refused row sends it to the changes not saved (`BatchRowRefusedError`). Online, a batch's
-  first refused row is `Settled.refusedElement`, which the sending hook tells the person, and
-  `refusedElements` holds each by its place in the request. A write refused after waiting keeps each
+  refused rows are `Settled.refusedElements`, each by its place in the request, which the sending
+  hook names to the person through `refusedNames`; `refusedElement` is the first of them. A write refused after waiting keeps each
   row's own code and field (`QueueError.rows`), so a list of adds can say what is wrong with each. A delete of several rows settles as one of those
   the server took, so a refused row comes back with all that was under it, and one the server did not
   find counts as gone (`refusedElementsOf`).

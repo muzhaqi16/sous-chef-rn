@@ -403,6 +403,9 @@
     "movedTo_other": "«{{name}}» u përfundua. {{count}} artikuj u zhvendosën te «{{target}}»",
     "stayed_one": "{{count}} artikull mbeti te «{{name}}»",
     "stayed_other": "{{count}} artikuj mbetën te «{{name}}»",
+    "newListKept": "Lista e re është ende aty",
+    "alsoKept_one": "{{count}} artikull është ende edhe te «{{name}}»",
+    "alsoKept_other": "{{count}} artikuj janë ende edhe te «{{name}}»",
     "notTakenOff": "Artikujt nuk u hoqën dot nga lista tjetër",
     "notBroughtBack_one": "{{count}} artikull nuk u kthye dot. Është ende te «{{name}}»",
     "notBroughtBack_other": "{{count}} artikuj nuk u kthyen dot. Janë ende te «{{name}}»"

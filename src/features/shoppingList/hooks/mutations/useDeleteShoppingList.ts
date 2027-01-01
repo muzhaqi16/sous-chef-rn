@@ -7,6 +7,7 @@ import {
   useLocalWrite,
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
+import { heldListName } from '#entities/shoppingList/shoppingListData';
 import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
 import { selectedShoppingListId } from '#store/accessors';
@@ -16,6 +17,7 @@ import {
 } from '#features/shoppingList/offline/localWrites';
 import { showListAgain } from '#features/shoppingList/offline/shownList';
 import { chunked } from '#utils/chunked';
+import { refusedNames } from '#utils/errors/refusedNames';
 
 /** The API's cap on one bulk delete. */
 const LISTS_PER_DELETE = 100;
@@ -43,13 +45,27 @@ export function useDeleteShoppingList() {
     return false;
   };
 
+  /** Whether it went or its delete is queued: one with a line on it stays, unsaid. */
+  const deleteIfEmpty = async (id: string): Promise<boolean> => {
+    const { status } = await remove.send(
+      { input: { id, onlyIfEmpty: true } },
+      {},
+      { settle: { present: 'none' } },
+    );
+    return status !== 'failed';
+  };
+
   /** Deletes the lists in one request and returns those that went. */
   const deletePage = async (ids: readonly string[]): Promise<string[]> => {
     const shown = selectedShoppingListId();
-    const { status, refusedElement, refusedElements } = await removeMany.send({
+    const { status, refusedElements } = await removeMany.send({
       input: { ids: [...ids] },
     });
-    if (refusedElement) toastService.error(refusedElement.body);
+    if (refusedElements) {
+      toastService.error(
+        refusedNames(refusedElements, at => heldListName(ids[at] ?? '')),
+      );
+    }
     const kept =
       status === 'failed'
         ? ids
@@ -91,5 +107,5 @@ export function useDeleteShoppingList() {
     return gone;
   };
 
-  return { deleteShoppingList, deleteShoppingLists };
+  return { deleteShoppingList, deleteShoppingLists, deleteIfEmpty };
 }

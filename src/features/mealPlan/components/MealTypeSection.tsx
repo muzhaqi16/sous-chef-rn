@@ -5,9 +5,11 @@ import { StyleSheet } from 'react-native-unistyles';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import { Text } from '#components/atoms/Text';
 import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import type { ServingNutrition } from '#entities/mealPlan/domain/planFigures';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 import { useTranslation } from '#i18n';
 import { RowGroup } from '#components/atoms/RowGroup';
+import { EmptyMealPlace } from './EmptyMealPlace';
 
 interface MealTypeSectionProps {
   mealType: MealType;
@@ -15,6 +17,10 @@ interface MealTypeSectionProps {
   items: readonly PlannedMeal[];
   /** Whether cooking the meal took stock from the pantry, as the server last said. */
   pantryUpdated?: (mealId: string) => boolean;
+  /** With no meal yet it holds a place that adds one, in place of its "+". */
+  holdsPlace?: boolean;
+  /** One serving of a meal, for its row to state. */
+  servingNutrition?: (mealId: string) => ServingNutrition | null;
   onToggleCompleted?: (
     id: string,
     isCompleted: boolean,
@@ -32,6 +38,8 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
   label,
   items,
   pantryUpdated,
+  holdsPlace = false,
+  servingNutrition,
   onToggleCompleted,
   onItemPress,
   onDeleteItem,
@@ -40,22 +48,25 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
   onSwipeableClose,
 }) => {
   const { t } = useTranslation('mealPlan');
+  const isPlace = holdsPlace && items.length === 0;
+  const add = onAddMeal ? () => onAddMeal(mealType) : undefined;
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text role="bodyStrong">{label}</Text>
-        {!!onAddMeal && (
+        {!!add && !isPlace && (
           <IconButton
             name="add"
             size="sm"
             tone="primary"
             pulled
-            onPress={() => onAddMeal(mealType)}
+            onPress={add}
             accessibilityLabel={t('labels.addNamed', { name: label })}
           />
         )}
       </View>
 
+      {isPlace ? <EmptyMealPlace label={label} onAdd={add} /> : null}
       {items.length > 0 && (
         <RowGroup>
           {items.map(item => (
@@ -63,6 +74,7 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
               key={item.id}
               item={item}
               pantryUpdated={pantryUpdated?.(item.id)}
+              nutrition={servingNutrition?.(item.id)}
               onToggleCompleted={onToggleCompleted}
               onPress={onItemPress}
               onDelete={onDeleteItem}

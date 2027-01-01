@@ -35,12 +35,12 @@ afterEach(() => {
 });
 
 describe('useDailyMeals', () => {
-  it('groups nothing on a day with no meal', () => {
+  it('is empty on a day with no meal, its core slots still there', () => {
     const { result } = renderDay([
       meal('next', 'LUNCH', { plannedOn: NEXT_DAY_KEY }),
     ]);
 
-    expect(result.current.dailyMeals).toEqual([]);
+    expect(idsBySlot(result.current.dailyMeals)).toEqual([[], [], [], []]);
     expect(result.current.isEmpty).toBe(true);
   });
 
@@ -63,8 +63,8 @@ describe('useDailyMeals', () => {
     expect(idsBySlot(result.current.dailyMeals).flat()).toEqual(['on']);
   });
 
-  // Once a day holds a meal each core slot offers its own add; Brunch and
-  // Dessert show only holding one.
+  // Each core slot offers its own add; Brunch and Dessert show only holding a
+  // meal.
   it('groups a day’s meals by type in the day’s order, its core slots even empty', () => {
     const { result } = renderDay([
       meal('dessert', 'DESSERT'),

@@ -5,8 +5,8 @@ import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { toDateKey } from '#domain/dateKey';
 
-// Shown, even empty, once a day has any meal, so each slot offers its own add;
-// Brunch and Dessert appear only when they hold a meal.
+// Each has its group even empty, to offer an add of its own; Brunch and Dessert
+// have one only when they hold a meal.
 const CORE_MEAL_TYPES: readonly MealType[] = [
   'BREAKFAST',
   'LUNCH',
@@ -40,9 +40,6 @@ export function useDailyMeals(
     meal.customMealName ??
     '';
 
-  // Core slots are only surfaced once the day has at least one meal; a fully
-  // empty day returns no groups so the dedicated EmptyDayState shows instead.
-  const hasAnyMeal = dayMeals.length > 0;
   // Grouped by meal type in its defined order, by name within a type.
   const dailyMeals: MealTypeGroup[] = MEAL_TYPE_ORDER.map(mealType => ({
     mealType,
@@ -51,15 +48,12 @@ export function useDailyMeals(
       .filter(meal => meal.mealType === mealType)
       .sort((a, b) => mealName(a).localeCompare(mealName(b))),
   })).filter(
-    group =>
-      group.items.length > 0 ||
-      (hasAnyMeal && CORE_MEAL_TYPES.includes(group.mealType)),
+    group => group.items.length > 0 || CORE_MEAL_TYPES.includes(group.mealType),
   );
 
   return {
     dailyMeals,
-    // A day with no meal yields no groups, core slots included.
-    isEmpty: dailyMeals.length === 0,
+    isEmpty: dayMeals.length === 0,
     /** Date keys of every day holding a meal, for the calendar's markers. */
     daysWithMeals: new Set(meals.map(meal => meal.plannedOn)),
   };

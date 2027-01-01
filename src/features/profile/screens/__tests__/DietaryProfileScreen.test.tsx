@@ -25,6 +25,7 @@ import {
   restrictionSaves,
   restrictionsAnswered,
 } from '#/test-utils/builders/restrictions';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { inLanguage } from '#/test-utils/inLanguage';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
@@ -1182,6 +1183,102 @@ describe('a diet change', () => {
     );
     expect(chip(t('labels.vegetarian'))).not.toBeOnTheScreen();
     expect(chip(t('recipes.diet.KETO'))).toBeOnTheScreen();
+  });
+
+  describe('while another device changes the diets', () => {
+    /** The feed brings the diets another device left, the sheet still open. */
+    const nowHeld = (...restrictions: RestrictionSeed[]) =>
+      act(() => {
+        seedDevice(anAccount({ dietaryProfile: PROFILE, restrictions }));
+      });
+    const openSheet = () =>
+      press(t('labels.addNamed', { name: t('labels.diet') }));
+    const GLUTEN_FREE: RestrictionSeed = { id: 'r-gf', diet: 'GLUTEN_FREE' };
+
+    it('keeps one it added, with nothing sent for a sheet left as it opened', async () => {
+      const server = await openDietary({ restrictions: [] });
+
+      await openSheet();
+      nowHeld(GLUTEN_FREE);
+      await press(t('labels.done'));
+
+      expect(restrictionSaves(server)).toEqual([]);
+      expect(chip(t('recipes.diet.GLUTEN_FREE'))).toBeOnTheScreen();
+    });
+
+    it('sends only what was picked beside one it added', async () => {
+      const server = await openDietary({
+        restrictions: [],
+        server: new EdgeServer().holds(AddDietaryRestrictionDocument),
+      });
+
+      await openSheet();
+      nowHeld(GLUTEN_FREE);
+      await press(t('labels.vegan'));
+      await press(t('labels.done'));
+      await server.receives(AddDietaryRestrictionDocument);
+
+      expect(restrictionSaves(server)).toMatchObject([
+        [{ newRestriction: { restrictionKind: { diet: 'VEGAN' } } }],
+      ]);
+      expect(chip(t('recipes.diet.GLUTEN_FREE'))).toBeOnTheScreen();
+    });
+
+    it('puts what was picked in the place of one it added of the same group', async () => {
+      const server = await openDietary({
+        restrictions: [],
+        server: new EdgeServer().holds(AddDietaryRestrictionDocument),
+      });
+
+      await openSheet();
+      nowHeld({ id: 'r-veg', diet: 'VEGETARIAN' });
+      await press(t('labels.vegan'));
+      await press(t('labels.done'));
+      await server.receives(AddDietaryRestrictionDocument);
+
+      expect(restrictionSaves(server)).toMatchObject([
+        [
+          {
+            newRestriction: {
+              restrictionKind: { diet: 'VEGAN' },
+              replaces: { id: 'r-veg', expectedSeverity: 'PREFERENCE' },
+            },
+          },
+        ],
+      ]);
+      expect(chip(t('labels.vegan'))).toBeOnTheScreen();
+      expect(chip(t('labels.vegetarian'))).not.toBeOnTheScreen();
+    });
+
+    it('takes one off only as the sheet showed it', async () => {
+      const server = await openDietary({
+        restrictions: [GLUTEN_FREE],
+        server: new EdgeServer().fails(
+          RemoveDietaryRestrictionDocument,
+          aRefusal('VERSION_CONFLICT'),
+        ),
+      });
+
+      await openSheet();
+      nowHeld({ ...GLUTEN_FREE, severity: 'ALLERGY' });
+      await userEvent.setup().press(
+        screen.getByRole('button', {
+          name: t('recipes.diet.GLUTEN_FREE'),
+          selected: true,
+        }),
+      );
+      await press(t('labels.done'));
+      await server.answered(RemoveDietaryRestrictionDocument);
+
+      expect(restrictionSaves(server)).toEqual([
+        [{ removal: { id: 'r-gf', expectedSeverity: 'PREFERENCE' } }],
+      ]);
+      expect(alertService.alert).toHaveBeenLastCalledWith(
+        t('labels.error'),
+        t('errors.changedElsewhereLatestShown'),
+      );
+      expect(chip(t('recipes.diet.GLUTEN_FREE'))).toBeOnTheScreen();
+    });
   });
 
   it('says so when the old diet cannot be removed', async () => {

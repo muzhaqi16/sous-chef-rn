@@ -24,6 +24,7 @@ export function useCompleteShoppingList() {
 
   return {
     completeList: complete.complete,
+    completeListInto: complete.completeInto,
     reactivateList: reactivate.reactivate,
     completing: complete.sending,
     reactivating: reactivate.sending,

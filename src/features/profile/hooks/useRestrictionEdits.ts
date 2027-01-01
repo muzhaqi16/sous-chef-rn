@@ -4,17 +4,17 @@ import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
 import {
   allergenKey,
   avoidedChanges,
+  dietChanges,
   foodKey,
   type Avoided,
+  type SavedAnswer,
 } from '#features/profile/domain/dietaryAnswers';
-import {
-  replacingDiets,
-  type RestrictionChange,
-  type RestrictionOutcome,
+import type {
+  RestrictionChange,
+  RestrictionOutcome,
 } from '#features/profile/domain/restrictionChange';
 import type { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import type { useFoodDislikes } from '#features/profile/hooks/useFoodDislikes';
-import { dietChanges } from '#features/profile/utils/restrictionSections';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
@@ -61,23 +61,12 @@ export function useRestrictionEdits(
     }
   };
 
-  /** Adds the diets newly picked and drops those left out. */
-  const saveDiets = async (picked: readonly Diet[]): Promise<void> => {
-    const { added, removedIds } = dietChanges(held, picked);
-    const changes = replacingDiets(
-      [
-        ...added.map(
-          (diet): RestrictionChange => ({
-            type: 'add',
-            id: generateEntityId(),
-            restriction: { diet },
-            severity: 'PREFERENCE',
-          }),
-        ),
-        ...removedIds.map((id): RestrictionChange => ({ type: 'remove', id })),
-      ],
-      held,
-    );
+  /** Makes the diets the sheet had `shown` those `picked`. */
+  const saveDiets = async (
+    picked: readonly Diet[],
+    shown: readonly SavedAnswer[],
+  ): Promise<void> => {
+    const changes = dietChanges(shown, picked, held, generateEntityId);
     const outcomes = await outcomesOf(changes);
     const failedOf = (type: RestrictionChange['type']) =>
       outcomes.filter(

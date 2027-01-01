@@ -21,27 +21,35 @@ const makeSummary = (
   ...overrides,
 });
 
+const renderCard = (nutritionSummary: NutritionSummary) =>
+  render(
+    <NutritionSummaryCard
+      nutritionSummary={nutritionSummary}
+      unread="Couldn't load this"
+    />,
+  );
+
 describe('NutritionSummaryCard', () => {
   it('renders title', () => {
-    render(<NutritionSummaryCard nutritionSummary={makeSummary()} />);
+    renderCard(makeSummary());
     expect(screen.getByText('Nutrition summary')).toBeTruthy();
   });
 
-  // The figures are the server's: offline they say so, never zeros.
-  it('says the nutrition shows once online when it holds none', () => {
-    render(<NutritionSummaryCard nutritionSummary={null} />);
+  // The figures are the server's: unread, it says why, never zeros.
+  it('says why it has no figures when none were read', () => {
+    renderCard(null);
     expect(screen.getByText('Nutrition summary')).toBeTruthy();
-    expect(screen.getByText('Shows once online')).toBeTruthy();
+    expect(screen.getByText("Couldn't load this")).toBeTruthy();
   });
 
   it('shows collapsed calories by default', () => {
-    render(<NutritionSummaryCard nutritionSummary={makeSummary()} />);
+    renderCard(makeSummary());
     expect(screen.getByText('2000 kcal/day')).toBeTruthy();
   });
 
   it('expands to show details when pressed', async () => {
     const user = userEvent.setup();
-    render(<NutritionSummaryCard nutritionSummary={makeSummary()} />);
+    renderCard(makeSummary());
     await user.press(screen.getByText('Nutrition summary'));
     expect(screen.getByText('Plan daily averages')).toBeTruthy();
     expect(screen.getByText('Plan totals')).toBeTruthy();
@@ -49,7 +57,7 @@ describe('NutritionSummaryCard', () => {
 
   it('shows macro stats when expanded', async () => {
     const user = userEvent.setup();
-    render(<NutritionSummaryCard nutritionSummary={makeSummary()} />);
+    renderCard(makeSummary());
     await user.press(screen.getByText('Nutrition summary'));
     expect(screen.getByText('Calories')).toBeTruthy();
     expect(screen.getByText('Protein')).toBeTruthy();

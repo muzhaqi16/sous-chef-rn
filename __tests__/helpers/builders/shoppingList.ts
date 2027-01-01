@@ -148,6 +148,7 @@ export interface ListCollaboratorSeed {
   /** May change the list itself. */
   canEdit?: boolean;
   canAddItems?: boolean;
+  canRemoveItems?: boolean;
   canEditItems?: boolean;
   canMarkPurchased?: boolean;
   canInviteOthers?: boolean;
@@ -492,6 +493,7 @@ const collaboratorRow = ({
   status,
   canEdit,
   canAddItems,
+  canRemoveItems,
   canEditItems,
   canMarkPurchased,
   canInviteOthers,
@@ -503,6 +505,7 @@ const collaboratorRow = ({
     ...(status !== undefined && { collaboratorStatus: status }),
     ...(canEdit !== undefined && { canEdit }),
     ...(canAddItems !== undefined && { canAddItems }),
+    ...(canRemoveItems !== undefined && { canRemoveItems }),
     ...(canEditItems !== undefined && { canEditItems }),
     ...(canMarkPurchased !== undefined && { canMarkPurchased }),
     ...(canInviteOthers !== undefined && { canInviteOthers }),

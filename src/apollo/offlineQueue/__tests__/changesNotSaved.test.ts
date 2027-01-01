@@ -21,6 +21,7 @@ import {
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
 import { heldRow } from '#replica/useRow';
+import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
 import { DIETARY_RESTRICTION_TABLE } from '#entities/account/accountRows.generated';
 import {
   DISLIKED_FOOD_TABLE,
@@ -59,6 +60,7 @@ import {
   BulkRemoveItemsFromShoppingListDocument,
   CorrectPurchasedItemsStoreDocument,
   CreateShoppingListDocument,
+  DeleteShoppingListDocument,
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -1131,6 +1133,53 @@ describe('a refused change others wait for', () => {
   });
 });
 
+describe('a delete meant only for an empty list', () => {
+  const LIST = 'list-1';
+
+  it.each([
+    [
+      'puts the list back unsaid where it has a line',
+      ErrorCode.Conflict,
+      false,
+    ],
+    [
+      'is kept for the person when refused otherwise',
+      ErrorCode.Forbidden,
+      true,
+    ],
+  ])('%s', async (_outcome, code, isKept) => {
+    landLists([homeShoppingList(LIST, 'Groceries')]);
+    const refused = recordMock(DeleteShoppingListDocument, {
+      data: {
+        deleteShoppingList: {
+          __typename: isKept ? 'ForbiddenError' : 'ConflictError',
+          code,
+          message: 'refused',
+        },
+      },
+      maxUsageCount: 1,
+    });
+    queueWrite(
+      serverAnswers(refused),
+      { id: EDIT },
+      DeleteShoppingListDocument,
+      { id: LIST, onlyIfEmpty: true },
+      {},
+    );
+    expect(heldRow(SHOPPING_LIST_TABLE, LIST)).toBeNull();
+
+    await drain();
+
+    expect(refused.fired).toHaveLength(1);
+    expect(heldRow(SHOPPING_LIST_TABLE, LIST)?.name).toBe('Groceries');
+    expect(toastError).toHaveBeenCalledTimes(isKept ? 1 : 0);
+    expect(queueStore.getRefused().map(({ id }) => id)).toEqual(
+      isKept ? [EDIT] : [],
+    );
+    expect(queueStore.getPendingMutationsForUser('user-1')).toEqual([]);
+  });
+});
+
 describe('a write past the age limit', () => {
   it('moves to the list rather than being deleted', async () => {
     const client = serverAnswers();
@@ -1303,6 +1352,59 @@ describe('a kept change', () => {
 
     expect(last.fired).toEqual([
       { input: { id: HOME, version: 5, name: 'Our house' } },
+    ]);
+    expect(queueStore.getRefused()).toEqual([]);
+  });
+
+  it('goes out on a retry for the line of a removal kept alone, at the version the device holds by then', async () => {
+    const answer = (...lines: { id: string; isGone: boolean }[]) =>
+      recordMock(BulkRemoveItemsFromShoppingListDocument, {
+        data: {
+          bulkRemoveItemsFromShoppingList: {
+            __typename: 'BulkRemoveItemsFromShoppingListPayload',
+            results: lines.map(({ id, isGone }) => ({
+              shoppingListItemId: id,
+              didSucceed: isGone,
+              failure: isGone ? null : { code: ErrorCode.VersionConflict },
+            })),
+            shoppingList: { id: 'list-1' },
+          },
+        },
+        maxUsageCount: 1,
+      });
+    const last = answer({ id: 'milk', isGone: true });
+    const client = serverAnswers(
+      answer({ id: 'soap', isGone: true }, { id: 'milk', isGone: false }),
+      last,
+    );
+    landLines('list-1', [listLine('soap', 'soap'), listLine('milk', 'milk')]);
+    queueWrite(
+      client,
+      { id: EDIT },
+      BulkRemoveItemsFromShoppingListDocument,
+      {
+        shoppingListId: 'list-1',
+        ids: ['soap', 'milk'],
+        versions: ['soap', 'milk'].map(id => ({ id, version: 1 })),
+      },
+      { listId: 'list-1' },
+    );
+    await drain();
+    const [kept, ...others] = queueStore.getRefused();
+    expect(others).toEqual([]);
+    // The feed brings what another member changed of it.
+    landLines('list-1', [{ ...listLine('milk', 'milk'), version: 4 }]);
+
+    await retryRefusedChange(kept!.id);
+
+    expect(last.fired).toEqual([
+      {
+        input: {
+          shoppingListId: 'list-1',
+          ids: ['milk'],
+          versions: [{ id: 'milk', version: 4 }],
+        },
+      },
     ]);
     expect(queueStore.getRefused()).toEqual([]);
   });

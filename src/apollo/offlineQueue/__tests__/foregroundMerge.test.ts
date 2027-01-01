@@ -27,7 +27,7 @@ import {
 } from '#operations/user/user.generated';
 import { createQueueLink } from '../queueLink';
 import { queueManager } from '../queueManager';
-import { queueStore } from '../queueStore';
+import { QUEUE_STORAGE_KEY, queueStore } from '../queueStore';
 
 /**
  * An add answered online that the server merged into a row it held: what waits
@@ -236,6 +236,38 @@ it('moves a write queued behind the add onto the surviving row', async () => {
   expect(queueStore.getMutation('queued edit')?.variables).toEqual({
     input: { id: SURVIVOR, version: 7, notes: 'oat' },
   });
+});
+
+it('stores what it moved and the add as answered together, for an app closed meanwhile', async () => {
+  const held = heldRequests();
+  const client = clientAnswering([held.link], mergedAdd());
+  const added = addLine(client);
+  await held.reached;
+  queueStore.addMutation(
+    makeQueuedMutation({
+      id: 'queued removal',
+      ...queuedMutationFor(RemoveItemFromShoppingListDocument),
+      variables: { input: { id: MINTED } },
+    }),
+  );
+  const stored = new Set<string>();
+  const stop = queueStore.subscribe(() => {
+    stored.add(storage.getString(QUEUE_STORAGE_KEY) ?? '');
+  });
+
+  held.answer();
+  await added;
+  stop();
+
+  const waiting = [...stored].map(queue => {
+    storage.set(QUEUE_STORAGE_KEY, queue);
+    queueStore.invalidateCache();
+    return queueStore.getMutationsForUser('user-1').map(m => m.operationName);
+  });
+  expect(waiting).toEqual([
+    ['AddItemToShoppingList', 'RemoveItemFromShoppingList'],
+    [],
+  ]);
 });
 
 /** Peanuts added as an allergy, which the account held as a preference. */

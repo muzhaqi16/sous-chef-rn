@@ -22,12 +22,14 @@ import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import { theKitchenUnits } from '#/test-utils/builders/reference';
 import {
+  apiBecameReachable,
   EdgeServer,
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { pressAdd, renderTabOnDevice } from '#/test-utils/builders/homeTabs';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { laysOut } from '#/test-utils/builders/layout';
 import { noShoppingLists } from '#/test-utils/builders/shoppingList';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
@@ -42,6 +44,7 @@ import { weekOf } from '#domain/week';
 import { clockAt } from '#/test-utils/clockAt';
 import { counted } from '#/test-utils/countedEvents';
 import { windowIs } from '#/test-utils/deviceWindow';
+import { formatWeekdayMonthDay } from '#utils/formatters/date';
 import { isRecord } from '#utils/isRecord';
 import { MealType, MembershipRole } from '#graphql/generated/schemaTypes';
 import {
@@ -124,6 +127,8 @@ interface Visit {
   weekPlanner?: boolean;
   /** The change feed runs, reading what the account reaches. */
   feed?: boolean;
+  /** What the device shows is asked again once the API can be reached. */
+  resync?: boolean;
 }
 
 async function openPlans(
@@ -134,6 +139,7 @@ async function openPlans(
     cookSheet = false,
     weekPlanner,
     feed = false,
+    resync = false,
   }: Visit = {},
 ) {
   renderTabOnDevice(
@@ -158,6 +164,7 @@ async function openPlans(
         ...(weekPlanner === undefined ? {} : { weekPlanner }),
       },
       feed,
+      resync,
     },
   );
   await act(async () => undefined);
@@ -862,18 +869,46 @@ describe('the meal plan tab', () => {
   );
 
   // The figures are the server's: offline they say so, never zeros.
-  it('shows the meals offline, and says the nutrition shows once online', async () => {
+  it('shows the meals offline, and the nutrition once online', async () => {
     useStore.setState({ apiReachable: false });
     const server = await openPlans(
-      new EdgeServer().fails(
-        MealPlanFiguresDocument,
-        new Error('Network request failed'),
-      ),
+      new EdgeServer()
+        .fails(MealPlanFiguresDocument, new Error('Network request failed'), {
+          times: 1,
+        })
+        .answers(MealPlanFiguresDocument, {
+          mealPlan: {
+            id: 'plan-1',
+            mealPlanItemsConnection: {
+              edges: [
+                {
+                  node: {
+                    id: 'mpi-1',
+                    usedPantryItems: [],
+                    nutrition: {
+                      calories: 500,
+                      proteinGrams: 30,
+                      carbsGrams: 40,
+                      fatGrams: 12,
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      { resync: true },
     );
     await server.answered(MealPlanFiguresDocument);
 
     expect(screen.getByText('Lasagna')).toBeTruthy();
     expect(screen.getByText(t('mealPlanMain.nutritionNotHeld'))).toBeTruthy();
+
+    await apiBecameReachable();
+    await server.answered(MealPlanFiguresDocument, 2);
+    expect(
+      screen.getByText(t('nutritionSummary.kcalPerServing', { count: 500 })),
+    ).toBeTruthy();
   });
 
   it('opens a month from the calendar toggle', async () => {
@@ -906,6 +941,154 @@ describe('the calendar and the meals', () => {
     windowIs({ width: 411, height: 915 });
     expect(inTheList()).toBeNull();
     expect(screen.getByTestId(dayId)).toBeSelected();
+  });
+});
+
+describe('a day on a tablet', () => {
+  const TABLET = { width: 834, height: 1194 };
+  const TOMORROW = toDateKey(addDays(TODAY, 1));
+  const LASAGNA_SERVING = '500 kcal · Protein 30 g · Carbs 40 g · Fat 12 g';
+  const servingOnItsRow = () =>
+    screen.queryByRole('button', { name: new RegExp(LASAGNA_SERVING) });
+  /** Shown only while the day's nutrition is open. */
+  const dayNutrition = () => screen.queryByText(t('nutritionSummary.dayBasis'));
+
+  /** Lasagna today and nothing tomorrow, with the server's figures. */
+  const openWithFigures = async () => {
+    const server = await openPlans(
+      new EdgeServer().answers(MealPlanFiguresDocument, {
+        mealPlan: {
+          id: 'plan-1',
+          mealPlanItemsConnection: {
+            edges: [
+              {
+                node: {
+                  id: 'mpi-1',
+                  usedPantryItems: [],
+                  nutrition: {
+                    calories: 500,
+                    proteinGrams: 30,
+                    carbsGrams: 40,
+                    fatGrams: 12,
+                  },
+                },
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await server.answered(MealPlanFiguresDocument);
+  };
+
+  it("has the day's nutrition open beside its meals, an empty day keeping a place for each", async () => {
+    windowIs(TABLET);
+    await openWithFigures();
+    const user = userEvent.setup();
+
+    expect(dayNutrition()).toBeVisible();
+    expect(servingOnItsRow()).toBeVisible();
+
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.weekStripDay(TOMORROW)),
+    );
+    expect(screen.getByText(t('emptyDay.title'))).toBeVisible();
+    expect(dayNutrition()).not.toBeOnTheScreen();
+    expect(screen.getByText(t('nutritionSummary.dailyAverages'))).toBeVisible();
+
+    await user.press(
+      screen.getByRole('button', {
+        name: t('labels.addNamed', { name: t('labels.lunch') }),
+      }),
+    );
+    expect(
+      screen.getByText(
+        t('addMealSheet.addToDay', {
+          day: formatWeekdayMonthDay(addDays(TODAY, 1)),
+        }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('folds it to one line over the meals when its heading is pressed, and keeps it so', async () => {
+    windowIs(TABLET);
+    await openWithFigures();
+    const user = userEvent.setup();
+    const pressHeading = () =>
+      user.press(screen.getByText(t('nutritionSummary.title')));
+
+    await pressHeading();
+    expect(dayNutrition()).not.toBeOnTheScreen();
+    expect(
+      screen.getByText(t('nutritionSummary.kcalPerServing', { count: 500 })),
+    ).toBeVisible();
+    expect(servingOnItsRow()).toBeVisible();
+
+    screen.unmount();
+    await openWithFigures();
+    expect(dayNutrition()).not.toBeOnTheScreen();
+
+    await pressHeading();
+    expect(dayNutrition()).toBeVisible();
+  });
+
+  it('stands beside the meals while its figures are on their way, and folds', async () => {
+    windowIs(TABLET);
+    const server = await openPlans(
+      new EdgeServer().holds(MealPlanFiguresDocument),
+    );
+    await server.receives(MealPlanFiguresDocument);
+    expect(screen.getByLabelText(t('labels.loading'))).toBeVisible();
+
+    await userEvent
+      .setup()
+      .press(screen.getByText(t('nutritionSummary.title')));
+    expect(screen.queryByLabelText(t('labels.loading'))).toBeNull();
+    expect(screen.getByText(t('labels.loading'))).toBeVisible();
+  });
+
+  it('says why it has no figures, folded or beside the meals', async () => {
+    windowIs(TABLET);
+    const server = await openPlans(
+      new EdgeServer().fails(
+        MealPlanFiguresDocument,
+        aRefusal('INTERNAL_SERVER_ERROR'),
+      ),
+    );
+    await server.answered(MealPlanFiguresDocument);
+    const user = userEvent.setup();
+    const heading = (expanded: boolean) =>
+      screen.getByRole('button', {
+        name: new RegExp(t('nutritionSummary.title')),
+        expanded,
+      });
+    expect(screen.getByText(t('dataState.errorTitle'))).toBeVisible();
+
+    await user.press(heading(true));
+    expect(screen.getByText(t('dataState.errorTitle'))).toBeVisible();
+
+    await user.press(heading(false));
+    expect(heading(true)).toBeVisible();
+  });
+
+  it.each([
+    ['half a tablet on its side', { width: 597, height: 834 }],
+    ['a phone on its side', { width: 915, height: 411 }],
+    ['text too large for two columns', { ...TABLET, fontScale: 1.4 }],
+  ])('folds it over the meals, as on a phone: %s', async (_where, window) => {
+    laysOut();
+    windowIs(TABLET);
+    await openWithFigures();
+
+    windowIs(window);
+    expect(dayNutrition()).not.toBeOnTheScreen();
+    expect(servingOnItsRow()).not.toBeOnTheScreen();
+    expect(screen.getByText('Lasagna')).toBeVisible();
+
+    await userEvent
+      .setup()
+      .press(screen.getByText(t('nutritionSummary.title')));
+    expect(dayNutrition()).toBeVisible();
   });
 });
 
@@ -1102,6 +1285,11 @@ describe('a meal', () => {
     );
     const user = userEvent.setup();
     await pressAdd();
+    expect(
+      screen.getByText(
+        t('addMealSheet.addToDay', { day: formatWeekdayMonthDay(TODAY) }),
+      ),
+    ).toBeVisible();
 
     await user.press(screen.getByRole('button', { name: t('labels.lunch') }));
     await user.press(

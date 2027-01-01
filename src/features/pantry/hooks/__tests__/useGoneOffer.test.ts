@@ -19,6 +19,7 @@ import { toastService } from '#services/toastService';
 import { useGoneOffer } from '../useGoneOffer';
 
 const t = translateIn('pantry');
+const tCatalog = translateIn('catalog');
 
 const HOME = { id: 'home-1', name: 'Home' };
 const MILK = { listId: 'list-1', itemId: 'milk', name: 'Milk' };
@@ -27,7 +28,13 @@ const milk = (
   id: string,
   fields: Partial<PantryItemSeed> = {},
 ): PantryItemSeed =>
-  aPantryItem({ id, name: MILK.name, item: { id: MILK.itemId }, ...fields });
+  aPantryItem({
+    id,
+    name: MILK.name,
+    item: { id: MILK.itemId },
+    foodId: 'food-milk',
+    ...fields,
+  });
 
 interface Household {
   /** What the home's pantry holds. */
@@ -68,36 +75,48 @@ function milkListed({
   };
 }
 
-it('says the pantry still lists the food, and answers Gone for all of it once taken', async () => {
-  const { server, offer, held } = milkListed({
-    items: [
-      milk('stack-1', { version: 3 }),
-      milk('stack-2', { version: 5, unit: { symbol: 'bag' } }),
-    ],
-  });
+it.each<[string, PantryItemSeed[], string | undefined]>([
+  ['and where it is now', [], tCatalog('stockChange.nowOutOfStock')],
+  [
+    'and not that it ran out while another brand is left',
+    [aPantryItem({ id: 'stack-3', name: 'Oat milk', foodId: 'food-milk' })],
+    undefined,
+  ],
+])(
+  'says the pantry still lists the food, and answers Gone for all of it once taken, %s',
+  async (_, others, detail) => {
+    const { server, offer, held } = milkListed({
+      items: [
+        ...others,
+        milk('stack-1', { version: 3 }),
+        milk('stack-2', { version: 5, unit: { symbol: 'bag' } }),
+      ],
+    });
 
-  expect(offer).toMatchObject({
-    detail: t('goneOffer.stillHeld'),
-    action: { label: t('pantryScreen.stockCheckGone') },
-  });
-  expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
+    expect(offer).toMatchObject({
+      detail: t('goneOffer.stillHeld'),
+      action: { label: t('pantryScreen.stockCheckGone') },
+    });
+    expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
 
-  act(() => offer?.action?.onPress());
-  await server.answered(RecordPantryStockCheckDocument);
+    act(() => offer?.action?.onPress());
+    await server.answered(RecordPantryStockCheckDocument);
 
-  const [check] = server.requestsFor(RecordPantryStockCheckDocument);
-  expect(check?.input).toMatchObject({
-    pantryId: 'pantry-1',
-    entries: expect.arrayContaining([
-      { pantryItemId: 'stack-1', answer: 'USED_UP', version: 3 },
-      { pantryItemId: 'stack-2', answer: 'USED_UP', version: 5 },
-    ]),
-  });
-  expect(held()).toBe(0);
-  expect(toastService.success).toHaveBeenCalledWith(
-    t('goneOffer.done', { name: MILK.name }),
-  );
-});
+    const [check] = server.requestsFor(RecordPantryStockCheckDocument);
+    expect(check?.input).toMatchObject({
+      pantryId: 'pantry-1',
+      entries: expect.arrayContaining([
+        { pantryItemId: 'stack-1', answer: 'USED_UP', version: 3 },
+        { pantryItemId: 'stack-2', answer: 'USED_UP', version: 5 },
+      ]),
+    });
+    expect(held()).toBe(0);
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('goneOffer.done', { name: MILK.name }),
+      { detail },
+    );
+  },
+);
 
 it.each<[string, Household]>([
   ['the pantry holds none of it', { items: [] }],

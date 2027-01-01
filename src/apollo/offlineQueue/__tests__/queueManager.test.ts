@@ -118,6 +118,7 @@ jest.mock('#apollo/pendingWrites/pendingWrites', () => ({
 // Mock queueStore
 jest.mock('../queueStore', () => ({
   queueStore: {
+    atOnce: (change: () => unknown) => change(),
     getPendingMutationsForUser: jest.fn(() => []),
     getPendingWrites: jest.fn(() => []),
     getSendOrder: jest.fn(() => []),

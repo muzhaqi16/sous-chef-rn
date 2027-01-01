@@ -25,6 +25,7 @@
     "guideAddSubtitle": "Tocca + per mettere un pasto in un giorno del piano."
   },
   "addMealSheet": {
+    "addToDay": "Aggiungi a {{day}}",
     "searchPlaceholder": "Cerca ricette o aggiungi un pasto personalizzato...",
     "addCustom": "Aggiungi «{{query}}» come pasto personalizzato",
     "searchAllRecipes": "Cerca «{{query}}» in tutte le ricette",
@@ -116,6 +117,7 @@
     "listNameLabel": "Nome lista (facoltativo)",
     "listNamePlaceholder": "Per impostazione predefinita, il nome del piano",
     "selectListLabel": "Seleziona una lista",
+    "listGone": "Quella lista non è più disponibile. Scegline un'altra",
     "noLists": "Nessuna lista della spesa trovata",
     "alreadyMade_one": "Questo piano ha già una lista, {{names}}. Generarla di nuovo ne ripete gli articoli.",
     "alreadyMade_other": "Questo piano ha già delle liste: {{names}}. Generarla di nuovo ne ripete gli articoli.",

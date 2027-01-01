@@ -67,7 +67,7 @@ const goalProgressOf = (goals: GoalsRead | null): NutritionGoals | null =>
  * What the server computes over a plan: its nutrition, goal progress, spend,
  * the lists it generated and which meals drew from the pantry. Asked again
  * each time the server changes the plan or the person's nutrition targets, and
- * not before the server holds the plan.
+ * with every resync; not before the server holds the plan.
  */
 export function useMealPlanFigures(planId: string | null) {
   const held = useServerHoldsPlan(planId);
@@ -75,10 +75,7 @@ export function useMealPlanFigures(planId: string | null) {
   const result = useQuery(
     MealPlanFiguresDocument,
     asked
-      ? {
-          variables: { id: planId, mealsFirst: MEALS_PAGE_SIZE },
-          refetchOn: false,
-        }
+      ? { variables: { id: planId, mealsFirst: MEALS_PAGE_SIZE } }
       : skipToken,
   );
   useApolloErrorLogger(MealPlanFiguresDocument, result.error);

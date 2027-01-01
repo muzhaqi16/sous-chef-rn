@@ -195,6 +195,11 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
       movedLines: itemResults {
         shoppingListItemId
         didSucceed
+        # An Undo takes off only a line the other list had none for, as the move left it.
+        landedVersion
+        lineBeforeMerge {
+          __typename
+        }
         shoppingListItem {
           id
           ...ShoppingListItemReaders
@@ -776,6 +781,18 @@ mutation BulkRemoveItemsFromShoppingList(
     __typename
     ... on BulkRemoveItemsFromShoppingListPayload {
       converged
+      # One per id, in input order; one kept was changed since the version sent.
+      results {
+        shoppingListItemId
+        didSucceed
+        failure {
+          code
+          disposition
+          issues {
+            path
+          }
+        }
+      }
       summary {
         totalCount
         succeeded

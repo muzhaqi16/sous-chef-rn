@@ -77,17 +77,20 @@ export function useListLifecycle() {
       : t('shoppingListScreens.restoredToast', { name });
   };
 
-  /** `bringBack` puts its items back on it, and says itself what it could not do. */
+  /**
+   * `bringBack` puts its items back on it, and answers what else to say, or
+   * null once it said itself what it could not do.
+   */
   const putBack = async (
     list: ListBefore,
     now: ListStatus,
-    bringBack?: () => Promise<boolean>,
+    bringBack?: () => Promise<readonly string[] | null>,
   ): Promise<void> => {
     if (!(await putIn(list, now))) return;
-    const isWhole = !bringBack || (await bringBack());
     // A template is no list to show.
     if (list.status !== 'TEMPLATE') setSelectedShoppingListId(list.id);
-    if (isWhole) toastService.success(putBackToast(list));
+    const also = bringBack ? await bringBack() : [];
+    if (also) toastService.success([putBackToast(list), ...also].join('. '));
     // The server passes the mark on as a list leaves ACTIVE and never gives it
     // back. Offline the row still holds it, so only `list` says it was there.
     const isToShopFrom = list.status !== 'TEMPLATE' && !isInArchive(list);
@@ -131,10 +134,7 @@ export function useListLifecycle() {
   ): Promise<boolean> => {
     const { id, name } = list;
     const went = await move.completeAndMove(list, target);
-    if (!went) {
-      showListAgain(id);
-      return false;
-    }
+    if (!went) return false;
     const { moved, stayed, undo } = went;
     const done = [
       moved === 0
@@ -150,7 +150,7 @@ export function useListLifecycle() {
         ? [t('unboughtItems.stayed', { count: stayed, name })]
         : []),
     ].join('. ');
-    if (undo) {
+    if (undo && target.canRemoveItems) {
       sayWithUndo(done, () =>
         putBack(list, 'COMPLETED', () => move.bringBack(id, target, undo)),
       );

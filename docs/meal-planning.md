@@ -51,15 +51,16 @@ re-reads the figures):
 ```
 Screen  (title = active plan name, tap opens the plan selector;
          actions: OfflineStatusPill, cart, bookmark, ellipsis)
-├── WeekStrip | MonthCalendar
-├── CalendarToggleBar                 week ↔ month
-├── DayMealList                       SwipeAwareScrollComponent + ThemedRefreshControl
-│   ├── PlanDinnersCard               opens the week planner; see Planning a week of dinners
-│   ├── NutritionSummaryCard          the day's nutrition per serving, then the plan's; offline, "shows once online"
-│   ├── EmptyDayState                 selected day has no meals
-│   └── MealTypeSection               one per MealType group, "+" adds to that type
-│       └── MealPlanItemCard          checkbox, swipe-to-delete, tap → RecipeDetail
-├── AddMealSheet
+├── MealPlanDayView
+│   ├── WeekStrip | MonthCalendar     in a short window these two scroll with the meals
+│   ├── CalendarToggleBar             week ↔ month
+│   └── DayMealList                   SwipeAwareScrollComponent + ThemedRefreshControl
+│       ├── PlanDinnersCard           opens the week planner; see Planning a week of dinners
+│       ├── NutritionSummaryCard      the day's nutrition per serving, then the plan's; none read, why
+│       ├── EmptyDayState             selected day has no meals, on a phone
+│       └── MealTypeSection           one per MealType group, "+" adds to that type
+│           └── MealPlanItemCard      checkbox, swipe-to-delete, tap → RecipeDetail
+├── AddMealSheet                      titled with the day it adds to
 ├── SaveAsTemplateSheet
 ├── TemplateBrowserSheet → TemplatePreviewSheet
 ├── GenerateShoppingListSheet
@@ -68,6 +69,19 @@ Screen  (title = active plan name, tap opens the plan selector;
 ├── PlannedMealCook                   recipes' CookMealSheet, or MarkCookedModal with the capability off
 └── AnimatedItemSelector              plan selector, MealPlanFilterBar as list header
 ```
+
+A tablet shows the same one day, with its nutrition standing open beside the meals
+(`NutritionPanel`, the same `NutritionFigures` as the card) and each row stating one
+serving of its meal. Breakfast, lunch, snack and dinner keep their places there on any
+day: one with no meal is an `EmptyMealPlace`, which adds one. Its heading folds the
+nutrition to one line over the meals, in the page's column, until it is pressed again;
+the line's chevron points right, where the panel comes in, and the panel's back at the
+meals. The device keeps the choice (`nutritionBesideMeals`). `useNutritionPane` decides: a window at
+least 696 wide and 480 tall, wider as the text is larger, so a phone on its side and
+half a tablet fold the nutrition over the meals as an upright phone does. The page
+reads it once and hands it down. The pane holds a skeleton while the figures load; where
+they could not load, or show once online, the pane and the card say so. It folds either
+way. Without an account, which has no figures, neither is there.
 
 The active plan is resolved by `useActiveMealPlan`: the persisted
 `selectedMealPlanId`, then `useMealPlans`' `currentPlan` (active today → nearest
@@ -85,13 +99,13 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `useMealPlans`                                                    | The held plans, newest first, and `currentPlan`                                              |
 | `useMealPlan`                                                     | One held plan and its meals; loading while the feed can still bring it                       |
-| `useMealPlanFigures`                                              | `MealPlanFigures` online, re-read when the server changes the plan (`useScopeServerState`)   |
+| `useMealPlanFigures`                                              | `MealPlanFigures` online, re-read when the server changes the plan, and with each resync     |
 | `useActiveMealPlan`                                               | Picks the plan the screen shows and drops a pick that is gone (above)                        |
 | `useMealPlanCalendar`                                             | Selected date, week/month mode, week navigation clamped to the plan's range                  |
 | `useDailyMeals`                                                   | Filters items to the selected day, groups by `MealType`, sorts by name                       |
 | `useMealPlanItemActions`                                          | Local-first create / toggle-completed / delete of meals                                      |
 | `useMealAdd`                                                      | Whether a meal can be added to the plan on screen, and why not                               |
-| `useMealPlanItemHandlers`                                         | Adds a meal on the day in view; opens a planned meal's recipe, ticks, cooks or deletes it    |
+| `useMealPlanItemHandlers`                                         | Adds a meal to a day; opens a planned meal's recipe, ticks, cooks or deletes it              |
 | `useSaveNewMealPlan`                                              | Saves the new plan's form, handing back a refusal that belongs on a field                    |
 | `useMealPlanActions`                                              | Local-first update / delete of plans                                                         |
 | `useAddRecipeToMealPlan`                                          | Adds a recipe to a chosen or current plan on a date clamped into its range                   |
@@ -124,8 +138,9 @@ NotFoundError | ValidationError`); hooks settle them with `settleMutation` /
 pantry items, generated lists) is read at the server's largest page of meals
 (`MEALS_PAGE_SIZE`, a variable: a literal `first` multiplies the server's cost limit),
 with the later pages after it, as a full month has more meals than one. All of it is
-read again when a feed page or a write's answer lands a row of the plan; until a page
-lands, its meals keep their last figures (`cache/typePolicies.ts`).
+read again when a feed page or a write's answer lands a row of the plan, and with each
+resync, so figures missed offline show once the API is back; until a page lands, its
+meals keep their last figures (`cache/typePolicies.ts`).
 `MealTemplateUsage` is read once for every card when the template browser shows them.
 
 **A planned recipe is held.** Every recipe a held plan or template names is in its
@@ -188,8 +203,8 @@ template, new template).
 
 1. Pick a date on `WeekStrip` / `MonthCalendar`.
 2. Open `AddMealSheet` from the tab-bar add button (defaults to the meal for the time of day), a section's
-   "+" (pre-selects that type), or `EmptyDayState`.
-3. The sheet shows:
+   "+" or, on a tablet, its `EmptyMealPlace` (both pre-select that type).
+3. The sheet names the day it adds to and shows:
    - meal-type chips;
    - a `SearchBar` (500 ms debounce);
    - the user's own recipes from `useRecipePicker`: their saves, then the ones they

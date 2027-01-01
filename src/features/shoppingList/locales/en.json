@@ -403,6 +403,9 @@
     "movedTo_other": "“{{name}}” is completed. {{count}} items moved to “{{target}}”",
     "stayed_one": "{{count}} item stayed on “{{name}}”",
     "stayed_other": "{{count}} items stayed on “{{name}}”",
+    "newListKept": "The new list is still there",
+    "alsoKept_one": "{{count}} item is still on “{{name}}” too",
+    "alsoKept_other": "{{count}} items are still on “{{name}}” too",
     "notTakenOff": "Couldn't take the items off the other list",
     "notBroughtBack_one": "Couldn't bring {{count}} item back. It's still on “{{name}}”",
     "notBroughtBack_other": "Couldn't bring {{count}} items back. They're still on “{{name}}”"

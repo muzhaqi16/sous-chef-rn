@@ -24,7 +24,9 @@ import {
   DIET_TAG_LABEL_KEYS,
   MEAL_TYPE_LABEL_KEYS,
 } from '#features/mealPlan/utils/mealPlanEnumLabels';
+import { fromDateKey } from '#domain/dateKey';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
+import { formatWeekdayMonthDay } from '#utils/formatters/date';
 import type { RecipeCard } from '#entities/recipe/domain/recipe';
 import { SavedRecipeRow } from './SavedRecipeRow';
 import { RecipePickerRow } from './RecipePickerRow';
@@ -45,6 +47,8 @@ interface AddMealSheetProps {
   visible: boolean;
   onClose: () => void;
   initialMealType?: MealType;
+  /** The day it adds to, as a `YYYY-MM-DD` key; absent where a meal has none. */
+  day?: string;
   onAddRecipe: (recipeId: string, mealType: MealType) => void;
   onAddCustomMeal: (name: string, mealType: MealType) => void;
 }
@@ -58,7 +62,7 @@ type Previewed =
 const getItemType = () => 'item';
 const keyExtractor = (recipe: RecipeCard) => recipe.id;
 
-type AddMealContentProps = Omit<AddMealSheetProps, 'visible'>;
+type AddMealContentProps = Omit<AddMealSheetProps, 'visible' | 'day'>;
 
 /** One opening, on the meal asked for, with no search. */
 const AddMealContent: React.FC<AddMealContentProps> = ({
@@ -326,10 +330,16 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
 
 export const AddMealSheet: React.FC<AddMealSheetProps> = ({
   visible,
+  day,
   ...content
 }) => {
   const { t } = useTranslation('mealPlan');
-  const opening = useOpening(visible);
+  const opening = useOpening(visible, day);
+  const title = opening?.payload
+    ? t('addMealSheet.addToDay', {
+        day: formatWeekdayMonthDay(fromDateKey(opening.payload)),
+      })
+    : t('labels.addAMeal');
 
   return (
     <Sheet
@@ -339,9 +349,7 @@ export const AddMealSheet: React.FC<AddMealSheetProps> = ({
       snapPoints={['65%', '85%']}
       // The search field sits low in a tall sheet; panning would cover it.
       modalOptions={{ android_keyboardInputMode: 'adjustResize' }}
-      header={
-        <SheetHeader title={t('labels.addAMeal')} onClose={content.onClose} />
-      }
+      header={<SheetHeader title={title} onClose={content.onClose} />}
     >
       {opening ? <AddMealContent key={opening.id} {...content} /> : null}
     </Sheet>

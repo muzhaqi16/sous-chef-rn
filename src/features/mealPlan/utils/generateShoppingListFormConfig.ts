@@ -23,6 +23,22 @@ export const generateShoppingListDefaults: GenerateShoppingListFormValues = {
   shoppingListId: null,
 };
 
+/** What the schema reads beyond the form (`useForm`'s `context`). */
+export interface GenerateShoppingListContext {
+  /** A list as it stands now, with why the person can't add to it. */
+  listOf: (listId: string) => { addRefusal?: string } | undefined;
+}
+
+/** Why nothing goes on the list picked, which can change while the form is open. */
+function refusalOf(
+  listId: string,
+  context: Partial<GenerateShoppingListContext> | undefined,
+): string | undefined {
+  if (!context?.listOf) return undefined;
+  const list = context.listOf(listId);
+  return list ? list.addRefusal : t('generateShoppingList.listGone');
+}
+
 export const generateShoppingListSchema: ObjectSchema<GenerateShoppingListFormValues> =
   object({
     checkPantry: boolean().defined(),
@@ -34,7 +50,15 @@ export const generateShoppingListSchema: ObjectSchema<GenerateShoppingListFormVa
       .when('mode', {
         is: 'existing',
         then: schema =>
-          schema.required(() => t('generateShoppingList.selectListLabel')),
+          schema
+            .required(() => t('generateShoppingList.selectListLabel'))
+            .test({
+              name: 'takes-items',
+              test: (listId, { options, createError }) => {
+                const message = listId && refusalOf(listId, options.context);
+                return message ? createError({ message }) : true;
+              },
+            }),
       }),
   });
 

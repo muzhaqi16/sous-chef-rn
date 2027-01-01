@@ -6,6 +6,7 @@ import { parseISO } from 'date-fns';
 import type { BarAction } from '#components/molecules/BarActions';
 import { MealPlanEmptyState } from '#features/mealPlan/components/MealPlanEmptyState';
 import { MealPlanDayView } from '#features/mealPlan/components/MealPlanDayView';
+import { useNutritionPane } from '#features/mealPlan/components/useNutritionPane';
 import {
   MealPlanSheets,
   type MealPlanSheet,
@@ -68,6 +69,7 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
   );
   const meals = usePlannedMeals(plan?.id ?? null);
   const { canGenerateShoppingList } = useMealPlanPermissions(plan);
+  const pane = useNutritionPane();
   const headerActions: BarAction[] = [];
   if (canGenerateShoppingList) {
     headerActions.push({
@@ -96,8 +98,10 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
       }
       scroll="list"
       gutter="none"
+      width={pane.isOpen ? 'window' : 'page'}
     >
       <MealPlanSkeleton
+        pane={pane}
         daysWithMeals={new Set(meals.map(meal => meal.plannedOn))}
       />
     </Screen>
@@ -142,9 +146,6 @@ const MealPlanMainInner: React.FC = () => {
   } = useSelectorManagement({ setOverlayOpen });
 
   const sheets = useActiveSheet<MealPlanSheet>();
-  const openAddMeal = (mealType?: MealType) =>
-    sheets.open({ type: 'addMeal', mealType });
-
   // The held plans, and the one the screen opens on.
   const {
     currentPlan,
@@ -212,10 +213,11 @@ const MealPlanMainInner: React.FC = () => {
   const offersPlanner = useWeekPlannerOffer(dayInView);
   const planWeekInView = () => toWeekPlanner({ weekOf: dayInView });
   const plansDinners = useFeatureFlag('weekPlanner') && permissions.canEdit;
-  const itemHandlers = useMealPlanItemHandlers({
-    plan,
-    selectedDate: calendar.selectedDate,
-  });
+  const itemHandlers = useMealPlanItemHandlers(plan);
+  const selectedDay = toDateKey(calendar.selectedDate);
+  const openAddMeal = (mealType?: MealType) =>
+    sheets.open({ type: 'addMeal', day: selectedDay, mealType });
+  const pane = useNutritionPane();
 
   const createPlan = () => toCreateMealPlan();
 
@@ -356,11 +358,13 @@ const MealPlanMainInner: React.FC = () => {
       }}
       scroll="list"
       gutter="none"
+      width={pane.isOpen ? 'window' : 'page'}
     >
       {planUnavailable ? (
         <DataStateView state={planState} onRetry={handleRefresh} />
       ) : (
         <MealPlanDayView
+          pane={pane}
           figures={figures}
           calendar={calendar}
           day={day}

@@ -42,6 +42,8 @@ jest.mock('#store', () => ({
   useStore: { getState: jest.fn() },
 }));
 
+type Payload = Record<string, unknown>;
+
 interface DeleteArgs {
   input: { id: string };
 }
@@ -49,7 +51,7 @@ interface DeleteArgs {
 /** The server answering every `document` with `payload`. */
 function serverAnswering(
   document: DocumentNode,
-  payload: Record<string, unknown>,
+  payload: Payload | Promise<Payload>,
 ) {
   const asked: string[] = [];
   const resolvers = () => ({
@@ -63,10 +65,11 @@ function serverAnswering(
   return { resolvers, asked };
 }
 
-/** Drains a queue holding one `document` removing `list-1`. */
-async function drainQueuedDelete(
-  payload: Record<string, unknown>,
+/** A queue holding one `document` removing `list-1`, on the fake clock. */
+function queueDelete(
+  payload: Payload | Promise<Payload>,
   document: DocumentNode = DeleteShoppingListDocument,
+  retryCount = 0,
 ) {
   const server = serverAnswering(document, payload);
   const { result } = renderHookWithApollo(() => useApolloClient(), {
@@ -78,17 +81,28 @@ async function drainQueuedDelete(
       id: 'delete-list-1',
       ...queuedMutationFor(document),
       variables: { input: { id: 'list-1' } },
+      retryCount,
     }),
   );
 
   const withdraw = jest.fn(handleQueueFailure);
-  const manager = new QueueManager({ retryDelayMs: 10 });
+  const manager = new QueueManager({
+    retryDelayMs: 10,
+    processingTimeoutMs: TIMEOUT_MS,
+  });
   manager.setFailureHandler(withdraw);
   jest.useFakeTimers();
-  await manager.processQueue();
-
-  return { asked: server.asked, withdraw };
+  return { asked: server.asked, withdraw, manager };
 }
+
+/** Drains a queue holding one `document` removing `list-1`. */
+async function drainQueuedDelete(payload: Payload, document?: DocumentNode) {
+  const { manager, ...queue } = queueDelete(payload, document);
+  await manager.processQueue();
+  return queue;
+}
+
+const TIMEOUT_MS = 1000;
 
 const queued = () =>
   queueStore.getMutationsForUser('user-1').map(m => [m.id, m.status]);
@@ -128,6 +142,33 @@ describe('a queued removal, replayed', () => {
     expect(toastService.error).not.toHaveBeenCalled();
 
     // Landed entries leave the queue once their reconciliation window passes.
+    jest.advanceTimersByTime(5000);
+    expect(queued()).toEqual([]);
+  });
+
+  it('leaves the queue as well when its answer comes after the wait for it ended', async () => {
+    let answer: (payload: Payload) => void = () => undefined;
+    const { manager } = queueDelete(
+      new Promise<Payload>(resolve => {
+        answer = resolve;
+      }),
+      DeleteShoppingListDocument,
+      // No retry left in this drain, so the write waits for the next.
+      makeQueuedMutation().maxRetries,
+    );
+    const drained = manager.processQueue();
+    await jest.advanceTimersByTimeAsync(TIMEOUT_MS);
+    await drained;
+    expect(queued()).toEqual([['delete-list-1', QueueStatus.PENDING]]);
+
+    answer({
+      __typename: 'DeleteShoppingListPayload',
+      converged: false,
+      shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+    });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(queued()).toEqual([['delete-list-1', QueueStatus.SUCCESS]]);
+
     jest.advanceTimersByTime(5000);
     expect(queued()).toEqual([]);
   });

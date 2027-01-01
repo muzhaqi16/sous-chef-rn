@@ -14,6 +14,7 @@ import {
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { usePantryItemMutations } from '../usePantryItemMutations';
 
@@ -83,6 +84,7 @@ describe('usePantryItemMutations', () => {
   const oats = (id: string, quantity: number) =>
     aPantryItem({
       id,
+      name: `Oat milk ${id}`,
       quantity,
       foodId: 'food-oat',
     });
@@ -116,21 +118,27 @@ describe('usePantryItemMutations', () => {
   });
 
   it.each([
-    ['takes away every brand of a finished food in one request', null, []],
+    ['takes away every brand of a finished food in one request', null, [], ''],
     [
-      'brings back only the brand the server refused, saying so',
+      'brings back only the brands the server refused, naming them at once',
       ErrorCode.Forbidden,
-      ['item-2'],
+      ['item-2', 'item-3'],
+      'Oat milk item-2, Oat milk item-3',
     ],
-    ['counts a brand the server no longer has as gone', ErrorCode.NotFound, []],
-  ])('%s', async (_, code, left) => {
+    [
+      'counts brands the server no longer has as gone',
+      ErrorCode.NotFound,
+      [],
+      '',
+    ],
+  ])('%s', async (_, code, left, names) => {
     const server = new EdgeServer().answersFrom(
       BulkDeletePantryItemsDocument,
       ({ input }) => ({
         bulkDeletePantryItems: {
           __typename: 'BulkDeletePantryItemsPayload',
           results: input.ids.map((id: string) => {
-            const isRefused = code !== null && id === 'item-2';
+            const isRefused = code !== null && id !== 'item-1';
             return {
               pantryItemId: id,
               didSucceed: !isRefused,
@@ -153,7 +161,10 @@ describe('usePantryItemMutations', () => {
     });
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
     expect(result.current.shown).toEqual(left);
-    expect(alertService.alert).toHaveBeenCalledTimes(left.length);
+    const why = t('errors.refusedNamed', { names, why: '' });
+    expect(jest.mocked(alertService.alert).mock.calls).toEqual(
+      names ? [[expect.any(String), expect.stringContaining(why)]] : [],
+    );
   });
 
   it('counts a stack the server no longer has as removed, saying nothing', async () => {

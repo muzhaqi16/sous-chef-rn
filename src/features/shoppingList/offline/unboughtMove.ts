@@ -1,11 +1,9 @@
 /** Where completing a list moved what was not bought, and what puts it back. */
 import { eq } from 'drizzle-orm';
+import { sameValue } from '#apollo/pendingWrites/conflictRead';
 import { resolveCurrency } from '#domain/money';
 import { sameFood } from '#domain/sameFood';
-import type { LineEdit } from '#entities/shoppingList/domain/lineAdd';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
-import { estimatedPriceOf } from '#entities/shoppingList/listedLine';
-import { lineUnitIdOf } from '#entities/shoppingList/lineQuantity';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
@@ -13,12 +11,27 @@ import {
   type ShoppingListItemRow,
 } from '#entities/shoppingList/listRows.generated';
 import { readHeldLines } from '#features/shoppingList/cache/copySource';
+import type { CompleteShoppingListMutation } from '#features/shoppingList/graphql/shoppingList.generated';
 import { listFromTemplate } from '#features/shoppingList/utils/listFromTemplate';
 import { movedLineId } from '#features/shoppingList/utils/movedLineId';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import { heldRow } from '#replica/useRow';
 import { preferredCurrency } from '#store/preferenceAccessors';
+import type { CompletionPayload } from './replayReconcilers';
+
+/** What a completion answered for a line it was to move. */
+export type LineMoved = CompletionPayload['movedLines'][number];
+
+/** The lines an answer tells of; none without one. */
+export const linesMovedIn = (
+  data: CompleteShoppingListMutation | null | undefined,
+): readonly LineMoved[] => {
+  const payload = data?.completeShoppingList;
+  return payload?.__typename === 'CompleteShoppingListPayload'
+    ? payload.movedLines
+    : [];
+};
 
 /** Both lists' lines before the move. */
 interface BeforeMove {
@@ -33,11 +46,12 @@ interface BeforeMove {
 
 /** A line of the other list that moved ones are on, and what puts them back. */
 export interface Landing {
-  readonly id: string;
+  /** The line as the move left it. */
+  readonly after: ShoppingListItemRow;
+  /** The move put it there, and nobody had changed it by the answer. */
+  readonly isMade: boolean;
   /** The moved lines, to add to the completed list again. */
   readonly lines: readonly NewListLine[];
-  /** What it said before it took their amount; null for a line the move made. */
-  readonly before: LineEdit | null;
 }
 
 /** What became of a completed list's unbought lines. */
@@ -45,19 +59,16 @@ export interface UnboughtMove {
   readonly moved: number;
   /** Those the other list could not take. */
   readonly stayed: number;
-  /** Null where the other list can't be put back exactly as it was. */
+  /** Null where one of them can't be added to the completed list again. */
   readonly undo: readonly Landing[] | null;
 }
 
 /** What takes moved lines off the other list again. */
 interface TakeOff {
-  /** The list holds nothing else. */
-  readonly isWholeList: boolean;
-  readonly made: readonly string[];
-  readonly joined: readonly {
-    readonly id: string;
-    readonly before: LineEdit;
-  }[];
+  /** Lines the move put there, holding what it left them with. */
+  readonly made: readonly { readonly id: string; readonly version: number }[];
+  /** How many stay: the list had them before, or others changed them since. */
+  readonly kept: number;
 }
 
 const linesOn = (listId: string): ShoppingListItemRow[] => {
@@ -116,75 +127,104 @@ export function beforeMove(sourceId: string, targetId: string): BeforeMove {
   };
 }
 
-/** All that taking a moved line changes of the other list's, as it was. */
-const asItWas = (line: ShoppingListItemRow): LineEdit => {
-  const unitId = line.quantity && lineUnitIdOf(line);
-  return {
-    quantity: line.quantityInput ?? line.quantity?.value ?? null,
-    ...(unitId && { unit: { id: unitId } }),
-    unitLabel: line.unitLabel,
-    notes: line.notes,
-    pricing: { estimatedPrice: estimatedPriceOf(line.priceEstimate) },
-    netWeight: {
-      netWeight: line.packageSize?.value ?? null,
-      netWeightUnitId: line.packageSize?.unit.id,
-    },
-    positionKey: line.positionKey,
-  };
-};
-
 /**
- * Where a moved line landed on the other list: a line the move made, or one it
- * joined. Null where that can't be told from the rows: the server has yet to
- * say whether it joins one, or the one it joined was bought.
+ * Where a moved line is as the device moved it. The server has yet to say
+ * which line it joins where the other list had one for the food, bought or not.
  */
-function landingOf(
+function landedHere(
   line: ShoppingListItemRow,
   { targetId, listed }: BeforeMove,
   now: readonly ShoppingListItemRow[],
-): Pick<Landing, 'id' | 'before'> | null {
+): Omit<Landing, 'lines'> | null {
   const isSame = (other: ShoppingListItemRow) =>
     sameFood(foodOf(other), foodOf(line));
   const mintedId = movedLineId(targetId, line.id);
-  const isMinted = now.some(({ id }) => id === mintedId);
-  const same = listed.filter(isSame);
-  if (same.length === 0) {
-    // One taken off that list before returns under the id it had.
-    const id = isMinted ? mintedId : now.find(isSame)?.id;
-    return id === undefined ? null : { id, before: null };
-  }
-  const held = same.find(other => !other.isPurchased);
-  return isMinted || !held ? null : { id: held.id, before: asItWas(held) };
+  const after =
+    now.find(({ id }) => id === mintedId) ??
+    now.find(other => !other.isPurchased && isSame(other));
+  return after ? { after, isMade: !listed.some(isSame) } : null;
 }
 
-/** What the completion did with the unbought lines, read once it stands. */
-export function unboughtMoveSince(before: BeforeMove): UnboughtMove {
+/** Where the server says a moved line is. */
+function landedThere(
+  { shoppingListItem, landedVersion, lineBeforeMerge }: LineMoved,
+  now: readonly ShoppingListItemRow[],
+): Omit<Landing, 'lines'> | null {
+  const after = now.find(({ id }) => id === shoppingListItem?.id);
+  return after
+    ? { after, isMade: !lineBeforeMerge && after.version === landedVersion }
+    : null;
+}
+
+/**
+ * What the completion did with the unbought lines, read once it stands: as the
+ * server answered, or as the device has it until then.
+ */
+export function unboughtMoveSince(
+  before: BeforeMove,
+  answered: readonly LineMoved[],
+): UnboughtMove {
   const { sourceId, targetId, unbought, added } = before;
   const left = new Set(linesOn(sourceId).map(({ id }) => id));
   const gone = unbought.filter(({ id }) => !left.has(id));
+  // Put on the list by someone else, which the device had yet to see.
+  const unseen = answered.filter(
+    ({ shoppingListItemId }) =>
+      !unbought.some(({ id }) => id === shoppingListItemId),
+  );
+  const unseenMoved = unseen.filter(({ didSucceed }) => didSucceed).length;
   const now = linesOn(targetId);
   const landings = new Map<string, Landing>();
-  let isExact = true;
+  let canReturn = unseenMoved === 0;
   for (const line of gone) {
-    const landing = landingOf(line, before, now);
+    const answer = answered.find(
+      ({ shoppingListItemId }) => shoppingListItemId === line.id,
+    );
+    const landed = answer
+      ? landedThere(answer, now)
+      : landedHere(line, before, now);
     const again = added?.get(line.id);
-    if (landing && again) {
-      const lines = landings.get(landing.id)?.lines ?? [];
-      landings.set(landing.id, { ...landing, lines: [...lines, again] });
-    } else isExact = false;
+    if (landed && again) {
+      const { id } = landed.after;
+      const earlier = landings.get(id);
+      landings.set(id, {
+        after: landed.after,
+        isMade: landed.isMade && earlier?.isMade !== false,
+        lines: [...(earlier?.lines ?? []), again],
+      });
+    } else canReturn = false;
   }
   return {
-    moved: gone.length,
-    stayed: unbought.length - gone.length,
-    undo: isExact ? [...landings.values()] : null,
+    moved: gone.length + unseenMoved,
+    stayed: unbought.length - gone.length + unseen.length - unseenMoved,
+    undo: canReturn ? [...landings.values()] : null,
   };
 }
 
 /** Those still to buy: what was bought since stays with the shop that bought it. */
 export const stillToBuy = (landings: readonly Landing[]): Landing[] =>
   landings.filter(
-    ({ id }) => !heldRow(SHOPPING_LIST_ITEM_TABLE, id)?.isPurchased,
+    ({ after: { id } }) => !heldRow(SHOPPING_LIST_ITEM_TABLE, id)?.isPurchased,
   );
+
+/** Its readings in each system aside, which a line made here has none of. */
+const isSameAmount = (
+  { quantity: one }: ShoppingListItemRow,
+  { quantity: other }: ShoppingListItemRow,
+): boolean => one?.value === other?.value && one?.unitId === other?.unitId;
+
+/** What a person or an add changes of a line besides its amount. */
+const CONTENTS: readonly (keyof ShoppingListItemRow)[] = [
+  'itemName',
+  'isPurchased',
+  'brand',
+  'notes',
+  'packageSize',
+  'priceEstimate',
+  'priority',
+  'storeInfo',
+  'unitLabel',
+];
 
 /** What takes `landings` off the other list, as it stands. */
 export function takeOffOf(
@@ -192,23 +232,28 @@ export function takeOffOf(
   landings: readonly Landing[],
 ): TakeOff {
   const lines = linesOn(targetId);
-  const listed = new Set(lines.map(({ id }) => id));
-  const made = new Set<string>();
-  const joined: { id: string; before: LineEdit }[] = [];
-  for (const { id, before } of landings) {
-    // One taken off since has nothing to put back.
-    if (!listed.has(id)) continue;
-    if (before) joined.push({ id, before });
-    else made.add(id);
+  const made: { id: string; version: number }[] = [];
+  let kept = 0;
+  for (const { after, isMade } of landings) {
+    const now = lines.find(({ id }) => id === after.id);
+    // The server may have put it on a line the device had yet to see.
+    const isThere =
+      now ??
+      lines.some(
+        line => !line.isPurchased && sameFood(foodOf(line), foodOf(after)),
+      );
+    if (
+      now &&
+      isMade &&
+      isSameAmount(after, now) &&
+      CONTENTS.every(field => sameValue(after[field], now[field]))
+    ) {
+      made.push({ id: now.id, version: now.version });
+    } else if (isThere) kept += 1;
   }
-  const list = heldRow(SHOPPING_LIST_TABLE, targetId);
-  return {
-    // Its count tells of lines the device doesn't hold.
-    isWholeList:
-      !!list &&
-      list.totalItems <= lines.length &&
-      lines.every(({ id }) => made.has(id)),
-    made: [...made],
-    joined,
-  };
+  return { made, kept };
 }
+
+/** Whether the device holds no line of the list, bought or not. */
+export const isListEmpty = (listId: string): boolean =>
+  linesOn(listId).length === 0;

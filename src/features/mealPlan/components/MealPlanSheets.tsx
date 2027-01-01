@@ -20,7 +20,8 @@ import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 export type MealPlanSheet =
-  | { type: 'addMeal'; mealType?: MealType }
+  /** `day` is the day it adds to, as a `YYYY-MM-DD` key. */
+  | { type: 'addMeal'; day: string; mealType?: MealType }
   | { type: 'saveTemplate' }
   | { type: 'templates' }
   | { type: 'shoppingList' }
@@ -54,17 +55,21 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
     useGenerateShoppingList(activePlanId);
   const { duplicatePlan, loading: duplicating } = useDuplicateMealPlan();
   const { deleteMealPlan, deleting } = useMealPlanActions();
+  const adding = active?.type === 'addMeal' ? active : null;
 
   return (
     <>
       <AddMealSheet
-        visible={active?.type === 'addMeal'}
+        visible={adding !== null}
         onClose={() => close('addMeal')}
-        initialMealType={
-          active?.type === 'addMeal' ? active.mealType : undefined
-        }
-        onAddRecipe={items.addRecipe}
-        onAddCustomMeal={items.addCustomMeal}
+        initialMealType={adding?.mealType}
+        day={adding?.day}
+        onAddRecipe={(recipeId, mealType) => {
+          if (adding) items.addRecipe(recipeId, mealType, adding.day);
+        }}
+        onAddCustomMeal={(name, mealType) => {
+          if (adding) items.addCustomMeal(name, mealType, adding.day);
+        }}
       />
 
       <SaveAsTemplateSheet

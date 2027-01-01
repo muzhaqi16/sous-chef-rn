@@ -14,11 +14,11 @@ import {
   addedStockNow,
   answeredStackNow,
   batchesOfStackNow,
-  foodsOutNow,
   pantryItemsNow,
   type AddedStock,
 } from '#entities/pantryItem/pantryItemData';
 import { useUnitIndex } from '#entities/unit/unitData';
+import { useNowOutText } from '#features/catalog/hooks/useNowOutText';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
@@ -83,6 +83,7 @@ export function useStockMessage() {
   const system = useReadingSystem();
   const units = useUnitIndex();
   const withoutAccount = useUsesWithoutAccount();
+  const nowOutText = useNowOutText();
 
   const dayOf = (key: string) => formatMonthDayYear(fromDateKey(key));
 
@@ -110,9 +111,7 @@ export function useStockMessage() {
       : name;
     const isEmpty = isKnown && hasRunOut(stack);
     const holds = isEmpty ? t('stockChange.noneLeft', { name }) : now;
-    const isOut =
-      isEmpty && foodsOutNow([id], { byName: withoutAccount }).length > 0;
-    const whereNow = isOut ? t('stockChange.nowOutOfStock') : null;
+    const whereNow = isEmpty ? nowOutText([id]) : null;
     toastService.success(isKnown ? holds : name, {
       detail: [...details, whereNow].filter(Boolean).join(' · ') || undefined,
       // Until the server says what an add is counted in, no count can be given.

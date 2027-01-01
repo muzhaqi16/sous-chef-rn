@@ -512,7 +512,7 @@ describe('deleting from the switcher', () => {
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
   });
 
-  it('deletes several in one request, and a list the server refuses comes back with its lines', async () => {
+  it('deletes several in one request, and a list the server refuses comes back with its lines, named', async () => {
     const server = await openSwitcher(answering =>
       answering.answers(BulkDeleteShoppingListsDocument, {
         bulkDeleteShoppingLists: {
@@ -545,7 +545,13 @@ describe('deleting from the switcher', () => {
     ]);
     expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([]);
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
-    expect(toastService.error).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(toastService.error).mock.calls).toEqual([
+      [
+        expect.stringContaining(
+          t('errors.refusedNamed', { names: 'Groceries', why: '' }),
+        ),
+      ],
+    ]);
     expect(screen.getByText('Milk')).toBeOnTheScreen();
     expect(screen.queryByText('Camping')).not.toBeOnTheScreen();
     // Still picked, alone, to try again or leave.

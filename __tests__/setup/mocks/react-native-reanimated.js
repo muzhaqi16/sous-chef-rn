@@ -128,6 +128,15 @@ jest.mock('react-native-reanimated', () => {
       mass: returnSelf,
       easing: returnSelf,
     },
+    FadeInRight: {
+      duration: returnSelf,
+      delay: returnSelf,
+      springify: returnSelf,
+      damping: returnSelf,
+      stiffness: returnSelf,
+      mass: returnSelf,
+      easing: returnSelf,
+    },
     FadeOutDown: {
       duration: returnSelf,
       delay: returnSelf,

@@ -1,4 +1,5 @@
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import type { ServingNutrition } from '#entities/mealPlan/domain/planFigures';
 import type { NamedMeal } from '#features/mealPlan/domain/leftOutMeal';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import type { Translate } from '#i18n/types';
@@ -56,6 +57,25 @@ export function plannedMealDetails(
     calories != null &&
       calories > 0 &&
       t('mealPlanItem.calories', { count: Math.round(calories) }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** "520 kcal · Protein 24 g · Carbs 40 g · Fat 12 g", each only where it is known. */
+export function servingNutritionText(
+  { calories, protein, carbs, fat }: ServingNutrition,
+  t: Translate<'mealPlan'>,
+): string {
+  const grams = (label: string, value: number | null) =>
+    value !== null &&
+    `${label} ${Math.round(value)} ${t('nutritionSummary.unitGrams')}`;
+  return [
+    calories !== null &&
+      `${Math.round(calories)} ${t('nutritionSummary.unitKcal')}`,
+    grams(t('labels.protein'), protein),
+    grams(t('labels.carbs'), carbs),
+    grams(t('nutritionSummary.macroFat'), fat),
   ]
     .filter(Boolean)
     .join(' · ');

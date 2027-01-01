@@ -1106,6 +1106,12 @@ input BulkRemoveItemsFromShoppingListInput {
   The list the lines are on; the caller needs the right to remove items from it
   """
   shoppingListId: ID!
+  """
+  The versions the caller read, each of one of ids. A line changed since is
+  kept, and fails alone with VERSION_CONFLICT in results; one of ids with no
+  version here is removed whatever it now holds.
+  """
+  versions: [ShoppingListItemVersionInput!]
 }
 
 """
@@ -1118,6 +1124,8 @@ type BulkRemoveItemsFromShoppingListPayload implements MutationPayload {
   asked.
   """
   converged: Boolean!
+  """One result per id, each once, in input order"""
+  results: [BulkRemoveShoppingListItemOutcome!]!
   """
   The list the batch removed from, after the batch — also when every id was skipped.
   """
@@ -1125,7 +1133,7 @@ type BulkRemoveItemsFromShoppingListPayload implements MutationPayload {
   """Shopping list items that were removed (soft-deleted) by the batch."""
   shoppingListItems: [ShoppingListItem!]!
   """
-  summary.succeeded = ids actually removed; summary.skipped = ids that matched nothing (already removed or foreign to the list).
+  summary.succeeded = ids actually removed; summary.skipped = ids that matched nothing (already removed or foreign to the list); summary.failed = lines kept, changed since the version sent.
   """
   summary: BulkSummary!
 }
@@ -1137,6 +1145,18 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union BulkRemoveItemsFromShoppingListResult = AlreadyApplied | BulkRemoveItemsFromShoppingListPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
+"""One line's outcome in bulkRemoveItemsFromShoppingList."""
+type BulkRemoveShoppingListItemOutcome implements BatchElementOutcome {
+  """
+  Whether the line is off the list now, one that was already, or never on it, included
+  """
+  didSucceed: Boolean!
+  """Why the line was kept; set exactly when didSucceed is false"""
+  failure: BatchElementFailure
+  """The line's id, as sent"""
+  shoppingListItemId: ID!
+}
 
 """
 The counts every bulk, batch and admin-purge mutation returns beside its
@@ -4826,6 +4846,13 @@ input DeleteShoppingListInput {
   The list to delete; only an owner of the list, or the owner of its home, may
   """
   id: ID!
+  """
+  true deletes the list only while no line is on it, bought or not: one that
+  holds any, such as a line another member just added, is kept, and the answer
+  is a ConflictError with code CONFLICT. Omitted, null or false, the list is
+  deleted with its lines.
+  """
+  onlyIfEmpty: Boolean
 }
 
 """What the deleteShoppingList mutation returns when it succeeds"""
@@ -8817,6 +8844,36 @@ type LedgerSummary {
   wasteCount: Int!
 }
 
+"""
+What a line held before another line landed on it. An undo writes back a line
+still to buy through updateShoppingListItem, and leaves a bought one as it is.
+"""
+type LineBeforeMerge {
+  """
+  Whether it was bought. The move offered it for another purchase, so ticking it
+  again records a second one
+  """
+  isPurchased: Boolean!
+  """Its notes; null when it had none"""
+  notes: String
+  """The size of one package; null when it stated none"""
+  packageSize: Quantity
+  """
+  Its place on the list, as ShoppingListItem.positionKey; the move brought it to the top
+  """
+  positionKey: String!
+  """How much it asked to buy, in its unit; null when it stated no amount"""
+  quantity: Quantity
+  """quantity as text, as ShoppingListItem.quantityInput answers it"""
+  quantityInput: String
+  """
+  Its estimated price per one of its unit, in the list's currency; null when it had none
+  """
+  unitPrice: UnitPrice
+  """The barcode it was to be bought as; null when it had none"""
+  upc: String
+}
+
 """A shopping list's reminder date has come (LIST_REMINDER)."""
 type ListReminderNotificationData {
   """Items still to buy when the reminder was sent."""
@@ -10491,8 +10548,23 @@ type MoveUnboughtLineOutcome implements BatchElementOutcome {
   """Why the line did not move; set exactly when didSucceed is false"""
   failure: BatchElementFailure
   """
-  MERGED when the other list already had a line for the item (the quantity is
-  added to it, or a removed or purchased line reused); null when didSucceed is false
+  The version the move left the line at, which a resend answers too, whatever
+  shoppingListItem holds by then. An undo sends it, so that a line changed since
+  the move is kept as it is. Null when didSucceed is false, and on a resend of a
+  move that kept no version: an undo leaves that line where it is
+  """
+  landedVersion: Int
+  """
+  What the line held before, when the other list showed one for the item, bought or
+  still to buy. Null when the move put the line on that list, as a new line or a
+  removed one brought back: an undo removes that one. Null too when landedVersion
+  is, which says nothing of the line
+  """
+  lineBeforeMerge: LineBeforeMerge
+  """
+  MERGED when the other list already had a line for the item: one still to buy,
+  which the quantity is added to, or a removed or purchased one, reused as the
+  moved line. Null when didSucceed is false
   """
   outcome: CreateOutcome
   """
@@ -10665,7 +10737,9 @@ type Mutation {
   """
   Batch remove specific items from a shopping list by id (batch twin of
   removeItemFromShoppingList). Deletes exactly the given ids scoped to
-  shoppingListId; an id that no longer exists is a no-op, not an error.
+  shoppingListId; an id that no longer exists is a no-op, not an error. A line
+  changed since the version sent for it, when one is, is kept and named in
+  results.
   
   This is "clear list" too: the client sends the concrete ids captured at tap
   time, so a replayed clear can never delete items other members added or
@@ -11152,8 +11226,8 @@ type Mutation {
     input: DeleteRecipeReviewInput!
   ): DeleteRecipeReviewResult!
   """
-  Delete a shopping list (owner only). A repeat converges: shoppingList
-  null, converged true.
+  Delete a shopping list with its lines (owner only), or with onlyIfEmpty one
+  that has none. A repeat converges: shoppingList null, converged true.
   """
   deleteShoppingList(
     """The list to delete"""
@@ -11469,6 +11543,7 @@ type Mutation {
   """
   Remove an item from a shopping list. Removing a line that is already removed
   converges: success with shoppingListItem null and the list still returned.
+  One changed since the version sent, when one is, is kept (VERSION_CONFLICT).
   """
   removeItemFromShoppingList(
     """The line to remove"""
@@ -12959,7 +13034,7 @@ type Pantry {
     """Page size: default 20, at most 100"""
     first: Int = 20
     """
-    Sort order; most recently added first when omitted. Fields apply in the order createdAt, addedAt, itemName, quantity, expiresOn, not request order
+    Sort order; most recently added first when omitted. Applied in the order listed
     """
     orderBy: [PantryItemOrder!]
   ): PantryItemConnection!
@@ -15165,13 +15240,13 @@ type Query {
   brandsConnection(
     """Resume after this cursor: a previous page's endCursor"""
     after: String
-    """Narrows the list: every field given must match"""
+    """
+    Narrows the list: every field given must match, but isRoot applies instead of parentId
+    """
     filters: BrandFilters
     """Page size: default 20, at most 100"""
     first: Int = 20
-    """
-    Sort order; by name when omitted. Fields apply in declaration order, not request order
-    """
+    """Sort order; by name when omitted. Applied in the order listed"""
     orderBy: [BrandOrder!]
   ): BrandConnection!
   """
@@ -15368,7 +15443,7 @@ type Query {
     """Page size: default 20, at most 100"""
     first: Int = 20
     """
-    Sort order; most popular first when omitted, and newest first for isRecent. Fields apply in declaration order, not request order
+    Sort order; most popular first when omitted, and newest first for isRecent. Applied in the order listed
     """
     orderBy: [ItemOrder!]
   ): ItemConnection!
@@ -15394,9 +15469,7 @@ type Query {
     first: Int = 20
     """Only this home's; every one the caller may read when omitted"""
     homeId: ID
-    """
-    Sort order; newest first when omitted. Fields apply in declaration order, not request order
-    """
+    """Sort order; newest first when omitted. Applied in the order listed"""
     orderBy: [MealPlanOrder!]
   ): MealPlanConnection!
   """Get a single meal template by ID"""
@@ -15412,9 +15485,7 @@ type Query {
     filters: MealTemplateFilters
     """Page size: default 20, at most 100"""
     first: Int = 20
-    """
-    Sort order; newest first when omitted. Fields apply in declaration order, not request order
-    """
+    """Sort order; newest first when omitted. Applied in the order listed"""
     orderBy: [MealTemplateOrder!]
   ): MealTemplateConnection!
   """Fetch a single notification by its ID."""
@@ -15692,9 +15763,9 @@ type Query {
   Without one, matches are ranked by relevance: an exact name first, then
   names starting with the query, then names containing it, and only then a
   description, tag or UPC match. Within each tier come the caller's own private
-  items, then their frequent items, then name similarity and popularity. A ranked list has
-  no cursor, so only its first page is served: after is refused with a
-  validation error until an orderBy is named. Ranking reads a
+  items, then their frequent items, then name similarity and popularity. A ranked list is
+  a single page: hasNextPage is false however many match, and after is refused
+  with a validation error until an orderBy is named. Ranking reads a
   bounded set of candidates: every exact name, and of a very common word the
   shortest names holding it at each level. totalCount stops at 10,000, and
   isTotalCountCapped then says more match.
@@ -15707,7 +15778,7 @@ type Query {
     """Page size: default 20, at most 100"""
     first: Int = 20
     """
-    Sort order; ranked by relevance when omitted. Fields apply in declaration order, not request order
+    Sort order; ranked by relevance when omitted. Applied in the order listed
     """
     orderBy: [ItemOrder!]
     """The search text, at least three characters"""
@@ -16579,9 +16650,7 @@ type Recipe {
     after: String
     """Page size: default 20, at most 100"""
     first: Int = 20
-    """
-    Sort order; newest first when omitted. Fields apply in declaration order, not request order
-    """
+    """Sort order; newest first when omitted. Applied in the order listed"""
     orderBy: [RecipeReviewOrder!]
   ): RecipeReviewConnection!
   """
@@ -18215,6 +18284,12 @@ input RemoveItemFromShoppingListInput {
   The line to remove; the caller needs the right to remove items from its list
   """
   id: ID!
+  """
+  The line's version the caller read. A line changed since is kept, and the
+  answer is a ConflictError with code VERSION_CONFLICT. Omitted or null, it is
+  removed whatever it now holds.
+  """
+  version: Int
 }
 
 """What the removeItemFromShoppingList mutation returns when it succeeds"""
@@ -19187,9 +19262,7 @@ type ShoppingList {
     filters: ShoppingListItemFilters
     """Page size: default 20, at most 100"""
     first: Int = 20
-    """
-    Sort order; newest first when omitted. Fields apply in declaration order, not request order
-    """
+    """Sort order; newest first when omitted. Applied in the order listed"""
     orderBy: [ShoppingListItemOrder!]
   ): ShoppingListItemConnection!
   """
@@ -19628,7 +19701,7 @@ type ShoppingListItem {
     """Page size: default 20, at most 100"""
     first: Int = 20
     """
-    Sort order; most recent purchase first when omitted. Fields apply in declaration order, not request order
+    Sort order; most recent purchase first when omitted. Applied in the order listed
     """
     orderBy: [PurchaseOrder!]
   ): PurchaseConnection!
@@ -19832,6 +19905,14 @@ type ShoppingListItemSource {
 type ShoppingListItemStoreInfo {
   """Preferred store for this item"""
   preferredStore: Store
+}
+
+"""The version of one line the caller read."""
+input ShoppingListItemVersionInput {
+  """The line"""
+  id: ID!
+  """Its version, as read"""
+  version: Int!
 }
 
 """
@@ -20490,9 +20571,12 @@ input StoreFilterInput {
 
 """Filter input for querying stores."""
 input StoreFilters {
-  """Filter to recommended stores for current user"""
+  """
+  The stores recommended to the current user instead: one page, best first. after, name and
+  search do not apply to it, and are refused with a validation error
+  """
   isRecommended: Boolean
-  """Exact name match"""
+  """The store's whole name, ignoring case: every branch that bears it"""
   name: String
   """
   Every word of it, in any order and ignoring case and punctuation, in the store's name or address
@@ -23430,6 +23514,13 @@ input UpdateShoppingListItemInput {
   storePrefs: StorePreferencesInput
   """The label shown for the line's unit; null clears it"""
   unitLabel: String
+  """
+  The barcode the line is bought as, which its purchase is recorded under: one
+  a product record of the line's item holds (ValidationError otherwise), as
+  LineBeforeMerge.upc answers it. Omit it to leave the barcode alone; null
+  clears it.
+  """
+  upc: String
   """
   The version the caller read; a stale one is refused (VERSION_CONFLICT). An
   update carrying only purchaseTracking is not held to it.

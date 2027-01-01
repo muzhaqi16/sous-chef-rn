@@ -214,7 +214,8 @@
       "inexpressible": "Stoku i këtij artikulli nuk mund të matet në këtë njësi."
     },
     "unitRefusedTryUnits": "{{reason}} Njësitë që funksionojnë këtu: {{units}}.",
-    "onlyAvailable": "Kanë mbetur vetëm {{amount}} {{unit}}."
+    "onlyAvailable": "Kanë mbetur vetëm {{amount}} {{unit}}.",
+    "refusedNamed": "{{names}}: {{why}}"
   },
   "success": {
     "storageLocationDeleted": "Vendi i ruajtjes u fshi",
