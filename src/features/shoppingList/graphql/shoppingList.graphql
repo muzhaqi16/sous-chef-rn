@@ -206,6 +206,7 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
             }
             value
           }
+          positionKey
           quantity {
             unitId
             value
@@ -221,6 +222,7 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
               value
             }
           }
+          upc
         }
         shoppingListItem {
           id

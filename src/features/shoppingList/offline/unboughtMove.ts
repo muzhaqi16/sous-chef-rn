@@ -48,14 +48,16 @@ interface BeforeMove {
 }
 
 /**
- * What a line held before moved ones joined it. What the server's answer leaves
- * out is known only where the device held the line as the move found it.
+ * What a line held before moved ones joined it. Its unit's label is known only
+ * where the device held the line as the move found it, and its barcode only
+ * where the server answered.
  */
 type LineBefore = Pick<
   ShoppingListItemRow,
-  'notes' | 'packageSize' | 'priceEstimate' | 'quantityInput'
+  'notes' | 'packageSize' | 'positionKey' | 'priceEstimate' | 'quantityInput'
 > &
-  Partial<Pick<ShoppingListItemRow, 'positionKey' | 'unitLabel'>> & {
+  Partial<Pick<ShoppingListItemRow, 'unitLabel'>> & {
+    readonly upc?: string | null;
     readonly quantity: Pick<
       NonNullable<ShoppingListItemRow['quantity']>,
       'unitId' | 'value'
@@ -192,7 +194,6 @@ function landedThere(
     before: {
       ...held,
       priceEstimate: { __typename: 'PriceEstimate', unitPrice },
-      positionKey: asFound?.positionKey,
       unitLabel: asFound?.unitLabel,
     },
     stays: isPurchased || !isAsLanded,
@@ -259,7 +260,10 @@ const CONTENTS: readonly (keyof ShoppingListItemRow)[] = [
 
 /** What else a moved line changes of one it joins, and the edit that puts it back. */
 const TAKEN: readonly {
-  readonly field: Exclude<keyof LineBefore, 'quantity' | 'quantityInput'>;
+  readonly field: Exclude<
+    keyof LineBefore,
+    'quantity' | 'quantityInput' | 'upc'
+  >;
   readonly restored: (line: LineBefore) => LineEdit;
 }[] = [
   { field: 'unitLabel', restored: ({ unitLabel }) => ({ unitLabel }) },
@@ -314,12 +318,16 @@ function withoutMoved(
   const isNoted =
     amount.quantity === undefined && !sameValue(before.notes, after.notes);
   if (isNoted && !sameValue(after.notes, now.notes)) return null;
+  // No row holds a barcode: only the version tells that nobody changed it since.
+  const { upc } = before;
+  const isAsLanded = now.version === after.version;
+  const edit = isAsLanded && upc !== undefined ? { ...amount, upc } : amount;
   return TAKEN.filter(
     ({ field }) =>
       before[field] !== undefined &&
       !sameValue(before[field], after[field]) &&
       sameValue(after[field], now[field]),
-  ).reduce((edit, { restored }) => ({ ...edit, ...restored(before) }), amount);
+  ).reduce((all, { restored }) => ({ ...all, ...restored(before) }), edit);
 }
 
 /** What takes `landings` off the other list, as it stands. */

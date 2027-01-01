@@ -842,9 +842,11 @@ describe('its status, repeats, reminder and template', () => {
                     isPurchased: false,
                     notes: 'Oat',
                     packageSize: { value: 500, unit: { id: 'unit-ml' } },
+                    positionKey: 'a7',
                     quantity: { value: 2, unitId: 'unit-pc' },
                     quantityInput: '2',
                     unitPrice: null,
+                    upc: null,
                   },
                   // Of another package size than the moved one: it keeps none.
                   shoppingListItem: {
@@ -897,6 +899,8 @@ describe('its status, repeats, reminder and template', () => {
           id: 'milk2',
           quantity: { value: '2', unit: { id: 'unit-pc' } },
           packageSize: { value: 500, unit: { id: 'unit-ml' } },
+          positionKey: 'a7',
+          upc: null,
         },
       },
     ]);
@@ -924,16 +928,19 @@ describe('its status, repeats, reminder and template', () => {
     id?: string;
     quantity: number;
     version: number;
-    /** What the move left it at, where the answer reads it changed since. */
-    landedVersion?: number;
+    /** What the move left it at, where that is not the version answered. */
+    landedVersion?: number | null;
     /** What the list showed of it before, if it did. */
     had?: { quantity: number; isPurchased?: boolean };
   }
 
+  /** The barcode beans on Camping were to be bought as. */
+  const UPC = '036000291452';
+
   /** One pack of beans moved to `camping`, where the server lands it as told. */
   const movesBeans = async (
     camping: Seed,
-    { id = 'beans2', quantity, version, landedVersion, had }: Landed,
+    { id = 'beans2', quantity, version, landedVersion = version, had }: Landed,
   ) => {
     const server = openSettings(
       {
@@ -959,15 +966,17 @@ describe('its status, repeats, reminder and template', () => {
                 {
                   shoppingListItemId: 'beans',
                   didSucceed: true,
-                  landedVersion: landedVersion ?? version,
+                  landedVersion,
                   lineBeforeMerge: had
                     ? {
                         isPurchased: had.isPurchased ?? false,
                         notes: null,
                         packageSize: null,
+                        positionKey: 'a7',
                         quantity: { value: had.quantity, unitId: 'unit-pc' },
                         quantityInput: null,
                         unitPrice: null,
+                        upc: UPC,
                       }
                     : null,
                   shoppingListItem: {
@@ -1012,6 +1021,7 @@ describe('its status, repeats, reminder and template', () => {
       Landed,
       Parameters<typeof campingWith>[0],
       number,
+      { positionKey?: string; upc?: string },
     ]
   >([
     [
@@ -1020,6 +1030,7 @@ describe('its status, repeats, reminder and template', () => {
       { quantity: 4, version: 7, had: { quantity: 3 } },
       undefined,
       3,
+      { positionKey: 'a7', upc: UPC },
     ],
     [
       'was added to and noted on since',
@@ -1027,6 +1038,8 @@ describe('its status, repeats, reminder and template', () => {
       { quantity: 4, version: 2, had: { quantity: 3 } },
       { quantity: 6, notes: 'Red ones', version: 3 },
       5,
+      // The device holds no line's barcode, which may be what changed.
+      {},
     ],
     [
       'the move made, and was added to since',
@@ -1034,10 +1047,11 @@ describe('its status, repeats, reminder and template', () => {
       { id: MADE, quantity: 1, version: 1 },
       { id: MADE, quantity: 3, version: 2 },
       2,
+      {},
     ],
   ])(
     'takes only what it moved off a line that %s with Undo',
-    async (_label, before, landed, since, left) => {
+    async (_label, before, landed, since, left, restored) => {
       const server = await movesBeans(campingWith(before), landed);
       if (since) act(() => seedDevice(campingWith(since)));
       await settledInAct(pressUndo);
@@ -1047,13 +1061,14 @@ describe('its status, repeats, reminder and template', () => {
         UpdateShoppingListItemDocument,
       );
       expect(more).toEqual([]);
-      expect(sent).toMatchObject({
+      expect(sent).toEqual({
         input: {
           id: landed.id ?? 'beans2',
+          version: since?.version ?? landed.version,
           quantity: { value: left, unit: { id: 'unit-pc' } },
+          ...restored,
         },
       });
-      expect(sent).not.toHaveProperty('input.notes');
       expect(
         server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
       ).toEqual([]);
@@ -1081,6 +1096,12 @@ describe('its status, repeats, reminder and template', () => {
       'had been bought there, which the device had yet to see',
       undefined,
       { quantity: 1, version: 7, had: { quantity: 9, isPurchased: true } },
+      undefined,
+    ],
+    [
+      'the server kept nothing to undo of',
+      undefined,
+      { quantity: 1, version: 7, landedVersion: null },
       undefined,
     ],
     [
