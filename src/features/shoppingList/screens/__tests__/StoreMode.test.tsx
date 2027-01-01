@@ -32,6 +32,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { useStore } from '#store';
 import { AisleViewRouteDocument } from '#features/shoppingList/hooks/useAisleView.generated';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import { shoppingListDetailScreens } from '../registration';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
@@ -171,6 +172,32 @@ describe('the trip', () => {
     await server.answered(UpdateShoppingListItemDocument);
 
     expect(screen.getByLabelText('Milk')).toBeTruthy();
+  });
+
+  it('ticks nothing more once the list is completed, saying so', async () => {
+    const server = await openTrip();
+    act(() =>
+      seedDevice(
+        aShoppingList({
+          ...GROCERIES,
+          lines: [APPLES, MILK, OATS],
+          status: ListStatus.Completed,
+        }),
+      ),
+    );
+
+    for (const testID of [
+      shoppingListTestIDs.itemCheckbox('line-1'),
+      shoppingListTestIDs.storeModeScan,
+    ]) {
+      jest.mocked(toastService.info).mockClear();
+      fireEvent.press(screen.getByTestId(testID));
+      expect(toastService.info).toHaveBeenLastCalledWith(
+        t('shoppingListScreen.restoreToChange'),
+      );
+    }
+    expect(rowOf('line-1')).toHaveProp('accessibilityActions', []);
+    expect(lineSent(server)).toEqual([]);
   });
 
   it('shows the cart, and an empty one as empty', async () => {

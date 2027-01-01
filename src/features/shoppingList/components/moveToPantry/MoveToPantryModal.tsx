@@ -17,6 +17,7 @@ import { useExpiryPlaceholder } from '#features/catalog/hooks/useExpiryPlacehold
 import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { Text } from '#components/atoms/Text';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { useMoveToPantryItem } from '#features/shoppingList/hooks/useMoveToPantryItem';
 import { PantrySelector } from './PantrySelector';
@@ -55,6 +56,8 @@ interface MoveToPantryModalProps {
     StoreCorrecting,
     'homeId' | 'canCorrect' | 'showsStore'
   >;
+  /** Why the moved line can't come off its list, which then keeps it. */
+  staysOnListReason?: string;
 }
 
 type MoveToPantryFormProps = Omit<
@@ -74,6 +77,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
   askPrice = true,
   currency,
   storeCorrection,
+  staysOnListReason,
 }) => {
   const { t } = useTranslation('shoppingList');
   const expiryPlaceholder = useExpiryPlaceholder();
@@ -84,6 +88,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
     selectedPantryId,
     askPrice,
     currency,
+    staysOnList: !!staysOnListReason,
     onConfirm,
     onClose,
   });
@@ -192,7 +197,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
               tone="secondary"
               style={styles.toggleDescription}
             >
-              {t('moveToPantry.removeFromShoppingDesc')}
+              {staysOnListReason ?? t('moveToPantry.removeFromShoppingDesc')}
             </Text>
           </View>
           <Controller
@@ -200,9 +205,13 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
             name="shouldRemoveFromList"
             render={({ field }) => (
               <BaseSwitch
-                accessibilityLabel={t('moveToPantry.removeFromShopping')}
-                value={field.value}
+                accessibilityLabel={accessibilityLabelOf(
+                  t('moveToPantry.removeFromShopping'),
+                  staysOnListReason,
+                )}
+                value={!staysOnListReason && field.value}
                 onValueChange={field.onChange}
+                disabled={!!staysOnListReason}
               />
             )}
           />

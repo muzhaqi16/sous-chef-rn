@@ -55,7 +55,10 @@ import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEn
 import { Telemetry } from '#services/telemetry';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useAddRefusal } from '#features/shoppingList/hooks/useAddRefusal';
+import {
+  useAddRefusal,
+  useRestoreRefusal,
+} from '#features/shoppingList/hooks/useAddRefusal';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import type { BarAction } from '#components/molecules/BarActions';
@@ -259,6 +262,7 @@ export const ShoppingListMainContent: React.FC<
     title: t('labels.shoppingList'),
   };
   // Opt-in from Settings: the list walked aisle by aisle on its own screen.
+  const restoreToShop = useRestoreRefusal(permissions, 'canMarkPurchased');
   const storeModeAction: BarAction | null =
     storeModeEnabled && currentListId
       ? {
@@ -266,6 +270,7 @@ export const ShoppingListMainContent: React.FC<
           onPress: () => toStoreMode({ listId: currentListId }),
           testID: shoppingListTestIDs.storeModeButton,
           accessibilityLabel: t('shoppingListScreens.storeMode.open'),
+          disabledReason: restoreToShop,
           onMeasure: rect => setStoreModeRect({ ...rect, shape: 'round' }),
         }
       : null;
@@ -279,7 +284,8 @@ export const ShoppingListMainContent: React.FC<
         title: t('settings.storeMode'),
         subtitle: t('shoppingListTutorial.storeModeNew.subtitle'),
         rectKey: 'storeMode',
-        when: () => storeModeTourAllowed && storeModeAction !== null,
+        when: () =>
+          storeModeTourAllowed && storeModeAction !== null && !restoreToShop,
       },
     ],
     targetRects: { storeMode: storeModeRect },

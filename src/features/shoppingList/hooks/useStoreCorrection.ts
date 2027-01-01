@@ -26,8 +26,13 @@ export interface StoreCorrecting {
   ) => Promise<boolean>;
 }
 
+/**
+ * `puttingAway`, where the food goes to the pantry with its store: a completed
+ * or archived list still takes a correction there, and only there.
+ */
 export function useStoreCorrection(
   listId: string | undefined,
+  { puttingAway = false }: { puttingAway?: boolean } = {},
 ): StoreCorrecting {
   const { shoppingList } = useShoppingListDetails(listId);
   const userId = useUserId();
@@ -35,8 +40,8 @@ export function useStoreCorrection(
   const pricesOn = useBudgetAndPricesEnabled();
   const correct = useCorrectPurchaseStore();
 
-  const canCorrect = (line: BoughtLine) =>
-    canCorrectStore(line, permissions, userId);
+  const may = puttingAway ? permissions.whenRestored : permissions;
+  const canCorrect = (line: BoughtLine) => canCorrectStore(line, may, userId);
 
   return {
     homeId: shoppingList?.homeId ?? null,

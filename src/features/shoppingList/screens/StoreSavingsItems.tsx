@@ -77,7 +77,7 @@ export const StoreSavingsItems: React.FC<
           action: shopHere
             ? {
                 label: t('listSavings.shopHere'),
-                onPress: shopHere,
+                ...shopHere,
                 testID: shoppingListTestIDs.shopHere,
               }
             : undefined,
@@ -162,10 +162,7 @@ export const StoreSavingsItems: React.FC<
             ) : null}
             {shopHere ? (
               <View style={styles.shopHere}>
-                <Button
-                  onPress={shopHere}
-                  testID={shoppingListTestIDs.shopHere}
-                >
+                <Button {...shopHere} testID={shoppingListTestIDs.shopHere}>
                   {t('listSavings.shopHere')}
                 </Button>
               </View>

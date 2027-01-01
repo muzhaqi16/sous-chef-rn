@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { toastService } from '#services/toastService';
 import { QuantityBadge } from '#features/shoppingList/components/QuantityBadge';
 
 describe('QuantityBadge', () => {
@@ -49,6 +50,24 @@ describe('QuantityBadge', () => {
     render(<QuantityBadge quantity={1} onPress={mockOnPress} />);
     await user.press(screen.getByRole('button'));
     expect(mockOnPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why the amount can’t be changed', async () => {
+    const user = userEvent.setup();
+    render(
+      <QuantityBadge
+        quantity={1}
+        onPress={mockOnPress}
+        disabledReason="Restore it first"
+      />,
+    );
+    const badge = screen.getByRole('button', { name: /Restore it first$/ });
+    expect(badge).toBeDisabled();
+
+    await user.press(badge);
+
+    expect(toastService.info).toHaveBeenCalledWith('Restore it first');
+    expect(mockOnPress).not.toHaveBeenCalled();
   });
 
   it('does not call onPress when disabled', async () => {

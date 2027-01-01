@@ -28,6 +28,7 @@ import {
   AddedContext,
   ErrorCode,
   ItemImageStatus,
+  ListStatus,
   Priority,
 } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
@@ -124,10 +125,12 @@ describe('ShoppingListItemDetail', () => {
   const openBeforeTheList = () =>
     renderDetail({ seed: [anAccount({ id: ME })] });
 
-  it('opens the line’s edit, and tells whoever may not edit the list’s items', () => {
+  it('opens the line’s edit, and tells whoever may not edit the list’s items, or must restore it first', () => {
     const sharedWithMe = (canEditItems: boolean) => ({
       owner: undefined,
-      collaborators: [{ personId: ME, canMarkPurchased: true, canEditItems }],
+      collaborators: [
+        { personId: ME, canMarkPurchased: true, canEdit: true, canEditItems },
+      ],
     });
     const edit = () =>
       screen.getByTestId(shoppingListTestIDs.itemDetailEditButton);
@@ -138,15 +141,25 @@ describe('ShoppingListItemDetail', () => {
       t('shoppingListScreen.noEditPermission'),
     );
 
-    act(() =>
-      seedDevice(
-        aShoppingList({
-          id: 'sl1',
-          lines: [bread()],
-          ...sharedWithMe(true),
-        }),
-      ),
+    const allowed = (status: ListStatus) =>
+      act(() =>
+        seedDevice(
+          aShoppingList({
+            id: 'sl1',
+            lines: [bread()],
+            status,
+            ...sharedWithMe(true),
+          }),
+        ),
+      );
+    allowed(ListStatus.Completed);
+    expect(edit()).toBeDisabled();
+    fireEvent.press(edit());
+    expect(toastService.info).toHaveBeenLastCalledWith(
+      t('shoppingListScreen.restoreToChange'),
     );
+
+    allowed(ListStatus.Active);
     fireEvent.press(edit());
 
     expect(

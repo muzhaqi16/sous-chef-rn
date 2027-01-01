@@ -23,9 +23,12 @@ export interface SortableListActions {
 export interface SortableListPermissions {
   // Required: the answer arrives whole from `ShoppingListPermissionsProvider`,
   // so an absent one is not a state this has to have an opinion about.
-  canRemoveItems: boolean;
   canEditItems: boolean;
   canMarkPurchased: boolean;
+  canPutAway: boolean;
+  /** Why the list is restored before a row is ticked, or its amount changed. */
+  tickRefusal?: string;
+  amountRefusal?: string;
   disabled?: boolean;
 }
 
@@ -61,9 +64,11 @@ export const SortableListActionsProvider: React.FC<
   // re-renders for it.
   const [stablePermissions, setStablePermissions] = useState(permissions);
   if (
-    stablePermissions.canRemoveItems !== permissions.canRemoveItems ||
     stablePermissions.canEditItems !== permissions.canEditItems ||
     stablePermissions.canMarkPurchased !== permissions.canMarkPurchased ||
+    stablePermissions.canPutAway !== permissions.canPutAway ||
+    stablePermissions.tickRefusal !== permissions.tickRefusal ||
+    stablePermissions.amountRefusal !== permissions.amountRefusal ||
     stablePermissions.disabled !== permissions.disabled
   ) {
     setStablePermissions(permissions);
@@ -99,12 +104,7 @@ function permittedActions(
     onQuantityPress: permissions.canEditItems
       ? actions.onQuantityPress
       : undefined,
-    // Moving a row to the pantry removes it from this list AND writes a pantry
-    // item, so it takes both permissions rather than either.
-    onMoveToPantry:
-      permissions.canEditItems && permissions.canRemoveItems
-        ? actions.onMoveToPantry
-        : undefined,
+    onMoveToPantry: permissions.canPutAway ? actions.onMoveToPantry : undefined,
   };
 }
 

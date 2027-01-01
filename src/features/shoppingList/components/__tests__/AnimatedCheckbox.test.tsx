@@ -1,6 +1,7 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { toastService } from '#services/toastService';
 import { lightTheme } from '#theme/themes';
 import { AnimatedCheckbox } from '../AnimatedCheckbox';
 
@@ -24,6 +25,27 @@ describe('AnimatedCheckbox', () => {
     await user.press(screen.getByRole('checkbox', { name: 'Milk' }));
 
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why it can’t be ticked, and stays as it was', async () => {
+    const user = userEvent.setup();
+    renderOnDevice(
+      <AnimatedCheckbox
+        checked={false}
+        accessibilityLabel="Milk"
+        onPress={onPress}
+        disabledReason="Restore it first"
+      />,
+    );
+    const box = () =>
+      screen.getByRole('checkbox', { name: 'Milk, Restore it first' });
+    expect(box()).toBeDisabled();
+
+    await user.press(box());
+
+    expect(toastService.info).toHaveBeenCalledWith('Restore it first');
+    expect(onPress).not.toHaveBeenCalled();
+    expect(box()).not.toBeChecked();
   });
 
   it('takes no tap while disabled', async () => {

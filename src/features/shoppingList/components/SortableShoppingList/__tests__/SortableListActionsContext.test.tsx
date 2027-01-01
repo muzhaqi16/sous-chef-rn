@@ -20,9 +20,9 @@ describe('SortableListActionsContext', () => {
   };
 
   const defaultPermissions: SortableListPermissions = {
-    canRemoveItems: true,
     canEditItems: true,
     canMarkPurchased: true,
+    canPutAway: true,
     disabled: false,
   };
 
@@ -127,16 +127,16 @@ describe('SortableListActionsContext', () => {
       wrapper: wrapper(),
     });
 
-    expect(result.current.permissions.canRemoveItems).toBe(true);
     expect(result.current.permissions.canEditItems).toBe(true);
+    expect(result.current.permissions.canPutAway).toBe(true);
     expect(result.current.permissions.disabled).toBe(false);
   });
 
   it('keeps permissions reference stable when values are unchanged', () => {
     const permissions: SortableListPermissions = {
-      canRemoveItems: true,
       canEditItems: true,
       canMarkPurchased: true,
+      canPutAway: true,
       disabled: false,
     };
 
@@ -187,9 +187,9 @@ describe('SortableListActionsContext', () => {
     // shipping ungated — which is how move-to-pantry came to be the one write
     // a viewer could still perform.
     const viewer: SortableListPermissions = {
-      canRemoveItems: false,
       canEditItems: false,
       canMarkPurchased: false,
+      canPutAway: false,
       disabled: false,
     };
 
@@ -212,9 +212,7 @@ describe('SortableListActionsContext', () => {
       expect(result.current.actions.onSwipeableClose).toBeDefined();
     });
 
-    it('withholds move-to-pantry from someone who may edit but not remove', () => {
-      // It removes the row AND writes a pantry item, so either permission
-      // alone is not enough.
+    it('withholds move-to-pantry from someone who may edit but not put away', () => {
       const { result } = renderHook(() => useSortableListActions(), {
         wrapper: wrapper(defaultActions, {
           ...viewer,

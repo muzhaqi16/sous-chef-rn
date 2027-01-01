@@ -7,14 +7,13 @@ import {
   ShoppingListPermissionsProvider,
   useShoppingListItemPermissions,
 } from '../ShoppingListPermissionsContext';
+import { NO_PERMISSIONS } from '#features/shoppingList/domain/shoppingListPermissions';
 import type { ShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 
 const VIEWER: ShoppingListPermissions = {
-  canAddItems: false,
-  canRemoveItems: false,
-  canEditItems: false,
-  canMarkPurchased: false,
-  canEditList: false,
+  ...NO_PERMISSIONS,
+  canPutAway: false,
+  whenRestored: NO_PERMISSIONS,
   inArchive: false,
   resolved: true,
 };

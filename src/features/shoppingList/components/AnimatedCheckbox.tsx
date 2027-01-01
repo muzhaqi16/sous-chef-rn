@@ -9,6 +9,8 @@ import Animated, {
 import { useRecyclingState } from '@shopify/flash-list';
 import { Icon, iconStepNear } from '#components/atoms/Icon';
 import { HapticService } from '#services/haptic/HapticService';
+import { toastService } from '#services/toastService';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 // Not the themed RN re-export: nested inside the row's RNGH
 // Swipeable, only RNGH's native button captures the tap. An RN Pressable is in a
@@ -22,6 +24,8 @@ type AnimatedCheckboxProps = {
   onPress?: () => void;
   size?: number;
   disabled?: boolean;
+  /** Why it can't be ticked: it dims, is read with the name, and a tap says it. */
+  disabledReason?: string;
   testID?: string;
   /** What the box is about — the item's name. */
   accessibilityLabel?: string;
@@ -39,13 +43,15 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
   onPress,
   size = 24,
   disabled = false,
+  disabledReason,
   testID,
   accessibilityLabel,
   optimistic = true,
 }) => {
   const animatedTheme = useAnimatedTheme();
   const isPressed = useSharedValue(false);
-  const variantStyles = styles.useVariants({ disabled });
+  const isDisabled = disabled || !!disabledReason;
+  const variantStyles = styles.useVariants({ disabled: isDisabled });
 
   // useRecyclingState auto-resets on itemId change; onReset clears the shared
   // value synchronously during render, before paint.
@@ -95,20 +101,24 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
   });
 
   const handlePressIn = () => {
-    if (!disabled) {
+    if (!isDisabled) {
       isPressed.set(true);
       HapticService.light();
     }
   };
 
   const handlePressOut = () => {
-    if (!disabled) {
+    if (!isDisabled) {
       isPressed.set(false);
     }
   };
 
   // The caller owns the timing of the real state change.
   const handlePress = () => {
+    if (disabledReason) {
+      toastService.info(disabledReason);
+      return;
+    }
     if (disabled) return;
 
     if (optimistic) {
@@ -123,11 +133,16 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
       onPress={handlePress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      disabled={disabled}
+      // Pressable writes any non-null `disabled` over the state's own.
+      disabled={disabled || undefined}
       style={[variantStyles.pressable, variantStyles.target(size)]}
       accessibilityRole="checkbox"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ checked: !!visuallyChecked, disabled }}
+      accessibilityLabel={
+        disabledReason
+          ? accessibilityLabelOf(accessibilityLabel, disabledReason)
+          : accessibilityLabel
+      }
+      accessibilityState={{ checked: !!visuallyChecked, disabled: isDisabled }}
       testID={testID}
     >
       <Animated.View

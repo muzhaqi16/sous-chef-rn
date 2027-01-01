@@ -20,6 +20,10 @@ import {
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
 import { useShoppedStore } from '#features/shoppingList/hooks/useShoppedStore';
 import { useStoreCorrection } from '#features/shoppingList/hooks/useStoreCorrection';
+import { useRestoreRefusal } from '#features/shoppingList/hooks/useAddRefusal';
+import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
+import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
+import { useUserId } from '#store/useAppStore';
 
 /**
  * The sheets open from all over the screen and are read back in one place, so
@@ -86,7 +90,14 @@ export function ShoppingListModalsProvider({
     recordPurchase,
   });
 
-  const storeCorrection = useStoreCorrection(currentListId);
+  const storeCorrection = useStoreCorrection(currentListId, {
+    puttingAway: true,
+  });
+  const { shoppingList } = useShoppingListDetails(currentListId);
+  const staysOnListReason = useRestoreRefusal(
+    useShoppingListPermissions(shoppingList, useUserId()),
+    'canRemoveItems',
+  );
   const moveToPantry = useMoveToPantryModal({
     currentListId,
     items,
@@ -136,6 +147,7 @@ export function ShoppingListModalsProvider({
         askPrice={asksPrice}
         currency={listCurrency}
         storeCorrection={storeCorrection}
+        staysOnListReason={staysOnListReason}
       />
 
       <AddToShoppingListSheet

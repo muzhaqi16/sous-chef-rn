@@ -33,6 +33,7 @@ import {
 } from './SortableListThemeContext';
 import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { useRestoreRefusal } from '#features/shoppingList/hooks/useAddRefusal';
 import { useShoppingListItemPermissions } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useCommitTracking } from '#hooks/performance/useCommitTracking';
@@ -165,9 +166,11 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
   };
 
   const permissions: SortableListPermissions = {
-    canRemoveItems: listPermissions.canRemoveItems,
     canEditItems: listPermissions.canEditItems,
     canMarkPurchased: listPermissions.canMarkPurchased,
+    canPutAway: listPermissions.canPutAway,
+    tickRefusal: useRestoreRefusal(listPermissions, 'canMarkPurchased'),
+    amountRefusal: useRestoreRefusal(listPermissions, 'canEditItems'),
     disabled,
   };
 
@@ -202,7 +205,7 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
                     ref={flashListRef}
                     CellRendererComponent={perfCallbacks.CellRendererComponent}
                     data={presence.rows}
-                    extraData={`${disabled}-${permissions.canRemoveItems}-${permissions.canEditItems}-${permissions.canMarkPurchased}`}
+                    extraData={`${disabled}-${listPermissions.canRemoveItems}-${listPermissions.canEditItems}-${listPermissions.canMarkPurchased}-${listPermissions.inArchive}`}
                     keyExtractor={keyExtractor}
                     getItemType={getItemType}
                     renderItem={renderItem}
