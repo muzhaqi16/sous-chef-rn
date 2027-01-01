@@ -1,4 +1,4 @@
-import { toDateKey } from '#domain/dateKey';
+import { toDateKey, type DaySpan } from '#domain/dateKey';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
@@ -6,6 +6,7 @@ import { parseISO } from 'date-fns';
 import type { BarAction } from '#components/molecules/BarActions';
 import { MealPlanEmptyState } from '#features/mealPlan/components/MealPlanEmptyState';
 import { MealPlanDayView } from '#features/mealPlan/components/MealPlanDayView';
+import { MealPlanWeekView } from '#features/mealPlan/components/MealPlanWeekView';
 import {
   MealPlanSheets,
   type MealPlanSheet,
@@ -18,6 +19,9 @@ import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import { useTabBarSetters } from '#context/TabBarActionsContext';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
+import { useLargeWindow } from '#hooks/ui/useLargeWindow';
+import { useToday } from '#hooks/app/useToday';
+import { dayToAddTo } from '#features/mealPlan/domain/dayMeals';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useWeekPlannerOffer } from '#features/mealPlan/hooks/useWeekPlannerOffer';
 import { useMealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
@@ -55,6 +59,12 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 const noop = () => {};
 
+/** The dates a plan covers, for the calendar; open-ended while none is known. */
+const boundsOf = (plan: DaySpan | null) => ({
+  minDate: plan ? parseISO(plan.startsOn) : undefined,
+  maxDate: plan ? parseISO(plan.endsOn) : undefined,
+});
+
 /** The chrome a plan-less Meal Plan shows, before the DeferredScreen gate and
  *  again while the plan list is still arriving; only the second is the screen. */
 const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
@@ -67,6 +77,8 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
     selectedMealPlanId ?? currentPlan?.id ?? null,
   );
   const meals = usePlannedMeals(plan?.id ?? null);
+  const calendar = useMealPlanCalendar(boundsOf(plan));
+  const isLarge = useLargeWindow();
   const { canGenerateShoppingList } = useMealPlanPermissions(plan);
   const headerActions: BarAction[] = [];
   if (canGenerateShoppingList) {
@@ -96,9 +108,13 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
       }
       scroll="list"
       gutter="none"
+      width={isLarge ? 'window' : 'page'}
     >
       <MealPlanSkeleton
-        daysWithMeals={new Set(meals.map(meal => meal.plannedOn))}
+        showsWeek={isLarge}
+        weekDays={calendar.weekDays}
+        selectedDate={calendar.selectedDate}
+        meals={meals}
       />
     </Screen>
   );
@@ -108,9 +124,11 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
  *  MealPlanMainInner mounts on the deferred re-render. */
 export const MealPlanMain: React.FC = () => {
   const { t } = useTranslation('mealPlan');
+  const isLarge = useLargeWindow();
   return (
     <HeldDataGate
       header={{ variant: 'tab', title: t('labels.mealPlan') }}
+      width={isLarge ? 'window' : 'page'}
       testID={mealPlanTestIDs.screen}
     >
       <DeferredScreen
@@ -142,9 +160,6 @@ const MealPlanMainInner: React.FC = () => {
   } = useSelectorManagement({ setOverlayOpen });
 
   const sheets = useActiveSheet<MealPlanSheet>();
-  const openAddMeal = (mealType?: MealType) =>
-    sheets.open({ type: 'addMeal', mealType });
-
   // The held plans, and the one the screen opens on.
   const {
     currentPlan,
@@ -198,10 +213,12 @@ const MealPlanMainInner: React.FC = () => {
 
   const permissions = useMealPlanPermissions(activeMealPlan);
 
-  const calendar = useMealPlanCalendar({
-    minDate: activeMealPlan ? parseISO(activeMealPlan.startsOn) : undefined,
-    maxDate: activeMealPlan ? parseISO(activeMealPlan.endsOn) : undefined,
-  });
+  const calendar = useMealPlanCalendar(boundsOf(activeMealPlan));
+  // A tablet shows every day of the week in view; a phone, and the month, one.
+  const isLarge = useLargeWindow();
+  const width = isLarge ? 'window' : 'page';
+  const showsWeek = isLarge && calendar.viewMode === 'week';
+  const today = useToday();
   const day = useDailyMeals(meals, calendar.selectedDate);
   // The week the strip shows; in the month, the selected day's.
   const dayInView = toDateKey(
@@ -212,10 +229,17 @@ const MealPlanMainInner: React.FC = () => {
   const offersPlanner = useWeekPlannerOffer(dayInView);
   const planWeekInView = () => toWeekPlanner({ weekOf: dayInView });
   const plansDinners = useFeatureFlag('weekPlanner') && permissions.canEdit;
-  const itemHandlers = useMealPlanItemHandlers({
-    plan,
-    selectedDate: calendar.selectedDate,
-  });
+  const itemHandlers = useMealPlanItemHandlers(plan);
+  const selectedDay = toDateKey(calendar.selectedDate);
+  const addsToDay = showsWeek
+    ? dayToAddTo(calendar.weekDays.map(toDateKey), {
+        selected: selectedDay,
+        today,
+        plan: activeMealPlan ?? {},
+      })
+    : selectedDay;
+  const openAddMeal = (mealType?: MealType, onDay = addsToDay) =>
+    sheets.open({ type: 'addMeal', day: onDay, mealType });
 
   const createPlan = () => toCreateMealPlan();
 
@@ -308,6 +332,7 @@ const MealPlanMainInner: React.FC = () => {
         header={tabHeader}
         scroll="list"
         gutter="none"
+        width={width}
       >
         {plansState === 'error' || plansState === 'offline' ? (
           <DataStateView state={plansState} onRetry={handleRetryPlans} />
@@ -356,11 +381,30 @@ const MealPlanMainInner: React.FC = () => {
       }}
       scroll="list"
       gutter="none"
+      width={width}
     >
       {planUnavailable ? (
         <DataStateView state={planState} onRetry={handleRefresh} />
+      ) : showsWeek ? (
+        <MealPlanWeekView
+          figures={figures}
+          calendar={calendar}
+          plan={activeMealPlan ?? {}}
+          meals={meals}
+          items={itemHandlers}
+          onAddMeal={
+            permissions.canEdit
+              ? weekDay => openAddMeal(undefined, weekDay)
+              : undefined
+          }
+          onPlanDinners={offersPlannerHere ? planWeekInView : undefined}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          onSetGoals={setGoals}
+        />
       ) : (
         <MealPlanDayView
+          width={width}
           figures={figures}
           calendar={calendar}
           day={day}

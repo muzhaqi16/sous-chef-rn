@@ -1,4 +1,5 @@
 import { useIsApiUnavailable } from '#store/useAppStore';
+import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { useRecipeSummaries } from '#entities/recipe/recipeData';
 import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 
@@ -10,6 +11,16 @@ export function usePlannedRecipes(
   recipeIds: readonly string[],
 ): Array<RecipeSummary | null> {
   return useRecipeSummaries(recipeIds).map(({ recipe }) => recipe);
+}
+
+/** What the recipes these meals plan are called, by id; one nothing names is left out. */
+export function usePlannedRecipeNames(
+  meals: readonly PlannedMeal[],
+): ReadonlyMap<string, string> {
+  const cards = usePlannedRecipes(
+    meals.flatMap(({ recipe }) => (recipe ? [recipe.id] : [])),
+  );
+  return new Map(cards.flatMap(card => (card ? [[card.id, card.name]] : [])));
 }
 
 /**

@@ -25,6 +25,7 @@
     "guideAddSubtitle": "Toca + para poner una comida en un día de tu plan."
   },
   "addMealSheet": {
+    "addToDay": "Añadir al {{day}}",
     "searchPlaceholder": "Busca recetas o añade una comida personalizada...",
     "addCustom": "Añadir «{{query}}» como comida personalizada",
     "searchAllRecipes": "Buscar «{{query}}» en todas las recetas",
@@ -50,6 +51,9 @@
   },
   "weekStrip": {
     "dayWithMeals": "{{weekday}} {{day}}, comidas planificadas"
+  },
+  "weekView": {
+    "outsidePlan": "Fuera de este plan"
   },
   "mealPlanItem": {
     "recipeUnavailable": "Receta no disponible",

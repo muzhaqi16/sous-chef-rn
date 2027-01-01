@@ -72,6 +72,12 @@ interface ScreenBaseProps {
   /** Horizontal page inset. `none` is for a screen that bleeds to the edges. */
   gutter?: 'page' | 'none';
   /**
+   * `window` lets the page run the window's whole width, its header and footer
+   * with it, where a page otherwise keeps its column. A `list` child takes the
+   * same width itself.
+   */
+  width?: 'page' | 'window';
+  /**
    * The page's lead-in (`layout.pageTop`): on by default below any header, and
    * on a headerless screen that asks for it. False when the first child brings
    * its own: a tab strip, or a list whose content takes it from
@@ -126,6 +132,7 @@ export const Screen: React.FC<ScreenProps> = props => {
     header,
     scroll = 'scroll',
     gutter = 'page',
+    width = 'page',
     leadIn,
     refresh,
     state,
@@ -177,6 +184,7 @@ export const Screen: React.FC<ScreenProps> = props => {
     : variant === 'tab'
     ? scrollClearance
     : insets.bottom;
+  const column = width === 'page' && commonStyles.pageColumn;
   const variantStyles = styles.useVariants({
     gutter,
     chrome: variant === 'tab' ? 'tab' : 'other',
@@ -228,7 +236,7 @@ export const Screen: React.FC<ScreenProps> = props => {
           ref={scrollRef}
           style={variantStyles.body}
           contentContainerStyle={[
-            commonStyles.pageColumn,
+            column,
             variantStyles.scrollContent,
             variantStyles.contentBottom(contentBottom),
           ]}
@@ -255,7 +263,7 @@ export const Screen: React.FC<ScreenProps> = props => {
     return (
       <View
         style={[
-          commonStyles.pageColumn,
+          column,
           variantStyles.fixed,
           variantStyles.contentBottom(contentBottom),
         ]}
@@ -267,12 +275,7 @@ export const Screen: React.FC<ScreenProps> = props => {
 
   return (
     <View style={[variantStyles.container, style]} testID={testID}>
-      <View
-        style={[
-          variant === 'tab' && commonStyles.pageColumn,
-          variantStyles.chromeInset,
-        ]}
-      >
+      <View style={[variant === 'tab' && column, variantStyles.chromeInset]}>
         {chrome}
       </View>
       {content}
@@ -284,7 +287,7 @@ export const Screen: React.FC<ScreenProps> = props => {
         >
           <View
             style={[
-              commonStyles.pageColumn,
+              column,
               variantStyles.footer,
               variantStyles.footerBottom(insets.bottom),
             ]}
@@ -297,7 +300,7 @@ export const Screen: React.FC<ScreenProps> = props => {
       ) : footer ? (
         <View
           style={[
-            commonStyles.pageColumn,
+            column,
             variantStyles.footer,
             variantStyles.footerBottom(insets.bottom),
           ]}

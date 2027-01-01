@@ -5,36 +5,43 @@ import { SkeletonBase } from '#components/atoms/Skeleton/SkeletonBase';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { useScrollClearance } from '#hooks/ui/useScrollClearance';
 import { Icon } from '#components/atoms/Icon';
-import { addDays, isToday, startOfWeek } from 'date-fns';
-import { WEEK_STARTS_ON } from '#domain/week';
+import { RowGroup } from '#components/atoms/RowGroup';
+import { isSameDay } from 'date-fns';
+import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import { daysWithMealsOf } from '#features/mealPlan/domain/dayMeals';
+import { WeekDays } from '#features/mealPlan/components/WeekDays';
 import { toDateKey } from '#domain/dateKey';
 import { commonStyles } from '#styles/commonStyles';
 
 interface MealPlanSkeletonProps {
-  /** Date keys of the days holding a meal: each draws the strip's dot. */
-  daysWithMeals: ReadonlySet<string>;
+  /** Whether the screen opens on the whole week, as on a tablet, or on one day. */
+  showsWeek: boolean;
+  weekDays: readonly Date[];
+  selectedDate: Date;
+  /** The plan's meals: a day with one has the strip's dot, and a row for each. */
+  meals: readonly PlannedMeal[];
 }
 
-/** Mirrors MealPlanMain's fixed calendar and scrolling meal sections. */
+/** Mirrors MealPlanMain's fixed calendar over its scrolling meals. */
 export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
-  daysWithMeals,
+  showsWeek,
+  weekDays,
+  selectedDate,
+  meals,
 }) => {
   const scrollClearance = useScrollClearance();
-  // The strip opens on today's week (`useMealPlanCalendar`).
-  const weekStart = startOfWeek(new Date(), { weekStartsOn: WEEK_STARTS_ON });
-  const week = Array.from({ length: 7 }, (_, index) =>
-    addDays(weekStart, index),
-  );
+  const daysWithMeals = daysWithMealsOf(meals);
+  const column = showsWeek ? null : commonStyles.pageColumn;
   return (
     <View style={styles.container}>
-      <View style={[commonStyles.pageColumn, styles.weekStrip]}>
+      <View style={[column, styles.weekStrip]}>
         <View style={styles.arrowButton}>
           <Icon name="chevron-back" size="sm" tone="border" />
         </View>
 
         <View style={styles.daysRow}>
-          {week.map(day => {
-            const selected = isToday(day);
+          {weekDays.map(day => {
+            const selected = isSameDay(day, selectedDate);
             const dateKey = toDateKey(day);
             return (
               <View key={dateKey} style={styles.daySlot}>
@@ -77,45 +84,85 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
         </View>
       </View>
 
-      <View style={[commonStyles.pageColumn, styles.toggleBar]}>
+      <View style={[column, styles.toggleBar]}>
         <View style={styles.toggleLine} />
         <Icon name="chevron-down" size="xs" tone="border" />
         <View style={styles.toggleLine} />
       </View>
 
-      <ScrollView
-        style={styles.list}
-        contentContainerStyle={[
-          commonStyles.pageColumn,
-          styles.listContent(scrollClearance),
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.nutritionHeader}>
-          <View style={styles.headingLine}>
-            <SkeletonBase width={140} height={16} borderRadius={4} />
-          </View>
-          <View style={styles.nutritionHeaderRight}>
-            <SkeletonBase width={80} height={14} borderRadius={4} />
-            <Icon name="chevron-down" size="sm" tone="border" />
-          </View>
-        </View>
+      {showsWeek ? (
+        <WeekDays
+          days={weekDays.map(toDateKey)}
+          opensOn={toDateKey(selectedDate)}
+          header={<NutritionBones />}
+          renderDay={day => (
+            <DayBones
+              rows={meals.filter(meal => meal.plannedOn === day).length}
+            />
+          )}
+        />
+      ) : (
+        <ScrollView
+          style={styles.list}
+          contentContainerStyle={[
+            commonStyles.pageColumn,
+            styles.listContent(scrollClearance),
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <NutritionBones />
 
-        {Array.from({ length: 4 }, (_, sectionIndex) => (
-          <View key={sectionIndex}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.headingLine}>
-                <SkeletonBase width={60} height={16} borderRadius={4} />
-              </View>
-              <SkeletonBase width={20} height={20} borderRadius={10} />
+          {Array.from({ length: 4 }, (_, sectionIndex) => (
+            <View key={sectionIndex} style={styles.section}>
+              <HeadingBones width={60} />
+              <MealPlanItemCardSkeleton />
             </View>
-            <MealPlanItemCardSkeleton />
-          </View>
-        ))}
-      </ScrollView>
+          ))}
+        </ScrollView>
+      )}
     </View>
   );
 };
+
+const NutritionBones: React.FC = () => (
+  <View style={styles.nutritionHeader}>
+    <View style={styles.headingLine}>
+      <SkeletonBase width={140} height={16} borderRadius={4} />
+    </View>
+    <View style={styles.nutritionHeaderRight}>
+      <SkeletonBase width={80} height={14} borderRadius={4} />
+      <Icon name="chevron-down" size="sm" tone="border" />
+    </View>
+  </View>
+);
+
+/** A heading beside its add control. */
+const HeadingBones: React.FC<{ width: number }> = ({ width }) => (
+  <View style={styles.sectionHeader}>
+    <View style={styles.headingLine}>
+      <SkeletonBase width={width} height={16} borderRadius={4} />
+    </View>
+    <SkeletonBase width={20} height={20} borderRadius={10} />
+  </View>
+);
+
+/** A day of the week: its heading over its meals, or the line an empty day has. */
+const DayBones: React.FC<{ rows: number }> = ({ rows }) => (
+  <>
+    <HeadingBones width={110} />
+    {rows > 0 ? (
+      <RowGroup>
+        {Array.from({ length: rows }, (_, row) => (
+          <MealPlanItemCardSkeleton key={row} />
+        ))}
+      </RowGroup>
+    ) : (
+      <View style={styles.captionLine}>
+        <SkeletonBase width={120} height={12} borderRadius={4} />
+      </View>
+    )}
+  </>
+);
 
 const styles = StyleSheet.create(theme => ({
   container: {
@@ -216,10 +263,16 @@ const styles = StyleSheet.create(theme => ({
     minHeight: theme.type.bodyStrong.lineHeight,
     justifyContent: 'center',
   },
+  captionLine: {
+    minHeight: theme.type.caption.lineHeight,
+    justifyContent: 'center',
+  },
+  section: {
+    gap: theme.spacing.sm,
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing.sm,
   },
 }));

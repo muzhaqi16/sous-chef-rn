@@ -25,6 +25,7 @@
     "guideAddSubtitle": "Tap + to put a meal on a day of your plan."
   },
   "addMealSheet": {
+    "addToDay": "Add to {{day}}",
     "searchPlaceholder": "Search recipes or add a custom meal...",
     "addCustom": "Add \"{{query}}\" as custom meal",
     "searchAllRecipes": "Search all recipes for \"{{query}}\"",
@@ -50,6 +51,9 @@
   },
   "weekStrip": {
     "dayWithMeals": "{{weekday}} {{day}}, meals planned"
+  },
+  "weekView": {
+    "outsidePlan": "Outside this plan"
   },
   "mealPlanItem": {
     "recipeUnavailable": "Recipe unavailable",

@@ -25,6 +25,7 @@
     "guideAddSubtitle": "Tocca + per mettere un pasto in un giorno del piano."
   },
   "addMealSheet": {
+    "addToDay": "Aggiungi a {{day}}",
     "searchPlaceholder": "Cerca ricette o aggiungi un pasto personalizzato...",
     "addCustom": "Aggiungi «{{query}}» come pasto personalizzato",
     "searchAllRecipes": "Cerca «{{query}}» in tutte le ricette",
@@ -50,6 +51,9 @@
   },
   "weekStrip": {
     "dayWithMeals": "{{weekday}} {{day}}, pasti pianificati"
+  },
+  "weekView": {
+    "outsidePlan": "Fuori da questo piano"
   },
   "mealPlanItem": {
     "recipeUnavailable": "Ricetta non disponibile",

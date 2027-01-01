@@ -42,6 +42,7 @@ import { weekOf } from '#domain/week';
 import { clockAt } from '#/test-utils/clockAt';
 import { counted } from '#/test-utils/countedEvents';
 import { windowIs } from '#/test-utils/deviceWindow';
+import { formatWeekdayMonthDay } from '#utils/formatters/date';
 import { isRecord } from '#utils/isRecord';
 import { MealType, MembershipRole } from '#graphql/generated/schemaTypes';
 import {
@@ -909,6 +910,83 @@ describe('the calendar and the meals', () => {
   });
 });
 
+describe('the week on a tablet', () => {
+  /** Thursday 17 December 2026, in a week from Monday the 14th. */
+  const THURSDAY = '2026-12-17';
+  const day = (dateKey: string) =>
+    within(screen.getByTestId(mealPlanTestIDs.weekDay(dateKey)));
+  const addTo = (dateKey: string) =>
+    t('addMealSheet.addToDay', {
+      day: formatWeekdayMonthDay(fromDateKey(dateKey)),
+    });
+
+  beforeEach(() => {
+    const noon = fromDateKey(THURSDAY);
+    noon.setHours(12);
+    clockAt(noon);
+    windowIs({ width: 834, height: 1194 });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('shows every day with its meals, each taking an add of its own, and the + a day in view', async () => {
+    const server = await openPlans(undefined, {
+      plans: aMealPlan({
+        id: 'plan-1',
+        startsOn: '2026-12-14',
+        endsOn: '2026-12-25',
+        meals: [
+          aPlannedMeal({
+            id: 'mpi-tue',
+            plannedOn: '2026-12-15',
+            mealType: 'LUNCH',
+            recipe: { id: 'recipe-1' },
+            customMealName: null,
+          }),
+          aPlannedMeal({
+            id: 'mpi-fri',
+            plannedOn: '2026-12-18',
+            mealType: 'LUNCH',
+            recipe: null,
+            customMealName: 'Leftovers',
+          }),
+        ],
+      }),
+      seed: [theSaves({ recipeId: 'recipe-1', card: { name: 'Lasagna' } })],
+    });
+    const user = userEvent.setup();
+    expect(day('2026-12-15').getByText('Lasagna')).toBeVisible();
+    expect(day('2026-12-18').getByText('Leftovers')).toBeVisible();
+    expect(day(THURSDAY).getByText(t('emptyDay.title'))).toBeVisible();
+
+    await user.press(day('2026-12-16').getByLabelText(addTo('2026-12-16')));
+    await user.press(screen.getByRole('button', { name: t('labels.dinner') }));
+    await user.press(
+      screen.getByRole('button', {
+        name: t('a11y.quickAdd', { name: 'Lasagna' }),
+      }),
+    );
+    expect(day('2026-12-16').getByText('Lasagna')).toBeVisible();
+    await server.requested(CreateMealPlanItemDocument);
+    expect(inputsSent(server, CreateMealPlanItemDocument)).toEqual([
+      expect.objectContaining({ mealType: 'DINNER', plannedOn: '2026-12-16' }),
+    ]);
+
+    // Today is selected, and not in the week shown.
+    await user.press(screen.getByLabelText(t('a11y.nextWeek')));
+    expect(
+      day('2026-12-26').getByText(t('weekView.outsidePlan')),
+    ).toBeVisible();
+    expect(
+      day('2026-12-26').queryByLabelText(addTo('2026-12-26')),
+    ).not.toBeOnTheScreen();
+    await pressAdd();
+    expect(screen.getByText(addTo('2026-12-21'))).toBeVisible();
+  });
+});
+
 describe('planning the dinners', () => {
   const offer = () => screen.queryByTestId(mealPlanTestIDs.planDinners);
   const LUNCH = aPlannedMeal({
@@ -1102,6 +1180,11 @@ describe('a meal', () => {
     );
     const user = userEvent.setup();
     await pressAdd();
+    expect(
+      screen.getByText(
+        t('addMealSheet.addToDay', { day: formatWeekdayMonthDay(TODAY) }),
+      ),
+    ).toBeVisible();
 
     await user.press(screen.getByRole('button', { name: t('labels.lunch') }));
     await user.press(

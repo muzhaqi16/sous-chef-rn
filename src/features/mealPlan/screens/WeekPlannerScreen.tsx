@@ -173,6 +173,7 @@ export const WeekPlannerScreen: React.FC<WeekPlannerProps> = ({ route }) => {
         visible={sheet.active !== null}
         onClose={() => sheet.close('pickDinner')}
         initialMealType="DINNER"
+        day={sheet.active?.day}
         onAddRecipe={(recipeId, mealType) => {
           if (sheet.active)
             planner.pick(sheet.active.day, { recipeId }, mealType);

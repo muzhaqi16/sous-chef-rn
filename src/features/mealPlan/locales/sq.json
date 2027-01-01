@@ -25,6 +25,7 @@
     "guideAddSubtitle": "Prek + për të vendosur një vakt në një ditë të planit."
   },
   "addMealSheet": {
+    "addToDay": "Shto për {{day}}",
     "searchPlaceholder": "Kërko receta ose shto një vakt të personalizuar...",
     "addCustom": "Shto «{{query}}» si vakt të personalizuar",
     "searchAllRecipes": "Kërko «{{query}}» në të gjitha recetat",
@@ -50,6 +51,9 @@
   },
   "weekStrip": {
     "dayWithMeals": "{{weekday}} {{day}}, vakte të planifikuara"
+  },
+  "weekView": {
+    "outsidePlan": "Jashtë këtij plani"
   },
   "mealPlanItem": {
     "recipeUnavailable": "Receta nuk është e disponueshme",

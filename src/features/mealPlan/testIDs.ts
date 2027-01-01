@@ -11,6 +11,9 @@ export const mealPlanTestIDs = {
   itemCompleteToggle: (itemId: string) => `meal-plan-item-complete-${itemId}`,
   /** The day's meals, the list a pull refreshes. */
   dayMealList: 'meal-plan-day-meal-list',
+  /** The week's days on a tablet, and one of them by its `YYYY-MM-DD` key. */
+  weekDays: 'meal-plan-week-days',
+  weekDay: (dateKey: string) => `meal-plan-week-day-${dateKey}`,
   /** A meal row's place while it loads. */
   itemCardSkeleton: 'meal-plan-item-card-skeleton',
   /** The week strip, and one of its days by its `YYYY-MM-DD` key. */

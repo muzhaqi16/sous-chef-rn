@@ -1,23 +1,16 @@
 import { useTranslation } from '#i18n';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
-import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
-import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
-import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
+import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import {
+  daysWithMealsOf,
+  mealSlotsOf,
+  type MealSlot,
+} from '#features/mealPlan/domain/dayMeals';
+import { usePlannedRecipeNames } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { toDateKey } from '#domain/dateKey';
 
-// Shown, even empty, once a day has any meal, so each slot offers its own add;
-// Brunch and Dessert appear only when they hold a meal.
-const CORE_MEAL_TYPES: readonly MealType[] = [
-  'BREAKFAST',
-  'LUNCH',
-  'DINNER',
-  'SNACK',
-];
-
-export interface MealTypeGroup {
-  mealType: MealType;
+export interface MealTypeGroup extends MealSlot {
   label: string;
-  items: PlannedMeal[];
 }
 
 export function useDailyMeals(
@@ -29,31 +22,9 @@ export function useDailyMeals(
   // instant, which reads the key as UTC midnight.
   const selectedDay = toDateKey(selectedDate);
   const dayMeals = meals.filter(meal => meal.plannedOn === selectedDay);
-  const recipeNames = usePlannedRecipes(
-    dayMeals.flatMap(meal => (meal.recipe ? [meal.recipe.id] : [])),
-  );
-  const nameOfRecipe = new Map(
-    recipeNames.flatMap(card => (card ? [[card.id, card.name]] : [])),
-  );
-  const mealName = (meal: PlannedMeal) =>
-    (meal.recipe ? nameOfRecipe.get(meal.recipe.id) : undefined) ??
-    meal.customMealName ??
-    '';
-
-  // Core slots are only surfaced once the day has at least one meal; a fully
-  // empty day returns no groups so the dedicated EmptyDayState shows instead.
-  const hasAnyMeal = dayMeals.length > 0;
-  // Grouped by meal type in its defined order, by name within a type.
-  const dailyMeals: MealTypeGroup[] = MEAL_TYPE_ORDER.map(mealType => ({
-    mealType,
-    label: t(MEAL_TYPE_LABEL_KEYS[mealType]),
-    items: dayMeals
-      .filter(meal => meal.mealType === mealType)
-      .sort((a, b) => mealName(a).localeCompare(mealName(b))),
-  })).filter(
-    group =>
-      group.items.length > 0 ||
-      (hasAnyMeal && CORE_MEAL_TYPES.includes(group.mealType)),
+  const recipeNames = usePlannedRecipeNames(dayMeals);
+  const dailyMeals: MealTypeGroup[] = mealSlotsOf(dayMeals, recipeNames).map(
+    slot => ({ ...slot, label: t(MEAL_TYPE_LABEL_KEYS[slot.mealType]) }),
   );
 
   return {
@@ -61,6 +32,6 @@ export function useDailyMeals(
     // A day with no meal yields no groups, core slots included.
     isEmpty: dailyMeals.length === 0,
     /** Date keys of every day holding a meal, for the calendar's markers. */
-    daysWithMeals: new Set(meals.map(meal => meal.plannedOn)),
+    daysWithMeals: daysWithMealsOf(meals),
   };
 }

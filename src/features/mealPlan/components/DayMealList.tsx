@@ -1,6 +1,7 @@
 import React from 'react';
-import { View } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
+import type { ScreenProps, ScreenRefresh } from '#components/templates/Screen';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
 import { MealTypeSection } from './MealTypeSection';
@@ -10,6 +11,47 @@ import type { MealTypeGroup } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useScrollClearance } from '#hooks/ui/useScrollClearance';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+
+interface MealScrollProps {
+  children: React.ReactNode;
+  testID: string;
+  ref?: React.RefCallback<ScrollViewInstance>;
+  /** As the page's own (`Screen`). */
+  width?: ScreenProps['width'];
+  /** Gives what it holds the page's height, for a state centred in it. */
+  fills?: boolean;
+  refresh?: ScreenRefresh;
+}
+
+/** The page the plan's meals scroll in, a day's or a week's. */
+export const MealScroll: React.FC<MealScrollProps> = ({
+  children,
+  testID,
+  ref,
+  width,
+  fills = false,
+  refresh,
+}) => {
+  const scrollClearance = useScrollClearance();
+  return (
+    <SwipeAwareScrollComponent
+      ref={ref}
+      width={width}
+      testID={testID}
+      style={styles.container}
+      contentContainerStyle={[
+        styles.content(scrollClearance),
+        fills && styles.contentEmpty,
+      ]}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        refresh ? <ThemedRefreshControl {...refresh} /> : undefined
+      }
+    >
+      {children}
+    </SwipeAwareScrollComponent>
+  );
+};
 
 interface DayMealListProps {
   selectedDate: Date;
@@ -25,6 +67,8 @@ interface DayMealListProps {
   onItemPress?: (id: string) => void;
   onDeleteItem?: (id: string) => void;
   onAddMeal?: (mealType?: MealType) => void;
+  /** As the page's own (`Screen`). */
+  width?: ScreenProps['width'];
   /** The calendar, where it scrolls with the meals. */
   dayPicker?: React.ReactNode;
   listHeader?: React.ReactNode;
@@ -41,6 +85,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   onItemPress,
   onDeleteItem,
   onAddMeal,
+  width,
   dayPicker,
   listHeader,
   refreshing = false,
@@ -49,21 +94,12 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   // Ensure only one row's swipe-to-delete is open at a time across all sections.
   const { handleSwipeableWillOpen, handleSwipeableClose } =
     useSwipeableCoordinator();
-  const scrollClearance = useScrollClearance();
   return (
-    <SwipeAwareScrollComponent
+    <MealScroll
+      width={width}
       testID={mealPlanTestIDs.dayMealList}
-      style={styles.container}
-      contentContainerStyle={[
-        styles.content(scrollClearance),
-        isEmpty && styles.contentEmpty,
-      ]}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        onRefresh ? (
-          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        ) : undefined
-      }
+      fills={isEmpty}
+      refresh={onRefresh ? { refreshing, onRefresh } : undefined}
     >
       {dayPicker ? <View style={styles.dayPicker}>{dayPicker}</View> : null}
       {!!listHeader && listHeader}
@@ -91,7 +127,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
           ))}
         </>
       )}
-    </SwipeAwareScrollComponent>
+    </MealScroll>
   );
 };
 
