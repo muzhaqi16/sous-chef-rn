@@ -93,8 +93,8 @@ export const ADD_ITEMS_BATCH_LIMIT = 50;
  * Sends lines as batch adds the API accepts, each slice settled on its own and
  * holding only its own rows, so a refusal takes back exactly those. Returns the
  * first failure, for the caller to present, or null when every slice applied or
- * queued; lines the server refused count, named, unless `linesReported` (the
- * caller reads each line's outcome).
+ * queued. It names the lines refused out of the other slices, unless
+ * `linesReported` (the caller reads each line's outcome).
  */
 export async function addItemsInSlices<
   TItem extends LineRequest & { readonly id: string },
@@ -155,12 +155,15 @@ export async function addItemsInSlices<
   // A tour step waiting for an add continues, whichever way it came.
   if (landed) emitTutorialEvent('list.itemAdded');
   const [first] = refused;
-  if (firstFailure || settle.linesReported || !first) return firstFailure;
+  if (settle.linesReported || !first) return firstFailure;
   const nameAt = (at: number) => {
     const line = items[at];
     return line && rowOf(line)?.itemName;
   };
-  return { ...first[1], body: refusedNames(refused, nameAt) };
+  const named = refusedNames(refused, nameAt);
+  return firstFailure
+    ? { ...firstFailure, body: `${firstFailure.body}\n${named}` }
+    : { ...first[1], body: named };
 }
 
 export async function createShoppingListRow<TData>(

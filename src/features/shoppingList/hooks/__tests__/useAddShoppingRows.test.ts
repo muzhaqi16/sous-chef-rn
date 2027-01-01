@@ -15,6 +15,7 @@ import {
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { t } from '#i18n';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
+import { ADD_ITEMS_BATCH_LIMIT } from '../../offline/createShoppingListRow';
 import { useAddShoppingRows, type AddedBatch } from '../useAddShoppingRows';
 
 const items = [{ id: 'sli-1', item: { inline: { name: 'Milk' } } }];
@@ -212,5 +213,49 @@ describe('adding lines in the app’s values to a list', () => {
       }),
     );
     expect(adding.current.lines).not.toContain('Salsa');
+  });
+
+  it('names the lines refused beside a batch that failed whole', async () => {
+    const lines = Array.from(
+      { length: ADD_ITEMS_BATCH_LIMIT + 1 },
+      (_, at): NewListLine => ({ id: `line-${at}`, name: `Food ${at}` }),
+    );
+    const server = new EdgeServer()
+      .answers(AddItemToShoppingListDocument, {
+        addItemsToShoppingList: {
+          __typename: 'AddItemsToShoppingListPayload',
+          results: lines.slice(0, ADD_ITEMS_BATCH_LIMIT).map((line, index) =>
+            index === 1
+              ? {
+                  index,
+                  didSucceed: false,
+                  item: null,
+                  failure: { code: ErrorCode.NotFound },
+                }
+              : {
+                  index,
+                  didSucceed: true,
+                  outcome: CreateOutcome.Created,
+                  item: { id: line.id, itemName: line.name },
+                },
+          ),
+        },
+      })
+      .fails(AddItemToShoppingListDocument, aRefusal(ErrorCode.Forbidden), {
+        when: ({ input }) => input.items.length === 1,
+      });
+    const adding = addingToWeekly(server);
+
+    const refused = await act(() =>
+      adding.current.addLines('list-1', lines, 'Not added'),
+    );
+
+    expect(refused?.code).toBe(ErrorCode.Forbidden);
+    expect(refused?.body).toContain(
+      t('errors.refusedNamed', {
+        names: 'Food 1',
+        why: t('errors.notFoundGeneric'),
+      }),
+    );
   });
 });
