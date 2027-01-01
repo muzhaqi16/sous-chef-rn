@@ -68,6 +68,18 @@ function packageSizeAfter(
   return !packageSize || isSame ? held.packageSize : null;
 }
 
+/** What a moved line brings to one still to buy, which keeps its own details. */
+const joining = (
+  held: ShoppingListItemRow,
+  moved: ShoppingListItemFields,
+): ShoppingListItemFields => ({
+  ...moved,
+  brand: null,
+  categoryName: null,
+  storeInfo: SHOPPING_LIST_ITEM_DEFAULTS.fields.storeInfo,
+  notes: held.notes ? null : moved.notes,
+});
+
 /** `held` once `added` lands on it, on top of the list where it states no place. */
 function landedOn(
   held: ShoppingListItemRow,
@@ -145,13 +157,15 @@ interface Landed {
 /**
  * Lands `lines` on their list, each on the line it holds of the same food, one
  * still to buy before one bought, else as a line of its own. They land in
- * turn, so two of one food make one line.
+ * turn, so two of one food make one line. `isMove` says they come off another
+ * list, and were not asked for on this one.
  */
 export function landLines(
   edit: RowEdit,
   listId: string,
   lines: readonly ShoppingListItemFields[],
   rows: readonly LocalShoppingListItem[],
+  isMove: boolean,
 ): Landed {
   const units = unitsReadIn(edit);
   const sentBy = new Map(rows.map(({ id, sent }) => [id, sent]));
@@ -172,7 +186,12 @@ export function landLines(
       edit.patch(
         SHOPPING_LIST_ITEM_TABLE,
         held.id,
-        landedOn(held, added, sentBy.get(added.id), units),
+        landedOn(
+          held,
+          isMove && !held.isPurchased ? joining(held, added) : added,
+          sentBy.get(added.id),
+          units,
+        ),
       );
       if (held.isPurchased) reopened += 1;
     } else {

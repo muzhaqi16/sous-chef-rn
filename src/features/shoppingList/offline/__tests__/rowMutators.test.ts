@@ -899,6 +899,13 @@ describe('a list completed with what was not bought moved to another', () => {
         aLine(CARROTS, {
           itemName: 'Carrots',
           notes: 'Organic',
+          categoryName: 'Vegetables',
+          brand: {
+            __typename: 'Brand',
+            id: 'brand-2',
+            name: 'Ada',
+            version: 1,
+          },
           storeInfo: ALDI,
         }),
         aLine('bread', { itemName: 'Bread', shoppingList: { id: OTHER } }),
@@ -968,6 +975,30 @@ describe('a list completed with what was not bought moved to another', () => {
       isPurchased: true,
     });
     expect(line(MOVED_CARROTS)).toBeNull();
+  });
+
+  it('adds its amount alone to a line still to buy, where the phone owns its rows', () => {
+    store.setOwnsRows(true);
+    holdLists();
+    const own = {
+      itemName: 'Carrots',
+      shoppingList: { id: OTHER },
+      notes: 'Peeled',
+      categoryName: 'Snacks',
+      brand: { __typename: 'Brand', id: 'brand-1', name: 'Bolt', version: 1 },
+    };
+    rows.applyServer({ rows: [aLine('carrots-there', own)] });
+
+    rows.begin(complete());
+
+    expect(line(MOVED_CARROTS)).toBeNull();
+    expect(line('carrots-there')).toMatchObject({
+      quantity: { value: 2 },
+      notes: 'Peeled',
+      categoryName: 'Snacks',
+      brand: { name: 'Bolt' },
+      storeInfo: null,
+    });
   });
 
   it.each([

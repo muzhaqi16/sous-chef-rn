@@ -404,7 +404,8 @@
     "stayed_one": "{{count}} articolo è rimasto in “{{name}}”",
     "stayed_other": "{{count}} articoli sono rimasti in “{{name}}”",
     "notTakenOff": "Impossibile togliere gli articoli dall'altra lista",
-    "notBroughtBack": "Impossibile riportare gli articoli. Sono ancora in “{{name}}”"
+    "notBroughtBack_one": "Impossibile riportare {{count}} articolo. È ancora in “{{name}}”",
+    "notBroughtBack_other": "Impossibile riportare {{count}} articoli. Sono ancora in “{{name}}”"
   },
   "shoppingListPicker": {
     "newListNamePlaceholder": "Nome nuova lista",

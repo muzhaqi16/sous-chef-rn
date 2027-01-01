@@ -77,17 +77,17 @@ export function useListLifecycle() {
       : t('shoppingListScreens.restoredToast', { name });
   };
 
-  /** `bringBack` puts its items back on it, and resolves whether it did. */
+  /** `bringBack` puts its items back on it, and says itself what it could not do. */
   const putBack = async (
     list: ListBefore,
     now: ListStatus,
     bringBack?: () => Promise<boolean>,
   ): Promise<void> => {
     if (!(await putIn(list, now))) return;
-    if (bringBack && !(await bringBack())) return;
+    const isWhole = !bringBack || (await bringBack());
     // A template is no list to show.
     if (list.status !== 'TEMPLATE') setSelectedShoppingListId(list.id);
-    toastService.success(putBackToast(list));
+    if (isWhole) toastService.success(putBackToast(list));
     // The server passes the mark on as a list leaves ACTIVE and never gives it
     // back. Offline the row still holds it, so only `list` says it was there.
     const isToShopFrom = list.status !== 'TEMPLATE' && !isInArchive(list);

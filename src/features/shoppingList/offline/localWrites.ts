@@ -255,13 +255,18 @@ function completeList(
 function addLines(
   edit: RowEdit,
   listId: string,
-  { lines = [], rows = [], ownsRows }: CompletedLines & Partial<AddRowsInputs>,
+  {
+    lines = [],
+    rows = [],
+    ownsRows,
+    isMove = false,
+  }: CompletedLines & Partial<AddRowsInputs> & { isMove?: boolean },
 ): void {
   const added = lines.filter(
     line => !edit.read(SHOPPING_LIST_ITEM_TABLE, line.id),
   );
   if (ownsRows) {
-    const { made, reopened } = landLines(edit, listId, added, rows);
+    const { made, reopened } = landLines(edit, listId, added, rows, isMove);
     moveListCounts(edit, listId, made, -reopened);
   } else {
     added.forEach(line => edit.put(SHOPPING_LIST_ITEM_TABLE, line));
@@ -647,6 +652,7 @@ const completeListMutator: RowMutator<CompleteListInputs> = {
         movedCopyOf(line, { source, target }, inputs),
       ),
       ownsRows: inputs.ownsRows,
+      isMove: true,
     });
     unbought.forEach(({ id }) => edit.remove(SHOPPING_LIST_ITEM_TABLE, id));
     moveListCounts(edit, source.id, -unbought.length, 0);

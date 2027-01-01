@@ -404,7 +404,8 @@
     "stayed_one": "{{count}} item stayed on “{{name}}”",
     "stayed_other": "{{count}} items stayed on “{{name}}”",
     "notTakenOff": "Couldn't take the items off the other list",
-    "notBroughtBack": "Couldn't bring the items back. They're still on “{{name}}”"
+    "notBroughtBack_one": "Couldn't bring {{count}} item back. It's still on “{{name}}”",
+    "notBroughtBack_other": "Couldn't bring {{count}} items back. They're still on “{{name}}”"
   },
   "shoppingListPicker": {
     "newListNamePlaceholder": "New list name",

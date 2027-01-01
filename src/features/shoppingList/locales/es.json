@@ -404,7 +404,8 @@
     "stayed_one": "{{count}} artículo se quedó en «{{name}}»",
     "stayed_other": "{{count}} artículos se quedaron en «{{name}}»",
     "notTakenOff": "No se pudieron quitar los artículos de la otra lista",
-    "notBroughtBack": "No se pudieron recuperar los artículos. Siguen en «{{name}}»"
+    "notBroughtBack_one": "No se pudo recuperar {{count}} artículo. Sigue en «{{name}}»",
+    "notBroughtBack_other": "No se pudieron recuperar {{count}} artículos. Siguen en «{{name}}»"
   },
   "shoppingListPicker": {
     "newListNamePlaceholder": "Nombre de la nueva lista",

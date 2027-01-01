@@ -9,7 +9,9 @@ import {
 } from '#features/shoppingList/offline/listWrites';
 import {
   beforeMove,
-  type MoveUndo,
+  type Landing,
+  stillToBuy,
+  takeOffOf,
   type UnboughtMove,
   unboughtMoveSince,
 } from '#features/shoppingList/offline/unboughtMove';
@@ -77,29 +79,61 @@ export function useUnboughtMove() {
     return made ? went : null;
   };
 
+  /** Adds them to the list again, and returns those that are on it, whole. */
+  const addBack = async (
+    listId: string,
+    { name }: MoveTarget,
+    landings: readonly Landing[],
+  ): Promise<readonly Landing[]> => {
+    const lines = landings.flatMap(landing => landing.lines);
+    const refused = new Set<string>();
+    const failure = await addLines(
+      listId,
+      lines,
+      t('unboughtItems.notBroughtBack', { count: lines.length, name }),
+      batch => batch.refused.forEach(id => refused.add(id)),
+    );
+    // A failure that names no line is of a request that never went out.
+    const count = failure && refused.size === 0 ? lines.length : refused.size;
+    if (count === 0) return landings;
+    toastService.error(t('unboughtItems.notBroughtBack', { count, name }));
+    return count === lines.length
+      ? []
+      : landings.filter(landing =>
+          landing.lines.every(({ id }) => !refused.has(id)),
+        );
+  };
+
   /**
    * Puts the items back on the list, active again, and the other list as it
-   * was. Whether they are back; if not, they stay where they went.
+   * was. An item comes off the other one only once it is back, so none is ever
+   * on neither. Whether all of it was done; what was not is said here.
    */
   const bringBack = async (
     listId: string,
     target: MoveTarget,
-    { lines, made, joined }: MoveUndo,
+    moved: readonly Landing[],
   ): Promise<boolean> => {
-    const failed = t('unboughtItems.notBroughtBack', { name: target.name });
-    if (await addLines(listId, lines, failed)) {
-      toastService.error(failed);
-      return false;
+    const landings = stillToBuy(moved);
+    const back = await addBack(listId, target, landings);
+    const { isWholeList, made, joined } = takeOffOf(target.id, back);
+    let isDone = back.length === landings.length;
+    if (target.isNew && isWholeList) {
+      return (await deleteShoppingList(target.id)) && isDone;
     }
-    if (target.isNew) {
-      await deleteShoppingList(target.id);
-      return true;
+    if (made.length > 0) {
+      isDone = (await removeLines(target.id, made)) && isDone;
     }
-    if (made.length > 0) await removeLines(target.id, made);
     for (const { id, before } of joined) {
-      await editLine(id, before, { brand: '', store: '' }, () => undefined);
+      const isAsItWas = await editLine(
+        id,
+        before,
+        { brand: '', store: '' },
+        () => undefined,
+      );
+      isDone = isAsItWas && isDone;
     }
-    return true;
+    return isDone;
   };
 
   return { completeAndMove, bringBack, busy: completing || creating };

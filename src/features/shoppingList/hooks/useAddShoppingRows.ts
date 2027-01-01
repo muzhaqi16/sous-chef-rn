@@ -170,9 +170,10 @@ export function useAddShoppingRows() {
     listId: string,
     lines: readonly NewListLine[],
     fallback: string,
+    onBatch?: (batch: AddedBatch) => void,
   ) => {
     const sent = newLines(lines, listId);
-    return addRows(listId, sent.items, sent.rowOf, fallback);
+    return addRows(listId, sent.items, sent.rowOf, fallback, onBatch);
   };
 
   return {

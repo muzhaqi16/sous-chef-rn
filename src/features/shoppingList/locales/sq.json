@@ -404,7 +404,8 @@
     "stayed_one": "{{count}} artikull mbeti te «{{name}}»",
     "stayed_other": "{{count}} artikuj mbetën te «{{name}}»",
     "notTakenOff": "Artikujt nuk u hoqën dot nga lista tjetër",
-    "notBroughtBack": "Artikujt nuk u kthyen dot. Janë ende te «{{name}}»"
+    "notBroughtBack_one": "{{count}} artikull nuk u kthye dot. Është ende te «{{name}}»",
+    "notBroughtBack_other": "{{count}} artikuj nuk u kthyen dot. Janë ende te «{{name}}»"
   },
   "shoppingListPicker": {
     "newListNamePlaceholder": "Emri i listës së re",

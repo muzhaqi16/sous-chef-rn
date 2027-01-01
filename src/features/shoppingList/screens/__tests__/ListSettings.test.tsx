@@ -44,6 +44,7 @@ import {
   MarkShoppingListAsDefaultDocument,
   RemoveCollaboratorDocument,
   UpdateShoppingListDocument,
+  UpdateShoppingListItemDocument,
   UpdateShoppingListReminderDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MAX_LIST_NAME_LENGTH } from '#entities/shoppingList/domain/shoppingList';
@@ -799,6 +800,202 @@ describe('its status, repeats, reminder and template', () => {
     ]);
     expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([]);
     expect(opened()).toBe('sl1');
+  });
+
+  it('puts a line that took an item back as it was with Undo', async () => {
+    const server = openSettings(
+      { lines: TWO_LEFT },
+      {
+        server: takingMoves()
+          .answers(UpdateShoppingListItemDocument, {
+            updateShoppingListItem: null,
+          })
+          .answers(CompleteShoppingListDocument, {
+            completeShoppingList: {
+              __typename: 'CompleteShoppingListPayload',
+              movedLines: [
+                {
+                  shoppingListItemId: 'milk',
+                  didSucceed: true,
+                  // Of another package size than the moved one: it keeps none.
+                  shoppingListItem: {
+                    id: 'milk2',
+                    itemName: 'Milk',
+                    item: { id: 'item-milk' },
+                    shoppingList: { id: 'sl2' },
+                    quantityInput: '3',
+                    notes: 'Oat',
+                    packageSize: null,
+                    positionKey: 'a0',
+                    purchaseInfo: { isPurchased: false },
+                  },
+                },
+              ],
+            },
+          }),
+        also: [
+          aShoppingList({
+            id: 'sl2',
+            name: 'Camping',
+            owner: ME,
+            lines: [
+              aListLine({
+                id: 'milk2',
+                name: 'Milk',
+                itemId: 'item-milk',
+                quantity: 2,
+                unit: 'pc',
+                notes: 'Oat',
+                packageSize: { weight: 500, unit: 'ml' },
+              }),
+            ],
+          }),
+        ],
+      },
+    );
+
+    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+    fireEvent.press(screen.getByText('Camping'));
+    await server.answered(CompleteShoppingListDocument);
+    await settledInAct(pressUndo);
+    await server.answered(UpdateShoppingListItemDocument);
+
+    expect(server.requestsFor(UpdateShoppingListItemDocument)).toMatchObject([
+      {
+        input: {
+          id: 'milk2',
+          quantity: { value: '2', unit: { id: 'unit-pc' } },
+          notes: 'Oat',
+          packageSize: { value: 500, unit: { id: 'unit-ml' } },
+        },
+      },
+    ]);
+  });
+
+  it('keeps on the other list, with Undo, only what could not be brought back', async () => {
+    const server = openSettings(
+      { lines: TWO_LEFT, isDefault: true },
+      {
+        server: takingMoves().answers(AddItemToShoppingListDocument, {
+          addItemsToShoppingList: {
+            __typename: 'AddItemsToShoppingListPayload',
+            results: [
+              { index: 0, didSucceed: true, item: { id: 'eggs-again' } },
+              { index: 1, didSucceed: false, item: null },
+            ],
+          },
+        }),
+      },
+    );
+
+    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+    fireEvent.press(screen.getByText(t('unboughtItems.moveToNew')));
+    await server.answered(MarkShoppingListAsDefaultDocument);
+    const madeId = String(opened());
+    await settledInAct(pressUndo);
+    await server.answered(MarkShoppingListAsDefaultDocument, 2);
+
+    expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([]);
+    expect(
+      server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
+    ).toMatchObject([{ input: { ids: [movedLineId(madeId, 'eggs')] } }]);
+    expect(opened()).toBe('sl1');
+    expect(toastService.error).toHaveBeenCalledWith(
+      t('unboughtItems.notBroughtBack', { count: 1, ...NAMED }),
+    );
+    expect(toastService.success).not.toHaveBeenCalledWith(
+      t('shoppingListScreens.restoredToast', NAMED),
+    );
+  });
+
+  it('leaves on the new list, with Undo, what was added to it or bought since', async () => {
+    const madeLine = (listId: string, id: string) => ({
+      shoppingListItemId: id,
+      didSucceed: true,
+      shoppingListItem: {
+        id: movedLineId(listId, id),
+        item: { id: `item-${id}` },
+        shoppingList: { id: listId },
+        purchaseInfo: { isPurchased: false },
+        version: 1,
+      },
+    });
+    const server = openSettings(
+      { lines: TWO_LEFT },
+      {
+        server: takingMoves().answersFrom(
+          CompleteShoppingListDocument,
+          ({ input: { moveUnboughtToShoppingListId: to } }) => ({
+            completeShoppingList: {
+              __typename: 'CompleteShoppingListPayload',
+              movedLines: ['eggs', 'milk'].map(id => madeLine(String(to), id)),
+            },
+          }),
+        ),
+      },
+    );
+
+    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+    fireEvent.press(screen.getByText(t('unboughtItems.moveToNew')));
+    await server.answered(CompleteShoppingListDocument);
+    const madeId = String(opened());
+    act(() => {
+      seedDevice(
+        aShoppingList({
+          id: madeId,
+          owner: ME,
+          lines: [
+            aListLine({
+              id: movedLineId(madeId, 'eggs'),
+              name: 'Eggs',
+              itemId: 'item-eggs',
+              bought: true,
+              version: 2,
+            }),
+            aListLine({
+              id: movedLineId(madeId, 'milk'),
+              name: 'Milk',
+              itemId: 'item-milk',
+            }),
+            aListLine({ id: 'rope', name: 'Rope' }),
+          ],
+        }),
+      );
+    });
+    await settledInAct(pressUndo);
+    await server.answered(BulkRemoveItemsFromShoppingListDocument);
+
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toMatchObject([
+      { input: { items: [{ item: { itemId: 'item-milk' } }] } },
+    ]);
+    expect(
+      server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
+    ).toMatchObject([{ input: { ids: [movedLineId(madeId, 'milk')] } }]);
+    expect(server.requestsFor(DeleteShoppingListDocument)).toEqual([]);
+  });
+
+  it('says only what failed when the other list keeps the items with Undo', async () => {
+    const server = openSettings(
+      { lines: TWO_LEFT },
+      {
+        server: takingMoves().answers(BulkRemoveItemsFromShoppingListDocument, {
+          bulkRemoveItemsFromShoppingList: FORBIDDEN,
+        }),
+        also: [CAMPING],
+      },
+    );
+
+    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
+    fireEvent.press(screen.getByText('Camping'));
+    await server.answered(CompleteShoppingListDocument);
+    await settledInAct(pressUndo);
+    await server.answered(BulkRemoveItemsFromShoppingListDocument);
+    await settledInAct(() => undefined);
+
+    expect(opened()).toBe('sl1');
+    expect(toastService.success).not.toHaveBeenCalledWith(
+      t('shoppingListScreens.restoredToast', NAMED),
+    );
   });
 
   it('offers no Undo where the list picked had bought one of them', async () => {
