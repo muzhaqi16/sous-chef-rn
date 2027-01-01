@@ -120,6 +120,7 @@
     "listNameLabel": "Emri i listës (opsional)",
     "listNamePlaceholder": "Si parazgjedhje, emri i planit",
     "selectListLabel": "Zgjidh një listë",
+    "listGone": "Ajo listë nuk është më e disponueshme. Zgjidh një tjetër",
     "noLists": "Nuk u gjet asnjë listë blerjesh",
     "alreadyMade_one": "Ky plan ka tashmë një listë, {{names}}. Gjenerimi përsëri i përsërit artikujt e saj.",
     "alreadyMade_other": "Ky plan ka tashmë lista: {{names}}. Gjenerimi përsëri i përsërit artikujt e tyre.",

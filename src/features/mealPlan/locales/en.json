@@ -120,6 +120,7 @@
     "listNameLabel": "List name (optional)",
     "listNamePlaceholder": "Defaults to meal plan name",
     "selectListLabel": "Select a list",
+    "listGone": "That list isn't available any more. Pick another one",
     "noLists": "No shopping lists found",
     "alreadyMade_one": "This plan already has a list, {{names}}. Generating again repeats its items.",
     "alreadyMade_other": "This plan already has lists: {{names}}. Generating again repeats their items.",

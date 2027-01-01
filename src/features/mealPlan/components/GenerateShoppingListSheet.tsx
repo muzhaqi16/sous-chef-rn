@@ -24,6 +24,7 @@ import {
   generateShoppingListDefaults,
   generateShoppingListSchema,
   listRequestOf,
+  type GenerateShoppingListContext,
   type GenerateShoppingListFormValues,
 } from '#features/mealPlan/utils/generateShoppingListFormConfig';
 import { useGeneratedListNames } from '#features/mealPlan/hooks/useGeneratedListNames';
@@ -60,12 +61,20 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
   const { t } = useTranslation('mealPlan');
   const madeBefore = useGeneratedListNames(generatedListIds);
   const {
+    lists: shoppingLists,
+    state: listsState,
+    refetch: refetchLists,
+  } = useShoppingListsLite();
+  const {
     control,
     handleSubmit,
     formState: { isDirty },
-  } = useForm<GenerateShoppingListFormValues>({
+  } = useForm<GenerateShoppingListFormValues, GenerateShoppingListContext>({
     resolver: yupResolver(generateShoppingListSchema),
     defaultValues: generateShoppingListDefaults,
+    context: {
+      listOf: listId => shoppingLists.find(({ id }) => id === listId),
+    },
   });
   useSheetUnsavedInput(isDirty);
   const { field: mode } = useController({
@@ -74,12 +83,6 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
     // The list rule reads the destination, so a new one re-runs it.
     rules: { deps: ['shoppingListId'] },
   });
-
-  const {
-    lists: shoppingLists,
-    state: listsState,
-    refetch: refetchLists,
-  } = useShoppingListsLite();
 
   const generate = handleSubmit(values => {
     onGenerate(listRequestOf(values));
@@ -210,20 +213,23 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
                   {t('generateShoppingList.noLists')}
                 </Text>
               ) : (
-                shoppingLists.map(list => (
-                  <RadioRow
-                    key={list.id}
-                    selected={field.value === list.id}
-                    onPress={() => field.onChange(list.id)}
-                    disabled={!!list.addRefusal}
-                    style={[
-                      styles.listItem,
-                      field.value === list.id && styles.listItemSelected,
-                    ]}
-                  >
-                    <PickableListText list={list} />
-                  </RadioRow>
-                ))
+                shoppingLists.map(list => {
+                  const isPicked = field.value === list.id && !list.addRefusal;
+                  return (
+                    <RadioRow
+                      key={list.id}
+                      selected={isPicked}
+                      onPress={() => field.onChange(list.id)}
+                      disabled={!!list.addRefusal}
+                      style={[
+                        styles.listItem,
+                        isPicked && styles.listItemSelected,
+                      ]}
+                    >
+                      <PickableListText list={list} />
+                    </RadioRow>
+                  );
+                })
               )}
               {fieldState.error ? (
                 <Text role="error" tone="error">

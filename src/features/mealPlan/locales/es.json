@@ -120,6 +120,7 @@
     "listNameLabel": "Nombre de la lista (opcional)",
     "listNamePlaceholder": "Por defecto, el nombre del plan",
     "selectListLabel": "Selecciona una lista",
+    "listGone": "Esa lista ya no está disponible. Elige otra",
     "noLists": "No se encontraron listas de la compra",
     "alreadyMade_one": "Este plan ya tiene una lista, {{names}}. Generarla otra vez repite sus artículos.",
     "alreadyMade_other": "Este plan ya tiene listas: {{names}}. Generarla otra vez repite sus artículos.",

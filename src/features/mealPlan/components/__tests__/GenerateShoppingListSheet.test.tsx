@@ -8,9 +8,13 @@ import {
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
-import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import {
+  aShoppingList,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { GenerateShoppingListSheet } from '../GenerateShoppingListSheet';
@@ -231,6 +235,55 @@ describe('GenerateShoppingListSheet', () => {
       expect.objectContaining({ shoppingListId: 'sl-2' }),
     );
   });
+
+  /** Ana's list, which the person is `given` to shop from. */
+  const ofAna = (given: Partial<ShoppingListSeed>) =>
+    aShoppingList({
+      id: 'sl-3',
+      name: 'Camping',
+      owner: { id: 'user-2', name: 'Ana' },
+      collaborators: [{ personId: ME.id, canAddItems: true }],
+      ...given,
+    });
+
+  it.each([
+    [
+      'its owner stopped the person adding to',
+      ofAna({ collaborators: [{ personId: ME.id }] }),
+      tShoppingList('shoppingListPicker.noAddPermission', {
+        listName: 'Camping',
+      }),
+    ],
+    [
+      'is no longer one of the lists',
+      ofAna({ status: ListStatus.Archived }),
+      t('generateShoppingList.listGone'),
+    ],
+  ])(
+    'generates nothing into a list picked that %s, and says why',
+    async (_label, since, why) => {
+      const user = userEvent.setup();
+      renderSheet({}, [...TWO_LISTS, ofAna({})]);
+      await user.press(screen.getByText('Existing list'));
+      await user.press(screen.getByText('Camping'));
+
+      act(() => seedDevice(since));
+      expect(
+        screen.queryByRole('radio', { checked: true, name: /Camping/ }),
+      ).toBeNull();
+      await user.press(generateButton());
+
+      expect(screen.getByText(why)).toBeVisible();
+      expect(defaultProps.onGenerate).not.toHaveBeenCalled();
+
+      await user.press(screen.getByText('Party Supplies'));
+      expect(screen.queryByText(why)).toBeNull();
+      await user.press(generateButton());
+      expect(defaultProps.onGenerate).toHaveBeenCalledWith(
+        expect.objectContaining({ shoppingListId: 'sl-2' }),
+      );
+    },
+  );
 
   it('asks for a list on the field when generating into one with none picked', async () => {
     const user = userEvent.setup();
