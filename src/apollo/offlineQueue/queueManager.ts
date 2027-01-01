@@ -516,9 +516,6 @@ export class QueueManager {
 
       const result = await this.executeWithTimeout(sending, variables);
 
-      // Remove after short delay (allows for reconciliation)
-      setTimeout(() => queueStore.removeMutation(mutationId), 5000);
-
       logger.info(`✅ Queue: Mutation ${mutationId} processed successfully`);
 
       return {
@@ -681,6 +678,9 @@ export class QueueManager {
         processedAt: Date.now(),
       });
     });
+    // Kept a moment for reconciliation. Scheduled here, since an answer that
+    // comes after the processing timeout settles the write too.
+    setTimeout(() => queueStore.removeMutation(mutation.id), 5000);
     return result.data;
   }
 
