@@ -9,6 +9,7 @@ import {
   makeQueuedMutation,
   queuedMutationFor,
 } from '#/test-utils/queuedMutation';
+import { restrictionsAnswered } from '#/test-utils/builders/restrictions';
 import { completeSeed, landListSeed } from '#/test-utils/scopeRowSeed';
 import {
   dropReplicaForSeeds,
@@ -35,7 +36,11 @@ import {
   RemoveDietaryRestrictionDocument,
   UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
-import { Diet, RestrictionSeverity } from '#graphql/generated/schemaTypes';
+import {
+  Diet,
+  RestrictionSeverity,
+  type RestrictionChangeInput,
+} from '#graphql/generated/schemaTypes';
 import {
   AddBrandToListDocument,
   CreateBrandListDocument,
@@ -340,6 +345,92 @@ describe('a dietary restriction', () => {
       },
     ];
   };
+
+  const heldAs = (severity: RestrictionSeverity) =>
+    landListSeed({
+      __typename: 'DietaryRestriction',
+      ...vegan,
+      id: 'held',
+      severity,
+    });
+  const shown = () =>
+    db()
+      .select()
+      .from(dietaryRestrictionRows)
+      .all()
+      .map(({ id, severity }) => [id, severity]);
+  const swapInputs = { row: vegan, added: [vegan], rows: [] };
+
+  it('shows as it is held while a change that saw it at another severity waits', () => {
+    heldAs('ALLERGY');
+
+    const shownUnder = changesSeenAt('PREFERENCE').map(
+      ({ document, input }) => {
+        const write = begun(document, input, swapInputs);
+        const meanwhile = shown();
+        writes().refuse(write.id);
+        return meanwhile;
+      },
+    );
+
+    expect(shownUnder).toEqual(shownUnder.map(() => [['held', 'ALLERGY']]));
+  });
+
+  const seenAsGoal = {
+    id: 'held',
+    expectedSeverity: RestrictionSeverity.Goal,
+  };
+  const swapSeenAsGoal = {
+    id: 'minted',
+    restrictionKind: { diet: Diet.Vegan },
+    severity: vegan.severity,
+    replaces: seenAsGoal,
+  };
+  const batch = (change: RestrictionChangeInput) => {
+    const input = { restrictionChanges: [change] };
+    return {
+      document: BulkUpdateDietaryRestrictionsDocument,
+      input,
+      answer: restrictionsAnswered(input),
+    };
+  };
+
+  it.each([
+    [
+      'a removal',
+      {
+        document: RemoveDietaryRestrictionDocument,
+        input: seenAsGoal,
+        answer: {
+          removeRestriction: {
+            __typename: 'RemoveRestrictionPayload',
+            dietaryRestriction: { id: 'held' },
+          },
+        },
+      },
+    ],
+    [
+      'one in its place',
+      {
+        document: AddDietaryRestrictionDocument,
+        input: swapSeenAsGoal,
+        answer: addAnswer,
+      },
+    ],
+    ['a removal in a batch', batch({ removal: seenAsGoal })],
+    ['one in its place in a batch', batch({ newRestriction: swapSeenAsGoal })],
+  ])(
+    'goes once the server takes %s, whatever severity it was seen at',
+    (_label, { document, input, answer }) => {
+      heldAs('ALLERGY');
+      const write = begun(document, input, swapInputs);
+      expect(shown()).toEqual([['held', 'ALLERGY']]);
+
+      answered(write, answer);
+
+      expect(restrictionIds()).not.toContain('held');
+    },
+  );
 
   // The person was told another device changed it, and chose to go ahead.
   it.each([

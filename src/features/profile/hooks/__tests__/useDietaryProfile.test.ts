@@ -20,6 +20,7 @@ import {
   BulkUpdateDietaryRestrictionsDocument,
   RemoveDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
+import type { Diet } from '#domain/diet';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -707,6 +708,71 @@ describe('useDietaryProfile', () => {
       expect(shown()).toEqual(['INTOLERANCE']);
       expect([...held.values()]).toMatchObject([
         { id: 'r-peanut', severity: 'INTOLERANCE' },
+      ]);
+    },
+  );
+
+  // The server refuses to replace what it holds otherwise than the person saw.
+  it.each([
+    ['alone', []],
+    ['beside another', [adding('r-other', 'SESAME')]],
+  ] as const)(
+    'shows a diet the account holds as an allergy all the while one picked in its place waits, sent %s',
+    async (_label, others) => {
+      const server = new EdgeServer();
+      const held = holdingRestrictions(server, [
+        { id: 'r-vegan', diet: 'VEGAN', severity: 'ALLERGY' },
+      ]);
+      useStore.setState({ isOnline: false });
+      const { result } = renderHookOnDevice(() => useDietaryProfile(), {
+        seed: [anAccount({ id: 'user-1', dietaryProfile: PROFILE })],
+        link: server.link,
+        realLinks: true,
+      });
+      const shown = () =>
+        result.current.restrictions?.flatMap(({ id, diet, severity }) =>
+          diet ? [{ id, severity }] : [],
+        );
+      const pickingDiet = (id: string, diet: Diet, replaces?: string) =>
+        ({
+          type: 'add',
+          id,
+          restriction: { diet },
+          severity: 'PREFERENCE',
+          ...(replaces && { replaces: { id: replaces } }),
+        } as const);
+      await act(() =>
+        result.current.saveRestrictions([pickingDiet('r-new', 'VEGAN')]),
+      );
+      await act(() =>
+        result.current.saveRestrictions([
+          pickingDiet('r-veg', 'VEGETARIAN', 'r-new'),
+          ...others,
+        ]),
+      );
+      expect(shown()).toEqual([{ id: 'r-veg', severity: 'PREFERENCE' }]);
+
+      const replacing =
+        others.length > 0
+          ? BulkUpdateDietaryRestrictionsDocument
+          : AddDietaryRestrictionDocument;
+      server.holds(replacing, {
+        when: ({ input }) => JSON.stringify(input).includes('r-veg'),
+      });
+      useStore.setState({ isOnline: true });
+      const draining = drainQueue();
+      await server.receives(replacing, others.length > 0 ? 1 : 2);
+
+      const asHeld = [{ id: 'r-vegan', severity: 'ALLERGY' }];
+      expect(shown()).toEqual(asHeld);
+
+      await server.release();
+      await act(() => draining);
+
+      expect(shown()).toEqual(asHeld);
+      expect([...held.values()]).toMatchObject([
+        ...asHeld,
+        ...others.map(({ id }) => ({ id })),
       ]);
     },
   );

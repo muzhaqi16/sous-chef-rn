@@ -4,7 +4,10 @@ import type {
   RestrictionKind,
   RestrictionSeverity,
 } from '#entities/account/domain/dietaryRestriction';
-import type { RestrictionChange } from '#features/profile/domain/restrictionChange';
+import {
+  replacingDiets,
+  type RestrictionChange,
+} from '#features/profile/domain/restrictionChange';
 
 /** An allergen avoided, and why. */
 export interface AvoidedAllergen<
@@ -132,6 +135,17 @@ export function answersChanged(
   return changes;
 }
 
+/** Each of `restrictions` that is an answer here, by its key. */
+const savedByKey = (
+  restrictions: readonly (Restricted & SavedAnswer)[],
+): Map<string, SavedAnswer> =>
+  new Map(
+    restrictions.flatMap((row): [string, SavedAnswer][] => {
+      const key = answerKeyOf(row);
+      return key ? [[key, row]] : [];
+    }),
+  );
+
 /** What `restrictions` say is avoided: allergens and foods, never a diet or goal. */
 export const avoidedIn = (
   restrictions: readonly {
@@ -170,12 +184,7 @@ export function avoidedChanges(
   newId: () => string,
 ): Map<string, RestrictionChange> {
   const differing = answersDiffering(shown, given);
-  const held = new Map(
-    restrictions.flatMap((row): [string, SavedAnswer][] => {
-      const key = answerKeyOf(row);
-      return key ? [[key, row]] : [];
-    }),
-  );
+  const held = savedByKey(restrictions);
   const known = new Map(
     [...answersOf(shown)].flatMap(([key, answer]): [string, SavedAnswer][] => {
       const row = held.get(key);
@@ -189,6 +198,29 @@ export function avoidedChanges(
   );
   return answersChanged(changed, known, held, newId);
 }
+
+/**
+ * The changes that make the diets `shown` those `picked`, one dropped for
+ * another of its group going with it. One another device has added since stays,
+ * and one it has changed is removed only as it was shown.
+ */
+export const dietChanges = (
+  shown: readonly SavedAnswer[],
+  picked: readonly Diet[],
+  restrictions: readonly (Restricted & SavedAnswer)[],
+  newId: () => string,
+): RestrictionChange[] =>
+  replacingDiets(
+    [
+      ...answersChanged(
+        answersOf({ allergens: [], foods: [], diets: picked }),
+        savedByKey(shown),
+        savedByKey(restrictions),
+        newId,
+      ).values(),
+    ],
+    restrictions,
+  );
 
 /** What was an allergy or intolerance, and is now avoided less strictly or not at all. */
 export function lessenedIn(shown: Avoided, given: Avoided): Avoided {
