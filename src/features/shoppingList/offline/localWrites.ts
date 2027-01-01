@@ -481,12 +481,12 @@ type DeleteListInputs = {
   ownsRows?: boolean;
 };
 
-/** The list changed last, which the app opens on with no default. */
-const latestOf = (
+/** The list changed last of those in use, the only ones the server passes it to. */
+const nextDefaultOf = (
   lists: readonly ShoppingListRow[],
 ): ShoppingListRow | undefined =>
   lists
-    .filter(list => list.status !== ListStatus.Template)
+    .filter(list => list.status === ListStatus.Active)
     .sort(
       (a, b) =>
         b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id),
@@ -516,7 +516,7 @@ const deleteListsMutator: RowMutator<DeleteListInputs> = {
     }
     // With a server the next default is its to choose, and its feed's to state.
     if (!ownsRows || !tookDefault) return;
-    const next = latestOf(edit.select(shoppingListRows));
+    const next = nextDefaultOf(edit.select(shoppingListRows));
     if (next) edit.patch(SHOPPING_LIST_TABLE, next.id, { isDefault: true });
   },
   removes: ({ variables }) =>
@@ -526,7 +526,7 @@ const deleteListsMutator: RowMutator<DeleteListInputs> = {
 /** Fields on one list row: settings, completion, template, recurrence, reminders. */
 const listFieldsMutator = entityFieldsMutator([SHOPPING_LIST_TABLE]);
 
-/** A change of a list's own state, compared with the list as the server holds it. */
+/** A change of a list's own fields, compared with the list as the server holds it. */
 const listStateConflict: ConflictRead<EntityFieldsInputs> = {
   typename: 'ShoppingList',
   query: ShoppingListForConflictDocument,
@@ -706,7 +706,7 @@ export const bulkUpdateShoppingListItemNotesWrite = defineRowWrite(
 );
 export const updateShoppingListWrite = defineRowWrite(
   UpdateShoppingListDocument,
-  { rows: listFieldsMutator },
+  listStateBinding,
 );
 export const completeShoppingListWrite = defineRowWrite(
   CompleteShoppingListDocument,

@@ -17,6 +17,7 @@ import { storage } from '#store/deviceStorage';
 import {
   completeMockedResponse,
   recordMock,
+  type MockDataFor,
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
 import { heldRow } from '#replica/useRow';
@@ -26,6 +27,7 @@ import {
   type DislikedFoodFields,
 } from '#entities/dislikedFood/dislikedFoodRows.generated';
 import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
+import { UpdateHomeDocument } from '#operations/home/home.generated';
 import { RemoveDietaryRestrictionDocument } from '#operations/user/user.generated';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
@@ -60,6 +62,7 @@ import {
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { ShoppingListForConflictDocument } from '#features/shoppingList/offline/shoppingListConflict.generated';
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
 import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
@@ -495,7 +498,11 @@ describe('a version conflict', () => {
       },
       maxUsageCount: 1,
     });
-    const client = serverAnswers(removed, renamed);
+    const row = recordMock(ShoppingListForConflictDocument, {
+      data: { shoppingList: { id: LIST, version: 4, name: 'Party' } },
+      maxUsageCount: 1,
+    });
+    const client = serverAnswers(removed, renamed, row);
     queueWrite(
       client,
       { id: `${EDIT}-line` },
@@ -511,6 +518,7 @@ describe('a version conflict', () => {
       {
         entity: { __typename: 'ShoppingList', id: LIST },
         fields: { name: 'Weekly shop' },
+        baseline: { name: 'Groceries' },
       },
     );
 
@@ -1256,49 +1264,45 @@ describe('a kept change', () => {
   });
 
   it('goes out on a retry at the version the device holds by then, where nothing compares the two', async () => {
-    const LIST = 'list-1';
-    const answer = (payload: Record<string, unknown>) =>
-      recordMock(UpdateShoppingListDocument, {
-        data: { updateShoppingList: payload },
-        maxUsageCount: 1,
-      });
+    const HOME = 'home-1';
+    const answer = (payload: MockDataFor<typeof UpdateHomeDocument>) =>
+      recordMock(UpdateHomeDocument, { data: payload, maxUsageCount: 1 });
     const refusal = answer({
-      __typename: 'ConflictError',
-      code: ErrorCode.VersionConflict,
-      message: 'stale',
+      updateHome: {
+        __typename: 'ConflictError',
+        code: ErrorCode.VersionConflict,
+        message: 'stale',
+      },
     });
     const last = answer({
-      __typename: 'UpdateShoppingListPayload',
-      shoppingList: {
-        __typename: 'ShoppingList',
-        id: LIST,
-        version: 6,
-        name: 'Weekly shop',
+      updateHome: {
+        __typename: 'UpdateHomePayload',
+        home: { id: HOME, version: 6, name: 'Our house' },
       },
     });
     const client = serverAnswers(refusal, last);
-    const holdListAt = (version: number, name: string) =>
-      landLists([{ ...homeShoppingList(LIST, name), version }]);
-    holdListAt(3, 'Groceries');
+    const holdHomeAt = (version: number, name: string) =>
+      landListSeed([{ __typename: 'Home', id: HOME, version, name }]);
+    holdHomeAt(3, 'Home');
     queueWrite(
       client,
       { id: EDIT },
-      UpdateShoppingListDocument,
-      { id: LIST, version: 3, name: 'Weekly shop' },
+      UpdateHomeDocument,
+      { id: HOME, version: 3, name: 'Our house' },
       {
-        entity: { __typename: 'ShoppingList', id: LIST },
-        fields: { name: 'Weekly shop' },
+        entity: { __typename: 'Home', id: HOME },
+        fields: { name: 'Our house' },
       },
     );
     await drain();
     expect(queueStore.getRefused().map(({ id }) => id)).toEqual([EDIT]);
     // The feed brings the other member's rename.
-    holdListAt(5, 'Party');
+    holdHomeAt(5, 'The flat');
 
     await retryRefusedChange(EDIT);
 
     expect(last.fired).toEqual([
-      { input: { id: LIST, version: 5, name: 'Weekly shop' } },
+      { input: { id: HOME, version: 5, name: 'Our house' } },
     ]);
     expect(queueStore.getRefused()).toEqual([]);
   });

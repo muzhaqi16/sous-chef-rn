@@ -952,6 +952,14 @@ describe('the lists one person owns', () => {
           status: ListStatus.Template,
           updatedAt: '2026-12-02T12:00:00.000Z',
         }),
+        heldList('completed', {
+          status: ListStatus.Completed,
+          updatedAt: '2026-12-03T12:00:00.000Z',
+        }),
+        heldList('archived', {
+          status: ListStatus.Archived,
+          updatedAt: '2026-12-04T12:00:00.000Z',
+        }),
         heldList('shared', {
           isDefault: true,
           ownerships: ownedBy('user-2'),
@@ -1012,12 +1020,10 @@ describe('the lists one person owns', () => {
 
   const onlyDefault = () =>
     writeOf(DeleteShoppingListDocument, { input: { id: 'list-1' } }, {});
-  const allButOne = () =>
-    writeOf(
-      BulkDeleteShoppingListsDocument,
-      { input: { ids: ['list-1', 'newest', 'shared'] } },
-      {},
-    );
+  const several =
+    (...ids: string[]) =>
+    () =>
+      writeOf(BulkDeleteShoppingListsDocument, { input: { ids } }, {});
   it.each([
     [
       'pass their default to the latest left, on this phone alone',
@@ -1025,7 +1031,18 @@ describe('the lists one person owns', () => {
       onlyDefault,
       ['newest'],
     ],
-    ['pass it to none deleted at the same time', true, allButOne, ['older']],
+    [
+      'pass it to none deleted at the same time',
+      true,
+      several('list-1', 'newest', 'shared'),
+      ['older'],
+    ],
+    [
+      'pass it to none when no other is in use',
+      true,
+      several('list-1', 'newest', 'older', 'shared'),
+      [],
+    ],
     [
       'leave the next default to the server that holds them',
       false,
@@ -1038,7 +1055,9 @@ describe('the lists one person owns', () => {
     rows.begin(remove());
 
     expect(
-      ['newest', 'older', 'template'].filter(id => list(id)?.isDefault),
+      ['newest', 'older', 'template', 'completed', 'archived'].filter(
+        id => list(id)?.isDefault,
+      ),
     ).toEqual(next);
   });
 });
