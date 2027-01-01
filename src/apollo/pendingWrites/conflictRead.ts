@@ -15,7 +15,7 @@ const isBlank = (value: unknown) =>
   value === null || value === undefined || value === '';
 
 /** A nested record is the same by id; `mine` may hold less than `theirs`. */
-function sameValue(mine: unknown, theirs: unknown): boolean {
+export function sameValue(mine: unknown, theirs: unknown): boolean {
   if (isBlank(mine) || isBlank(theirs)) return isBlank(mine) && isBlank(theirs);
   if (Array.isArray(mine) && Array.isArray(theirs)) {
     return (

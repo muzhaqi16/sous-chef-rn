@@ -1,6 +1,5 @@
 import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
 import { useCompleteShoppingList } from '#features/shoppingList/hooks/mutations/useCompleteShoppingList';
-import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import {
@@ -35,7 +34,6 @@ export function useUnboughtMove() {
   const { createShoppingList, loading: creating } = useCreateShoppingList(
     t('shoppingListScreens.failedToComplete'),
   );
-  const { deleteShoppingList } = useDeleteShoppingList();
   const { addLines } = useAddShoppingRows();
   const { removeLines } = useRemoveListLines({
     refused: t('unboughtItems.notTakenOff'),
@@ -64,7 +62,8 @@ export function useUnboughtMove() {
 
   /**
    * Both lists change at once: the completion waits for a new one's create on
-   * its way. Null once refused and said, both lists as they were.
+   * its way. Null once refused and said, the list as it was. A new one stays:
+   * deleting it would take along what others put on it meanwhile.
    */
   const completeAndMove = async (
     list: CompletedList,
@@ -75,7 +74,7 @@ export function useUnboughtMove() {
     const completes = completeInto(list.id, target.id);
     const made = await makes;
     const went = await completes;
-    if (made && !went) await deleteShoppingList(target.id);
+    if (made && !went) toastService.info(t('unboughtItems.newListKept'));
     return made ? went : null;
   };
 
@@ -105,35 +104,37 @@ export function useUnboughtMove() {
   };
 
   /**
-   * Puts the items back on the list, active again, and the other list as it
-   * was. An item comes off the other one only once it is back, so none is ever
-   * on neither. Whether all of it was done; what was not is said here.
+   * Puts the items back on the list, active again, and takes off the other one
+   * only what the move put there. An item comes off it only once it is back, so
+   * none is ever on neither. What else there is to say; null where some of it
+   * failed, which is said here.
    */
   const bringBack = async (
     listId: string,
     target: MoveTarget,
     moved: readonly Landing[],
-  ): Promise<boolean> => {
+  ): Promise<readonly string[] | null> => {
     const landings = stillToBuy(moved);
     const back = await addBack(listId, target, landings);
-    const { isWholeList, made, joined } = takeOffOf(target.id, back);
+    const { made, edits, kept } = takeOffOf(target.id, back);
     let isDone = back.length === landings.length;
-    if (target.isNew && isWholeList) {
-      return (await deleteShoppingList(target.id)) && isDone;
-    }
     if (made.length > 0) {
       isDone = (await removeLines(target.id, made)) && isDone;
     }
-    for (const { id, before } of joined) {
-      const isAsItWas = await editLine(
+    for (const { id, edit } of edits) {
+      const isOff = await editLine(
         id,
-        before,
+        edit,
         { brand: '', store: '' },
         () => undefined,
       );
-      isDone = isAsItWas && isDone;
+      isDone = isOff && isDone;
     }
-    return isDone;
+    if (!isDone) return null;
+    if (kept > 0) {
+      return [t('unboughtItems.alsoKept', { count: kept, name: target.name })];
+    }
+    return target.isNew ? [t('unboughtItems.newListKept')] : [];
   };
 
   return { completeAndMove, bringBack, busy: completing || creating };

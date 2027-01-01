@@ -644,12 +644,22 @@ export function useEditList() {
   });
 
   return {
-    /** Its name, and its default flag turned off; turning it on is its own write. */
+    /**
+     * Its name, and its default flag turned off; turning it on is its own
+     * write. A name left as it is goes unsent, so it stands against none given
+     * elsewhere.
+     */
     saveDetails: async (
       listId: string,
-      details: { name: string; isDefault?: boolean },
-    ) =>
-      stands(await send(listId, () => ({ input: details, fields: details }))),
+      { name, ...flag }: { name: string; isDefault?: boolean },
+    ) => {
+      const isRenamed = name !== heldRow(SHOPPING_LIST_TABLE, listId)?.name;
+      const details = { ...(isRenamed && { name }), ...flag };
+      if (Object.keys(details).length === 0) return true;
+      return stands(
+        await send(listId, () => ({ input: details, fields: details })),
+      );
+    },
     /** The API takes the other statuses, and reopening a completed list, as writes of their own. */
     setStatus: async (
       listId: string,

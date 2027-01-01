@@ -403,6 +403,9 @@
     "movedTo_other": "«{{name}}» está completada. {{count}} artículos pasaron a «{{target}}»",
     "stayed_one": "{{count}} artículo se quedó en «{{name}}»",
     "stayed_other": "{{count}} artículos se quedaron en «{{name}}»",
+    "newListKept": "La lista nueva sigue ahí",
+    "alsoKept_one": "{{count}} artículo sigue también en «{{name}}»",
+    "alsoKept_other": "{{count}} artículos siguen también en «{{name}}»",
     "notTakenOff": "No se pudieron quitar los artículos de la otra lista",
     "notBroughtBack_one": "No se pudo recuperar {{count}} artículo. Sigue en «{{name}}»",
     "notBroughtBack_other": "No se pudieron recuperar {{count}} artículos. Siguen en «{{name}}»"
