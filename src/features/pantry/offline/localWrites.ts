@@ -59,6 +59,7 @@ import {
   UpdatePantryItemQuantityDocument,
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { PantryForConflictDocument } from './pantryConflict.generated';
 import { RecordPantryAccuracyDocument } from '../hooks/useRecordPantryAccuracy.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
@@ -1047,6 +1048,13 @@ const removePantryRows: RowMutator<RemovePantryInputs> = {
 
 const fieldRows = entityFieldsMutator(PANTRY_ROW_TABLES);
 
+/** A change of a pantry's settings, compared with the pantry as the server holds it. */
+const pantryConflict: ConflictRead<EntityFieldsInputs> = {
+  typename: 'Pantry',
+  query: PantryForConflictDocument,
+  changed: ({ fields }) => fields,
+};
+
 /** The pantry marked takes the default from its home's others. */
 const markDefaultPantryRows = takingDefault(
   PANTRY_TABLE,
@@ -1196,6 +1204,7 @@ export const recordPantryAccuracyWrite = defineRowWrite(
   { rows: { apply: () => undefined }, gone: () => undefined },
 );
 export const updatePantryWrite = defineRowWrite(UpdatePantryDocument, {
+  conflict: pantryConflict,
   rows: fieldRows,
 });
 export const deletePantryWrite = defineRowWrite(DeletePantryDocument, {
@@ -1204,7 +1213,7 @@ export const deletePantryWrite = defineRowWrite(DeletePantryDocument, {
 });
 export const markPantryAsDefaultWrite = defineRowWrite(
   MarkPantryAsDefaultDocument,
-  { rows: markDefaultPantryRows },
+  { conflict: pantryConflict, rows: markDefaultPantryRows },
 );
 
 /** The pantry writes, for the kernel's list. */

@@ -1,0 +1,16 @@
+# The pantry a stale change of its settings is compared with: every field one states.
+query PantryForConflict($id: ID!) {
+  pantry(id: $id) {
+    version
+    id
+    ...PantryConflict_pantry
+  }
+}
+
+fragment PantryConflict_pantry on Pantry {
+  version
+  id
+  name
+  description
+  isDefault
+}

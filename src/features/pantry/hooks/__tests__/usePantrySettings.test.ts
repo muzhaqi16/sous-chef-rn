@@ -1,7 +1,9 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import { aPantry } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
+  queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import {
@@ -9,13 +11,16 @@ import {
   UpdatePantryDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { usePantrySettings } from '#features/pantry/hooks/usePantrySettings';
+import { PantryForConflictDocument } from '#features/pantry/offline/pantryConflict.generated';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 
 /** The settings of a pantry the device holds at version 5. */
-const settings = (server: EdgeServer) =>
+const settings = (server: EdgeServer, realLinks = false) =>
   renderHookOnDevice(
     () => usePantrySettings({ pantryId: 'pantry-1', homeId: 'home-1' }),
     {
       seed: [
+        anAccount({ id: 'user-1' }),
         aPantry({
           id: 'pantry-1',
           homeId: 'home-1',
@@ -25,6 +30,7 @@ const settings = (server: EdgeServer) =>
         }),
       ],
       link: server.link,
+      realLinks,
     },
   ).result;
 
@@ -156,5 +162,63 @@ describe('a default toggle and a save inside one round trip', () => {
         input: { id: 'pantry-1', name: 'Kitchen', description: '', version: 6 },
       },
     ]);
+  });
+});
+
+describe('a save waiting while the pantry changes elsewhere', () => {
+  const offline = new NetworkRequestError('Network request failed');
+  const stale = {
+    __typename: 'ConflictError',
+    code: 'VERSION_CONFLICT',
+  } as const;
+  const save = { name: 'Kitchen', description: 'Cold room' };
+
+  it.each([
+    [
+      'is sent again when it was made the default',
+      { name: 'Larder' },
+      [5, 5, 6],
+    ],
+    ['is refused when another gave it a name', { name: 'Cellar' }, [5, 5]],
+  ])('%s', async (_, changed, versions) => {
+    let sent = 0;
+    const server = new EdgeServer()
+      .fails(UpdatePantryDocument, offline, { times: 1 })
+      .answersFrom(UpdatePantryDocument, () =>
+        ++sent === 1
+          ? { updatePantry: stale }
+          : {
+              updatePantry: {
+                __typename: 'UpdatePantryPayload',
+                pantry: {
+                  id: 'pantry-1',
+                  ...save,
+                  isDefault: true,
+                  version: 7,
+                },
+              },
+            },
+      )
+      .answers(PantryForConflictDocument, {
+        pantry: {
+          id: 'pantry-1',
+          version: 6,
+          description: 'Cold room',
+          isDefault: true,
+          ...changed,
+        },
+      });
+    const result = settings(server, true);
+
+    await act(async () => {
+      await result.current.savePantry('pantry-1', save);
+    });
+    await queueDrained();
+
+    expect(server.requestsFor(UpdatePantryDocument)).toEqual(
+      versions.map(version => ({
+        input: { id: 'pantry-1', ...save, version },
+      })),
+    );
   });
 });
