@@ -54,7 +54,9 @@ export const DislikedFoodsSection: React.FC<DislikedFoodsSectionProps> = ({
       <DislikeFoodSheet
         visible={sheets.active?.type === 'dislike'}
         onDismiss={() => sheets.close('dislike')}
-        onPick={add}
+        onPick={food => {
+          void add(food);
+        }}
       />
     </>
   );

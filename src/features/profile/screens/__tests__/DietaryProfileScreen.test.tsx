@@ -471,10 +471,17 @@ describe('an avoided food picked again', () => {
   it('is listed once, for the new reason, and never taken off', async () => {
     const server = await openDietary({
       restrictions: [avoided],
-      server: changing(),
+      server: changing().holds(UpdateDietaryRestrictionDocument),
     });
 
     await pickPeanuts(server, t('dietaryProfile.avoidSeverity.allergy'));
+    await server.receives(UpdateDietaryRestrictionDocument);
+    expect(
+      screen.queryByTestId(profileTestIDs.avoidSheet),
+    ).not.toBeOnTheScreen();
+    expect(listed()).toEqual([ALLERGY]);
+
+    await server.release(UpdateDietaryRestrictionDocument);
     await server.answered(UpdateDietaryRestrictionDocument);
 
     expect(listed()).toEqual([ALLERGY]);
@@ -635,7 +642,8 @@ describe("a food the person doesn't like", () => {
 
   /** Opens the list's sheet, finds mushrooms and picks them. */
   const pickMushrooms = async (server: EdgeServer) => {
-    await press(ADD);
+    const list = t('dislikedFoods.title');
+    await press(t('labels.addNamed', { name: list }));
     jest.useFakeTimers();
     fireEvent.changeText(
       screen.getByTestId(profileTestIDs.foodSearchInput),
@@ -645,9 +653,7 @@ describe("a food the person doesn't like", () => {
     await act(() => jest.advanceTimersByTimeAsync(0));
     jest.useRealTimers();
     await server.answered(SearchCatalogFoodsDocument);
-    await press(
-      t('dislikedFoods.pickNamed', { name: MUSHROOMS.name, list: LIST }),
-    );
+    await press(t('dislikedFoods.pickNamed', { name: MUSHROOMS.name, list }));
   };
 
   const chips = (name: string) =>
@@ -707,11 +713,18 @@ describe("a food the person doesn't like", () => {
   it('is listed once picked, and stays avoided where it is avoided too', async () => {
     const server = await openDietary({
       restrictions: [{ id: 'r-mushrooms', item: MUSHROOMS }],
-      server: catalog(),
+      server: catalog().holds(UpdateFoodDislikeDocument),
     });
     expect(chips(MUSHROOMS.name)).toHaveLength(1);
 
     await pickMushrooms(server);
+    await server.receives(UpdateFoodDislikeDocument);
+    expect(
+      screen.queryByTestId(profileTestIDs.foodSearchInput),
+    ).not.toBeOnTheScreen();
+    expect(chips(MUSHROOMS.name)).toHaveLength(2);
+
+    await server.release(UpdateFoodDislikeDocument);
     await server.answered(UpdateFoodDislikeDocument);
 
     expect(chips(MUSHROOMS.name)).toHaveLength(2);
@@ -785,12 +798,7 @@ describe("a food the person doesn't like", () => {
     expect(chips(MUSHROOMS.name)).toEqual([]);
 
     await inLanguage('es', async () => {
-      await press(
-        t('dislikedFoods.pickNamed', {
-          name: MUSHROOMS.name,
-          list: t('dislikedFoods.title'),
-        }),
-      );
+      await pickMushrooms(server);
       await server.answered(UpdateFoodDislikeDocument, 2);
       expect(alertService.alert).toHaveBeenLastCalledWith(
         t('labels.error'),

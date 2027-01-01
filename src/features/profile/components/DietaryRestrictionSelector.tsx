@@ -161,7 +161,9 @@ export const DietaryRestrictionSelector: React.FC<
         visible={sheets.active?.type === 'avoid'}
         onDismiss={() => sheets.close('avoid')}
         avoided={sections.avoid.reasons}
-        onPick={avoidFood}
+        onPick={(food, severity) => {
+          void avoidFood(food, severity);
+        }}
       />
     </View>
   );

@@ -49,8 +49,8 @@ export interface RestrictionWrites {
 }
 
 /**
- * Saves what the profile's sheets picked. A failure is told here and leaves the
- * sheet as it is; `onSaved` closes it, as when nothing was picked.
+ * Saves what the profile's sheets picked, telling a failure here. A sheet of
+ * choices stays as it is on one, and `onSaved` closes it; a food's has closed.
  */
 export function useRestrictionSaves({
   restrictions,
@@ -144,28 +144,26 @@ export function useRestrictionSaves({
     avoidFood: async (
       food: { id: string; name: string },
       severity: RestrictionSeverity,
-    ): Promise<boolean> => {
+    ): Promise<void> => {
       const held = restrictions.find(({ item }) => item?.id === food.id);
-      if (held?.severity === severity) return true;
+      if (held?.severity === severity) return;
       if (!held) {
-        const added = await onAdd([{ item: food.id }], severity);
-        if (!added) {
+        if (!(await onAdd([{ item: food.id }], severity))) {
           alertService.alert(
             t('labels.error'),
             t('dietaryProfile.addFoodFailed'),
           );
         }
-        return added;
+        return;
       }
       const change = await onChangeSeverity(held.id, severity);
-      if (change === 'saved') return true;
+      if (change === 'saved') return;
       const told = {
         gone: t('dietaryProfile.reasonLostFood', { name: food.name }),
         changed: t('errors.changedElsewhereLatestShown'),
         failed: t('dietaryProfile.changeReasonFailed'),
       };
       alertService.alert(t('labels.error'), told[change]);
-      return false;
     },
   };
 }

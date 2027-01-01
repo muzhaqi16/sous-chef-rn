@@ -282,7 +282,6 @@ export const DietaryStepScreen = ({
             ...current.filter(picked => picked.id !== food.id),
             { id: food.id, name: food.name, severity },
           ]);
-          return Promise.resolve(true);
         }}
       />
     </OnboardingStepScaffold>

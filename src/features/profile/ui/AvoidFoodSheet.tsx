@@ -26,11 +26,11 @@ interface AvoidFoodSheetProps {
   onDismiss: () => void;
   /** Item ids already avoided, each with its reason; the suggestions leave them out. */
   avoided: ReadonlyMap<string, RestrictionSeverity>;
-  /** Resolves whether the food was added; the sheet closes only when it was. */
+  /** Adds the food, telling a refusal itself: the sheet closes on the pick. */
   onPick: (
     food: { id: string; name: string },
     severity: RestrictionSeverity,
-  ) => Promise<boolean>;
+  ) => void;
 }
 
 type AvoidFoodContentProps = Omit<AvoidFoodSheetProps, 'visible'>;
@@ -43,7 +43,9 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
 }) => {
   const { t } = useTranslation('profile');
   const [severity, setSeverity] = useState<RestrictionSeverity>('PREFERENCE');
-  const [saving, setSaving] = useState(false);
+  const [picked, setPicked] = useState(false);
+  // As on opening: the picked food leaving them would resize a closing sheet.
+  const [suggestedWithout] = useState(() => new Set(avoided.keys()));
 
   /** An allergy is never made a preference by a pick alone: the control starts there. */
   const confirmsMilder = (name: string, held: RestrictionSeverity) =>
@@ -67,15 +69,14 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
     });
 
   const handlePick = async (food: { id: string; name: string }) => {
-    if (saving) return;
+    if (picked) return;
     const held = avoided.get(food.id);
     if (held && isMilderSeverity(severity, held)) {
       if (!(await confirmsMilder(food.name, held))) return;
     }
-    setSaving(true);
-    const added = await onPick(food, severity);
-    setSaving(false);
-    if (added) onDismiss();
+    setPicked(true);
+    onDismiss();
+    onPick(food, severity);
   };
 
   return (
@@ -96,7 +97,7 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
       />
       <FoodPicker
         rowLabel={name => t('dietaryProfile.avoidNamed', { name })}
-        suggestedWithout={new Set(avoided.keys())}
+        suggestedWithout={suggestedWithout}
         onPick={food => {
           void handlePick(food);
         }}

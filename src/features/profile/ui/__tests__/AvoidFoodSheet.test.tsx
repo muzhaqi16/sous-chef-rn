@@ -39,7 +39,7 @@ const sheet = (
   onPick: (
     food: { id: string; name: string },
     severity: RestrictionSeverity,
-  ) => Promise<boolean>,
+  ) => void,
   onDismiss = jest.fn(),
 ) => (
   <AvoidFoodSheet
@@ -66,17 +66,11 @@ const searchFor = async (server: EdgeServer, term: string) => {
   expect(screen.getByText('Bacon')).toBeTruthy();
 };
 
-/** Picks a food, and waits for the add the sheet hands it to settle. */
-const pick = async (name: string, onPick: jest.Mock) => {
-  fireEvent.press(screen.getByText(name));
-  await act(async () => {
-    await onPick.mock.results.at(-1)?.value;
-  });
-};
+const pick = (name: string) => fireEvent.press(screen.getByText(name));
 
-const renderSheet = async (added: boolean) => {
+const renderSheet = async () => {
   const onDismiss = jest.fn();
-  const onPick = jest.fn().mockResolvedValue(added);
+  const onPick = jest.fn();
   const server = findingBacon();
   renderOnDevice(sheet(true, onPick, onDismiss), { link: server.link });
   await searchFor(server, 'bacon');
@@ -93,14 +87,14 @@ afterEach(() => {
 
 describe('AvoidFoodSheet', () => {
   it('names the choice of why the food is avoided', async () => {
-    await renderSheet(true);
+    await renderSheet();
 
     const group = screen.getByLabelText(t('dietaryProfile.avoidSeverityLabel'));
     expect(group).toHaveProp('accessibilityRole', 'radiogroup');
   });
 
   it("lists each food found in the app's language, else by its own name", async () => {
-    await renderSheet(true);
+    await renderSheet();
 
     await inLanguage('es', () => {
       expect(screen.getByText('Tocino')).toBeOnTheScreen();
@@ -108,12 +102,14 @@ describe('AvoidFoodSheet', () => {
     });
   });
 
-  it('avoids the picked food by default, then closes', async () => {
-    const { onDismiss, onPick } = await renderSheet(true);
+  it('avoids the picked food by default and closes, taking one pick', async () => {
+    const { onDismiss, onPick } = await renderSheet();
 
-    await pick('Bacon', onPick);
+    pick('Bacon');
+    pick('Turkey Bacon');
 
-    expect(onDismiss).toHaveBeenCalled();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenCalledTimes(1);
     expect(onPick).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'bacon', name: 'Bacon' }),
       RestrictionSeverity.Preference,
@@ -121,12 +117,12 @@ describe('AvoidFoodSheet', () => {
   });
 
   it('records an allergy when that is chosen first', async () => {
-    const { onPick } = await renderSheet(true);
+    const { onPick } = await renderSheet();
 
     fireEvent.press(
       screen.getByText(t('dietaryProfile.avoidSeverity.allergy')),
     );
-    await pick('Turkey Bacon', onPick);
+    pick('Turkey Bacon');
 
     expect(onPick).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'turkey-bacon' }),
@@ -135,7 +131,7 @@ describe('AvoidFoodSheet', () => {
   });
 
   it('opens again at the mildest severity', async () => {
-    const onPick = jest.fn().mockResolvedValue(true);
+    const onPick = jest.fn();
     const server = findingBacon();
     const { rerender } = renderOnDevice(sheet(true, onPick), {
       link: server.link,
@@ -147,20 +143,11 @@ describe('AvoidFoodSheet', () => {
     rerender(sheet(false, onPick));
     rerender(sheet(true, onPick));
     await searchFor(server, 'bacon');
-    await pick('Bacon', onPick);
+    pick('Bacon');
 
     expect(onPick).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'bacon' }),
       RestrictionSeverity.Preference,
     );
-  });
-
-  it('stays open when the food could not be added', async () => {
-    const { onDismiss, onPick } = await renderSheet(false);
-
-    await pick('Bacon', onPick);
-
-    expect(onPick).toHaveBeenCalled();
-    expect(onDismiss).not.toHaveBeenCalled();
   });
 });

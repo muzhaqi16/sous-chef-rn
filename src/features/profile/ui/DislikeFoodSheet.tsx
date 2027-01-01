@@ -11,8 +11,8 @@ import { FoodPicker } from './FoodPicker';
 interface DislikeFoodSheetProps {
   visible: boolean;
   onDismiss: () => void;
-  /** Resolves whether the food was added; the sheet closes only when it was. */
-  onPick: (food: { id: string; name: string }) => Promise<boolean>;
+  /** Adds the food, telling a refusal itself: the sheet closes on the pick. */
+  onPick: (food: { id: string; name: string }) => void;
 }
 
 const DislikeFoodContent: React.FC<Omit<DislikeFoodSheetProps, 'visible'>> = ({
@@ -20,14 +20,13 @@ const DislikeFoodContent: React.FC<Omit<DislikeFoodSheetProps, 'visible'>> = ({
   onPick,
 }) => {
   const { t } = useTranslation('profile');
-  const [saving, setSaving] = useState(false);
+  const [picked, setPicked] = useState(false);
 
-  const handlePick = async (food: { id: string; name: string }) => {
-    if (saving) return;
-    setSaving(true);
-    const added = await onPick(food);
-    setSaving(false);
-    if (added) onDismiss();
+  const handlePick = (food: { id: string; name: string }) => {
+    if (picked) return;
+    setPicked(true);
+    onDismiss();
+    onPick(food);
   };
 
   return (
@@ -43,9 +42,7 @@ const DislikeFoodContent: React.FC<Omit<DislikeFoodSheetProps, 'visible'>> = ({
             list: t('dislikedFoods.title'),
           })
         }
-        onPick={food => {
-          void handlePick(food);
-        }}
+        onPick={handlePick}
       />
     </View>
   );

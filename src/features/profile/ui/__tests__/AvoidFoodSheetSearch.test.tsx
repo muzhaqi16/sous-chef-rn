@@ -203,7 +203,7 @@ describe('AvoidFoodSheet search', () => {
 
   describe('with nothing typed', () => {
     it('lists the foods people commonly avoid, and a tap picks one', async () => {
-      const onPick = jest.fn(() => Promise.resolve(true));
+      const onPick = jest.fn();
       const server = suggesting([MILK, PEANUTS]);
       renderOnDevice(
         <AvoidFoodSheet
@@ -223,9 +223,6 @@ describe('AvoidFoodSheet search', () => {
       expect(row(PEANUTS.id)).toBeTruthy();
 
       fireEvent.press(screen.getByText('Milk'));
-      await act(async () => {
-        await onPick.mock.results.at(-1)?.value;
-      });
 
       expect(onPick).toHaveBeenCalledWith(
         expect.objectContaining({ id: MILK.id, name: 'Milk' }),
