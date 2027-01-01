@@ -200,9 +200,9 @@ export function avoidedChanges(
 }
 
 /**
- * The changes that make the diets `shown` those `picked`, one dropped for
- * another of its group going with it. One another device has added since stays,
- * and one it has changed is removed only as it was shown.
+ * The changes that make the diets `shown` those `picked`, each new one taking
+ * the place of its group's. Another group's that another device has added since
+ * stays, and one it has changed is removed only as it was shown.
  */
 export const dietChanges = (
   shown: readonly SavedAnswer[],

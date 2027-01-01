@@ -1224,6 +1224,32 @@ describe('a diet change', () => {
       expect(chip(t('recipes.diet.GLUTEN_FREE'))).toBeOnTheScreen();
     });
 
+    it('puts what was picked in the place of one it added of the same group', async () => {
+      const server = await openDietary({
+        restrictions: [],
+        server: new EdgeServer().holds(AddDietaryRestrictionDocument),
+      });
+
+      await openSheet();
+      nowHeld({ id: 'r-veg', diet: 'VEGETARIAN' });
+      await press(t('labels.vegan'));
+      await press(t('labels.done'));
+      await server.receives(AddDietaryRestrictionDocument);
+
+      expect(restrictionSaves(server)).toMatchObject([
+        [
+          {
+            newRestriction: {
+              restrictionKind: { diet: 'VEGAN' },
+              replaces: { id: 'r-veg', expectedSeverity: 'PREFERENCE' },
+            },
+          },
+        ],
+      ]);
+      expect(chip(t('labels.vegan'))).toBeOnTheScreen();
+      expect(chip(t('labels.vegetarian'))).not.toBeOnTheScreen();
+    });
+
     it('takes one off only as the sheet showed it', async () => {
       const server = await openDietary({
         restrictions: [GLUTEN_FREE],

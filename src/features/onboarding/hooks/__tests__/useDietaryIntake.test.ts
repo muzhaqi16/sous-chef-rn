@@ -272,6 +272,27 @@ describe('useDietaryIntake', () => {
     ]);
   });
 
+  it('puts a diet in the place of one of its group the step did not show', async () => {
+    const server = queueing();
+    const result = intake(server, {
+      restrictions: [{ id: 'r-veg', diet: 'VEGETARIAN' }],
+    });
+
+    await save(result, { ...NONE, diets: ['VEGAN'] });
+
+    expect(restrictionSaves(server)).toMatchObject([
+      [
+        {
+          newRestriction: {
+            restrictionKind: { diet: 'VEGAN' },
+            replaces: { id: 'r-veg', expectedSeverity: 'PREFERENCE' },
+          },
+        },
+      ],
+    ]);
+    expect(result.current.held?.diets).toEqual(['VEGAN']);
+  });
+
   const dairy = (severity: 'ALLERGY' | 'INTOLERANCE'): DietarySelection => ({
     ...NONE,
     allergens: [{ value: 'DAIRY', severity }],

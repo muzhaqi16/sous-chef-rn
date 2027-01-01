@@ -131,10 +131,13 @@ export function useDietaryIntake() {
       const keys = new Map([...planned].map(([key, { id }]) => [id, key]));
       const changes = replacingDiets(
         [...planned.values()],
-        [...planned].map(([key, { id }]) => ({
-          id,
-          diet: known.get(key)?.diet,
-        })),
+        [
+          ...[...planned].map(([key, { id }]) => ({
+            id,
+            diet: known.get(key)?.diet,
+          })),
+          ...restrictions,
+        ],
       );
       const outcomes = await saveRestrictions(changes);
       const gone: string[] = [];
