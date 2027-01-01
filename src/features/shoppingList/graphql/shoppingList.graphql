@@ -195,6 +195,33 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
       movedLines: itemResults {
         shoppingListItemId
         didSucceed
+        # What the other list's line held, which no row keeps: an Undo's to put back.
+        landedVersion
+        lineBeforeMerge {
+          isPurchased
+          notes
+          packageSize {
+            unit {
+              id
+            }
+            value
+          }
+          quantity {
+            unitId
+            value
+          }
+          quantityInput
+          unitPrice {
+            money {
+              amount
+              currencyCode
+            }
+            per {
+              unitId
+              value
+            }
+          }
+        }
         shoppingListItem {
           id
           ...ShoppingListItemReaders
@@ -776,6 +803,18 @@ mutation BulkRemoveItemsFromShoppingList(
     __typename
     ... on BulkRemoveItemsFromShoppingListPayload {
       converged
+      # One per id, in input order; one kept was changed since the version sent.
+      results {
+        shoppingListItemId
+        didSucceed
+        failure {
+          code
+          disposition
+          issues {
+            path
+          }
+        }
+      }
       summary {
         totalCount
         succeeded

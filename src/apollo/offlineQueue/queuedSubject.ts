@@ -173,8 +173,8 @@ export function statedVersions(write: VersionedWrite): Map<string, number> {
 /**
  * A write's input with each version it states put as `restate` says: the
  * input's own `version` for its one subject, or the row that names
- * (`versionOf`), each listed entry's for a list. The same input when none
- * changes; undefined with no input.
+ * (`versionOf`), each listed entry's for a list, or for those listed beside it
+ * (`versions`). The same input when none changes; undefined with no input.
  */
 export function restatedVersions(
   { mutation, variables, orderedBy }: VersionedWrite,
@@ -183,7 +183,7 @@ export function restatedVersions(
   const fields: unknown = variables?.input;
   if (!isRecord(fields)) return undefined;
   const subject = subjectOf(mutation);
-  const { key = 'id' } = subject;
+  const key = subject.versions ?? subject.key ?? 'id';
   const value = fields[key];
   if (!Array.isArray(value)) {
     const version = versionOf(fields);
@@ -220,11 +220,20 @@ export function withoutSubjects(
   if (!Array.isArray(value)) {
     return isId(value) && drop.has(value) ? undefined : write.variables;
   }
-  const kept = value.filter((row: unknown) => !isNamedIn(drop, row, subject));
+  const isKept = (row: unknown) => !isNamedIn(drop, row, subject);
+  const kept = value.filter(isKept);
   if (kept.length === value.length) return write.variables;
-  return kept.length === 0
-    ? undefined
-    : { ...write.variables, input: { ...fields, [key]: kept } };
+  if (kept.length === 0) return undefined;
+  const input = { ...fields, [key]: kept };
+  const { versions } = subject;
+  const stated: unknown = versions ? fields[versions] : undefined;
+  return {
+    ...write.variables,
+    input:
+      versions && Array.isArray(stated)
+        ? { ...input, [versions]: stated.filter(isKept) }
+        : input,
+  };
 }
 
 /** The row `withoutSubjects` takes out at each place of a write's batch; null where one stays. */

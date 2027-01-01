@@ -106,7 +106,7 @@ export const reconcileBatchMoveReplay: Reconciler = (
   });
 };
 
-type CompletionPayload = Extract<
+export type CompletionPayload = Extract<
   CompleteShoppingListMutation['completeShoppingList'],
   { __typename: 'CompleteShoppingListPayload' }
 >;

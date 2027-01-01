@@ -38,7 +38,11 @@ import {
   reconcileShoppingCreateReplay,
   tellUnmovedLines,
 } from './replayReconcilers';
-import { ListStatus, StoreDepartment } from '#graphql/generated/schemaTypes';
+import {
+  ListStatus,
+  StoreDepartment,
+  type BulkRemoveItemsFromShoppingListInput,
+} from '#graphql/generated/schemaTypes';
 import { unitsReadIn } from '#entities/unit/unitData';
 import { addedLineFields } from './editedLineFields';
 import { restatedFigures } from './lineFigures';
@@ -812,12 +816,15 @@ export const removeItemFromShoppingListWrite = defineRowWrite(
     gone: settleGoneRow(SHOPPING_LIST_ITEM_TABLE),
   },
 );
+/** The versions a removal states, beside the ids of its lines. */
+const LINE_VERSIONS =
+  'versions' satisfies keyof BulkRemoveItemsFromShoppingListInput;
 export const bulkRemoveItemsFromShoppingListWrite = defineRowWrite(
   BulkRemoveItemsFromShoppingListDocument,
   {
-    subject: { key: 'ids', deletes: true },
+    subject: { key: 'ids', deletes: true, versions: LINE_VERSIONS },
     rows: removeRowsMutator,
-    refusedRows: keepElements('ids', inputs => inputs),
+    refusedRows: keepElements('ids', inputs => inputs, LINE_VERSIONS),
   },
 );
 export const correctPurchasedItemsStoreWrite = defineRowWrite(

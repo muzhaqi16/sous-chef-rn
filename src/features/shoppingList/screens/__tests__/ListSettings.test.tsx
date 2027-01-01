@@ -811,6 +811,10 @@ describe('its status, repeats, reminder and template', () => {
       {
         input: {
           ids: [movedLineId('sl2', 'eggs'), movedLineId('sl2', 'milk')],
+          versions: ['eggs', 'milk'].map(id => ({
+            id: movedLineId('sl2', id),
+            version: 1,
+          })),
         },
       },
     ]);
@@ -833,6 +837,15 @@ describe('its status, repeats, reminder and template', () => {
                 {
                   shoppingListItemId: 'milk',
                   didSucceed: true,
+                  landedVersion: 5,
+                  lineBeforeMerge: {
+                    isPurchased: false,
+                    notes: 'Oat',
+                    packageSize: { value: 500, unit: { id: 'unit-ml' } },
+                    quantity: { value: 2, unitId: 'unit-pc' },
+                    quantityInput: '2',
+                    unitPrice: null,
+                  },
                   // Of another package size than the moved one: it keeps none.
                   shoppingListItem: {
                     id: 'milk2',
@@ -911,12 +924,16 @@ describe('its status, repeats, reminder and template', () => {
     id?: string;
     quantity: number;
     version: number;
+    /** What the move left it at, where the answer reads it changed since. */
+    landedVersion?: number;
+    /** What the list showed of it before, if it did. */
+    had?: { quantity: number; isPurchased?: boolean };
   }
 
   /** One pack of beans moved to `camping`, where the server lands it as told. */
   const movesBeans = async (
     camping: Seed,
-    { id = 'beans2', quantity, version }: Landed,
+    { id = 'beans2', quantity, version, landedVersion, had }: Landed,
   ) => {
     const server = openSettings(
       {
@@ -942,6 +959,17 @@ describe('its status, repeats, reminder and template', () => {
                 {
                   shoppingListItemId: 'beans',
                   didSucceed: true,
+                  landedVersion: landedVersion ?? version,
+                  lineBeforeMerge: had
+                    ? {
+                        isPurchased: had.isPurchased ?? false,
+                        notes: null,
+                        packageSize: null,
+                        quantity: { value: had.quantity, unitId: 'unit-pc' },
+                        quantityInput: null,
+                        unitPrice: null,
+                      }
+                    : null,
                   shoppingListItem: {
                     id,
                     itemName: 'Beans',
@@ -954,7 +982,12 @@ describe('its status, repeats, reminder and template', () => {
                     },
                     quantityInput: null,
                     notes: null,
+                    brand: null,
+                    packageSize: null,
+                    priceEstimate: { unitPrice: null },
                     purchaseInfo: { isPurchased: false },
+                    storeInfo: { preferredStore: null },
+                    unitLabel: null,
                     version,
                   },
                 },
@@ -984,14 +1017,14 @@ describe('its status, repeats, reminder and template', () => {
     [
       'the device had yet to see',
       undefined,
-      { quantity: 4, version: 2 },
+      { quantity: 4, version: 7, had: { quantity: 3 } },
       undefined,
       3,
     ],
     [
       'was added to and noted on since',
       { quantity: 3, version: 1 },
-      { quantity: 4, version: 2 },
+      { quantity: 4, version: 2, had: { quantity: 3 } },
       { quantity: 6, notes: 'Red ones', version: 3 },
       5,
     ],
@@ -1030,17 +1063,42 @@ describe('its status, repeats, reminder and template', () => {
     },
   );
 
-  it.each<[string, Landed, Parameters<typeof campingWith>[0]]>([
-    ['the list may have had already', { quantity: 1, version: 7 }, undefined],
+  it.each<
+    [
+      string,
+      Parameters<typeof campingWith>[0],
+      Landed,
+      Parameters<typeof campingWith>[0],
+    ]
+  >([
+    [
+      'had been bought there',
+      { bought: true, quantity: 9 },
+      { quantity: 1, version: 2, had: { quantity: 9, isPurchased: true } },
+      undefined,
+    ],
+    [
+      'had been bought there, which the device had yet to see',
+      undefined,
+      { quantity: 1, version: 7, had: { quantity: 9, isPurchased: true } },
+      undefined,
+    ],
+    [
+      'was added to before the answer came',
+      undefined,
+      { quantity: 6, version: 8, landedVersion: 7, had: { quantity: 3 } },
+      undefined,
+    ],
     [
       'was noted on since',
+      undefined,
       { id: MADE, quantity: 1, version: 1 },
       { id: MADE, quantity: 1, notes: 'Red ones', version: 2 },
     ],
   ])(
     'leaves a line on the other list that %s with Undo, and says so',
-    async (_label, landed, since) => {
-      const server = await movesBeans(campingWith(), landed);
+    async (_label, before, landed, since) => {
+      const server = await movesBeans(campingWith(before), landed);
       if (since) act(() => seedDevice(campingWith(since)));
       await settledInAct(pressUndo);
       await settledInAct(() => undefined);
@@ -1059,6 +1117,40 @@ describe('its status, repeats, reminder and template', () => {
       );
     },
   );
+
+  it('takes a line the move brought back off the other list with Undo only as the device last saw it', async () => {
+    const server = await movesBeans(campingWith(), { quantity: 1, version: 7 });
+    // Saved again since, holding what the move left it with.
+    act(() => seedDevice(campingWith({ quantity: 1, version: 8 })));
+    server.answers(BulkRemoveItemsFromShoppingListDocument, {
+      bulkRemoveItemsFromShoppingList: {
+        __typename: 'BulkRemoveItemsFromShoppingListPayload',
+        results: [
+          {
+            shoppingListItemId: 'beans2',
+            didSucceed: false,
+            failure: { code: 'VERSION_CONFLICT' },
+          },
+        ],
+      },
+    });
+    await settledInAct(pressUndo);
+    await server.answered(BulkRemoveItemsFromShoppingListDocument);
+    await settledInAct(() => undefined);
+
+    expect(
+      server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
+    ).toMatchObject([
+      { input: { ids: ['beans2'], versions: [{ id: 'beans2', version: 8 }] } },
+    ]);
+    // Someone changed it since, which this device has yet to see.
+    expect(toastService.success).toHaveBeenLastCalledWith(
+      [
+        t('shoppingListScreens.restoredToast', NAMED),
+        t('unboughtItems.alsoKept', { count: 1, name: 'Camping' }),
+      ].join('. '),
+    );
+  });
 
   it('keeps on the other list, with Undo, only what could not be brought back', async () => {
     const server = openSettings(
@@ -1100,6 +1192,8 @@ describe('its status, repeats, reminder and template', () => {
     const madeLine = (listId: string, id: string, itemName: string) => ({
       shoppingListItemId: id,
       didSucceed: true,
+      landedVersion: 1,
+      lineBeforeMerge: null,
       shoppingListItem: {
         id: movedLineId(listId, id),
         itemName,
@@ -1200,7 +1294,7 @@ describe('its status, repeats, reminder and template', () => {
     );
   });
 
-  it('offers no Undo where the list picked had bought one of them', async () => {
+  it('offers no Undo where the list picked had bought one of them, until the server says what became of it', async () => {
     const server = openSettings(
       { lines: TWO_LEFT },
       {

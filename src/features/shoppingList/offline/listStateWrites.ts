@@ -7,6 +7,7 @@ import { ListStatus } from '#graphql/generated/schemaTypes';
 import { currencyAmountInputOf } from '#entities/currency/moneyInput';
 import { advanceRecurringDate } from '#features/shoppingList/utils/nextRecurringList';
 import { useHeldListWrite } from './listWrites';
+import { type LineMoved, linesMovedIn } from './unboughtMove';
 import {
   cancelRecurringWrite,
   completeShoppingListWrite,
@@ -22,7 +23,7 @@ import {
 // version the device holds as it sends; a list it does not hold fails unsent.
 // Each resolves whether the change stands.
 
-const stands = (status: SettleStatus) => status !== 'failed';
+const stands = ({ status }: { status: SettleStatus }) => status !== 'failed';
 
 export function useMarkListDefault(settle: WriteSettle) {
   const { send } = useHeldListWrite(markShoppingListAsDefaultWrite, settle);
@@ -40,42 +41,55 @@ interface Completion {
   totalCost?: Money | null;
   /** Now unless stated; null keeps the time the server recorded. */
   completedAt?: string | null;
-  /** The list what was not bought moves to; without one it stays. */
-  moveUnboughtTo?: string;
 }
 
 export function useCompleteList(settle: WriteSettle) {
   const { send, sending } = useHeldListWrite(completeShoppingListWrite, settle);
-  const complete = async (
+  const sendCompletion = (
     listId: string,
-    { totalCost, completedAt: statedAt, moveUnboughtTo }: Completion = {},
+    { totalCost, completedAt: statedAt }: Completion = {},
+    moveUnboughtTo?: string,
   ) => {
     const completedAt =
       statedAt === undefined ? new Date().toISOString() : statedAt;
     const totalPrice = totalCost && currencyAmountInputOf(totalCost);
-    return stands(
-      await send(listId, list => ({
-        input: {
-          id: listId,
-          version: list.version,
-          completedAt,
-          ...(totalPrice && { totalPrice }),
-          ...(moveUnboughtTo && {
-            moveUnboughtToShoppingListId: moveUnboughtTo,
-          }),
-        },
-        fields: {
-          status: ListStatus.Completed,
-          completedAt,
-          ...(totalPrice && {
-            totalPrice: { __typename: 'CurrencyAmount', ...totalPrice },
-            currencyCode: totalPrice.currencyCode,
-          }),
-        },
-      })),
-    );
+    return send(listId, list => ({
+      input: {
+        id: listId,
+        version: list.version,
+        completedAt,
+        ...(totalPrice && { totalPrice }),
+        ...(moveUnboughtTo && {
+          moveUnboughtToShoppingListId: moveUnboughtTo,
+        }),
+      },
+      fields: {
+        status: ListStatus.Completed,
+        completedAt,
+        ...(totalPrice && {
+          totalPrice: { __typename: 'CurrencyAmount', ...totalPrice },
+          currencyCode: totalPrice.currencyCode,
+        }),
+      },
+    }));
   };
-  return { complete, sending };
+  return {
+    /** What was not bought stays on it. */
+    complete: async (listId: string, completion?: Completion) =>
+      stands(await sendCompletion(listId, completion)),
+    /**
+     * Moves what was not bought to the list `targetId`. Resolves what the
+     * server answered for each line, none while it has yet to; null refused.
+     */
+    completeInto: async (
+      listId: string,
+      targetId: string,
+    ): Promise<readonly LineMoved[] | null> => {
+      const settled = await sendCompletion(listId, {}, targetId);
+      return stands(settled) ? linesMovedIn(settled.data) : null;
+    },
+    sending,
+  };
 }
 
 export function useReactivateList(settle: WriteSettle) {

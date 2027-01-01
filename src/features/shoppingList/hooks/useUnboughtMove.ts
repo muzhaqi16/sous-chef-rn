@@ -30,12 +30,12 @@ type CompletedList = Pick<ListDetail, 'id' | 'name' | 'homeId'>;
 /** Completes a list with its unbought items moved to another, and puts them back. */
 export function useUnboughtMove() {
   const { t } = useTranslation('shoppingList');
-  const { completeList, completing } = useCompleteShoppingList();
+  const { completeListInto, completing } = useCompleteShoppingList();
   const { createShoppingList, loading: creating } = useCreateShoppingList(
     t('shoppingListScreens.failedToComplete'),
   );
   const { addLines } = useAddShoppingRows();
-  const { removeLines } = useRemoveListLines({
+  const { removeUnchanged } = useRemoveListLines({
     refused: t('unboughtItems.notTakenOff'),
   });
   const editLine = useEditLineFields();
@@ -56,8 +56,8 @@ export function useUnboughtMove() {
     targetId: string,
   ): Promise<UnboughtMove | null> => {
     const before = beforeMove(listId, targetId);
-    const completed = await completeList(listId, { moveUnboughtTo: targetId });
-    return completed ? unboughtMoveSince(before) : null;
+    const answered = await completeListInto(listId, targetId);
+    return answered && unboughtMoveSince(before, answered);
   };
 
   /**
@@ -117,10 +117,9 @@ export function useUnboughtMove() {
     const landings = stillToBuy(moved);
     const back = await addBack(listId, target, landings);
     const { made, edits, kept } = takeOffOf(target.id, back);
-    let isDone = back.length === landings.length;
-    if (made.length > 0) {
-      isDone = (await removeLines(target.id, made)) && isDone;
-    }
+    // One changed since in a way this device has yet to see stays as well.
+    const changed = await removeUnchanged(target.id, made);
+    let isDone = back.length === landings.length && changed !== null;
     for (const { id, edit } of edits) {
       const isOff = await editLine(
         id,
@@ -131,8 +130,9 @@ export function useUnboughtMove() {
       isDone = isOff && isDone;
     }
     if (!isDone) return null;
-    if (kept > 0) {
-      return [t('unboughtItems.alsoKept', { count: kept, name: target.name })];
+    const count = kept + (changed ?? 0);
+    if (count > 0) {
+      return [t('unboughtItems.alsoKept', { count, name: target.name })];
     }
     return target.isNew ? [t('unboughtItems.newListKept')] : [];
   };

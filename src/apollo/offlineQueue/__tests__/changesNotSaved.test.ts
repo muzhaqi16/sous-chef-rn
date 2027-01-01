@@ -1307,6 +1307,59 @@ describe('a kept change', () => {
     expect(queueStore.getRefused()).toEqual([]);
   });
 
+  it('goes out on a retry for the line of a removal kept alone, at the version the device holds by then', async () => {
+    const answer = (...lines: { id: string; isGone: boolean }[]) =>
+      recordMock(BulkRemoveItemsFromShoppingListDocument, {
+        data: {
+          bulkRemoveItemsFromShoppingList: {
+            __typename: 'BulkRemoveItemsFromShoppingListPayload',
+            results: lines.map(({ id, isGone }) => ({
+              shoppingListItemId: id,
+              didSucceed: isGone,
+              failure: isGone ? null : { code: ErrorCode.VersionConflict },
+            })),
+            shoppingList: { id: 'list-1' },
+          },
+        },
+        maxUsageCount: 1,
+      });
+    const last = answer({ id: 'milk', isGone: true });
+    const client = serverAnswers(
+      answer({ id: 'soap', isGone: true }, { id: 'milk', isGone: false }),
+      last,
+    );
+    landLines('list-1', [listLine('soap', 'soap'), listLine('milk', 'milk')]);
+    queueWrite(
+      client,
+      { id: EDIT },
+      BulkRemoveItemsFromShoppingListDocument,
+      {
+        shoppingListId: 'list-1',
+        ids: ['soap', 'milk'],
+        versions: ['soap', 'milk'].map(id => ({ id, version: 1 })),
+      },
+      { listId: 'list-1' },
+    );
+    await drain();
+    const [kept, ...others] = queueStore.getRefused();
+    expect(others).toEqual([]);
+    // The feed brings what another member changed of it.
+    landLines('list-1', [{ ...listLine('milk', 'milk'), version: 4 }]);
+
+    await retryRefusedChange(kept!.id);
+
+    expect(last.fired).toEqual([
+      {
+        input: {
+          shoppingListId: 'list-1',
+          ids: ['milk'],
+          versions: [{ id: 'milk', version: 4 }],
+        },
+      },
+    ]);
+    expect(queueStore.getRefused()).toEqual([]);
+  });
+
   it('sends nothing once discarded', async () => {
     const never = accepted(6, {});
     await refuse(never);

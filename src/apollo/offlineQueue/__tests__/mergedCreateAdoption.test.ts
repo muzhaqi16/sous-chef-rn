@@ -617,6 +617,7 @@ describe("a merged create's queued writes", () => {
       queueAfterCreate('clear', BulkRemoveItemsFromShoppingListDocument, {
         shoppingListId: 'list-1',
         ids: ['minted-2', 'sli-1'],
+        versions: ['minted-2', 'sli-1'].map(id => ({ id, version: 1 })),
       });
       return Promise.resolve(shoppingMerge);
     });
@@ -626,7 +627,13 @@ describe("a merged create's queued writes", () => {
 
     expect(queueStore.getMutation('clear')).toMatchObject({
       status: QueueStatus.PENDING,
-      variables: { input: { shoppingListId: 'list-1', ids: ['sli-1'] } },
+      variables: {
+        input: {
+          shoppingListId: 'list-1',
+          ids: ['sli-1'],
+          versions: [{ id: 'sli-1', version: 1 }],
+        },
+      },
     });
     expect(failed).not.toHaveBeenCalled();
     expect(kept).toHaveBeenCalledTimes(1);

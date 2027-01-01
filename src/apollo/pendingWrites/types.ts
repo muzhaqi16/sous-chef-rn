@@ -27,6 +27,11 @@ export interface WriteSubject {
   deletes?: true | 'afterChanges';
   /** Whose version the input states, where not its own: the row `orderedBy` names. */
   versionOf?: 'orderedBy';
+  /**
+   * The input field listing the rows' versions, where the list names them by id
+   * alone. The server refuses a write with one for a row it does not name.
+   */
+  versions?: string;
 }
 
 /**
