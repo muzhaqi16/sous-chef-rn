@@ -34,7 +34,10 @@ async function gql(query, variables = {}) {
     headers: {
       'content-type': 'application/json',
       'apollo-require-preflight': 'true',
-      ...(token && { authorization: `Bearer ${token}` }),
+      ...(token && {
+        authorization: `Bearer ${token}`,
+        'idempotency-key': `"${crypto.randomUUID()}"`,
+      }),
     },
     body: JSON.stringify({ query, variables }),
   });
@@ -121,18 +124,19 @@ token = login.login.session?.accessToken;
 if (!token) throw new Error(`Login refused: ${login.login.__typename}`);
 
 const {
-  me: { homesConnection: homes },
+  me: { membershipsConnection: memberships },
 } = await gql(
-  '{ me { id homesConnection(first: 10){ edges { node { id name } } } } }',
+  '{ me { id membershipsConnection(first: 10){ edges { node { home { id name } } } } } }',
 );
-if (homes.edges.length && !RESET) {
+const homes = memberships.edges.map(e => e.node.home);
+if (homes.length && !RESET) {
   throw new Error(
-    `${EMAIL} already has ${homes.edges
-      .map(e => e.node.name)
+    `${EMAIL} already has ${homes
+      .map(home => home.name)
       .join(', ')}; rerun with --reset`,
   );
 }
-for (const { node } of homes.edges) {
+for (const node of homes) {
   payload(
     (
       await gql(
@@ -177,7 +181,7 @@ for (const [
     pantryId,
     item: { id },
     today: day(0),
-    quantity: { measured: { value: quantity, unit: { symbol } } },
+    stockAmount: { measured: { value: quantity, unit: { symbol } } },
     expiresOn: day(expiresIn),
     storage: { storageState, storageLocation: { name: location } },
     ...(minQuantity && {
