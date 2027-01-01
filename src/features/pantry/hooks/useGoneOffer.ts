@@ -1,6 +1,7 @@
 import type { ToastOptions } from '#platform/presenters';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { heldListHomeId } from '#entities/shoppingList/shoppingListData';
+import { useNowOutText } from '#features/catalog/hooks/useNowOutText';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
 import { datedStacksNow } from '#features/pantry/offline/stockCheckData';
@@ -32,6 +33,7 @@ export function useGoneOffer(): (food: ListedFood) => GoneOffer | undefined {
   const homeId = useSelectedHomeId();
   const pantryId = useSelectedPantryId();
   const answerStockCheck = useStockCheckAnswer();
+  const nowOutText = useNowOutText();
 
   return ({ listId, itemId, name }) => {
     if (!enabled || !canEditItems) return undefined;
@@ -49,7 +51,9 @@ export function useGoneOffer(): (food: ListedFood) => GoneOffer | undefined {
       const [first] = refused;
       if (first) alertService.alert(t('labels.error'), first.why);
       if (first || unsent.length > 0) return;
-      toastService.success(t('goneOffer.done', { name }));
+      toastService.success(t('goneOffer.done', { name }), {
+        detail: nowOutText(stacks.map(({ id }) => id)) ?? undefined,
+      });
     };
 
     Telemetry.trackEvent('gone_offer_shown');
