@@ -137,7 +137,11 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
               </View>
               <View style={styles.nutritionHeaderRight}>
                 <SkeletonBase width={80} height={14} borderRadius={4} />
-                <Icon name="chevron-down" size="sm" tone="border" />
+                <Icon
+                  name={pane.hasRoom ? 'chevron-forward' : 'chevron-down'}
+                  size="sm"
+                  tone="border"
+                />
               </View>
             </View>
             {sections}

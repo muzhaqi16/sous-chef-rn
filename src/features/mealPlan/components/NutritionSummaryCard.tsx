@@ -7,6 +7,7 @@ import {
   type NutritionFiguresProps,
 } from './NutritionFigures';
 import { NutritionHeading } from './NutritionHeading';
+import { Reveal } from '#components/atoms/Reveal';
 import type { NutritionSummary } from '#entities/mealPlan/domain/planFigures';
 
 interface NutritionSummaryCardProps
@@ -55,10 +56,11 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
       <NutritionHeading
         note={isOpen ? undefined : foldedNote}
         expanded={isOpen}
+        opensBeside={!!onOpenBeside}
         onPress={onOpenBeside ?? (() => setExpanded(prev => !prev))}
       />
 
-      {isOpen ? (
+      <Reveal open={isOpen}>
         <View style={styles.body}>
           <NutritionFigures
             nutritionSummary={nutritionSummary}
@@ -67,7 +69,7 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
             onSetGoals={onSetGoals}
           />
         </View>
-      ) : null}
+      </Reveal>
     </View>
   );
 };

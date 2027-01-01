@@ -75,7 +75,8 @@ A tablet shows the same one day, with its nutrition standing open beside the mea
 serving of its meal. Breakfast, lunch, snack and dinner keep their places there on any
 day: one with no meal is an `EmptyMealPlace`, which adds one. Its heading folds the
 nutrition to one line over the meals, in the page's column, until it is pressed again;
-the device keeps the choice (`nutritionBesideMeals`). `useNutritionPane` decides: a window at
+the line's chevron points right, where the panel comes in, and the panel's back at the
+meals. The device keeps the choice (`nutritionBesideMeals`). `useNutritionPane` decides: a window at
 least 696 wide and 480 tall, wider as the text is larger, so a phone on its side and
 half a tablet fold the nutrition over the meals as an upright phone does. The pane
 keeps its place while the figures load, and without an account, which has none, there

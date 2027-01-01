@@ -30,6 +30,7 @@ export const NutritionPanel: React.FC<NutritionPanelProps> = ({
     <>
       <NutritionHeading
         expanded
+        opensBeside
         onPress={nutritionSummary ? onFold : undefined}
         pulled
       />

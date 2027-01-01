@@ -155,7 +155,9 @@ it), `CollapsibleChipPicker` (Consume's Purpose), `UnitPicker`'s "More" units, t
 code row (Share List, public sharing on and off), the Homes create/join form and Store
 mode's store field.
 
-**Small enter/exit toggles:** `StorageLocationAdvancedSection`, `EmptyState`, `HomeStats`
+**Small enter/exit toggles:** `StorageLocationAdvancedSection`, `EmptyState`, `HomeStats`,
+and the nutrition beside a day's meals on a tablet (`DayMealList`), which slides in when
+its line is pressed and stands there at once when the tab opens
 
 ## Shared element transitions
 

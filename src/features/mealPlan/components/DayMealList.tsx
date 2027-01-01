@@ -1,5 +1,9 @@
 import React from 'react';
 import { View } from 'react-native';
+import Animated, {
+  FadeInRight,
+  LayoutAnimationConfig,
+} from 'react-native-reanimated';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
@@ -12,6 +16,7 @@ import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import type { ServingNutrition } from '#entities/mealPlan/domain/planFigures';
 import { useScrollClearance } from '#hooks/ui/useScrollClearance';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { motion } from '#theme/motion';
 
 interface DayMealListProps {
   selectedDate: Date;
@@ -125,9 +130,17 @@ export const DayMealList: React.FC<DayMealListProps> = ({
           >
             {meals}
           </View>
-          {hasSidePane ? (
-            <View style={dayPaneStyles.sidePane}>{sidePane}</View>
-          ) : null}
+          {/* A pane open from the start stands there at once. */}
+          <LayoutAnimationConfig skipEntering>
+            {hasSidePane ? (
+              <Animated.View
+                entering={FadeInRight.duration(motion.timing.STANDARD)}
+                style={dayPaneStyles.sidePane}
+              >
+                {sidePane}
+              </Animated.View>
+            ) : null}
+          </LayoutAnimationConfig>
         </View>
       ) : (
         meals

@@ -28,6 +28,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { pressAdd, renderTabOnDevice } from '#/test-utils/builders/homeTabs';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { laysOut } from '#/test-utils/builders/layout';
 import { noShoppingLists } from '#/test-utils/builders/shoppingList';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
@@ -1003,6 +1004,7 @@ describe('a day on a tablet', () => {
     ['a phone on its side', { width: 915, height: 411 }],
     ['text too large for two columns', { ...TABLET, fontScale: 1.4 }],
   ])('folds it over the meals, as on a phone: %s', async (_where, window) => {
+    laysOut();
     windowIs(TABLET);
     await openWithFigures();
 

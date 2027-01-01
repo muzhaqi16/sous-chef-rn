@@ -10,6 +10,8 @@ interface NutritionHeadingProps {
   /** What the folded nutrition comes to. */
   note?: string;
   expanded: boolean;
+  /** Whether it opens beside the meals, not under this heading. */
+  opensBeside?: boolean;
   /** Absent while there is nothing to open. */
   onPress?: () => void;
   /** Measured to its text, its press reaching past it, to stand level with a meal's. */
@@ -20,6 +22,7 @@ interface NutritionHeadingProps {
 export const NutritionHeading: React.FC<NutritionHeadingProps> = ({
   note,
   expanded,
+  opensBeside = false,
   onPress,
   pulled = false,
 }) => {
@@ -42,7 +45,11 @@ export const NutritionHeading: React.FC<NutritionHeadingProps> = ({
       accessibilityState={{ expanded }}
     >
       {words}
-      <ExpandChevron expanded={expanded} tone="textTertiary" />
+      <ExpandChevron
+        expanded={expanded}
+        opens={opensBeside ? 'right' : 'below'}
+        tone="textTertiary"
+      />
     </Pressable>
   ) : (
     <View style={style}>{words}</View>
