@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import {
   Camera,
   useCameraDevices,
+  type InterruptionReason,
   type TorchMode,
 } from 'react-native-vision-camera';
 import { useFocusEffect } from '@react-navigation/native';
@@ -82,6 +83,8 @@ export const BarcodeScannerScreen: React.FC<
   // start/stop are both asynchronous. Track the session's own started/stopped
   // events so a command issued mid-transition is deferred rather than rejected.
   const [isSessionRunning, setIsSessionRunning] = useState(false);
+  // iPadOS turns the camera off for an app that doesn't fill the screen.
+  const [needsFullScreen, setNeedsFullScreen] = useState(false);
 
   // For a pantry each package joins its list and the camera reads on; for a
   // shopping list or store mode the first one read opens its card.
@@ -202,6 +205,8 @@ export const BarcodeScannerScreen: React.FC<
     return () => {
       setIsActive(false);
       setScanning(false);
+      // The app may fill the screen by the time the scanner is back.
+      setNeedsFullScreen(false);
     };
   });
 
@@ -254,6 +259,11 @@ export const BarcodeScannerScreen: React.FC<
     setIsSessionRunning(false);
     // Leave the next session dark rather than resuming with the torch lit.
     setTorch(undefined);
+  };
+  const handleInterruptionStarted = (reason: InterruptionReason) => {
+    if (reason === 'video-device-not-available-with-multiple-foreground-apps') {
+      setNeedsFullScreen(true);
+    }
   };
   const handleCameraError = (error: Error) => {
     logger.error('[BarcodeScanner] Camera error:', error);
@@ -328,16 +338,22 @@ export const BarcodeScannerScreen: React.FC<
         torchMode={isSessionRunning ? torch : undefined}
         onStarted={handleSessionStarted}
         onStopped={handleSessionStopped}
+        onInterruptionStarted={handleInterruptionStarted}
+        onInterruptionEnded={() => setNeedsFullScreen(false)}
         onError={handleCameraError}
         enableNativeZoomGesture
       />
 
-      <ThemedBarcodeMask
-        width={280}
-        height={200}
-        showAnimatedLine={isScanning}
-        lineAnimationDuration={2000}
-      />
+      {needsFullScreen ? (
+        <NeedsFullScreen />
+      ) : (
+        <ThemedBarcodeMask
+          width={280}
+          height={200}
+          showAnimatedLine={isScanning}
+          lineAnimationDuration={2000}
+        />
+      )}
 
       <View style={styles.header}>
         <IconButton
@@ -364,6 +380,9 @@ export const BarcodeScannerScreen: React.FC<
               ? t('barcodeScanner.flashOff')
               : t('barcodeScanner.flashOn')
           }
+          disabledReason={
+            device.hasTorch ? undefined : t('barcodeScanner.noFlash')
+          }
         />
       </View>
 
@@ -375,9 +394,24 @@ export const BarcodeScannerScreen: React.FC<
           onDone={() => toScanReview({ pantryId: listPantryId })}
         />
       ) : (
-        <ScanInstructions isScanning={isScanning} />
+        !needsFullScreen && <ScanInstructions isScanning={isScanning} />
       )}
       {sheet}
+    </View>
+  );
+};
+
+/** In place of the picture, while the system withholds the camera. */
+const NeedsFullScreen: React.FC = () => {
+  const { t } = useTranslation('barcode');
+  return (
+    <View style={styles.needsFullScreen}>
+      <Text role="heading" align="center" style={styles.messageText}>
+        {t('barcodeScanner.needsFullScreen.title')}
+      </Text>
+      <Text role="body" align="center" style={styles.messageText}>
+        {t('barcodeScanner.needsFullScreen.body')}
+      </Text>
     </View>
   );
 };
@@ -435,6 +469,13 @@ const styles = StyleSheet.create((theme, rt) => ({
     backgroundColor: theme.colors.black,
     paddingHorizontal: theme.spacing.lg,
     gap: theme.spacing.md,
+  },
+  needsFullScreen: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    backgroundColor: theme.colors.black,
+    paddingHorizontal: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
   messageText: {
     color: theme.colors.onScrim,

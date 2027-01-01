@@ -2,7 +2,12 @@
   "barcodeScanner": {
     "closeScanner": "Mbyll skanerin",
     "flashOn": "Ndiz blicin",
-    "flashOff": "Fik blicin"
+    "flashOff": "Fik blicin",
+    "noFlash": "Kjo pajisje nuk ka blic",
+    "needsFullScreen": {
+      "title": "Kamera ka nevojë për gjithë ekranin",
+      "body": "Vendose aplikacionin në ekran të plotë për të skanuar."
+    }
   },
   "barcode": {
     "itemNotFound": "Artikulli nuk u gjet",

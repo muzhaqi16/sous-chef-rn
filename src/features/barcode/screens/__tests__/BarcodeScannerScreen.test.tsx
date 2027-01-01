@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import type { CameraDevice, CameraProps } from 'react-native-vision-camera';
 import { aPantry } from '#/test-utils/builders/pantry';
 import {
   renderScreenOnDevice,
@@ -43,24 +44,20 @@ import { BarcodeScannerScreen } from '../BarcodeScannerScreen';
 
 const t = translateIn('barcode');
 
-interface CameraProps {
-  isActive?: boolean;
-  torchMode?: 'on' | 'off';
-  onStarted?: () => void;
-  onStopped?: () => void;
-}
+type Device = Pick<CameraDevice, 'position' | 'hasTorch'>;
+const BACK_CAMERA: Device = { position: 'back', hasTorch: true };
 
 /** The native camera: the props the screen last gave it, and its devices. */
-const mockCamera: { props: CameraProps; devices: { position: string }[] } = {
+const mockCamera: { props: Partial<CameraProps>; devices: Device[] } = {
   props: {},
-  devices: [{ position: 'back' }],
+  devices: [],
 };
 /** The native code scanner: what the screen hands it to call on a read. */
 const mockScanner: {
   onObjectsScanned?: (objects: { type: string; value: string }[]) => void;
 } = {};
 jest.mock('react-native-vision-camera', () => ({
-  Camera: (props: CameraProps) => {
+  Camera: (props: Partial<CameraProps>) => {
     mockCamera.props = props;
     return null;
   },
@@ -147,7 +144,7 @@ const scan = (...values: string[]) => {
 beforeEach(() => {
   jest.restoreAllMocks();
   jest.clearAllMocks();
-  mockCamera.devices = [{ position: 'back' }];
+  mockCamera.devices = [BACK_CAMERA];
   mockCamera.props = {};
 });
 
@@ -317,6 +314,24 @@ describe('the torch', () => {
 
     expect(mockCamera.props.torchMode).toBeUndefined();
   });
+
+  it('is off, and says why, on a camera with no light, which still scans', async () => {
+    mockCamera.devices = [{ ...BACK_CAMERA, hasTorch: false }];
+    await openScanner();
+    act(() => {
+      mockCamera.props.onStarted?.();
+    });
+
+    const button = screen.getByRole('button', {
+      name: new RegExp(t('barcodeScanner.noFlash')),
+    });
+    expect(button).toBeDisabled();
+    await userEvent.setup().press(button);
+    expect(mockCamera.props.torchMode).toBeUndefined();
+
+    scan('051500255162');
+    expect(screen.getByText(resultFor('051500255162'))).toBeVisible();
+  });
 });
 
 describe('packages scanned for a pantry', () => {
@@ -435,6 +450,35 @@ describe('packages scanned for a pantry', () => {
 
     expect(screen.getByText('800 g')).toBeVisible();
     expect(screen.getByText(totals(2, 2))).toBeVisible();
+  });
+
+  it('says the camera needs the full screen while the system withholds it, and goes on after', async () => {
+    const { server } = await scanForPantry();
+    const needsFullScreen = () =>
+      screen.queryByText(t('barcodeScanner.needsFullScreen.title'));
+    const interrupt = () =>
+      act(() => {
+        mockCamera.props.onInterruptionStarted?.(
+          'video-device-not-available-with-multiple-foreground-apps',
+        );
+      });
+
+    interrupt();
+    expect(needsFullScreen()).toBeVisible();
+    expect(screen.queryByText(t('status.scanning'))).toBeNull();
+    act(() => mockCamera.props.onInterruptionEnded?.());
+    expect(needsFullScreen()).toBeNull();
+
+    await held(TOMATO_CODE);
+    await server.answered(ItemByLookupDocument);
+    interrupt();
+    expect(needsFullScreen()).toBeVisible();
+    expect(countOf('Tomatoes')).toBe('1');
+
+    act(() => mockCamera.props.onInterruptionEnded?.());
+    await held(TOMATO_CODE);
+    expect(needsFullScreen()).toBeNull();
+    expect(countOf('Tomatoes')).toBe('2');
   });
 
   it('says what packs of several hold', async () => {
