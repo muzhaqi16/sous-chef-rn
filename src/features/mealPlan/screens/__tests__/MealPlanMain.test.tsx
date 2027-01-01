@@ -22,6 +22,7 @@ import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import { theKitchenUnits } from '#/test-utils/builders/reference';
 import {
+  apiBecameReachable,
   EdgeServer,
   standIn,
   standInText,
@@ -126,6 +127,8 @@ interface Visit {
   weekPlanner?: boolean;
   /** The change feed runs, reading what the account reaches. */
   feed?: boolean;
+  /** What the device shows is asked again once the API can be reached. */
+  resync?: boolean;
 }
 
 async function openPlans(
@@ -136,6 +139,7 @@ async function openPlans(
     cookSheet = false,
     weekPlanner,
     feed = false,
+    resync = false,
   }: Visit = {},
 ) {
   renderTabOnDevice(
@@ -160,6 +164,7 @@ async function openPlans(
         ...(weekPlanner === undefined ? {} : { weekPlanner }),
       },
       feed,
+      resync,
     },
   );
   await act(async () => undefined);
@@ -864,18 +869,46 @@ describe('the meal plan tab', () => {
   );
 
   // The figures are the server's: offline they say so, never zeros.
-  it('shows the meals offline, and says the nutrition shows once online', async () => {
+  it('shows the meals offline, and the nutrition once online', async () => {
     useStore.setState({ apiReachable: false });
     const server = await openPlans(
-      new EdgeServer().fails(
-        MealPlanFiguresDocument,
-        new Error('Network request failed'),
-      ),
+      new EdgeServer()
+        .fails(MealPlanFiguresDocument, new Error('Network request failed'), {
+          times: 1,
+        })
+        .answers(MealPlanFiguresDocument, {
+          mealPlan: {
+            id: 'plan-1',
+            mealPlanItemsConnection: {
+              edges: [
+                {
+                  node: {
+                    id: 'mpi-1',
+                    usedPantryItems: [],
+                    nutrition: {
+                      calories: 500,
+                      proteinGrams: 30,
+                      carbsGrams: 40,
+                      fatGrams: 12,
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      { resync: true },
     );
     await server.answered(MealPlanFiguresDocument);
 
     expect(screen.getByText('Lasagna')).toBeTruthy();
     expect(screen.getByText(t('mealPlanMain.nutritionNotHeld'))).toBeTruthy();
+
+    await apiBecameReachable();
+    await server.answered(MealPlanFiguresDocument, 2);
+    expect(
+      screen.getByText(t('nutritionSummary.kcalPerServing', { count: 500 })),
+    ).toBeTruthy();
   });
 
   it('opens a month from the calendar toggle', async () => {

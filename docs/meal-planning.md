@@ -99,7 +99,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `useMealPlans`                                                    | The held plans, newest first, and `currentPlan`                                              |
 | `useMealPlan`                                                     | One held plan and its meals; loading while the feed can still bring it                       |
-| `useMealPlanFigures`                                              | `MealPlanFigures` online, re-read when the server changes the plan (`useScopeServerState`)   |
+| `useMealPlanFigures`                                              | `MealPlanFigures` online, re-read when the server changes the plan, and with each resync     |
 | `useActiveMealPlan`                                               | Picks the plan the screen shows and drops a pick that is gone (above)                        |
 | `useMealPlanCalendar`                                             | Selected date, week/month mode, week navigation clamped to the plan's range                  |
 | `useDailyMeals`                                                   | Filters items to the selected day, groups by `MealType`, sorts by name                       |
@@ -138,8 +138,9 @@ NotFoundError | ValidationError`); hooks settle them with `settleMutation` /
 pantry items, generated lists) is read at the server's largest page of meals
 (`MEALS_PAGE_SIZE`, a variable: a literal `first` multiplies the server's cost limit),
 with the later pages after it, as a full month has more meals than one. All of it is
-read again when a feed page or a write's answer lands a row of the plan; until a page
-lands, its meals keep their last figures (`cache/typePolicies.ts`).
+read again when a feed page or a write's answer lands a row of the plan, and with each
+resync, so figures missed offline show once the API is back; until a page lands, its
+meals keep their last figures (`cache/typePolicies.ts`).
 `MealTemplateUsage` is read once for every card when the template browser shows them.
 
 **A planned recipe is held.** Every recipe a held plan or template names is in its
