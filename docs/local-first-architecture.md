@@ -718,7 +718,9 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   (offline→online), `useAppStateLifecycle` (every return to `active`), `onUserChange`,
   `onSessionToken`, the resync's `whenIdle`, `drainAfterPass` (a write queued while a pass runs) and
   the drain-on-recovery above. At drain start, an entry a killed process left PROCESSING goes back to
-  PENDING; a replay times out after 30 s. A network/server error that exhausts in-run retries stays
+  PENDING. An answer, with what it does to the writes still waiting, is stored in one write
+  (`queueStore.atOnce`), so an app closed meanwhile never sends the entry again without them. A replay
+  times out after 30 s. A network/server error that exhausts in-run retries stays
   **PENDING** (never silently FAILED); only a real (validation) error → FAILED.
 - **Failed-mutation entity identity is derived from the cache, not maintained.** The failure
   handler names the entity's `__typename` in its toast, and needs it to evict for a write the rows do not hold;

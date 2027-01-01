@@ -187,6 +187,16 @@ interface ReplayPayload {
   resource?: string;
 }
 
+/** What a replay sent, and what the server answered it. */
+interface ReplayAnswer {
+  variables: OperationVariables;
+  /** Each row it changes, by the version it was sent at. */
+  moved: Map<string, number | undefined>;
+  sentAt: number;
+  data: Record<string, unknown> | null | undefined;
+  payload: ReplayPayload | null | undefined;
+}
+
 /**
  * Replays offline-queued mutations for the signed-in user: auth-aware,
  * user-scoped, dependency-ordered, with bounded retries.
@@ -506,11 +516,6 @@ export class QueueManager {
 
       const result = await this.executeWithTimeout(sending, variables);
 
-      queueStore.updateMutation(mutationId, {
-        status: QueueStatus.SUCCESS,
-        processedAt: Date.now(),
-      });
-
       // Remove after short delay (allows for reconciliation)
       setTimeout(() => queueStore.removeMutation(mutationId), 5000);
 
@@ -667,6 +672,23 @@ export class QueueManager {
     const refusal = committed ? undefined : result.error;
     if (refusal) throw refusal;
 
+    // Stored together: an app closed between would send this again with the
+    // writes its answer dropped gone, and follow that answer without them.
+    queueStore.atOnce(() => {
+      this.takeAnswer(mutation, { variables, moved, sentAt, data, payload });
+      queueStore.updateMutation(mutation.id, {
+        status: QueueStatus.SUCCESS,
+        processedAt: Date.now(),
+      });
+    });
+    return result.data;
+  }
+
+  /** Settles the rows and the writes still waiting; throws what it refuses. */
+  private takeAnswer(
+    mutation: QueuedMutation,
+    { variables, moved, sentAt, data, payload }: ReplayAnswer,
+  ): void {
     // Under errorPolicy 'all' a server refusal RESOLVES as an error union
     // member instead of throwing; without this a rejected replay is marked
     // SUCCESS and dequeued while its rows still show the change.
@@ -675,7 +697,7 @@ export class QueueManager {
       this.rebasePending(mutation, moved, payload);
     }
     const pendingWriteId = mutation.pendingWrite?.id;
-    const pendingWrites = pendingWritesOf(client.cache);
+    const pendingWrites = pendingWritesOf(requireApolloClient().cache);
     if (outcome.status === 'converged') {
       // `AlreadyApplied`: an earlier send committed this op and its row is gone
       // or out of reach, so the root takes nothing. The resync after the drain
@@ -685,7 +707,7 @@ export class QueueManager {
       );
       settleConvergedReplay(mutation.operationName, variables);
       if (pendingWriteId) pendingWrites.drop(pendingWriteId);
-      return result.data;
+      return;
     }
     if (
       outcome.status === 'rejected' &&
@@ -696,7 +718,7 @@ export class QueueManager {
         `✅ Queue: ${mutation.operationName}'s subject is gone — settled locally`,
       );
       if (pendingWriteId) pendingWrites.drop(pendingWriteId);
-      return result.data;
+      return;
     }
     if (outcome.status === 'rejected') {
       throw new ReplayRejectedError(
@@ -733,7 +755,7 @@ export class QueueManager {
       removal: deletesItsSubject(mutation),
     });
     const failedRowCode = refusedRowCode ?? transientBatchRowCode(payload);
-    if (failedRowCode === null) return result.data;
+    if (failedRowCode === null) return;
     const narrowed = narrowToRefusedRows(mutation, payload);
     if (narrowed) queueStore.narrow(mutation.id, narrowed);
     if (refusedRowCode !== null) {

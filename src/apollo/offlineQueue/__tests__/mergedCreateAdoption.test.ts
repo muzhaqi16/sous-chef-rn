@@ -33,6 +33,7 @@ import {
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import {
   AddDietaryRestrictionDocument,
+  RemoveDietaryRestrictionDocument,
   UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
@@ -41,7 +42,7 @@ import { t } from '#i18n';
 import { handleQueueFailure } from '../queueFailureHandler';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { QueueManager } from '../queueManager';
-import { queueStore } from '../queueStore';
+import { QUEUE_STORAGE_KEY, queueStore } from '../queueStore';
 import { QueueStatus } from '../types';
 
 jest.mock('#store', () => ({
@@ -996,6 +997,40 @@ describe('what a merged add leaves to send', () => {
     await new QueueManager().processQueue();
 
     expect(sentInputs()).toEqual([raiseTo(INTOLERANCE), INTOLERANCE]);
+  });
+
+  it('is nothing once the person took it off, wherever the app closes as the answer comes', async () => {
+    queueAdd();
+    queueStore.addMutation(
+      makeQueuedMutation({
+        id: 'removal',
+        ...queuedMutationFor(RemoveDietaryRestrictionDocument),
+        variables: { input: { id: 'minted', expectedSeverity: 'ALLERGY' } },
+        pendingWrite: { id: 'held-removal', inputs: {} },
+        createdAt: NOW + 1,
+      }),
+    );
+    mockClient.mutate.mockResolvedValue(answers.add);
+    const launchAndDrain = () => {
+      mockClient.cache = makeCache();
+      pendingWritesOf(mockClient.cache).restore(queueStore.getPendingWrites());
+      return new QueueManager().processQueue();
+    };
+    const closedOn = new Set<string>();
+    const stop = queueStore.subscribe(() => {
+      closedOn.add(storage.getString(QUEUE_STORAGE_KEY) ?? '');
+    });
+    await launchAndDrain();
+    stop();
+
+    expect(closedOn.size).toBeGreaterThan(1);
+    for (const queue of closedOn) {
+      storage.set(QUEUE_STORAGE_KEY, queue);
+      queueStore.invalidateCache();
+      await launchAndDrain();
+    }
+
+    expect(sentInputs()).not.toContainEqual(raiseTo(ALLERGY));
   });
 
   it('is kept for the person when the server refuses it, named as they added it', async () => {

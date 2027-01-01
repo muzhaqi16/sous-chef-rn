@@ -59,6 +59,7 @@ jest.mock('#apollo/links/apiReachabilityBreaker', () => ({
 // Mock queueStore so we can spy on addMutation
 jest.mock('../queueStore', () => ({
   queueStore: {
+    atOnce: (change: () => unknown) => change(),
     addMutation: jest.fn(),
     journal: jest.fn(() => true),
     answered: jest.fn(),

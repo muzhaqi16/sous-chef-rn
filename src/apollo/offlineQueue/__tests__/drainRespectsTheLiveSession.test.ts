@@ -37,6 +37,7 @@ jest.mock('#apollo/clientRegistry', () => ({
 
 jest.mock('../queueStore', () => ({
   queueStore: {
+    atOnce: (change: () => unknown) => change(),
     updateMutation: jest.fn(() => true),
     removeMutation: jest.fn(() => true),
     incrementRetry: jest.fn(() => true),
