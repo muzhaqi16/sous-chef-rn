@@ -37,10 +37,7 @@ interface DayMealListProps {
   listHeader?: React.ReactNode;
   /** A meal with none keeps a place to add it, so every day has one shape. */
   keepsPlaces?: boolean;
-  /**
-   * Stands beside the meals, on a page of the window's width; null keeps its
-   * place for what is still on its way.
-   */
+  /** Stands beside the meals, on a page of the window's width. */
   sidePane?: React.ReactNode;
   /** One serving of a meal, for its row to state; absent where the row has no room. */
   servingNutrition?: (mealId: string) => ServingNutrition | null;
@@ -69,7 +66,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   const { handleSwipeableWillOpen, handleSwipeableClose } =
     useSwipeableCoordinator();
   const scrollClearance = useScrollClearance();
-  const hasSidePane = sidePane !== undefined;
+  const hasSidePane = !!sidePane;
   const showsEmptyState = isEmpty && !keepsPlaces;
   const meals = (
     <>

@@ -9,20 +9,42 @@ import { Icon } from '#components/atoms/Icon';
 import { addDays, isToday, startOfWeek } from 'date-fns';
 import { WEEK_STARTS_ON } from '#domain/week';
 import { toDateKey } from '#domain/dateKey';
+import { useTranslation } from '#i18n';
 import { commonStyles } from '#styles/commonStyles';
 import { dayPaneStyles } from '#features/mealPlan/components/dayPaneStyles';
-import { useNutritionPane } from '#features/mealPlan/components/useNutritionPane';
+import type { NutritionPane } from '#features/mealPlan/components/useNutritionPane';
 
 interface MealPlanSkeletonProps {
+  pane: NutritionPane;
   /** Date keys of the days holding a meal: each draws the strip's dot. */
   daysWithMeals: ReadonlySet<string>;
 }
 
+/** Stands on the nutrition's panel while its figures are on their way. */
+export const NutritionFiguresSkeleton: React.FC = () => {
+  const { t } = useTranslation('mealPlan');
+  return (
+    <View
+      accessible
+      accessibilityLabel={t('labels.loading')}
+      accessibilityState={{ busy: true }}
+      style={styles.panel}
+    >
+      {Array.from({ length: 3 }, (_, partIndex) => (
+        <View key={partIndex} style={styles.panelPart}>
+          <SkeletonBase width={120} height={14} borderRadius={4} />
+          <SkeletonBase width="100%" height={40} borderRadius={4} />
+        </View>
+      ))}
+    </View>
+  );
+};
+
 /** Mirrors MealPlanMain's fixed calendar and scrolling meal sections. */
 export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
+  pane,
   daysWithMeals,
 }) => {
-  const pane = useNutritionPane();
   const scrollClearance = useScrollClearance();
   // The strip opens on today's week (`useMealPlanCalendar`).
   const weekStart = startOfWeek(new Date(), { weekStartsOn: WEEK_STARTS_ON });
@@ -119,13 +141,8 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
               <View style={styles.headingLine}>
                 <SkeletonBase width={140} height={16} borderRadius={4} />
               </View>
-              <Card radius="xl" style={styles.panel}>
-                {Array.from({ length: 3 }, (_, partIndex) => (
-                  <View key={partIndex} style={styles.panelPart}>
-                    <SkeletonBase width={120} height={14} borderRadius={4} />
-                    <SkeletonBase width="100%" height={40} borderRadius={4} />
-                  </View>
-                ))}
+              <Card radius="xl">
+                <NutritionFiguresSkeleton />
               </Card>
             </View>
           </View>

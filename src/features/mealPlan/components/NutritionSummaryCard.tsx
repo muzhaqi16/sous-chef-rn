@@ -12,8 +12,10 @@ import type { NutritionSummary } from '#entities/mealPlan/domain/planFigures';
 
 interface NutritionSummaryCardProps
   extends Omit<NutritionFiguresProps, 'nutritionSummary' | 'onPanel'> {
-  /** Null offline before the server answered: the card says it shows once online. */
+  /** Null until the server has answered. */
   nutritionSummary: NutritionSummary | null;
+  /** Why there are no figures; absent while they are on their way. */
+  unread?: string;
   /** Opens the nutrition beside the meals; absent, it opens in place. */
   onOpenBeside?: () => void;
 }
@@ -21,6 +23,7 @@ interface NutritionSummaryCardProps
 /** The nutrition folded to one figure, until a press opens all of it. */
 export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   nutritionSummary,
+  unread,
   nutritionGoalProgress,
   day,
   onSetGoals,
@@ -32,8 +35,10 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   if (!nutritionSummary) {
     return (
       <NutritionHeading
-        note={t('mealPlanMain.nutritionNotHeld')}
+        note={unread ?? t('labels.loading')}
         expanded={false}
+        opensBeside={!!onOpenBeside}
+        onPress={onOpenBeside}
       />
     );
   }

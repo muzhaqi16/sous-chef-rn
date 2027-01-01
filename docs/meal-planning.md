@@ -56,7 +56,7 @@ Screen  (title = active plan name, tap opens the plan selector;
 │   ├── CalendarToggleBar             week ↔ month
 │   └── DayMealList                   SwipeAwareScrollComponent + ThemedRefreshControl
 │       ├── PlanDinnersCard           opens the week planner; see Planning a week of dinners
-│       ├── NutritionSummaryCard      the day's nutrition per serving, then the plan's; offline, "shows once online"
+│       ├── NutritionSummaryCard      the day's nutrition per serving, then the plan's; none read, why
 │       ├── EmptyDayState             selected day has no meals, on a phone
 │       └── MealTypeSection           one per MealType group, "+" adds to that type
 │           └── MealPlanItemCard      checkbox, swipe-to-delete, tap → RecipeDetail
@@ -78,9 +78,10 @@ nutrition to one line over the meals, in the page's column, until it is pressed 
 the line's chevron points right, where the panel comes in, and the panel's back at the
 meals. The device keeps the choice (`nutritionBesideMeals`). `useNutritionPane` decides: a window at
 least 696 wide and 480 tall, wider as the text is larger, so a phone on its side and
-half a tablet fold the nutrition over the meals as an upright phone does. The pane
-keeps its place while the figures load, and without an account, which has none, there
-is no pane.
+half a tablet fold the nutrition over the meals as an upright phone does. The page
+reads it once and hands it down. The pane holds a skeleton while the figures load; where
+they could not load, or show once online, the pane and the card say so. It folds either
+way. Without an account, which has no figures, neither is there.
 
 The active plan is resolved by `useActiveMealPlan`: the persisted
 `selectedMealPlanId`, then `useMealPlans`' `currentPlan` (active today → nearest

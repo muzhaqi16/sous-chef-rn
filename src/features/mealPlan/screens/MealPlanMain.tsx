@@ -101,6 +101,7 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
       width={pane.isOpen ? 'window' : 'page'}
     >
       <MealPlanSkeleton
+        pane={pane}
         daysWithMeals={new Set(meals.map(meal => meal.plannedOn))}
       />
     </Screen>
@@ -363,6 +364,7 @@ const MealPlanMainInner: React.FC = () => {
         <DataStateView state={planState} onRetry={handleRefresh} />
       ) : (
         <MealPlanDayView
+          pane={pane}
           figures={figures}
           calendar={calendar}
           day={day}

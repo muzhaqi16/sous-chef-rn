@@ -999,6 +999,45 @@ describe('a day on a tablet', () => {
     expect(dayNutrition()).toBeVisible();
   });
 
+  it('stands beside the meals while its figures are on their way, and folds', async () => {
+    windowIs(TABLET);
+    const server = await openPlans(
+      new EdgeServer().holds(MealPlanFiguresDocument),
+    );
+    await server.receives(MealPlanFiguresDocument);
+    expect(screen.getByLabelText(t('labels.loading'))).toBeVisible();
+
+    await userEvent
+      .setup()
+      .press(screen.getByText(t('nutritionSummary.title')));
+    expect(screen.queryByLabelText(t('labels.loading'))).toBeNull();
+    expect(screen.getByText(t('labels.loading'))).toBeVisible();
+  });
+
+  it('says why it has no figures, folded or beside the meals', async () => {
+    windowIs(TABLET);
+    const server = await openPlans(
+      new EdgeServer().fails(
+        MealPlanFiguresDocument,
+        aRefusal('INTERNAL_SERVER_ERROR'),
+      ),
+    );
+    await server.answered(MealPlanFiguresDocument);
+    const user = userEvent.setup();
+    const heading = (expanded: boolean) =>
+      screen.getByRole('button', {
+        name: new RegExp(t('nutritionSummary.title')),
+        expanded,
+      });
+    expect(screen.getByText(t('dataState.errorTitle'))).toBeVisible();
+
+    await user.press(heading(true));
+    expect(screen.getByText(t('dataState.errorTitle'))).toBeVisible();
+
+    await user.press(heading(false));
+    expect(heading(true)).toBeVisible();
+  });
+
   it.each([
     ['half a tablet on its side', { width: 597, height: 834 }],
     ['a phone on its side', { width: 915, height: 411 }],
