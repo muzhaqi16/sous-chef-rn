@@ -26,10 +26,8 @@ export interface OnboardingStep {
   subRoutes?: readonly OnboardingStepId[];
 }
 
-// The one definition of the flow, exported so nothing else declares a second.
-// Currency is NOT a step: it is inferred from the device region on first
-// sign-in (`deviceRegionCurrency`) and corrected in Profile, because asking it
-// here costs a step to answer a question the device already answers.
+// Currency is no step: the device's region answers it on the first sign-in
+// (`deviceRegionCurrency`), and Profile corrects it.
 export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   { id: 'OnboardingSetup', numbered: false },
   { id: 'Household', numbered: true },

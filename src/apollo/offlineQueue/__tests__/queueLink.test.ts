@@ -88,7 +88,7 @@ jest.mock('#apollo/pendingWrites/localWriteRegistry', () => ({
 jest.mock('../queueManager', () => ({
   queueManager: {
     requestDrain: jest.fn(),
-    followAnsweredMerge: jest.fn(),
+    followAnswer: jest.fn(() => true),
     drainAfterPass: jest.fn(),
     withdrawUnqueueableWrite: jest.fn(),
     holdDrain: jest.fn(),

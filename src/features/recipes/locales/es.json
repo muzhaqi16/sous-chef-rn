@@ -308,7 +308,6 @@
     "reviewSubmitted": "Reseña enviada",
     "reviewUpdated": "Reseña actualizada",
     "reviewDeleted": "Reseña eliminada",
-    "loadingShoppingLists": "Cargando listas de compras...",
     "addIngredientToListFailed": "No se pudo añadir el ingrediente a la lista de compras.",
     "addIngredientsToListFailed": "No se pudieron añadir los ingredientes a la lista de compras.",
     "addedToList": "Añadido a \"{{listName}}\"",

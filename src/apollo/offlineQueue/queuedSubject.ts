@@ -17,7 +17,10 @@ export interface QueuedSubject {
   subjectIds: string[];
   /** What the write is derived from: a dependency, never a target. */
   sourceIds: string[];
-  /** The subset of `subjectIds` minted on the device, which the server has never seen. */
+  /**
+   * What the write creates under ids of the device's, which the server has never
+   * seen: subjects of it, and rows only its own inputs name (`LocalWrite.makes`).
+   */
   mintedIds: string[];
 }
 
@@ -64,14 +67,28 @@ function entryId(entry: unknown, subject: WriteSubject): unknown {
   return isRecord(fields) ? fields[subject.rowKey ?? 'id'] : undefined;
 }
 
+function isNamedIn(
+  ids: ReadonlySet<string>,
+  entry: unknown,
+  subject: WriteSubject,
+): boolean {
+  const id = entryId(entry, subject);
+  return isId(id) && ids.has(id);
+}
+
 /** Whether a queued write deletes the entity its subject names. */
 export const deletesItsSubject = ({
   mutation,
 }: {
   mutation: DocumentNode;
 }): boolean =>
-  subjectOf(mutation).deletes === true ||
+  subjectOf(mutation).deletes !== undefined ||
   (inputTypeNameOf(mutation)?.startsWith('Delete') ?? false);
+
+/** Whether a queued delete goes in place of the unsent writes to its rows. */
+export const supersedesChanges = (entry: { mutation: DocumentNode }): boolean =>
+  deletesItsSubject(entry) &&
+  subjectOf(entry.mutation).deletes !== 'afterChanges';
 
 /** The API's name for a write of one entity: `Create|Update|Delete<Type>Input`. */
 const ENTITY_WRITE_INPUT = /^(?:Create|Update|Delete)([A-Z][A-Za-z]*)Input$/;
@@ -99,9 +116,11 @@ export function subjectTypeOf({
 export function queuedSubject({
   mutation,
   variables,
+  pendingWrite,
 }: {
   mutation: DocumentNode;
   variables?: QueuedMutation['variables'];
+  pendingWrite?: Pick<PendingWrite, 'inputs'>;
 }): QueuedSubject {
   const fields: unknown = variables?.input;
   if (!isRecord(fields)) {
@@ -117,16 +136,23 @@ export function queuedSubject({
   const listed: unknown[] = Array.isArray(value) ? value : [value];
   const subjectIds = idsOf(listed);
   const sourceIds = key !== 'id' && isId(fields.id) ? [fields.id] : [];
+  const made = pendingWrite
+    ? localWriteOf(mutation)?.makes?.(pendingWrite.inputs) ?? []
+    : [];
   if (typeof mints === 'string') {
     const minted = listed.filter(entry => isRecord(entry) && !!entry[mints]);
-    return { subjectIds, sourceIds, mintedIds: idsOf(minted) };
+    return { subjectIds, sourceIds, mintedIds: [...idsOf(minted), ...made] };
   }
   const isMinted =
     mints === true ||
     (key === 'id' &&
       (inputTypeNameOf(mutation)?.startsWith('Create') ?? false));
 
-  return { subjectIds, sourceIds, mintedIds: isMinted ? subjectIds : [] };
+  return {
+    subjectIds,
+    sourceIds,
+    mintedIds: [...(isMinted ? subjectIds : []), ...made],
+  };
 }
 
 /** A write as its input states versions, and the row it stays in order behind. */
@@ -194,22 +220,44 @@ export function withoutSubjects(
   if (!Array.isArray(value)) {
     return isId(value) && drop.has(value) ? undefined : write.variables;
   }
-  const kept = value.filter((row: unknown) => {
-    const id = entryId(row, subject);
-    return !(isId(id) && drop.has(id));
-  });
+  const kept = value.filter((row: unknown) => !isNamedIn(drop, row, subject));
   if (kept.length === value.length) return write.variables;
   return kept.length === 0
     ? undefined
     : { ...write.variables, input: { ...fields, [key]: kept } };
 }
 
-/** What a later write waits on while this one is undelivered: its rows and its order. */
+/** Each place in a write's batch, and whether `withoutSubjects` takes it out. */
+export function placesDropped(
+  write: { mutation: DocumentNode; variables: QueuedMutation['variables'] },
+  drop: ReadonlySet<string>,
+): boolean[] {
+  const subject = subjectOf(write.mutation);
+  const fields: unknown = write.variables.input;
+  const value = isRecord(fields) ? fields[subject.key ?? 'id'] : undefined;
+  return Array.isArray(value)
+    ? value.map((row: unknown) => isNamedIn(drop, row, subject))
+    : [];
+}
+
+/**
+ * What a later write waits on while this one is undelivered: the rows it
+ * changes or makes, and its order.
+ */
 export function holdsBack(
-  write: Pick<QueuedMutation, 'mutation' | 'variables' | 'orderedBy'>,
+  write: Pick<
+    QueuedMutation,
+    'mutation' | 'variables' | 'orderedBy' | 'pendingWrite'
+  >,
 ): string[] {
-  const { subjectIds } = queuedSubject(write);
-  return write.orderedBy ? [...subjectIds, write.orderedBy] : subjectIds;
+  const { subjectIds, mintedIds } = queuedSubject(write);
+  return [
+    ...new Set([
+      ...subjectIds,
+      ...mintedIds,
+      ...[write.orderedBy].filter(isId),
+    ]),
+  ];
 }
 
 /**
@@ -221,6 +269,8 @@ export const PARENT_REFERENCE_KEYS = [
   'homeId',
   'pantryId',
   'shoppingListId',
+  // Where a completed list's unbought lines go: a list just made for them.
+  'moveUnboughtToShoppingListId',
   'shoppingListItemId',
   'afterItemId',
   'beforeItemId',
@@ -266,10 +316,9 @@ function idsUnder(value: unknown, keys: readonly string[]): string[] {
 }
 
 /**
- * What a write waits on: the parents it attaches to at any depth (a batch
- * row, `meal.recipeId`, a purchase's `receipt.storeId`), the stacks a cook
- * draws on, the row a new one replaces, and the entity it is derived from (a
- * fork's source recipe).
+ * What a write waits on: the parents it attaches to at any depth (a purchase's
+ * `receipt.storeId`), the stacks a cook draws on, the row a new one replaces,
+ * and what it is derived from (a fork's source recipe).
  */
 export function dependencyIdsOf(write: {
   mutation: DocumentNode;
@@ -345,8 +394,9 @@ export const mentionsId = (value: unknown, id: string): boolean =>
 /** An input moved off a minted row, at the version the surviving row is at. */
 export function inputOnSurvivingRow(
   input: Record<string, unknown>,
-  { mintedId, survivingId, version }: RowAdoption,
+  { mintedId, survivingId, version, restate }: RowAdoption,
 ): Record<string, unknown> {
+  if (restate) return restate(input);
   const moved = replaceId(input, mintedId, survivingId);
   if (!isRecord(moved)) return input;
   return version !== undefined && typeof moved.version === 'number'

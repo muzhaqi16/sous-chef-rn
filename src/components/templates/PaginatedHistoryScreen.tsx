@@ -20,6 +20,7 @@ import { useIsApiUnavailable } from '#store/useAppStore';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { kitTestIDs } from '#components/testIDs';
 import { SubScreen } from './SubScreen';
+import { commonStyles } from '#styles/commonStyles';
 import { useScreenListInset } from './useScreenListInset';
 
 export interface PaginatedHistoryScreenProps<T> {
@@ -102,7 +103,11 @@ export function PaginatedHistoryScreen<T>({
     >
       {/* The entity the history belongs to reads before the list loads. */}
       {!!subtitle && (
-        <Text role="caption" tone="secondary" style={styles.subtitle}>
+        <Text
+          role="caption"
+          tone="secondary"
+          style={[commonStyles.pageColumn, styles.subtitle]}
+        >
           {subtitle}
         </Text>
       )}
@@ -157,7 +162,11 @@ export function PaginatedHistoryScreen<T>({
               />
             )
           }
-          contentContainerStyle={[styles.content, listInset]}
+          contentContainerStyle={[
+            commonStyles.pageColumn,
+            styles.content,
+            listInset,
+          ]}
           style={styles.scrollView}
         />
       )}

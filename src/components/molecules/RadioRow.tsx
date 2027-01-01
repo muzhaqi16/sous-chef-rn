@@ -34,7 +34,7 @@ export const RadioRow: React.FC<RadioRowProps> = ({
     <Icon
       name={selected ? 'radio-button-on' : 'radio-button-off'}
       size="sm"
-      tone={selected ? 'primary' : 'textTertiary'}
+      tone={selected ? 'primary' : disabled ? 'iconDisabled' : 'textTertiary'}
     />
     {children}
   </AppPressable>

@@ -9,6 +9,7 @@ import {
   MVCP_DISABLED,
 } from '#constants/flashListDefaults';
 import type { FoundOption } from '#domain/stores';
+import { commonStyles } from '#styles/commonStyles';
 
 type StoreListProps<T extends FoundOption> = Pick<
   FlashListProps<T>,
@@ -29,7 +30,9 @@ export function StoreList<T extends FoundOption>({
   const listInset = useScreenListInset();
   return (
     <View style={styles.page}>
-      {header ? <View style={styles.header}>{header}</View> : null}
+      {header ? (
+        <View style={[commonStyles.pageColumn, styles.header]}>{header}</View>
+      ) : null}
       <FlashList
         {...props}
         renderScrollComponent={SwipeAwareScrollComponent}

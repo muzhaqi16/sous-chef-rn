@@ -50,7 +50,7 @@ interface ShoppingListData {
 /**
  * Default permissions - no access
  */
-const NO_PERMISSIONS: ShoppingListPermissionFlags = {
+export const NO_PERMISSIONS: ShoppingListPermissionFlags = {
   canAddItems: false,
   canRemoveItems: false,
   canEditItems: false,
@@ -193,6 +193,29 @@ export function getShoppingListPermissionsWithOwner(
 
   return getShoppingListPermissions(shoppingList, userId, homeMembership);
 }
+
+/** A right over a list's items, as against the list itself. */
+export type ItemRight = Exclude<
+  keyof ShoppingListPermissionFlags,
+  'canEditList'
+>;
+
+/**
+ * A completed or archived list is the record of a shop that is over: its items
+ * stay as they are, and whoever may edit it can restore it.
+ */
+export const permissionsInArchive = (
+  whenRestored: ShoppingListPermissionFlags,
+): ShoppingListPermissionFlags => ({
+  ...NO_PERMISSIONS,
+  canEditList: whenRestored.canEditList,
+});
+
+/** Putting a bought line away takes it off its list and stocks a pantry. */
+export const mayPutAway = ({
+  canEditItems,
+  canRemoveItems,
+}: ShoppingListPermissionFlags): boolean => canEditItems && canRemoveItems;
 
 type CollaboratorFlag =
   | 'canEdit'

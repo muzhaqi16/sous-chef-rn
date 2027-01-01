@@ -19,6 +19,17 @@ jest.mock('react-native-permissions', () =>
 );
 
 // ---------------------------------------------------------------------------
+// Window — an upright phone's, its text at the default size. React Native's
+// preset reports a tablet's, 750 wide, with text at twice its size. Set before
+// any module reads it as it loads; a test that means another size sets its own.
+// ---------------------------------------------------------------------------
+const PHONE_WINDOW = { width: 390, height: 844, scale: 3, fontScale: 1 };
+require('react-native').Dimensions.set({
+  window: PHONE_WINDOW,
+  screen: PHONE_WINDOW,
+});
+
+// ---------------------------------------------------------------------------
 // Custom mocks (no usable official mock, or official mock is inadequate)
 // ---------------------------------------------------------------------------
 // Unistyles must be first — depends on nitro-modules (resolved via moduleNameMapper)

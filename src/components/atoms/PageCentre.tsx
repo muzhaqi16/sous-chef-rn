@@ -4,6 +4,7 @@ import { Keyboard, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { StyleSheet } from 'react-native-unistyles';
 import { useInBottomSheet } from '#hooks/ui/useInBottomSheet';
+import { commonStyles } from '#styles/commonStyles';
 
 interface PageCentreProps {
   children: React.ReactNode;
@@ -29,7 +30,7 @@ export const PageCentre: React.FC<PageCentreProps> = ({ children, style }) => {
       onResponderRelease={() => Keyboard.dismiss()}
       style={[styles.page, style]}
     >
-      <View style={styles.centre}>{children}</View>
+      <View style={[commonStyles.pageColumn, styles.centre]}>{children}</View>
     </KeyboardAvoidingView>
   );
 };

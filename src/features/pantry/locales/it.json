@@ -47,9 +47,6 @@
     "stopTrackingDateTitle": "Smettere di seguire la data?",
     "stopTrackingDateBody": "Niente più promemoria di scadenza per questo articolo, e anche le sue confezioni perdono la data.",
     "nutrition": "Nutrizione",
-    "noShoppingListSelectedTitle": "Nessuna lista della spesa selezionata",
-    "noShoppingListSelectedMessage": "Seleziona prima una lista della spesa.",
-    "goToShoppingLists": "Vai alle liste della spesa",
     "usageHistory": "Cronologia",
     "fields": {
       "shelfLife": "Conservazione",

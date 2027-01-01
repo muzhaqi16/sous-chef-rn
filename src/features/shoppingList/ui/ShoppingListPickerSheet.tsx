@@ -5,16 +5,16 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { BoxedTextInput } from '#components/atoms/BoxedTextInput';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
-import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
-import { Icon } from '#components/atoms/Icon';
 import { IconButton } from '#components/atoms/IconButton';
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { DataState } from '#hooks/app/useDataState';
 import { useFieldAccessibility } from '#hooks/ui/useFieldAccessibility';
 import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/types';
+import { ListPickerRow } from './ListPickerRow';
+import type { PickableList } from './PickableListText';
 import { MAX_LIST_NAME_LENGTH } from '#entities/shoppingList/domain/shoppingList';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -22,13 +22,6 @@ import {
   newListSchema,
   type NewListFormValues,
 } from '#features/shoppingList/utils/newListFormConfig';
-
-interface ShoppingList {
-  id: string;
-  name: string;
-  totalItems?: number | null;
-  isDefault?: boolean | null;
-}
 
 interface NewListFormProps {
   defaultName: string;
@@ -107,7 +100,7 @@ const NewListForm: React.FC<NewListFormProps> = ({
 
 interface ShoppingListPickerSheetProps {
   visible: boolean;
-  shoppingLists: ShoppingList[];
+  shoppingLists: PickableList[];
   listsState: DataState;
   onRetryLists: () => void;
   defaultNewListName: string;
@@ -137,38 +130,7 @@ export const ShoppingListPickerSheet: React.FC<
   const { t } = useTranslation('shoppingList');
   const [naming, setNaming] = useState(false);
 
-  const renderCustomItem = (
-    item: ShoppingList,
-    _isSelected: boolean,
-    onPress: () => void,
-  ) => (
-    <Pressable
-      style={({ pressed }) => [
-        styles.listPickerItem,
-        pressed && styles.pressed,
-      ]}
-      onPress={onPress}
-    >
-      <View style={styles.listPickerInfo}>
-        <Text role="bodyStrong" style={styles.listPickerName}>
-          {item.name}
-        </Text>
-        <Text role="caption" style={styles.listPickerCount}>
-          {t('labels.itemCount', { count: item.totalItems ?? 0 })}
-        </Text>
-      </View>
-      {!!item.isDefault && (
-        <View style={styles.defaultBadge}>
-          <Text role="label" style={styles.defaultBadgeText}>
-            {t('labels.defaultBadge')}
-          </Text>
-        </View>
-      )}
-      <Icon name="chevron-forward" size="sm" tone="textSecondary" />
-    </Pressable>
-  );
-
-  const config: SelectorConfig<ShoppingList> = {
+  const config: SelectorConfig<PickableList> = {
     title: t('labels.addToShoppingList'),
     data: shoppingLists,
     onSelect: id => onListSelected(id),
@@ -179,7 +141,9 @@ export const ShoppingListPickerSheet: React.FC<
       listsState === 'error' || listsState === 'offline' ? (
         <DataStateView state={listsState} onRetry={onRetryLists} />
       ) : undefined,
-    renderCustomItem,
+    renderCustomItem: (list, _isSelected, onPress) => (
+      <ListPickerRow list={list} onPress={onPress} />
+    ),
     // Top right, where every other tray puts its action.
     headerActions: [
       {
@@ -209,34 +173,6 @@ export const ShoppingListPickerSheet: React.FC<
 };
 
 const styles = StyleSheet.create(theme => ({
-  listPickerItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: theme.spacing.md,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
-    gap: theme.spacing.md,
-  },
-  listPickerInfo: {
-    flex: 1,
-  },
-  listPickerName: {
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.xs,
-  },
-  listPickerCount: {
-    color: theme.colors.textSecondary,
-  },
-  defaultBadge: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.primaryLight,
-  },
-  defaultBadgeText: {
-    color: theme.colors.onPrimaryLight,
-  },
   createList: {
     paddingHorizontal: theme.spacing.md,
     paddingBottom: theme.spacing.md,
@@ -253,8 +189,5 @@ const styles = StyleSheet.create(theme => ({
   },
   createListError: {
     marginTop: theme.spacing.xs,
-  },
-  pressed: {
-    opacity: theme.opacity.pressed,
   },
 }));

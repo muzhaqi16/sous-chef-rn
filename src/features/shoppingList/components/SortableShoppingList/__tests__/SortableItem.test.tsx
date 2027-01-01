@@ -74,14 +74,14 @@ const milk = (
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
 const EVERYTHING: SortableListPermissions = {
-  canRemoveItems: true,
   canEditItems: true,
   canMarkPurchased: true,
+  canPutAway: true,
 };
 const VIEWER: SortableListPermissions = {
-  canRemoveItems: false,
   canEditItems: false,
   canMarkPurchased: false,
+  canPutAway: false,
 };
 
 const actions = {
@@ -135,7 +135,7 @@ function RowUnderTest({
             ...(permissions.canEditItems
               ? [editAction('Edit', () => actions.onEdit(id))]
               : []),
-            ...(permissions.canRemoveItems
+            ...(permissions.canPutAway
               ? [deleteAction('Delete', () => onDelete(id))]
               : []),
           ],

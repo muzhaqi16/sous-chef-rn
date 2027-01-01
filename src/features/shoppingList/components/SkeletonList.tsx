@@ -2,6 +2,7 @@ import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { ScrollView } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { commonStyles } from '#styles/commonStyles';
 
 interface SkeletonListProps {
   count?: number;
@@ -17,7 +18,11 @@ export const SkeletonList: React.FC<SkeletonListProps> = ({
 }) => (
   <ScrollView
     style={styles.fill}
-    contentContainerStyle={[styles.container, containerStyle]}
+    contentContainerStyle={[
+      commonStyles.pageColumn,
+      styles.container,
+      containerStyle,
+    ]}
     showsVerticalScrollIndicator={false}
   >
     {Array.from({ length: count }, (_, index) => (

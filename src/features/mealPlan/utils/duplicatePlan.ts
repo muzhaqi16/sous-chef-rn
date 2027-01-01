@@ -3,7 +3,7 @@ import { addDaysToKey, daysBetweenKeys } from '#domain/dateKey';
 import type { LeftOutMeal } from '#features/mealPlan/domain/leftOutMeal';
 import { sameLengthFrom } from '#features/mealPlan/domain/planSpan';
 import { copiedMealId } from '#features/mealPlan/utils/copiedMealId';
-import { restatedMeal } from '#features/mealPlan/utils/mealReference';
+import { restatedPlannedMeal } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlan,
   NewMealPlan,
@@ -45,10 +45,9 @@ export type MealSource =
   | { readonly mealPlanId: string }
   | { readonly templateId: string };
 
-/** A meal of a copy, as the server makes it: under its id, with its nutrition. */
+/** A meal of a copy, under the id the server makes it with. */
 export interface CopiedMeal extends NewPlannedMeal {
   readonly id: string;
-  readonly calories?: number;
 }
 
 /**
@@ -94,7 +93,7 @@ export function duplicatePlan(
   const leftOut: LeftOutMeal[] = [];
 
   for (const meal of meals) {
-    const restated = restatedMeal(meal);
+    const restated = restatedPlannedMeal(meal);
     if (!restated) {
       leftOut.push({ meal, reason: 'unnamed' });
       continue;
@@ -105,7 +104,6 @@ export function duplicatePlan(
       mealPlanId: planId,
       plannedOn: addDaysToKey(meal.plannedOn, shift),
       ...restated,
-      ...(meal.calories != null && { calories: meal.calories }),
     });
   }
 

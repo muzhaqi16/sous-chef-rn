@@ -13,6 +13,8 @@ import {
   type QuantityNotation,
 } from '#utils/formatQuantity';
 import { Text } from '#components/atoms/Text';
+import { toastService } from '#services/toastService';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 interface QuantityBadgeProps {
   testID?: string;
@@ -22,6 +24,8 @@ interface QuantityBadgeProps {
   unit?: string | null;
   onPress: () => void;
   disabled?: boolean;
+  /** Why it can't be changed: it dims, is read with the amount, and a tap says it. */
+  disabledReason?: string;
   isPurchased?: boolean;
   /** Inline override on top of the stylesheet's already theme-reactive colors. */
   themeColors?: RowThemeColors | null;
@@ -34,6 +38,7 @@ export const QuantityBadge: React.FC<QuantityBadgeProps> = ({
   unit,
   onPress,
   disabled = false,
+  disabledReason,
   isPurchased = false,
   themeColors,
   testID,
@@ -52,7 +57,10 @@ export const QuantityBadge: React.FC<QuantityBadgeProps> = ({
     },
   );
 
-  const isDisabled = disabled || isPurchased;
+  // A bought line's amount is settled, whatever else holds.
+  const refusal = isPurchased ? undefined : disabledReason;
+  const takesNoTap = !refusal && (disabled || isPurchased);
+  const isDisabled = takesNoTap || !!refusal;
 
   const variantStyles = styles.useVariants({
     inline: true,
@@ -76,12 +84,14 @@ export const QuantityBadge: React.FC<QuantityBadgeProps> = ({
   return (
     <GesturePressable
       testID={testID}
-      onPress={onPress}
-      disabled={isDisabled}
+      onPress={refusal ? () => toastService.info(refusal) : onPress}
+      // Pressable writes any non-null `disabled` over the state's own.
+      disabled={takesNoTap || undefined}
       accessibilityRole="button"
-      accessibilityLabel={t('quantityBadge.a11yLabel', {
-        quantity: accessibilityText,
-      })}
+      accessibilityLabel={accessibilityLabelOf(
+        t('quantityBadge.a11yLabel', { quantity: accessibilityText }),
+        refusal,
+      )}
       accessibilityHint={isDisabled ? undefined : t('quantityBadge.a11yHint')}
       accessibilityState={{ disabled: isDisabled }}
       style={variantStyles.target}

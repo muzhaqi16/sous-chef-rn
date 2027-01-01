@@ -308,7 +308,6 @@
     "reviewSubmitted": "Review submitted",
     "reviewUpdated": "Review updated",
     "reviewDeleted": "Review deleted",
-    "loadingShoppingLists": "Loading shopping lists...",
     "addIngredientToListFailed": "Failed to add ingredient to shopping list.",
     "addIngredientsToListFailed": "Failed to add ingredients to shopping list.",
     "addedToList": "Added to \"{{listName}}\"",

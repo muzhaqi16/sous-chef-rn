@@ -220,7 +220,8 @@
     "savedRecipe": "Ricetta salvata",
     "chooseRecipe": "Scegli una ricetta salvata",
     "changeRecipe": "Cambia ricetta",
-    "slotTaken": "Quel giorno ha già un pasto di questo tipo. Scegli un altro giorno o tipo di pasto."
+    "slotTaken": "Quel giorno ha già un pasto di questo tipo. Scegli un altro giorno o tipo di pasto.",
+    "notPutBack": "{{name}} non è stato rimesso: quel giorno ha già un pasto di questo tipo."
   },
   "mealPlanSelector": {
     "title": "Seleziona piano pasti",

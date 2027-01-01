@@ -19,16 +19,19 @@ import type {
   WriteFaults,
 } from './types';
 import {
+  QueueCapacityError,
+  queueFullError,
   QueueStatus,
   type FailedMutationInfo,
   type FailureHandler,
-  type RemovalKeptHandler,
+  type MergedRowKeptHandler,
   type RowAdoption,
 } from './types';
 import { goingOutAs, heldAsSent, prepareReplay } from './prepareReplay';
 import type { FeedApplied } from '#apollo/feed/types';
 import { lastCleanAnswerAt } from './serverAnswers';
 import {
+  followUpOf,
   narrowToPlaces,
   narrowToRefusedRows,
   overwritesMergedQuantity,
@@ -88,6 +91,7 @@ import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
 import { withJitter } from '#apollo/utils/rateLimit';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { replicaNow } from '#replica/replicaClock';
 import {
   conflictOutcome,
@@ -118,7 +122,7 @@ const isSameInput = (
   other: OperationVariables | undefined,
 ): boolean => JSON.stringify(one) === JSON.stringify(other);
 
-/** The entry a batch becomes once narrowed to the rows that failed. */
+/** The entry a write becomes once only what is left of it goes. */
 const narrowedTo = (
   entry: QueuedMutation,
   { mutation = entry.mutation, ...rest }: NarrowedEntry,
@@ -128,6 +132,27 @@ const narrowedTo = (
   mutation,
   operationName: operationNameOf(mutation),
 });
+
+/** What `replayed` left to send, as a write that never went out, in its place. */
+const followUpEntry = (
+  replayed: QueuedMutation,
+  left: NarrowedEntry,
+): QueuedMutation => {
+  const now = Date.now();
+  return {
+    ...narrowedTo(replayed, left),
+    id: generateId(),
+    status: QueueStatus.PENDING,
+    agedFrom: now,
+    updatedAt: now,
+    retryCount: 0,
+    sent: undefined,
+    lastError: undefined,
+    faults: undefined,
+    overwrites: undefined,
+    conflictResends: undefined,
+  };
+};
 
 /** The refused entry that holds a row `ids` names, if one does. */
 type HolderOf = (ids: readonly string[]) => string | undefined;
@@ -171,7 +196,7 @@ export class QueueManager {
   private isProcessing = false;
   private processingPromise: Promise<void> | null = null;
   private failureHandler: FailureHandler | null = null;
-  private removalKeptHandler: RemovalKeptHandler | null = null;
+  private mergedRowKeptHandler: MergedRowKeptHandler | null = null;
   private drainedHandler: ((by: DrainedBy) => void) | null = null;
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
   /** Epoch ms `drainTimer` fires at. */
@@ -190,6 +215,8 @@ export class QueueManager {
   private rewrittenThisDrain = new Map<string, OperationVariables>();
   /** Entries an adoption dropped or withdrew this drain, still in its snapshot. */
   private settledByAdoption = new Set<string>();
+  /** What the last replay left to send, which this drain sends next. */
+  private followUps: QueuedMutation[] = [];
 
   constructor(config: Partial<QueueConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -200,9 +227,9 @@ export class QueueManager {
     this.failureHandler = handler;
   }
 
-  /** Invoked when a queued removal is dropped because its entry merged into another. */
-  setRemovalKeptHandler(handler: RemovalKeptHandler): void {
-    this.removalKeptHandler = handler;
+  /** Invoked when a row the person made merged into one that stays as it was. */
+  setMergedRowKeptHandler(handler: MergedRowKeptHandler): void {
+    this.mergedRowKeptHandler = handler;
   }
 
   /** Invoked when a pass or a pull leaves nothing pending for the user. */
@@ -315,6 +342,7 @@ export class QueueManager {
     this.staleReferenceRetried.clear();
     this.rewrittenThisDrain.clear();
     this.settledByAdoption.clear();
+    this.followUps = [];
 
     // Recover entries a killed process left mid-replay: drains are serialized
     // by isProcessing, so any PROCESSING entry visible here is stranded debris,
@@ -369,7 +397,8 @@ export class QueueManager {
         .flatMap(held => this.orderedRowsOf(held)),
     );
     let refusedRows = queueStore.getRefusedRows(userId);
-    for (const queued of mutations) {
+    const toSend = [...mutations];
+    for (let queued = toSend.shift(); queued; queued = toSend.shift()) {
       // An adoption earlier in this drain settled it (a dropped removal, a
       // withdrawn overwrite); the snapshot still lists it.
       if (this.settledByAdoption.has(queued.id)) continue;
@@ -413,6 +442,7 @@ export class QueueManager {
 
       try {
         const result = await this.processMutation(mutation);
+        toSend.unshift(...this.followUps.splice(0));
         if (result.success) succeeded++;
         else failed++;
 
@@ -567,10 +597,19 @@ export class QueueManager {
     return this.replayVariables(mutation).catch(() => null);
   }
 
+  /** Shows what is left of a write, under the later ones, as the queue sends it. */
   private reopenNarrowed(narrowed: QueuedMutation): void {
     pendingWritesOf(requireApolloClient().cache).reopen(
       pendingWriteOf(narrowed),
+      queueStore.getSendOrder(),
     );
+  }
+
+  /** The other writes still to land, as the person made them since or before. */
+  private waitingBeside({ pendingWrite }: QueuedMutation): PendingWrite[] {
+    return pendingWritesOf(requireApolloClient().cache)
+      .pending()
+      .filter(({ id }) => id !== pendingWrite?.id);
   }
 
   /** Replays a queued write as the canonical mutation it was queued as. */
@@ -671,13 +710,22 @@ export class QueueManager {
       );
     }
 
+    // Decided before the later writes to its rows follow a merge below, as they
+    // tell what the person asked for since.
+    const waiting = this.waitingBeside(mutation);
+    const left = followUpOf(mutation, data, waiting);
     // A replay runs with no `update` callback, so a server answer naming a
     // DIFFERENT row than the local write is settled here; the foreground path's
     // reconciliation returned when the call classified as `'queued'`.
-    reconcileReplaySuccess(mutation.operationName, variables, data, adoption =>
-      this.adoptSurvivingRow(mutation, adoption),
+    reconcileReplaySuccess(
+      mutation.operationName,
+      variables,
+      data,
+      adoption => this.adoptSurvivingRow(mutation, adoption),
+      waiting,
     );
     if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data, sentAt);
+    if (left) this.keepFollowUp(mutation, left);
 
     // A resend under this key answers a failed element as it failed, so the
     // failed ones go on as a write of their own, under a key of its own.
@@ -699,6 +747,20 @@ export class QueueManager {
     // Still to send, so its rows show until it lands.
     if (narrowed) this.reopenNarrowed(narrowedTo(mutation, narrowed));
     throw new BatchRowDeferredError(mutation.operationName, failedRowCode);
+  }
+
+  /**
+   * Keeps what the answer left to send right behind the entry it is for, so it
+   * goes before the later writes to its rows, in this drain or a killed app's
+   * next. Its rows show until it lands.
+   */
+  private keepFollowUp(replayed: QueuedMutation, left: NarrowedEntry): void {
+    const stored = queueStore.getMutation(replayed.id);
+    if (!stored) return;
+    const next = followUpEntry(replayed, left);
+    queueStore.part(replayed.id, [stored, next]);
+    this.reopenNarrowed(next);
+    this.followUps.push(next);
   }
 
   private async handleMutationError(
@@ -1141,15 +1203,17 @@ export class QueueManager {
       dropped.push(removal);
     }
     // The minted row is already evicted; the survivor's type names the change.
+    const unfollowed =
+      adoption.unfollowed ?? (removals.length > 0 ? 'removal' : undefined);
     const survivingType =
-      removals.length > 0 || overwrites.length > 0
-        ? this.typenamesById().get(survivingId)
+      unfollowed || overwrites.length > 0
+        ? this.typenamesById().get(survivingId) ?? adoption.entityType
         : undefined;
-    if (removals.length > 0) {
+    if (unfollowed) {
       logger.info(
-        `🔀 Queue: removal of ${mintedId} dropped, merged into ${survivingId}`,
+        `🔀 Queue: ${unfollowed} of ${mintedId} not followed, merged into ${survivingId}`,
       );
-      this.removalKeptHandler?.(survivingType ?? null);
+      this.mergedRowKeptHandler?.(survivingType ?? null, unfollowed);
     }
     for (const overwrite of overwrites) {
       this.withdrawAsConflict(overwrite, survivingType);
@@ -1189,26 +1253,50 @@ export class QueueManager {
   }
 
   /**
-   * An answer online that the server merged: what waits on the minted row goes
-   * to the row that survives, as behind a replay. A removal or a quantity
-   * overwrite on its way stays on the minted row, which refuses it.
+   * An answer online, followed as a replay's is. What waits on a row the server
+   * merged goes to the row that survives; a removal or a quantity overwrite on
+   * its way stays on the minted row, which refuses it. What the answer leaves to
+   * send is queued, and what waits on its rows then waits behind it. False, with
+   * nothing followed, once the session it was sent in has ended.
    */
-  followAnsweredMerge(
-    operationName: string,
-    variables: OperationVariables,
-    data: unknown,
-  ): void {
-    const userId = queueStore.getCurrentUserId();
-    if (!userId) return;
-    reportMergedRow(operationName, variables, data, adoption => {
-      this.adoptSurvivingRow({ id: operationName, userId }, adoption);
+  followAnswer(sent: QueuedMutation, data: unknown): boolean {
+    if (queueStore.getCurrentUserId() !== sent.userId) return false;
+    try {
+      this.followLanded(sent, data);
+    } catch (error) {
+      // The server has the write, so its sender still hears the answer.
+      errorService.reportError(error, {
+        operation: `Follow the answer to ${sent.operationName}`,
+      });
+    }
+    return true;
+  }
+
+  private followLanded(sent: QueuedMutation, data: unknown): void {
+    const waiting = this.waitingBeside(sent);
+    const left = followUpOf(sent, data, waiting);
+    const adopt = (adoption: RowAdoption) => {
+      this.adoptSurvivingRow(sent, adoption);
       pendingWritesOf(requireApolloClient().cache).followMerge(
         adoption,
         write =>
           !deletesItsSubject({ mutation: write.document }) &&
           !overwritesMergedQuantity(write),
       );
-    });
+    };
+    reportMergedRow(sent.operationName, sent.variables, data, adopt, waiting);
+    if (left) this.queueFollowUp(followUpEntry(sent, left));
+  }
+
+  private queueFollowUp(next: QueuedMutation): void {
+    try {
+      queueStore.addMutation(next);
+    } catch (error) {
+      if (!(error instanceof QueueCapacityError)) throw error;
+      this.withdrawUnqueueableWrite(next, queueFullError());
+      return;
+    }
+    this.reopenNarrowed(next);
   }
 
   /**
@@ -1343,7 +1431,15 @@ export class QueueManager {
 
   /** The rows it goes in order on: a write sharing one waits for the other. */
   private orderedRowsOf(mutation: QueuedMutation): string[] {
-    return [...this.getAllEntityIds(mutation), ...this.raisedBy(mutation)];
+    const { pendingWrite } = mutation;
+    return [
+      ...this.getAllEntityIds(mutation),
+      ...(pendingWrite
+        ? pendingWritesOf(requireApolloClient().cache).orderedOn(
+            pendingWrite.id,
+          )
+        : []),
+    ];
   }
 
   /**

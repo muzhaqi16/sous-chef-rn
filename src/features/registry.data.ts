@@ -9,6 +9,7 @@
 import type { DocumentNode } from 'graphql';
 import type {
   BatchNarrower,
+  ReplayFollowUp,
   ReplayReconciler,
 } from '#apollo/offlineQueue/types';
 import type { ReplayPreparer } from '#apollo/offlineQueue/replayPreparation';
@@ -108,7 +109,12 @@ export const FEATURE_REFUSED_ROWS: ByOperation<BatchNarrower> = [
   ...declared('refusedRows'),
 ];
 
-/** Replays whose answer may name a stack merged since they were queued. */
+/** Replays whose answer may leave some of what was asked to send. */
+export const FEATURE_FOLLOW_UPS: ByOperation<ReplayFollowUp> = [
+  ...declared('followUp'),
+];
+
+/** Replays whose answer may name a row merged since they were queued. */
 export const FEATURE_MERGE_REPORTERS: ByOperation<ReplayReconciler> = [
   ...declared('mergeReporter'),
 ];

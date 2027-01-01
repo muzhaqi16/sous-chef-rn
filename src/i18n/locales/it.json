@@ -103,6 +103,7 @@
       "PantryItemBatch": "La confezione",
       "Purchase": "L'acquisto",
       "Store": "Il negozio",
+      "DietaryRestriction": "La restrizione alimentare",
       "BrandList": "La lista di marchi",
       "SavedRecipe": "La ricetta salvata",
       "MealTemplateItem": "Il pasto del modello",
@@ -116,6 +117,7 @@
     "queuedChangeOverwrittenResource": "{{resource}}: la tua modifica è stata sostituita da una più recente ed è stata annullata.",
     "queuedChangeOverwritten": "Una modifica è stata sostituita da una più recente ed è stata annullata.",
     "queuedRemovalKeptResource": "{{resource}}: la rimozione non è stata applicata, perché la voce era stata unita a una già presente.",
+    "queuedChangeMergedResource": "{{resource}}: la modifica non è stata applicata, perché la voce era stata unita a una già presente, che resta come prima.",
     "queueFull": "Troppe modifiche in attesa di sincronizzazione.",
     "queuedChangeKept": "Una modifica non è stata salvata.",
     "queuedChangeKeptResource": "{{resource}}: la tua modifica non è stata salvata.",
@@ -124,6 +126,7 @@
     "queuedClashKeptResource": "{{resource}}: qualcun altro ha fatto una modifica prima.",
     "queuedClashKeptNamed": "{{name}}: qualcun altro ha fatto una modifica prima.",
     "queuedRemovalKept": "Una rimozione non è stata applicata, perché la voce era stata unita a una già presente.",
+    "queuedChangeMerged": "Una modifica non è stata applicata, perché la voce era stata unita a una già presente, che resta come prima.",
     "itemNameRequired": "Inserisci il nome dell'articolo",
     "homeNameRequired": "Inserisci il nome della casa",
     "nameTooLong": "Il nome non può superare i {{max}} caratteri",
@@ -785,8 +788,6 @@
     "folderProtected": "\"{{folder}}\" non può essere rinominata o eliminata",
     "welcomeToEntity": "Ti diamo il benvenuto in {{name}}!",
     "canCollaborateOn": "Ora puoi collaborare su {{name}}",
-    "addedItems_one": "{{count}} articolo aggiunto alla lista della spesa",
-    "addedItems_other": "{{count}} articoli aggiunti alla lista della spesa",
     "addedItemsToList_one": "{{count}} articolo aggiunto a \"{{listName}}\"",
     "addedItemsToList_other": "{{count}} articoli aggiunti a \"{{listName}}\""
   },
@@ -2003,7 +2004,6 @@
     "intolerances": {
       "egg": "Uova"
     },
-    "avoidTitle": "Alimenti che evito",
     "avoidSheetTitle": "Evita un alimento",
     "avoidSeverity": {
       "preference": "Evita",

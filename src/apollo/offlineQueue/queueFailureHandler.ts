@@ -16,6 +16,7 @@ import {
   QUEUE_FULL_CODE,
   type FailedMutationInfo,
   type QueueError,
+  type UnfollowedChange,
 } from '#apollo/offlineQueue/types';
 
 let openChangesNotSaved: (() => void) | undefined;
@@ -188,15 +189,28 @@ function withdrawalMessage(
 }
 
 /**
- * A removal the queue dropped because the entry merged into one already
- * there: the entry is back on screen, and the person should know why.
+ * What the person made merged into an entry already there, which their removal
+ * or change since doesn't reach: it is on screen, and they should know why.
  */
-function handleRemovalKept(entityType: string | null): void {
+function handleMergedRowKept(
+  entityType: string | null,
+  unfollowed: UnfollowedChange,
+): void {
   const resourceKey = `errors.resourceNames.${entityType ?? ''}`;
+  const resource = isTranslationKey(resourceKey, 'common')
+    ? t(resourceKey)
+    : null;
+  const removal = unfollowed === 'removal';
+  if (resource) {
+    toastService.info(
+      removal
+        ? t('errors.queuedRemovalKeptResource', { resource })
+        : t('errors.queuedChangeMergedResource', { resource }),
+    );
+    return;
+  }
   toastService.info(
-    isTranslationKey(resourceKey, 'common')
-      ? t('errors.queuedRemovalKeptResource', { resource: t(resourceKey) })
-      : t('errors.queuedRemovalKept'),
+    removal ? t('errors.queuedRemovalKept') : t('errors.queuedChangeMerged'),
   );
 }
 
@@ -207,6 +221,6 @@ function handleRemovalKept(entityType: string | null): void {
  */
 export function registerQueueFailureHandler(): void {
   queueManager.setFailureHandler(handleQueueFailure);
-  queueManager.setRemovalKeptHandler(handleRemovalKept);
+  queueManager.setMergedRowKeptHandler(handleMergedRowKept);
   queueManager.setDrainedHandler(onQueueDrained);
 }

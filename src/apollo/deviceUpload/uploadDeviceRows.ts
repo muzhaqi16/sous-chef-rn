@@ -329,27 +329,27 @@ async function sendRow(
   rowKey: string,
   onState: (state: UploadState) => void,
 ): Promise<SentRow> {
-  if (create && !(await isTaken(run, create, rowKey, onState))) {
-    return { missing: 'row', notMade: [] };
-  }
+  const created = create && (await takenAs(run, create, rowKey, onState));
+  if (create && !created) return { missing: 'row', notMade: [] };
   let missing: SentRow['missing'] = null;
   const notMade: UploadedRowRef[] = [];
   for (const [index, detail] of details.entries()) {
-    const taken = await isTaken(run, detail, `${rowKey}:${index + 1}`, onState);
-    if (taken) continue;
+    const key = `${rowKey}:${index + 1}`;
+    if (await takenAs(run, detail, key, onState, created?.data)) continue;
     if (detail.makes) notMade.push(detail.makes);
     else missing = 'details';
   }
   return { missing, notMade };
 }
 
-/** Sends one mutation until the server takes it, or refuses it for good. */
-async function isTaken(
+/** Sends one mutation until the server answers it; null when refused for good. */
+async function takenAs(
   run: UploadRun,
   send: UploadSend,
   key: string,
   onState: (state: UploadState) => void,
-): Promise<boolean> {
+  created?: unknown,
+): Promise<UploadAnswer | null> {
   let failed = 0;
   let keyAttempt = 0;
   const moving = (): UploadState =>
@@ -361,13 +361,16 @@ async function isTaken(
     const idempotencyKey = sha256(
       keyAttempt === 0 ? key : `${key}:retry-${keyAttempt}`,
     );
-    const answer = await send.run({ skipQueueLink: true, idempotencyKey });
+    const answer = await send.run(
+      { skipQueueLink: true, idempotencyKey },
+      created,
+    );
     // A session that ended meanwhile fails the send, not the row.
     if (!run.isCurrent()) throw new UploadStoppedError();
     const verdict = verdictOf(answer);
     if (verdict.kind === 'sent' || verdict.kind === 'refused') {
       if (moving() === 'stuck') onState('sending');
-      return verdict.kind === 'sent';
+      return verdict.kind === 'sent' ? answer : null;
     }
     let afterMs: number | undefined;
     if (verdict.kind === 'offline') {

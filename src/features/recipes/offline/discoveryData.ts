@@ -63,11 +63,9 @@ export interface SuggestionsAsked
 }
 
 /**
- * The server's suggestions from what the selected home holds (every pantry the
- * user may view when none is selected), in its order, each recipe the device
- * holds as its row. Not `enabled`, it asks for nothing. The server screens the user's own
- * restrictions on its own; `shouldExcludeDietaryConflicts` adds the ones the home's
- * members share, so every surface asks for it.
+ * The server's suggestions from the selected home, or every pantry in view, in its
+ * order, each recipe held as its row. The server screens the user's restrictions;
+ * `shouldExcludeDietaryConflicts` adds those the home's members share.
  */
 export function useSuggestionsRead(
   enabled: boolean,

@@ -3,6 +3,7 @@ import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import type { PantryItemSheet } from '#features/pantry/components/PantryItemDetailSheets';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
+import type { useStockCart } from '#features/pantry/hooks/useStockCart';
 import type { PantryPermissions } from '#features/pantry/domain/pantryPermissions';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { solePackage, takesASize } from '#entities/pantryItem/domain/packages';
@@ -26,6 +27,8 @@ interface PantryItemHeaderActionsOptions {
   /** Nothing was matched to the catalog, so there is no match to correct. */
   withoutAccount: boolean;
   actions: UsePantryItemDetailActionsResult;
+  cart: Pick<ReturnType<typeof useStockCart>, 'refusal' | 'isAdding' | 'busy'>;
+  onAddToList: () => void;
   onEdit: () => void;
   openSheet: (sheet: PantryItemSheet) => void;
   t: TranslateFn<'pantry'>;
@@ -39,11 +42,12 @@ export function pantryItemHeaderActions({
   permissions,
   withoutAccount,
   actions,
+  cart,
+  onAddToList,
   onEdit,
   openSheet,
   t,
 }: PantryItemHeaderActionsOptions): HeaderAction[] {
-  const added = actions.addToListStatus === 'success';
   // Several parts each have their own menu, in "What you have".
   const sole = permissions.canEditItems ? solePackage(batches) : null;
 
@@ -51,13 +55,11 @@ export function pantryItemHeaderActions({
     ...(permissions.canAddItems
       ? [
           {
-            icon: added ? 'cart' : 'cart-outline',
+            icon: 'cart-outline',
             accessibilityLabel: t('labels.addToShoppingList'),
-            onPress: () => {
-              void actions.handleAddToShoppingList();
-            },
-            variant: added ? 'success' : undefined,
-            loading: actions.addToListStatus === 'loading',
+            onPress: onAddToList,
+            disabledReason: cart.refusal,
+            loading: cart.isAdding || cart.busy,
             testID: pantryTestIDs.itemAddToListButton,
           } satisfies HeaderAction,
         ]

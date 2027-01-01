@@ -28,7 +28,11 @@ export interface UploadSend {
   operation: string;
   /** The row a detail makes, where it is one of its own: refused, that row isn't added. */
   makes?: UploadedRowRef;
-  run(context: Record<string, unknown>): Promise<UploadAnswer>;
+  /** `created` is what the row's create answered, the same on every resend. */
+  run(
+    context: Record<string, unknown>,
+    created?: unknown,
+  ): Promise<UploadAnswer>;
 }
 
 /** What puts a row in the account, and what is stated of it once it is there. */
@@ -176,6 +180,22 @@ export function sendOf<TData, TVariables extends OperationVariables>(
         errorPolicy: 'all',
         context,
       }),
+  };
+}
+
+/** A detail of what the create answered; none is sent when that leaves nothing. */
+export function sendAfterCreate<TData, TVariables extends OperationVariables>(
+  document: TypedDocumentNode<TData, TVariables>,
+  variablesOf: (created: unknown) => TVariables | null,
+): UploadSend {
+  return {
+    operation: operationNameOf(document),
+    run: (context, created) => {
+      const variables = variablesOf(created);
+      return variables
+        ? sendOf(document, variables).run(context)
+        : Promise.resolve({ settled: true });
+    },
   };
 }
 

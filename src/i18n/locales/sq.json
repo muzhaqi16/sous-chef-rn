@@ -103,6 +103,7 @@
       "PantryItemBatch": "Paketimi",
       "Purchase": "Blerja",
       "Store": "Dyqani",
+      "DietaryRestriction": "Kufizimi dietik",
       "BrandList": "Lista e markave",
       "SavedRecipe": "Receta e ruajtur",
       "MealTemplateItem": "Vakti i modelit",
@@ -116,6 +117,7 @@
     "queuedChangeOverwrittenResource": "{{resource}}: ndryshimi juaj u zëvendësua nga një më i ri dhe u zhbë.",
     "queuedChangeOverwritten": "Një ndryshim u zëvendësua nga një më i ri dhe u zhbë.",
     "queuedRemovalKeptResource": "{{resource}}: heqja nuk u zbatua, sepse hyrja ishte bashkuar me një që ekzistonte tashmë.",
+    "queuedChangeMergedResource": "{{resource}}: ndryshimi nuk u zbatua, sepse hyrja ishte bashkuar me një që ekzistonte tashmë, e cila mbetet siç ishte.",
     "queueFull": "Shumë ndryshime presin sinkronizimin.",
     "queuedChangeKept": "Një ndryshim nuk u ruajt.",
     "queuedChangeKeptResource": "{{resource}}: ndryshimi juaj nuk u ruajt.",
@@ -124,6 +126,7 @@
     "queuedClashKeptResource": "{{resource}}: dikush tjetër bëri një ndryshim më parë.",
     "queuedClashKeptNamed": "{{name}}: dikush tjetër bëri një ndryshim më parë.",
     "queuedRemovalKept": "Një heqje nuk u zbatua, sepse hyrja ishte bashkuar me një që ekzistonte tashmë.",
+    "queuedChangeMerged": "Një ndryshim nuk u zbatua, sepse hyrja ishte bashkuar me një që ekzistonte tashmë, e cila mbetet siç ishte.",
     "itemNameRequired": "Ju lutemi shkruani emrin e artikullit",
     "homeNameRequired": "Ju lutemi shkruani emrin e shtëpisë",
     "nameTooLong": "Emri nuk mund të kalojë {{max}} karaktere",
@@ -785,8 +788,6 @@
     "folderProtected": "\"{{folder}}\" nuk mund të riemërtohet ose fshihet",
     "welcomeToEntity": "Mirë se erdhe në {{name}}!",
     "canCollaborateOn": "Tani mund të bashkëpunosh në {{name}}",
-    "addedItems_one": "U shtua {{count}} artikull në listën e blerjeve",
-    "addedItems_other": "U shtuan {{count}} artikuj në listën e blerjeve",
     "addedItemsToList_one": "U shtua {{count}} artikull te \"{{listName}}\"",
     "addedItemsToList_other": "U shtuan {{count}} artikuj te \"{{listName}}\""
   },
@@ -2003,7 +2004,6 @@
     "intolerances": {
       "egg": "Vezë"
     },
-    "avoidTitle": "Ushqimet që shmang",
     "avoidSheetTitle": "Shmang një ushqim",
     "avoidSeverity": {
       "preference": "Shmang",

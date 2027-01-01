@@ -1,6 +1,7 @@
 import { errorService } from '#services/errorService';
 import {
   CONVERGED_REPLAYS,
+  FOLLOW_UPS,
   GONE_REPLAYS,
   MERGE_REPORTERS,
   MERGED_QUANTITY_OVERWRITES,
@@ -12,6 +13,7 @@ import { nameOfEntry } from './changeName';
 import { deletesItsSubject } from './queuedSubject';
 import { isRecord } from '#utils/isRecord';
 import type { OperationVariables } from '@apollo/client';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { getApolloClient } from '#apollo/clientRegistry';
 import type {
   NarrowedEntry,
@@ -31,13 +33,14 @@ function runReconciler(
   variables: OperationVariables,
   data: unknown,
   adopt?: (adoption: RowAdoption) => void,
+  waiting?: readonly PendingWrite[],
 ): boolean {
   const reconcile = table[operationName];
   if (!reconcile) return false;
   const client = getApolloClient();
   if (!client) return true;
   try {
-    reconcile(client.cache, variables, data, adopt);
+    reconcile(client.cache, variables, data, adopt, waiting);
   } catch (error) {
     errorService.reportError(error, {
       operation: `Queue replay reconciliation failed for ${operationName}`,
@@ -52,8 +55,16 @@ export function reconcileReplaySuccess(
   variables: OperationVariables,
   data: unknown,
   adopt?: (adoption: RowAdoption) => void,
+  waiting?: readonly PendingWrite[],
 ): void {
-  runReconciler(REPLAY_RECONCILERS, operationName, variables, data, adopt);
+  runReconciler(
+    REPLAY_RECONCILERS,
+    operationName,
+    variables,
+    data,
+    adopt,
+    waiting,
+  );
 }
 
 /** A write answered online that the server merged is reported through `adopt`. */
@@ -62,8 +73,16 @@ export function reportMergedRow(
   variables: OperationVariables,
   data: unknown,
   adopt: (adoption: RowAdoption) => void,
+  waiting: readonly PendingWrite[],
 ): void {
-  runReconciler(MERGE_REPORTERS, operationName, variables, data, adopt);
+  runReconciler(
+    MERGE_REPORTERS,
+    operationName,
+    variables,
+    data,
+    adopt,
+    waiting,
+  );
 }
 
 /**
@@ -101,32 +120,60 @@ export const narrowToRefusedRows = (
   );
 
 /**
- * A batch's elements at `places`, as the entry they become, named for them;
- * null where the operation keeps the entry whole or the narrowing failed.
+ * What `leaves` makes of `entry`, named for what it changes; null for nothing
+ * left. Never throws: a failure is reported, and nothing is taken as left.
+ */
+function entryLeftOf(
+  entry: QueuedMutation,
+  what: string,
+  leaves: () => NarrowedEntry | null,
+): NarrowedEntry | null {
+  try {
+    const left = leaves();
+    const client = getApolloClient();
+    if (!left || !client) return left;
+    const { name: _whole, ...rest } = entry;
+    const name = nameOfEntry(client.cache, {
+      ...rest,
+      ...left,
+      mutation: left.mutation ?? entry.mutation,
+    });
+    return name ? { ...left, name } : left;
+  } catch (error) {
+    errorService.reportError(error, {
+      operation: `Queue ${what} failed for ${entry.operationName}`,
+    });
+    return null;
+  }
+}
+
+/**
+ * A batch's elements at `places`, as the entry they become; null where the
+ * operation keeps the entry whole or the narrowing failed.
  */
 export function narrowToPlaces(
   entry: QueuedMutation,
   places: ReadonlySet<number>,
 ): NarrowedEntry | null {
   const narrow = REFUSED_ROW_NARROWERS[entry.operationName];
-  if (!narrow) return null;
-  try {
-    const narrowed = narrow(entry, places);
-    const client = getApolloClient();
-    if (!narrowed || !client) return narrowed;
-    const { name: _whole, ...rest } = entry;
-    const name = nameOfEntry(client.cache, {
-      ...rest,
-      ...narrowed,
-      mutation: narrowed.mutation ?? entry.mutation,
-    });
-    return name ? { ...narrowed, name } : narrowed;
-  } catch (error) {
-    errorService.reportError(error, {
-      operation: `Queue batch narrowing failed for ${entry.operationName}`,
-    });
-    return null;
-  }
+  return narrow
+    ? entryLeftOf(entry, 'batch narrowing', () => narrow(entry, places))
+    : null;
+}
+
+/**
+ * What an answer leaves to send of what `entry` asked, given the other writes
+ * still `waiting` to land.
+ */
+export function followUpOf(
+  entry: QueuedMutation,
+  data: unknown,
+  waiting: readonly PendingWrite[],
+): NarrowedEntry | null {
+  const followUp = FOLLOW_UPS[entry.operationName];
+  return followUp
+    ? entryLeftOf(entry, 'follow-up', () => followUp(entry, data, waiting))
+    : null;
 }
 
 /** Whether a queued write overwrites the quantity a merged create combined. */

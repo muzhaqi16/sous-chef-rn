@@ -295,6 +295,7 @@ export const createMealPlanWrite = defineRowWrite(CreateMealPlanDocument, {
   rows: createPlanRows,
   // Ahead of what is changed on its source from then on.
   orderedBy: ({ inputs: { copied } }) => copied?.sourceId,
+  makes: ({ copied }) => copied?.meals.map(({ id }) => id) ?? [],
   settled: tellLeftOutOfPlan,
 });
 export const updateMealPlanWrite = defineRowWrite(UpdateMealPlanDocument, {

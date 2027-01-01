@@ -46,6 +46,8 @@ interface UseMoveToPantryFormOptions {
   askPrice: boolean;
   /** The list's, which the price is recorded in; null while it is not held. */
   currency: string | null;
+  /** The list keeps the line it moves, whatever the form holds. */
+  staysOnList: boolean;
   /** Resolves true once the move is applied or queued. */
   onConfirm: (input: MoveToPantryInput) => Promise<boolean>;
   onClose: () => void;
@@ -57,6 +59,7 @@ export function useMoveToPantryForm({
   selectedPantryId,
   askPrice,
   currency,
+  staysOnList,
   onConfirm,
   onClose,
 }: UseMoveToPantryFormOptions) {
@@ -243,8 +246,12 @@ export function useMoveToPantryForm({
       return;
     }
     setIsMoving(true);
+    const input = {
+      ...built.input,
+      shouldRemoveFromList: !staysOnList && built.input.shouldRemoveFromList,
+    };
     const moved = await onConfirm(
-      correctedStore ? { ...built.input, correctedStore } : built.input,
+      correctedStore ? { ...input, correctedStore } : input,
     );
     setIsMoving(false);
     if (moved) onClose();

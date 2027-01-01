@@ -25,15 +25,15 @@ import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import type { BarAction } from '#components/molecules/BarActions';
 import type { DataState } from '#hooks/app/useDataState';
 import { PAGE_KEYBOARD_TAPS } from '#components/atoms/keyboardTaps';
-import { getScrollClearancePadding } from '#constants/layout';
+import { useScrollClearance } from '#hooks/ui/useScrollClearance';
 import {
   ScrollToViewProvider,
   type ScrollToView,
 } from '#context/ScrollToViewContext';
-import { useTabBarHeight } from '#context/TabBarActionsContext';
 import { bringIntoView } from '#hooks/ui/useFocusedFieldInView';
 import { focusedFieldClearance } from '#theme/focusedFieldClearance';
 import { kitTestIDs } from '#components/testIDs';
+import { commonStyles } from '#styles/commonStyles';
 import { ScreenHeader } from './ScreenHeader';
 
 const NO_AUTOMATIC_INSET: ScrollViewProps['contentInsetAdjustmentBehavior'] =
@@ -142,7 +142,7 @@ export const Screen: React.FC<ScreenProps> = props => {
       ? props.scrollTestID
       : undefined;
   const insets = useSafeAreaInsets();
-  const tabBarHeight = useTabBarHeight();
+  const scrollClearance = useScrollClearance();
   // The footer rides above the keyboard, so a focused field must clear it.
   const [footerHeight, setFooterHeight] = useState(0);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
@@ -175,7 +175,7 @@ export const Screen: React.FC<ScreenProps> = props => {
   const contentBottom = footer
     ? 0
     : variant === 'tab'
-    ? getScrollClearancePadding(insets.bottom, tabBarHeight)
+    ? scrollClearance
     : insets.bottom;
   const variantStyles = styles.useVariants({
     gutter,
@@ -228,6 +228,7 @@ export const Screen: React.FC<ScreenProps> = props => {
           ref={scrollRef}
           style={variantStyles.body}
           contentContainerStyle={[
+            commonStyles.pageColumn,
             variantStyles.scrollContent,
             variantStyles.contentBottom(contentBottom),
           ]}
@@ -242,8 +243,7 @@ export const Screen: React.FC<ScreenProps> = props => {
           testID={scrollTestID}
           // A focused field keeps its clearance above the footer that shows.
           uniProps={(theme, rt) => ({
-            bottomOffset:
-              focusedFieldClearance(theme, rt.fontScale) + footerOverKeyboard,
+            bottomOffset: focusedFieldClearance(theme, rt) + footerOverKeyboard,
           })}
         >
           <ScrollToViewProvider value={scrollToView}>
@@ -255,6 +255,7 @@ export const Screen: React.FC<ScreenProps> = props => {
     return (
       <View
         style={[
+          commonStyles.pageColumn,
           variantStyles.fixed,
           variantStyles.contentBottom(contentBottom),
         ]}
@@ -266,7 +267,14 @@ export const Screen: React.FC<ScreenProps> = props => {
 
   return (
     <View style={[variantStyles.container, style]} testID={testID}>
-      <View style={variantStyles.chromeInset}>{chrome}</View>
+      <View
+        style={[
+          variant === 'tab' && commonStyles.pageColumn,
+          variantStyles.chromeInset,
+        ]}
+      >
+        {chrome}
+      </View>
       {content}
       {footer && scroll === 'scroll' ? (
         // Open, the keyboard covers the home indicator, so its inset drops.
@@ -276,6 +284,7 @@ export const Screen: React.FC<ScreenProps> = props => {
         >
           <View
             style={[
+              commonStyles.pageColumn,
               variantStyles.footer,
               variantStyles.footerBottom(insets.bottom),
             ]}
@@ -288,6 +297,7 @@ export const Screen: React.FC<ScreenProps> = props => {
       ) : footer ? (
         <View
           style={[
+            commonStyles.pageColumn,
             variantStyles.footer,
             variantStyles.footerBottom(insets.bottom),
           ]}
@@ -316,8 +326,9 @@ const styles = StyleSheet.create(theme => ({
   body: {
     flex: 1,
   },
-  // In `list` the lead-in sits above the child, so a list that starts the page
-  // opts out and takes it in its own content.
+  // In `list` the body spans the window, so the list scrolls from the margins
+  // and its content takes the column. The lead-in sits above the child, so a
+  // list that starts the page opts out and takes it in its own content.
   listBody: {
     flex: 1,
     variants: {

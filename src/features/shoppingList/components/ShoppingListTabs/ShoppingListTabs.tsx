@@ -11,6 +11,7 @@ import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollCom
 import { alertService } from '#services/alertService';
 import { TabView, type Route } from 'react-native-tab-view';
 import { FilterTabBar } from './FilterTabBar';
+import { useRestoreRefusal } from '#features/shoppingList/hooks/useAddRefusal';
 import { useShoppingListItemPermissions } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import type { TabBarAction } from './FilterTabBar';
 import { ShoppingTab } from './ShoppingTab';
@@ -165,7 +166,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
 }) => {
   const { t } = useTranslation('shoppingList');
   const permissions = useShoppingListItemPermissions();
-  const layout = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
   const tour = useFirstShopTourContext();
   const tabForGuide = tour?.tabForGuide ?? null;
 
@@ -236,12 +237,16 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   };
 
   const isSearching = !!searchQuery?.trim();
+  const restoreToClear = useRestoreRefusal(permissions, 'canRemoveItems');
+  const clearRefusal =
+    restoreToClear ??
+    (isSearching ? t('shoppingListTabs.clearWhileSearching') : undefined);
 
   // The ids asked about are the ids removed: a line added while the question is
   // open is not among them.
   const handleClearWithConfirmation = () => {
     // A press begun before the search still fires on a now disabled button.
-    if (isSearching) return;
+    if (clearRefusal) return;
     const lineIds = (shoppingTabActive ? unpurchasedItems : purchasedItems).map(
       item => item.id,
     );
@@ -274,7 +279,8 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
 
   // Counted on the whole tab, so it stays put while a search narrows the rows.
   const currentCount = shoppingTabActive ? counts?.shopping : counts?.purchased;
-  const showClear = permissions.canRemoveItems && !!currentCount;
+  const showClear =
+    (permissions.canRemoveItems || !!restoreToClear) && !!currentCount;
 
   const isFinished =
     counts !== undefined && counts.shopping === 0 && counts.purchased > 0;
@@ -300,9 +306,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     actionButtons.push({
       label: t('labels.clear'),
       onPress: handleClearWithConfirmation,
-      disabledReason: isSearching
-        ? t('shoppingListTabs.clearWhileSearching')
-        : undefined,
+      disabledReason: clearRefusal,
       testID: shoppingListTestIDs.clearAllButton,
     });
   }
@@ -441,7 +445,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
                   renderScene={renderSceneDataFree}
                   renderTabBar={noTabBar}
                   onIndexChange={handleIndexChange}
-                  initialLayout={{ width: layout.width }}
+                  initialLayout={{ width: windowWidth }}
                   swipeEnabled={false}
                   // `auto` closes the keyboard as the tabs mount, which a search
                   // begun on an empty list does under the typing.

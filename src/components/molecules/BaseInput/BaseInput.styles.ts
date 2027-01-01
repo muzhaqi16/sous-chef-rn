@@ -7,14 +7,14 @@ export default StyleSheet.create(theme => ({
 
   label: {
     fontSize: {
-      xs: theme.fonts.size.sm,
-      md: theme.fonts.size.md,
+      compact: theme.fonts.size.sm,
+      medium: theme.fonts.size.md,
     },
     fontWeight: theme.fonts.weight.medium,
     color: theme.colors.textSecondary,
     marginBottom: {
-      xs: theme.spacing.xs,
-      md: theme.spacing.sm,
+      compact: theme.spacing.xs,
+      medium: theme.spacing.sm,
     },
   },
 
@@ -23,9 +23,8 @@ export default StyleSheet.create(theme => ({
     alignItems: 'center',
     overflow: 'hidden',
     minHeight: {
-      xs: 44,
-      sm: 48,
-      md: 52,
+      compact: 44,
+      medium: 52,
     },
   },
 
@@ -34,15 +33,15 @@ export default StyleSheet.create(theme => ({
     alignSelf: 'stretch',
     textAlignVertical: 'center',
     fontSize: {
-      xs: theme.fonts.size.sm,
-      md: theme.fonts.size.md,
+      compact: theme.fonts.size.sm,
+      medium: theme.fonts.size.md,
     },
     color: theme.colors.textPrimary,
     backgroundColor: 'transparent',
     borderWidth: theme.borderWidth.none,
     paddingHorizontal: {
-      xs: theme.spacing.sm,
-      md: theme.spacing.md,
+      compact: theme.spacing.sm,
+      medium: theme.spacing.md,
     },
     paddingVertical: 0,
   },
@@ -58,19 +57,19 @@ export default StyleSheet.create(theme => ({
 
   inputWithRightIcon: {
     paddingRight: {
-      xs: 44,
-      md: 48,
+      compact: 44,
+      medium: 48,
     },
   },
 
   leftIconWrapper: {
     marginLeft: {
-      xs: theme.spacing.sm,
-      md: theme.spacing.md,
+      compact: theme.spacing.sm,
+      medium: theme.spacing.md,
     },
     marginRight: {
-      xs: theme.spacing.sm,
-      md: theme.spacing.md,
+      compact: theme.spacing.sm,
+      medium: theme.spacing.md,
     },
     justifyContent: 'center',
     alignItems: 'center',

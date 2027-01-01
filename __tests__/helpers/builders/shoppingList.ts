@@ -200,7 +200,7 @@ export interface ShoppingListSeed {
   /** The day it reminds the person to shop, as `YYYY-MM-DD`. */
   remindsOn?: string;
   budget?: Money;
-  /** What its lines cost, as the server sums them. */
+  /** The amount recorded as spent when it was completed. */
   totalCost?: Money;
   /** The store it is planned for, and the chain the store is one of. */
   store?: ListStoreSeed;

@@ -49,3 +49,15 @@ export function restatedMeal({
     }
   );
 }
+
+/** A planned meal stated again on a plan, with its calories: no template keeps them. */
+export function restatedPlannedMeal({
+  calories,
+  ...meal
+}: Parameters<typeof restatedMeal>[0] & Pick<PlannedMeal, 'calories'>): Pick<
+  NewPlannedMeal,
+  'mealType' | 'meal' | 'servings' | 'notes' | 'calories'
+> | null {
+  const restated = restatedMeal(meal);
+  return restated && { ...restated, ...(calories != null && { calories }) };
+}

@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
+import { AppModal } from '#components/atoms/AppModal';
 import { IconButton } from '#components/atoms/IconButton';
 import { GesturePressable } from '#components/atoms/GesturePressable';
 import {
-  Modal,
   View,
   FlatList,
+  StatusBar,
   useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -100,14 +101,6 @@ const ItemPhotoViewerContent: React.FC<ItemPhotoViewerContentProps> = ({
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [index, setIndex] = useState(initialIndex);
-  const [zoomed, setZoomed] = useState(false);
-
-  const handleMomentumEnd = (
-    event: NativeSyntheticEvent<NativeScrollEvent>,
-  ) => {
-    const next = Math.round(event.nativeEvent.contentOffset.x / width);
-    if (next !== index) setIndex(next);
-  };
 
   const total = photos.length;
   const canEdit = !!item && writesItemDirectly(item);
@@ -115,30 +108,15 @@ const ItemPhotoViewerContent: React.FC<ItemPhotoViewerContentProps> = ({
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <FlatList
-        data={photos}
-        horizontal
-        pagingEnabled
-        scrollEnabled={!zoomed}
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={handleMomentumEnd}
-        initialScrollIndex={initialIndex}
-        getItemLayout={(_, i) => ({
-          length: width,
-          offset: width * i,
-          index: i,
-        })}
-        keyExtractor={(_, i) => String(i)}
-        renderItem={({ item, index: pageIndex }) => (
-          <ZoomablePhoto
-            photo={item}
-            width={width}
-            height={height}
-            isActive={pageIndex === index}
-            onZoomChange={setZoomed}
-            onClose={onClose}
-          />
-        )}
+      <PhotoPager
+        // Scrolled by page widths: a window of another width starts it again.
+        key={width}
+        photos={photos}
+        index={index}
+        onIndexChange={setIndex}
+        width={width}
+        height={height}
+        onClose={onClose}
       />
 
       <IconButton
@@ -174,9 +152,11 @@ const ItemPhotoViewerContent: React.FC<ItemPhotoViewerContentProps> = ({
         <View style={styles.captionStack} pointerEvents="none">
           {!!photos[index] && <PhotoCaption photo={photos[index]} />}
           {total > 1 && (
-            <Text role="caption" style={styles.counter}>
-              {t('itemPhotos.counter', { current: index + 1, total })}
-            </Text>
+            <View style={styles.captionRow}>
+              <Text role="caption" style={styles.captionText}>
+                {t('itemPhotos.counter', { current: index + 1, total })}
+              </Text>
+            </View>
           )}
         </View>
         {!!photos[index] && <CurrentPhotoCredit photo={photos[index]} />}
@@ -195,19 +175,81 @@ export const ItemPhotoViewer: React.FC<ItemPhotoViewerProps> = ({
   ...content
 }) => {
   const opening = useOpening(visible);
+  const [shownId, setShownId] = useState<number>();
   useModalPresence(visible);
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent={false}
       animationType="fade"
       onRequestClose={content.onClose}
+      onShow={() => setShownId(opening?.id)}
     >
+      {/* Black in either theme. iOS drops a style set before it has shown. */}
+      {visible && shownId === opening?.id ? (
+        <StatusBar barStyle="light-content" animated />
+      ) : null}
       {opening ? (
         <ItemPhotoViewerContent key={opening.id} {...content} />
       ) : null}
-    </Modal>
+    </AppModal>
+  );
+};
+
+interface PhotoPagerProps {
+  photos: readonly ItemPhoto[];
+  index: number;
+  onIndexChange: (index: number) => void;
+  width: number;
+  height: number;
+  onClose: () => void;
+}
+
+/** The photos side by side, one to a page, opening on `index`. */
+const PhotoPager: React.FC<PhotoPagerProps> = ({
+  photos,
+  index,
+  onIndexChange,
+  width,
+  height,
+  onClose,
+}) => {
+  const [zoomed, setZoomed] = useState(false);
+
+  const handleMomentumEnd = (
+    event: NativeSyntheticEvent<NativeScrollEvent>,
+  ) => {
+    const next = Math.round(event.nativeEvent.contentOffset.x / width);
+    if (next !== index) onIndexChange(next);
+  };
+
+  return (
+    <FlatList
+      data={photos}
+      horizontal
+      pagingEnabled
+      scrollEnabled={!zoomed}
+      showsHorizontalScrollIndicator={false}
+      onMomentumScrollEnd={handleMomentumEnd}
+      initialScrollIndex={index}
+      getItemLayout={(_, i) => ({
+        length: width,
+        offset: width * i,
+        index: i,
+      })}
+      keyExtractor={(_, i) => String(i)}
+      renderItem={({ item, index: pageIndex }) => (
+        <ZoomablePhoto
+          photo={item}
+          width={width}
+          height={height}
+          isActive={pageIndex === index}
+          onZoomChange={setZoomed}
+          onClose={onClose}
+        />
+      )}
+    />
   );
 };
 
@@ -561,7 +603,9 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.sm,
     borderRadius: theme.radii.full,
     borderCurve: 'continuous',
-    backgroundColor: theme.colors.onScrimSubtle,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.colors.onScrimSubtle,
+    backgroundColor: theme.colors.overlays.dark,
   },
   primaryBadge: {
     flexDirection: 'row',
@@ -571,28 +615,25 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.sm,
     borderRadius: theme.radii.full,
     borderCurve: 'continuous',
-    backgroundColor: theme.colors.overlays.medium,
+    backgroundColor: theme.colors.overlays.dark,
   },
+  // A photo as tall as the window lies behind the caption, and may be white.
   captionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing['2xs'],
+    borderRadius: theme.radii.full,
+    borderCurve: 'continuous',
+    backgroundColor: theme.colors.overlays.dark,
   },
   captionText: {
     color: theme.colors.onScrim,
-  },
-  counter: {
-    color: theme.colors.onScrim,
-    opacity: 0.7,
   },
   pendingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing['2xs'],
-    borderRadius: theme.radii.full,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.onScrimSubtle,
   },
 }));

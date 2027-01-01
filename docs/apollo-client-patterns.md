@@ -491,8 +491,10 @@ site states a policy only when it differs:
 - **A one-shot warmer or time-to-live refresh:** `fromServer`.
 - **A query that must not run yet:** `skipToken` in place of its options, never
   `skip:` with placeholder variables. `skipToken` keeps the last run's data, so
-  a hook whose subject can change while skipped compares `result.variables`
-  with the subject first (`skipTokenKeepsLastData.library.test.tsx`). `skip`
+  a hook whose subject can change while skipped serves `data` only while it
+  asks for one. `result.variables` may still name the last subject where the
+  new one's answer is at hand and equal
+  (`skipTokenKeepsLastData.library.test.tsx`). `skip`
   is deprecated on `useQuery` and `useSubscription` (4.3), so
   `@typescript-eslint/no-deprecated` flags any `skip:`.
 - **Never a fetch policy that follows store state:** a network-state change

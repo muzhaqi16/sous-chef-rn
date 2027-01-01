@@ -8,6 +8,7 @@ import {
   getInvitableCollaboratorRoles,
   getShoppingListPermissions,
   getShoppingListPermissionsWithOwner,
+  mayPutAway,
   type CollaboratorInviter,
 } from '#features/shoppingList/domain/shoppingListPermissions';
 
@@ -274,6 +275,18 @@ describe('shoppingListPermissions', () => {
       const list = { homeId: null, ownership: null };
       expect(getShoppingListPermissionsWithOwner(list, 'u1')).toEqual(NONE);
     });
+  });
+});
+
+describe('mayPutAway', () => {
+  // It takes the line off the list AND stocks a pantry.
+  it.each([
+    [FULL, true],
+    [{ ...FULL, canRemoveItems: false }, false],
+    [{ ...FULL, canEditItems: false }, false],
+    [NONE, false],
+  ])('needs both editing and removing: %j', (rights, may) => {
+    expect(mayPutAway(rights)).toBe(may);
   });
 });
 

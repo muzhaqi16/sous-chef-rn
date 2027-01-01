@@ -30,23 +30,11 @@ export interface MultiSelectChipSheetProps<T extends string = string> {
   onClose: () => void;
   /** How a tap changes the picks; by default it adds or removes its chip. */
   toggle?: (selected: readonly T[], id: T) => T[];
-  loading?: boolean;
-  /** When true, only one chip can be selected — tapping a chip replaces the
-   *  current selection instead of appending. Used for mutually-exclusive sets
-   *  (e.g. a single lifestyle diet). */
-  singleSelect?: boolean;
 }
 
-type MultiSelectChipContentProps<T extends string> = Pick<
+type MultiSelectChipContentProps<T extends string> = Omit<
   MultiSelectChipSheetProps<T>,
-  | 'title'
-  | 'items'
-  | 'initialSelected'
-  | 'onDone'
-  | 'onClose'
-  | 'toggle'
-  | 'loading'
-  | 'singleSelect'
+  'visible'
 >;
 
 /** One opening: the picks start from `initialSelected`, the search empty. */
@@ -57,8 +45,6 @@ function MultiSelectChipContent<T extends string>({
   onDone,
   onClose,
   toggle,
-  loading = false,
-  singleSelect = false,
 }: MultiSelectChipContentProps<T>) {
   const { t } = useTranslation('common');
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,11 +55,6 @@ function MultiSelectChipContent<T extends string>({
   const handleToggleItem = (id: T) => {
     if (toggle) {
       setSelectedItems(toggle(selectedItems, id));
-      return;
-    }
-    if (singleSelect) {
-      // Replace the selection (or clear it when re-tapping the active chip).
-      setSelectedItems(selectedItems.includes(id) ? [] : [id]);
       return;
     }
     const newSelection = selectedItems.includes(id)
@@ -97,7 +78,6 @@ function MultiSelectChipContent<T extends string>({
           confirm={{
             onPress: () => onDone(selectedItems),
             accessibilityLabel: t('labels.done'),
-            disabled: loading,
           }}
         />
       </SheetHeaderSlot>
@@ -128,11 +108,7 @@ function MultiSelectChipContent<T extends string>({
       </View>
 
       {/* Chip Grid */}
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <Text tone="secondary">{t('loading.loading')}</Text>
-        </View>
-      ) : filteredItems.length > 0 ? (
+      {filteredItems.length > 0 ? (
         <BottomSheetScrollable
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
@@ -167,10 +143,12 @@ function MultiSelectChipContent<T extends string>({
 export function MultiSelectChipSheet<T extends string = string>({
   visible,
   onClose,
+  items,
   initialSelected,
   ...content
 }: MultiSelectChipSheetProps<T>) {
-  const opening = useOpening(visible, initialSelected);
+  // The chips too: a pick its owner stops offering would leave a closing sheet.
+  const opening = useOpening(visible, { items, initialSelected });
 
   return (
     <Sheet
@@ -184,7 +162,8 @@ export function MultiSelectChipSheet<T extends string = string>({
         <MultiSelectChipContent
           key={opening.id}
           {...content}
-          initialSelected={opening.payload ?? []}
+          items={opening.payload?.items ?? items}
+          initialSelected={opening.payload?.initialSelected ?? initialSelected}
           onClose={onClose}
         />
       ) : null}
@@ -214,12 +193,7 @@ const styles = StyleSheet.create(theme => ({
   chipContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
     gap: theme.spacing.sm,
-  },
-  loadingContainer: {
-    paddingVertical: theme.spacing.lg,
-    alignItems: 'center',
   },
   search: {
     marginBottom: theme.spacing.md,

@@ -34,6 +34,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 ## Screens and headers (§ Screen scaffold and sheet shell; § Navigation)
 
 - `Screen` never applies the top inset: the navigator does; a bare `<SafeAreaView>` (no `edges`) insets all four sides. (react-native-safe-area-context 5.9.1)
+- The template owns a page's width (`commonStyles.pageColumn`, or `usePageColumn()` for an overlay's margins), so no screen or sheet caps its own, except what a `list` screen fixes beside its list, which takes `pageColumn` itself: there the body spans the window, so the margins scroll. Only the page, the tab bar and an overlay ask for the window's size; what sits inside uses flex, a maximum width or the width it is laid out at ([Support different display sizes](https://developer.android.com/develop/ui/compose/layouts/adaptive/support-different-display-sizes)).
 - A screen scrolls as one page: never a `ScrollView` inside a `Screen`; use `scroll="scroll"` or `"form"` and hand `refresh` to the template.
 - The loading branch stays inside the header wrapper.
 - A screen presented as a modal takes `close`; a step inside a modal flow pushes as a card, since a `Sheet` opened from a screen presented over another shows behind it on iOS. A pushed screen shows back; one presented from the bottom shows close in the same slot.
@@ -134,7 +135,8 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Typed input is never dropped without asking: a form in a sheet reports `useSheetUnsavedInput(formState.isDirty)`; a full-screen form takes `unsavedChanges` from `useFormScreenExit`, and a landed save leaves through its `leave`, never a `goBack`.
 - A text input is only ever `ThemedTextInput`, which resolves to `SheetTextInput` inside a sheet (`useInBottomSheet`), the input gorhom's keyboard handling waits for. (@gorhom/bottom-sheet 5.2.14)
 - A form sheet names no stops: without `snapPoints` it sizes to its content and gorhom's `interactive` lift raises it above the keyboard; its scroll view is plain, never keyboard-aware; a sheet set to `extend` has one stop. (@gorhom/bottom-sheet 5.2.14)
-- Never hardcode `bottomOffset` or pass it `undefined` (it defaults to `focusedFieldClearance`, room for the field's error line): it is the gap kept between the keyboard and the caret, the input's bottom edge until a selection arrives. (react-native-keyboard-controller 1.25.1)
+- Never hardcode `bottomOffset` or pass it `undefined` (it defaults to `focusedFieldClearance`, room for the field's error line, or the usual gap alone in a window under 480 dp tall): it is the gap kept between the keyboard and the caret, the input's bottom edge until a selection arrives. (react-native-keyboard-controller 1.25.1)
+- A full-window modal is `AppModal`: on an iPhone React Native's `Modal` is upright only unless told otherwise, and turns a sideways app upright as it opens. (react-native 0.88.2; seen on a simulator)
 - A `Dialog` stays mounted and is driven by `visible`, so on iOS its content stays live through the fade-out and `onDismiss` fires; content goes in `DialogBody`, actions in `DialogFooter`. (react-native 0.88.2 `Modal`)
 - A dialog's content mounts on open, so a form inside starts fresh with no `reset`. (react-native 0.88.2 `Modal`)
 - A dialog button whose action presents native UI sets `afterClose`: iOS would present it from the dialog's modal, which stops responding. (iOS)

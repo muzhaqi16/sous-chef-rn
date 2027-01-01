@@ -2,6 +2,7 @@ import { requireApolloClient } from '#apollo/clientRegistry';
 import {
   leftOut,
   NOTHING_SENT,
+  sendAfterCreate,
   sendAtHeldVersion,
   sendOf,
   uploadOf,
@@ -18,6 +19,7 @@ import {
 import { restrictionLabel } from '#domain/dietary';
 import {
   RestrictionSeverity,
+  type AddRestrictionInput,
   type RestrictionKindInput,
   type UpdateProfileInput,
 } from '#graphql/generated/schemaTypes';
@@ -31,8 +33,10 @@ import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generat
 import {
   AddDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
+  UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
 import { HeldReligiousDietDocument } from './deviceUpload.generated';
+import { addAnswered, raisesLeft } from './restrictionRaises';
 
 const t = translateIn('profile');
 
@@ -155,6 +159,16 @@ const restrictionKindOf = ({
     : null;
 
 /**
+ * An account that restricts the same thing answers an add with its own, which
+ * is then still to take the severity stated on the phone, where stricter.
+ */
+const raisedToStated = (stated: AddRestrictionInput): UploadSend =>
+  sendAfterCreate(UpdateDietaryRestrictionDocument, created => {
+    const [raise] = raisesLeft(addAnswered(stated, created));
+    return raise ? { input: raise.input } : null;
+  });
+
+/**
  * A new account takes the phone's settings, and an existing one keeps its own.
  * Both take what the person can't eat, which nothing may drop without a word.
  */
@@ -202,19 +216,18 @@ export const PROFILE_DEVICE_UPLOADS = {
       religiousDiet: 'The dietary profile states it',
     },
     after: ['account'],
-    sends: restriction => {
+    sends: (restriction, { account: receiving }) => {
       const restrictionKind = restrictionKindOf(restriction);
       if (!restrictionKind) return NOTHING_SENT;
+      const input = {
+        id: restriction.id,
+        restrictionKind,
+        severity: restriction.severity,
+        notes: restriction.notes,
+      };
       return {
-        create: sendOf(AddDietaryRestrictionDocument, {
-          input: {
-            id: restriction.id,
-            restrictionKind,
-            severity: restriction.severity,
-            notes: restriction.notes,
-          },
-        }),
-        details: [],
+        create: sendOf(AddDietaryRestrictionDocument, { input }),
+        details: receiving === 'existing' ? [raisedToStated(input)] : [],
       };
     },
     label: restriction => restrictionLabel(restriction, t),

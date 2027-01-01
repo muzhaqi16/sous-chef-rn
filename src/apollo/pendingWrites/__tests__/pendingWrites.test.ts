@@ -26,10 +26,20 @@ const CREATE_ROW = gql`
   }
 `;
 
+/** Its result turns on `row-1`, which its input names nowhere. */
+const CLOSE_ROW = gql`
+  mutation CloseRow($input: CloseRowInput!) {
+    closeRow(input: $input) {
+      id
+    }
+  }
+`;
+
 // No replica is open, so each write waits in the queue unshown.
 const TABLE: LocalWriteTable = {
   CreateRow: {},
   SetQuantity: {},
+  CloseRow: { reads: () => ['row-1'] },
   BulkRemoveItemsFromShoppingList: {},
   RecordPantryStockCheck: {},
 };
@@ -236,6 +246,64 @@ describe('PendingWrites', () => {
       await clear.result;
     });
 
+    const failing = (code: string) => ({
+      code,
+      field: null,
+      fieldPath: null,
+      title: '',
+      body: '',
+    });
+    it.each([
+      [
+        'a change to that row refused as its create was',
+        RecordPantryStockCheckDocument,
+        {
+          pantryId: 'pantry-1',
+          entries: ['row-9', 'row-1', 'row-2'].map(pantryItemId => ({
+            pantryItemId,
+            answer: 'ALL_GONE',
+            version: 1,
+          })),
+        },
+        new Map([
+          [0, failing('ITS_CREATE')],
+          [2, failing('ITS_OWN')],
+        ]),
+      ],
+      [
+        'a removal of that row not refused',
+        BulkRemoveItemsFromShoppingListDocument,
+        { shoppingListId: 'list-1', ids: ['row-9', 'row-1', 'row-2'] },
+        new Map([[2, failing('ITS_OWN')]]),
+      ],
+    ])(
+      'says what became of each row of a batch in the place it was made with, %s',
+      async (_which, document, input, refusedElements) => {
+        const pending = seeded();
+        const create = held(pending, CREATE_ROW, { id: 'row-9' });
+        await Promise.resolve();
+        const batch = held(pending, document, input);
+
+        create.answer({
+          status: 'failed',
+          data: undefined,
+          failure: failing('ITS_CREATE'),
+        });
+        await create.result;
+        await new Promise(resolve => setImmediate(resolve));
+        batch.answer({
+          ...applied({}),
+          refusedElements: new Map([[1, failing('ITS_OWN')]]),
+        });
+
+        const [refusedElement] = refusedElements.values();
+        await expect(batch.result).resolves.toMatchObject({
+          refusedElement,
+          refusedElements,
+        });
+      },
+    );
+
     describe('after an answer, before a read brings the row', () => {
       const answeredAtTwo = async (pending: PendingWrites) => {
         const first = held(pending, SET_QUANTITY, {
@@ -323,6 +391,23 @@ describe('PendingWrites', () => {
       expect(second.sent).toHaveLength(1);
       second.answer(applied({ setQuantity: { id: 'row-1' } }));
       await second.result;
+    });
+
+    it('sends a write after an earlier one on a row it reads, refused or not', async () => {
+      const pending = seeded();
+      const first = held(pending, CREATE_ROW, { id: 'row-1' });
+      const closing = held(pending, CLOSE_ROW, { id: 'parent-1' });
+      await Promise.resolve();
+
+      expect(closing.sent).toHaveLength(0);
+
+      first.answer({ status: 'failed', data: undefined });
+      await first.result;
+      await new Promise(resolve => setImmediate(resolve));
+
+      expect(closing.sent).toHaveLength(1);
+      closing.answer(applied({ closeRow: { id: 'parent-1' } }));
+      await closing.result;
     });
 
     it('does not hold a write to another row', async () => {

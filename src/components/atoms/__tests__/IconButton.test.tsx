@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { lightTheme } from '#theme/themes';
+import { toastService } from '#services/toastService';
 import { IconButton, iconTargetSlack } from '../IconButton';
 
 describe('IconButton', () => {
@@ -36,6 +37,24 @@ describe('IconButton', () => {
       />,
     );
     await user.press(screen.getByTestId('icon-btn'));
+    expect(mockOnPress).not.toHaveBeenCalled();
+  });
+
+  it('says why it can’t run, with its name and when pressed', async () => {
+    render(
+      <IconButton
+        name="cart-outline"
+        onPress={mockOnPress}
+        accessibilityLabel="Add"
+        disabledReason="Ask the owner first"
+      />,
+    );
+
+    const button = screen.getByLabelText('Add, Ask the owner first');
+    expect(button).toBeDisabled();
+    await userEvent.setup().press(button);
+
+    expect(toastService.info).toHaveBeenCalledWith('Ask the owner first');
     expect(mockOnPress).not.toHaveBeenCalled();
   });
 

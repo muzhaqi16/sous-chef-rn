@@ -2,13 +2,17 @@ import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { Text } from '#components/atoms/Text';
+import { toastService } from '#services/toastService';
 import type { Theme } from '#theme/themes';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 interface TextLinkProps {
   label: string;
   onPress: () => void;
   /** Reads in plain tertiary text, as a bar's disabled text action does. */
   disabled?: boolean;
+  /** Why it can't run: it reads as disabled, with this, and a tap says it. */
+  disabledReason?: string;
   /** Only when the label alone under-describes the action. */
   accessibilityLabel?: string;
   testID?: string;
@@ -41,18 +45,27 @@ export const TextLink: React.FC<TextLinkProps> = ({
   label,
   onPress,
   disabled = false,
+  disabledReason,
   accessibilityLabel,
   testID,
 }) => (
   <AppPressable
-    onPress={onPress}
-    disabled={disabled}
+    onPress={disabledReason ? () => toastService.info(disabledReason) : onPress}
+    // Pressable writes any non-null `disabled` over the state's own.
+    disabled={disabled || undefined}
     style={styles.target}
-    accessibilityLabel={accessibilityLabel}
-    accessibilityState={{ disabled }}
+    accessibilityLabel={
+      disabledReason
+        ? accessibilityLabelOf(accessibilityLabel ?? label, disabledReason)
+        : accessibilityLabel
+    }
+    accessibilityState={{ disabled: disabled || !!disabledReason }}
     testID={testID}
   >
-    <Text role="label" tone={disabled ? 'tertiary' : 'accent'}>
+    <Text
+      role="label"
+      tone={disabled || disabledReason ? 'tertiary' : 'accent'}
+    >
       {label}
     </Text>
   </AppPressable>

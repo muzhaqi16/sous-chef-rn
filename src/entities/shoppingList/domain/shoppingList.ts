@@ -68,7 +68,7 @@ export interface ListDetail extends ShoppingList {
   readonly canMoveToPantry: boolean;
   /** The most it should cost; null sets no limit. */
   readonly budget: Money | null;
-  /** What its bought lines cost. */
+  /** The amount recorded as spent when it was completed; null until one is. */
   readonly totalCost: Money | null;
   readonly targetStore: ListStore | null;
   readonly completedAt: string | null;

@@ -14,6 +14,7 @@ import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
 import { StyleSheet } from 'react-native-unistyles';
+import { commonStyles } from '#styles/commonStyles';
 import { usePantrySelectorConfig } from '#features/pantry/screens/usePantrySelectorConfig';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import {
@@ -562,7 +563,7 @@ const PantryMainFallback: React.FC = () => {
           </>
         }
       >
-        <View style={styles.rows}>
+        <View style={[commonStyles.pageColumn, styles.rows]}>
           <PantryScreenSkeleton />
         </View>
       </ListWithControls>

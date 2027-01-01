@@ -9,6 +9,7 @@ import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
+import { commonStyles } from '#styles/commonStyles';
 import { BreakdownPieChart } from '#features/pantry/components/charts/BreakdownPieChart';
 import {
   AnalyticsSummaryCard,
@@ -64,7 +65,7 @@ export const UsageTab: React.FC<
     <ScrollView
       testID={pantryTestIDs.analyticsTab}
       style={styles.tabContent}
-      contentContainerStyle={styles.tabScrollContent}
+      contentContainerStyle={[commonStyles.pageColumn, styles.tabScrollContent]}
       refreshControl={
         <PlainScrollRefreshControl
           refreshing={refreshing}

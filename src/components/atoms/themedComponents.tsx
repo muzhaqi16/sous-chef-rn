@@ -145,7 +145,7 @@ export const ThemedTextInput = ({
 export const ThemedKeyboardAwareScrollView = withUnistyles(
   KeyboardAwareScrollView,
   (theme, rt) => ({
-    bottomOffset: focusedFieldClearance(theme, rt.fontScale),
+    bottomOffset: focusedFieldClearance(theme, rt),
   }),
 );
 

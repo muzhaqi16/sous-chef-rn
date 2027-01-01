@@ -22,6 +22,7 @@ import { ListStatusSection } from '#features/shoppingList/components/listSetting
 import { RecurringSection } from '#features/shoppingList/components/listSettings/RecurringSection';
 import { ReminderSection } from '#features/shoppingList/components/listSettings/ReminderSection';
 import { TemplateSection } from '#features/shoppingList/components/listSettings/TemplateSection';
+import { UnboughtItemsSheet } from '#features/shoppingList/components/listSettings/UnboughtItemsSheet';
 import { SubScreen } from '#components/templates/SubScreen';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { SettingPressRow } from '#components/molecules/SettingPressRow';
@@ -105,6 +106,7 @@ const ListSettingsContent: React.FC<
       completedAt,
       busy,
       handleComplete,
+      unbought,
       handleArchive,
       handleRestore,
       handleSaveAsTemplate,
@@ -473,6 +475,16 @@ const ListSettingsContent: React.FC<
         selected={recurringPattern}
         onSelect={handleSelectPattern}
         onCancel={() => setShowPatternPicker(false)}
+      />
+
+      <UnboughtItemsSheet
+        visible={unbought.asked}
+        count={unbought.count}
+        lists={unbought.lists}
+        onMoveToNew={unbought.moveToNew}
+        onMoveTo={unbought.moveTo}
+        onLeave={unbought.leave}
+        onDismiss={unbought.dismiss}
       />
     </SubScreen>
   );

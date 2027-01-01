@@ -1,5 +1,6 @@
 import { useFragment, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { useRemainingPages } from '#hooks/utils/useRemainingPages';
 import {
   MealTemplateUsageDocument,
   UseMealTemplateUsage_MealTemplateFragmentDoc,
@@ -7,11 +8,12 @@ import {
 
 /** Reads how often each template was used, for the cards that show it. */
 export function useReadMealTemplateUsage(): void {
-  const { error } = useQuery(MealTemplateUsageDocument, {
+  const usage = useQuery(MealTemplateUsageDocument, {
     fetchPolicy: 'cache-and-network',
     refetchOn: false,
   });
-  useApolloErrorLogger(MealTemplateUsageDocument, error);
+  useApolloErrorLogger(MealTemplateUsageDocument, usage.error);
+  useRemainingPages(usage, usage.data?.mealTemplatesConnection.pageInfo);
 }
 
 /** How many plans were made from the template; null until the server answers. */

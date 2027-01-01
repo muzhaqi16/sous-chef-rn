@@ -340,13 +340,17 @@ describe('UpdatePantryItem', () => {
       ],
     });
 
-  const moveTo = (storageState: StorageState) => {
+  const moveTo = (
+    storageState: StorageState,
+    given: Record<string, unknown> = {},
+  ) => {
     const write = writeOf(
       UpdatePantryItemDocument,
       { input: { id: 's-1', storage: { storageState } } },
       {
         entity: { __typename: 'PantryItem', id: 's-1' },
         fields: { storageState },
+        ...given,
       },
     );
     return { ...write, inputs: { ...write.inputs, today: '2026-12-10' } };
@@ -533,6 +537,60 @@ describe('UpdatePantryItem', () => {
         ifThawedExpiryKind: ExpiryKind.PerishableEstimate,
       });
       expect(stack('s-1')).toMatchObject({ wasPastDateWhenFrozen: true });
+    },
+  );
+
+  it.each([
+    { bought: 'later', date: '2026-12-15', left: 5, soonest: '2026-12-12' },
+    { bought: 'sooner', date: '2026-12-11', left: 1, soonest: '2026-12-11' },
+  ])(
+    'puts back what a freeze moved, and gives a package bought with it, dated $bought, what it had left',
+    ({ date, left, soonest }) => {
+      const frozen = {
+        expiresOn: '2027-03-01',
+        expiryKind: ExpiryKind.LongLifeEstimate,
+        ifThawedExpiryKind: ExpiryKind.PerishableEstimate,
+      };
+      const before = {
+        expiresOn: '2026-12-12',
+        expiryKind: ExpiryKind.Label,
+        ifThawedDaysLeft: null,
+        ifThawedExpiryKind: null,
+      };
+      land(
+        {
+          ...frozen,
+          storageState: StorageState.Frozen,
+          activeBatchCount: 2,
+          ifThawedDaysLeft: left,
+          stillGoodStepDays: 40,
+        },
+        {
+          'b-1': { ...frozen, ifThawedDaysLeft: 2 },
+          'b-2': { ...frozen, ifThawedDaysLeft: left },
+        },
+      );
+      const write = moveTo(StorageState.Refrigerated, {
+        datesBefore: {
+          stack: { ...before, earliestBatchExpiresOn: before.expiresOn },
+          batches: [{ id: 'b-1', ...before, isExpiryManual: true }],
+        },
+      });
+
+      showsAndHolds(write, () => {
+        expect(batch('b-1')).toMatchObject(before);
+        expect(batch('b-2')).toMatchObject({
+          expiresOn: date,
+          expiryKind: ExpiryKind.PerishableEstimate,
+          ifThawedDaysLeft: null,
+        });
+        expect(stack('s-1')).toMatchObject({
+          expiresOn: soonest,
+          earliestBatchExpiresOn: soonest,
+          // Back as it was read: the freeze never moved this.
+          stillGoodStepDays: 40,
+        });
+      });
     },
   );
 

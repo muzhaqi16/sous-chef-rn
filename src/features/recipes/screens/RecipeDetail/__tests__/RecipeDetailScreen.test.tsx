@@ -87,6 +87,12 @@ const answerOf = (
   ...more,
 });
 
+const GROCERIES = aShoppingList({
+  id: 'list-1',
+  name: 'Groceries',
+  owner: { id: ME, name: 'Sam' },
+});
+
 interface Visit {
   /** The recipe the server answers; Lasagna unless stated, null for none. */
   recipe?: RecipeAnswer;
@@ -98,6 +104,8 @@ interface Visit {
   params?: Record<string, unknown>;
   /** Whether to wait for the recipe's read. */
   awaitRead?: boolean;
+  /** The shopping lists held; the person's own Groceries unless stated. */
+  lists?: readonly Seed[];
   /** What else the device holds. */
   seed?: readonly Seed[];
   /** Requests pass through the app's own links (`renderOnDevice`). */
@@ -112,6 +120,7 @@ async function openRecipe(
     readFails = false,
     params = { recipeId: 'recipe-1' },
     awaitRead = true,
+    lists = [GROCERIES],
     seed = [],
     realLinks = false,
   }: Visit = {},
@@ -133,7 +142,7 @@ async function openRecipe(
       screens: { RecipeEdit: standIn },
       seed: [
         aHome({ id: 'h1', pantries: ['p1'] }),
-        aShoppingList({ id: 'list-1', name: 'Groceries' }),
+        ...lists,
         theSaves(
           ...(saved ? [{ recipeId: 'recipe-1', folder: null, ...saved }] : []),
         ),
@@ -719,6 +728,80 @@ describe('its ingredients', () => {
       .press(screen.getByTestId(recipesTestIDs.ingredientTile(0)));
 
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+  });
+
+  describe('with a list that takes nothing from the person', () => {
+    const LISTS = [
+      aShoppingList({
+        id: 'list-1',
+        name: 'Groceries',
+        owner: { id: 'user-2', name: 'Ana' },
+        collaborators: [{ personId: ME }],
+      }),
+      aShoppingList({
+        id: 'list-2',
+        name: 'Weekend',
+        owner: { id: ME, name: 'Sam' },
+      }),
+    ];
+    const why = tShoppingList('shoppingListPicker.noAddPermission', {
+      listName: 'Groceries',
+    });
+
+    it('says why one can’t be added to it, from its tile or a flagged one’s sheet', async () => {
+      const server = new EdgeServer().answers(RecipeDietaryAlertsDocument, {
+        recipe: {
+          id: 'recipe-1',
+          ingredientsConnection: {
+            edges: [
+              {
+                node: {
+                  id: 'ing-1',
+                  dietaryAlerts: [{ state: DietaryAlertState.Contains }],
+                },
+              },
+            ],
+          },
+        },
+      });
+      await openRecipe({ recipe: WITH_BOTH, lists: LISTS }, server);
+      await server.answered(RecipeDietaryAlertsDocument);
+
+      const onion = screen.getByTestId(recipesTestIDs.ingredientTile(1));
+      expect(onion).toBeDisabled();
+      fireEvent.press(onion);
+      expect(toastService.info).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(screen.getByTestId(recipesTestIDs.ingredientTile(0)));
+      const add = screen.getByTestId(recipesTestIDs.ingredientSheetAdd);
+      expect(add).toBeDisabled();
+      fireEvent.press(add);
+
+      expect(jest.mocked(toastService.info).mock.calls).toEqual([[why], [why]]);
+      expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+    });
+
+    it('adds them all to another, and says in its row why it takes none', async () => {
+      const server = new EdgeServer().answers(
+        RecipeMissingIngredientsDocument,
+        missingAnswer(['ing-1', 'ing-2']),
+      );
+      await openRecipe({ recipe: WITH_BOTH, lists: LISTS }, server);
+      await server.answered(RecipeMissingIngredientsDocument);
+
+      fireEvent.press(screen.getByText(t('recipes.addAll')));
+      fireEvent.press(
+        screen.getByText(tShoppingList('shoppingListPicker.cantAddHere')),
+      );
+      expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+
+      fireEvent.press(screen.getByText('Weekend'));
+      await server.receives(AddItemToShoppingListDocument);
+
+      expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+        { input: expect.objectContaining({ shoppingListId: 'list-2' }) },
+      ]);
+    });
   });
 
   it.each([

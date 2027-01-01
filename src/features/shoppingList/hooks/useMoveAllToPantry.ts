@@ -9,7 +9,7 @@ import { useStoreCorrection } from './useStoreCorrection';
 interface MoveAllToPantryOptions {
   listId: string | undefined;
   boughtLines: readonly ListedLine[];
-  /** Whether the person may take lines off the list; else the moved ones stay. */
+  /** Whether lines may come off the list now; else the moved ones stay. */
   canRemoveItems: boolean;
 }
 
@@ -25,7 +25,9 @@ export function useMoveAllToPantry({
     purchasedItems: toPutAway,
     canRemoveItems,
   });
-  const { correct, homeId, canCorrect } = useStoreCorrection(listId);
+  const { correct, homeId, canCorrect } = useStoreCorrection(listId, {
+    puttingAway: true,
+  });
 
   /**
    * Corrects the stores, then moves. Resolves the correction refused, with

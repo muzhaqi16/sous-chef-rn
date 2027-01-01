@@ -3,28 +3,25 @@ import { View } from 'react-native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import type { Intolerance } from '#domain/diet';
 import type { ReligiousDiet } from '#entities/account/domain/account';
-import { Reveal } from '#components/atoms/Reveal';
 import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
 import { Text } from '#components/atoms/Text';
 import { Chip } from '#components/molecules/Chip';
 import { Button } from '#components/molecules/Button';
-import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import {
-  INTOLERANCE_OPTIONS_MAJOR_FIRST,
-  LIFESTYLE_DIET_OPTIONS,
-  SEVERITY_LABEL_KEYS,
-  withDietToggled,
-} from '#domain/dietary';
+import { LIFESTYLE_DIET_OPTIONS, withDietToggled } from '#domain/dietary';
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
+import { AllergenPicker } from '#features/profile/ui/AllergenPicker';
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
 import { OnboardingStepScaffold } from '#features/onboarding/components/OnboardingStepScaffold';
-import { useDietaryIntake } from '#features/onboarding/hooks/useDietaryIntake';
+import {
+  useDietaryIntake,
+  type IntakeOutcome,
+} from '#features/onboarding/hooks/useDietaryIntake';
 import type {
   AllergenSeverity,
   DietarySelection,
+  HeldAnswers,
 } from '#features/onboarding/domain/dietarySelection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
@@ -65,10 +62,10 @@ export const DietaryStepScreen = ({
   const [foods, setFoods] = useState<DietarySelection['foods']>([]);
   const [avoidSheetVisible, setAvoidSheetVisible] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [outcome, setOutcome] = useState<IntakeOutcome | null>(null);
   // What was saved before (a return after a restart) starts selected, unless
   // the user has already picked something.
-  const [shown, setShown] = useState<DietarySelection | null>(null);
+  const [shown, setShown] = useState<HeldAnswers | null>(null);
   if (
     held &&
     !shown &&
@@ -84,29 +81,26 @@ export const DietaryStepScreen = ({
     setReligiousDiet(held.religiousDiet);
   }
 
-  const toggleAllergen = (value: Intolerance) =>
-    setAllergens(current =>
-      current.some(allergen => allergen.value === value)
-        ? current.filter(allergen => allergen.value !== value)
-        : [...current, { value, severity: 'ALLERGY' }],
-    );
-  const setSeverity = (value: Intolerance, severity: AllergenSeverity) =>
-    setAllergens(current =>
-      current.map(allergen =>
-        allergen.value === value ? { ...allergen, severity } : allergen,
-      ),
-    );
-
   const choices =
     allergens.length + diets.length + foods.length + (religiousDiet ? 1 : 0);
 
+  /** The step starts again from what the profile holds now. */
+  const showLatest = () => {
+    setShown(null);
+    setAllergens([]);
+    setDiets([]);
+    setFoods([]);
+    setReligiousDiet(null);
+  };
+
   const handleContinue = async () => {
     setSaving(true);
-    setFailed(false);
-    const saved = await save({ allergens, diets, foods, religiousDiet }, shown);
+    setOutcome(null);
+    const left = await save({ allergens, diets, foods, religiousDiet }, shown);
     setSaving(false);
-    if (saved) onDone();
-    else setFailed(true);
+    setOutcome(left);
+    if (left === 'saved') onDone();
+    if (left === 'changed') showLatest();
   };
 
   const sharedHomes = homes.filter(home => home.shared).map(home => home.name);
@@ -135,52 +129,12 @@ export const DietaryStepScreen = ({
       <View style={styles.sections}>
         <View style={styles.section}>
           <Text role="bodyStrong">{t('onBoarding.dietaryAllergensTitle')}</Text>
-          <View style={styles.chips}>
-            {INTOLERANCE_OPTIONS_MAJOR_FIRST.map(option => (
-              <Chip
-                key={option.value}
-                label={t(option.labelKey)}
-                selected={allergens.some(
-                  allergen => allergen.value === option.value,
-                )}
-                onPress={() => toggleAllergen(option.value)}
-              />
-            ))}
-          </View>
-          {/* Each opens as its allergen is picked, so what follows slides
-              rather than jumps; a closed one takes no space, so the spacing
-              sits inside each. */}
-          <View>
-            {INTOLERANCE_OPTIONS_MAJOR_FIRST.map(option => {
-              const allergen = allergens.find(
-                picked => picked.value === option.value,
-              );
-              return (
-                <Reveal key={option.value} open={!!allergen}>
-                  {allergen ? (
-                    <View style={styles.severity}>
-                      <SegmentedControl
-                        label={t(option.labelKey)}
-                        options={ALLERGEN_SEVERITIES}
-                        value={allergen.severity}
-                        onChange={severity =>
-                          setSeverity(allergen.value, severity)
-                        }
-                        formatLabel={severity => {
-                          const key = SEVERITY_LABEL_KEYS[severity];
-                          return key ? t(key) : t('labels.unknown');
-                        }}
-                        size="compact"
-                        testID={onboardingTestIDs.dietarySeverity(
-                          allergen.value,
-                        )}
-                      />
-                    </View>
-                  ) : null}
-                </Reveal>
-              );
-            })}
-          </View>
+          <AllergenPicker
+            picked={allergens}
+            onChange={setAllergens}
+            severities={ALLERGEN_SEVERITIES}
+            startsAs="ALLERGY"
+          />
         </View>
 
         <View style={styles.section}>
@@ -207,7 +161,7 @@ export const DietaryStepScreen = ({
         {/* Foods to avoid are found on the server. */}
         {withoutAccount ? null : (
           <View style={styles.section}>
-            <Text role="bodyStrong">{t('dietaryProfile.avoidTitle')}</Text>
+            <Text role="bodyStrong">{t('onBoarding.dietaryFoodsTitle')}</Text>
             {foods.length > 0 ? (
               <View style={styles.chips}>
                 {foods.map(food => (
@@ -248,9 +202,13 @@ export const DietaryStepScreen = ({
           )}
         </View>
 
-        {failed ? (
+        {outcome === 'changed' || outcome === 'failed' ? (
           <Text role="error" tone="error">
-            {t('onBoarding.dietarySaveFailed')}
+            {t(
+              outcome === 'changed'
+                ? 'errors.changedElsewhereLatestShown'
+                : 'onBoarding.dietarySaveFailed',
+            )}
           </Text>
         ) : null}
       </View>
@@ -258,14 +216,8 @@ export const DietaryStepScreen = ({
       <AvoidFoodSheet
         visible={avoidSheetVisible}
         onDismiss={() => setAvoidSheetVisible(false)}
-        avoided={new Map(foods.map(food => [food.id, food.severity]))}
-        onPick={(food, severity) => {
-          setFoods(current => [
-            ...current.filter(picked => picked.id !== food.id),
-            { id: food.id, name: food.name, severity },
-          ]);
-          return Promise.resolve(true);
-        }}
+        avoided={{ allergens: [], foods }}
+        onDone={given => setFoods(given.foods)}
       />
     </OnboardingStepScaffold>
   );
@@ -280,10 +232,6 @@ const styles = StyleSheet.create(theme => ({
   },
   notices: {
     gap: theme.spacing.sm,
-  },
-  // The control carries no margin, so its reveal holds the space on both sides.
-  severity: {
-    paddingVertical: theme.spacing.sm,
   },
   chips: {
     flexDirection: 'row',

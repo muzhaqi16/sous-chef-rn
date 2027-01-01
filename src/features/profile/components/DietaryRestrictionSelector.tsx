@@ -2,18 +2,11 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import {
-  RestrictionSection,
-  type RestrictionSectionItem,
-} from '#features/profile/components/RestrictionSection/RestrictionSection';
+import { RestrictionSection } from '#features/profile/components/RestrictionSection/RestrictionSection';
 import { MultiSelectChipSheet } from '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet';
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
+import type { useRestrictionEdits } from '#features/profile/hooks/useRestrictionEdits';
 import {
-  useRestrictionSaves,
-  type RestrictionWrites,
-} from '#features/profile/hooks/useRestrictionSaves';
-import {
-  lifestyleDietsOf,
   restrictionSections,
   type SectionRestriction,
 } from '#features/profile/utils/restrictionSections';
@@ -23,145 +16,86 @@ import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 /** The sheets Dietary Profile opens, one at a time. */
 export type DietaryProfileSheet =
   | { type: 'diet' }
-  | { type: 'constraint' }
-  | { type: 'intolerance' }
   | { type: 'goal' }
   | { type: 'avoid' }
   | { type: 'dislike' }
   | { type: 'cookingPreferences' }
   | { type: 'macroTargets' };
 
-type DietaryRestrictionSelectorProps = RestrictionWrites & {
-  existingRestrictions: readonly SectionRestriction[];
-  onRemove: (item: RestrictionSectionItem) => void;
-  /** The screen's one open sheet, these five among them. */
+interface DietaryRestrictionSelectorProps {
+  restrictions: readonly SectionRestriction[];
+  edits: ReturnType<typeof useRestrictionEdits>;
+  /** The screen's one open sheet, these three among them. */
   sheets: ActiveSheet<DietaryProfileSheet>;
-};
+}
 
+/** What the person eats by, avoids and aims for; each sheet closes on Done. */
 export const DietaryRestrictionSelector: React.FC<
   DietaryRestrictionSelectorProps
 > = ({
-  existingRestrictions,
-  onAdd,
-  onChangeSeverity,
-  onRemove,
-  onChangeDiets,
+  restrictions,
+  edits: { saveDiets, saveGoals, saveAvoided, confirmRemove },
   sheets,
 }) => {
   const { t } = useTranslation('profile');
-
-  const sections = restrictionSections(existingRestrictions, t);
-  const {
-    saving,
-    saveDiets,
-    saveConstraints,
-    saveIntolerances,
-    saveGoals,
-    avoidFood,
-  } = useRestrictionSaves({
-    restrictions: existingRestrictions,
-    onAdd,
-    onChangeSeverity,
-    onChangeDiets,
-    onSaved: sheets.close,
-  });
+  const sections = restrictionSections(restrictions, t);
 
   return (
     <View style={styles.container}>
-      {/* Diet Section: one animal-food diet and one eating style */}
+      {/* One animal-food diet and one eating style, with any that stack */}
       <RestrictionSection
         title={t('labels.diet')}
         existingItems={sections.diet.held}
-        onRemove={onRemove}
+        onRemove={confirmRemove}
         onAddPress={() => sheets.open({ type: 'diet' })}
         emptyMessage={t('dietaryProfile.dietEmpty')}
       />
-
-      {/* Dietary Constraints Section (stackable) */}
       <RestrictionSection
-        title={t('dietaryProfile.constraintsTitle')}
-        existingItems={sections.constraint.held}
-        onRemove={onRemove}
-        onAddPress={() => sheets.open({ type: 'constraint' })}
-        emptyMessage={t('dietaryProfile.constraintsEmpty')}
+        title={t('dietaryProfile.avoidListTitle')}
+        existingItems={sections.avoid.held}
+        onRemove={confirmRemove}
+        onAddPress={() => sheets.open({ type: 'avoid' })}
+        emptyMessage={t('dietaryProfile.avoidEmpty')}
       />
-
-      {/* Intolerances Section */}
-      <RestrictionSection
-        title={t('labels.allergiesIntolerances')}
-        existingItems={sections.intolerance.held}
-        onRemove={onRemove}
-        onAddPress={() => sheets.open({ type: 'intolerance' })}
-        emptyMessage={t('dietaryProfile.intolerancesEmpty')}
-      />
-
-      {/* Health Goals Section */}
       <RestrictionSection
         title={t('dietaryProfile.goalsTitle')}
         existingItems={sections.goal.held}
-        onRemove={onRemove}
+        onRemove={confirmRemove}
         onAddPress={() => sheets.open({ type: 'goal' })}
         emptyMessage={t('dietaryProfile.goalsEmpty')}
-      />
-
-      {/* Foods I Avoid Section: catalog foods, each covering its every kind */}
-      <RestrictionSection
-        title={t('dietaryProfile.avoidTitle')}
-        existingItems={sections.avoid.held}
-        onRemove={onRemove}
-        onAddPress={() => sheets.open({ type: 'avoid' })}
-        emptyMessage={t('dietaryProfile.avoidEmpty')}
       />
 
       <MultiSelectChipSheet
         visible={sheets.active?.type === 'diet'}
         title={t('dietaryProfile.dietSheetTitle')}
         items={sections.diet.offered}
-        initialSelected={lifestyleDietsOf(existingRestrictions)}
+        initialSelected={sections.diet.picked}
         toggle={withDietToggled}
         onClose={() => sheets.close('diet')}
-        onDone={saveDiets}
-        loading={saving.diet}
+        onDone={picked => {
+          sheets.close('diet');
+          void saveDiets(picked);
+        }}
       />
-
-      {/* Dietary Constraints Selection Sheet */}
-      <MultiSelectChipSheet
-        visible={sheets.active?.type === 'constraint'}
-        title={t('dietaryProfile.constraintsSheetTitle')}
-        items={sections.constraint.offered}
-        initialSelected={[]}
-        onClose={() => sheets.close('constraint')}
-        onDone={saveConstraints}
-        loading={saving.constraint}
+      <AvoidFoodSheet
+        visible={sheets.active?.type === 'avoid'}
+        onDismiss={() => sheets.close('avoid')}
+        avoided={sections.avoid.avoided}
+        withAllergens
+        onDone={(given, shown) => {
+          void saveAvoided(given, shown);
+        }}
       />
-
-      {/* Intolerance Selection Sheet */}
-      <MultiSelectChipSheet
-        visible={sheets.active?.type === 'intolerance'}
-        title={t('dietaryProfile.intolerancesSheetTitle')}
-        items={sections.intolerance.offered}
-        initialSelected={[]}
-        onClose={() => sheets.close('intolerance')}
-        onDone={saveIntolerances}
-        loading={saving.intolerance}
-      />
-
-      {/* Health Goal Selection Sheet */}
       <MultiSelectChipSheet
         visible={sheets.active?.type === 'goal'}
         title={t('dietaryProfile.goalsSheetTitle')}
         items={sections.goal.offered}
         initialSelected={[]}
         onClose={() => sheets.close('goal')}
-        onDone={saveGoals}
-        loading={saving.goal}
-      />
-
-      <AvoidFoodSheet
-        visible={sheets.active?.type === 'avoid'}
-        onDismiss={() => sheets.close('avoid')}
-        avoided={sections.avoid.reasons}
-        onPick={avoidFood}
+        onDone={picked => {
+          sheets.close('goal');
+          void saveGoals(picked);
+        }}
       />
     </View>
   );

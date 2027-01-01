@@ -3,6 +3,7 @@ import { selectedShoppingListId as selectionNow } from '#store/accessors';
 import {
   useIsApiUnavailable,
   useShoppingListState,
+  useShowListUnasked,
   useUsesWithoutAccount,
 } from '#store/useAppStore';
 import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
@@ -11,11 +12,9 @@ import { watchListGone } from '#features/shoppingList/offline/useRowListReads';
 import { useActiveShoppingListId } from './useActiveShoppingListId';
 
 /**
- * Selection over ALL the user's lists. Auto-select fills a null selection (a
- * delete just nulls the id) and replaces one the lists lack; a PENDING id,
- * picked but not among them yet, holds it off until the feed has read again.
- * An archived list is shown when picked, or archived elsewhere while on
- * screen, and never selected by itself.
+ * Fills a null selection and replaces one the lists lack. A PENDING id, picked
+ * but not among them yet, holds that off until the feed has read again; an
+ * archived list stays shown but is never selected by itself.
  */
 export function useShoppingListSelection(
   lists: ListSummary[],
@@ -23,6 +22,7 @@ export function useShoppingListSelection(
 ) {
   const { selectedShoppingListId, setSelectedShoppingListId } =
     useShoppingListState();
+  const showListUnasked = useShowListUnasked();
   const offline = useIsApiUnavailable();
   const withoutAccount = useUsesWithoutAccount();
 
@@ -71,13 +71,13 @@ export function useShoppingListSelection(
     if (!activeListId || isInLists || pendingId) return;
     // A pick made as this render landed, such as a link's, stands.
     if (selectionNow() !== selectedShoppingListId) return;
-    setSelectedShoppingListId(activeListId);
+    showListUnasked(activeListId);
   }, [
     activeListId,
     isInLists,
     pendingId,
     selectedShoppingListId,
-    setSelectedShoppingListId,
+    showListUnasked,
   ]);
 
   // The list on screen, for its reads and for everything done to it: the

@@ -1,6 +1,13 @@
 import { StyleSheet } from 'react-native-unistyles';
 
 export const commonStyles = StyleSheet.create(theme => ({
+  // A page's content: as wide as the window up to a readable width, centred.
+  pageColumn: {
+    width: '100%',
+    maxWidth: theme.sizes.pageMaxWidth,
+    alignSelf: 'center',
+  },
+
   cardWithShadow: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,

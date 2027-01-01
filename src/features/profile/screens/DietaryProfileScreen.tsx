@@ -6,6 +6,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { SubScreen } from '#components/templates/SubScreen';
+import type { DietaryProfileChanges } from '#entities/account/domain/account';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useRestrictionEdits } from '#features/profile/hooks/useRestrictionEdits';
 import { hasMacroTarget } from '#features/profile/domain/macroTargets';
@@ -41,30 +42,16 @@ export const DietaryProfileScreen: React.FC = () => {
   const dislikes = useFoodDislikes();
   const withoutAccount = useUsesWithoutAccount();
 
-  const { addAll, changeSeverity, changeDiets, confirmRemove } =
-    useRestrictionEdits(dietary, dislikes);
+  const edits = useRestrictionEdits(dietary, dislikes);
 
-  const handleSaveCookingPrefs = async (values: {
-    maxCookTimeMinutes?: number | null;
-  }) => {
-    const success = await updateDietaryProfile(values);
-    if (success) {
-      sheets.close('cookingPreferences');
-    }
-    return success;
+  const handleSaveCookingPrefs = (values: DietaryProfileChanges) => {
+    sheets.close('cookingPreferences');
+    void updateDietaryProfile(values, t('cookingPreferences.updateFailed'));
   };
 
-  const handleSaveMacros = async (values: {
-    calorieTarget?: number | null;
-    proteinTarget?: number | null;
-    carbsTarget?: number | null;
-    fatTarget?: number | null;
-  }) => {
-    const success = await updateDietaryProfile(values);
-    if (success) {
-      sheets.close('macroTargets');
-    }
-    return success;
+  const handleSaveMacros = (values: DietaryProfileChanges) => {
+    sheets.close('macroTargets');
+    void updateDietaryProfile(values, t('macroTargets.updateFailed'));
   };
 
   // Gate on "nothing to show", not on `loading` — `cache-and-network` reports
@@ -105,11 +92,8 @@ export const DietaryProfileScreen: React.FC = () => {
         </Text>
         <View style={styles.sectionCard}>
           <DietaryRestrictionSelector
-            existingRestrictions={profile.restrictions}
-            onAdd={addAll}
-            onRemove={confirmRemove}
-            onChangeSeverity={changeSeverity}
-            onChangeDiets={changeDiets}
+            restrictions={profile.restrictions}
+            edits={edits}
             sheets={sheets}
           />
         </View>

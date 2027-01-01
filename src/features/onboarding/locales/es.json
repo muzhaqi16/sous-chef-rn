@@ -44,6 +44,7 @@
     "dietarySaveChoices_other": "Guardar {{count}} elecciones",
     "dietaryAllergensTitle": "Alergias e intolerancias",
     "dietaryDietTitle": "Una dieta que sigues",
+    "dietaryFoodsTitle": "Alimentos que evito",
     "dietarySharedWith": "Las personas de {{homes}} ven esto con tu nombre cuando escanean o cocinan. Puedes desactivarlo para cada hogar en tu perfil, en Perfil alimenticio.",
     "dietarySharingGeneric": "Los miembros de un hogar con el que compartes ven esto con tu nombre cuando escanean o cocinan. Puedes desactivarlo para cada hogar en tu perfil, en Perfil alimenticio.",
     "dietarySaveFailed": "No se pudieron guardar algunas opciones. Inténtalo de nuevo, u omite este paso y añádelas más tarde en tu perfil.",

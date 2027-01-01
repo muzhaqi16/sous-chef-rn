@@ -7,6 +7,7 @@ import {
   userEvent,
   within,
 } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
@@ -15,21 +16,24 @@ import { useStore } from '#store';
 import { GenerateShoppingListSheet } from '../GenerateShoppingListSheet';
 
 const t = translateIn('mealPlan');
+const tShoppingList = translateIn('shoppingList');
 
 type SheetProps = React.ComponentProps<typeof GenerateShoppingListSheet>;
 
+const ME = { id: 'user-1', name: 'Sam' };
+
 /** The account's two lists, as the feed holds them. */
 const TWO_LISTS = [
-  aShoppingList({ id: 'sl-1', name: 'Weekly Groceries' }),
-  aShoppingList({ id: 'sl-2', name: 'Party Supplies' }),
+  aShoppingList({ id: 'sl-1', name: 'Weekly Groceries', owner: ME }),
+  aShoppingList({ id: 'sl-2', name: 'Party Supplies', owner: ME }),
 ];
 
 const sheet = (props: Partial<SheetProps> = {}) => (
   <GenerateShoppingListSheet {...defaultProps} {...props} />
 );
 
-const renderSheet = (props: Partial<SheetProps> = {}) =>
-  renderOnDevice(sheet(props), { seed: TWO_LISTS });
+const renderSheet = (props: Partial<SheetProps> = {}, seed = TWO_LISTS) =>
+  renderOnDevice(sheet(props), { seed: [anAccount({ id: ME.id }), ...seed] });
 
 const generateButton = () =>
   screen.getByRole('button', { name: t('generateShoppingList.generate') });
@@ -90,11 +94,15 @@ describe('GenerateShoppingListSheet', () => {
     expect(screen.getByText('Generating shopping list...')).toBeTruthy();
   });
 
-  it('shows home sharing info when homeName is provided', () => {
+  it('says a new list is shared with the home, and not one the person has', async () => {
+    const user = userEvent.setup();
     renderSheet({ homeName: 'My Home' });
     expect(
       screen.getByText('The shopping list will be shared with My Home'),
-    ).toBeTruthy();
+    ).toBeOnTheScreen();
+
+    await user.press(screen.getByText('Existing list'));
+    expect(screen.queryByText(/shared with/)).toBeNull();
   });
 
   it('does not show home sharing info when homeName is not provided', () => {
@@ -195,6 +203,33 @@ describe('GenerateShoppingListSheet', () => {
       name: undefined,
       shoppingListId: 'sl-2',
     });
+  });
+
+  it('says why a list takes nothing from the person, who picks another', async () => {
+    const user = userEvent.setup();
+    renderSheet({}, [
+      aShoppingList({
+        id: 'sl-1',
+        name: 'Weekly Groceries',
+        owner: { id: 'user-2', name: 'Ana' },
+        collaborators: [{ personId: ME.id }],
+      }),
+      aShoppingList({ id: 'sl-2', name: 'Party Supplies', owner: ME }),
+    ]);
+    await user.press(screen.getByText('Existing list'));
+    const shared = screen.getByText(
+      tShoppingList('shoppingListPicker.cantAddHere'),
+    );
+
+    await user.press(shared);
+    await user.press(generateButton());
+    expect(defaultProps.onGenerate).not.toHaveBeenCalled();
+
+    await user.press(screen.getByText('Party Supplies'));
+    await user.press(generateButton());
+    expect(defaultProps.onGenerate).toHaveBeenCalledWith(
+      expect.objectContaining({ shoppingListId: 'sl-2' }),
+    );
   });
 
   it('asks for a list on the field when generating into one with none picked', async () => {

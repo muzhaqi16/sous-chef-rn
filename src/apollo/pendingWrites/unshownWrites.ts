@@ -1,8 +1,9 @@
 import type { OperationVariables } from '@apollo/client';
-import type {
-  LocalEffects,
-  LocalInputs,
-  PendingWrite,
+import {
+  inSendOrder,
+  type LocalEffects,
+  type LocalInputs,
+  type PendingWrite,
 } from '#replica/pendingWrite';
 
 /**
@@ -63,8 +64,8 @@ export class UnshownWrites implements LocalEffects {
     this.writes = this.writes.filter(write => write.id !== id);
   }
 
-  reopen(writes: readonly PendingWrite[]): void {
-    this.writes = [...this.writes, ...writes];
+  reopen(writes: readonly PendingWrite[], sendOrder: readonly string[]): void {
+    this.writes = inSendOrder(this.writes, writes, sendOrder);
   }
 
   mapVariables(move: (write: PendingWrite) => OperationVariables): void {

@@ -3,12 +3,12 @@ import { View, ScrollView } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { SkeletonBase } from '#components/atoms/Skeleton/SkeletonBase';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
-import { getScrollClearancePadding } from '#constants/layout';
-import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { useScrollClearance } from '#hooks/ui/useScrollClearance';
 import { Icon } from '#components/atoms/Icon';
 import { addDays, isToday, startOfWeek } from 'date-fns';
 import { WEEK_STARTS_ON } from '#domain/week';
 import { toDateKey } from '#domain/dateKey';
+import { commonStyles } from '#styles/commonStyles';
 
 interface MealPlanSkeletonProps {
   /** Date keys of the days holding a meal: each draws the strip's dot. */
@@ -19,7 +19,7 @@ interface MealPlanSkeletonProps {
 export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
   daysWithMeals,
 }) => {
-  const tabBarHeight = useTabBarHeight();
+  const scrollClearance = useScrollClearance();
   // The strip opens on today's week (`useMealPlanCalendar`).
   const weekStart = startOfWeek(new Date(), { weekStartsOn: WEEK_STARTS_ON });
   const week = Array.from({ length: 7 }, (_, index) =>
@@ -27,7 +27,7 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
   );
   return (
     <View style={styles.container}>
-      <View style={styles.weekStrip}>
+      <View style={[commonStyles.pageColumn, styles.weekStrip]}>
         <View style={styles.arrowButton}>
           <Icon name="chevron-back" size="sm" tone="border" />
         </View>
@@ -77,7 +77,7 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
         </View>
       </View>
 
-      <View style={styles.toggleBar}>
+      <View style={[commonStyles.pageColumn, styles.toggleBar]}>
         <View style={styles.toggleLine} />
         <Icon name="chevron-down" size="xs" tone="border" />
         <View style={styles.toggleLine} />
@@ -85,7 +85,10 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
 
       <ScrollView
         style={styles.list}
-        contentContainerStyle={styles.listContent(tabBarHeight)}
+        contentContainerStyle={[
+          commonStyles.pageColumn,
+          styles.listContent(scrollClearance),
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.nutritionHeader}>
@@ -114,18 +117,18 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
   );
 };
 
-const styles = StyleSheet.create((theme, rt) => ({
+const styles = StyleSheet.create(theme => ({
   container: {
     flex: 1,
   },
   list: {
     flex: 1,
   },
-  listContent: (tabBarHeight: number) => ({
-    // Match DayMealList's gutter and stack; the fixed calendar above spans
-    // the screen.
+  listContent: (scrollClearance: number) => ({
+    // Match DayMealList's gutter and stack; the fixed calendar above brings
+    // its own.
     paddingHorizontal: theme.layout.pageGutter,
-    paddingBottom: getScrollClearancePadding(rt.insets.bottom, tabBarHeight),
+    paddingBottom: scrollClearance,
     gap: theme.layout.stackGap,
   }),
   weekStrip: {

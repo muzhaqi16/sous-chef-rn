@@ -67,8 +67,8 @@ const layOutCard = (height: number) => {
 };
 
 /** A gesture step's overlay, measured inside a screen 100 pt down. */
-const layOutOverlay = () => {
-  measuresAt({ x: 0, y: 100, width: 390, height: 700 });
+const layOutOverlay = (width = 390, height = 700) => {
+  measuresAt({ x: 0, y: 100, width, height });
   fireEvent(screen.getByTestId(kitTestIDs.spotlightOverlay), 'layout');
 };
 
@@ -372,6 +372,20 @@ describe('the card stays on screen', () => {
     const style = layOutCard(180);
 
     expect(Number(style().top) + 180).toBeLessThan(windowHeight - 100);
+  });
+
+  it('On a gesture step, the card follows the window as it turns', () => {
+    const tip = {
+      allowGesturePassthrough: true,
+      targetRect: { x: 700, y: 200, width: 100, height: 60 },
+    };
+    renderMark(tip);
+    layOutOverlay(1180, 720);
+    layOutOverlay(820, 1080);
+
+    const { left, width } = layOutCard(180)();
+
+    expect(Number(left) + Number(width)).toBeLessThan(820);
   });
 });
 

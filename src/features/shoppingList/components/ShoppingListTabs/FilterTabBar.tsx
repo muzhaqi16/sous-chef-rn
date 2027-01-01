@@ -2,7 +2,6 @@ import React from 'react';
 import type { NavigationState, Route } from 'react-native-tab-view';
 import { ModeTabs } from '#components/molecules/ModeTabs';
 import { TextLink } from '#components/atoms/TextLink';
-import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { kitTestIDs } from '#components/testIDs';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
@@ -10,7 +9,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 export interface TabBarAction {
   label: string;
   onPress: () => void;
-  /** Why it cannot run now: it is disabled, and read with this. */
+  /** Why it cannot run now: it is disabled, read with this, and a tap says it. */
   disabledReason?: string;
   testID?: string;
 }
@@ -58,11 +57,7 @@ export function FilterTabBar<TKey extends string>({
             key={testID}
             label={btn.label}
             onPress={btn.onPress}
-            disabled={!!btn.disabledReason}
-            accessibilityLabel={accessibilityLabelOf(
-              btn.label,
-              btn.disabledReason,
-            )}
+            disabledReason={btn.disabledReason}
             testID={testID}
           />
         );

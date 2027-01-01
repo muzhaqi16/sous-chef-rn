@@ -287,6 +287,7 @@ async function openListTab({
               aPantry({
                 id: 'p1',
                 homeId: FAMILY.id,
+                isDefault: true,
                 selected: true,
                 items: stocked,
               }),
@@ -756,6 +757,9 @@ describe('the tabs', () => {
         );
         await user.press(
           screen.getByTestId(shoppingListTestIDs.clearAllButton),
+        );
+        expect(toastService.info).toHaveBeenLastCalledWith(
+          t('shoppingListTabs.clearWhileSearching'),
         );
       }
       expect(alertService.alert).not.toHaveBeenCalled();
@@ -1400,7 +1404,7 @@ describe('a completed or archived list', () => {
     });
     await openListTab({ lists: [COMPLETED, WEEKEND], lines: [MILK] });
 
-    expect(screen.getByLabelText('Milk')).toBeTruthy();
+    expect(screen.getByText('Milk')).toBeVisible();
     expect(
       screen.getByText(t('shoppingListScreen.completedNoticeTitle')),
     ).toBeVisible();
@@ -1418,11 +1422,113 @@ describe('a completed or archived list', () => {
     expect(addMenuEntries()).toEqual(ADDS);
   });
 
+  it('keeps its lines as they were until it is restored, saying so', async () => {
+    server
+      .answers(MarkShoppingListAsActiveDocument, {
+        markShoppingListAsActive: null,
+      })
+      .holds(UpdateShoppingListItemDocument);
+    await openListTab({
+      lists: [COMPLETED, WEEKEND],
+      lines: [MILK, BOUGHT_OATS],
+      storeMode: true,
+    });
+    const reason = t('shoppingListScreen.restoreToChange');
+    const controls = [
+      shoppingListTestIDs.itemCheckbox('line-1'),
+      shoppingListTestIDs.itemQuantity('line-1'),
+      shoppingListTestIDs.clearAllButton,
+      shoppingListTestIDs.storeModeButton,
+    ];
+
+    for (const testID of controls) {
+      const control = screen.getByTestId(testID);
+      expect(control).toBeDisabled();
+      expect(control).toHaveAccessibleName(new RegExp(`${reason}$`));
+      jest.mocked(toastService.info).mockClear();
+      fireEvent.press(control);
+      expect(toastService.info).toHaveBeenLastCalledWith(reason);
+    }
+    expect(
+      screen.getByTestId(shoppingListTestIDs.itemRow('line-1')),
+    ).toHaveProp('accessibilityActions', []);
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(screen.getByTestId(shoppingListTestIDs.screen)).toBeVisible();
+    expect(server.requestsFor(UpdateShoppingListItemDocument)).toEqual([]);
+
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.restoreList));
+    await server.answered(MarkShoppingListAsActiveDocument);
+    for (const testID of controls) {
+      expect(screen.getByTestId(testID)).toBeEnabled();
+    }
+    fireEvent.press(
+      screen.getByTestId(shoppingListTestIDs.itemCheckbox('line-1')),
+    );
+    await server.requested(UpdateShoppingListItemDocument);
+  });
+
+  it('still has its bought food put away, and keeps those lines', async () => {
+    server
+      .holds(MovePurchasedItemsToPantryDocument)
+      .holds(MoveShoppingItemToPantryDocument);
+    await openListTab({
+      lists: [COMPLETED, WEEKEND],
+      lines: [BOUGHT_OATS, BOUGHT_RICE],
+      stocked: [aPantryItem({ id: 'pi-1', name: 'Salt' })],
+    });
+    fireEvent.press(purchasedTab());
+
+    fireEvent.press(
+      screen.getByTestId(shoppingListTestIDs.itemMoveToPantry('line-9')),
+    );
+    expect(
+      screen.getByRole('switch', {
+        name: new RegExp(`^${t('moveToPantry.removeFromShopping')}`),
+      }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(t('shoppingListScreen.restoreToChange')),
+    ).toBeOnTheScreen();
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(shoppingListTestIDs.moveToPantryConfirm));
+    await server.requested(MoveShoppingItemToPantryDocument);
+    expect(server.requestsFor(MoveShoppingItemToPantryDocument)).toMatchObject([
+      { input: { id: 'line-9', shouldRemoveFromList: false } },
+    ]);
+
+    openMoveAll();
+    await confirmMoveAll();
+    await server.requested(MovePurchasedItemsToPantryDocument);
+    expect(
+      server.requestsFor(MovePurchasedItemsToPantryDocument),
+    ).toMatchObject([
+      {
+        input: {
+          lines: [{ shoppingListItemId: 'line-10' }],
+          shouldRemoveFromList: false,
+        },
+      },
+    ]);
+    for (const id of ['line-9', 'line-10']) {
+      expect(
+        screen.getByTestId(shoppingListTestIDs.itemStocked(id)),
+      ).toBeOnTheScreen();
+    }
+  });
+
   it('sends a guest to those who may restore it', async () => {
     await openListTab({
       lists: [{ ...GROCERIES, status: ListStatus.Archived }],
+      lines: [MILK],
       role: MembershipRole.Guest,
     });
+    fireEvent.press(
+      screen.getByTestId(shoppingListTestIDs.itemCheckbox('line-1')),
+    );
+    expect(toastService.info).toHaveBeenLastCalledWith(
+      t('shoppingListScreen.restoreByEditor'),
+    );
 
     expect(
       screen.getByText(t('shoppingListScreen.archivedNoticeTitle')),

@@ -103,6 +103,7 @@
       "PantryItemBatch": "package",
       "Purchase": "purchase",
       "Store": "store",
+      "DietaryRestriction": "dietary restriction",
       "BrandList": "brand list",
       "SavedRecipe": "saved recipe",
       "MealTemplateItem": "template meal",
@@ -116,6 +117,7 @@
     "queuedChangeOverwrittenResource": "Your change to the {{resource}} was overwritten by a newer one and has been undone.",
     "queuedChangeOverwritten": "A change was overwritten by a newer one and has been undone.",
     "queuedRemovalKeptResource": "The {{resource}} you removed had been combined with one already there, so it stays.",
+    "queuedChangeMergedResource": "The {{resource}} you changed had been combined with one already there, which stays as it was.",
     "queueFull": "Too many changes are waiting to sync.",
     "queuedChangeKept": "A change wasn't saved.",
     "queuedChangeKeptResource": "Your change to the {{resource}} wasn't saved.",
@@ -124,6 +126,7 @@
     "queuedClashKeptResource": "Someone else changed the {{resource}} first.",
     "queuedClashKeptNamed": "Someone else changed {{name}} first.",
     "queuedRemovalKept": "Something you removed had been combined with an entry already there, so it stays.",
+    "queuedChangeMerged": "Something you changed had been combined with an entry already there, which stays as it was.",
     "itemNameRequired": "Please enter an item name",
     "homeNameRequired": "Please enter a home name",
     "nameTooLong": "Keep the name to {{max}} characters",
@@ -785,8 +788,6 @@
     "folderProtected": "\"{{folder}}\" cannot be renamed or deleted",
     "welcomeToEntity": "Welcome to {{name}}!",
     "canCollaborateOn": "You can now collaborate on {{name}}",
-    "addedItems_one": "Added {{count}} item to your shopping list",
-    "addedItems_other": "Added {{count}} items to your shopping list",
     "addedItemsToList_one": "Added {{count}} item to \"{{listName}}\"",
     "addedItemsToList_other": "Added {{count}} items to \"{{listName}}\""
   },
@@ -2003,7 +2004,6 @@
     "intolerances": {
       "egg": "Egg"
     },
-    "avoidTitle": "Foods I avoid",
     "avoidSheetTitle": "Avoid a food",
     "avoidSeverity": {
       "preference": "Avoid",

@@ -9,6 +9,7 @@ import { act } from '@testing-library/react-native';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 
 const renderPermissions = (
@@ -23,12 +24,17 @@ describe('useShoppingListPermissions', () => {
   ])('offers nothing while the answer is %s', (_label, listDetails) => {
     const { result } = renderPermissions(listDetails);
 
-    expect(result.current).toEqual({
+    const nothing = {
       canAddItems: false,
       canRemoveItems: false,
       canEditItems: false,
       canMarkPurchased: false,
       canEditList: false,
+    };
+    expect(result.current).toEqual({
+      ...nothing,
+      canPutAway: false,
+      whenRestored: nothing,
       resolved: false,
       inArchive: false,
     });
@@ -42,6 +48,35 @@ describe('useShoppingListPermissions', () => {
 
     expect(result.current.resolved).toBe(true);
   });
+
+  it.each([ListStatus.Completed, ListStatus.Archived])(
+    'keeps a %s list’s items as they are, its food still put away and the list restored',
+    status => {
+      seedDevice(
+        aShoppingList({ id: 'list-1', owner: { id: 'user-1', name: 'Me' } }),
+      );
+      const { result } = renderPermissions(
+        { id: 'list-1', homeId: null, status },
+        'user-1',
+      );
+
+      expect(result.current).toMatchObject({
+        canAddItems: false,
+        canRemoveItems: false,
+        canEditItems: false,
+        canMarkPurchased: false,
+        canEditList: true,
+        canPutAway: true,
+        inArchive: true,
+        whenRestored: {
+          canAddItems: true,
+          canRemoveItems: true,
+          canEditItems: true,
+          canMarkPurchased: true,
+        },
+      });
+    },
+  );
 
   it("follows a change to the viewer's collaborator permissions", async () => {
     const sharedWithMe = (canEditItems: boolean) =>

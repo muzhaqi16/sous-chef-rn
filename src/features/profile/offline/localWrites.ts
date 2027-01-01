@@ -18,6 +18,7 @@ import {
   keptIds,
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   appliedPayload,
   extractMutationPayload,
@@ -43,14 +44,20 @@ import {
 import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
 import type { DietaryProfileChanges } from '#entities/account/domain/account';
 import type {
+  ReplayFollowUp,
+  ReplayReconciler,
+} from '#apollo/offlineQueue/types';
+import type {
   BulkUpdateRestrictionsInput,
   RestrictionChangeInput,
   UpdateDietaryProfileInput,
+  UpdateRestrictionInput,
 } from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
-import type { PendingWrite } from '#replica/pendingWrite';
+import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 import type { RowEdit, RowKey, RowMutator } from '#replica/rowWrites';
 import { columnFieldsOf, type RowTable } from '#replica/rowTables';
+import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
 import {
   AddBrandToListDocument,
@@ -62,6 +69,16 @@ import {
 import { UpdateFoodDislikeDocument } from '#features/profile/hooks/useFoodDislikes.generated';
 import { dislikeIdOf } from '#features/profile/offline/dislikedFoodRow';
 import { retryAtHeldSeverity } from '#features/profile/offline/replayPreparers';
+import {
+  addAnswered,
+  answeredAdd,
+  idIn,
+  madeSince,
+  raisesLeft,
+  replacedBy,
+  type AnsweredAdd,
+  type ListedChange,
+} from '#features/profile/offline/restrictionRaises';
 import { UpdateDietarySharingDocument } from '#features/profile/hooks/useDietarySharing.generated';
 import {
   AddDietaryRestrictionDocument,
@@ -104,14 +121,6 @@ export const updateDietaryProfileWrite = defineRowWrite(
 /** What is restricted, for the list of changes not saved. */
 type NamedRestriction = { fields?: { itemName?: string } };
 
-/** The row a new restriction takes the place of, by its id. */
-const replacedBy = (restriction: unknown): string | undefined => {
-  const replaced = isRecord(restriction) ? restriction.replaces : undefined;
-  return isRecord(replaced) && typeof replaced.id === 'string'
-    ? replaced.id
-    : undefined;
-};
-
 /** A new restriction on the device: its row, and without the one it replaces. */
 function addRestriction(
   edit: RowEdit,
@@ -124,6 +133,166 @@ function addRestriction(
   const replaced = replacedBy(restriction);
   if (replaced) edit.remove(DIETARY_RESTRICTION_TABLE, replaced);
 }
+
+/** The list of a batch's changes, each an `@oneOf`. */
+const CHANGES_KEY =
+  'restrictionChanges' satisfies keyof BulkUpdateRestrictionsInput;
+
+const changesIn = ({ input }: OperationVariables): ListedChange[] => {
+  const changes: unknown = isRecord(input) ? input[CHANGES_KEY] : undefined;
+  return Array.isArray(changes) ? changes.filter(isRecord) : [];
+};
+
+export type BulkUpdateRestrictionsInputs = {
+  /** The new restrictions' rows, but those of foods the device has never read. */
+  added: DietaryRestrictionFields[];
+  /** What each change is about, for the list of changes not saved. */
+  rows: { id: string; itemName?: string }[];
+};
+
+/** Every new restriction a write asked for, with what stands for it. */
+type AddsAnswered = (
+  variables: OperationVariables,
+  data: unknown,
+) => AnsweredAdd[];
+
+const oneAnswered: AddsAnswered = ({ input }, data) => addAnswered(input, data);
+
+const listedAnswered: AddsAnswered = (variables, data) => {
+  const payload: unknown = extractMutationPayload(data);
+  if (!isRecord(payload) || !Array.isArray(payload.results)) return [];
+  const { results } = payload;
+  return changesIn(variables).flatMap(({ newRestriction }, at) => {
+    const result: unknown = results[at];
+    return isRecord(result)
+      ? answeredAdd(newRestriction, result.dietaryRestriction)
+      : [];
+  });
+};
+
+/** The choice each write of one change is, in a batch. */
+const CHOICE_ALONE: ReadonlyMap<string, keyof RestrictionChangeInput> = new Map(
+  [
+    [operationNameOf(AddDietaryRestrictionDocument), 'newRestriction'],
+    [operationNameOf(UpdateDietaryRestrictionDocument), 'severityChange'],
+    [operationNameOf(RemoveDietaryRestrictionDocument), 'removal'],
+  ],
+);
+
+/** What a write changes, one change sent alone as a batch lists it. */
+const changesOf = ({
+  operationName,
+  variables,
+}: PendingWrite): ListedChange[] => {
+  const alone = CHOICE_ALONE.get(operationName);
+  const { input }: { input?: unknown } = variables;
+  return alone ? [{ [alone]: input }] : changesIn(variables);
+};
+
+/** What a write called its new restriction `id`: a batch names each it makes. */
+function nameGiven(
+  inputs: LocalInputs | undefined,
+  id: string,
+): string | undefined {
+  const rows: unknown = inputs?.rows;
+  const named: unknown = Array.isArray(rows)
+    ? rows.find((row: unknown) => idIn(row) === id)
+    : inputs?.fields;
+  return isRecord(named) && typeof named.itemName === 'string'
+    ? named.itemName
+    : undefined;
+}
+
+/**
+ * A write naming a new restriction, once another stands for it: a change of
+ * severity ends where that one is to, and a replacement takes its place only
+ * as the person added theirs. A removal stays on the one they made, which the
+ * server never held, as a batch's answer names its changes by place.
+ */
+const onHeld =
+  ({ asked, stands }: AnsweredAdd, endsAs: UpdateRestrictionInput) =>
+  (input: Record<string, unknown>): Record<string, unknown> => {
+    const replacing = (restriction: Record<string, unknown>) => ({
+      ...restriction,
+      replaces: { id: stands.id, expectedSeverity: asked.severity },
+    });
+    const listed = changesIn({ input });
+    if (listed.length === 0) {
+      if (idIn(input) === asked.id) return { ...endsAs };
+      return replacedBy(input) === asked.id ? replacing(input) : input;
+    }
+    return {
+      ...input,
+      [CHANGES_KEY]: listed.map(change => {
+        const { newRestriction, severityChange } = change;
+        if (idIn(severityChange) === asked.id) {
+          return { severityChange: endsAs };
+        }
+        return isRecord(newRestriction) &&
+          replacedBy(newRestriction) === asked.id
+          ? { newRestriction: replacing(newRestriction) }
+          : change;
+      }),
+    };
+  };
+
+/** What the adds another restriction stands for came to since, and the raises left of them. */
+function metSince(
+  answered: readonly AnsweredAdd[],
+  waiting: readonly PendingWrite[],
+) {
+  const changes = waiting.flatMap(changesOf);
+  const met = answered
+    .filter(({ asked, stands }) => asked.id !== stands.id)
+    .map(add => ({ add, ...madeSince(add, changes) }));
+  return { met, raises: raisesLeft(met.flatMap(({ wanted }) => wanted ?? [])) };
+}
+
+/** The changes waiting on a new restriction go to the one that stands for it. */
+const adoptHeld =
+  (answered: AddsAnswered): ReplayReconciler =>
+  (_cache, variables, data, adopt, waiting = []) => {
+    const { met, raises } = metSince(answered(variables, data), waiting);
+    for (const { add, unfollowed } of met) {
+      const { asked, stands } = add;
+      const raise = raises.find(({ input }) => input.id === stands.id);
+      adopt?.({
+        mintedId: asked.id,
+        survivingId: stands.id,
+        version: undefined,
+        restate: onHeld(
+          add,
+          raise?.input ?? { ...stands, expectedSeverity: stands.severity },
+        ),
+        unfollowed,
+        entityType: 'DietaryRestriction',
+      });
+    }
+  };
+
+/** A restriction held already takes the stricter severity a write asked for. */
+const raiseHeld =
+  (answered: AddsAnswered): ReplayFollowUp =>
+  ({ variables, pendingWrite }, data, waiting) => {
+    const { raises } = metSince(answered(variables, data), waiting);
+    if (raises.length === 0) return null;
+    const inputs: BulkUpdateRestrictionsInputs = {
+      added: [],
+      rows: raises.map(({ input, asked }) => ({
+        id: input.id,
+        itemName: nameGiven(pendingWrite?.inputs, asked.id),
+      })),
+    };
+    return {
+      mutation: BulkUpdateDietaryRestrictionsDocument,
+      variables: {
+        input: {
+          [CHANGES_KEY]: raises.map(({ input }) => ({ severityChange: input })),
+        },
+      },
+      pendingWrite: { id: generateId(), inputs },
+    };
+  };
 
 export type AddRestrictionInputs = NamedRestriction & {
   /** None for a food the device has never read: only the answer names it. */
@@ -142,6 +311,8 @@ export const addDietaryRestrictionWrite = defineRowWrite(
     subject: { mints: true },
     rows: addRestrictionRows,
     prepare: retryAtHeldSeverity,
+    mergeReporter: adoptHeld(oneAnswered),
+    followUp: raiseHeld(oneAnswered),
   },
 );
 
@@ -173,6 +344,8 @@ export type RemoveRestrictionInputs = NamedRestriction & {
 export const removeDietaryRestrictionWrite = defineRowWrite(
   RemoveDietaryRestrictionDocument,
   {
+    // It states the severity the changes before it left.
+    subject: { deletes: 'afterChanges' },
     orderedBy: ({
       inputs: { movedFoodId },
     }: PendingWrite<RemoveRestrictionInputs>) => movedFoodId,
@@ -181,28 +354,6 @@ export const removeDietaryRestrictionWrite = defineRowWrite(
     prepare: retryAtHeldSeverity,
   },
 );
-
-/** The list of a batch's changes, each an `@oneOf`. */
-const CHANGES_KEY =
-  'restrictionChanges' satisfies keyof BulkUpdateRestrictionsInput;
-
-/** The change an entry states, as the device's rows take it. */
-type ListedChange = { readonly [K in keyof RestrictionChangeInput]?: unknown };
-
-const changesIn = ({ input }: OperationVariables): ListedChange[] => {
-  const changes: unknown = isRecord(input) ? input[CHANGES_KEY] : undefined;
-  return Array.isArray(changes) ? changes.filter(isRecord) : [];
-};
-
-export type BulkUpdateRestrictionsInputs = {
-  /** The new restrictions' rows, but those of foods the device has never read. */
-  added: DietaryRestrictionFields[];
-  /** What each change is about, for the list of changes not saved. */
-  rows: { id: string; itemName?: string }[];
-};
-
-const idIn = (fields: unknown): string | undefined =>
-  isRecord(fields) && typeof fields.id === 'string' ? fields.id : undefined;
 
 const bulkUpdateRestrictionRows: RowMutator<BulkUpdateRestrictionsInputs> = {
   apply: (edit, { variables, inputs: { added } }) => {
@@ -244,6 +395,8 @@ export const bulkUpdateDietaryRestrictionsWrite = defineRowWrite(
     },
     rows: bulkUpdateRestrictionRows,
     prepare: retryAtHeldSeverity,
+    mergeReporter: adoptHeld(listedAnswered),
+    followUp: raiseHeld(listedAnswered),
     refusedRows: keepElements(CHANGES_KEY, (inputs, { kept }) => {
       const ids = keptIds(
         kept.flatMap(change => (isRecord(change) ? Object.values(change) : [])),

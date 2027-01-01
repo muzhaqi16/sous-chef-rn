@@ -59,7 +59,7 @@ export function useFoodDislikes() {
   });
   // One sentence tells either step's refusal, once both have settled.
   const moveFailed = t('dislikedFoods.moveFailed', {
-    list: t('dietaryProfile.avoidTitle'),
+    list: t('dietaryProfile.avoidListTitle'),
   });
   const disliking = useLocalWrite(updateFoodDislikeWrite, {
     fallback: moveFailed,
@@ -74,10 +74,9 @@ export function useFoodDislikes() {
   const isListed = (id: string) => foods.some(food => food.id === id);
   const isFull = foods.length >= MAX_DISLIKED_FOODS;
 
-  const add = async (food: ShownFood): Promise<boolean> => {
-    if (isListed(food.id)) return true;
-    if (!userId) return false;
-    const settled = await adding.send(
+  const add = async (food: ShownFood): Promise<void> => {
+    if (isListed(food.id) || !userId) return;
+    await adding.send(
       { input: { itemId: food.id, isDisliked: true } },
       {
         userId,
@@ -85,14 +84,17 @@ export function useFoodDislikes() {
         fields: { itemName: food.name },
       },
     );
-    return settled.status !== 'failed';
+  };
+
+  /** Adds them all, each settling by itself: the API takes one at a time. */
+  const addAll = async (picked: readonly ShownFood[]): Promise<void> => {
+    await Promise.all(picked.map(add));
   };
 
   /**
-   * Moves a food avoided by choice here; both lists show it at once. The
-   * restriction is removed only behind the dislike, and only while no allergy,
-   * so a refusal leaves the food avoided. One listed already is sent too, as
-   * its own dislike may yet be refused.
+   * Moves a food avoided by choice here. The restriction goes only behind the
+   * dislike, and only while no allergy, so a refusal leaves the food avoided; one
+   * listed already is sent too, as its own dislike may yet be refused.
    */
   const moveHere = async (
     food: ShownFood,
@@ -140,7 +142,9 @@ export function useFoodDislikes() {
     unread: held ? null : unread,
     /** Why no food can be added; null when one can. */
     fullReason: isFull ? listFull : null,
-    add,
+    /** How many more foods the list holds. */
+    room: MAX_DISLIKED_FOODS - foods.length,
+    addAll,
     moveHere,
     takeOff,
   };

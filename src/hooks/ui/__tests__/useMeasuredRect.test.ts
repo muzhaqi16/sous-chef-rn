@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import type { ViewInstance } from 'react-native';
 import { domRect } from '#/test-utils/builders/layout';
+import { windowIs } from '#/test-utils/deviceWindow';
 import { useMeasuredRect } from '../useMeasuredRect';
 
 // A view at window (10, 30) measuring width x height.
@@ -86,6 +87,22 @@ describe('useMeasuredRect', () => {
     rerender({ receiver: onMeasure });
 
     expect(onMeasure).toHaveBeenCalledTimes(1);
+    expect(onMeasure).toHaveBeenCalledWith({
+      x: 10,
+      y: 30,
+      width: 40,
+      height: 20,
+    });
+  });
+
+  // A page centred in the window moves with it, laid out at the same size.
+  it('measures again as the window is resized', () => {
+    const onMeasure = jest.fn();
+    const { result } = renderHook(() => useMeasuredRect(onMeasure));
+    result.current.ref.current = viewMeasuring(40, 20);
+
+    windowIs({ width: 1180, height: 820 });
+
     expect(onMeasure).toHaveBeenCalledWith({
       x: 10,
       y: 30,

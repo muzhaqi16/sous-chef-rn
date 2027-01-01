@@ -57,10 +57,7 @@ export function useFocusedFieldInView() {
     if (!scroller.contains(field)) return;
     bringIntoView(scroller, {
       from: field,
-      gap: focusedFieldClearance(
-        UnistylesRuntime.getTheme(),
-        UnistylesRuntime.fontScale,
-      ),
+      gap: focusedFieldClearance(UnistylesRuntime.getTheme(), UnistylesRuntime),
     });
   };
 

@@ -9,11 +9,9 @@ import { Platform } from 'react-native';
 import {
   getTabBarBottomOffset,
   getTabBarBottomPadding,
-  getScrollClearancePadding,
   TAB_BAR_HEIGHT,
 } from '../layout';
 import { motion } from '#theme/motion';
-import { Dimensions } from 'react-native';
 
 describe('animations constants', () => {
   it('exports spring presets with expected keys', () => {
@@ -99,35 +97,5 @@ describe('layout', () => {
 
   it('clears a bar a wrapped label made taller, by its own height', () => {
     expect(getTabBarBottomPadding(0, TAB_BAR_HEIGHT + 30)).toBe(96 + 30);
-  });
-
-  describe('getScrollClearancePadding', () => {
-    // Trailing slack for a scrolling list, which also has to pass under the
-    // action button; a centred surface takes the bar padding instead, so the
-    // two are separate functions rather than one with a flag.
-    it('adds the floating button on top of the bar padding', () => {
-      const button = 56 + 12;
-      expect(getScrollClearancePadding(0, TAB_BAR_HEIGHT)).toBe(96 + button);
-      expect(getScrollClearancePadding(34, TAB_BAR_HEIGHT)).toBe(114 + button);
-    });
-
-    // Landscape puts the button in the bar's row, so only the bar is cleared.
-    it('clears only the bar in landscape', () => {
-      const window = jest.spyOn(Dimensions, 'get').mockReturnValue({
-        width: 915,
-        height: 411,
-        scale: 2,
-        fontScale: 1,
-      });
-
-      expect(getScrollClearancePadding(0, TAB_BAR_HEIGHT)).toBe(96);
-      window.mockRestore();
-    });
-
-    it('is always the larger of the two', () => {
-      expect(getScrollClearancePadding(20, TAB_BAR_HEIGHT)).toBeGreaterThan(
-        getTabBarBottomPadding(20, TAB_BAR_HEIGHT),
-      );
-    });
   });
 });

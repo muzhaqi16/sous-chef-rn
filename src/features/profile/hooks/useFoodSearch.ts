@@ -62,7 +62,7 @@ export function useFoodSearch({
   // The term last searched; only `useAutocompleteSearch` sets it, at 3+ characters.
   const [term, setTerm] = useState('');
 
-  const { data, loading, error, variables } = useQuery(
+  const { data, loading, error } = useQuery(
     SearchCatalogFoodsDocument,
     term !== '' && !offline
       ? { variables: { query: term, first: PAGE_SIZE }, refetchOn: false }
@@ -70,8 +70,8 @@ export function useFoodSearch({
   );
   useApolloErrorLogger(SearchCatalogFoodsDocument, error);
 
-  // `skipToken` keeps the last run's answer: it stands only for the term it was asked with.
-  const answersTerm = !offline && term !== '' && variables.query === term;
+  // `skipToken` keeps the last run's answer, which stands for no term.
+  const answersTerm = !offline && term !== '';
   const results = answersTerm
     ? (data?.searchItemsConnection.edges ?? []).map(edge =>
         foodOf(edge.node, categories, nameOf),

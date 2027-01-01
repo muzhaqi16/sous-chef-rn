@@ -81,6 +81,16 @@ type NetWeightSiblings = Partial<
   Pick<PantryItemFormValues, 'netWeight' | 'netWeightUnitId'>
 >;
 
+/** What the schema reads beyond the form (`useForm`'s `context`): the levels as held. */
+export type PantryItemFormContext = Partial<
+  Pick<PantryItemFormValues, 'minQuantity' | 'restockQuantity'>
+>;
+
+interface StockUpContext {
+  parent: Pick<PantryItemFormValues, 'minQuantity'>;
+  options: { context?: PantryItemFormContext };
+}
+
 // Drives the per-tab error indicators on PageIndicator.
 export const TAB_FIELDS: Record<PageName, readonly FieldName[]> = {
   Basics: ['itemName', 'brand'],
@@ -118,8 +128,16 @@ export const editItemSchema = object({
   restockQuantity: stockLevelRule.test(
     'stocks-past-alert',
     stockUpBelowAlert,
-    (value, context: { parent: Pick<PantryItemFormValues, 'minQuantity'> }) =>
-      stocksPastAlert(value, context.parent.minQuantity),
+    // Another client may set levels this refuses: a save that leaves them stands.
+    (value, context: StockUpContext) => {
+      const { minQuantity } = context.parent;
+      const held = context.options.context;
+      const isAsHeld =
+        !!held &&
+        value === held.restockQuantity &&
+        minQuantity === held.minQuantity;
+      return isAsHeld || stocksPastAlert(value, minQuantity);
+    },
   ),
   // All-or-nothing: `usePantryItemSubmission` drops the weight unless BOTH a
   // value and a resolved unit id are present, so not refusing the half-filled

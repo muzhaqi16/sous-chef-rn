@@ -1,6 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { commonStyles } from '#styles/commonStyles';
 
 /**
  * A list's fixed controls (search, filters, list-wide actions) above it, outside
@@ -13,7 +14,7 @@ export const ListWithControls: React.FC<{
   children: React.ReactNode;
 }> = ({ controls, children }) => (
   <View style={styles.pane}>
-    <View style={styles.controls}>{controls}</View>
+    <View style={[commonStyles.pageColumn, styles.controls]}>{controls}</View>
     {children}
   </View>
 );

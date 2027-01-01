@@ -9,11 +9,13 @@ import {
   renderHookOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
+import { drainQueue } from '#/test-utils/builders/deviceClient';
 import { aFeedSnapshot } from '#/test-utils/builders/feed';
 import type { Seed } from '#/test-utils/builders/seed';
 import { addDaysToKey } from '#domain/dateKey';
 import {
   useHeldMealPlan,
+  useMealsOnDays,
   usePlannedMeals,
 } from '#entities/mealPlan/mealPlanData';
 import {
@@ -23,6 +25,8 @@ import {
   UpdateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { MealPlanFeedSnapshotDocument } from '#features/mealPlan/offline/mealPlanFeed.generated';
+import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
+import { useRecipeCookingActions } from '#features/recipes/hooks/useRecipeCookingActions';
 import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -58,41 +62,45 @@ const nextWeek = {
   newStartDate: '2026-01-12',
 };
 
+/** The account's device, holding the recipe the plans name. */
+const theDevice = (
+  server: EdgeServer,
+  seed: readonly Seed[],
+  { realLinks = false, feed = false } = {},
+) => ({
+  seed: [
+    anAccount({ id: 'user-1' }),
+    aRecipe({ id: 'recipe-1', name: 'Harira' }),
+    ...seed,
+  ],
+  link: server.link,
+  realLinks,
+  feed,
+});
+
 /** The duplicate, the writes on a plan's meals, and the plan `show` names. */
 function onPlans(
   server: EdgeServer,
   seed: readonly Seed[] = [],
-  { realLinks = false, feed = false } = {},
+  options?: Parameters<typeof theDevice>[2],
 ) {
-  return renderHookOnDevice(
-    () => {
-      const [shown, show] = useState<string | null>(null);
-      const plan = useHeldMealPlan(shown).plan;
-      return {
-        show,
-        plan: plan && {
-          name: plan.name,
-          startsOn: plan.startsOn,
-          endsOn: plan.endsOn,
-        },
-        meals: usePlannedMeals(shown).map(meal => meal.id),
-        days: usePlannedMeals(shown).map(meal => meal.plannedOn),
-        calories: usePlannedMeals(shown).map(meal => meal.calories),
-        ...useMealPlanItemActions(),
-        ...useDuplicateMealPlan(),
-      };
-    },
-    {
-      seed: [
-        anAccount({ id: 'user-1' }),
-        aRecipe({ id: 'recipe-1', name: 'Harira' }),
-        ...seed,
-      ],
-      link: server.link,
-      realLinks,
-      feed,
-    },
-  ).result;
+  return renderHookOnDevice(() => {
+    const [shown, show] = useState<string | null>(null);
+    const plan = useHeldMealPlan(shown).plan;
+    return {
+      show,
+      plan: plan && {
+        name: plan.name,
+        startsOn: plan.startsOn,
+        endsOn: plan.endsOn,
+      },
+      meals: usePlannedMeals(shown).map(meal => meal.id),
+      days: usePlannedMeals(shown).map(meal => meal.plannedOn),
+      calories: usePlannedMeals(shown).map(meal => meal.calories),
+      ...useMealPlanItemActions(),
+      ...useDuplicateMealPlan(),
+    };
+  }, theDevice(server, seed, options)).result;
 }
 type Plans = ReturnType<typeof onPlans>;
 
@@ -101,10 +109,13 @@ const goOffline = () =>
     useStore.setState({ isOnline: false, apiReachable: null });
   });
 
-const reconnect = async () => {
+const goOnline = () =>
   act(() => {
     useStore.setState({ isOnline: true, apiReachable: true });
   });
+
+const reconnect = async () => {
+  goOnline();
   await queueDrained();
 };
 
@@ -383,6 +394,69 @@ describe('duplicating a meal plan', () => {
       expect(server.requestsFor(second)).toHaveLength(1);
     },
   );
+
+  it.each([
+    ['still on its way', false],
+    ['made with no connection', true],
+  ])('cooks a copied meal after its copy, %s', async (_when, offline) => {
+    const server = takingPlans()
+      .answersFrom(MarkRecipeAsCookedDocument, ({ input }) => ({
+        markRecipeAsCooked: {
+          __typename: 'MarkRecipeAsCookedPayload',
+          converged: false,
+          recipe: { id: 'recipe-1' },
+          skippedIngredients: [],
+          cookingLog: { id: isRecord(input) ? String(input.id) : '' },
+          mealPlanItem: null,
+        },
+      }))
+      .holds(CreateMealPlanDocument);
+    const { result: cooking } = renderHookOnDevice(() => {
+      const [plannedMeal] = useMealsOnDays({
+        startsOn: nextWeek.newStartDate,
+        endsOn: nextWeek.newStartDate,
+      });
+      const { recordOnly } = useRecipeCookingActions({
+        recipeId: 'recipe-1',
+        servings: 4,
+        startedFrom: 'plan',
+        pantry: { homeId: null, pantryId: null },
+        plannedMeal,
+      });
+      return { plannedMeal, recordOnly, ...useDuplicateMealPlan() };
+    }, theDevice(server, [thisWeek], { realLinks: true }));
+    if (offline) goOffline();
+
+    const saves: Promise<unknown>[] = [];
+    await act(async () => {
+      saves.push(cooking.current.duplicatePlan(nextWeek));
+    });
+    const { id: mealId } = cooking.current.plannedMeal ?? {};
+    await act(async () => {
+      saves.push(cooking.current.recordOnly({ servings: 4 }));
+    });
+    if (offline) {
+      goOnline();
+      act(() => {
+        void drainQueue();
+      });
+    }
+    await server.receives(CreateMealPlanDocument);
+    await act(async () => undefined);
+    expect(server.requestsFor(MarkRecipeAsCookedDocument)).toEqual([]);
+
+    await server.release(CreateMealPlanDocument);
+    await server.receives(MarkRecipeAsCookedDocument);
+    await act(() => Promise.all(saves));
+    await queueDrained();
+
+    const [copy] = server.requestsFor(CreateMealPlanDocument);
+    const planId = isRecord(copy?.input) ? String(copy.input.id) : '';
+    expect(mealId).toBe(copiedMealId(planId, 'mpi-1'));
+    expect(server.requestsFor(MarkRecipeAsCookedDocument)).toMatchObject([
+      { input: { mealPlanItemId: mealId, mealPlanItemVersion: 1 } },
+    ]);
+  });
 
   it('shows each meal as the server made it, once read', async () => {
     const server = takingPlans();

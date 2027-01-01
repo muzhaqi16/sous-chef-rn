@@ -20,6 +20,7 @@ import { Icon } from '#components/atoms/Icon';
 import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
 import { SHEET } from '#constants/animations';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
+import { usePageColumn } from '#hooks/ui/usePageColumn';
 import { motion } from '#theme/motion';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
 import { kitTestIDs } from '#components/testIDs';
@@ -31,7 +32,7 @@ interface AddMenuProps {
   fade: SharedValue<number>;
   /** Distance from the window's bottom to the `+`. */
   buttonBottom: number;
-  /** The `+`'s own `right`, which landscape moves inward. */
+  /** The `+`'s own `right`, further in beside the bar. */
   buttonRightStyle?: React.ComponentProps<typeof Animated.View>['style'];
   onClose: () => void;
 }
@@ -53,6 +54,7 @@ export const AddMenu: React.FC<AddMenuProps> = ({
 }) => {
   const firstEntryRef = useRef<ViewInstance>(null);
   const scrollerRef = useRef<ScrollViewInstance>(null);
+  const { width: pageWidth } = usePageColumn();
   useModalPresence(open);
 
   useEffect(() => {
@@ -124,7 +126,7 @@ export const AddMenu: React.FC<AddMenuProps> = ({
                   testID={
                     action.testID ?? kitTestIDs.tabBarAddAction(action.key)
                   }
-                  style={styles.entry}
+                  style={styles.entry(pageWidth)}
                   disabled={!!action.disabledReason}
                   accessibilityRole="menuitem"
                   accessibilityLabel={
@@ -203,19 +205,17 @@ const styles = StyleSheet.create((theme, rt) => ({
     gap: theme.spacing.md,
     padding: theme.spacing.md,
   },
-  // As wide as the screen allows, so a long label wraps: the scroller takes its
+  // As wide as the page allows, so a long label wraps: the scroller takes its
   // width from its content.
-  entry: {
+  entry: (pageWidth: number) => ({
     maxWidth:
-      rt.screen.width -
-      rt.insets.left -
-      rt.insets.right -
+      pageWidth -
       theme.layout.pageGutter * 2 -
       (theme.sizes.fab.md - theme.sizes.fab.sm) / 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,
-  },
+  }),
   labelPill: {
     flexShrink: 1,
     alignItems: 'flex-end',

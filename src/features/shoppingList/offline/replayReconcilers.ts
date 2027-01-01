@@ -1,9 +1,16 @@
 /**
  * A shopping-list replay the server answered with a row other than the one
- * minted: the writes queued behind it move onto that row. The rows settle the rest.
+ * minted: the writes queued behind it move onto that row. Also what a replayed
+ * completion could not move. The rows settle the rest.
  */
 import { extractMutationPayload } from '#apollo/utils/mutationPayload';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
+import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
+import { movedLineId } from '#features/shoppingList/utils/movedLineId';
+import type { CompleteShoppingListMutation } from '#features/shoppingList/graphql/shoppingList.generated';
+import { translateIn } from '#i18n';
+import { heldRow } from '#replica/useRow';
+import { toastService } from '#services/toastService';
 import { isRecord } from '#utils/isRecord';
 
 type Reconciler = ReplayReconcilerTable[string];
@@ -97,4 +104,69 @@ export const reconcileBatchMoveReplay: Reconciler = (
     if (!mintedId || !stack || stack.id === mintedId) return;
     adopt?.({ mintedId, survivingId: stack.id, version: stack.version });
   });
+};
+
+type CompletionPayload = Extract<
+  CompleteShoppingListMutation['completeShoppingList'],
+  { __typename: 'CompleteShoppingListPayload' }
+>;
+
+const MOVED_LINES = 'movedLines' satisfies keyof CompletionPayload;
+
+/** What became of an unbought line a completion was to move. */
+interface MovedLine {
+  /** Its id on the completed list. */
+  lineId: string;
+  /** The line it is on the other list; null where it stayed. */
+  landed: { id: string; version?: number } | null;
+}
+
+/** A completion's answer for each line it moved, or could not. */
+export function movedLinesOf(data: unknown): MovedLine[] {
+  const payload: unknown = extractMutationPayload(data);
+  const results = isRecord(payload) ? payload[MOVED_LINES] : undefined;
+  return Array.isArray(results)
+    ? results.flatMap((result: unknown) =>
+        isRecord(result) && typeof result.shoppingListItemId === 'string'
+          ? [
+              {
+                lineId: result.shoppingListItemId,
+                landed:
+                  result.didSucceed === true
+                    ? serverRow(result.shoppingListItem)
+                    : null,
+              },
+            ]
+          : [],
+      )
+    : [];
+}
+
+/** A moved line the other list already had one for returns as that line. */
+export const reconcileMovedLinesReplay: Reconciler = (
+  _cache,
+  { input },
+  data,
+  adopt,
+) => {
+  const targetId = isRecord(input) && input.moveUnboughtToShoppingListId;
+  if (typeof targetId !== 'string') return;
+  for (const { lineId, landed } of movedLinesOf(data)) {
+    const mintedId = movedLineId(targetId, lineId);
+    if (!landed || landed.id === mintedId) continue;
+    adopt?.({ mintedId, survivingId: landed.id, version: landed.version });
+  }
+};
+
+const t = translateIn('shoppingList');
+
+/** Says which list kept items, as its queued completion is answered without them. */
+export const tellUnmovedLines: Reconciler = (_cache, { input }, data) => {
+  const count = movedLinesOf(data).filter(({ landed }) => !landed).length;
+  const list =
+    isRecord(input) && typeof input.id === 'string'
+      ? heldRow(SHOPPING_LIST_TABLE, input.id)
+      : null;
+  if (count === 0 || !list) return;
+  toastService.info(t('unboughtItems.stayed', { count, name: list.name }));
 };

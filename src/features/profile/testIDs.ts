@@ -36,7 +36,8 @@ export const profileTestIDs = {
   /** One home's switch in the dietary profile's "Shared with" section. */
   dietarySharingSwitch: (homeId: string) => `dietary-sharing-switch-${homeId}`,
   avoidSheet: 'dietary-avoid-sheet',
-  avoidSeverity: 'dietary-avoid-severity',
+  /** Why one thing is avoided, by its allergen value or food id. */
+  avoidReason: (id: string) => `dietary-avoid-reason-${id}`,
   foodSearchInput: 'dietary-food-search-input',
   /** One food the picker's search found. */
   foodCandidate: (itemId: string) => `dietary-food-candidate-${itemId}`,

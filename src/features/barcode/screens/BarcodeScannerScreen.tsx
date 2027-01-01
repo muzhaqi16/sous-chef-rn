@@ -32,6 +32,7 @@ import { useSelectedPantryId } from '#store/useAppStore';
 import type { BarcodeSource } from '#features/barcode/types';
 import { Text } from '#components/atoms/Text';
 import { logger } from '#utils/environment';
+import { commonStyles } from '#styles/commonStyles';
 import { motion } from '#theme/motion';
 
 export const BarcodeScannerScreen: React.FC<
@@ -389,18 +390,24 @@ const ScanInstructions: React.FC<{ isScanning: boolean }> = ({
   return (
     <>
       <View style={styles.instructionsContainer}>
-        <Text role="bodyStrong" align="center" style={styles.instructionsText}>
-          {t('instructions.pointCamera')}
-        </Text>
-        {!!isScanning && (
+        <View style={[commonStyles.pageColumn, styles.instructionsCard]}>
           <Text
-            role="caption"
+            role="bodyStrong"
             align="center"
-            style={styles.subInstructionsText}
+            style={styles.instructionsText}
           >
-            {t('instructions.barcodeVisible')}
+            {t('instructions.pointCamera')}
           </Text>
-        )}
+          {!!isScanning && (
+            <Text
+              role="caption"
+              align="center"
+              style={styles.subInstructionsText}
+            >
+              {t('instructions.barcodeVisible')}
+            </Text>
+          )}
+        </View>
       </View>
 
       <View style={styles.bottomControls}>
@@ -451,13 +458,15 @@ const styles = StyleSheet.create((theme, rt) => ({
     top: '25%',
     left: theme.spacing.lg,
     right: theme.spacing.lg,
+    zIndex: theme.zIndex.raised,
+  },
+  instructionsCard: {
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.md,
     borderRadius: theme.radii.lg,
     borderCurve: 'continuous',
     backgroundColor: theme.colors.overlays.dark,
     alignItems: 'center',
-    zIndex: theme.zIndex.raised,
     ...theme.shadows.lg,
   },
   instructionsText: {

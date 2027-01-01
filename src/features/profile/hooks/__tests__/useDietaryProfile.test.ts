@@ -1,12 +1,16 @@
 import { act } from '@testing-library/react-native';
 import { inLanguage } from '#/test-utils/inLanguage';
 import { anAccount } from '#/test-utils/builders/account';
+import { drainQueue, relaunch } from '#/test-utils/builders/deviceClient';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
+  queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import {
+  holdingRestrictions,
+  leftByAnUpdate,
   restrictionSaves,
   restrictionsAnswered,
 } from '#/test-utils/builders/restrictions';
@@ -15,10 +19,11 @@ import {
   AddDietaryRestrictionDocument,
   BulkUpdateDietaryRestrictionsDocument,
   RemoveDietaryRestrictionDocument,
-  UpdateDietaryRestrictionDocument,
 } from '#operations/user/user.generated';
-import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
+import { t } from '#i18n';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
+import { useStore } from '#store';
 import { useDietaryProfile } from '../useDietaryProfile';
 
 const PROFILE = {
@@ -182,6 +187,44 @@ describe('useDietaryProfile', () => {
       { id: 'r-vegan', diet: 'VEGAN' },
       { id: 'r-gluten', intolerance: 'GLUTEN' },
     ]);
+  });
+
+  it('saves what changes the restrictions held when the profile a new one needs is refused', async () => {
+    const server = new EdgeServer().answers(UpdateDietaryProfileDocument, {
+      updateDietaryProfile: {
+        __typename: 'ValidationError',
+        code: 'VALIDATION_FAILED',
+        message: 'SERVER PROSE',
+        issues: [],
+      },
+    });
+    const held = holdingRestrictions(server, [
+      { id: 'r-vegan', diet: 'VEGAN', severity: 'ALLERGY' },
+    ]);
+    const result = open(
+      server,
+      anAccount({
+        id: 'user-1',
+        dietaryProfile: null,
+        restrictions: [...held.values()],
+      }),
+    );
+
+    const outcomes = await act(() =>
+      result.current.saveRestrictions([
+        {
+          type: 'add',
+          id: 'r-gluten',
+          restriction: { intolerance: 'GLUTEN' },
+          severity: 'ALLERGY',
+        },
+        { type: 'remove', id: 'r-vegan' },
+      ]),
+    );
+
+    expect(outcomes).toEqual(['failed', 'saved']);
+    expect([...held.values()]).toEqual([]);
+    expect(result.current.restrictions).toEqual([]);
   });
 
   // The API reads null as "clear it": a removed limit or target must reach it.
@@ -370,35 +413,31 @@ describe('useDietaryProfile', () => {
   // An add of what the server holds, as of a product whose food is avoided,
   // answers the restriction held, whatever severity was sent.
   it.each([
-    ['PREFERENCE', 'ALLERGY', 'ALLERGY'],
-    ['ALLERGY', 'PREFERENCE', 'ALLERGY'],
+    ['PREFERENCE', 'ALLERGY', 'ALLERGY', [{ severity: 'ALLERGY' }]],
+    // Raised only from what it was held as: one made stricter since stands.
+    [
+      'PREFERENCE',
+      'INTOLERANCE',
+      'INTOLERANCE',
+      [{ severity: 'INTOLERANCE', expectedSeverity: 'PREFERENCE' }],
+    ],
+    ['ALLERGY', 'PREFERENCE', 'ALLERGY', []],
   ] as const)(
     'adds a food held as %s for %s: it ends as %s',
-    async (held, asked, ends) => {
-      const bacon = (severity: RestrictionSeverity) => ({
-        id: 'r-bacon',
-        diet: null,
-        intolerance: null,
-        healthGoal: null,
-        religiousDiet: null,
-        item: { id: 'concept-bacon', name: 'Bacon' },
-        severity,
+    async (held, asked, ends, raises) => {
+      const server = new EdgeServer();
+      holdingRestrictions(server, [
+        {
+          id: 'r-bacon',
+          item: { id: 'smoked-bacon', name: 'Bacon' },
+          severity: held,
+        },
+      ]);
+      const { result } = renderHookOnDevice(() => useDietaryProfile(), {
+        seed: [holding()],
+        link: server.link,
+        realLinks: true,
       });
-      const server = new EdgeServer()
-        .answers(AddDietaryRestrictionDocument, {
-          addRestriction: {
-            __typename: 'AddRestrictionPayload',
-            converged: true,
-            dietaryRestriction: bacon(held),
-          },
-        })
-        .answersFrom(UpdateDietaryRestrictionDocument, ({ input }) => ({
-          updateRestriction: {
-            __typename: 'UpdateRestrictionPayload',
-            dietaryRestriction: bacon(input.severity),
-          },
-        }));
-      const result = open(server);
 
       const outcomes = await act(() =>
         result.current.saveRestrictions([
@@ -410,11 +449,265 @@ describe('useDietaryProfile', () => {
           },
         ]),
       );
+      await queueDrained();
 
       expect(outcomes).toEqual(['saved']);
       expect(
         result.current.restrictions?.find(({ item }) => item)?.severity,
       ).toBe(ends);
+      expect(restrictionSaves(server).slice(1)).toEqual(
+        raises.map(raise => [{ severityChange: { id: 'r-bacon', ...raise } }]),
+      );
+    },
+  );
+
+  // With no connection nothing says it is held already until the queue's answer.
+  it.each([
+    ['alone', [], false],
+    ['with another in one request', ['SESAME'], false],
+    ['before an update added a column its row lacks', [], true],
+  ] as const)(
+    'adds with no connection an allergy held as an intolerance, %s: it ends as an allergy',
+    async (_, others, isUpdated) => {
+      const server = new EdgeServer();
+      const held = holdingRestrictions(server, [
+        { id: 'r-peanut', intolerance: 'PEANUT', severity: 'INTOLERANCE' },
+      ]);
+      useStore.setState({ isOnline: false });
+      const { result, unmount } = renderHookOnDevice(
+        () => useDietaryProfile(),
+        { seed: [holding()], link: server.link, realLinks: true },
+      );
+      await act(() =>
+        result.current.saveRestrictions(
+          (['PEANUT', ...others] as const).map(intolerance => ({
+            type: 'add',
+            id: `r-new-${intolerance}`,
+            restriction: { intolerance },
+            severity: 'ALLERGY',
+          })),
+        ),
+      );
+      unmount();
+      await act(() => relaunch());
+      if (isUpdated) leftByAnUpdate('r-new-PEANUT').land();
+      useStore.setState({ isOnline: true });
+      await queueDrained();
+
+      expect([...held.values()]).toMatchObject([
+        { id: 'r-peanut', severity: 'ALLERGY' },
+        ...others.map(intolerance => ({
+          id: `r-new-${intolerance}`,
+          severity: 'ALLERGY',
+        })),
+      ]);
+      expect(restrictionSaves(server)).toHaveLength(2);
+      expect(restrictionSaves(server)[1]).toEqual([
+        { severityChange: { id: 'r-peanut', severity: 'ALLERGY' } },
+      ]);
+    },
+  );
+
+  // What the account holds already was never on this screen, so what the person
+  // makes of their own add since never lowers it or takes it off.
+  const SINCE = [
+    { what: 'takes off', asked: 'ALLERGY', since: [{ type: 'remove' }] },
+    {
+      what: 'makes milder',
+      asked: 'ALLERGY',
+      since: [{ type: 'severity', severity: 'PREFERENCE' }],
+    },
+    {
+      what: 'makes an allergy and then takes off',
+      asked: 'PREFERENCE',
+      since: [{ type: 'severity', severity: 'ALLERGY' }, { type: 'remove' }],
+    },
+    {
+      what: 'makes an allergy and then milder',
+      asked: 'INTOLERANCE',
+      since: [
+        { type: 'severity', severity: 'ALLERGY' },
+        { type: 'severity', severity: 'PREFERENCE' },
+      ],
+    },
+  ] as const;
+  const WHILE = [
+    ['INTOLERANCE', 'made with no connection'],
+    ['ALLERGY', 'made with no connection'],
+    ['INTOLERANCE', 'still on its way'],
+    ['ALLERGY', 'still on its way'],
+  ] as const;
+  const adding = (
+    id: string,
+    intolerance: 'PEANUT' | 'SESAME',
+    severity: 'ALLERGY' | 'INTOLERANCE' | 'PREFERENCE' = 'ALLERGY',
+  ) => ({ type: 'add', id, restriction: { intolerance }, severity } as const);
+  const staysAsHeld = (what: 'removal' | 'change') => {
+    const resource = t('errors.resourceNames.DietaryRestriction');
+    return what === 'removal'
+      ? t('errors.queuedRemovalKeptResource', { resource })
+      : t('errors.queuedChangeMergedResource', { resource });
+  };
+  it.each(
+    SINCE.flatMap(since =>
+      WHILE.flatMap(([severity, sent]) =>
+        [[], ['SESAME'] as const].map(others => ({
+          ...{ ...since, severity, sent, others },
+          along: others.length > 0 ? 'beside another' : 'alone',
+        })),
+      ),
+    ),
+  )(
+    'leaves an $severity as the account holds it, and says so once, when the person $what, $along, what they added, $sent',
+    async ({ asked, since, severity, sent, others }) => {
+      const server = new EdgeServer();
+      const held = holdingRestrictions(server, [
+        { id: 'r-peanut', intolerance: 'PEANUT', severity },
+      ]);
+      const { result } = renderHookOnDevice(() => useDietaryProfile(), {
+        seed: [holding()],
+        link: server.link,
+        realLinks: true,
+      });
+      const offline = sent === 'made with no connection';
+      if (offline) useStore.setState({ isOnline: false });
+      else server.holds(AddDietaryRestrictionDocument);
+      const saves: Promise<unknown>[] = [];
+      const save = (
+        ...changes: Parameters<typeof result.current.saveRestrictions>[0]
+      ) =>
+        act(async () => {
+          saves.push(result.current.saveRestrictions(changes));
+          await (offline ? saves.at(-1) : undefined);
+        });
+      await save(adding('r-new', 'PEANUT', asked));
+      for (const [at, change] of since.entries()) {
+        const isLast = at === since.length - 1;
+        await save(
+          { ...change, id: 'r-new' },
+          ...(isLast ? others : []).map(other => adding('r-other', other)),
+        );
+      }
+      if (offline) useStore.setState({ isOnline: true });
+      else await act(() => server.release());
+      const outcomes = await act(() => Promise.all(saves));
+      await queueDrained();
+
+      const kept = [
+        { id: 'r-peanut', severity },
+        ...others.map(() => ({ id: 'r-other', severity: 'ALLERGY' })),
+      ];
+      expect([...held.values()]).toMatchObject(kept);
+      expect(
+        result.current.restrictions?.filter(row => row.intolerance),
+      ).toMatchObject(kept);
+      expect(new Set(outcomes.flat())).toEqual(new Set(['saved']));
+      expect(jest.mocked(toastService.info).mock.calls).toEqual([
+        [staysAsHeld(since.at(-1)?.type === 'remove' ? 'removal' : 'change')],
+      ]);
+      expect(toastService.error).not.toHaveBeenCalled();
+    },
+  );
+
+  // Another device may change it before the change beside another lands.
+  it.each(SINCE)(
+    'keeps what the account holds on screen, as it is changed elsewhere, while what the person $what waits beside another',
+    async ({ asked, since }) => {
+      const server = new EdgeServer();
+      const held = holdingRestrictions(server, [
+        { id: 'r-peanut', intolerance: 'PEANUT', severity: 'INTOLERANCE' },
+      ]);
+      useStore.setState({ isOnline: false });
+      const { result } = renderHookOnDevice(() => useDietaryProfile(), {
+        seed: [holding()],
+        link: server.link,
+        realLinks: true,
+      });
+      await act(() =>
+        result.current.saveRestrictions([adding('r-new', 'PEANUT', asked)]),
+      );
+      for (const [at, change] of since.entries()) {
+        const beside =
+          at === since.length - 1 ? [adding('r-other', 'SESAME')] : [];
+        await act(() =>
+          result.current.saveRestrictions([
+            { ...change, id: 'r-new' },
+            ...beside,
+          ]),
+        );
+      }
+      server.holds(BulkUpdateDietaryRestrictionsDocument);
+      useStore.setState({ isOnline: true });
+      const draining = drainQueue();
+      await server.receives(BulkUpdateDietaryRestrictionsDocument);
+
+      expect(
+        result.current.restrictions?.find(({ id }) => id === 'r-peanut'),
+      ).toMatchObject({ severity: 'INTOLERANCE' });
+
+      held.set('r-peanut', {
+        id: 'r-peanut',
+        intolerance: 'PEANUT',
+        severity: 'GOAL',
+      });
+      await server.release();
+      await act(() => draining);
+
+      expect(held.get('r-peanut')).toMatchObject({ severity: 'GOAL' });
+      expect(held.get('r-other')).toMatchObject({ severity: 'ALLERGY' });
+    },
+  );
+
+  it.each(['made with no connection', 'still on its way'] as const)(
+    'ends at what the person made of an allergy they added, held as a preference, %s',
+    async sent => {
+      const server = new EdgeServer();
+      const held = holdingRestrictions(server, [
+        { id: 'r-peanut', intolerance: 'PEANUT', severity: 'PREFERENCE' },
+      ]);
+      const { result } = renderHookOnDevice(() => useDietaryProfile(), {
+        seed: [holding()],
+        link: server.link,
+        realLinks: true,
+      });
+      const shown = () =>
+        result.current.restrictions
+          ?.filter(row => row.intolerance)
+          .map(row => row.severity);
+      const offline = sent === 'made with no connection';
+      if (offline) useStore.setState({ isOnline: false });
+      else server.holds(AddDietaryRestrictionDocument);
+      // What is left of the add goes out, and waits for its answer.
+      server.holds(BulkUpdateDietaryRestrictionsDocument);
+      const saves: Promise<unknown>[] = [];
+      const save = (
+        change: Parameters<typeof result.current.saveRestrictions>[0][number],
+      ) =>
+        act(async () => {
+          saves.push(result.current.saveRestrictions([change]));
+          await (offline ? saves.at(-1) : undefined);
+        });
+      await save({
+        type: 'add',
+        id: 'r-new',
+        restriction: { intolerance: 'PEANUT' },
+        severity: 'ALLERGY',
+      });
+      await save({ type: 'severity', id: 'r-new', severity: 'INTOLERANCE' });
+      if (offline) useStore.setState({ isOnline: true });
+      else await server.release(AddDietaryRestrictionDocument);
+      const draining = drainQueue();
+      await server.receives(BulkUpdateDietaryRestrictionsDocument);
+
+      expect(shown()).toEqual(['INTOLERANCE']);
+
+      await server.release();
+      await act(() => Promise.all([...saves, draining]));
+
+      expect(shown()).toEqual(['INTOLERANCE']);
+      expect([...held.values()]).toMatchObject([
+        { id: 'r-peanut', severity: 'INTOLERANCE' },
+      ]);
     },
   );
 

@@ -3,7 +3,7 @@ import { translateIn } from '#i18n';
 import { anAccount, type RestrictionSeed } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { restrictionSaves } from '#/test-utils/builders/restrictions';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -124,7 +124,7 @@ describe('DietaryStepScreen — the primary button and the notices', () => {
     await arrive();
 
     const tree = JSON.stringify(screen.toJSON());
-    expect(tree.indexOf(t('dietaryProfile.avoidTitle'))).toBeLessThan(
+    expect(tree.indexOf(t('onBoarding.dietaryFoodsTitle'))).toBeLessThan(
       tree.indexOf(t('dietaryAlerts.checkLabel')),
     );
   });
@@ -262,9 +262,7 @@ describe('DietaryStepScreen', () => {
     const server = await arrive();
 
     await tap(user, t('recipes.intolerance.DAIRY'));
-    const control = screen.getByTestId(
-      onboardingTestIDs.dietarySeverity('DAIRY'),
-    );
+    const control = screen.getByTestId(profileTestIDs.avoidReason('DAIRY'));
     await user.press(
       within(control).getByText(t('dietaryProfile.avoidSeverity.intolerance')),
     );
@@ -302,17 +300,18 @@ describe('DietaryStepScreen', () => {
     const server = await arrive();
 
     await user.press(screen.getByTestId(onboardingTestIDs.dietaryAddFood));
-    await user.press(
-      within(screen.getByTestId(profileTestIDs.avoidSeverity)).getByText(
-        t('dietaryProfile.avoidSeverity.allergy'),
-      ),
-    );
     await server.answered(CommonlyAvoidedFoodsDocument);
     await user.press(
       within(
         screen.getByTestId(profileTestIDs.foodCandidate('bacon')),
       ).getByText('Bacon'),
     );
+    await user.press(
+      within(screen.getByTestId(profileTestIDs.avoidReason('bacon'))).getByText(
+        t('dietaryProfile.avoidSeverity.allergy'),
+      ),
+    );
+    await user.press(screen.getByRole('button', { name: t('labels.done') }));
     expect(primary()).toHaveTextContent('Save 1 choice');
     await continueStep(user);
     await server.answered(AddDietaryRestrictionDocument);
@@ -338,6 +337,52 @@ describe('DietaryStepScreen', () => {
 
     expect(server.received).toEqual([]);
     expect(receiptStep()).toBeVisible();
+  });
+
+  it('stays on the step and shows an answer as another device changed it since', async () => {
+    const user = userEvent.setup();
+    const server = queueing().answers(RemoveDietaryRestrictionDocument, {
+      removeRestriction: {
+        __typename: 'ConflictError',
+        code: 'VERSION_CONFLICT',
+      },
+    });
+    const milk = { id: 'r-milk', intolerance: 'DAIRY' } as const;
+    await arrive({
+      server,
+      restrictions: [{ ...milk, severity: 'INTOLERANCE' }],
+    });
+    await user.press(
+      screen.getByRole('button', { name: t('recipes.intolerance.DAIRY') }),
+    );
+    await act(async () =>
+      seedDevice(
+        anAccount({
+          id: 'user-1',
+          dietaryProfile: { id: 'dp-1' },
+          restrictions: [{ ...milk, severity: 'ALLERGY' }],
+        }),
+      ),
+    );
+    await continueStep(user);
+    await server.answered(RemoveDietaryRestrictionDocument);
+
+    expect(restrictionSaves(server)).toEqual([
+      [{ removal: { id: 'r-milk', expectedSeverity: 'INTOLERANCE' } }],
+    ]);
+    expect(
+      await screen.findByText(t('errors.changedElsewhereLatestShown')),
+    ).toBeVisible();
+    expect(
+      within(screen.getByTestId(profileTestIDs.avoidReason('DAIRY'))).getByRole(
+        'radio',
+        {
+          name: t('dietaryProfile.avoidSeverity.allergy'),
+          checked: true,
+        },
+      ),
+    ).toBeVisible();
+    expect(receiptStep()).toBeNull();
   });
 
   it('stays on the step and says so when a choice is refused', async () => {

@@ -13,10 +13,9 @@ import type {
 import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
 
 /**
- * How much of a recipe there is to show. A catalog recipe the API has not
- * fetched carries only its name and image: `pending` until a save brings the
- * rest in, `unavailable` when its provider does not have it. Offline, one never
- * opened on this device is `held`: what the row showed.
+ * How much of a recipe there is to show. One with only its name and image is
+ * `pending` until a save brings the rest, `unavailable` where its provider lacks
+ * it, and `held` offline, never opened on this device.
  */
 export type RecipeDetails =
   | 'complete'

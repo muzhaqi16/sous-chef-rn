@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import {
@@ -22,12 +22,17 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import type { DataState } from '#hooks/app/useDataState';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
+import { usePageColumn } from '#hooks/ui/usePageColumn';
 import { kitTestIDs } from '#components/testIDs';
 import { ScreenHeader } from './ScreenHeader';
 
-// Visible hero height below the status bar; `heroHeight` grows it by the top
-// inset so it fills edge-to-edge behind it.
+// Least visible hero height below the status bar; `heroHeight` grows it by the
+// top inset so it fills edge-to-edge behind it.
 export const HERO_IMAGE_HEIGHT = 280;
+// A wide page's hero is shaped so a 4:3 photo loses little of itself, and
+// leaves the window to the content.
+const HERO_ASPECT = 0.6;
+const HERO_WINDOW_SHARE = 0.4;
 
 // How far the content card overlaps the hero's foot. Exported so hero
 // renderers can keep interactive elements clear.
@@ -82,7 +87,6 @@ interface CollapsingHeroDetailProps {
   parallax?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
-  contentStyle?: StyleProp<ViewStyle>;
   /**
    * Loading, error, offline and empty, drawn in the content card as `Screen`
    * draws them; the back chip stays, and the hero waits for the data.
@@ -109,7 +113,6 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
   parallax = false,
   refreshing,
   onRefresh,
-  contentStyle,
   state,
   children,
   testID,
@@ -120,7 +123,13 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
   const barHeight = React.use(HeaderHeightContext) ?? 0;
   const showsState = !!state && state.value !== 'ready';
   const hasHero = !!renderHero && !showsState;
-  const heroHeight = HERO_IMAGE_HEIGHT + insets.top;
+  const window = useWindowDimensions();
+  const { width: pageWidth } = usePageColumn();
+  const imageHeight = Math.max(
+    HERO_IMAGE_HEIGHT,
+    Math.min(pageWidth * HERO_ASPECT, window.height * HERO_WINDOW_SHARE),
+  );
+  const heroHeight = imageHeight + insets.top;
   // The scroll offset at which the content card's top reaches the bar.
   const collapsePoint = heroHeight - barHeight - CONTENT_OVERLAP;
   const titleAt = hasHero ? collapsePoint + TITLE_AT : NO_HERO_TITLE_AT;
@@ -141,7 +150,7 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
     const y = scrollY.get();
     if (y < 0) {
       return {
-        transform: [{ translateY: y }, { scale: 1 + -y / HERO_IMAGE_HEIGHT }],
+        transform: [{ translateY: y }, { scale: 1 + -y / imageHeight }],
       };
     }
     return { transform: [{ translateY: y * 0.5 }] };
@@ -165,7 +174,11 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: insets.bottom + 20 },
+          {
+            paddingBottom: insets.bottom + 20,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
         ]}
         showsVerticalScrollIndicator={false}
         onScroll={scrollHandler}
@@ -184,7 +197,9 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
         }
       >
         {hasHero ? (
-          <Animated.View style={parallax ? heroParallaxStyle : undefined}>
+          <Animated.View
+            style={[commonStyles.pageColumn, parallax && heroParallaxStyle]}
+          >
             {renderHero(heroHeight)}
           </Animated.View>
         ) : (
@@ -193,9 +208,9 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
 
         <View
           style={[
-            styles.contentCard(insets.left, insets.right),
+            commonStyles.pageColumn,
+            styles.contentCard,
             !hasHero && styles.contentCardNoHero,
-            contentStyle,
           ]}
         >
           {state && showsState ? (
@@ -240,8 +255,8 @@ const styles = StyleSheet.create(theme => ({
   },
   // Opaque card that rides up over the hero as you scroll; rounded top + slight
   // overlap make the image-to-content transition. It is the page, so it owns
-  // the gutter, plus any side safe area.
-  contentCard: (insetLeft: number, insetRight: number) => ({
+  // the gutter.
+  contentCard: {
     flexGrow: 1,
     backgroundColor: theme.colors.background,
     borderTopLeftRadius: theme.radii.xl,
@@ -251,9 +266,8 @@ const styles = StyleSheet.create(theme => ({
     // card spaces its sections, each carrying no outer margin.
     paddingTop: theme.layout.pageTop,
     gap: theme.layout.sectionGap,
-    paddingLeft: theme.layout.pageGutter + insetLeft,
-    paddingRight: theme.layout.pageGutter + insetRight,
-  }),
+    paddingHorizontal: theme.layout.pageGutter,
+  },
   contentCardNoHero: {
     marginTop: 0,
   },

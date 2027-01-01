@@ -1,5 +1,5 @@
 import { useApolloClient } from '@apollo/client/react';
-import { completingMeal } from '#features/recipes/offline/cookReplay';
+import { atHeldMealVersion } from '#features/recipes/offline/cookReplay';
 import type {
   CookDrawInputs,
   CookRecipeInputs,
@@ -326,6 +326,7 @@ export function useRecipeIngredientMatching(
         ...(dropped.length > 0 && { droppedChoiceIngredientIds: dropped }),
         servingsCooked: cook.servings,
         notes: cook.notes,
+        mealPlanItemId: plannedMeal?.id,
       },
     };
     const inputs: CookRecipeInputs = {
@@ -333,8 +334,9 @@ export function useRecipeIngredientMatching(
       now: new Date().toISOString(),
       ...(plannedMeal && { meal: { id: plannedMeal.id, cookingLogId } }),
     };
-    const completing = completingMeal(plannedMeal?.id);
-    const settled = await reviewedCook.send(variables, inputs, completing);
+    const settled = await reviewedCook.send(variables, inputs, {
+      run: atHeldMealVersion,
+    });
     // Applied and queued both succeed; a queued cook replays later.
     if (settled.failure) {
       return refusalEndsCook(settled.failure, plannedMeal) ? 'done' : 'retry';

@@ -33,6 +33,19 @@ because no check can tell them apart:
   `__tests__/navigation/screenTopInset.test.tsx` renders the composition to
   prove it lands once. A bare `<SafeAreaView>` with no `edges` insets all four
   sides, and is the usual way a second inset happens.
+- **The template owns a page's width** (`ui.md` § Screens and headers).
+  `commonStyles.pageColumn` centres at most `theme.sizes.pageMaxWidth` (640)
+  on what `Screen` lays out (its content, tab header and footer) and on
+  `CollapsingHeroDetail`'s photo and card; the background and the platform's
+  bar stay full width. In `list` the body spans the window too, so a drag on
+  the empty margin scrolls: the column is the list's content, set by the scroll
+  host (`SwipeAwareScrollComponent`), `ListWithControls`, `PageCentre` and the
+  loading covers, and anything else fixed beside the list takes `pageColumn`
+  itself. The barcode scanner has no template and puts the same
+  style on its tray and instruction card. An overlay is placed by its margins,
+  so it reads the numbers from `usePageColumn()`: `useStandardBottomSheet`'s
+  `BottomSheetModal`, since gorhom pins a sheet to both sides, and `Toast`.
+  What dims the whole window sits beside `Screen`, never in it.
 - **The platform's bar** (`ui.md` § Screens and headers). Every native stack
   spreads `stackScreenOptions` (`src/navigation/stackScreenOptions.ts`), which
   keeps the bar hidden and gives it the theme's colours. A scaffold that draws
@@ -46,7 +59,9 @@ because no check can tell them apart:
   out when nothing is beneath in the same stack, as on a nested stack's first
   screen. A screen presented as a modal starts a bar of its own with no back
   in it, which is why it takes `close`, and a step inside a modal flow pushes
-  as a card (`ReceiptReview`). `TopInsetLayout` leaves the top inset to it.
+  as a card (`ReceiptReview`, `ImageCrop`): on iOS a route that is itself a
+  modal mounts its screen again as the bar turns on, and the bar stays hidden.
+  `TopInsetLayout` leaves the top inset to it.
   The system's back pops without asking the screen's `back`, which is why a
   state shown in place of a screen's content takes every back with
   `usePreventRemove` (`LoginScreen`'s code entry), as an unsaved form does
@@ -185,6 +200,9 @@ because no check can tell them apart:
   an Android `Modal`) keeps it above the keyboard. `DialogBody` scrolls when
   the keyboard or a large text size leaves too little room; `DialogFooter`
   keeps the actions pinned below it.
+  - **The way the phone is held** (`ui.md` § Sheets and dialogs). `Dialog`, the
+    alert, the photo viewer and a tour's own window open in `AppModal`
+    (`src/components/atoms/AppModal.tsx`), which allows every orientation.
   - **Mounted, driven by `visible`** (`ui.md` § Sheets and dialogs). RN's
     `Modal` keeps its content on screen through the fade-out only while it
     stays in the tree: iOS renders it until the native dismiss lands, then
@@ -657,7 +675,9 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   input context, so its inputs would resolve to RN's.
 - **`bottomOffset`** defaults to `focusedFieldClearance`
   (`src/theme/focusedFieldClearance.ts`): room for a field's error line plus the
-  usual gap, so a refused field shows why above the keyboard. It is a
+  usual gap, so a refused field shows why above the keyboard. In a window under
+  480 dp tall, a phone on its side, it is the usual gap alone: the error line's
+  room would push the field itself out of sight. It is a
   `withUnistyles` mapping in `BottomSheetKeyboardAwareScrollView` (sheets) and
   `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (scrolling pages),
   so an explicit `undefined` overrides it. The gap is kept between the keyboard

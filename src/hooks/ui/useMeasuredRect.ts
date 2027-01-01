@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
-import type { ViewInstance } from 'react-native';
+import { useWindowDimensions, type ViewInstance } from 'react-native';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 
 /** A view still moving after this many frames is reported where it is. */
@@ -43,8 +43,6 @@ export function useMeasuredRect(
     });
   };
 
-  // A receiver that arrives after the view's last layout (a spotlight step
-  // starting later) is measured now: `onLayout` will not fire again for it.
   // The view may still be moving with no layout (a tab switching in, a row
   // closing), so it is read each frame until two reads agree.
   const measureSettled = () => {
@@ -69,13 +67,19 @@ export function useMeasuredRect(
     next();
   };
 
+  // Measured now where no `onLayout` will say so: for a receiver that arrives
+  // after the view's last layout (a spotlight step starting later), and in a
+  // resized window, which moves a centred page without laying it out again.
   const wantsRect = onMeasure !== undefined;
-  const hadReceiver = useRef(wantsRect);
-  const measureArrival = useEffectEvent(measureSettled);
+  const { width, height } = useWindowDimensions();
+  const measuredFor = useRef({ wantsRect, width, height });
+  const measureAgain = useEffectEvent(measureSettled);
   useEffect(() => {
-    if (wantsRect && !hadReceiver.current) measureArrival();
-    hadReceiver.current = wantsRect;
-  }, [wantsRect]);
+    const last = measuredFor.current;
+    measuredFor.current = { wantsRect, width, height };
+    const isResized = last.width !== width || last.height !== height;
+    if (wantsRect && (!last.wantsRect || isResized)) measureAgain();
+  }, [wantsRect, width, height]);
 
   return { ref, measure };
 }

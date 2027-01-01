@@ -44,6 +44,7 @@
     "dietarySaveChoices_other": "Save {{count}} choices",
     "dietaryAllergensTitle": "Allergies and intolerances",
     "dietaryDietTitle": "A diet you follow",
+    "dietaryFoodsTitle": "Foods I avoid",
     "dietarySharedWith": "People in {{homes}} see these by name when they scan or cook. You can switch this off for each home in your profile, under Dietary profile.",
     "dietarySharingGeneric": "Members of a home you share with see these by name when they scan or cook. You can switch this off for each home in your profile, under Dietary profile.",
     "dietarySaveFailed": "Some choices couldn't be saved. Try again, or skip and add them later in your profile.",

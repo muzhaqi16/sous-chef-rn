@@ -4,7 +4,7 @@ import type {
   DefaultContext,
   OperationVariables,
 } from '@apollo/client';
-import type { LocalInputs } from '#replica/pendingWrite';
+import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 import type { Typename } from '#apollo/utils/entityKey';
 
 export enum QueueStatus {
@@ -33,6 +33,15 @@ export class QueueCapacityError extends Error {
     this.name = 'QueueCapacityError';
   }
 }
+
+/** What a change is kept under when the queue had no room for it. */
+export const queueFullError = (): QueueError => ({
+  type: 'unknown',
+  message: 'Offline queue is full — change could not be queued',
+  code: QUEUE_FULL_CODE,
+  timestamp: Date.now(),
+  retryable: false,
+});
 
 /** What a row of a batch was refused for. */
 export interface RowRefusal {
@@ -184,11 +193,17 @@ export interface FailedMutationInfo {
 
 export type FailureHandler = (info: FailedMutationInfo) => void;
 
+/** What the person did to their own new row that the one it merged into does not follow. */
+export type UnfollowedChange = 'removal' | 'change';
+
 /**
- * Told when a queued removal is dropped because the entry it named merged into
- * one that already existed; `entityType` is the surviving entry's, if known.
+ * Told when a row the person made merged into one that stays as it was, whatever
+ * they did to theirs since; `entityType` is the surviving one's, if known.
  */
-export type RemovalKeptHandler = (entityType: Typename | null) => void;
+export type MergedRowKeptHandler = (
+  entityType: Typename | null,
+  unfollowed: UnfollowedChange,
+) => void;
 
 /**
  * A create the server merged into a row it already held (`outcome: MERGED`):
@@ -199,26 +214,34 @@ export interface RowAdoption {
   survivingId: string;
   /** The surviving row's version, the base a moved write is sent at. */
   version: number | undefined;
+  /** The input of a write naming the minted row by now, where not the same one on the surviving row. */
+  restate?: (input: Record<string, unknown>) => Record<string, unknown>;
+  /** Set where the surviving row stays as it was, which the person is told. */
+  unfollowed?: UnfollowedChange;
+  /** What the rows are, for a surviving one the device may not hold yet. */
+  entityType?: Typename;
 }
 
 /**
  * Settles a replay the server ACCEPTED but resolved differently than the local
  * write assumed — a replay runs with no `update` callback, so normalization is
- * all it gets. A merged create is reported through `adopt`.
+ * all it gets. A merged create is reported through `adopt`, `waiting` being every
+ * other write still to land, oldest first: what the person asked for since.
  */
 export type ReplayReconciler = (
   cache: ApolloCache,
   variables: OperationVariables,
   data: unknown,
   adopt?: (adoption: RowAdoption) => void,
+  waiting?: readonly PendingWrite[],
 ) => void;
 
 /** Keyed by operation name, every entry IDEMPOTENT: a drain can re-run one settled. */
 export type ReplayReconcilerTable = Record<string, ReplayReconciler>;
 
 /**
- * Some elements of a batch as a write of their own. `mutation` names
- * another document where they cannot go on as the first: a list create's lines
+ * What is left of a write to send, as a write of its own. `mutation` names
+ * another document where it cannot go on as the first: a list create's lines
  * become an add to the list it made, as a create resent for it is refused.
  */
 export type NarrowedEntry = Pick<
@@ -236,4 +259,15 @@ export type NarrowedEntry = Pick<
 export type BatchNarrower = (
   mutation: QueuedMutation,
   places: ReadonlySet<number>,
+) => NarrowedEntry | null;
+
+/**
+ * What an answer leaves to send of what was asked, null for nothing. `waiting` is
+ * a reconciler's, before any follows a merge. IDEMPOTENT: a replay a killed app
+ * sends again leaves it again.
+ */
+export type ReplayFollowUp = (
+  mutation: QueuedMutation,
+  data: unknown,
+  waiting: readonly PendingWrite[],
 ) => NarrowedEntry | null;

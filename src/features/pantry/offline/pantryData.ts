@@ -595,7 +595,7 @@ export function useMovePantryItem() {
 
 /**
  * A pantry's name and description, set absolutely, so a queued replay lands
- * the same; a save made elsewhere since is refused, not overwritten.
+ * the same; one changed elsewhere since is refused, not overwritten.
  */
 export function useSavePantry() {
   const { t } = useTranslation('pantry');
@@ -619,7 +619,7 @@ export function useSavePantry() {
     }
     const settled = await update.send(
       { input: { id, ...fields, version: pantry.version } },
-      { entity: { __typename: 'Pantry', id }, fields },
+      { entity: { __typename: 'Pantry', id }, fields, baseline: { ...pantry } },
     );
     return settled.status !== 'failed';
   };
@@ -647,7 +647,11 @@ export function useMarkPantryAsDefault() {
     }
     const settled = await markAsDefault.send(
       { input: { id, version: pantry.version } },
-      { entity: { __typename: 'Pantry', id }, fields: { isDefault: true } },
+      {
+        entity: { __typename: 'Pantry', id },
+        fields: { isDefault: true },
+        baseline: { ...pantry },
+      },
     );
     return settled.status !== 'failed';
   };

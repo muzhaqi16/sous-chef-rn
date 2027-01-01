@@ -129,11 +129,6 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
                     </Text>
                   )}
                 </View>
-                <Icon
-                  name="chevron-forward"
-                  size="xsPlus"
-                  tone="textSecondary"
-                />
               </AppPressable>
             ))}
           </View>

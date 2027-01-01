@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { alertService } from '#services/alertService';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
@@ -23,8 +22,11 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 interface MacroTargetsSheetProps {
   visible: boolean;
   onClose: () => void;
-  /** A target emptied from a stored one arrives as null, which clears it. */
-  onSave: (values: MacroTargetUpdates) => Promise<boolean>;
+  /**
+   * Closes the sheet and saves; a target emptied from a stored one arrives as
+   * null, which clears it.
+   */
+  onSave: (values: MacroTargetUpdates) => void;
   initialValues?: MacroTargetUpdates;
 }
 
@@ -75,21 +77,9 @@ const MacroTargetsForm: React.FC<
     defaultValues: macroTargetsDefaults(initialValues),
   });
   useSheetUnsavedInput(isDirty);
-  const [saving, setSaving] = useState(false);
 
-  // Reaching here means every target is in range; a refusal renders under the
-  // field it is about. A failed SAVE is not a field the user can edit, so it
-  // stays an alert.
-  const handleSave = handleSubmit(async values => {
-    setSaving(true);
-    const success = await onSave(
-      macroTargetUpdates(values, initialValues ?? {}),
-    );
-    setSaving(false);
-
-    if (!success) {
-      alertService.alert(t('labels.error'), t('macroTargets.updateFailed'));
-    }
+  const handleSave = handleSubmit(values => {
+    onSave(macroTargetUpdates(values, initialValues ?? {}));
   }, reportValidationErrors);
 
   return (
@@ -102,7 +92,6 @@ const MacroTargetsForm: React.FC<
             onPress: () => {
               void handleSave();
             },
-            loading: saving,
           }}
         />
       </SheetHeaderSlot>

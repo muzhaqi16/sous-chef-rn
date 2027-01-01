@@ -22,6 +22,7 @@ import {
   ShoppingListModalsProvider,
   useShoppingListModalActions,
 } from '#features/shoppingList/context/ShoppingListModalsContext';
+import { useRestoreRefusal } from '#features/shoppingList/hooks/useAddRefusal';
 import { useStoreMode } from '#features/shoppingList/hooks/useStoreMode';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -155,13 +156,19 @@ const StoreModeFrame: React.FC<{
   const { openAddItemManually } = useShoppingListModalActions();
   const openScanner = useOpenScanner(openAddItemManually);
   const { state, actions } = storeMode;
-  const scanAction: BarAction[] = state.permissions.canMarkPurchased
+  const restoreToTick = useRestoreRefusal(
+    state.permissions,
+    'canMarkPurchased',
+  );
+  const canScan = state.permissions.canMarkPurchased || !!restoreToTick;
+  const scanAction: BarAction[] = canScan
     ? [
         {
           icon: 'barcode-outline',
           accessibilityLabel: t('labels.scanBarcode'),
           onPress: () =>
             openScanner({ source: 'storeMode', shoppingListId: listId }),
+          disabledReason: restoreToTick,
           testID: shoppingListTestIDs.storeModeScan,
         },
       ]

@@ -10,10 +10,7 @@ import { CardLeftSlot } from '#features/pantry/components/BaseItemCard/CardLeftS
 import { CardContent } from '#features/pantry/components/BaseItemCard/CardContent';
 import { CardRightSlot } from '#features/pantry/components/BaseItemCard/CardRightSlot';
 import { StatusLine } from '#components/atoms/StatusLine';
-import {
-  usePantryActions,
-  usePantryReadingSystem,
-} from './PantryActionsContext';
+import { usePantryActions, usePantryListValues } from './PantryActionsContext';
 import { imageUrl } from '#domain/image';
 import { useIsPendingSync } from '#hooks/offline/useIsPendingSync';
 import { askToDelete } from '#features/pantry/hooks/finishedFood';
@@ -46,7 +43,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   const pantryItem = usePreservedPantryItem(pantryItemId);
 
   const { actions, swipeable } = usePantryActions();
-  const readingSystem = usePantryReadingSystem();
+  const { readingSystem, cartRefusal } = usePantryListValues();
 
   // BEFORE the early return: a hook after it is conditional, which bails the
   // whole component out of the React Compiler.
@@ -138,6 +135,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
         onItemAddToList ? (
           <PantryRowCart
             onPress={() => onItemAddToList(pantryItem)}
+            disabledReason={cartRefusal}
             onMeasure={onCartMeasure}
           />
         ) : undefined

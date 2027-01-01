@@ -2,12 +2,13 @@ import type { OperationVariables } from '@apollo/client';
 import type { SQL } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { SqlRow, SqlValue } from '#platform/ports';
-import type {
-  CaptureContext,
-  CaptureSource,
-  LocalEffects,
-  LocalInputs,
-  PendingWrite,
+import {
+  inSendOrder,
+  type CaptureContext,
+  type CaptureSource,
+  type LocalEffects,
+  type LocalInputs,
+  type PendingWrite,
 } from './pendingWrite';
 import { errorService } from '#services/errorService';
 import { isRecord } from '#utils/isRecord';
@@ -466,9 +467,9 @@ export class RowWrites implements LocalEffects {
     );
   }
 
-  /** Writes sent back by the person: they show again, after the rest. */
-  reopen(writes: readonly PendingWrite[]): void {
-    this.replaceWrites([...this.writes, ...writes]);
+  /** Writes to send after all: each shows again where the queue sends it. */
+  reopen(writes: readonly PendingWrite[], sendOrder: readonly string[]): void {
+    this.replaceWrites(inSendOrder(this.writes, writes, sendOrder));
   }
 
   /** What the write reads as it is made, such as the row the person saw. */

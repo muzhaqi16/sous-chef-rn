@@ -116,8 +116,17 @@ export function useShoppingListSelectorModal({
     });
   };
 
+  // A list the server kept stays picked, to try again.
   const deleteSelected = async () => {
-    if (await deleteShoppingLists([...selectedForDeletion])) exitDeleteMode();
+    const sent = [...selectedForDeletion];
+    const gone = await deleteShoppingLists(sent);
+    if (gone.size === sent.length) {
+      exitDeleteMode();
+      return;
+    }
+    setSelectedForDeletion(
+      picked => new Set([...picked].filter(id => !gone.has(id))),
+    );
   };
 
   const handleDeleteSelected = () => {

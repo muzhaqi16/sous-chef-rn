@@ -220,7 +220,8 @@
     "savedRecipe": "Receta guardada",
     "chooseRecipe": "Elegir una receta guardada",
     "changeRecipe": "Cambiar receta",
-    "slotTaken": "Ese día ya tiene una comida de este tipo. Elige otro día u otro tipo de comida."
+    "slotTaken": "Ese día ya tiene una comida de este tipo. Elige otro día u otro tipo de comida.",
+    "notPutBack": "{{name}} no se ha vuelto a añadir: ese día ya tiene una comida de este tipo."
   },
   "mealPlanSelector": {
     "title": "Seleccionar plan de comidas",

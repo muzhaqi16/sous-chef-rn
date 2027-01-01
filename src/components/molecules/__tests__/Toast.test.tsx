@@ -10,7 +10,9 @@ import { AccessibilityInfo, Platform } from 'react-native';
 import { usePanGesture } from 'react-native-gesture-handler';
 import { withSpring } from 'react-native-reanimated';
 import { Text } from '#components/atoms/Text';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { windowIs } from '#/test-utils/deviceWindow';
 import { trigger as buzz } from 'react-native-haptic-feedback';
 import { ToastProvider } from '../Toast';
 import type {
@@ -53,8 +55,11 @@ const showToast = (opts: ToastOptions) => {
 const card = (type: ToastType = 'success') =>
   screen.getByTestId(kitTestIDs.toast(type));
 
+const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
+
 beforeEach(() => {
   jest.mocked(buzz).mockClear();
+  jest.mocked(useSafeAreaInsets).mockReturnValue(NO_INSETS);
 });
 
 const usePanGestureMock = usePanGesture as unknown as jest.Mock;
@@ -68,6 +73,14 @@ const getLatestPanGesture = () => {
 };
 
 describe('ToastProvider', () => {
+  it('lies over the page’s column, centred between the side insets', () => {
+    jest.mocked(useSafeAreaInsets).mockReturnValue({ ...NO_INSETS, left: 48 });
+    windowIs({ width: 848, height: 411 });
+    showToast({ message: 'Saved', type: 'success' });
+
+    expect(card()).toHaveStyle({ left: 128, right: 80 });
+  });
+
   it('renders children', () => {
     render(
       <ToastProvider>

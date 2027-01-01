@@ -169,6 +169,10 @@ describe('useFirstShopTour', () => {
     );
     expect(result.current.wanted.itemCard).toBe(false);
 
+    // A completed list on screen has no rows to swipe.
+    rerender({ ...baseInput, hasList: false, unpurchasedCount: 3 });
+    expect(result.current.wanted.itemCard).toBe(false);
+
     rerender({ ...baseInput, unpurchasedCount: 3 });
     act(() => result.current.noteTab('purchased'));
     expect(result.current.wanted.itemCard).toBe(false);
@@ -184,6 +188,9 @@ describe('useFirstShopTour', () => {
       {},
       { shown: [...Object.values(FIRST_SHOP_STEP), 'shopping_list_swipe'] },
     );
+    expect(result.current.receiptTip.currentStep).toBeNull();
+
+    rerender({ ...baseInput, hasList: false, hasPurchasedToMove: true });
     expect(result.current.receiptTip.currentStep).toBeNull();
 
     rerender({ ...baseInput, hasPurchasedToMove: true });

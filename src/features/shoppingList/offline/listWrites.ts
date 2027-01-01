@@ -35,8 +35,8 @@ import {
 } from '#entities/shoppingList/lineQuantity';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import {
-  ListStatus,
   SyncScopeKind,
+  type ListStatus,
   type PurchasedItemInput,
   type PurchaseTrackingInput,
   type UpdateShoppingListInput,
@@ -641,12 +641,14 @@ export function useEditList() {
       details: { name: string; isDefault?: boolean },
     ) =>
       stands(await send(listId, () => ({ input: details, fields: details }))),
-    setArchived: async (listId: string, archived: boolean) => {
-      const status = archived ? ListStatus.Archived : ListStatus.Active;
-      return stands(
+    /** The API takes the other statuses, and reopening a completed list, as writes of their own. */
+    setStatus: async (
+      listId: string,
+      status: Exclude<ListStatus, 'COMPLETED' | 'TEMPLATE'>,
+    ) =>
+      stands(
         await send(listId, () => ({ input: { status }, fields: { status } })),
-      );
-    },
+      ),
     /** In the list's currency, else the account's; null clears it. */
     setBudget: async (listId: string, amount: number | null) =>
       stands(

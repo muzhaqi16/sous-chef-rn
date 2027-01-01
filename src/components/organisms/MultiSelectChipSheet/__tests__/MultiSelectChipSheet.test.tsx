@@ -96,9 +96,14 @@ describe('MultiSelectChipSheet', () => {
     expect(defaultProps.onDone).toHaveBeenCalledWith(['a']);
   });
 
-  it('shows loading state', () => {
-    render(<MultiSelectChipSheet {...defaultProps} loading />);
-    expect(screen.getByText('Loading...')).toBeTruthy();
+  it('keeps the chips it opened on, one its owner stops offering included', () => {
+    const view = render(<MultiSelectChipSheet {...defaultProps} />);
+
+    view.rerender(
+      <MultiSelectChipSheet {...defaultProps} items={items.slice(1)} />,
+    );
+
+    expect(screen.getByText('Alpha')).toBeOnTheScreen();
   });
 
   it('shows empty state when no items match', () => {

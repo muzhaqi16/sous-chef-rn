@@ -15,7 +15,8 @@ import {
   theComparedReference,
   type ComparedStoreSeed,
 } from '#/test-utils/builders/storeSavings';
-import { StoreLineMatch } from '#graphql/generated/schemaTypes';
+import { ListStatus, StoreLineMatch } from '#graphql/generated/schemaTypes';
+import { toastService } from '#services/toastService';
 import { formatMonthDay } from '#utils/formatters/date';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { ListSavingsSection } from '#features/shoppingList/components/listBudget/ListSavingsSection';
@@ -101,6 +102,7 @@ interface Shopper {
   mayTick?: boolean;
   /** The option open: ALDI's store unless said. */
   storeKey?: string;
+  status?: ListStatus;
 }
 
 /**
@@ -109,7 +111,7 @@ interface Shopper {
  */
 const onDevice = (
   server: EdgeServer,
-  { storeMode = true, mayTick }: Shopper = {},
+  { storeMode = true, mayTick, status }: Shopper = {},
 ) => ({
   seed: [
     anAccount({
@@ -121,6 +123,7 @@ const onDevice = (
     aShoppingList({
       id: 'list-1',
       store: GIANT_EAGLE,
+      status,
       lines: [milk, bacon, oil, saffron],
       ...(mayTick === undefined
         ? { owner: { id: 'u1', name: 'Sam' } }
@@ -253,6 +256,19 @@ describe('StoreSavingsItems', () => {
     const button = screen.queryByTestId(shoppingListTestIDs.shopHere);
     if (offered) expect(button).toBeVisible();
     else expect(button).toBeNull();
+  });
+
+  it('is shopped here only once a completed list is restored, saying so', async () => {
+    await openScreen({ status: ListStatus.Completed });
+
+    const button = screen.getByTestId(shoppingListTestIDs.shopHere);
+    expect(button).toBeDisabled();
+    fireEvent.press(button);
+
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('shoppingListScreen.restoreToChange'),
+    );
+    expect(screen.getByText('Milk')).toBeVisible();
   });
 
   it("opens a line's detail", async () => {

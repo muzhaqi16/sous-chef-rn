@@ -55,7 +55,10 @@ import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEn
 import { Telemetry } from '#services/telemetry';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useAddRefusal } from '#features/shoppingList/hooks/useAddRefusal';
+import {
+  useAddRefusal,
+  useRestoreRefusal,
+} from '#features/shoppingList/hooks/useAddRefusal';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import type { BarAction } from '#components/molecules/BarActions';
@@ -259,6 +262,7 @@ export const ShoppingListMainContent: React.FC<
     title: t('labels.shoppingList'),
   };
   // Opt-in from Settings: the list walked aisle by aisle on its own screen.
+  const restoreToShop = useRestoreRefusal(permissions, 'canMarkPurchased');
   const storeModeAction: BarAction | null =
     storeModeEnabled && currentListId
       ? {
@@ -266,6 +270,7 @@ export const ShoppingListMainContent: React.FC<
           onPress: () => toStoreMode({ listId: currentListId }),
           testID: shoppingListTestIDs.storeModeButton,
           accessibilityLabel: t('shoppingListScreens.storeMode.open'),
+          disabledReason: restoreToShop,
           onMeasure: rect => setStoreModeRect({ ...rect, shape: 'round' }),
         }
       : null;
@@ -279,7 +284,8 @@ export const ShoppingListMainContent: React.FC<
         title: t('settings.storeMode'),
         subtitle: t('shoppingListTutorial.storeModeNew.subtitle'),
         rectKey: 'storeMode',
-        when: () => storeModeTourAllowed && storeModeAction !== null,
+        when: () =>
+          storeModeTourAllowed && storeModeAction !== null && !restoreToShop,
       },
     ],
     targetRects: { storeMode: storeModeRect },
@@ -543,56 +549,70 @@ export const ShoppingListMainContent: React.FC<
   };
 
   return (
-    <Screen
-      testID={shoppingListTestIDs.screen}
-      header={selectedListHeader}
-      scroll="list"
-      gutter="none"
-    >
-      <ShoppingListPermissionsProvider permissions={permissions}>
-        <ListTemplate
-          items={[]}
-          loading={isLoadingInitial}
-          onItemPress={id => {
-            if (currentListId) {
-              toShoppingListItemDetail({ listId: currentListId, itemId: id });
-            }
-          }}
-          itemSwipeActions={id => ({
-            right: [
-              ...(permissions.canEditItems
-                ? [
-                    editAction(t('labels.edit'), () => {
-                      if (currentListId) {
-                        toEditItem({ listId: currentListId, itemId: id });
-                      }
-                    }),
-                  ]
-                : []),
-              ...(permissions.canRemoveItems
-                ? [
-                    {
-                      ...deleteAction(t('labels.delete'), () => {
-                        void handleDeleteItem(id);
+    <>
+      <Screen
+        testID={shoppingListTestIDs.screen}
+        header={selectedListHeader}
+        scroll="list"
+        gutter="none"
+      >
+        <ShoppingListPermissionsProvider permissions={permissions}>
+          <ListTemplate
+            items={[]}
+            loading={isLoadingInitial}
+            onItemPress={id => {
+              if (currentListId) {
+                toShoppingListItemDetail({ listId: currentListId, itemId: id });
+              }
+            }}
+            itemSwipeActions={id => ({
+              right: [
+                ...(permissions.canEditItems
+                  ? [
+                      editAction(t('labels.edit'), () => {
+                        if (currentListId) {
+                          toEditItem({ listId: currentListId, itemId: id });
+                        }
                       }),
-                      removesRow: true,
-                    },
-                  ]
-                : []),
-            ],
-          })}
-          refreshing={refreshing}
-          onRefresh={handleRefresh}
-          emptyState={emptyStateConfig}
-          customListComponent={ShoppingListTabs}
-          customListProps={customListProps}
+                    ]
+                  : []),
+                ...(permissions.canRemoveItems
+                  ? [
+                      {
+                        ...deleteAction(t('labels.delete'), () => {
+                          void handleDeleteItem(id);
+                        }),
+                        removesRow: true,
+                      },
+                    ]
+                  : []),
+              ],
+            })}
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            emptyState={emptyStateConfig}
+            customListComponent={ShoppingListTabs}
+            customListProps={customListProps}
+          />
+        </ShoppingListPermissionsProvider>
+
+        {listSelector}
+
+        {/* The other sheets are rendered inside ShoppingListModalsProvider. */}
+        <MoveAllSheet
+          visible={moveAllOpen}
+          lines={toPutAway}
+          homeId={homeId}
+          canCorrect={canCorrect}
+          onClose={() => setMoveAllOpen(false)}
+          onConfirm={corrections =>
+            moveAll(corrections, () => setMoveAllOpen(false))
+          }
         />
-      </ShoppingListPermissionsProvider>
-
-      {listSelector}
-
-      {/* The first-shop guide and the swipe tip. Any open sheet hides them,
-          including the ones they open; each resumes once the sheets close. */}
+      </Screen>
+      {/* The first-shop guide and the swipe tip, beside the page so the tip's
+          dim covers the window. Any open sheet hides them, including the ones
+          they open; each resumes once the sheets close. */}
       {(() => {
         if (!tour || !isScreenFocused || isOverlayOpen || anySheetVisible)
           return null;
@@ -687,19 +707,7 @@ export const ShoppingListMainContent: React.FC<
           />
         );
       })()}
-
-      {/* The other sheets are rendered inside ShoppingListModalsProvider. */}
-      <MoveAllSheet
-        visible={moveAllOpen}
-        lines={toPutAway}
-        homeId={homeId}
-        canCorrect={canCorrect}
-        onClose={() => setMoveAllOpen(false)}
-        onConfirm={corrections =>
-          moveAll(corrections, () => setMoveAllOpen(false))
-        }
-      />
-    </Screen>
+    </>
   );
 };
 

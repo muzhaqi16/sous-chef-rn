@@ -1,4 +1,3 @@
-import { Dimensions } from 'react-native';
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
@@ -19,20 +18,6 @@ const swipePress = (overrides: Partial<SwipeRowPress> = {}): SwipeRowPress => ({
 });
 
 describe('ListItem', () => {
-  // Jest's window reports a font scale of 2: a phone at the default size is 1.
-  beforeEach(() => {
-    jest.spyOn(Dimensions, 'get').mockReturnValue({
-      width: 390,
-      height: 844,
-      scale: 3,
-      fontScale: 1,
-    });
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('renders title text', () => {
     render(<ListItem title="Milk" />);
     expect(screen.getByText('Milk')).toBeTruthy();

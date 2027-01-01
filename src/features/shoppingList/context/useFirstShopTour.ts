@@ -50,7 +50,7 @@ const sameRect = (a: TargetRect | null | undefined, b: TargetRect | null) =>
     a.height === b.height);
 
 interface FirstShopTourInput {
-  /** The account has a list to shop from. */
+  /** The list on screen is one to shop from; a tip on another has no use. */
   hasList: boolean;
   unpurchasedCount: number;
   /** A bought row is waiting to be put away. */
@@ -147,8 +147,8 @@ export function useFirstShopTour({
     (guide.currentStep === null &&
       guide.inlineStep === null &&
       guide.activeRectKey === null);
-  const swipeCanStart =
-    guideIdle && tabShown === 'shopping' && unpurchasedCount >= SWIPE_TIP_ROWS;
+  const hasRowsToSwipe = hasList && unpurchasedCount >= SWIPE_TIP_ROWS;
+  const swipeCanStart = guideIdle && tabShown === 'shopping' && hasRowsToSwipe;
   const swipeTip = useTutorialSequence({
     tourId: 'list_swipe',
     steps: [
@@ -182,7 +182,12 @@ export function useFirstShopTour({
       },
     ],
     targetRects,
-    canStart: guideIdle && swipeIdle && hasPurchasedToMove && !withoutAccount,
+    canStart:
+      hasList &&
+      guideIdle &&
+      swipeIdle &&
+      hasPurchasedToMove &&
+      !withoutAccount,
     isPaused,
     startDelay,
   });
@@ -193,9 +198,7 @@ export function useFirstShopTour({
     !rowsMoving &&
     tabShown === tab &&
     (guide.activeRectKey === key ||
-      (key === 'itemCard' &&
-        swipeTip.activeRectKey === key &&
-        unpurchasedCount >= SWIPE_TIP_ROWS));
+      (key === 'itemCard' && swipeTip.activeRectKey === key && hasRowsToSwipe));
 
   // Checking off happens on Shopping, putting away on Purchased.
   const tabForGuide: ListTab | null =

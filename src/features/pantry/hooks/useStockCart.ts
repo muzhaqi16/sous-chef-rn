@@ -3,16 +3,13 @@ import {
   type StackToRestock,
 } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import { useLowStockListPicker } from '#features/pantry/hooks/useLowStockListPicker';
-import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
-import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
+import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
+import { useSayListsLoading } from '#features/shoppingList/hooks/useSayListsLoading';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
-import {
-  useSelectedHomeId,
-  useSelectedShoppingListId,
-  useUser,
-} from '#store/useAppStore';
+import { toastService } from '#services/toastService';
+import { useSelectedHomeId } from '#store/useAppStore';
 
 interface Options {
   /** The rows on screen, which the cart for all of them adds. */
@@ -22,48 +19,57 @@ interface Options {
 }
 
 /**
- * The cart of a list of stacks: adds one, or all, to the chosen shopping list,
- * asking which where none is. `sheet` is what asks.
+ * The cart of a list of stacks: adds one to the shopping list the person works
+ * in, naming it, and all to one they pick, as one is where there is no list yet.
+ * `sheet` is what asks.
  */
 export function useStockCart({ rows, skip = false }: Options) {
   const { t } = useTranslation('pantry');
+  const sayListsLoading = useSayListsLoading();
   const homeId = useSelectedHomeId();
-  const selectedListId = useSelectedShoppingListId();
-  const user = useUser();
-  const { shoppingList } = useShoppingListDetails(
-    skip ? undefined : selectedListId ?? undefined,
-  );
-  const permissions = useShoppingListPermissions(shoppingList, user?.id);
-  const { addToList, addAllToList } = useAddPantryItemToShoppingList();
   const { lists, state, refetch } = useShoppingListsLite({ skip });
+  const listId = useActiveShoppingListId(lists);
+  const list = lists.find(({ id }) => id === listId);
+  const { addToList, addAllToList, adding } = useAddPantryItemToShoppingList();
   const picker = useLowStockListPicker({
     addAllToList,
     rows,
+    lists,
     homeId: homeId ?? undefined,
   });
 
-  const addTo = async (listId: string, stack: StackToRestock) => {
-    const { outcome } = await addToList(listId, stack);
-    if (outcome === 'reverted') {
-      alertService.alert(
-        t('labels.error'),
-        t('filteredPantry.addToShoppingFailed'),
+  // A list to add to may be among those not read yet.
+  const pickOnceRead = (open: () => void) => {
+    if (state === 'loading') sayListsLoading();
+    else open();
+  };
+
+  const addTo = async (
+    { id, name }: (typeof lists)[number],
+    stack: StackToRestock,
+  ) => {
+    const { failure } = await addToList(id, stack);
+    if (failure) alertService.alert(failure.title, failure.body);
+    else {
+      toastService.success(
+        t('toasts.addedItemsToList', { count: 1, listName: name }),
       );
     }
   };
 
-  // The cart writes to a shopping list, so that list's permission decides, and
-  // only a known refusal withholds it: a list still loading or not chosen yet
-  // is what the cart asks about.
-  const isRefused = permissions.resolved && !permissions.canAddItems;
-
   return {
-    isOffered: !skip && !isRefused,
+    /**
+     * Why `add` can't run: the list it writes to takes nothing from the person.
+     * `addAll` always can, as they pick the list or make one.
+     */
+    refusal: list?.addRefusal,
     add: (stack: StackToRestock) => {
-      if (selectedListId) void addTo(selectedListId, stack);
-      else picker.openForRow(stack);
+      if (list) void addTo(list, stack);
+      else pickOnceRead(() => picker.openForRow(stack));
     },
-    addAll: picker.openForAll,
+    /** An add is on its way. */
+    isAdding: adding,
+    addAll: () => pickOnceRead(picker.openForAll),
     busy: picker.busy,
     sheet: {
       visible: picker.pickerVisible,

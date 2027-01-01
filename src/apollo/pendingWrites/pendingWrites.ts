@@ -3,7 +3,9 @@ import type { DocumentNode } from 'graphql';
 import {
   deletesItsSubject,
   dependencyIdsOf,
+  holdsBack,
   inputOnSurvivingRow,
+  placesDropped,
   queuedSubject,
   restatedVersions,
   withoutSubjects,
@@ -16,7 +18,7 @@ import {
   refusedElementsOf,
 } from '#apollo/utils/mutationPayload';
 import { returnedVersionOf } from '#apollo/utils/returnedVersion';
-import type { Settled } from '#apollo/utils/settleMutation';
+import type { Settled, SettledFailure } from '#apollo/utils/settleMutation';
 import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
 import { errorService } from '#services/errorService';
@@ -46,11 +48,35 @@ export interface LocalWriteSend<
   fetchPolicy?: 'no-cache';
 }
 
+/**
+ * What became of a batch sent without some of its places, told by the places it
+ * was made with. `failure` is what the places left out were refused for.
+ */
+function toldAsMade<TData>(
+  settled: Settled<TData>,
+  dropped: readonly boolean[],
+  failure: SettledFailure | undefined,
+): Settled<TData> {
+  if (settled.status === 'failed') return settled;
+  const refusedElements = new Map<number, SettledFailure>();
+  let sentAt = 0;
+  dropped.forEach((isDropped, at) => {
+    const refusal = isDropped
+      ? failure
+      : settled.refusedElements?.get(sentAt++);
+    if (refusal) refusedElements.set(at, refusal);
+  });
+  const [refusedElement] = refusedElements.values();
+  return refusedElement
+    ? { ...settled, refusedElement, refusedElements }
+    : settled;
+}
+
 const REPLICA_SEND: { fetchPolicy: 'no-cache' } = { fetchPolicy: 'no-cache' };
 
 /** A write on its way, which a later write to its row or a child of it waits for. */
 interface Sending {
-  /** Each row it names, and each whose version it raises. */
+  /** Each row it names or makes, and each it goes in order on besides. */
   rowIds: readonly string[];
   mintedIds: readonly string[];
   answered: Promise<Answered>;
@@ -200,45 +226,40 @@ export class PendingWrites {
     seen?: SeenLock,
     online?: true,
   ): Promise<Settled<TData>> {
-    const { subjectIds, mintedIds } = queuedSubject({
+    const write = this.begin(document, variables, given, seen);
+    const { mintedIds } = queuedSubject({
       mutation: document,
       variables,
+      pendingWrite: write,
     });
     mintedIds.forEach(id => unconfirmedCreates.mark(id));
     try {
-      return await this.sendMarked(
-        document,
-        variables,
-        settle,
-        { given, seen, online },
-        subjectIds,
-        mintedIds,
-      );
+      return await this.sendMarked(write, variables, settle, mintedIds, online);
     } finally {
       mintedIds.forEach(id => unconfirmedCreates.confirm(id));
     }
   }
 
   private async sendMarked<TData, TVariables extends OperationVariables>(
-    document: DocumentNode,
+    write: PendingWrite,
     variables: TVariables,
     settle: (send: LocalWriteSend<TVariables>) => Promise<Settled<TData>>,
-    {
-      given,
-      seen,
-      online,
-    }: { given?: LocalInputs; seen?: SeenLock; online?: true },
-    subjectIds: string[],
-    mintedIds: string[],
+    mintedIds: readonly string[],
+    online?: true,
   ): Promise<Settled<TData>> {
-    const write = this.begin(document, variables, given, seen);
+    const { document } = write;
     const orderedBy = this.orderOf(write);
-    const sentAs = orderedBy ? [...subjectIds, orderedBy] : subjectIds;
+    const sentAs = holdsBack({
+      mutation: document,
+      variables,
+      orderedBy,
+      pendingWrite: write,
+    });
     const named = new Set([
       ...sentAs,
       ...dependencyIdsOf({ mutation: document, variables }),
     ]);
-    const rowIds = [...sentAs, ...this.raisedBy(write.id)];
+    const rowIds = [...sentAs, ...this.orderedOn(write.id)];
     const earlier = [...this.sending.values()].filter(entry =>
       entry.rowIds.some(id => named.has(id) || rowIds.includes(id)),
     );
@@ -288,8 +309,9 @@ export class PendingWrites {
         outcome = { settled: refused.settled, data: undefined };
         return { ...refused.settled, data: undefined };
       }
+      const isNarrowed = !!remaining && remaining !== current;
       // It is the write of what it sends, whose answer names rows by place.
-      if (remaining && remaining !== current) {
+      if (isNarrowed) {
         this.holderOf(write.id)?.follow(new Map([[write.id, remaining]]), []);
       }
 
@@ -316,7 +338,14 @@ export class PendingWrites {
         this.drop(write.id);
       }
       outcome = { settled, data };
-      return settled;
+      if (!isNarrowed) return settled;
+      const made = { mutation: document, variables: current };
+      // A removal of a row never made has nothing left to take off.
+      return toldAsMade(
+        settled,
+        placesDropped(made, refusedRows),
+        deletesItsSubject(made) ? undefined : refused?.settled.failure,
+      );
     } catch (error) {
       // Only reporting a failure can throw.
       this.drop(write.id);
@@ -339,6 +368,13 @@ export class PendingWrites {
   /** The ids of the rows whose versions a write raises, named by it or not. */
   raisedBy(id: string): readonly string[] {
     return this.holderOf(id)?.raisedBy(id) ?? [];
+  }
+
+  /** The ids of the rows a write goes in order on beyond those it names. */
+  orderedOn(id: string): readonly string[] {
+    const write = this.get(id);
+    const reads = write && this.table[write.operationName]?.reads;
+    return [...this.raisedBy(id), ...(reads ? reads(write.inputs) : [])];
   }
 
   /** What `write` stays in order behind, beyond the rows it names. */
@@ -385,15 +421,26 @@ export class PendingWrites {
     this.replica?.landRead(data);
   }
 
-  /** Writes the person sent back: they show again, and the queue carries them. */
-  reopen(writes: readonly PendingWrite[]): void {
+  /** Every change the server has not taken, oldest first in what holds it. */
+  pending(): readonly PendingWrite[] {
+    return [...this.unshown.pending(), ...(this.replica?.pending() ?? [])];
+  }
+
+  /**
+   * Writes the queue is to send after all, such as one the person sent back:
+   * they show again, each in its place in the order the queue sends them.
+   */
+  reopen(writes: readonly PendingWrite[], sendOrder: readonly string[]): void {
     writes.forEach(write => this.queued.add(write.id));
     const replica = this.replica;
     const bound = replica
       ? writes.filter(write => replica.binds(write.operationName))
       : [];
-    if (replica && bound.length > 0) replica.reopen(bound);
-    this.unshown.reopen(writes.filter(write => !bound.includes(write)));
+    if (replica && bound.length > 0) replica.reopen(bound, sendOrder);
+    this.unshown.reopen(
+      writes.filter(write => !bound.includes(write)),
+      sendOrder,
+    );
   }
 
   /**

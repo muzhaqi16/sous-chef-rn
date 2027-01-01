@@ -1,13 +1,6 @@
 import React from 'react';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
-
-// RN's `useWindowDimensions` export is a getter over this module.
-const mockWindow = { width: 411, height: 915, scale: 2, fontScale: 1 };
-jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true,
-  default: () => mockWindow,
-}));
 import { PixelRatio, type StyleProp, type ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import {
@@ -23,6 +16,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { navigationRef } from '#services/NavigationService';
 import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { windowIs } from '#/test-utils/deviceWindow';
 import { FloatingTabBar } from '../FloatingTabBar';
 import type { TabAppearance } from '#features/types';
 import { setNavigationLabelsShown } from '#store/displaySettings';
@@ -459,19 +453,10 @@ describe('FloatingTabBar', () => {
     });
   });
 
-  describe('orientation', () => {
-    const withWindow = (width: number, height: number) => {
-      mockWindow.width = width;
-      mockWindow.height = height;
-    };
+  describe('the window', () => {
     const barBottom = getTabBarBottomOffset(0);
 
-    afterEach(() => {
-      withWindow(411, 915);
-    });
-
-    it('floats the + above the bar in portrait', () => {
-      withWindow(411, 915);
+    it('floats the + above the bar on an upright phone', () => {
       renderTabBar();
 
       expect(addButtonBottom()).toBeGreaterThanOrEqual(
@@ -480,8 +465,7 @@ describe('FloatingTabBar', () => {
     });
 
     it('keeps enlarged labels small enough for a short window', () => {
-      mockWindow.fontScale = 2;
-      withWindow(915, 411);
+      windowIs({ width: 915, height: 411, fontScale: 2 });
       renderTabBar();
       const shown = DEFAULT_ROUTES.map(route => {
         const [label, whole] = within(screen.getByTestId(kitTestIDs.tab(route)))
@@ -498,11 +482,9 @@ describe('FloatingTabBar', () => {
         // The phone doubles it: at most 1.15 times the default 14.
         expect(fontSize * 2).toBeCloseTo(14 * 1.15);
       }
-      mockWindow.fontScale = 1;
     });
 
     it('lifts the + above a bar a wrapped label grew', () => {
-      withWindow(411, 915);
       renderTabBar();
       const atLeastHeight = addButtonBottom();
 
@@ -515,12 +497,18 @@ describe('FloatingTabBar', () => {
       expect(addButtonBottom()).toBe(atLeastHeight + 30);
     });
 
-    it('keeps the + in the bar’s row in landscape, so the chrome is one row tall', () => {
-      withWindow(915, 411);
-      renderTabBar();
+    it.each([
+      { on: 'a phone on its side', width: 915, height: 411 },
+      { on: 'an upright tablet', width: 834, height: 1194 },
+    ])(
+      'keeps the + in the bar’s row on $on, so the chrome is one row tall',
+      ({ width, height }) => {
+        windowIs({ width, height });
+        renderTabBar();
 
-      expect(addButtonBottom()).toBeGreaterThanOrEqual(barBottom);
-      expect(addButtonBottom()).toBeLessThan(barBottom + TAB_BAR_HEIGHT);
-    });
+        expect(addButtonBottom()).toBeGreaterThanOrEqual(barBottom);
+        expect(addButtonBottom()).toBeLessThan(barBottom + TAB_BAR_HEIGHT);
+      },
+    );
   });
 });

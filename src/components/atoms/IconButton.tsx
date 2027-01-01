@@ -12,7 +12,9 @@ import {
 } from '#components/atoms/themedComponents';
 import { borderlessRipple } from '#constants/ripple';
 import { useInGestureRow } from '#context/GestureRowContext';
+import { toastService } from '#services/toastService';
 import type { Theme } from '#theme/themes';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 const BORDERLESS_RIPPLE = borderlessRipple(22);
 
@@ -41,6 +43,8 @@ export interface IconButtonProps {
   library?: IconLibrary;
   /** whether button is disabled */
   disabled?: boolean;
+  /** Why it can't run: it dims, is read with the name, and a tap says it. */
+  disabledReason?: string;
   /** A toggle's state, such as a pinned store; left out, the button is no toggle. */
   selected?: boolean;
   /**
@@ -96,6 +100,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
   style,
   library,
   disabled = false,
+  disabledReason,
   selected,
   filled,
   loading = false,
@@ -107,9 +112,11 @@ export const IconButton: React.FC<IconButtonProps> = ({
     fillTone: filled?.tone,
     fillShape: filled ? filled.shape ?? 'circle' : undefined,
   });
+  const isOff = disabled || !!disabledReason;
   const handlePress = () => {
     HapticService.selection();
-    onPress();
+    if (disabledReason) toastService.info(disabledReason);
+    else onPress();
   };
 
   const pressProps = {
@@ -120,13 +127,16 @@ export const IconButton: React.FC<IconButtonProps> = ({
       style,
     ],
     onPress: handlePress,
-    disabled: disabled || loading,
+    // Pressable writes any non-null `disabled` over the state's own.
+    disabled: disabled || loading || undefined,
     android_ripple: BORDERLESS_RIPPLE,
     accessibilityRole,
-    accessibilityLabel,
+    accessibilityLabel: disabledReason
+      ? accessibilityLabelOf(accessibilityLabel, disabledReason)
+      : accessibilityLabel,
     accessibilityHint,
     accessibilityState: {
-      disabled: disabled || loading,
+      disabled: isOff || loading,
       // Stated either way: Android keeps a state key a later render leaves out,
       // so a button once loading stays busy (react-native 0.88.2; seen on a device).
       busy: loading,
@@ -147,8 +157,8 @@ export const IconButton: React.FC<IconButtonProps> = ({
       library={library}
       name={name}
       size={size}
-      tone={disabled ? 'iconDisabled' : tone ?? 'iconPrimary'}
-      color={disabled ? undefined : color}
+      tone={isOff ? 'iconDisabled' : tone ?? 'iconPrimary'}
+      color={isOff ? undefined : color}
     />
   );
   const icon = filled ? (

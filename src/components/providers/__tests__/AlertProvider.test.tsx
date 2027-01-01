@@ -103,6 +103,16 @@ describe('AlertProvider', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('opens with the phone upright or on its side', () => {
+    renderProvider();
+    showAlert('Error', FAILED);
+
+    expect(screen.getByTestId(kitTestIDs.alertWindow)).toHaveProp(
+      'supportedOrientations',
+      expect.arrayContaining(['portrait', 'landscape']),
+    );
+  });
+
   describe('exactly one alert is addressable at a time', () => {
     // The stack renders up to ALERT.MAX_VISIBLE cards at once. RNTL treats the
     // card behind as hidden (reduced opacity), which is why the tests above can

@@ -19,6 +19,7 @@ import {
   EMPTY_FORM_VALUES,
   editItemSchema,
   pantryItemFormValues,
+  type PantryItemFormContext,
   type PantryItemFormValues,
 } from '#features/pantry/utils/pantryItemFormConfig';
 import { useSelectedHomeId, useSelectedPantryId } from '#store/useAppStore';
@@ -62,7 +63,7 @@ export function usePantryItemForm({
     setValue,
     setError,
     trigger,
-  } = useForm<PantryItemFormValues>({
+  } = useForm<PantryItemFormValues, PantryItemFormContext>({
     resolver: yupResolver(editItemSchema) as Resolver<PantryItemFormValues>,
     // `values` lands in an effect that runs before this hook's own `useWatch`
     // subscribes, so an item cached at mount seeds the defaults too.
@@ -72,6 +73,10 @@ export function usePantryItemForm({
     // refuses. A field the user has touched keeps what they typed.
     values: seeded,
     resetOptions: { keepDirtyValues: true },
+    context: {
+      minQuantity: seeded?.minQuantity,
+      restockQuantity: seeded?.restockQuantity,
+    },
   });
   const values = useWatch({ control });
 

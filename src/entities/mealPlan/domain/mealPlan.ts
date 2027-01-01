@@ -109,5 +109,7 @@ export interface NewPlannedMeal {
   readonly mealType: MealType;
   readonly meal: MealReference;
   readonly servings?: number;
+  /** Of one serving, entered for this meal; its recipe's count where absent. */
+  readonly calories?: number;
   readonly notes?: string;
 }

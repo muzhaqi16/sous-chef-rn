@@ -81,8 +81,9 @@ export function useCreateShoppingList(fallbackErrorMessage: string) {
   const createShoppingList = async (
     list: NewShoppingList,
     lines: readonly NewListLine[] = [],
+    /** Given by a caller that names the list before it is answered. */
+    id = generateEntityId(),
   ): Promise<CreateShoppingListOutcome> => {
-    const id = generateEntityId();
     const { carried, rest } = firstWrite(lines);
     const made = await send(
       list.name,

@@ -59,7 +59,8 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
 
   const { t } = useTranslation('shoppingList');
 
-  const { actions } = useSortableListActions();
+  const { actions, permissions } = useSortableListActions();
+  const { tickRefusal, amountRefusal } = permissions;
   const {
     onItemPress,
     onTogglePurchase,
@@ -262,6 +263,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
           // disables itself.
           onPress={() => onQuantityPress?.(itemId)}
           disabled={!onQuantityPress}
+          disabledReason={amountRefusal}
           isPurchased={isPurchased}
           themeColors={themeColors}
         />
@@ -283,7 +285,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   })();
 
   const checkboxElement = (() => {
-    if (!onTogglePurchase) return null;
+    if (!onTogglePurchase && !tickRefusal) return null;
 
     const checkbox = (
       <AnimatedCheckbox
@@ -292,7 +294,8 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
         accessibilityLabel={itemName}
         // A tap toggles with default values, and the row moves to the other
         // tab; recording actual qty/price is the long-press.
-        onPress={() => onTogglePurchase(itemId)}
+        onPress={() => onTogglePurchase?.(itemId)}
+        disabledReason={tickRefusal}
         size={28}
         testID={shoppingListTestIDs.itemCheckbox(itemId)}
       />

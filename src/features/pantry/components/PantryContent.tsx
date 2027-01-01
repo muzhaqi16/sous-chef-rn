@@ -4,11 +4,9 @@ import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
-import { getScrollClearancePadding } from '#constants/layout';
-import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { useScrollClearance } from '#hooks/ui/useScrollClearance';
 import {
   getDefaultPantryTabs,
   type LocationFilter,
@@ -99,8 +97,7 @@ export const PantryContent = ({
 }: PantryContentProps) => {
   useCommitTracking('PantryContent');
   const { t } = useTranslation('pantry');
-  const { bottom: safeBottom } = useSafeAreaInsets();
-  const tabBarHeight = useTabBarHeight();
+  const scrollClearance = useScrollClearance();
   const flashListRef = useRef<FlashListRef<PantryListNode>>(null);
   const reflow = useRowReflow(flashListRef, onScrollBeginDrag);
 
@@ -182,7 +179,7 @@ export const PantryContent = ({
     onItemFixCount,
     onItemFreeze,
     onItemStillGood,
-    onItemAddToList: cart.isOffered ? cart.add : undefined,
+    onItemAddToList: isOutOfStock ? cart.add : undefined,
   };
 
   // `hasRealContent` latches `app_fully_drawn_ms` and reads raw
@@ -245,15 +242,10 @@ export const PantryContent = ({
 
   const listContentStyle = isEmpty
     ? styles.listContentEmpty
-    : [
-        styles.listContent,
-        {
-          paddingBottom: getScrollClearancePadding(safeBottom, tabBarHeight),
-        },
-      ];
+    : [styles.listContent, { paddingBottom: scrollClearance }];
 
   return (
-    <PantryActionsProvider actions={itemActions}>
+    <PantryActionsProvider actions={itemActions} cartRefusal={cart.refusal}>
       <View style={styles.container}>
         <ListWithControls
           controls={

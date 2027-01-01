@@ -1,11 +1,12 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import React from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { PantryItemSkeleton } from '#features/pantry/components/skeletons/PantryItemSkeleton';
 import { motion } from '#theme/motion';
+import { commonStyles } from '#styles/commonStyles';
 
 // A screenful is enough, and each shimmer is a UI-thread animation running
 // during the row-mount window.
@@ -23,12 +24,14 @@ export const PantryListSkeletonOverlay: React.FC<{
   <Animated.View
     testID={pantryTestIDs.listSkeletonOverlay}
     exiting={FadeOut.duration(motion.timing.STANDARD)}
-    style={[styles.cover, style]}
+    style={styles.cover}
     pointerEvents="none"
   >
-    {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-      <PantryItemSkeleton key={index} />
-    ))}
+    <View style={[commonStyles.pageColumn, style]}>
+      {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+        <PantryItemSkeleton key={index} />
+      ))}
+    </View>
   </Animated.View>
 );
 

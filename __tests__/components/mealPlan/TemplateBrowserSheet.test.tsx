@@ -54,6 +54,7 @@ describe('TemplateBrowserSheet', () => {
           { node: { id: 't1', usageCount: 3 } },
           { node: { id: 't2', usageCount: 5 } },
         ],
+        pageInfo: { hasNextPage: false },
       },
     });
     openBrowser(
@@ -72,6 +73,41 @@ describe('TemplateBrowserSheet', () => {
       ).toBeVisible();
     }
     expect(server.requestsFor(MealTemplateUsageDocument)).toHaveLength(1);
+  });
+
+  it('shows the use of a template past the first page the server answers', async () => {
+    const server = new EdgeServer().answersFrom(
+      MealTemplateUsageDocument,
+      ({ after }) => ({
+        mealTemplatesConnection: after
+          ? {
+              edges: [{ node: { id: 't2', usageCount: 5 } }],
+              pageInfo: { hasNextPage: false, endCursor: 'end' },
+            }
+          : {
+              edges: [{ node: { id: 't1', usageCount: 3 } }],
+              pageInfo: { hasNextPage: true, endCursor: 'page-1' },
+            },
+      }),
+    );
+    openBrowser(
+      [
+        aMealTemplate({ id: 't1', name: 'Weeknights' }),
+        aMealTemplate({ id: 't2', name: 'Batch cooking' }),
+      ],
+      server,
+    );
+
+    await server.answered(MealTemplateUsageDocument, 2);
+
+    for (const count of [3, 5]) {
+      expect(
+        screen.getByText(t('templateCard.usedTimes', { count })),
+      ).toBeVisible();
+    }
+    expect(
+      server.requestsFor(MealTemplateUsageDocument).map(({ after }) => after),
+    ).toEqual([undefined, 'page-1']);
   });
 
   it('says there are none once every template is held', () => {

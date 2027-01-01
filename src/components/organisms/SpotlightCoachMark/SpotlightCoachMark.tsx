@@ -1,6 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
-  Modal,
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -25,6 +24,7 @@ import {
   GestureDetector,
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
+import { AppModal } from '#components/atoms/AppModal';
 import { Pressable } from '#components/atoms/themedComponents';
 import {
   Canvas,
@@ -143,6 +143,12 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
   // not a full-screen Modal: a target's window rect is converted to the
   // overlay's by the overlay's own window rect.
   const overlayRef = useRef<ViewInstance>(null);
+  // The screen is laid out inside the safe area, and the dim reaches past it.
+  const pastInsets = {
+    top: -insets.top,
+    left: -insets.left,
+    right: -insets.right,
+  };
   const windowFrame = {
     x: 0,
     y: 0,
@@ -364,9 +370,11 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
         collapsable={!allowGesturePassthrough}
         style={[
           styles.fullScreen,
-          allowGesturePassthrough && styles.passthroughContainer,
+          allowGesturePassthrough && [styles.passthroughContainer, pastInsets],
         ]}
         pointerEvents={allowGesturePassthrough ? 'box-none' : undefined}
+        // The window can change size under it, as on a turn.
+        onLayout={handleOverlayLayout}
         // On the Modal path only the tip is reachable until it closes.
         accessibilityViewIsModal={!allowGesturePassthrough}
         testID={kitTestIDs.spotlightOverlay}
@@ -484,7 +492,7 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
         <View
           ref={overlayRef}
           collapsable={false}
-          style={styles.passthroughMeasure}
+          style={[styles.passthroughMeasure, pastInsets]}
           pointerEvents="box-none"
           onLayout={handleOverlayLayout}
           testID={kitTestIDs.spotlightOverlay}
@@ -495,7 +503,7 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
   }
 
   return (
-    <Modal
+    <AppModal
       visible
       transparent
       animationType="none"
@@ -505,7 +513,7 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
       <GestureHandlerRootView style={styles.fullScreen}>
         {overlay}
       </GestureHandlerRootView>
-    </Modal>
+    </AppModal>
   );
 };
 

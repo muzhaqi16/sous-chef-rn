@@ -19,8 +19,12 @@ export interface WriteSubject {
    * choice it states, and that this one mints.
    */
   mints?: true | string;
-  /** The write deletes it, as a `Delete*Input` does. */
-  deletes?: true;
+  /**
+   * The write deletes it, as a `Delete*Input` does, in place of the unsent
+   * writes to it; `afterChanges` for one that goes behind them, as it states
+   * what they leave.
+   */
+  deletes?: true | 'afterChanges';
   /** Whose version the input states, where not its own: the row `orderedBy` names. */
   versionOf?: 'orderedBy';
 }
@@ -54,6 +58,17 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
    * whole. Else its subject orders it.
    */
   orderedBy?: (write: PendingWrite<TInputs>) => string | undefined;
+  /**
+   * The rows it makes that its input names nowhere, such as the meals of a
+   * copied plan: a later write naming one waits for this, as for its subject.
+   */
+  makes?: (inputs: TInputs) => readonly string[];
+  /**
+   * The rows its result turns on that its input names nowhere, such as the
+   * lines of a list it moves: an earlier write on one goes first, whatever
+   * becomes of it.
+   */
+  reads?: (inputs: TInputs) => readonly string[];
   /**
    * The writes whose result this one carries on at the server: one refused on a
    * row this names takes this, or a batch's elements naming the row, with it
@@ -112,6 +127,8 @@ export type ConflictRow = Pick<ConflictRead, 'typename' | 'query'>;
 export interface RegisteredWrite {
   subject?: WriteSubject;
   orderedBy?(write: PendingWrite): string | undefined;
+  makes?(inputs: LocalInputs): readonly string[];
+  reads?(inputs: LocalInputs): readonly string[];
   restsOn?: readonly DocumentNode[];
   recoverable?: false;
   conflict?: RegisteredConflict;

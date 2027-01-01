@@ -2,6 +2,7 @@ import {
   deletesItsSubject,
   queuedSubject,
   subjectTypeOf,
+  supersedesChanges,
   withoutSubjects,
 } from '../queuedSubject';
 import type {
@@ -25,9 +26,11 @@ import {
 import {
   AddDietaryRestrictionDocument,
   BulkUpdateDietaryRestrictionsDocument,
+  RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
+import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { CreateMealTemplateItemDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
@@ -291,6 +294,18 @@ describe('which subjects the server has never seen', () => {
     expect(subject.mintedIds).toEqual(['row-new']);
   });
 
+  it('counts the meals a copied plan makes, which its input names nowhere', () => {
+    const { subjectIds, mintedIds } = queuedSubject({
+      mutation: CreateMealPlanDocument,
+      variables: { input: { id: 'plan-new', copyMealsFrom: {} } },
+      pendingWrite: {
+        inputs: { copied: { sourceId: 'plan-1', meals: [{ id: 'mpi-new' }] } },
+      },
+    });
+    expect(subjectIds).toEqual(['plan-new']);
+    expect(mintedIds).toEqual(['plan-new', 'mpi-new']);
+  });
+
   it('does not count the row an update names', () => {
     const subject = queuedSubject({
       mutation: DeletePantryItemDocument,
@@ -332,6 +347,15 @@ describe('deletesItsSubject', () => {
     ['an update', UpdateShoppingListItemDocument, false],
   ])('reads %s', (_label, mutation, expected) => {
     expect(deletesItsSubject({ mutation })).toBe(expected);
+  });
+
+  it('keeps the unsent writes before a removal that states what they left', () => {
+    const removal = { mutation: RemoveDietaryRestrictionDocument };
+    expect(deletesItsSubject(removal)).toBe(true);
+    expect(supersedesChanges(removal)).toBe(false);
+    expect(supersedesChanges({ mutation: DeletePantryItemDocument })).toBe(
+      true,
+    );
   });
 });
 

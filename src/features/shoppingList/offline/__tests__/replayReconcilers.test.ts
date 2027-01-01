@@ -3,7 +3,9 @@
  */
 
 import { makeCache } from '#apollo/cache';
+import { movedLineId } from '#features/shoppingList/utils/movedLineId';
 import {
+  reconcileMovedLinesReplay,
   reconcileShoppingAddReplay,
   reconcileShoppingCreateReplay,
 } from '../replayReconcilers';
@@ -83,5 +85,42 @@ describe('a replayed create made with lines', () => {
       survivingId: 'held',
       version: 7,
     });
+  });
+});
+
+describe('a replayed completion that moved what was not bought', () => {
+  const moved = (lineId: string, id: string | null) => ({
+    shoppingListItemId: lineId,
+    didSucceed: id !== null,
+    shoppingListItem: id === null ? null : { id, version: 3 },
+  });
+
+  it('moves the writes behind an item onto the line the other list had', () => {
+    const adopt = jest.fn();
+    reconcileMovedLinesReplay(
+      makeCache(),
+      { input: { id: 'list-1', moveUnboughtToShoppingListId: 'list-2' } },
+      {
+        completeShoppingList: {
+          __typename: 'CompleteShoppingListPayload',
+          movedLines: [
+            moved('joined', 'held'),
+            moved('made', movedLineId('list-2', 'made')),
+            moved('refused', null),
+          ],
+        },
+      },
+      adopt,
+    );
+
+    expect(adopt.mock.calls).toEqual([
+      [
+        {
+          mintedId: movedLineId('list-2', 'joined'),
+          survivingId: 'held',
+          version: 3,
+        },
+      ],
+    ]);
   });
 });

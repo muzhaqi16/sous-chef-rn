@@ -95,8 +95,13 @@ const signedIn = (isEmailVerified = true): AnswerOf<typeof LoginDocument> => ({
   },
 });
 
-const heldLists = () =>
-  renderHook(useShoppingListsLite).result.current.lists.map(({ name }) => name);
+const heldLists = () => {
+  const { result, unmount } = renderHook(useShoppingListsLite);
+  const names = result.current.lists.map(({ name }) => name);
+  // Its reader goes with it: no screen outlives the process a relaunch ends.
+  unmount();
+  return names;
+};
 const heldList = () =>
   renderHook(() => useShoppingList(LIST_ID)).result.current?.name ?? null;
 const waitingChanges = () => renderHook(usePendingMutationCount).result.current;

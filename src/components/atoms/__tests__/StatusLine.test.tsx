@@ -1,4 +1,3 @@
-import { Dimensions } from 'react-native';
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
@@ -16,20 +15,6 @@ const lineOf = (tone: StatusTone) => {
 };
 
 describe('StatusLine', () => {
-  // Jest's window reports a font scale of 2: a phone at the default size is 1.
-  beforeEach(() => {
-    jest.spyOn(Dimensions, 'get').mockReturnValue({
-      width: 390,
-      height: 844,
-      scale: 3,
-      fontScale: 1,
-    });
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it.each([
     ['error', 'error'],
     ['warning', 'warning'],

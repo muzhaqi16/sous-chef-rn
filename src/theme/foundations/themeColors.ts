@@ -79,10 +79,8 @@ export const lightColors = {
   secondaryLight: colors.charade[100],
   onSecondary: colors.neutral[900],
 
-  // Background — warm off-white app surface with white cards layered above it,
-  // so cards read as elevated from the background tone itself, not shadow
-  // alone. Sits a half-step below neutral[50] (#F6F4F0) so white cards
-  // separate clearly without the bg reading as gray.
+  // A warm off-white, a half-step below neutral[50], so white cards read as
+  // raised by tone and not shadow alone, without the surface reading as gray.
   background: '#F6F4F0',
   backgroundSecondary: colors.neutral[100],
   surface: colors.neutral[0],

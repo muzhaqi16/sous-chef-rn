@@ -24,7 +24,7 @@ import {
 import { dependencyIdsOf, holdsBack } from './queuedSubject';
 import { nameOfEntry } from './changeName';
 import { OfflineRejectedError } from './OfflineRejectedError';
-import { QUEUE_FULL_CODE, QueueCapacityError } from './types';
+import { QueueCapacityError, queueFullError } from './types';
 import type { QueuedMutation } from './types';
 import { QueueStatus } from './types';
 import {
@@ -162,7 +162,8 @@ export const createQueueLink = () => {
     // failure, a 5xx, a rate limit or a shed. Any result, a GraphQL or validation error
     // included, propagates normally.
     return new Observable(observer => {
-      const journaled = journalWrite(operation);
+      const { sent, isSaved } = journalWrite(operation);
+      const journaled = isSaved ? sent : null;
       let settled = false;
       const settle = () => {
         settled = true;
@@ -189,12 +190,10 @@ export const createQueueLink = () => {
             return;
           }
           received = true;
-          settle();
-          queueManager.followAnsweredMerge(
-            operation.operationName ?? '',
-            operation.variables,
-            result.data,
-          );
+          // Ahead of `settle`: killed between, the app sends the write again,
+          // and its answer leaves the same to follow. So does a write whose
+          // session has ended, at that person's next sign-in.
+          if (!sent || queueManager.followAnswer(sent, result.data)) settle();
           observer.next(result);
           // Proof the API is reachable, covering the API-down-while-online
           // recovery the offline→online trigger misses. Debounced, and a no-op
@@ -264,14 +263,19 @@ const goingOut = (entry: QueuedMutation) => goingOutAs(entry, entry.variables);
  * Saves a write before it is sent. One that cannot be saved goes anyway: an
  * online person keeps the behaviour they had, and the counter shows it.
  */
-function journalWrite(operation: ApolloLink.Operation): QueuedMutation | null {
+function journalWrite(operation: ApolloLink.Operation): {
+  /** The write as it goes out; null with nobody signed in. */
+  sent: QueuedMutation | null;
+  isSaved: boolean;
+} {
   const userId = signedInUserId();
-  if (!userId) return null;
+  if (!userId) return { sent: null, isSaved: false };
   const operationName = operation.operationName ?? 'UnknownMutation';
   const startedAt = performance.now();
+  let sent: QueuedMutation | null = null;
   try {
-    const entry = goingOut(entryFor(operation, userId));
-    if (queueStore.journal(entry)) return entry;
+    sent = goingOut(entryFor(operation, userId));
+    if (queueStore.journal(sent)) return { sent, isSaved: true };
   } catch (error) {
     logger.error('Queue Link: could not save a write before sending it', error);
   } finally {
@@ -283,7 +287,7 @@ function journalWrite(operation: ApolloLink.Operation): QueuedMutation | null {
   Telemetry.increment('offline_queue_journal_failed_total', 1, {
     operation: operationName,
   });
-  return null;
+  return { sent, isSaved: false };
 }
 
 /** Why a local-first write that got no result queues; null when it should not. */
@@ -343,19 +347,15 @@ function enqueueAndComplete(
       // The write's rows are on screen, so a refused enqueue would leave the
       // change showing with nothing to send it. Withdraw it as a refused
       // replay would be.
-      queueManager.withdrawUnqueueableWrite(queuedMutation, {
-        type: 'unknown',
-        message: 'Offline queue is full — change could not be queued',
-        code: QUEUE_FULL_CODE,
-        timestamp: Date.now(),
-        retryable: false,
-      });
+      queueManager.withdrawUnqueueableWrite(queuedMutation, queueFullError());
       observer.error(error);
       return;
     }
     if (write) pendingWrites.markQueued(write.id);
     const narrowed = queueStore.narrowEarlier(queuedMutation);
-    if (narrowed.length > 0) pendingWrites.reopen(narrowed);
+    if (narrowed.length > 0) {
+      pendingWrites.reopen(narrowed, queueStore.getSendOrder());
+    }
     // The enqueue may have superseded or narrowed earlier writes: their rows
     // go with them.
     pendingWrites.keepQueued(() => queueStore.getQueuedWriteIds());
@@ -471,15 +471,16 @@ function waitsBehindQueuedWrite(operation: ApolloLink.Operation): boolean {
   const own = pendingWriteOf(operation.getContext(), pendingWrites);
   const rowIds = [
     ...holdsBack(write),
-    ...(own ? pendingWrites.raisedBy(own.id) : []),
+    ...(own ? pendingWrites.orderedOn(own.id) : []),
   ];
   if ([...rowIds, ...dependencyIdsOf(write)].some(id => undelivered.has(id))) {
     return true;
   }
-  // A row an undelivered write raises without naming it, as a cook does a stack.
+  // A row an undelivered write changes or reads without naming it, as a cook
+  // does a stack.
   return queueStore
     .getPendingWrites()
-    .flatMap(({ id }) => pendingWrites.raisedBy(id))
+    .flatMap(({ id }) => pendingWrites.orderedOn(id))
     .some(id => rowIds.includes(id));
 }
 

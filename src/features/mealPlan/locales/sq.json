@@ -220,7 +220,8 @@
     "savedRecipe": "Recetë e ruajtur",
     "chooseRecipe": "Zgjidh një recetë të ruajtur",
     "changeRecipe": "Ndrysho recetën",
-    "slotTaken": "Ajo ditë ka tashmë një vakt të këtij lloji. Zgjidh një ditë ose lloj tjetër vakti."
+    "slotTaken": "Ajo ditë ka tashmë një vakt të këtij lloji. Zgjidh një ditë ose lloj tjetër vakti.",
+    "notPutBack": "{{name}} nuk u kthye: ajo ditë ka tashmë një vakt të këtij lloji."
   },
   "mealPlanSelector": {
     "title": "Zgjidh planin e vakteve",

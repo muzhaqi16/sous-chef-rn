@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, Platform, ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { Pressable } from '#components/atoms/themedComponents';
+import { AppModal } from '#components/atoms/AppModal';
 import { AppPressable } from '#components/atoms/AppPressable';
 import Animated, {
   useSharedValue,
@@ -305,7 +306,7 @@ export const AlertProvider: React.FC<AlertProviderProps> = ({ children }) => {
   return (
     <>
       {children}
-      <Modal
+      <AppModal
         transparent
         visible={open}
         presentationStyle="overFullScreen"
@@ -318,7 +319,7 @@ export const AlertProvider: React.FC<AlertProviderProps> = ({ children }) => {
           onAnswer={handleAnswer}
           onDismiss={handleDismiss}
         />
-      </Modal>
+      </AppModal>
     </>
   );
 };
@@ -337,7 +338,7 @@ const styles = StyleSheet.create((theme, rt) => ({
     position: 'absolute',
     borderCurve: 'continuous',
     minWidth: 300,
-    maxWidth: '85%',
+    maxWidth: { compact: '85%', medium: theme.sizes.modal.md },
     // Centred on the whole screen, so it clears the larger inset at both ends.
     maxHeight:
       rt.screen.height -

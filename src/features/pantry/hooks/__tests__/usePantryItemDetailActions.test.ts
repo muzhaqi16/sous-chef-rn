@@ -1,5 +1,4 @@
 import { act } from '@testing-library/react-native';
-import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   aPantry,
   aPantryItem,
@@ -11,16 +10,12 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
-import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { confirmAlert, lastAlert } from '#/test-utils/alerts';
 import { holds, nextSaid, saidRecorded } from '#/test-utils/stockMessages';
 import { translateIn } from '#i18n';
-import { isRecord } from '#utils/isRecord';
 import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
-import { alertService } from '#services/alertService';
 import {
   ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
@@ -59,7 +54,7 @@ const milk = {
   wasPastDateWhenFrozen: false,
 };
 
-/** Milk in its pantry, jam in another, and the list things are added to. */
+/** Milk in its pantry, and jam in another. */
 const stocked = (
   owner = 'pantry-1',
   held: Partial<PantryItemSeed> = {},
@@ -72,16 +67,11 @@ const stocked = (
     id: 'pantry-other',
     items: [aPantryItem({ id: 'item-9', name: 'Jam' })],
   }),
-  aShoppingList({ id: 'list-1' }),
 ];
 
 const goBack = jest.fn();
-const needsList = jest.fn();
 
-/**
- * The screen's actions over what the device holds, beside the two stacks and
- * the list's lines to buy as the device shows them.
- */
+/** The screen's actions over what the device holds, beside the two stacks. */
 function renderActions(
   over: Partial<Params> = {},
   { server = new EdgeServer(), seed = stocked() } = {},
@@ -90,9 +80,7 @@ function renderActions(
     itemId: 'item-1',
     item: milk,
     selectedPantryId: 'pantry-1',
-    selectedShoppingListId: 'list-1',
     goBack,
-    onAddToShoppingListNeedsList: needsList,
     ...over,
   };
   const { result } = renderHookOnDevice(
@@ -100,21 +88,11 @@ function renderActions(
       actions: usePantryItemDetailActions(params),
       milk: usePantryItem('item-1'),
       jam: usePantryItem('item-9'),
-      toBuy: usePaginatedShoppingItems({ listId: 'list-1' }).state.unpurchased
-        .items,
     }),
     { seed, link: server.link },
   );
   return { result, server };
 }
-
-/** The one line the add sent. */
-const sentLine = (server: EdgeServer) => {
-  const [vars] = server.requestsFor(AddItemToShoppingListDocument);
-  const input = vars && isRecord(vars.input) ? vars.input : {};
-  const [line] = Array.isArray(input.items) ? input.items : [];
-  return isRecord(line) ? line : {};
-};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -258,138 +236,6 @@ describe('deleting the stack', () => {
     expect(lastAlert().title).toBe(t('labels.error'));
     expect(result.current.milk).not.toBeNull();
     expect(saidRecorded()).toEqual([]);
-  });
-});
-
-describe('adding it to the shopping list', () => {
-  const adding = () =>
-    new EdgeServer().answers(AddItemToShoppingListDocument, {
-      addItemsToShoppingList: {
-        __typename: 'AddItemsToShoppingListPayload',
-        results: [{ index: 0, didSucceed: true, failure: null }],
-      },
-    });
-
-  it('asks for a list when none is chosen', async () => {
-    const { result } = renderActions({ selectedShoppingListId: null });
-
-    await act(() => result.current.actions.handleAddToShoppingList());
-
-    expect(needsList).toHaveBeenCalledTimes(1);
-  });
-
-  it('adds its catalog item to the chosen list, up to its restock level', async () => {
-    const { result, server } = renderActions(
-      { item: { ...milk, restockQuantity: 5 } },
-      { server: adding() },
-    );
-
-    await act(() => result.current.actions.handleAddToShoppingList());
-
-    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
-      {
-        input: {
-          shoppingListId: 'list-1',
-          items: [
-            {
-              // Client-minted, so a queued create replays as itself.
-              id: expect.any(String),
-              item: { itemId: 'catalog-1' },
-              quantity: { value: 2, unit: { id: 'unit-1' } },
-            },
-          ],
-        },
-      },
-    ]);
-    expect(result.current.actions.addToListStatus).toBe('success');
-  });
-
-  it('adds it once however often it is tapped while adding, naming the new line’s unit', async () => {
-    const { result, server } = renderActions();
-
-    act(() => {
-      void result.current.actions.handleAddToShoppingList();
-    });
-    await server.receives(AddItemToShoppingListDocument);
-    await act(() => result.current.actions.handleAddToShoppingList());
-
-    expect(server.requestsFor(AddItemToShoppingListDocument)).toHaveLength(1);
-    const line = result.current.toBuy.find(
-      ({ id }) => id === sentLine(server).id,
-    );
-    expect(line?.unitLabel).toBe('c');
-  });
-
-  it('says so, and marks the add failed, when the list refuses it', async () => {
-    const { result } = renderActions(
-      {},
-      {
-        server: new EdgeServer().answers(AddItemToShoppingListDocument, {
-          addItemsToShoppingList: {
-            __typename: 'ForbiddenError',
-            code: 'FORBIDDEN',
-            message: 'Not yours',
-          },
-        }),
-      },
-    );
-
-    await act(() => result.current.actions.handleAddToShoppingList());
-
-    expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(result.current.actions.addToListStatus).toBe('error');
-  });
-
-  it('shows each outcome for three seconds from when it lands, then can add again', async () => {
-    jest.useFakeTimers();
-    const server = new EdgeServer().answers(AddItemToShoppingListDocument, {
-      addItemsToShoppingList: {
-        __typename: 'ForbiddenError',
-        code: 'FORBIDDEN',
-        message: 'Not yours',
-      },
-    });
-    const { result } = renderActions({}, { server });
-    const status = () => result.current.actions.addToListStatus;
-    const add = async () => {
-      act(() => {
-        void result.current.actions.handleAddToShoppingList();
-      });
-      await act(() => jest.advanceTimersByTimeAsync(0));
-    };
-
-    await add();
-    expect(status()).toBe('error');
-
-    await act(() => jest.advanceTimersByTimeAsync(2000));
-    server.answers(AddItemToShoppingListDocument, {
-      addItemsToShoppingList: {
-        __typename: 'AddItemsToShoppingListPayload',
-        results: [{ index: 0, didSucceed: true, failure: null }],
-      },
-    });
-    await add();
-    await act(() => jest.advanceTimersByTimeAsync(2999));
-    expect(status()).toBe('success');
-
-    await act(() => jest.advanceTimersByTimeAsync(1));
-    expect(status()).toBe('idle');
-  });
-
-  it('keeps a queued add without an alert', async () => {
-    const { result } = renderActions(
-      {},
-      {
-        server: new EdgeServer().answers(AddItemToShoppingListDocument, {
-          addItemsToShoppingList: null,
-        }),
-      },
-    );
-
-    await act(() => result.current.actions.handleAddToShoppingList());
-
-    expect(alertService.alert).not.toHaveBeenCalled();
-    expect(result.current.actions.addToListStatus).toBe('success');
   });
 });
 

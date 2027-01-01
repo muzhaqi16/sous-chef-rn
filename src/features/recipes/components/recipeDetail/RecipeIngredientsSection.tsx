@@ -19,6 +19,7 @@ type IngredientShopping = Pick<
   | 'handleAddAll'
   | 'handleAddMissing'
   | 'handleAddSingleIngredient'
+  | 'addRefusal'
 >;
 
 interface RecipeIngredientsSectionProps {
@@ -83,6 +84,7 @@ export const RecipeIngredientsSection: React.FC<
                   ? () => shopping.handleAddSingleIngredient(ingredient)
                   : undefined
               }
+              addRefusal={shopping?.addRefusal}
               testID={recipesTestIDs.ingredientTile(index)}
             />
           );

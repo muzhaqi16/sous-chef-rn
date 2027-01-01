@@ -12,6 +12,7 @@ import { NavigationContext } from '@react-navigation/native';
 import { useSharedBottomSheetConfigs } from '#hooks/ui/useSharedBottomSheetConfigs';
 import { useBottomSheetBackHandler } from '#hooks/ui/useBottomSheetBackHandler';
 import { useBottomSheetBackdropClaim } from '#hooks/ui/useBottomSheetBackdropClaim';
+import { usePageColumn } from '#hooks/ui/usePageColumn';
 
 // gorhom's default background is an "adjustable" TalkBack stop ("Bottom
 // Sheet") ahead of the content; this paints the same and takes no stop. A
@@ -39,32 +40,39 @@ type ThemedBottomSheetModalProps = Omit<
 
 /**
  * Theme-reactive `BottomSheetModal`, re-exported under the gorhom name so only
- * the import source changes at a call site.
+ * the import source changes at a call site. It lies over the page's column, as
+ * wide as it.
  */
 const ThemedBottomSheetModal = ({
   children,
   onAnimate,
+  style,
   ...props
-}: ThemedBottomSheetModalProps) => (
-  <ThemedModalShell
-    // gorhom makes the content one accessible element by default, which hides
-    // every row and button inside it from VoiceOver.
-    accessible={false}
-    accessibilityRole={null}
-    accessibilityLabel={null}
-    backgroundComponent={SheetBackground}
-    {...props}
-    // Android hands the focus of an input unmounted with the sheet to the first
-    // field on the screen beneath, keyboard and all; blurred as the close
-    // starts, it goes nowhere.
-    onAnimate={(fromIndex, toIndex, fromPosition, toPosition) => {
-      if (toIndex === -1) Keyboard.dismiss();
-      onAnimate?.(fromIndex, toIndex, fromPosition, toPosition);
-    }}
-  >
-    {children}
-  </ThemedModalShell>
-);
+}: ThemedBottomSheetModalProps) => {
+  const { left, right } = usePageColumn();
+  return (
+    <ThemedModalShell
+      // gorhom makes the content one accessible element by default, which hides
+      // every row and button inside it from VoiceOver.
+      accessible={false}
+      accessibilityRole={null}
+      accessibilityLabel={null}
+      backgroundComponent={SheetBackground}
+      {...props}
+      // gorhom pins a sheet to both sides, so its margins set its width.
+      style={[style, { marginLeft: left, marginRight: right }]}
+      // Android hands the focus of an input unmounted with the sheet to the
+      // first field on the screen beneath, keyboard and all; blurred as the
+      // close starts, it goes nowhere.
+      onAnimate={(fromIndex, toIndex, fromPosition, toPosition) => {
+        if (toIndex === -1) Keyboard.dismiss();
+        onAnimate?.(fromIndex, toIndex, fromPosition, toPosition);
+      }}
+    >
+      {children}
+    </ThemedModalShell>
+  );
+};
 
 export { ThemedBottomSheetModal as BottomSheetModal };
 

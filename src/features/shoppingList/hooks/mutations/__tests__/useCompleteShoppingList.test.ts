@@ -10,7 +10,7 @@ import { useCompleteShoppingList } from '../useCompleteShoppingList';
 
 /** Finishes `list-1`, priced in no currency yet, on a server that queues it. */
 async function finishing(
-  totalCost?: Parameters<
+  completion?: Parameters<
     ReturnType<typeof useCompleteShoppingList>['completeList']
   >[1],
 ) {
@@ -24,7 +24,7 @@ async function finishing(
     }),
     { seed: [aShoppingList({ id: 'list-1' })], link: server.link },
   );
-  await act(() => result.current.completeList('list-1', totalCost));
+  await act(() => result.current.completeList('list-1', completion));
   return result.current.list;
 }
 
@@ -32,7 +32,7 @@ describe('a finished list', () => {
   it('shows what it cost, in the currency it was paid in', async () => {
     const paid = { amount: 42.5, currencyCode: 'EUR' };
 
-    expect(await finishing(paid)).toMatchObject({
+    expect(await finishing({ totalCost: paid })).toMatchObject({
       status: 'COMPLETED',
       totalCost: paid,
       currencyCode: 'EUR',

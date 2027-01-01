@@ -32,6 +32,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { aStorageLocation } from '#/test-utils/builders/storageLocation';
 import { aStore, aUsualStore } from '#/test-utils/builders/store';
+import { holdingRestrictions } from '#/test-utils/builders/restrictions';
 import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { CreateStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
 import { HeldReligiousDietDocument } from '#features/profile/offline/deviceUpload.generated';
@@ -1344,6 +1345,7 @@ describe('sending the phone’s rows to an account', () => {
     },
   ])('$account account $takes', async ({ account, isDefault, stated }) => {
     const server = accepting();
+    holdingRestrictions(server, []);
     deviceClient({
       server,
       seed: [
@@ -1422,6 +1424,40 @@ describe('sending the phone’s rows to an account', () => {
           },
         })),
       );
+    },
+  );
+
+  it.each([
+    { held: 'INTOLERANCE', stated: 'ALLERGY', ends: 'ALLERGY' },
+    { held: 'PREFERENCE', stated: 'INTOLERANCE', ends: 'INTOLERANCE' },
+    { held: 'ALLERGY', stated: 'PREFERENCE', ends: 'ALLERGY' },
+  ] as const)(
+    'an existing account holding peanuts as $held, stated on the phone as $stated, ends with $ends',
+    async ({ held, stated, ends }) => {
+      const server = accepting();
+      const restrictions = holdingRestrictions(server, [
+        { id: 'theirs', intolerance: 'PEANUT', severity: held },
+      ]);
+      deviceClient({
+        server,
+        seed: [
+          aDeviceProfile(),
+          anAccount({
+            id: 'device-1',
+            dietaryProfile: null,
+            restrictions: [
+              { id: 'mine', intolerance: 'PEANUT', severity: stated },
+            ],
+          }),
+          signedInFromThePhone({ account: 'existing' }),
+        ],
+      });
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect([...restrictions.values()]).toEqual([
+        expect.objectContaining({ id: 'theirs', severity: ends }),
+      ]);
     },
   );
 

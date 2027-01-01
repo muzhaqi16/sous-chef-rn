@@ -121,10 +121,8 @@ export function imageUrl(
 }
 
 /**
- * Not a product limit — `MultiImagePicker` caps uploads at 6. This bounds PUBLIC
- * catalog items, which aggregate provider images. Sized to hold the whole
- * perspective set (7) plus one, since `galleryPhotos` reserves a slot per
- * perspective before filling the rest.
+ * Bounds a public catalog item, which gathers its providers' images: one photo
+ * of each of the 7 perspectives, which `galleryPhotos` keeps first, and one more.
  */
 export const MAX_GALLERY_PHOTOS = 8;
 
@@ -146,10 +144,9 @@ function readPerspective(photo: unknown): string | null {
 }
 
 /**
- * Capped at `MAX_GALLERY_PHOTOS`, but a plain `slice(0, N)` is WRONG:
- * `Item.photos` puts an unbounded featured run before the front/back/
- * nutrition_label/… perspectives, so a slot is reserved per distinct perspective
- * first. Selection never changes ORDER — the gallery's paging depends on it.
+ * At most `MAX_GALLERY_PHOTOS`, in the order given, which the paging relies on.
+ * Each perspective keeps a slot first: `Item.photos` leads with any number of
+ * featured ones, so a `slice` could leave out the front or the label.
  */
 export function galleryPhotos<T>(photos: readonly T[] | null | undefined): T[] {
   if (!photos || photos.length === 0) return [];

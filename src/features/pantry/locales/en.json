@@ -47,9 +47,6 @@
     "stopTrackingDateTitle": "Stop tracking the date?",
     "stopTrackingDateBody": "No more expiry reminders for this item, and its packages lose their dates too.",
     "nutrition": "Nutrition",
-    "noShoppingListSelectedTitle": "No shopping list selected",
-    "noShoppingListSelectedMessage": "Please select a shopping list first.",
-    "goToShoppingLists": "Go to shopping lists",
     "usageHistory": "History",
     "fields": {
       "shelfLife": "Shelf life",

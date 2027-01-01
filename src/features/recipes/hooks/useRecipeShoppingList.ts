@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from '#i18n';
 import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { useAddRecipeRows } from './useAddRecipeRows';
+import { useSayListsLoading } from '#features/shoppingList/hooks/useSayListsLoading';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
 import { useSetSelectedShoppingListId } from '#store/useAppStore';
@@ -30,6 +31,7 @@ export function useRecipeShoppingList({
   linesUnread,
 }: UseRecipeShoppingListOptions) {
   const { t } = useTranslation('recipes');
+  const sayListsLoading = useSayListsLoading();
   // A picker for the List tab's lists: the cache it keeps current answers.
   const {
     lists: shoppingLists,
@@ -64,7 +66,7 @@ export function useRecipeShoppingList({
 
   const openListPicker = (action: PendingAction) => {
     if (shoppingListsLoading) {
-      toastService.info(t('recipes.loadingShoppingLists'));
+      sayListsLoading();
       return;
     }
     setPendingAction(action);
@@ -78,7 +80,7 @@ export function useRecipeShoppingList({
   // that found no lists makes one: lists not read yet may exist.
   const createFirstList = async () => {
     if (shoppingListsState === 'loading') {
-      toastService.info(t('recipes.loadingShoppingLists'));
+      sayListsLoading();
       return null;
     }
     if (shoppingListsState !== 'empty') {
@@ -313,6 +315,8 @@ export function useRecipeShoppingList({
     creatingList,
 
     handleAddSingleIngredient,
+    /** Why the list a single one goes to takes nothing from the person. */
+    addRefusal: getShoppingListById(targetListId)?.addRefusal,
     handleAddAll,
     /** What the pantry lacks and no list holds yet; null until the server says. */
     missingIngredients: missing,

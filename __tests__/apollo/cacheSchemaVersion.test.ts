@@ -43,9 +43,9 @@ import { createHash } from 'crypto';
 // by the lookup that found it, and an older key is only a miss: no purge. A
 // recipe's pantry match is keyed without its day, and by the diets it was
 // judged by; an older key is a miss: no purge. The recipe suggestions are keyed
-// by their meal too: no purge. A plan's meals are keyed without their page, and an
-// older key is a miss: no purge.
-const REVIEWED_CACHE_POLICY_HASH = 'a5abd39814fc27c3';
+// by their meal too: no purge. A plan's meals and the templates' use are keyed
+// without their page, and an older key is a miss: no purge.
+const REVIEWED_CACHE_POLICY_HASH = 'bf5c7ce6e2de981c';
 
 const FEATURES = join('src', 'features');
 
@@ -100,7 +100,7 @@ const REVIEWED_CACHE_VERSION = 'shape-14';
  * `QUEUE_FORMAT` (`src/apollo/offlineQueue/queueStore.ts`); then record the
  * package here.
  */
-const REVIEWED_API_SCHEMA = '5.6.0-9891840-s68e24086d0138e61';
+const REVIEWED_API_SCHEMA = '5.7.0-9c8506c-s20e38f8a8afc0d51';
 
 it('the stored shapes were reviewed against the installed API contract', () => {
   const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {

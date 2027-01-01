@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { useTranslation } from '#i18n';
-import { View, Dimensions } from 'react-native';
+import { View } from 'react-native';
 import { alertService } from '#services/alertService';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { usePageColumn } from '#hooks/ui/usePageColumn';
 import { Icon } from '#components/atoms/Icon';
 import { StyleSheet } from 'react-native-unistyles';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
@@ -18,14 +19,13 @@ import { LocalImage } from '#components/atoms/LocalImage';
 import { Screen } from '#components/templates/Screen';
 import { useProfilePhotoUpload } from '#features/profile/hooks/useProfilePhotoUpload';
 
-const { width: screenWidth } = Dimensions.get('window');
-const AVATAR_SIZE = Math.min(screenWidth * 0.6, 250);
-
 export const ProfilePhotoUploadScreen: React.FC = () => {
   const { t } = useTranslation('profile');
   const { goBack, toImageCrop } = useAppNavigation();
   const { uploadProfilePhoto } = useProfilePhotoUpload();
   const takePendingCroppedImage = useTakePendingCroppedImage();
+  const { width: pageWidth } = usePageColumn();
+  const avatarSize = Math.min(pageWidth * 0.6, 250);
 
   const [selectedImage, setSelectedImage] = useState<ImageFile | null>(null);
   const [croppedImage, setCroppedImage] = useState<ImageFile | null>(null);
@@ -103,7 +103,7 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
         </Text>
 
         <View style={styles.avatar}>
-          <View style={styles.avatarPreview}>
+          <View style={[styles.avatarPreview, styles.circle(avatarSize)]}>
             {croppedImage || selectedImage ? (
               <LocalImage
                 uri={croppedImage?.uri ?? selectedImage?.uri ?? ''}
@@ -179,13 +179,15 @@ const styles = StyleSheet.create(theme => ({
     marginBottom: 'auto',
     padding: theme.spacing.xl,
   },
+  circle: (size: number) => ({
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+  }),
   avatarPreview: {
     marginTop: theme.spacing['3xl'],
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: AVATAR_SIZE / 2,
     borderCurve: 'continuous',
     borderWidth: theme.borderWidth.medium,
     borderStyle: 'dashed',
@@ -196,7 +198,7 @@ const styles = StyleSheet.create(theme => ({
   avatarImage: {
     width: '100%',
     height: '100%',
-    borderRadius: AVATAR_SIZE / 2,
+    borderRadius: theme.radii.full,
     borderCurve: 'continuous',
   },
   cropIconButton: {

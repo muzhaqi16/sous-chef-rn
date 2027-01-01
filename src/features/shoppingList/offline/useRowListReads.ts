@@ -186,11 +186,9 @@ export function watchListGone(listId: string, gone: () => void): () => void {
 }
 
 /**
- * The account's lists from the row store, as `useShoppingListsLite` lists them.
- * They are `held` once the reach is read and every list in it read in full:
- * short of that, what the store holds is not every list, so an empty read is
- * not "no lists". Not held, they are loading while the server can be reached.
- * `lists` are those to shop from; the archived ones come apart.
+ * The account's lists, those to shop from and the archived ones apart. They are
+ * `held` once every list in the reach is read in full: until then an empty read
+ * is not "no lists", and they are loading while the server can be reached.
  */
 export function useRowShoppingLists(active: boolean) {
   const store = heldReplica();
@@ -311,6 +309,31 @@ export function useRowListPeople(listId: string | null) {
     collaborators: collaborators.map(collaboratorOf),
     ownership: owner ?? null,
   };
+}
+
+const NO_SHARED: readonly { listId: string; self: ListCollaborator }[] = [];
+
+/** The viewer's own row on each list shared with them, by list id. */
+export function useRowCollaborations(
+  viewerId: string | undefined,
+): ReadonlyMap<string, ListCollaborator> {
+  const shared = useTableRead(
+    heldReplica(),
+    SHOPPING_LIST_COLLABORATOR_TABLE.name,
+    `collaborations:${viewerId ?? ''}`,
+    open =>
+      viewerId
+        ? rowDb(open)
+            .select()
+            .from(shoppingListCollaboratorRows)
+            .where(eq(shoppingListCollaboratorRows.collaboratorId, viewerId))
+            .orderBy(asc(shoppingListCollaboratorRows.id))
+            .all()
+            .map(row => ({ listId: row.listId, self: collaboratorOf(row) }))
+        : NO_SHARED,
+    NO_SHARED,
+  );
+  return new Map(shared.map(({ listId, self }) => [listId, self]));
 }
 
 /**

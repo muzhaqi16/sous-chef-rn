@@ -1052,10 +1052,9 @@ const asOnePackage = (stack: StackRow, held: number): StockPackage => ({
 });
 
 /**
- * What a count leaves the server's packages holding, by the rule it moves them:
- * stock found joins the current package, unless that is an opened one alone,
- * it was bought, the count gives it a date, or it states one amount and no
- * place for it.
+ * What a count leaves the server's packages holding, by its rule: stock found
+ * joins the current package, unless that is an opened one alone, it was bought,
+ * the count dates it, or it states one amount and no place for it.
  */
 function packagesCounted(
   held: PackagesRead,

@@ -26,10 +26,9 @@ export type ResendVerificationOutcome =
   | { status: 'failed'; body: string };
 
 /**
- * Spend a verification code, and ask for a fresh one. A spent code or link is
- * refused like a wrong one, so a refusal while signed in re-reads whether the
- * account is verified; resend always answers success. The signed-in account is
- * marked verified here, and only where it is the one that was.
+ * Spends a verification code, and asks for a fresh one, which always answers
+ * success. A spent code is refused like a wrong one, so a refusal while signed in
+ * re-reads whether the account is verified; only that account is marked so here.
  */
 export function useVerifyEmail() {
   const { t } = useTranslation('auth');
