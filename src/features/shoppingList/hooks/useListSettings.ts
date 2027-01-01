@@ -86,6 +86,7 @@ export const useListSettings = (listId: string | undefined) => {
     listId,
     shoppingList,
     isOwner: membership.isOwner,
+    canMoveItems: permissions.canRemoveItems,
     closeSettings,
   });
 

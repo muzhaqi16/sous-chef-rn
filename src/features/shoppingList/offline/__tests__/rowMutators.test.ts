@@ -740,10 +740,12 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
     before: {
       status: ListStatus.Completed,
       completedAt: NOW,
+      totalPrice: money(42),
     },
     fields: {
       status: ListStatus.Active,
       completedAt: null,
+      totalPrice: null,
     },
   },
   MarkShoppingListAsDefault: {
@@ -844,6 +846,194 @@ it('leaves out a stated field the list does not hold, or of the wrong kind', () 
 
   expect(list()).toMatchObject({ isDefault: true, name: 'Groceries' });
   expect(list()).not.toHaveProperty('notAColumn');
+});
+
+describe('a list completed with what was not bought moved to another', () => {
+  // The API computes a moved line's id the same way from these two.
+  const OTHER = 'tz4a98xxat96iws9zmbrgj3a';
+  const CARROTS = 'pfh0haxfpzowht3oi213cqos';
+  const MOVED_CARROTS = 'leaf1e292fa767db2e59b119e8e122ca';
+
+  const aList = (id: string, over: Record<string, unknown>) => ({
+    table: 'shopping_list',
+    row: { __typename: 'ShoppingList', id, version: 1, ...over },
+  });
+  const aLine = (id: string, over: Record<string, unknown> = {}) => ({
+    table: 'shopping_list_item',
+    row: serverLine(id, { priceEstimate: anEstimate('USD'), ...over }),
+  });
+  const anEstimate = (currencyCode: string) => ({
+    __typename: 'PriceEstimate',
+    unitPrice: {
+      __typename: 'UnitPrice',
+      money: { __typename: 'CurrencyAmount', amount: '2.5', currencyCode },
+      per: { __typename: 'Quantity', value: 1, unitId: PIECE_ID },
+    },
+  });
+  const ALDI = {
+    __typename: 'ShoppingListItemStoreInfo',
+    preferredStore: { __typename: 'Store', id: 'aldi', name: 'Aldi' },
+  };
+  const isBought = { isPurchased: true, movedToPantryAt: null };
+
+  /** The list has carrots to buy and milk bought; the other holds bread. */
+  const holdLists = (other: Record<string, unknown> = {}) =>
+    rows.applyServer({
+      rows: [
+        aList('list-1', {
+          name: 'Groceries',
+          currencyCode: 'USD',
+          homeId: 'home-1',
+          totalItems: 2,
+          completedItems: 1,
+        }),
+        aList(OTHER, {
+          name: 'Costco',
+          currencyCode: 'USD',
+          homeId: 'home-1',
+          totalItems: 1,
+          completedItems: 0,
+          ...other,
+        }),
+        aLine('line-1', { version: 2, purchaseInfo: isBought }),
+        aLine(CARROTS, {
+          itemName: 'Carrots',
+          notes: 'Organic',
+          storeInfo: ALDI,
+        }),
+        aLine('bread', { itemName: 'Bread', shoppingList: { id: OTHER } }),
+      ],
+    });
+
+  const complete = () =>
+    writeOf(
+      CompleteShoppingListDocument,
+      {
+        input: {
+          id: 'list-1',
+          version: 1,
+          moveUnboughtToShoppingListId: OTHER,
+        },
+      },
+      {
+        entity: { __typename: 'ShoppingList', id: 'list-1' },
+        fields: { status: ListStatus.Completed, completedAt: NOW },
+      },
+    );
+
+  const expectMoved = () => {
+    expect(line(CARROTS)).toBeNull();
+    expect(line(MOVED_CARROTS)).toMatchObject({
+      listId: OTHER,
+      isPurchased: false,
+      itemName: 'Carrots',
+      notes: 'Organic',
+      storeInfo: ALDI,
+      priceEstimate: anEstimate('USD'),
+    });
+    expect(line('line-1')).toMatchObject({ listId: 'list-1' });
+    expect(list()).toMatchObject({
+      status: ListStatus.Completed,
+      totalItems: 1,
+      completedItems: 1,
+    });
+    expect(list(OTHER)).toMatchObject({ totalItems: 2, completedItems: 0 });
+  };
+
+  it('shows each item where it goes at once, and after a reopen', () => {
+    holdLists();
+    const write = complete();
+
+    rows.begin(write);
+    expectMoved();
+
+    reopen([write]);
+    expectMoved();
+  });
+
+  it('leaves an item ticked before it with its shop', () => {
+    holdLists();
+    rows.begin(
+      writeOf(
+        UpdateShoppingListItemDocument,
+        { input: { id: CARROTS, version: 1 } },
+        { purchase: { listId: 'list-1', isPurchased: true, now: NOW } },
+      ),
+    );
+
+    rows.begin(complete());
+
+    expect(line(CARROTS)).toMatchObject({
+      listId: 'list-1',
+      isPurchased: true,
+    });
+    expect(line(MOVED_CARROTS)).toBeNull();
+  });
+
+  it.each([
+    [
+      'its estimate to a list in another currency',
+      { currencyCode: 'EUR' },
+      { priceEstimate: { unitPrice: null }, storeInfo: ALDI },
+    ],
+    [
+      'its store to another home’s list',
+      { homeId: 'home-2' },
+      {
+        priceEstimate: anEstimate('USD'),
+        storeInfo: { preferredStore: null },
+      },
+    ],
+  ])('takes an item without %s', (_what, other, kept) => {
+    holdLists(other);
+
+    rows.begin(complete());
+
+    expect(line(MOVED_CARROTS)).toMatchObject(kept);
+  });
+
+  it.each([
+    [
+      'on the line the move made',
+      serverLine(MOVED_CARROTS, { shoppingList: { id: OTHER } }),
+      { [CARROTS]: null, [MOVED_CARROTS]: OTHER },
+    ],
+    [
+      'on the line that list had',
+      serverLine('bread', { version: 2, shoppingList: { id: OTHER } }),
+      { [CARROTS]: null, [MOVED_CARROTS]: null, bread: OTHER },
+    ],
+    [
+      'back on its list, where the server could not move it',
+      null,
+      { [CARROTS]: 'list-1', [MOVED_CARROTS]: null },
+    ],
+  ])('settles an item %s', (_where, landed, listOf) => {
+    holdLists();
+    const write = complete();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      completeShoppingList: {
+        __typename: 'CompleteShoppingListPayload',
+        movedLines: [
+          {
+            __typename: 'MoveUnboughtLineOutcome',
+            shoppingListItemId: CARROTS,
+            didSucceed: landed !== null,
+            shoppingListItem: landed,
+          },
+        ],
+      },
+    });
+
+    expect(
+      Object.fromEntries(
+        Object.keys(listOf).map(id => [id, line(id)?.listId ?? null]),
+      ),
+    ).toEqual(listOf);
+    expect(shadowCount()).toBe(0);
+  });
 });
 
 describe('a catalog merge', () => {

@@ -102,6 +102,7 @@ jest.mock('#apollo/clientRegistry', () => ({
 
 const mockPendingWrites = {
   raisedBy: jest.fn<string[], [string]>(() => []),
+  orderedOn: (id: string): string[] => mockPendingWrites.raisedBy(id),
   confirm: jest.fn(),
   conflictOf: jest.fn(),
   drop: jest.fn(),

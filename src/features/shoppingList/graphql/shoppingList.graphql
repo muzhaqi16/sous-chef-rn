@@ -186,6 +186,20 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
         id
         ...ShoppingListReaders
       }
+      targetShoppingList {
+        id
+        ...ShoppingListReaders
+      }
+      # Aliased: these are lines the list held, not elements of the request,
+      # which `itemResults` reads as.
+      movedLines: itemResults {
+        shoppingListItemId
+        didSucceed
+        shoppingListItem {
+          id
+          ...ShoppingListItemReaders
+        }
+      }
     }
     ... on Error {
       code

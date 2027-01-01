@@ -64,6 +64,12 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
    */
   makes?: (inputs: TInputs) => readonly string[];
   /**
+   * The rows its result turns on that its input names nowhere, such as the
+   * lines of a list it moves: an earlier write on one goes first, whatever
+   * becomes of it.
+   */
+  reads?: (inputs: TInputs) => readonly string[];
+  /**
    * The writes whose result this one carries on at the server: one refused on a
    * row this names takes this, or a batch's elements naming the row, with it
    * unsent. One made since the refusal is the person's answer to it, and goes.
@@ -122,6 +128,7 @@ export interface RegisteredWrite {
   subject?: WriteSubject;
   orderedBy?(write: PendingWrite): string | undefined;
   makes?(inputs: LocalInputs): readonly string[];
+  reads?(inputs: LocalInputs): readonly string[];
   restsOn?: readonly DocumentNode[];
   recoverable?: false;
   conflict?: RegisteredConflict;

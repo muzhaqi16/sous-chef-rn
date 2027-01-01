@@ -387,6 +387,25 @@
     "alreadyInPantry": "Ya está en tu despensa",
     "removeStockedBody": "Si quitas «{{name}}» de esta lista, seguirá en tu despensa."
   },
+  "unboughtItems": {
+    "title_one": "{{count}} artículo sin comprar",
+    "title_other": "{{count}} artículos sin comprar",
+    "pickList_one": "Muévelo a una lista nueva o a otra que tengas, o déjalo en esta.",
+    "pickList_other": "Muévelos a una lista nueva o a otra que tengas, o déjalos en esta.",
+    "startNew_one": "Muévelo a una lista nueva o déjalo en esta.",
+    "startNew_other": "Muévelos a una lista nueva o déjalos en esta.",
+    "moveToNew": "Mover a una lista nueva",
+    "leave_one": "Dejarlo aquí",
+    "leave_other": "Dejarlos aquí",
+    "movedToNew_one": "«{{name}}» está completada. {{count}} artículo pasó a una lista nueva",
+    "movedToNew_other": "«{{name}}» está completada. {{count}} artículos pasaron a una lista nueva",
+    "movedTo_one": "«{{name}}» está completada. {{count}} artículo pasó a «{{target}}»",
+    "movedTo_other": "«{{name}}» está completada. {{count}} artículos pasaron a «{{target}}»",
+    "stayed_one": "{{count}} artículo se quedó en «{{name}}»",
+    "stayed_other": "{{count}} artículos se quedaron en «{{name}}»",
+    "notTakenOff": "No se pudieron quitar los artículos de la otra lista",
+    "notBroughtBack": "No se pudieron recuperar los artículos. Siguen en «{{name}}»"
+  },
   "shoppingListPicker": {
     "newListNamePlaceholder": "Nombre de la nueva lista",
     "createAndAddIngredients": "Crear y añadir ingredientes",

@@ -471,15 +471,16 @@ function waitsBehindQueuedWrite(operation: ApolloLink.Operation): boolean {
   const own = pendingWriteOf(operation.getContext(), pendingWrites);
   const rowIds = [
     ...holdsBack(write),
-    ...(own ? pendingWrites.raisedBy(own.id) : []),
+    ...(own ? pendingWrites.orderedOn(own.id) : []),
   ];
   if ([...rowIds, ...dependencyIdsOf(write)].some(id => undelivered.has(id))) {
     return true;
   }
-  // A row an undelivered write raises without naming it, as a cook does a stack.
+  // A row an undelivered write changes or reads without naming it, as a cook
+  // does a stack.
   return queueStore
     .getPendingWrites()
-    .flatMap(({ id }) => pendingWrites.raisedBy(id))
+    .flatMap(({ id }) => pendingWrites.orderedOn(id))
     .some(id => rowIds.includes(id));
 }
 

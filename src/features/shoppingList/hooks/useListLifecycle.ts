@@ -6,6 +6,10 @@ import {
 } from '#entities/shoppingList/domain/shoppingList';
 import { useCompleteShoppingList } from '#features/shoppingList/hooks/mutations/useCompleteShoppingList';
 import { useSetDefaultShoppingList } from '#features/shoppingList/hooks/mutations/useSetDefaultShoppingList';
+import {
+  type MoveTarget,
+  useUnboughtMove,
+} from '#features/shoppingList/hooks/useUnboughtMove';
 import { useMarkListTemplate } from '#features/shoppingList/offline/listStateWrites';
 import { useEditList } from '#features/shoppingList/offline/listWrites';
 import { showListAgain } from '#features/shoppingList/offline/shownList';
@@ -35,6 +39,7 @@ export function useListLifecycle() {
     fallback: t('shoppingListScreens.failedToSaveTemplate'),
     present: 'toast',
   });
+  const move = useUnboughtMove();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
   /** An update of the status, which says nothing of a refusal itself. */
@@ -72,8 +77,14 @@ export function useListLifecycle() {
       : t('shoppingListScreens.restoredToast', { name });
   };
 
-  const putBack = async (list: ListBefore, now: ListStatus): Promise<void> => {
+  /** `bringBack` puts its items back on it, and resolves whether it did. */
+  const putBack = async (
+    list: ListBefore,
+    now: ListStatus,
+    bringBack?: () => Promise<boolean>,
+  ): Promise<void> => {
     if (!(await putIn(list, now))) return;
+    if (bringBack && !(await bringBack())) return;
     // A template is no list to show.
     if (list.status !== 'TEMPLATE') setSelectedShoppingListId(list.id);
     toastService.success(putBackToast(list));
@@ -82,6 +93,16 @@ export function useListLifecycle() {
     const isToShopFrom = list.status !== 'TEMPLATE' && !isInArchive(list);
     if (list.isMyDefault && isToShopFrom) await setAsDefault(list.id);
   };
+
+  const sayWithUndo = (done: string, undo: () => Promise<void>) =>
+    toastService.success(done, {
+      action: {
+        label: t('labels.undo'),
+        onPress: () => {
+          void undo();
+        },
+      },
+    });
 
   /** `write` shows at once, so the List moves off it; a refusal goes back to it. */
   const takeOut = async (
@@ -95,19 +116,53 @@ export function useListLifecycle() {
       showListAgain(list.id);
       return false;
     }
-    toastService.success(done, {
-      action: {
-        label: t('labels.undo'),
-        onPress: () => {
-          void putBack(list, now);
-        },
-      },
-    });
+    sayWithUndo(done, () => putBack(list, now));
+    return true;
+  };
+
+  /**
+   * Completed, with what was not bought moved to `target`, which the caller
+   * shows in its place; a refusal goes back to it. A new list takes over the
+   * viewer's default, as the shop carries on there.
+   */
+  const completeAndMove = async (
+    list: ListBefore & Pick<ListDetail, 'homeId'>,
+    target: MoveTarget,
+  ): Promise<boolean> => {
+    const { id, name } = list;
+    const went = await move.completeAndMove(list, target);
+    if (!went) {
+      showListAgain(id);
+      return false;
+    }
+    const { moved, stayed, undo } = went;
+    const done = [
+      moved === 0
+        ? t('shoppingListScreens.completedToast', { name })
+        : target.isNew
+        ? t('unboughtItems.movedToNew', { count: moved, name })
+        : t('unboughtItems.movedTo', {
+            count: moved,
+            name,
+            target: target.name,
+          }),
+      ...(stayed > 0
+        ? [t('unboughtItems.stayed', { count: stayed, name })]
+        : []),
+    ].join('. ');
+    if (undo) {
+      sayWithUndo(done, () =>
+        putBack(list, 'COMPLETED', () => move.bringBack(id, target, undo)),
+      );
+    } else {
+      toastService.success(done);
+    }
+    if (target.isNew && list.isMyDefault) await setAsDefault(target.id);
     return true;
   };
 
   return {
-    busy: completing || reactivating || marking,
+    busy: completing || reactivating || marking || move.busy,
     /** To shop from again, whatever it was before it was put away. */
     restore: ({ id, name, status }: KeptList) =>
       putBack(
@@ -130,6 +185,7 @@ export function useListLifecycle() {
         completeList(list.id),
         t('shoppingListScreens.completedToast', { name: list.name }),
       ),
+    completeAndMove,
     archive: (list: ListBefore) =>
       takeOut(
         list,

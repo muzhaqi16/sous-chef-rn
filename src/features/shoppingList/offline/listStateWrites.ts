@@ -40,13 +40,15 @@ interface Completion {
   totalCost?: Money | null;
   /** Now unless stated; null keeps the time the server recorded. */
   completedAt?: string | null;
+  /** The list what was not bought moves to; without one it stays. */
+  moveUnboughtTo?: string;
 }
 
 export function useCompleteList(settle: WriteSettle) {
   const { send, sending } = useHeldListWrite(completeShoppingListWrite, settle);
   const complete = async (
     listId: string,
-    { totalCost, completedAt: statedAt }: Completion = {},
+    { totalCost, completedAt: statedAt, moveUnboughtTo }: Completion = {},
   ) => {
     const completedAt =
       statedAt === undefined ? new Date().toISOString() : statedAt;
@@ -58,6 +60,9 @@ export function useCompleteList(settle: WriteSettle) {
           version: list.version,
           completedAt,
           ...(totalPrice && { totalPrice }),
+          ...(moveUnboughtTo && {
+            moveUnboughtToShoppingListId: moveUnboughtTo,
+          }),
         },
         fields: {
           status: ListStatus.Completed,
@@ -82,7 +87,12 @@ export function useReactivateList(settle: WriteSettle) {
     stands(
       await send(listId, list => ({
         input: { id: listId, version: list.version },
-        fields: { status: ListStatus.Active, completedAt: null },
+        // What the shop cost goes with its completion, as the server clears it.
+        fields: {
+          status: ListStatus.Active,
+          completedAt: null,
+          totalPrice: null,
+        },
       })),
     );
   return { reactivate, sending };

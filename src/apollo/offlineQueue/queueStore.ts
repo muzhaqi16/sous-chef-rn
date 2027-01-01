@@ -302,9 +302,13 @@ export class QueueStore {
     for (const m of [...queue].reverse()) {
       const { subjectIds, mintedIds } = queuedSubject(m);
       const mayHaveLanded = mintedIds.length > 0 && heldAsSent(m) !== undefined;
+      // A completed list's moved lines stand on another, whatever becomes of it.
+      const makesRowsElsewhere =
+        mintedIds.length > 0 && !mintedIds.some(id => subjectIds.includes(id));
       const superseded =
         m.userId === deletion.userId &&
         !mayHaveLanded &&
+        !makesRowsElsewhere &&
         (m.status === QueueStatus.PENDING ||
           (m.status === QueueStatus.AUTH_ERROR && mintedIds.length === 0)) &&
         subjectIds.length > 0 &&

@@ -269,6 +269,8 @@ export const PARENT_REFERENCE_KEYS = [
   'homeId',
   'pantryId',
   'shoppingListId',
+  // Where a completed list's unbought lines go: a list just made for them.
+  'moveUnboughtToShoppingListId',
   'shoppingListItemId',
   'afterItemId',
   'beforeItemId',

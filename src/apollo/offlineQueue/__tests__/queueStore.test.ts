@@ -25,6 +25,7 @@ import {
   AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
   BulkUpdateShoppingListItemNotesDocument,
+  CompleteShoppingListDocument,
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
   MoveShoppingItemToPantryDocument,
@@ -582,6 +583,32 @@ describe('QueueStore', () => {
         expect(
           store.getPendingMutationsForUser('user-1').map(m => m.id),
         ).toEqual(['list', 'line', 'bought', 'move', 'delete', 'delete-list']);
+      });
+
+      it('keeps a completion that moved lines to another list', () => {
+        const complete = (id: string, movedLineIds?: string[]) =>
+          makeQueuedMutation({
+            id,
+            ...queuedMutationFor(CompleteShoppingListDocument),
+            variables: { input: { id: 'list-1', version: 1 } },
+            pendingWrite: { id: `write-${id}`, inputs: { movedLineIds } },
+            createdAt: 1_000,
+          });
+        store.addMutation(complete('left'));
+        store.addMutation(complete('moved', ['l-carrots']));
+
+        store.addMutation(
+          makeQueuedMutation({
+            id: 'delete',
+            ...queuedMutationFor(DeleteShoppingListDocument),
+            variables: { input: { id: 'list-1' } },
+            createdAt: 9_000,
+          }),
+        );
+
+        expect(
+          store.getPendingMutationsForUser('user-1').map(m => m.id),
+        ).toEqual(['moved', 'delete']);
       });
 
       it('drops a pending device-minted create together with the delete', () => {

@@ -26,10 +26,20 @@ const CREATE_ROW = gql`
   }
 `;
 
+/** Its result turns on `row-1`, which its input names nowhere. */
+const CLOSE_ROW = gql`
+  mutation CloseRow($input: CloseRowInput!) {
+    closeRow(input: $input) {
+      id
+    }
+  }
+`;
+
 // No replica is open, so each write waits in the queue unshown.
 const TABLE: LocalWriteTable = {
   CreateRow: {},
   SetQuantity: {},
+  CloseRow: { reads: () => ['row-1'] },
   BulkRemoveItemsFromShoppingList: {},
   RecordPantryStockCheck: {},
 };
@@ -377,6 +387,23 @@ describe('PendingWrites', () => {
       expect(second.sent).toHaveLength(1);
       second.answer(applied({ setQuantity: { id: 'row-1' } }));
       await second.result;
+    });
+
+    it('sends a write after an earlier one on a row it reads, refused or not', async () => {
+      const pending = seeded();
+      const first = held(pending, CREATE_ROW, { id: 'row-1' });
+      const closing = held(pending, CLOSE_ROW, { id: 'parent-1' });
+      await Promise.resolve();
+
+      expect(closing.sent).toHaveLength(0);
+
+      first.answer({ status: 'failed', data: undefined });
+      await first.result;
+      await new Promise(resolve => setImmediate(resolve));
+
+      expect(closing.sent).toHaveLength(1);
+      closing.answer(applied({ closeRow: { id: 'parent-1' } }));
+      await closing.result;
     });
 
     it('does not hold a write to another row', async () => {

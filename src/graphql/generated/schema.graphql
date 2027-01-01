@@ -1942,6 +1942,13 @@ input CompleteShoppingListInput {
   completedAt: DateTime
   """The list to complete; the caller needs the right to edit it"""
   id: ID!
+  """
+  Another list, which takes the lines not yet bought: each is added there as
+  addItemsToShoppingList adds one and removed from this list, all with the
+  completion. The caller needs the right to remove lines here and to add them
+  there. Omitted or null, every line stays on this list.
+  """
+  moveUnboughtToShoppingListId: ID
   """The amount spent on the trip, in the list's currency"""
   totalPrice: CurrencyAmountInput
   """The version read; a newer one refuses the write (VERSION_CONFLICT)"""
@@ -1956,8 +1963,14 @@ type CompleteShoppingListPayload implements MutationPayload {
   asked.
   """
   converged: Boolean!
+  """
+  One result per line it held unbought, in list order; empty when no list was named
+  """
+  itemResults: [MoveUnboughtLineOutcome!]!
   """The list, with status COMPLETED"""
   shoppingList: ShoppingList!
+  """The list its unbought lines moved to; null when none was named"""
+  targetShoppingList: ShoppingList
 }
 
 """
@@ -10467,6 +10480,34 @@ input MoveToPantryLineInput {
   shoppingListItemId: ID!
 }
 
+"""
+One unbought line's outcome in completeShoppingList, moved to the list named.
+"""
+type MoveUnboughtLineOutcome implements BatchElementOutcome {
+  """
+  Whether the line moved; one that did not is still on the completed list
+  """
+  didSucceed: Boolean!
+  """Why the line did not move; set exactly when didSucceed is false"""
+  failure: BatchElementFailure
+  """
+  MERGED when the other list already had a line for the item (the quantity is
+  added to it, or a removed or purchased line reused); null when didSucceed is false
+  """
+  outcome: CreateOutcome
+  """
+  The line on the other list: a new one, under an id a client can compute, or
+  the one that list already had for the item. Null when didSucceed is false
+  """
+  shoppingListItem: ShoppingListItem
+  """The line's id on the completed list"""
+  shoppingListItemId: ID!
+  """
+  Whether the line it merged into lost its package size, as AddShoppingListItemOutcome.wasPackageSizeCleared; null when didSucceed is false
+  """
+  wasPackageSizeCleared: Boolean
+}
+
 """Sub-input for multi-unit measurement"""
 input MultiUnitMeasurementInput {
   """
@@ -10614,8 +10655,8 @@ type Mutation {
   Delete many shopping lists at once, each as its own deleteShoppingList: a
   selection cleared in one go is one request, not one per list. The lists that
   can be deleted leave together, and an owner whose default is among them gets
-  their oldest remaining list as the next one; a list that is refused is
-  reported in its result and does not stop the rest.
+  their oldest remaining active list as the next one; a list that is refused
+  is reported in its result and does not stop the rest.
   """
   bulkDeleteShoppingLists(
     """The lists to delete"""
@@ -10706,7 +10747,11 @@ type Mutation {
   ): ChangePasswordResult!
   """Mark user onboarding as complete and send welcome email"""
   completeOnboarding: CompleteOnboardingResult!
-  """Mark a shopping list as completed."""
+  """
+  Mark a shopping list as completed, moving what was not bought to another
+  list when one is named. A list that was its owner's default passes that on
+  to the oldest other active list they can open; with none, it stays the default.
+  """
   completeShoppingList(
     """The list, and when and for how much it was shopped"""
     input: CompleteShoppingListInput!
@@ -11275,7 +11320,11 @@ type Mutation {
     """The recipe, the servings cooked and what to deduct"""
     input: MarkRecipeAsCookedInput!
   ): MarkRecipeAsCookedResult!
-  """Mark a completed shopping list active again."""
+  """
+  Mark a completed shopping list active again: its completedAt and totalPrice
+  are cleared. Lines its completion moved stay on the list they moved to, and
+  a default it passed on stays with that list.
+  """
   markShoppingListAsActive(
     """The list to reopen"""
     input: MarkShoppingListAsActiveInput!
@@ -19047,7 +19096,7 @@ type ShoppingList {
     first: Int = 20
   ): ShoppingListCollaboratorConnection!
   """
-  When the shopping was done, as given to completeShoppingList; null when not given
+  When the shopping was done, as given to completeShoppingList; null when not given, or once the list is ACTIVE or a TEMPLATE again
   """
   completedAt: DateTime
   """How many of the list's items are marked purchased"""
@@ -19100,8 +19149,9 @@ type ShoppingList {
   id: ID!
   """
   Whether the list is marked as a default list. markShoppingListAsDefault
-  sets it and clears it on every other list the caller owns; deleting a
-  default list passes the mark to the owner's oldest remaining list.
+  sets it and clears it on every other list the caller owns. A default list
+  that is deleted, or leaves status ACTIVE, passes the mark to the
+  oldest other active list its owner can open; with none, one not deleted keeps it.
   """
   isDefault: Boolean!
   """
@@ -19237,7 +19287,7 @@ type ShoppingList {
   totalItems: Int!
   """
   The amount actually spent, as recorded by completeShoppingList; null when
-  none was recorded.
+  none was recorded, or once the list is ACTIVE or a TEMPLATE again.
   """
   totalPrice: CurrencyAmount
   """

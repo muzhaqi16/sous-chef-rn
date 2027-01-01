@@ -1417,7 +1417,15 @@ export class QueueManager {
 
   /** The rows it goes in order on: a write sharing one waits for the other. */
   private orderedRowsOf(mutation: QueuedMutation): string[] {
-    return [...this.getAllEntityIds(mutation), ...this.raisedBy(mutation)];
+    const { pendingWrite } = mutation;
+    return [
+      ...this.getAllEntityIds(mutation),
+      ...(pendingWrite
+        ? pendingWritesOf(requireApolloClient().cache).orderedOn(
+            pendingWrite.id,
+          )
+        : []),
+    ];
   }
 
   /**

@@ -31,9 +31,12 @@ import {
   refusedElementsOf,
 } from '#apollo/utils/mutationPayload';
 import {
+  movedLinesOf,
   reconcileBatchMoveReplay,
+  reconcileMovedLinesReplay,
   reconcileShoppingAddReplay,
   reconcileShoppingCreateReplay,
+  tellUnmovedLines,
 } from './replayReconcilers';
 import { ListStatus, StoreDepartment } from '#graphql/generated/schemaTypes';
 import { unitsReadIn } from '#entities/unit/unitData';
@@ -42,6 +45,8 @@ import { restatedFigures } from './lineFigures';
 import { landLines } from './landedLines';
 import { inTheLineUnit } from './replayPreparers';
 import { isRecord } from '#utils/isRecord';
+import { movedLineId } from '#features/shoppingList/utils/movedLineId';
+import { preferredCurrency } from '#store/preferenceAccessors';
 import {
   awaitsPantry,
   boughtQuantity,
@@ -267,6 +272,11 @@ function addLines(
     if (price) priceListIn(edit, listId, price.money.currencyCode);
   }
 }
+
+const lineKey = (id: string): RowKey => ({
+  table: SHOPPING_LIST_ITEM_TABLE.name,
+  id,
+});
 
 const inputOf = (variables: OperationVariables): Record<string, unknown> =>
   isRecord(variables.input) ? variables.input : {};
@@ -537,6 +547,122 @@ const listStateBinding = {
   conflict: listStateConflict,
 };
 
+/** What a completion that moves its unbought lines takes, and what it captures. */
+type CompleteListInputs = EntityFieldsInputs & {
+  /** The account's currency, which a list with none of its own prices in. */
+  accountCurrency?: string;
+  /** The list's lines as it was completed, and the ids of those it moves. */
+  lineIds?: readonly string[];
+  movedLineIds?: readonly string[];
+  now?: string;
+  ownsRows?: boolean;
+};
+
+/** The two lists of a completion that moves its unbought lines. */
+function unboughtMoveOf(
+  variables: OperationVariables,
+): { sourceId: string; targetId: string } | null {
+  const { id, moveUnboughtToShoppingListId: targetId } = inputOf(variables);
+  return typeof id === 'string' && typeof targetId === 'string'
+    ? { sourceId: id, targetId }
+    : null;
+}
+
+/**
+ * An unbought line as its move copies it: what to buy, where and for what. An
+ * estimate stays behind between two currencies, and a store between two homes.
+ */
+const movedCopyOf = (
+  line: ShoppingListItemRow,
+  { source, target }: Record<'source' | 'target', ShoppingListRow>,
+  { accountCurrency, now = '' }: CompleteListInputs,
+): ShoppingListItemFields => {
+  const { fields } = SHOPPING_LIST_ITEM_DEFAULTS;
+  const currencyOf = (list: ShoppingListRow) =>
+    list.currencyCode ?? accountCurrency;
+  return {
+    ...line,
+    id: movedLineId(target.id, line.id),
+    shoppingList: {
+      ...line.shoppingList,
+      id: target.id,
+      version: target.version,
+    },
+    priceEstimate:
+      currencyOf(source) === currencyOf(target)
+        ? line.priceEstimate
+        : fields.priceEstimate,
+    storeInfo:
+      source.homeId === target.homeId ? line.storeInfo : fields.storeInfo,
+    // Priced at the other list's store, which the answer states.
+    suggestedPrice: null,
+    purchaseInfo: fields.purchaseInfo,
+    addedBy: null,
+    lastEditedBy: null,
+    createdAt: now,
+    updatedAt: now,
+    version: fields.version,
+  };
+};
+
+/**
+ * A completion, and the move of what was not bought to another list, as one
+ * write: what is unbought is read as the write applies, so a line ticked
+ * before it stays with its shop.
+ */
+const completeListMutator: RowMutator<CompleteListInputs> = {
+  capture: (read, variables, { ownsRows }) => {
+    const move = unboughtMoveOf(variables);
+    if (!move) return {};
+    const lines = read.select(
+      shoppingListItemRows,
+      eq(shoppingListItemRows.listId, move.sourceId),
+    );
+    return {
+      ownsRows,
+      accountCurrency: preferredCurrency(),
+      now: new Date().toISOString(),
+      lineIds: lines.map(({ id }) => id),
+      movedLineIds: lines
+        .filter(line => !line.isPurchased)
+        .map(({ id }) => movedLineId(move.targetId, id)),
+    };
+  },
+  apply: (edit, write) => {
+    listFieldsMutator.apply(edit, write);
+    const { variables, inputs } = write;
+    const move = unboughtMoveOf(variables);
+    const source = move && edit.read(SHOPPING_LIST_TABLE, move.sourceId);
+    const target = move && edit.read(SHOPPING_LIST_TABLE, move.targetId);
+    if (!source || !target) return;
+    const unbought = edit.select(
+      shoppingListItemRows,
+      and(
+        eq(shoppingListItemRows.listId, source.id),
+        eq(shoppingListItemRows.isPurchased, false),
+      ),
+    );
+    addLines(edit, target.id, {
+      lines: unbought.map(line =>
+        movedCopyOf(line, { source, target }, inputs),
+      ),
+      ownsRows: inputs.ownsRows,
+    });
+    unbought.forEach(({ id }) => edit.remove(SHOPPING_LIST_ITEM_TABLE, id));
+    moveListCounts(edit, source.id, -unbought.length, 0);
+  },
+  // One refused, or bought on another device since, is still on its list.
+  keeps: ({ inputs: { lineIds = [] } }, data) => {
+    const results = movedLinesOf(data);
+    const gone = new Set(
+      results.flatMap(({ lineId, landed }) => (landed ? [lineId] : [])),
+    );
+    return [...lineIds, ...results.map(({ lineId }) => lineId)]
+      .filter(id => !gone.has(id))
+      .map(lineKey);
+  },
+};
+
 /** What each local-first list write changes in the row store. */
 type CompletedMove = { stackRow?: PantryItemFields; ownsRows?: boolean };
 
@@ -710,7 +836,15 @@ export const updateShoppingListWrite = defineRowWrite(
 );
 export const completeShoppingListWrite = defineRowWrite(
   CompleteShoppingListDocument,
-  listStateBinding,
+  {
+    conflict: listStateConflict,
+    rows: completeListMutator,
+    makes: ({ movedLineIds = [] }) => movedLineIds,
+    // A tick still on its way settles first, or its line moves as unbought.
+    reads: ({ lineIds = [] }) => lineIds,
+    mergeReporter: reconcileMovedLinesReplay,
+    settled: tellUnmovedLines,
+  },
 );
 export const markShoppingListAsActiveWrite = defineRowWrite(
   MarkShoppingListAsActiveDocument,
@@ -821,11 +955,6 @@ function linesMovedBy(
 /** Whether a batch move takes the lines it moves off their list. */
 const leavesList = (variables: OperationVariables): boolean =>
   inputOf(variables).shouldRemoveFromList === true;
-
-const lineKey = (id: string): RowKey => ({
-  table: SHOPPING_LIST_ITEM_TABLE.name,
-  id,
-});
 
 /** The pantry a list's batch move stocks: its home's default, as the API picks it. */
 function defaultPantryIdOf(read: RowRead, listId: string): string | undefined {

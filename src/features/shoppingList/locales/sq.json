@@ -387,6 +387,25 @@
     "alreadyInPantry": "Tashmë te qilari yt",
     "removeStockedBody": "Nëse e heq “{{name}}” nga kjo listë, mbetet në qilarin tënd."
   },
+  "unboughtItems": {
+    "title_one": "{{count}} artikull nuk u ble",
+    "title_other": "{{count}} artikuj nuk u blenë",
+    "pickList_one": "Zhvendose te një listë e re ose te një që ke, ose lëre te kjo.",
+    "pickList_other": "Zhvendosi te një listë e re ose te një që ke, ose lëri te kjo.",
+    "startNew_one": "Zhvendose te një listë e re, ose lëre te kjo.",
+    "startNew_other": "Zhvendosi te një listë e re, ose lëri te kjo.",
+    "moveToNew": "Zhvendos te një listë e re",
+    "leave_one": "Lëre këtu",
+    "leave_other": "Lëri këtu",
+    "movedToNew_one": "«{{name}}» u përfundua. {{count}} artikull u zhvendos te një listë e re",
+    "movedToNew_other": "«{{name}}» u përfundua. {{count}} artikuj u zhvendosën te një listë e re",
+    "movedTo_one": "«{{name}}» u përfundua. {{count}} artikull u zhvendos te «{{target}}»",
+    "movedTo_other": "«{{name}}» u përfundua. {{count}} artikuj u zhvendosën te «{{target}}»",
+    "stayed_one": "{{count}} artikull mbeti te «{{name}}»",
+    "stayed_other": "{{count}} artikuj mbetën te «{{name}}»",
+    "notTakenOff": "Artikujt nuk u hoqën dot nga lista tjetër",
+    "notBroughtBack": "Artikujt nuk u kthyen dot. Janë ende te «{{name}}»"
+  },
   "shoppingListPicker": {
     "newListNamePlaceholder": "Emri i listës së re",
     "createAndAddIngredients": "Krijo dhe shto përbërësit",

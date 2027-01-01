@@ -73,7 +73,7 @@ const REPLICA_SEND: { fetchPolicy: 'no-cache' } = { fetchPolicy: 'no-cache' };
 
 /** A write on its way, which a later write to its row or a child of it waits for. */
 interface Sending {
-  /** Each row it names or makes, and each whose version it raises. */
+  /** Each row it names or makes, and each it goes in order on besides. */
   rowIds: readonly string[];
   mintedIds: readonly string[];
   answered: Promise<Answered>;
@@ -256,7 +256,7 @@ export class PendingWrites {
       ...sentAs,
       ...dependencyIdsOf({ mutation: document, variables }),
     ]);
-    const rowIds = [...sentAs, ...this.raisedBy(write.id)];
+    const rowIds = [...sentAs, ...this.orderedOn(write.id)];
     const earlier = [...this.sending.values()].filter(entry =>
       entry.rowIds.some(id => named.has(id) || rowIds.includes(id)),
     );
@@ -365,6 +365,13 @@ export class PendingWrites {
   /** The ids of the rows whose versions a write raises, named by it or not. */
   raisedBy(id: string): readonly string[] {
     return this.holderOf(id)?.raisedBy(id) ?? [];
+  }
+
+  /** The ids of the rows a write goes in order on beyond those it names. */
+  orderedOn(id: string): readonly string[] {
+    const write = this.get(id);
+    const reads = write && this.table[write.operationName]?.reads;
+    return [...this.raisedBy(id), ...(reads ? reads(write.inputs) : [])];
   }
 
   /** What `write` stays in order behind, beyond the rows it names. */
