@@ -14,6 +14,7 @@ import {
   answerKeyOf,
   answersChanged,
   answersOf,
+  isHeldOtherwise,
   type AllergenSeverity,
   type DietarySelection,
   type HeldAnswers,
@@ -109,6 +110,13 @@ export function useDietaryIntake() {
     }
 
     const refusals = new Set<'changed' | 'failed'>();
+    // This step's own saves are left out: the profile may not list them yet.
+    const shownOnly = new Map(
+      [...(shown?.saved ?? [])].filter(([key]) => !own.answers.has(key)),
+    );
+    if (heldRestrictions && isHeldOtherwise(given, shownOnly, existing)) {
+      refusals.add('changed');
+    }
     /** Saves the changes; the answers found taken off elsewhere. */
     const saveAll = async (planned: ReadonlyMap<string, RestrictionChange>) => {
       const keys = new Map([...planned].map(([key, { id }]) => [id, key]));
@@ -171,6 +179,13 @@ export function useDietaryIntake() {
         (await updateDietaryProfile({ religiousDiet }));
       if (stands) own.religiousDiet = religiousDiet;
       else refusals.add('failed');
+    } else if (
+      religiousDiet !== null &&
+      own.religiousDiet === undefined &&
+      editableProfile &&
+      editableProfile.religiousDiet !== religiousDiet
+    ) {
+      refusals.add('changed');
     }
 
     recordDietarySaved(

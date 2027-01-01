@@ -380,7 +380,7 @@ describe('useDietaryIntake', () => {
     ['milder', profileOf([heldDairy('PREFERENCE')])],
     ['no longer there', takenOff('r-dairy')],
   ])(
-    'leaves an answer nobody touched as another device made it: %s',
+    'leaves an answer nobody touched as another device made it, and says so: %s',
     async (_, change) => {
       const server = queueing();
       const result = intake(server, {
@@ -393,7 +393,7 @@ describe('useDietaryIntake', () => {
       const outcome = await save(result, dairy('INTOLERANCE'), shown);
 
       expect(restrictionSaves(server)).toEqual([]);
-      expect(outcome).toBe('saved');
+      expect(outcome).toBe('changed');
     },
   );
 
@@ -440,14 +440,19 @@ describe('useDietaryIntake', () => {
     ]);
   });
 
-  it('leaves a religious diet nobody touched as another device set it', async () => {
+  it('leaves a religious diet nobody touched as another device set it, and says so', async () => {
     const server = queueing();
     const result = intake(server, { religiousDiet: 'KOSHER' });
     const shown = result.current.held;
     await changesElsewhere(profileOf([], 'HALAL'));
 
-    await save(result, { ...NONE, religiousDiet: 'KOSHER' }, shown);
+    const outcome = await save(
+      result,
+      { ...NONE, religiousDiet: 'KOSHER' },
+      shown,
+    );
 
+    expect(outcome).toBe('changed');
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
     expect(result.current.held?.religiousDiet).toBe('HALAL');
   });

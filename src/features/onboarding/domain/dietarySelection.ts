@@ -94,6 +94,23 @@ export const addOf = (
 });
 
 /**
+ * Whether an answer the step showed, left as it was by the person, is held
+ * another way or not at all. A diet is shown without its severity.
+ */
+export const isHeldOtherwise = (
+  given: ReadonlyMap<string, GivenAnswer>,
+  shown: ReadonlyMap<string, SavedAnswer>,
+  held: ReadonlyMap<string, SavedAnswer>,
+): boolean =>
+  [...shown].some(([key, { severity }]) => {
+    const answer = given.get(key);
+    if (!answer) return false;
+    const row = held.get(key);
+    if (answer.severity === null) return !row;
+    return answer.severity === severity && row?.severity !== severity;
+  });
+
+/**
  * What the person changed, by answer. Only what the step showed or has saved
  * since (`known`) is changed or removed, from the severity known; an answer it
  * never showed that is `held` already is only ever made stricter.
