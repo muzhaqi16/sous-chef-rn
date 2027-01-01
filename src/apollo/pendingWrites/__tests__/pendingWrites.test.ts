@@ -255,41 +255,43 @@ describe('PendingWrites', () => {
     });
     it.each([
       [
-        'a change to that row refused as its create was',
+        'a change to each row refused as its own create was',
         RecordPantryStockCheckDocument,
         {
           pantryId: 'pantry-1',
-          entries: ['row-9', 'row-1', 'row-2'].map(pantryItemId => ({
+          entries: ['row-9', 'row-1', 'row-2', 'row-8'].map(pantryItemId => ({
             pantryItemId,
             answer: 'ALL_GONE',
             version: 1,
           })),
         },
         new Map([
-          [0, failing('ITS_CREATE')],
+          [0, failing('CREATE_OF_9')],
           [2, failing('ITS_OWN')],
+          [3, failing('CREATE_OF_8')],
         ]),
       ],
       [
-        'a removal of that row not refused',
+        'a removal of one never made not refused',
         BulkRemoveItemsFromShoppingListDocument,
-        { shoppingListId: 'list-1', ids: ['row-9', 'row-1', 'row-2'] },
+        { shoppingListId: 'list-1', ids: ['row-9', 'row-1', 'row-2', 'row-8'] },
         new Map([[2, failing('ITS_OWN')]]),
       ],
     ])(
       'says what became of each row of a batch in the place it was made with, %s',
       async (_which, document, input, refusedElements) => {
         const pending = seeded();
-        const create = held(pending, CREATE_ROW, { id: 'row-9' });
+        const creates = ['9', '8'].map(row => ({
+          ...held(pending, CREATE_ROW, { id: `row-${row}` }),
+          failure: failing(`CREATE_OF_${row}`),
+        }));
         await Promise.resolve();
         const batch = held(pending, document, input);
 
-        create.answer({
-          status: 'failed',
-          data: undefined,
-          failure: failing('ITS_CREATE'),
-        });
-        await create.result;
+        for (const { answer, result, failure } of creates) {
+          answer({ status: 'failed', data: undefined, failure });
+          await result;
+        }
         await new Promise(resolve => setImmediate(resolve));
         batch.answer({
           ...applied({}),

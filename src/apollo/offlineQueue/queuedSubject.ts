@@ -227,16 +227,19 @@ export function withoutSubjects(
     : { ...write.variables, input: { ...fields, [key]: kept } };
 }
 
-/** Each place in a write's batch, and whether `withoutSubjects` takes it out. */
-export function placesDropped(
+/** The row `withoutSubjects` takes out at each place of a write's batch; null where one stays. */
+export function rowsDropped(
   write: { mutation: DocumentNode; variables: QueuedMutation['variables'] },
   drop: ReadonlySet<string>,
-): boolean[] {
+): (string | null)[] {
   const subject = subjectOf(write.mutation);
   const fields: unknown = write.variables.input;
   const value = isRecord(fields) ? fields[subject.key ?? 'id'] : undefined;
   return Array.isArray(value)
-    ? value.map((row: unknown) => isNamedIn(drop, row, subject))
+    ? value.map((row: unknown) => {
+        const id = entryId(row, subject);
+        return isId(id) && drop.has(id) ? id : null;
+      })
     : [];
 }
 
