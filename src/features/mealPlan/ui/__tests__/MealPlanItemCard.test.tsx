@@ -74,6 +74,30 @@ describe('MealPlanItemCard', () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    ['its serving has none', null, '4 servings · 500 cal', 'Protein 24 g'],
+    ['its serving has them', 520, '4 servings', '520 kcal · Protein 24 g'],
+  ])(
+    'states one serving, and the calories once: %s',
+    (_, calories, details, serving) => {
+      const planned = meal({
+        recipe: null,
+        customMealName: 'Pasta Night',
+        servings: 4,
+        calories: 500,
+      });
+      renderOnDevice(
+        <MealPlanItemCard
+          item={planned}
+          nutrition={{ calories, protein: 24, carbs: null, fat: null }}
+        />,
+      );
+
+      expect(screen.getByText(details)).toBeTruthy();
+      expect(screen.getByText(serving)).toBeTruthy();
+    },
+  );
+
   // Today lists meals with no section heading and no actions.
   it('reads as one meal, named by its meal type, with nothing to press', () => {
     renderOnDevice(<MealPlanItemCard item={meal()} mealTypeLabel="Dinner" />, {

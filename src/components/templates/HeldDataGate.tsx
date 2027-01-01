@@ -1,7 +1,7 @@
 import React from 'react';
 import { useReplicaState } from '#hooks/app/useReplicaState';
 import { CollapsingHeroDetail } from './CollapsingHeroDetail';
-import { Screen, type ScreenHeaderConfig, type ScreenProps } from './Screen';
+import { Screen, type ScreenHeaderConfig } from './Screen';
 
 type HeldDataGateProps = {
   testID?: string;
@@ -10,14 +10,12 @@ type HeldDataGateProps = {
   | {
       /** The screen's own header, so the blocking state sits where it would. */
       header: ScreenHeaderConfig;
-      width?: ScreenProps['width'];
       hero?: undefined;
     }
   | {
       /** A hero screen's bar, drawn under the status bar as its content is. */
       hero: { title: string; onBack: () => void };
       header?: undefined;
-      width?: undefined;
     }
 );
 
@@ -28,7 +26,6 @@ type HeldDataGateProps = {
  */
 export const HeldDataGate: React.FC<HeldDataGateProps> = ({
   header,
-  width,
   hero,
   testID,
   children,
@@ -50,7 +47,6 @@ export const HeldDataGate: React.FC<HeldDataGateProps> = ({
   return (
     <Screen
       header={header}
-      width={width}
       scroll="none"
       testID={testID}
       state={{ value: 'unavailable', onRetry: retry, onReset: reset }}

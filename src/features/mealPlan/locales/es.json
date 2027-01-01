@@ -52,9 +52,6 @@
   "weekStrip": {
     "dayWithMeals": "{{weekday}} {{day}}, comidas planificadas"
   },
-  "weekView": {
-    "outsidePlan": "Fuera de este plan"
-  },
   "mealPlanItem": {
     "recipeUnavailable": "Receta no disponible",
     "recipeNotHeld": "La receta aparecerá con conexión",

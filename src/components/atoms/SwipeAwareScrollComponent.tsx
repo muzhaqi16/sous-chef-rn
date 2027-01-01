@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { ScrollViewInstance, ScrollViewProps } from 'react-native';
+import type { ScrollViewProps } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { commonStyles } from '#styles/commonStyles';
@@ -21,8 +21,6 @@ interface SwipeAwareScrollComponentProps extends ScrollViewProps {
   clearsKeyboard?: boolean;
   /** `window` on a page that runs the window's whole width (`Screen`'s `width`). */
   width?: 'page' | 'window';
-  /** A callback, as the two hosts' instances differ past what a scroll view has. */
-  ref?: React.RefCallback<ScrollViewInstance>;
 }
 
 /**

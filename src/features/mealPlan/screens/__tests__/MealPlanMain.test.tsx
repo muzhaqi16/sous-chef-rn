@@ -910,102 +910,92 @@ describe('the calendar and the meals', () => {
   });
 });
 
-describe('the week on a tablet', () => {
-  /** Thursday 17 December 2026, in a week from Monday the 14th. */
-  const THURSDAY = '2026-12-17';
-  const day = (dateKey: string) =>
-    within(screen.getByTestId(mealPlanTestIDs.weekDay(dateKey)));
-  const addTo = (dateKey: string) =>
-    t('addMealSheet.addToDay', {
-      day: formatWeekdayMonthDay(fromDateKey(dateKey)),
-    });
+describe('a day on a tablet', () => {
+  const TABLET = { width: 834, height: 1194 };
+  const TOMORROW = toDateKey(addDays(TODAY, 1));
+  const LASAGNA_SERVING = '500 kcal · Protein 30 g · Carbs 40 g · Fat 12 g';
+  const servingOnItsRow = () =>
+    screen.queryByRole('button', { name: new RegExp(LASAGNA_SERVING) });
+  /** Shown only while the day's nutrition is open. */
+  const dayNutrition = () => screen.queryByText(t('nutritionSummary.dayBasis'));
 
-  beforeEach(() => {
-    const noon = fromDateKey(THURSDAY);
-    noon.setHours(12);
-    clockAt(noon);
-    windowIs({ width: 834, height: 1194 });
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  it('shows every day with its meals, each taking an add of its own, and the + a day in view', async () => {
-    const server = await openPlans(undefined, {
-      plans: aMealPlan({
-        id: 'plan-1',
-        startsOn: '2026-12-14',
-        endsOn: '2026-12-25',
-        meals: [
-          aPlannedMeal({
-            id: 'mpi-tue',
-            plannedOn: '2026-12-15',
-            mealType: 'LUNCH',
-            recipe: { id: 'recipe-1' },
-            customMealName: null,
-          }),
-          aPlannedMeal({
-            id: 'mpi-fri',
-            plannedOn: '2026-12-18',
-            mealType: 'LUNCH',
-            recipe: null,
-            customMealName: 'Leftovers',
-          }),
-        ],
-      }),
-      seed: [theSaves({ recipeId: 'recipe-1', card: { name: 'Lasagna' } })],
-    });
-    const user = userEvent.setup();
-    expect(day('2026-12-15').getByText('Lasagna')).toBeVisible();
-    expect(day('2026-12-18').getByText('Leftovers')).toBeVisible();
-    expect(day(THURSDAY).getByText(t('emptyDay.title'))).toBeVisible();
-
-    await user.press(day('2026-12-16').getByLabelText(addTo('2026-12-16')));
-    await user.press(screen.getByRole('button', { name: t('labels.dinner') }));
-    await user.press(
-      screen.getByRole('button', {
-        name: t('a11y.quickAdd', { name: 'Lasagna' }),
+  /** Lasagna today and nothing tomorrow, with the server's figures. */
+  const openWithFigures = async () => {
+    const server = await openPlans(
+      new EdgeServer().answers(MealPlanFiguresDocument, {
+        mealPlan: {
+          id: 'plan-1',
+          mealPlanItemsConnection: {
+            edges: [
+              {
+                node: {
+                  id: 'mpi-1',
+                  usedPantryItems: [],
+                  nutrition: {
+                    calories: 500,
+                    proteinGrams: 30,
+                    carbsGrams: 40,
+                    fatGrams: 12,
+                  },
+                },
+              },
+            ],
+          },
+        },
       }),
     );
-    expect(day('2026-12-16').getByText('Lasagna')).toBeVisible();
-    await server.requested(CreateMealPlanItemDocument);
-    expect(inputsSent(server, CreateMealPlanItemDocument)).toEqual([
-      expect.objectContaining({ mealType: 'DINNER', plannedOn: '2026-12-16' }),
-    ]);
+    await server.answered(MealPlanFiguresDocument);
+  };
 
-    // Today is selected, and not in the week shown.
-    await user.press(screen.getByLabelText(t('a11y.nextWeek')));
+  it("has the day's nutrition open beside its meals, an empty day keeping a place for each", async () => {
+    windowIs(TABLET);
+    await openWithFigures();
+    const user = userEvent.setup();
+
     expect(
-      day('2026-12-26').getByText(t('weekView.outsidePlan')),
+      screen.getByRole('header', { name: t('nutritionSummary.title') }),
     ).toBeVisible();
+    expect(dayNutrition()).toBeVisible();
+    expect(servingOnItsRow()).toBeVisible();
+
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.weekStripDay(TOMORROW)),
+    );
+    expect(screen.getByText(t('emptyDay.title'))).toBeVisible();
+    expect(dayNutrition()).not.toBeOnTheScreen();
+    expect(screen.getByText(t('nutritionSummary.dailyAverages'))).toBeVisible();
+
+    await user.press(
+      screen.getByRole('button', {
+        name: t('labels.addNamed', { name: t('labels.lunch') }),
+      }),
+    );
     expect(
-      day('2026-12-26').queryByLabelText(addTo('2026-12-26')),
-    ).not.toBeOnTheScreen();
-    await pressAdd();
-    expect(screen.getByText(addTo('2026-12-21'))).toBeVisible();
+      screen.getByText(
+        t('addMealSheet.addToDay', {
+          day: formatWeekdayMonthDay(addDays(TODAY, 1)),
+        }),
+      ),
+    ).toBeVisible();
   });
 
-  it('puts as many days on a line as the window fits, and keeps the week through a turn', async () => {
-    await openPlans(undefined, {
-      plans: aMealPlan({
-        id: 'plan-1',
-        startsOn: '2026-12-14',
-        endsOn: '2026-12-25',
-        meals: [],
-      }),
-    });
-    await userEvent.setup().press(screen.getByLabelText(t('a11y.nextWeek')));
-    const monday = () =>
-      screen.getByTestId(mealPlanTestIDs.weekDay('2026-12-21'));
-    expect(monday()).toHaveStyle({ width: '50%' });
+  it.each([
+    ['half a tablet on its side', { width: 597, height: 834 }],
+    ['a phone on its side', { width: 915, height: 411 }],
+    ['text too large for two columns', { ...TABLET, fontScale: 1.4 }],
+  ])('folds it over the meals, as on a phone: %s', async (_where, window) => {
+    windowIs(TABLET);
+    await openWithFigures();
 
-    windowIs({ width: 1194, height: 834 });
-    expect(monday()).toHaveStyle({ width: '33.33%' });
+    windowIs(window);
+    expect(dayNutrition()).not.toBeOnTheScreen();
+    expect(servingOnItsRow()).not.toBeOnTheScreen();
+    expect(screen.getByText('Lasagna')).toBeVisible();
 
-    // Half of a tablet on its side.
-    windowIs({ width: 640, height: 800 });
-    expect(monday()).toHaveStyle({ width: '100%' });
+    await userEvent
+      .setup()
+      .press(screen.getByText(t('nutritionSummary.title')));
+    expect(dayNutrition()).toBeVisible();
   });
 });
 

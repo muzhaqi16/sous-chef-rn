@@ -51,24 +51,15 @@ re-reads the figures):
 ```
 Screen  (title = active plan name, tap opens the plan selector;
          actions: OfflineStatusPill, cart, bookmark, ellipsis)
-├── MealPlanDayView                   one day: on a phone, and for the month on a tablet
-│   ├── PlanCalendar                  in a short window it scrolls with the meals
-│   │   ├── WeekStrip | MonthCalendar
-│   │   └── CalendarToggleBar         week ↔ month
-│   └── DayMealList
-│       └── MealScroll                SwipeAwareScrollComponent + ThemedRefreshControl
-│           ├── PlanOverview
-│           │   ├── PlanDinnersCard   opens the week planner; see Planning a week of dinners
-│           │   └── NutritionSummaryCard  the day's nutrition per serving, then the plan's; offline, "shows once online"
-│           ├── EmptyDayState         selected day has no meals
-│           └── MealTypeSection       one per MealType group, "+" adds to that type
-│               └── MealPlanItemCard  checkbox, swipe-to-delete, tap → RecipeDetail
-├── MealPlanWeekView                  or every day of the week: on a tablet
-│   ├── PlanCalendar                  a pressed date scrolls to its day
-│   └── WeekDays
-│       └── MealScroll
-│           ├── PlanOverview          the plan's average leads the nutrition
-│           └── a block per day       its calories and "+", over a MealPlanItemCard per meal
+├── MealPlanDayView
+│   ├── WeekStrip | MonthCalendar     in a short window these two scroll with the meals
+│   ├── CalendarToggleBar             week ↔ month
+│   └── DayMealList                   SwipeAwareScrollComponent + ThemedRefreshControl
+│       ├── PlanDinnersCard           opens the week planner; see Planning a week of dinners
+│       ├── NutritionSummaryCard      the day's nutrition per serving, then the plan's; offline, "shows once online"
+│       ├── EmptyDayState             selected day has no meals, on a phone
+│       └── MealTypeSection           one per MealType group, "+" adds to that type
+│           └── MealPlanItemCard      checkbox, swipe-to-delete, tap → RecipeDetail
 ├── AddMealSheet                      titled with the day it adds to
 ├── SaveAsTemplateSheet
 ├── TemplateBrowserSheet → TemplatePreviewSheet
@@ -79,11 +70,14 @@ Screen  (title = active plan name, tap opens the plan selector;
 └── AnimatedItemSelector              plan selector, MealPlanFilterBar as list header
 ```
 
-`useLargeWindow` decides between the two views: a window at least 600 wide and 480
-tall shows the week, so a phone on its side keeps the day. The week puts as many days
-on a line as fit with a meal's row as wide as on a phone (two from 704, three from
-1048), by style alone, so turning the tablet keeps the week and mounts nothing again.
-It opens with today in view. A day the plan doesn't cover says so and offers no add.
+A tablet shows the same one day, with its nutrition standing open beside the meals
+(`NutritionPanel`, the same `NutritionFigures` as the card) and each row stating one
+serving of its meal. Breakfast, lunch, snack and dinner keep their places there on any
+day: one with no meal is an `EmptyMealPlace`, which adds one. `useHasSidePane` decides: a window at
+least 696 wide and 480 tall, wider as the text is larger, so a phone on its side and
+half a tablet fold the nutrition over the meals as an upright phone does. The pane
+keeps its place while the figures load, and without an account, which has none, there
+is no pane.
 
 The active plan is resolved by `useActiveMealPlan`: the persisted
 `selectedMealPlanId`, then `useMealPlans`' `currentPlan` (active today → nearest
@@ -104,8 +98,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealPlanFigures`                                              | `MealPlanFigures` online, re-read when the server changes the plan (`useScopeServerState`)   |
 | `useActiveMealPlan`                                               | Picks the plan the screen shows and drops a pick that is gone (above)                        |
 | `useMealPlanCalendar`                                             | Selected date, week/month mode, week navigation clamped to the plan's range                  |
-| `useDailyMeals`                                                   | The selected day's meals, grouped by `MealType` (`domain/dayMeals.ts`)                       |
-| `useWeekMeals`                                                    | Each day of the week in view: whether the plan covers it, and its meals in the day's order   |
+| `useDailyMeals`                                                   | Filters items to the selected day, groups by `MealType`, sorts by name                       |
 | `useMealPlanItemActions`                                          | Local-first create / toggle-completed / delete of meals                                      |
 | `useMealAdd`                                                      | Whether a meal can be added to the plan on screen, and why not                               |
 | `useMealPlanItemHandlers`                                         | Adds a meal to a day; opens a planned meal's recipe, ticks, cooks or deletes it              |
@@ -182,9 +175,9 @@ fatGrams: Float
 `shouldDeductFromPantry`; its `meal` is optional.
 
 `MealType`: `BREAKFAST`, `BRUNCH`, `LUNCH`, `SNACK`, `DINNER`, `DESSERT` — the order
-a day's meals take, by name within each (`mealSlotsOf`). In the day view, once a day
-has any meal, the Breakfast, Lunch, Dinner and Snack sections always show (empty ones
-included); Brunch and Dessert show only when they hold a meal.
+`useDailyMeals` groups in. Once a day has any meal, the Breakfast, Lunch, Dinner and
+Snack sections always show (empty ones included); Brunch and Dessert show only when
+they hold a meal.
 
 ## User flows
 
@@ -205,9 +198,7 @@ template, new template).
 
 1. Pick a date on `WeekStrip` / `MonthCalendar`.
 2. Open `AddMealSheet` from the tab-bar add button (defaults to the meal for the time of day), a section's
-   "+" (pre-selects that type), `EmptyDayState`, or a day's "+" in the week view. There the
-   tab-bar button adds to a day on screen (`dayToAddTo`): the picked one, else today, else
-   the week's first day in the plan.
+   "+" or, on a tablet, its `EmptyMealPlace` (both pre-select that type).
 3. The sheet names the day it adds to and shows:
    - meal-type chips;
    - a `SearchBar` (500 ms debounce);
@@ -221,7 +212,7 @@ template, new template).
      `upsertExternalRecipe`, then the recipe it returns is added;
    - `EmptyState` for no saved recipes or no results.
 4. `useMealPlanItemHandlers` calls `createItem` with `meal: { recipeId }` or
-   `meal: { customMealName }` and that day.
+   `meal: { customMealName }` and the selected date.
 
 ### Adding a recipe from RecipeDetail
 
@@ -544,15 +535,12 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 
 | File                                                                 | Role                                                     |
 | -------------------------------------------------------------------- | -------------------------------------------------------- |
-| `src/features/mealPlan/screens/MealPlanMain.tsx`                     | Tab root: day or week view, every sheet, plan selector   |
+| `src/features/mealPlan/screens/MealPlanMain.tsx`                     | Tab root: calendar, day list, every sheet, plan selector |
 | `src/features/mealPlan/screens/CreateMealPlanScreen.tsx`             | Create-plan form                                         |
 | `src/features/mealPlan/screens/MealTemplateBuilderScreen.tsx`        | Create / edit a template                                 |
 | `src/features/mealPlan/components/AddMealSheet.tsx`                  | Saved recipes, custom meal, recipe search                |
 | `src/features/mealPlan/ui/AddToMealPlanSheet/AddToMealPlanSheet.tsx` | Add a given recipe to a plan, date and meal type         |
 | `src/features/mealPlan/components/DayMealList.tsx`                   | Day view grouped by meal type                            |
-| `src/features/mealPlan/components/MealPlanWeekView.tsx`              | Week view: every day with its meals, on a tablet         |
-| `src/features/mealPlan/components/WeekDays.tsx`                      | The week's layout and scroll, its skeleton's too         |
-| `src/features/mealPlan/domain/dayMeals.ts`                           | A day's order of meals, and the day an add goes to       |
 | `src/features/mealPlan/ui/MealPlanItemCard.tsx`                      | Meal row: completion, delete, nutrition and pantry badge |
 | `src/features/mealPlan/screens/WeekPlannerScreen.tsx`                | The week planner: answers, proposed week, accept         |
 | `src/features/mealPlan/hooks/useWeekPlanner.ts`                      | The planner's state, reads and writes                    |

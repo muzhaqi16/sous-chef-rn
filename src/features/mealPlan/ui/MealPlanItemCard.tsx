@@ -11,12 +11,15 @@ import { Text } from '#components/atoms/Text';
 import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem';
 import { ListItem } from '#components/molecules/ListItem';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import type { ServingNutrition } from '#entities/mealPlan/domain/planFigures';
 import { usePlannedRecipe } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import {
   plannedMealDetails,
   plannedMealName,
+  servingNutritionText,
 } from '#features/mealPlan/utils/plannedMealText';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
@@ -26,6 +29,8 @@ interface MealPlanItemCardProps {
   mealTypeLabel?: string;
   /** Cooking it took stock from the pantry, as the server last said. */
   pantryUpdated?: boolean;
+  /** One serving of it, stated under its details where the row has the room. */
+  nutrition?: ServingNutrition | null;
   onToggleCompleted?: (
     id: string,
     isCompleted: boolean,
@@ -41,6 +46,7 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
   item,
   mealTypeLabel,
   pantryUpdated = false,
+  nutrition,
   onToggleCompleted,
   onPress,
   onDelete,
@@ -75,8 +81,12 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
 
   const leftElement = <RowThumbnail uri={recipe.card?.imageUrl} />;
 
+  const nutritionText = firstNonBlank(
+    nutrition && servingNutritionText(nutrition, t),
+  );
   const metaText = plannedMealDetails(
-    item,
+    // Stated once, by its serving where that holds them.
+    { ...item, calories: nutrition?.calories == null ? item.calories : null },
     { mealTypeLabel, totalTimeMinutes: recipe.card?.totalTimeMinutes },
     t,
   );
@@ -104,6 +114,7 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
     name,
     item.isCompleted && t('labels.done'),
     metaText,
+    nutritionText,
     hasPantryDeductions && t('mealPlanItem.pantryUpdated'),
   );
   const handlePress = onPress ? () => onPress(item.id) : undefined;
@@ -118,6 +129,7 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
           title={name}
           titleNumberOfLines={1}
           subtitle={subtitle}
+          note={nutritionText}
           isPurchased={item.isCompleted}
           onPress={handlePress}
           accessibilityLabel={accessibilityLabel}
@@ -146,6 +158,7 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
             title={name}
             titleNumberOfLines={1}
             subtitle={subtitle}
+            note={nutritionText}
             isPurchased={item.isCompleted}
           />
         )}
