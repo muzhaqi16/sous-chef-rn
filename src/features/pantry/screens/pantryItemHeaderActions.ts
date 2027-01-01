@@ -27,10 +27,7 @@ interface PantryItemHeaderActionsOptions {
   /** Nothing was matched to the catalog, so there is no match to correct. */
   withoutAccount: boolean;
   actions: UsePantryItemDetailActionsResult;
-  cart: Pick<
-    ReturnType<typeof useStockCart>,
-    'isOffered' | 'isAdding' | 'busy'
-  >;
+  cart: Pick<ReturnType<typeof useStockCart>, 'refusal' | 'isAdding' | 'busy'>;
   onAddToList: () => void;
   onEdit: () => void;
   openSheet: (sheet: PantryItemSheet) => void;
@@ -55,12 +52,13 @@ export function pantryItemHeaderActions({
   const sole = permissions.canEditItems ? solePackage(batches) : null;
 
   return [
-    ...(permissions.canAddItems && cart.isOffered
+    ...(permissions.canAddItems
       ? [
           {
             icon: 'cart-outline',
             accessibilityLabel: t('labels.addToShoppingList'),
             onPress: onAddToList,
+            disabledReason: cart.refusal,
             loading: cart.isAdding || cart.busy,
             testID: pantryTestIDs.itemAddToListButton,
           } satisfies HeaderAction,

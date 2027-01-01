@@ -174,7 +174,7 @@ const FilteredPantryItemsContent: React.FC<
       itemCart: itemCartRect,
       headerCart: headerCartRect,
     },
-    canStart: filteredItems.length > 0 && !loading,
+    canStart: filteredItems.length > 0 && !loading && !cart.refusal,
     isPaused: !isScreenFocused,
   });
 
@@ -191,21 +191,20 @@ const FilteredPantryItemsContent: React.FC<
   const rowActions = {
     onItemPress: (id: string) => toPantryItemDetail({ itemId: id }),
     ...usePantryRowActions({ ...jobs, handleEditItem, handleDeleteItem }),
-    ...(cart.isOffered && { onItemAddToList: cart.add }),
+    onItemAddToList: cart.add,
   };
 
-  const headerRightActions: HeaderAction[] | undefined = cart.isOffered
-    ? [
-        {
-          icon: 'cart-outline',
-          accessibilityLabel: t('labels.addToShoppingList'),
-          onPress: cart.addAll,
-          loading: cart.busy,
-          testID: pantryTestIDs.addAllLowStockButton,
-          onMeasure: setHeaderCartRect,
-        },
-      ]
-    : undefined;
+  const headerRightActions: HeaderAction[] = [
+    {
+      icon: 'cart-outline',
+      accessibilityLabel: t('labels.addToShoppingList'),
+      onPress: cart.addAll,
+      disabledReason: cart.refusal,
+      loading: cart.busy,
+      testID: pantryTestIDs.addAllLowStockButton,
+      onMeasure: setHeaderCartRect,
+    },
+  ];
 
   return (
     <SubScreen
@@ -216,7 +215,7 @@ const FilteredPantryItemsContent: React.FC<
       // The list starts the page; its content takes the lead-in.
       leadIn={false}
     >
-      <PantryActionsProvider actions={rowActions}>
+      <PantryActionsProvider actions={rowActions} cartRefusal={cart.refusal}>
         <View style={styles.list}>
           {/* An earlier sibling, so the rows draw over it as they show. */}
           {dataState === 'loading' ? (

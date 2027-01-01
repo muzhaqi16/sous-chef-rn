@@ -35,6 +35,7 @@ import {
 } from '#/test-utils/builders/feed';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import {
   ACTIVATION_REACHED,
   RECIPE_OPENED,
@@ -812,13 +813,18 @@ describe('food that has run out', () => {
     ]);
   });
 
-  it('has no cart for a member who may not add to the chosen list', async () => {
+  it('tells a guest of the chosen list why its cart can’t add to it', async () => {
     useStore.setState({ selectedShoppingListId: 'list-1' });
     renderPantryTab({ pantries: [stocked], role: 'GUEST' });
     await pickPlace('outOfStock');
 
-    expect(screen.getByText('Rice')).toBeVisible();
-    expect(screen.queryByLabelText(t('labels.addToShoppingList'))).toBeNull();
+    const why = t('cart.noAddPermission', { listName: 'Groceries' });
+    const [cart] = screen.getAllByLabelText(
+      accessibilityLabelOf(t('labels.addToShoppingList'), why),
+    );
+    fireEvent.press(cart!);
+
+    expect(toastService.info).toHaveBeenCalledWith(why);
   });
 
   it('counts as newly added once it is bought again, with no connection too', async () => {

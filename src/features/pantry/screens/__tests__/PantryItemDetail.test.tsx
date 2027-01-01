@@ -703,6 +703,23 @@ describe('adding it to the shopping list', () => {
     expect(saidRecorded()).toEqual([]);
   });
 
+  it('says why when the list worked in takes nothing from the person', async () => {
+    const shared = aShoppingList({
+      id: 'list-1',
+      name: 'Groceries',
+      owner: { id: 'user-2', name: 'Ana' },
+      collaborators: [{ personId: 'user-1' }],
+    });
+    const server = await openDetail({ lists: [shared] });
+
+    add();
+
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('cart.noAddPermission', { listName: 'Groceries' }),
+    );
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+  });
+
   it('asks for a list to add to when there is none', async () => {
     const server = await openDetail();
 

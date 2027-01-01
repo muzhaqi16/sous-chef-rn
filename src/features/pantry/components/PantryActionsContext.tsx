@@ -40,16 +40,23 @@ const actionsContext = createActionsContext<PantryItemActions>(
 // to change either half.
 const SwipeableContext = createContext<SwipeableCoordination | null>(null);
 
+interface PantryListValues {
+  /** The unit system the rows read amounts in. */
+  readingSystem: ReadingSystem;
+  /** Why no row's cart can run. */
+  cartRefusal?: string;
+}
+
 // Read once for the list, not once per row: each row would otherwise watch the
 // settings query on its own.
-const readingSystemContext = createValueContext<ReadingSystem>(
-  'PantryReadingSystem',
-);
+const listValuesContext =
+  createValueContext<PantryListValues>('PantryListValues');
 
 export const PantryActionsProvider: React.FC<{
   children: ReactNode;
   actions: PantryItemActions;
-}> = ({ children, actions }) => {
+  cartRefusal?: string;
+}> = ({ children, actions, cartRefusal }) => {
   const { handleSwipeableWillOpen } = useSwipeableCoordinator();
   const readingSystem = useReadingSystem();
 
@@ -58,16 +65,16 @@ export const PantryActionsProvider: React.FC<{
       <SwipeableContext.Provider
         value={{ onSwipeableWillOpen: handleSwipeableWillOpen }}
       >
-        <readingSystemContext.Provider value={readingSystem}>
+        <listValuesContext.Provider value={{ readingSystem, cartRefusal }}>
           {children}
-        </readingSystemContext.Provider>
+        </listValuesContext.Provider>
       </SwipeableContext.Provider>
     </actionsContext.Provider>
   );
 };
 
-/** The unit system the list's rows read amounts in. Throws outside the provider. */
-export const usePantryReadingSystem = readingSystemContext.useValue;
+/** What the list reads for its rows. Throws outside the provider. */
+export const usePantryListValues = listValuesContext.useValue;
 
 /** Throws outside a `PantryActionsProvider`. */
 export const usePantryActions = (): PantryActionsContextValue => {

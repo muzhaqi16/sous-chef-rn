@@ -179,7 +179,7 @@ export const PantryContent = ({
     onItemFixCount,
     onItemFreeze,
     onItemStillGood,
-    onItemAddToList: cart.isOffered ? cart.add : undefined,
+    onItemAddToList: isOutOfStock ? cart.add : undefined,
   };
 
   // `hasRealContent` latches `app_fully_drawn_ms` and reads raw
@@ -245,7 +245,7 @@ export const PantryContent = ({
     : [styles.listContent, { paddingBottom: scrollClearance }];
 
   return (
-    <PantryActionsProvider actions={itemActions}>
+    <PantryActionsProvider actions={itemActions} cartRefusal={cart.refusal}>
       <View style={styles.container}>
         <ListWithControls
           controls={

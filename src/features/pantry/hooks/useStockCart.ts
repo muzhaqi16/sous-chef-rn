@@ -53,12 +53,15 @@ export function useStockCart({ rows, skip = false }: Options) {
     }
   };
 
-  // The cart writes to a shopping list, so that list's permission decides, and
-  // only a known refusal withholds it: with no list yet, the cart asks.
-  const isRefused = permissions.resolved && !permissions.canAddItems;
-
   return {
-    isOffered: !skip && !isRefused,
+    /**
+     * Why the cart can't run: the list it writes to takes nothing from the
+     * person. Only a known refusal says so: with no list yet, the cart asks.
+     */
+    refusal:
+      shoppingList && permissions.resolved && !permissions.canAddItems
+        ? t('cart.noAddPermission', { listName: shoppingList.name })
+        : undefined,
     add: (stack: StackToRestock) => {
       const list = lists.find(({ id }) => id === listId);
       if (list) void addTo(list, stack);

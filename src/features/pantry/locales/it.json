@@ -172,6 +172,9 @@
     "recentAsc": "Prima i meno recenti",
     "recentDesc": "Prima i più recenti"
   },
+  "cart": {
+    "noAddPermission": "Non hai il permesso di aggiungere articoli a “{{listName}}”"
+  },
   "filteredPantry": {
     "tutorialAddSubtitle": "Tocca per aggiungere questo articolo alla tua lista della spesa",
     "tutorialAddAllTitle": "Aggiungi tutto in una volta",

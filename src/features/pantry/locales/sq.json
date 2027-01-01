@@ -172,6 +172,9 @@
     "recentAsc": "Më të vjetrat së pari",
     "recentDesc": "Më të rejat së pari"
   },
+  "cart": {
+    "noAddPermission": "Nuk ke leje të shtosh artikuj te «{{listName}}»"
+  },
   "filteredPantry": {
     "tutorialAddSubtitle": "Trokit për të shtuar këtë artikull në listën e blerjeve",
     "tutorialAddAllTitle": "Shto të gjitha menjëherë",

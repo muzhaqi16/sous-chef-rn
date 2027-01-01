@@ -7,6 +7,8 @@ import { useTranslation } from '#i18n';
 
 interface PantryRowCartProps {
   onPress: () => void;
+  /** Why the list worked in takes no food from here. */
+  disabledReason?: string;
   /** Where it is, for a tour that points at it. */
   onMeasure?: (rect: TargetRect) => void;
 }
@@ -14,6 +16,7 @@ interface PantryRowCartProps {
 /** Adds a row's food to a shopping list, after its amount. */
 export const PantryRowCart: React.FC<PantryRowCartProps> = ({
   onPress,
+  disabledReason,
   onMeasure,
 }) => {
   const { t } = useTranslation('pantry');
@@ -26,6 +29,7 @@ export const PantryRowCart: React.FC<PantryRowCartProps> = ({
         size="sm"
         tone="primary"
         onPress={onPress}
+        disabledReason={disabledReason}
         accessibilityLabel={t('labels.addToShoppingList')}
         pulled
       />

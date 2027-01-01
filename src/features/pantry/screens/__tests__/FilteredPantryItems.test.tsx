@@ -166,7 +166,7 @@ const headerCart = () => screen.getByTestId(pantryTestIDs.addAllLowStockButton);
 /** The carts on the rows, not the header's. */
 const rowCarts = () =>
   screen
-    .queryAllByLabelText(addLabel())
+    .queryAllByLabelText(addLabel(), { exact: false })
     .filter(cart => cart.props.testID !== pantryTestIDs.addAllLowStockButton);
 
 beforeEach(() => {
@@ -456,11 +456,23 @@ describe('the cart', () => {
     );
   });
 
-  it('is withheld from a guest of the chosen list', async () => {
-    openScreen({ role: 'GUEST' });
+  it.each([
+    ['a row', () => rowCarts()[0]!],
+    ['the header', headerCart],
+  ])(
+    'tells a guest of the chosen list why %s can’t add to it',
+    async (_where, cart) => {
+      const server = openScreen({ role: 'GUEST' });
 
-    expect(screen.queryByLabelText(addLabel())).not.toBeOnTheScreen();
-  });
+      expect(cart()).toBeDisabled();
+      fireEvent.press(cart());
+
+      expect(toastService.info).toHaveBeenCalledWith(
+        t('cart.noAddPermission', { listName: 'Groceries' }),
+      );
+      expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+    },
+  );
 
   it('adds from the header every row the view shows, and no other, in one request, each named as it shows', async () => {
     useStore.setState({ selectedShoppingListId: null });
