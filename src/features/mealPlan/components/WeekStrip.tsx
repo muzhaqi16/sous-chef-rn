@@ -215,11 +215,11 @@ const styles = StyleSheet.create(theme => ({
     flex: 1,
     flexDirection: 'row',
   },
-  // Each day takes the touch across an equal seventh of the row, the drawn day
-  // centred in it and narrowing with it: a sheet's gutters on a narrow phone
-  // leave less than seven full days between the arrows.
+  // Each day takes the touch across its share of the row: its name's width plus
+  // an equal part of what is left. The drawn day is centred in it and holds no
+  // minimum: in a sheet on a narrow phone seven full days don't fit.
   daySlot: {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'flex-start',
@@ -238,8 +238,8 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.sm,
   },
   dayItemFitted: {
-    width: 40,
-    flexShrink: 1,
+    flexGrow: 1,
+    maxWidth: 40,
   },
   dayItemScrolling: {
     paddingHorizontal: theme.spacing.sm,

@@ -202,7 +202,7 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
   },
   daySlot: {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'flex-start',
@@ -212,8 +212,8 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.sm,
     borderRadius: theme.radii.lg,
     borderCurve: 'continuous',
-    width: 40,
-    flexShrink: 1,
+    flexGrow: 1,
+    maxWidth: 40,
   },
   dayItemSelected: {
     backgroundColor: theme.colors.primary,
