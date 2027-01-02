@@ -347,6 +347,7 @@ export const PantryContent = ({
                       </View>
                     ) : null
                   }
+                  ListFooterComponentStyle={styles.listFooter}
                   ListFooterComponent={
                     !footerVisible ? null : isEmpty ? (
                       <PantryEmptyState
@@ -419,6 +420,10 @@ const styles = StyleSheet.create(theme => ({
   },
   entries: {
     gap: theme.layout.stackGap,
+  },
+  // Holds the empty state alone, which centres in what the list leaves.
+  listFooter: {
+    flexGrow: 1,
   },
   // No lead-in: the controls above hold the gap to the rows.
   listContent: {

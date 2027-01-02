@@ -600,6 +600,12 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   `activeOffsetY` and `failOffsetX`, its own props, so a sideways move fails the
   sheet's pan and stays with what is under the finger. `failOffsetX` is twice
   `activeOffsetY`, so a slanted swipe down still moves the sheet.
+- **A sheet never reaches the very top.** When the window changes its size
+  (a turn, a resized iPad window), gorhom sets the sheet's new place without
+  animating, and that step skips a place of exactly 0, the top of a sheet
+  taller than the window. The themed `BottomSheetModal` gives it
+  `maxDynamicContentSize`, a small gap short of the window, so the place is
+  never 0. (5.2.14)
 - **What changes while a sheet is open is read under its portal.**
   `BottomSheetModal` sends its content through gorhom's portal, which hands
   the host new children in an effect, so a re-render of the owner that gives
@@ -645,9 +651,12 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   tour away until the next session; End marks every step shown.
 - **`ThemedTextInput` in a sheet.** A plain RN `TextInput` leaves the sheet
   blind to the keyboard: gorhom's keyboard handling waits on an input telling
-  it of its focus, as `SheetTextInput` does with
+  it of its focus, as `SheetTextInput` does through `useSheetKeyboard`. On
+  Android it hands over the focus as
   [gorhom's own handlers](https://gorhom.dev/react-native-bottom-sheet/keyboard-handling)
-  moved to the UI thread. It throws outside a sheet, so `ThemedTextInput`
+  do, moved to the UI thread. On iOS it gives gorhom how much of the window the
+  keyboard covers, since gorhom takes the window to fill the screen and an
+  iPad's may not. It throws outside a sheet, so `ThemedTextInput`
   asks gorhom where it renders (`useInBottomSheet`, over
   `useBottomSheetInternal(true)`, `null` outside a sheet), and every kit input,
   search field and counter is right in any sheet mode with no prop; one ref

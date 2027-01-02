@@ -27,7 +27,16 @@ const planWithPasta = () =>
 
 const renderCooking = (seed: readonly Seed[] = []) =>
   renderHookOnDevice(
-    () => usePlannedMealCook({ ...useMealPlan('plan-1'), startedFrom: 'plan' }),
+    () => {
+      const { mealPlan, meals, refetch } = useMealPlan('plan-1');
+      const { toggleOn, cook } = usePlannedMealCook({
+        meals,
+        planOf: () => mealPlan,
+        refetch,
+        startedFrom: 'plan',
+      });
+      return { toggle: toggleOn(mealPlan), cook };
+    },
     {
       seed: [
         anAccount(),

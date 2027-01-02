@@ -14,14 +14,14 @@ const CORE_MEAL_TYPES: readonly MealType[] = [
   'SNACK',
 ];
 
-export interface MealTypeGroup {
+export interface MealTypeGroup<Meal extends PlannedMeal = PlannedMeal> {
   mealType: MealType;
   label: string;
-  items: PlannedMeal[];
+  items: Meal[];
 }
 
-export function useDailyMeals(
-  meals: readonly PlannedMeal[],
+export function useDailyMeals<Meal extends PlannedMeal>(
+  meals: readonly Meal[],
   selectedDate: Date,
 ) {
   const { t } = useTranslation('mealPlan');
@@ -41,7 +41,7 @@ export function useDailyMeals(
     '';
 
   // Grouped by meal type in its defined order, by name within a type.
-  const dailyMeals: MealTypeGroup[] = MEAL_TYPE_ORDER.map(mealType => ({
+  const dailyMeals: MealTypeGroup<Meal>[] = MEAL_TYPE_ORDER.map(mealType => ({
     mealType,
     label: t(MEAL_TYPE_LABEL_KEYS[mealType]),
     items: dayMeals

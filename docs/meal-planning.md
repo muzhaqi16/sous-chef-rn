@@ -85,8 +85,16 @@ way. Without an account, which has no figures, neither is there.
 
 The active plan is resolved by `useActiveMealPlan`: the persisted
 `selectedMealPlanId`, then `useMealPlans`' `currentPlan` (active today → nearest
-upcoming → the first held). A plan the person can no longer reach is taken off the
-device by the feed, and a pick of it is cleared from the store.
+upcoming → the first held), by the rules in `domain/planInView.ts`. A picked plan
+that covers today stays picked. One that doesn't is shown for the day it was picked
+(`mealPlanPickedOn`), then gives way to the current plan, if there is one. A plan the
+person can no longer reach is taken off the device by the feed, and a pick of it is
+cleared from the store.
+
+A home's plans may cover the same days, so Today lists the day's meals of every plan
+covering it, each naming its plan when there are several. "See plan" there, and a
+reminder of planned meals, open the tab on the plan of the meal they show, at today:
+the route's `planId` picks it (`useLinkedId`).
 
 Edit controls (tab-bar add button, checkbox, swipe-delete, "+") render only when
 `useMealPlanPermissions(plan).canEdit` is true. Permissions follow the home-linked
@@ -100,7 +108,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealPlans`                                                    | The held plans, newest first, and `currentPlan`                                              |
 | `useMealPlan`                                                     | One held plan and its meals; loading while the feed can still bring it                       |
 | `useMealPlanFigures`                                              | `MealPlanFigures` online, re-read when the server changes the plan, and with each resync     |
-| `useActiveMealPlan`                                               | Picks the plan the screen shows and drops a pick that is gone (above)                        |
+| `useActiveMealPlan`                                               | Picks the plan the screen shows and drops a pick that is gone or over (above)                |
 | `useMealPlanCalendar`                                             | Selected date, week/month mode, week navigation clamped to the plan's range                  |
 | `useDailyMeals`                                                   | Filters items to the selected day, groups by `MealType`, sorts by name                       |
 | `useMealPlanItemActions`                                          | Local-first create / toggle-completed / delete of meals                                      |
@@ -118,6 +126,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Don't suggest", and accepting it           |
 | `useWeekPlannerOffer`                                             | Whether the Plan tab offers the planner for the week in view                                 |
 | `useMealPlanPermissions`                                          | `canEdit`, `canDelete`, `canDuplicate`, `canGenerateShoppingList`, `canSaveAsTemplate`       |
+| `useCanEditPlan`                                                  | `canEdit` of any held plan, where several are on screen or to choose from                    |
 | `useMealPlanSelectorConfig`                                       | Config for the plan selector (rows, create / from template / new template actions)           |
 
 ## GraphQL
@@ -134,7 +143,7 @@ create, update and delete mutations for plans, templates and their meals; each i
 NotFoundError | ValidationError`); hooks settle them with `settleMutation` /
 `appliedPayload`.
 
-**Read online, never held.** `MealPlanFigures` (nutrition, goal progress, spend, used
+**Read online, never held.** `MealPlanFigures` (each meal's nutrition, spend, used
 pantry items, generated lists) is read at the server's largest page of meals
 (`MEALS_PAGE_SIZE`, a variable: a literal `first` multiplies the server's cost limit),
 with the later pages after it, as a full month has more meals than one. All of it is
@@ -142,6 +151,15 @@ read again when a feed page or a write's answer lands a row of the plan, and wit
 resync, so figures missed offline show once the API is back; until a page lands, its
 meals keep their last figures (`cache/typePolicies.ts`).
 `MealTemplateUsage` is read once for every card when the template browser shows them.
+
+**Averages and goals.** The plan's daily averages and its progress towards the person's
+goals are worked out on the device (`src/entities/mealPlan/domain/planFigures.ts`) from
+each meal's nutrition, the held meals and the held dietary profile; goals show only where
+the plan tracks the person's own. An average leaves out the days that state nothing. A
+goal is for a whole day, so only full days are scored: breakfast, lunch and dinner planned
+(brunch stands for the first two), each stating every nutrient with a goal. With no full
+day the planned meals show as their share of the goal, with no score and never "Under";
+"Over" shows either way, since more food cannot undo it.
 
 **A planned recipe is held.** Every recipe a held plan or template names is in its
 planner's RECIPE reach, so a meal's recipe card and the list derive read its rows. Until

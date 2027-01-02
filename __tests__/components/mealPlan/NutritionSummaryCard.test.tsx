@@ -11,10 +11,7 @@ type NutritionSummary = React.ComponentProps<
 const makeSummary = (
   overrides: Partial<NutritionSummary> = {},
 ): NutritionSummary => ({
-  avgDailyCalories: 2000,
-  avgDailyProtein: 80,
-  avgDailyCarbs: 250,
-  avgDailyFat: 70,
+  dailyAverage: { calories: 2000, protein: 80, carbs: 250, fat: 70 },
   totalMeals: 21,
   mealsWithNutrition: 18,
   coveragePercentage: 85.7,
@@ -26,6 +23,9 @@ const renderCard = (nutritionSummary: NutritionSummary) =>
     <NutritionSummaryCard
       nutritionSummary={nutritionSummary}
       unread="Couldn't load this"
+      goals={null}
+      goalProgress={null}
+      onSetGoals={() => {}}
     />,
   );
 

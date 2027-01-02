@@ -247,7 +247,7 @@ describe('ShoppingListItemDetail', () => {
     expect(
       screen.getByText(t('labels.typicalFor', { concept: 'bread' })),
     ).toBeTruthy();
-    expect(screen.queryByText(t('dietary.nutritionGoals'))).toBeNull();
+    expect(screen.queryByText(t('labels.nutrition'))).toBeNull();
     await inLanguage('es', () => {
       expect(
         screen.getByText(t('labels.typicalFor', { concept: 'pan' })),

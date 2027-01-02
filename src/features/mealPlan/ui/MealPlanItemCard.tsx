@@ -27,6 +27,8 @@ interface MealPlanItemCardProps {
   item: PlannedMeal;
   /** The meal it is, such as "Dinner", where no section heading says so. */
   mealTypeLabel?: string;
+  /** The plan it is on, where meals of several show together. */
+  planName?: string;
   /** Cooking it took stock from the pantry, as the server last said. */
   pantryUpdated?: boolean;
   /** One serving of it, stated under its details where the row has the room. */
@@ -45,6 +47,7 @@ interface MealPlanItemCardProps {
 export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
   item,
   mealTypeLabel,
+  planName,
   pantryUpdated = false,
   nutrition,
   onToggleCompleted,
@@ -87,7 +90,11 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
   const metaText = plannedMealDetails(
     // Stated once, by its serving where that holds them.
     { ...item, calories: nutrition?.calories == null ? item.calories : null },
-    { mealTypeLabel, totalTimeMinutes: recipe.card?.totalTimeMinutes },
+    {
+      mealTypeLabel,
+      totalTimeMinutes: recipe.card?.totalTimeMinutes,
+      planName,
+    },
     t,
   );
 

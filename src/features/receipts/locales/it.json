@@ -17,8 +17,8 @@
     "saved": {
       "title": "Scontrino salvato",
       "body": "Viene conservato solo il testo dello scontrino, senza i numeri di carta e fedeltà.",
-      "bodyText": "Il telefono non è riuscito a leggere da solo questo scontrino, quindi il suo testo viene inviato per essere letto, senza i numeri di carta e fedeltà.",
-      "bodyDevice": "Letto sul telefono, quindi non è stato inviato nulla. I numeri di carta e fedeltà vengono rimossi da ciò che viene conservato.",
+      "bodyText": "Il dispositivo non è riuscito a leggere da solo questo scontrino, quindi il suo testo viene inviato per essere letto, senza i numeri di carta e fedeltà.",
+      "bodyDevice": "Letto sul dispositivo, quindi non è stato inviato nulla. I numeri di carta e fedeltà vengono rimossi da ciò che viene conservato.",
       "review_one": "Rivedi {{count}} articolo",
       "review_other": "Rivedi {{count}} articoli",
       "reading": "Individuo i prodotti…",
@@ -33,8 +33,8 @@
       "tooLongBody": "È stato conservato solo il testo. Scansionalo in due parti per individuare i prodotti.",
       "limitedTitle": "Raggiunto il limite di scontrini di oggi",
       "limitedBody": "Il testo è stato conservato. Riapri questo scontrino dopo {{time}} per individuarne i prodotti.",
-      "bodyPhoto": "Il telefono non è riuscito a leggere da solo questo scontrino, quindi la sua foto è stata inviata così com'è per essere letta. La foto viene eliminata appena letta.",
-      "bodyPhotoMasked": "Il telefono non è riuscito a leggere da solo questo scontrino, quindi la sua foto è stata inviata per essere letta, con i numeri di carta, i numeri di socio e i nomi coperti. La foto viene eliminata appena letta.",
+      "bodyPhoto": "Il dispositivo non è riuscito a leggere da solo questo scontrino, quindi la sua foto è stata inviata così com'è per essere letta. La foto viene eliminata appena letta.",
+      "bodyPhotoMasked": "Il dispositivo non è riuscito a leggere da solo questo scontrino, quindi la sua foto è stata inviata per essere letta, con i numeri di carta, i numeri di socio e i nomi coperti. La foto viene eliminata appena letta.",
       "photoNotReadTitle": "La foto non è stata letta",
       "photoNotReadBody": "Non è stato conservato nulla. Scansiona di nuovo lo scontrino per riprovare.",
       "unavailableTitle": "La lettura degli scontrini non è disponibile ora",
@@ -47,7 +47,7 @@
       "failedTitle_other": "{{count}} righe non sono state aggiunte",
       "failedBody": "{{names}}. Apri la revisione per vedere perché, correggile e aggiungile di nuovo.",
       "queuedTitle": "Verranno aggiunti quando tornerai online",
-      "queuedBody": "Gli articoli sono già nella dispensa e vengono registrati quando il telefono si riconnette."
+      "queuedBody": "Gli articoli sono già nella dispensa e vengono registrati quando il dispositivo si riconnette."
     },
     "replace": {
       "title": "Sostituire lo scontrino salvato?",
@@ -56,7 +56,7 @@
     },
     "photo": {
       "title": "Scatta invece una foto",
-      "body": "Questo telefono non può scansionare documenti. Fotografa lo scontrino in piano e con una buona luce, oppure scegli una foto già scattata."
+      "body": "Questo dispositivo non può scansionare documenti. Fotografa lo scontrino in piano e con una buona luce, oppure scegli una foto già scattata."
     },
     "review": {
       "title": "Scontrino",
@@ -170,15 +170,15 @@
     },
     "photoSend": {
       "title": "Inviare la foto per leggerla?",
-      "body": "Questo telefono non è riuscito a leggere il testo dello scontrino. Con il tuo consenso, la foto viene inviata così com'è a {{appName}} per essere letta, poi eliminata.",
+      "body": "Questo dispositivo non è riuscito a leggere il testo dello scontrino. Con il tuo consenso, la foto viene inviata così com'è a {{appName}} per essere letta, poi eliminata.",
       "send": "Invia la foto",
       "dontSend": "Non inviare",
       "offline": "Connettiti a internet per inviare la foto.",
       "sending": "Invio della foto…"
     },
     "photoConsent": {
-      "title": "Inviare le foto degli scontrini che il telefono non riesce a leggere?",
-      "body": "Le foto si leggono con più precisione del testo. I numeri di carta che il telefono trova vengono coperti prima, e le foto vengono eliminate appena lette. La tua risposta vale su tutti i dispositivi in cui hai effettuato l'accesso al tuo account, e puoi cambiarla in Impostazioni app.",
+      "title": "Inviare le foto degli scontrini che il dispositivo non riesce a leggere?",
+      "body": "Le foto si leggono con più precisione del testo. I numeri di carta trovati vengono coperti prima, e le foto vengono eliminate appena lette. La tua risposta vale su tutti i dispositivi in cui hai effettuato l'accesso al tuo account, e puoi cambiarla in Impostazioni app.",
       "bodyUnmasked": "Le foto si leggono con più precisione del testo. Viene inviato lo scontrino intero, che viene eliminato appena letto. La tua risposta vale su tutti i dispositivi in cui hai effettuato l'accesso al tuo account, e puoi cambiarla in Impostazioni app.",
       "send": "Invia le foto",
       "textOnly": "Solo testo"

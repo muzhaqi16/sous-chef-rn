@@ -21,7 +21,7 @@ import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useFoodDislikes } from '#features/profile/hooks/useFoodDislikes';
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
 import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
-import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
+import { NutritionGoalsSheet } from '#features/profile/ui/NutritionGoalsSheet';
 import { Text } from '#components/atoms/Text';
 import { Loading } from '#components/molecules/Loading';
 import { motion } from '#theme/motion';
@@ -47,11 +47,6 @@ export const DietaryProfileScreen: React.FC = () => {
   const handleSaveCookingPrefs = (values: DietaryProfileChanges) => {
     sheets.close('cookingPreferences');
     void updateDietaryProfile(values, t('cookingPreferences.updateFailed'));
-  };
-
-  const handleSaveMacros = (values: DietaryProfileChanges) => {
-    sheets.close('macroTargets');
-    void updateDietaryProfile(values, t('macroTargets.updateFailed'));
   };
 
   // Gate on "nothing to show", not on `loading` — `cache-and-network` reports
@@ -167,7 +162,7 @@ export const DietaryProfileScreen: React.FC = () => {
           )}
         </View>
       </Animated.View>
-      {/* Macro Targets Section (Advanced) */}
+      {/* Nutrition Goals Section */}
       <Animated.View
         entering={FadeIn.duration(motion.timing.SLOW).delay(150)}
         layout={LinearTransition}
@@ -175,7 +170,7 @@ export const DietaryProfileScreen: React.FC = () => {
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <Text role="bodyStrong" tone="secondary">
-              {t('dietary.macroTargets')}
+              {t('macroTargets.title')}
             </Text>
             <IconButton
               name="create-outline"
@@ -231,17 +226,10 @@ export const DietaryProfileScreen: React.FC = () => {
         onSave={handleSaveCookingPrefs}
         initialValues={{ maxCookTimeMinutes: profile.maxCookTimeMinutes }}
       />
-      {/* Macro Targets Sheet */}
-      <MacroTargetsSheet
+      {/* Nutrition Goals Sheet */}
+      <NutritionGoalsSheet
         visible={sheets.active?.type === 'macroTargets'}
         onClose={() => sheets.close('macroTargets')}
-        onSave={handleSaveMacros}
-        initialValues={{
-          calorieTarget: profile.calorieTarget,
-          proteinTarget: profile.proteinTarget,
-          carbsTarget: profile.carbsTarget,
-          fatTarget: profile.fatTarget,
-        }}
       />
     </SubScreen>
   );

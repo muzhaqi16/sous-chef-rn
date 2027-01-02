@@ -2,7 +2,12 @@
   "barcodeScanner": {
     "closeScanner": "Close scanner",
     "flashOn": "Turn flash on",
-    "flashOff": "Turn flash off"
+    "flashOff": "Turn flash off",
+    "noFlash": "This device has no flash",
+    "needsFullScreen": {
+      "title": "The camera needs the full screen",
+      "body": "Make the app fill the screen to scan."
+    }
   },
   "barcode": {
     "itemNotFound": "Item not found",

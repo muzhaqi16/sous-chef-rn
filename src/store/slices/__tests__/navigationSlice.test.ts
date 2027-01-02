@@ -1,5 +1,6 @@
 import { createTestStore } from '#/test-utils/createTestStore';
 import type { DeepLinkAction } from '../navigationSlice';
+import { todayKey } from '#utils/dateUtils';
 
 describe('navigationSlice', () => {
   describe('initial state', () => {
@@ -34,10 +35,14 @@ describe('navigationSlice', () => {
       expect(store.getState().selectedShoppingListId).toBe('list-1');
     });
 
-    it('sets selectedMealPlanId', () => {
+    it('sets selectedMealPlanId with the day it was picked', () => {
       const store = createTestStore();
       store.getState().setSelectedMealPlanId('plan-1');
       expect(store.getState().selectedMealPlanId).toBe('plan-1');
+      expect(store.getState().mealPlanPickedOn).toBe(todayKey());
+
+      store.getState().setSelectedMealPlanId(null);
+      expect(store.getState().mealPlanPickedOn).toBeNull();
     });
   });
 

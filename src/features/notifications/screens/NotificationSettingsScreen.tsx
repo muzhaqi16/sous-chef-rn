@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { errorService } from '#services/errorService';
-import { View, Platform, Linking } from 'react-native';
+import { View } from 'react-native';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { StyleSheet } from 'react-native-unistyles';
@@ -226,35 +226,7 @@ export const NotificationSettingsScreen: React.FC = () => {
           icon="notifications-off"
           iconLibrary="Ionicons"
           variant="warning"
-          onPress={() => {
-            alertService.alert(
-              t('notifications.enableTitle'),
-              t('notifications.enableMessage'),
-              [
-                { text: t('labels.cancel'), style: 'cancel' },
-                {
-                  text: t('labels.openSettings'),
-                  onPress: () => {
-                    if (Platform.OS === 'ios') {
-                      void Linking.openURL('app-settings:').catch(error =>
-                        logger.warn(
-                          'Opening the system settings failed',
-                          error,
-                        ),
-                      );
-                    } else {
-                      void Linking.openSettings().catch(error =>
-                        logger.warn(
-                          'Opening the system settings failed',
-                          error,
-                        ),
-                      );
-                    }
-                  },
-                },
-              ],
-            );
-          }}
+          onPress={() => handleSettingChange('isPushEnabled', true)}
           showChevron
         />
       )}

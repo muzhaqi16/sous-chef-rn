@@ -64,7 +64,6 @@
     "removeRestrictionConfirm": "Vuoi davvero rimuovere questa restrizione alimentare?",
     "removeRestrictionFailed": "Impossibile rimuovere la restrizione",
     "minutes": "minuti",
-    "macroTargets": "Obiettivi macro (avanzato)",
     "macroTargetsEmpty": "Nessun obiettivo impostato",
     "cookTimeEmpty": "Nessun limite di tempo",
     "dailyCalories": "Calorie giornaliere",
@@ -83,7 +82,7 @@
     "brandColor": "Colore del marchio",
     "density": "Densità",
     "fontScale": "Dimensione del testo",
-    "fontScaleDesc": "Regola in questa app la dimensione del testo del telefono",
+    "fontScaleDesc": "Regola in questa app la dimensione del testo del dispositivo",
     "highContrast": "Contrasto elevato",
     "highContrastDesc": "Aumenta il contrasto di testo e bordi per l'accessibilità"
   },
@@ -365,7 +364,7 @@
   },
   "receipts": {
     "photoSetting": {
-      "title": "Invia le foto degli scontrini che il telefono non riesce a leggere",
+      "title": "Invia le foto degli scontrini che il dispositivo non riesce a leggere",
       "description": "Si leggono in modo più preciso dalle foto, che vengono eliminate dopo la lettura. Se disattivato, viene inviato solo il testo dello scontrino."
     }
   }

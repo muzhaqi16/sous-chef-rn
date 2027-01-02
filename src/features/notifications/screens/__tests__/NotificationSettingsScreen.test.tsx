@@ -131,6 +131,14 @@ async function focus() {
   });
 }
 
+/** Presses the blocked-push banner, named by its title, then its subtitle. */
+const pressBanner = () =>
+  userEvent.setup().press(
+    screen.getByRole('button', {
+      name: new RegExp(`^${t('notifications.disabledTitle')}`),
+    }),
+  );
+
 const switchFor = (key: string) =>
   screen.getByTestId(notificationsTestIDs.settingSwitch(key));
 
@@ -228,15 +236,21 @@ describe('push', () => {
     await openSettings({ preferences: { isPushEnabled: true } });
     await focus();
 
-    await userEvent.setup().press(
-      // The banner is named by its title, then its subtitle.
-      screen.getByRole('button', {
-        name: new RegExp(`^${t('notifications.disabledTitle')}`),
-      }),
-    );
+    await pressBanner();
     await answerAlert(t('labels.openSettings'));
 
     expect(Linking.openURL).toHaveBeenCalledWith('app-settings:');
+  });
+
+  it('asks the OS from the banner where this device was never asked', async () => {
+    osNotificationPermission();
+    await openSettings({ preferences: { isPushEnabled: true } });
+
+    await pressBanner();
+
+    expect(notifee.requestPermission).toHaveBeenCalledTimes(1);
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(screen.queryByText(t('notifications.disabledTitle'))).toBeNull();
   });
 
   it('shows no blocked-push banner while push is off', async () => {

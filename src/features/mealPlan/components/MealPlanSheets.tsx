@@ -18,6 +18,7 @@ import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
+import { NutritionGoalsSheet } from '#features/profile/ui/NutritionGoalsSheet';
 
 export type MealPlanSheet =
   /** `day` is the day it adds to, as a `YYYY-MM-DD` key. */
@@ -34,6 +35,10 @@ interface MealPlanSheetsProps {
   figures: MealPlanFigures;
   permissions: ReturnType<typeof useMealPlanPermissions>;
   items: MealPlanItemHandlers;
+  /** The person's nutrition goals are open, over the plan or its settings. */
+  settingGoals: boolean;
+  onSetGoals: () => void;
+  onCloseGoals: () => void;
   /** Opens the week planner from the plan's menu; absent where it is not offered. */
   onPlanDinners?: () => void;
 }
@@ -45,6 +50,9 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   figures,
   permissions,
   items,
+  settingGoals,
+  onSetGoals,
+  onCloseGoals,
   onPlanDinners,
 }) => {
   const { toShoppingListMain } = useAppNavigation();
@@ -112,6 +120,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         permissions={permissions}
         onClose={() => close('settings')}
         onPlanDinners={onPlanDinners}
+        onSetGoals={onSetGoals}
         onDuplicate={() => open({ type: 'duplicate' })}
         onSaveAsTemplate={() => open({ type: 'saveTemplate' })}
         onDelete={deleteMealPlan}
@@ -129,6 +138,9 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         }}
         loading={duplicating}
       />
+
+      {/* Over the plan's settings, which show the progress once it is saved. */}
+      <NutritionGoalsSheet visible={settingGoals} onClose={onCloseGoals} />
 
       <PlannedMealCook {...items.cook} />
     </>

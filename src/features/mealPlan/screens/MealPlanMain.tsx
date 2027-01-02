@@ -14,7 +14,9 @@ import {
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState } from '#hooks/app/useDataState';
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
+import type { StaticScreenProps } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useLinkedId } from '#hooks/navigation/useLinkedId';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import { useTabBarSetters } from '#context/TabBarActionsContext';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
@@ -22,7 +24,6 @@ import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useWeekPlannerOffer } from '#features/mealPlan/hooks/useWeekPlannerOffer';
 import { useMealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
-import { useSetNutritionGoals } from '#features/mealPlan/screens/useSetNutritionGoals';
 import { useActiveMealPlan } from '#features/mealPlan/hooks/useActiveMealPlan';
 import { useMealAdd } from '#features/mealPlan/hooks/useMealAdd';
 import { useMealPlanItemHandlers } from '#features/mealPlan/hooks/useMealPlanItemHandlers';
@@ -38,14 +39,7 @@ import {
 import { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { MealPlanSkeleton } from '#features/mealPlan/components/skeletons/MealPlanSkeleton';
-import {
-  useSelectedMealPlanId,
-  useSetSelectedMealPlanId,
-} from '#store/useAppStore';
-import {
-  useHeldMealPlan,
-  usePlannedMeals,
-} from '#entities/mealPlan/mealPlanData';
+import { useSetSelectedMealPlanId } from '#store/useAppStore';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
@@ -60,14 +54,9 @@ const noop = () => {};
  *  again while the plan list is still arriving; only the second is the screen. */
 const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
   const { t } = useTranslation('mealPlan');
-  // The loaded header and strip over the plan it opens on: the pick, else the
-  // current plan (`useActiveMealPlan`).
-  const selectedMealPlanId = useSelectedMealPlanId();
+  // The loaded header and strip over the plan it opens on.
   const { currentPlan } = useMealPlans();
-  const { plan } = useHeldMealPlan(
-    selectedMealPlanId ?? currentPlan?.id ?? null,
-  );
-  const meals = usePlannedMeals(plan?.id ?? null);
+  const { mealPlan: plan, meals } = useActiveMealPlan(currentPlan?.id ?? null);
   const { canGenerateShoppingList } = useMealPlanPermissions(plan);
   const pane = useNutritionPane();
   const headerActions: BarAction[] = [];
@@ -110,7 +99,9 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
 
 /** Gates the heavy work behind DeferredScreen: the skeleton paints instantly and
  *  MealPlanMainInner mounts on the deferred re-render. */
-export const MealPlanMain: React.FC = () => {
+export const MealPlanMain: React.FC<
+  StaticScreenProps<{ planId?: string } | undefined>
+> = () => {
   const { t } = useTranslation('mealPlan');
   return (
     <HeldDataGate
@@ -159,9 +150,8 @@ const MealPlanMainInner: React.FC = () => {
   const plan = useActiveMealPlan(currentPlan?.id ?? null);
   const { activePlanId, mealPlan: activeMealPlan, meals, refetch } = plan;
   const figures = useMealPlanFigures(activePlanId);
-  const setGoals = useSetNutritionGoals(
-    activeMealPlan?.dietaryProfileId ?? null,
-  );
+  const [settingGoals, setSettingGoals] = useState(false);
+  const openGoals = () => setSettingGoals(true);
 
   // Lifecycle: perf tracking
   useTabScreenLifecycle({
@@ -202,6 +192,11 @@ const MealPlanMainInner: React.FC = () => {
   const calendar = useMealPlanCalendar({
     minDate: activeMealPlan ? parseISO(activeMealPlan.startsOn) : undefined,
     maxDate: activeMealPlan ? parseISO(activeMealPlan.endsOn) : undefined,
+  });
+  // Today and a reminder name the plan of the day's meals: it opens on today.
+  useLinkedId('planId', id => {
+    setSelectedMealPlanId(id);
+    calendar.selectDate(new Date());
   });
   const day = useDailyMeals(meals, calendar.selectedDate);
   // The week the strip shows; in the month, the selected day's.
@@ -290,6 +285,9 @@ const MealPlanMainInner: React.FC = () => {
       figures={figures}
       permissions={permissions}
       items={itemHandlers}
+      settingGoals={settingGoals}
+      onSetGoals={openGoals}
+      onCloseGoals={() => setSettingGoals(false)}
       onPlanDinners={plansDinners ? planWeekInView : undefined}
     />
   );
@@ -373,7 +371,7 @@ const MealPlanMainInner: React.FC = () => {
           onPlanDinners={offersPlannerHere ? planWeekInView : undefined}
           refreshing={refreshing}
           onRefresh={handleRefresh}
-          onSetGoals={setGoals}
+          onSetGoals={openGoals}
         />
       )}
 

@@ -156,7 +156,13 @@ export const usePhotoCapture = ({
       alertCameraRefused(status);
       return [];
     }
-    return accept(await launchCamera(CAPTURE_OPTIONS));
+    return accept(
+      // On an iPad the picker is otherwise a page over part of the window.
+      await launchCamera({
+        ...CAPTURE_OPTIONS,
+        presentationStyle: 'fullScreen',
+      }),
+    );
   };
 
   // The system photo picker needs no permission on either platform.

@@ -1,9 +1,7 @@
-import { useRolesOf } from '#entities/home/homeData';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
-import { getMealPlanPermissions } from '#features/mealPlan/domain/mealPlanPermissions';
-import { planToOpen } from '#features/mealPlan/utils/mealPlanFilters';
+import { planToOpen } from '#features/mealPlan/domain/planInView';
 import { useToday } from '#hooks/app/useToday';
-import { useUserId } from '#store/useAppStore';
+import { useCanEditPlan } from './useCanEditPlan';
 import { useMealPlans } from './useMealPlans';
 import { useMealPlanItemActions } from './useMealPlanItemActions';
 import { toastService } from '#services/toastService';
@@ -21,16 +19,8 @@ export function useAddRecipeToMealPlan(
   options?: UseAddRecipeToMealPlanOptions,
 ) {
   const today = useToday();
-  const userId = useUserId() ?? null;
-  const roles = useRolesOf(userId);
-  const mealPlans = useMealPlans().mealPlans.filter(
-    plan =>
-      getMealPlanPermissions(
-        plan,
-        userId ?? undefined,
-        plan.homeId ? roles.get(plan.homeId) : null,
-      ).canEdit,
-  );
+  const canEdit = useCanEditPlan();
+  const mealPlans = useMealPlans().mealPlans.filter(canEdit);
   const pickedPlan =
     mealPlans.find(plan => plan.id === options?.planId) ?? null;
   const activePlan = options?.planId

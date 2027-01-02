@@ -759,11 +759,11 @@ describe('useReceiptScan', () => {
       await settledInAct(() => result.current.scan());
       const dialog = consentAsked();
       expect(dialog.title).toBe(
-        "Send photos of receipts your phone can't read?",
+        "Send photos of receipts your device can't read?",
       );
       // Only what the phone finds: an unread or unmasked photo goes as it is.
       expect(dialog.message).toMatch(
-        /Card numbers your phone finds are covered first/,
+        /Any card numbers found are covered first/,
       );
       expect(dialog.message).toMatch(
         /Your answer applies on every device signed in to your account, and you can change it in App settings/,

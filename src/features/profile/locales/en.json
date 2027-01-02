@@ -64,8 +64,7 @@
     "removeRestrictionConfirm": "Are you sure you want to remove this dietary restriction?",
     "removeRestrictionFailed": "Failed to remove restriction",
     "minutes": "minutes",
-    "macroTargets": "Macro targets (advanced)",
-    "macroTargetsEmpty": "No targets set yet",
+    "macroTargetsEmpty": "No goals set yet",
     "cookTimeEmpty": "No time limit set",
     "dailyCalories": "Daily calories",
     "protein": "Protein",
@@ -83,7 +82,7 @@
     "brandColor": "Brand color",
     "density": "Density",
     "fontScale": "Text size",
-    "fontScaleDesc": "Adjusts your phone's text size in this app",
+    "fontScaleDesc": "Adjusts your device's text size in this app",
     "highContrast": "High contrast",
     "highContrastDesc": "Increases text and border contrast for accessibility"
   },
@@ -353,8 +352,8 @@
     "proteinRange": "Protein must be between {{min}}g and {{max}}g",
     "carbsRange": "Carbs must be between {{min}}g and {{max}}g",
     "fatRange": "Fat must be between {{min}}g and {{max}}g",
-    "updateFailed": "Failed to update macro targets",
-    "title": "Macro targets",
+    "updateFailed": "Failed to update nutrition goals",
+    "title": "Nutrition goals",
     "subtitle": "Set your daily nutrition goals (optional)",
     "dailyCalories": "Daily calories (kcal)",
     "caloriesPlaceholder": "e.g., 2000",
@@ -365,7 +364,7 @@
   },
   "receipts": {
     "photoSetting": {
-      "title": "Send photos of receipts your phone can't read",
+      "title": "Send photos of receipts your device can't read",
       "description": "They're read more accurately from their photos, and deleted once read. Off, only the receipt's text is sent."
     }
   }

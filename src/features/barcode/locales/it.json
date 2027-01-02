@@ -2,7 +2,12 @@
   "barcodeScanner": {
     "closeScanner": "Chiudi scanner",
     "flashOn": "Attiva flash",
-    "flashOff": "Disattiva flash"
+    "flashOff": "Disattiva flash",
+    "noFlash": "Questo dispositivo non ha il flash",
+    "needsFullScreen": {
+      "title": "La fotocamera ha bisogno di tutto lo schermo",
+      "body": "Metti l’app a schermo intero per scansionare."
+    }
   },
   "barcode": {
     "itemNotFound": "Articolo non trovato",

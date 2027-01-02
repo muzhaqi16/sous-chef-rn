@@ -221,10 +221,11 @@ type Shown<Value> = Value extends readonly (infer Item)[]
  */
 export type NotificationCopyData = Shown<NotificationData>;
 
-/** The list or the pantry a notification is about. */
+/** The list, the pantry or the meal plan a notification is about. */
 export type NotificationPlace =
   | { readonly listId: string }
-  | { readonly pantryId: string };
+  | { readonly pantryId: string }
+  | { readonly planId: string };
 
 /** What a notification asks the person to do. */
 export type NotificationAction =

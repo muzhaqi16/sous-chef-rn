@@ -68,6 +68,7 @@ const SESSION_SCOPED_STATE = {
   selectedShoppingListId: null,
   isListShownUnasked: false,
   selectedMealPlanId: null,
+  mealPlanPickedOn: null,
   // Stop stale pantry queries hitting the previous account's home.
   isHomeSelectionReady: false,
   // The PREVIOUS account's settings. Login seeds them again from the server,

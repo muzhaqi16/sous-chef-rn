@@ -17,8 +17,8 @@
     "saved": {
       "title": "Receipt saved",
       "body": "Only the receipt's text is kept, with card and loyalty numbers removed.",
-      "bodyText": "Your phone couldn't read this receipt on its own, so its text is sent to be read, without card and loyalty numbers.",
-      "bodyDevice": "Read on your phone, so nothing was sent. Card and loyalty numbers are removed from what's kept.",
+      "bodyText": "Your device couldn't read this receipt on its own, so its text is sent to be read, without card and loyalty numbers.",
+      "bodyDevice": "Read on your device, so nothing was sent. Card and loyalty numbers are removed from what's kept.",
       "review_one": "Review {{count}} item",
       "review_other": "Review {{count}} items",
       "reading": "Picking out the items…",
@@ -33,8 +33,8 @@
       "tooLongBody": "Only the text was kept. Scan it in two parts to pick out the items.",
       "limitedTitle": "Today's receipt limit is reached",
       "limitedBody": "The text is kept. Open this receipt again after {{time}} to pick out its items.",
-      "bodyPhoto": "Your phone couldn't read this receipt on its own, so its photo was sent to be read as it is. The photo is deleted once read.",
-      "bodyPhotoMasked": "Your phone couldn't read this receipt on its own, so its photo was sent to be read, with card numbers, member numbers and names covered. The photo is deleted once read.",
+      "bodyPhoto": "Your device couldn't read this receipt on its own, so its photo was sent to be read as it is. The photo is deleted once read.",
+      "bodyPhotoMasked": "Your device couldn't read this receipt on its own, so its photo was sent to be read, with card numbers, member numbers and names covered. The photo is deleted once read.",
       "photoNotReadTitle": "The photo wasn't read",
       "photoNotReadBody": "Nothing was kept. Scan the receipt again to try once more.",
       "unavailableTitle": "Reading receipts isn't available right now",
@@ -47,7 +47,7 @@
       "failedTitle_other": "{{count}} lines weren't added",
       "failedBody": "{{names}}. Open the review to see why, fix them and add them again.",
       "queuedTitle": "Adding when you're back online",
-      "queuedBody": "The items are in your pantry now and are recorded once the phone reconnects."
+      "queuedBody": "The items are in your pantry now and are recorded once the device reconnects."
     },
     "replace": {
       "title": "Replace the saved receipt?",
@@ -56,7 +56,7 @@
     },
     "photo": {
       "title": "Take a photo instead",
-      "body": "This phone can't scan documents. Photograph the receipt flat and in good light, or choose a photo you've taken."
+      "body": "This device can't scan documents. Photograph the receipt flat and in good light, or choose a photo you've taken."
     },
     "review": {
       "title": "Receipt",
@@ -170,15 +170,15 @@
     },
     "photoSend": {
       "title": "Send the photo to be read?",
-      "body": "This phone couldn't read the receipt's text. With your OK, the photo is sent to {{appName}} as it is, to be read and then deleted.",
+      "body": "This device couldn't read the receipt's text. With your OK, the photo is sent to {{appName}} as it is, to be read and then deleted.",
       "send": "Send the photo",
       "dontSend": "Don't send",
       "offline": "Connect to the internet to send the photo.",
       "sending": "Sending the photo…"
     },
     "photoConsent": {
-      "title": "Send photos of receipts your phone can't read?",
-      "body": "Photos are read more accurately than text. Card numbers your phone finds are covered first, and photos are deleted once read. Your answer applies on every device signed in to your account, and you can change it in App settings.",
+      "title": "Send photos of receipts your device can't read?",
+      "body": "Photos are read more accurately than text. Any card numbers found are covered first, and photos are deleted once read. Your answer applies on every device signed in to your account, and you can change it in App settings.",
       "bodyUnmasked": "Photos are read more accurately than text. The whole receipt is sent, and deleted once read. Your answer applies on every device signed in to your account, and you can change it in App settings.",
       "send": "Send photos",
       "textOnly": "Use text only"

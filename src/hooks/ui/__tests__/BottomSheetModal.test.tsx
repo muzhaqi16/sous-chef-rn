@@ -68,4 +68,16 @@ describe('BottomSheetModal', () => {
       marginRight: 80,
     });
   });
+
+  it('leaves room above a sheet taller than the window', () => {
+    jest
+      .mocked(useSafeAreaInsets)
+      .mockReturnValueOnce({ top: 24, bottom: 0, left: 0, right: 0 })
+      .mockReturnValueOnce({ top: 24, bottom: 0, left: 0, right: 0 });
+    windowIs({ width: 1210, height: 834 });
+    renderSheet();
+
+    const [sheet] = modalsPresented();
+    expect(sheet?.maxDynamicContentSize).toBeLessThan(834 - 24);
+  });
 });

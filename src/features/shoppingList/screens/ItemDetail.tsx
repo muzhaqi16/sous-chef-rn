@@ -376,9 +376,7 @@ const ShoppingListItemDetailContent: React.FC<
         {!!showNutrition && (
           <DetailSection
             title={
-              typicalOf
-                ? typicalForLabel(typicalOf)
-                : t('dietary.nutritionGoals')
+              typicalOf ? typicalForLabel(typicalOf) : t('labels.nutrition')
             }
           >
             <NutritionSummary

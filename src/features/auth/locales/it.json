@@ -82,12 +82,12 @@
     "remember": "Ricorda"
   },
   "deviceUpload": {
-    "askTitle": "Aggiungere i dati di questo telefono a {{email}}?",
+    "askTitle": "Aggiungere i dati di questo dispositivo a {{email}}?",
     "askBody": "Entrano come una casa a sé, accanto alle case dell'account. Le tue restrizioni alimentari si aggiungono a quelle dell'account, e le sue impostazioni restano come sono.",
-    "askOther": "Se non è l'account che vuoi, esci. Tutto resta su questo telefono.",
+    "askOther": "Se non è l'account che vuoi, esci. Tutto resta su questo dispositivo.",
     "add": "Aggiungili",
     "leave": "Non aggiungerli",
-    "leaveTitle": "Eliminare i dati di questo telefono?",
+    "leaveTitle": "Eliminare i dati di questo dispositivo?",
     "sendingTitle": "Aggiunta dei tuoi dati al tuo account",
     "sendingBody": "Tieni l'app aperta finché non ha finito. Se si chiude, riprende da dove si era fermata.",
     "progress": "{{answered}} di {{total}}",
@@ -95,12 +95,12 @@
     "stalledTitle": "I tuoi dati non vengono aggiunti in questo momento",
     "stuck": "Il tuo account non li accetta al momento. L'app continua a provare.",
     "stopped": "Qualcosa è andato storto e l'aggiunta si è fermata.",
-    "signOutKeeps": "È ancora tutto su questo telefono. Se esci, puoi finire accedendo di nuovo.",
+    "signOutKeeps": "È ancora tutto su questo dispositivo. Se esci, puoi finire accedendo di nuovo.",
     "signOut": "Esci",
     "doneTitle": "I tuoi dati sono nel tuo account",
-    "doneBody": "Tutto ciò che era su questo telefono ora è nel tuo account.",
+    "doneBody": "Tutto ciò che era su questo dispositivo ora è nel tuo account.",
     "notAddedTitle": "Alcuni dati non sono stati aggiunti",
-    "notAddedBody": "Il tuo account non ha accettato tutto questo. Ciò che manca viene eliminato da questo telefono quando chiudi questa schermata.",
+    "notAddedBody": "Il tuo account non ha accettato tutto questo. Ciò che manca viene eliminato da questo dispositivo quando chiudi questa schermata.",
     "detailsNotAdded": "Nel tuo account, senza alcuni dettagli"
   }
 }

@@ -105,9 +105,11 @@ const WEEKLY = aShoppingList({
 });
 
 /** A plan covering today, holding `meals`. */
+const THIS_WEEK = 'This week';
 const thisWeek = (meals: readonly PlannedMeal[]) =>
   aMealPlan({
     id: 'mp1',
+    name: THIS_WEEK,
     startsOn: addDaysToKey(TODAY, -1),
     endsOn: addDaysToKey(TODAY, 5),
     meals,
@@ -517,8 +519,8 @@ it('states how many homes the user is in once the selection settles, and null be
   expect(settling.result.current.overview.homeCount).toBeNull();
 });
 
-describe('the plan covering today', () => {
-  it('is shown, not the one last opened on Meal Plan', async () => {
+describe('the plans covering today', () => {
+  it('are shown, not the one last opened on Meal Plan', async () => {
     useStore.setState({ selectedMealPlanId: 'mp-next' });
     const { result } = renderOverview({
       more: [
@@ -533,10 +535,63 @@ describe('the plan covering today', () => {
 
     await shows(result, overview => overview.meals.length > 0);
 
-    expect(result.current.overview.meals.map(item => item.id)).toEqual(['mi1']);
+    expect(result.current.overview.meals).toEqual([
+      expect.objectContaining({ id: 'mi1', planName: undefined }),
+    ]);
+    expect(result.current.overview.planToShow).toBe('mp1');
   });
 
-  it('is shown while the feed is still bringing the others', async () => {
+  it('show their meals together, each naming its plan, from the next one’s', async () => {
+    const { result } = renderOverview({
+      more: [
+        aMealPlan({
+          id: 'mp-kids',
+          name: 'Kids’ meals',
+          startsOn: TODAY,
+          endsOn: TODAY,
+          meals: [
+            aPlannedMeal({
+              id: 'mi-kids',
+              plannedOn: TODAY,
+              mealType: 'BREAKFAST',
+            }),
+          ],
+        }),
+      ],
+    });
+
+    await shows(result, overview => overview.meals.length > 1);
+
+    const { meals, planToShow } = result.current.overview;
+    expect(meals.map(({ id, planName }) => [id, planName])).toEqual([
+      ['mi-kids', 'Kids’ meals'],
+      ['mi1', THIS_WEEK],
+    ]);
+    expect(planToShow).toBe('mp-kids');
+  });
+
+  it('open on the one picked on Meal Plan with no meal today', async () => {
+    useStore.setState({ selectedMealPlanId: 'mp-empty' });
+    const { result } = renderOverview({
+      plans: 'unread',
+      more: [
+        thisWeek([]),
+        aMealPlan({ id: 'mp-empty', startsOn: TODAY, endsOn: TODAY }),
+        aMealPlan({
+          id: 'mp-last',
+          startsOn: TODAY,
+          endsOn: addDaysToKey(TODAY, 1),
+        }),
+      ],
+    });
+
+    await shows(result, overview => overview.mealsState === 'ready');
+
+    expect(result.current.overview.meals).toEqual([]);
+    expect(result.current.overview.planToShow).toBe('mp-empty');
+  });
+
+  it('are shown while the feed is still bringing the others', async () => {
     const { result } = renderOverview({ more: [aPlanNotRead] });
 
     await shows(result, overview => overview.meals.length > 0);
@@ -544,7 +599,7 @@ describe('the plan covering today', () => {
     expect(result.current.overview.mealsState).toBe('ready');
   });
 
-  it('plans nothing for today when no plan covers it', async () => {
+  it('plan nothing for today when none covers it', async () => {
     const { result, server } = renderOverview({
       plans: 'unread',
       more: [
@@ -566,7 +621,7 @@ describe('the plan covering today', () => {
   });
 
   // Plans the feed has not brought are not "nothing planned".
-  it('says the meals cannot be read offline before the feed brought the plans', async () => {
+  it('cannot be read offline before the feed brought them', async () => {
     useStore.setState({ apiReachable: false });
     const { result } = renderOverview({ plans: 'unread' });
 

@@ -46,7 +46,6 @@
     "stopTrackingDate": "Stop tracking the date",
     "stopTrackingDateTitle": "Stop tracking the date?",
     "stopTrackingDateBody": "No more expiry reminders for this item, and its packages lose their dates too.",
-    "nutrition": "Nutrition",
     "usageHistory": "History",
     "fields": {
       "shelfLife": "Shelf life",

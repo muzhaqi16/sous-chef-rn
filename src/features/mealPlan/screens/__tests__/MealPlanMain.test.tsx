@@ -68,6 +68,7 @@ import {
 } from '#features/pantry/hooks/useStockCheck.generated';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanDetailScreens } from '#features/mealPlan/screens/registration';
+import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
 import { navigationRef } from '#services/NavigationService';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -77,6 +78,7 @@ import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const t = translateIn('mealPlan');
 const tPantry = translateIn('pantry');
+const tProfile = translateIn('profile');
 const tRecipes = translateIn('recipes');
 
 const ME = 'user-1';
@@ -214,6 +216,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   useStore.setState({
     selectedMealPlanId: null,
+    mealPlanPickedOn: null,
     pendingTabAdd: null,
     isOnline: true,
     apiReachable: true,
@@ -229,6 +232,44 @@ describe('the meal plan tab', () => {
     expect(
       screen.getByText(standInText('RecipeDetail', { recipeId: 'recipe-1' })),
     ).toBeVisible();
+  });
+
+  it('opens a plan it is asked for by name on today, over the plan and day on screen', async () => {
+    await openPlans(undefined, {
+      seed: [
+        aMealPlan({
+          id: 'plan-2',
+          name: 'Kids’ meals',
+          ...WEEK,
+          meals: [
+            aPlannedMeal({
+              id: 'mpi-kids',
+              plannedOn: toDateKey(TODAY),
+              customMealName: 'Pancakes',
+            }),
+          ],
+        }),
+      ],
+    });
+    const today = mealPlanTestIDs.weekStripDay(toDateKey(TODAY));
+    const otherDay = toDateKey(
+      addDays(TODAY, THIS_MONDAY === toDateKey(TODAY) ? 1 : -1),
+    );
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(mealPlanTestIDs.weekStripDay(otherDay)));
+    expect(screen.getByTestId(today)).not.toBeSelected();
+
+    act(() => {
+      navigationRef.navigate('Home', {
+        screen: 'MealPlan',
+        params: { screen: 'MealPlanMain', params: { planId: 'plan-2' } },
+      });
+    });
+
+    expect(screen.getByText('Pancakes')).toBeVisible();
+    expect(screen.queryByText('Lasagna')).not.toBeOnTheScreen();
+    expect(screen.getByTestId(today)).toBeSelected();
   });
 
   it('makes a shopping list from the plan, and opens it', async () => {
@@ -825,22 +866,28 @@ describe('the meal plan tab', () => {
     ).toBeTruthy();
   });
 
-  it.each([
-    ['their own goals, and opens them', 'dp-1', true],
-    ["someone else's goals, with no way to set them", 'dp-2', false],
-  ])(
-    'gives no score with no goal set: %s',
-    async (_whose, dietaryProfileId, theirs) => {
+  describe('the goals the plan tracks', () => {
+    /** Lasagna tonight, 500 kcal a serving, on a plan tracking this profile. */
+    const openTracking = async (dietaryProfileId: string) => {
       const server = await openPlans(
         new EdgeServer().answers(MealPlanFiguresDocument, {
           mealPlan: {
             id: 'plan-1',
-            nutritionGoalProgress: {
-              overallScore: 0,
-              caloriesProgress: null,
-              proteinProgress: null,
-              carbsProgress: null,
-              fatProgress: null,
+            mealPlanItemsConnection: {
+              edges: [
+                {
+                  node: {
+                    id: 'mpi-1',
+                    usedPantryItems: [],
+                    nutrition: {
+                      calories: 500,
+                      proteinGrams: 30,
+                      carbsGrams: 40,
+                      fatGrams: 12,
+                    },
+                  },
+                },
+              ],
             },
           },
         }),
@@ -855,18 +902,66 @@ describe('the meal plan tab', () => {
         },
       );
       await server.answered(MealPlanFiguresDocument);
+      await userEvent
+        .setup()
+        .press(screen.getByText(t('nutritionSummary.title')));
+      return server;
+    };
+    const setCalories = async (calories: string) => {
       const user = userEvent.setup();
-      await user.press(screen.getByText(t('nutritionSummary.title')));
+      await user.press(screen.getByText(t('nutritionGoal.setGoals')));
+      await user.type(
+        screen.getByPlaceholderText(
+          tProfile('macroTargets.caloriesPlaceholder'),
+        ),
+        calories,
+      );
+      await user.press(
+        screen.getByRole('button', { name: tProfile('labels.save') }),
+      );
+    };
 
+    it('are set over the plan, which then shows what its dinners give of them', async () => {
+      const server = await openTracking('dp-1');
       expect(screen.getByText(t('nutritionGoal.noneSet'))).toBeTruthy();
+
+      await setCalories('2000');
+      await server.receives(UpdateDietaryProfileDocument);
+
+      expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([
+        { input: { calorieTarget: 2000 } },
+      ]);
+      expect(
+        screen.queryByPlaceholderText(
+          tProfile('macroTargets.caloriesPlaceholder'),
+        ),
+      ).toBeNull();
+      expect(screen.getByText(t('nutritionGoal.planned.DINNER'))).toBeTruthy();
+      expect(screen.getByText('500 / 2000')).toBeTruthy();
       expect(screen.queryByText(t('nutritionGoal.overallScore'))).toBeNull();
-      const setGoals = screen.queryByText(t('nutritionGoal.setGoals'));
-      expect(!!setGoals).toBe(theirs);
-      if (!setGoals) return;
-      await user.press(setGoals);
-      expect(screen.getByText(standInText('DietaryProfile'))).toBeTruthy();
-    },
-  );
+      expect(screen.queryByText(t('nutritionGoal.statusUnder'))).toBeNull();
+    });
+
+    it("say so when the picked day's meals pass one by themselves", async () => {
+      await openTracking('dp-1');
+
+      await setCalories('400');
+
+      expect(
+        await screen.findByText(
+          t('nutritionSummary.dayOver', { nutrients: t('labels.calories') }),
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(t('nutritionGoal.statusOver'))).toBeTruthy();
+    });
+
+    it("stay out of the plan when they are someone else's", async () => {
+      await openTracking('dp-2');
+
+      expect(screen.getByText(t('nutritionSummary.planTotals'))).toBeTruthy();
+      expect(screen.queryByText(t('nutritionSummary.goalProgress'))).toBeNull();
+    });
+  });
 
   // The figures are the server's: offline they say so, never zeros.
   it('shows the meals offline, and the nutrition once online', async () => {

@@ -265,8 +265,16 @@ describe('routeNotificationTap', () => {
   describe('a recipe notification', () => {
     const recipeShown = (recipeId: string) =>
       screen.getByText(standInText('RecipeDetail', { recipeId }));
-    const mealPlanShown = () =>
-      screen.getByText(standInText('Home', { screen: 'MealPlan' }));
+    /** The Meal Plan tab, on the plan `planId` when the tap names one. */
+    const mealPlanShown = (planId?: string) =>
+      screen.getByText(
+        standInText('Home', {
+          screen: 'MealPlan',
+          ...(planId
+            ? { params: { screen: 'MealPlanMain', params: { planId } } }
+            : {}),
+        }),
+      );
     // As the API sends it: the planned meal it is about is its source.
     const cooking = {
       category: 'RECIPE',
@@ -333,7 +341,7 @@ describe('routeNotificationTap', () => {
         navigationRef.goBack();
       });
 
-      expect(mealPlanShown()).toBeVisible();
+      expect(mealPlanShown('plan-1')).toBeVisible();
     });
 
     it('opens the meal plan for a cooking reminder whose meal the device does not hold yet', () => {
@@ -366,7 +374,7 @@ describe('routeNotificationTap', () => {
         navigationRef.goBack();
       });
 
-      expect(mealPlanShown()).toBeVisible();
+      expect(mealPlanShown('plan-1')).toBeVisible();
     });
 
     it('opens the meal plan for the day’s meals the device does not hold yet', () => {

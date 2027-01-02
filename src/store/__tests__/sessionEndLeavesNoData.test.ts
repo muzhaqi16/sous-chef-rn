@@ -180,6 +180,7 @@ describe('a session end leaves no data belonging to the previous person', () => 
       selectedPantryId: 'pantry-1',
       selectedShoppingListId: 'list-1',
       selectedMealPlanId: 'plan-1',
+      mealPlanPickedOn: '2026-03-10',
       user: { id: 'u1', email: 'first@example.com' },
     } as never);
 
@@ -192,6 +193,7 @@ describe('a session end leaves no data belonging to the previous person', () => 
     expect(state.selectedPantryId).toBeNull();
     expect(state.selectedShoppingListId).toBeNull();
     expect(state.selectedMealPlanId).toBeNull();
+    expect(state.mealPlanPickedOn).toBeNull();
     expect(state.user).toBeNull();
   });
 

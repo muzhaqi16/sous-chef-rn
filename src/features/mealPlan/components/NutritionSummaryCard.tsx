@@ -24,7 +24,8 @@ interface NutritionSummaryCardProps
 export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   nutritionSummary,
   unread,
-  nutritionGoalProgress,
+  goals,
+  goalProgress,
   day,
   onSetGoals,
   onOpenBeside,
@@ -43,9 +44,13 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
     );
   }
 
-  const kcalPerDay = t('nutritionSummary.kcalPerDay', {
-    count: Math.round(nutritionSummary.avgDailyCalories),
-  });
+  const averageCalories = nutritionSummary.dailyAverage.calories;
+  const averageFigure =
+    averageCalories === null
+      ? t('nutritionSummary.dayUnknown')
+      : t('nutritionSummary.kcalPerDay', {
+          count: Math.round(averageCalories),
+        });
   const dayCalories = day?.nutrition.calories ?? null;
   const dayFigure =
     dayCalories === null
@@ -54,7 +59,7 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
           count: Math.round(dayCalories),
         });
   const isOpen = expanded && !onOpenBeside;
-  const foldedNote = day ? dayFigure : kcalPerDay;
+  const foldedNote = day ? dayFigure : averageFigure;
 
   return (
     <View>
@@ -69,7 +74,8 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
         <View style={styles.body}>
           <NutritionFigures
             nutritionSummary={nutritionSummary}
-            nutritionGoalProgress={nutritionGoalProgress}
+            goals={goals}
+            goalProgress={goalProgress}
             day={day}
             onSetGoals={onSetGoals}
           />

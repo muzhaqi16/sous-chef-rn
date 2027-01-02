@@ -64,9 +64,15 @@ export const heldNotificationRecipesNow = (
   return recipe ? [recipe] : [];
 };
 
+const heldPlanOfMeal = (mealPlanItemId: string): NotificationPlace | null => {
+  const meal = heldMealNow(mealPlanItemId);
+  return meal && { planId: meal.mealPlanId };
+};
+
 /**
- * The list or the pantry notification `id` is about, as the device holds it
- * now; null for one about neither, or about one that is gone. A push the feed
+ * The list, the pantry or the meal plan notification `id` is about, as the
+ * device holds it now; null for one about none, or about one that is gone. A
+ * reminder of meals on several plans is about its first meal's. A push the feed
  * has not brought yet may name a list the device is still to read.
  */
 export const heldNotificationPlaceNow = (
@@ -74,6 +80,13 @@ export const heldNotificationPlaceNow = (
   source: NotificationSource | null,
 ): NotificationPlace | null => {
   const row = heldNotification(id);
+  if (row?.data.__typename === 'MealPlanReminderNotificationData') {
+    for (const { mealPlanItemId } of row.data.meals) {
+      const plan = heldPlanOfMeal(mealPlanItemId);
+      if (plan) return plan;
+    }
+    return null;
+  }
   const about = sourceOf(row, source);
   if (!about?.type || !about.id) return null;
   switch (about.type) {
@@ -87,6 +100,8 @@ export const heldNotificationPlaceNow = (
     }
     case NotificationSourceType.Pantry:
       return { pantryId: about.id };
+    case NotificationSourceType.MealPlanItem:
+      return heldPlanOfMeal(about.id);
     case NotificationSourceType.PantryItem: {
       const stack = heldRow(PANTRY_ITEM_TABLE, about.id);
       return stack && { pantryId: stack.pantryId };

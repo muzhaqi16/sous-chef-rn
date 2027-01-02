@@ -232,6 +232,7 @@ const PERSISTED_KEYS = classifyKeys(
   'selectedPantryId',
   'selectedShoppingListId',
   'selectedMealPlanId',
+  'mealPlanPickedOn',
   'navigationState',
   'userNavigationStates',
 

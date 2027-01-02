@@ -38,13 +38,18 @@ export const mealName = (
   firstNonBlank(recipe && recipeNameOf(recipe.id), customMealName) ??
   t(MEAL_TYPE_LABEL_KEYS[mealType]);
 
-/** "Dinner · 25 min · 4 servings · 520 cal", each only where it is known. */
+/** "Dinner · 25 min · 4 servings · 520 cal · Kids' meals", each only where it is known. */
 export function plannedMealDetails(
   { servings, calories }: Pick<PlannedMeal, 'servings' | 'calories'>,
   {
     mealTypeLabel,
     totalTimeMinutes,
-  }: { mealTypeLabel?: string; totalTimeMinutes?: number | null },
+    planName,
+  }: {
+    mealTypeLabel?: string;
+    totalTimeMinutes?: number | null;
+    planName?: string;
+  },
   t: Translate<'mealPlan'>,
 ): string {
   return [
@@ -57,6 +62,7 @@ export function plannedMealDetails(
     calories != null &&
       calories > 0 &&
       t('mealPlanItem.calories', { count: Math.round(calories) }),
+    planName,
   ]
     .filter(Boolean)
     .join(' · ');

@@ -17,8 +17,8 @@
     "saved": {
       "title": "Recibo guardado",
       "body": "Solo se guarda el texto del recibo, sin los números de tarjeta ni de fidelidad.",
-      "bodyText": "Tu teléfono no pudo leer este recibo por sí solo, así que su texto se envía para leerlo, sin los números de tarjeta ni de fidelidad.",
-      "bodyDevice": "Se leyó en tu teléfono, así que no se envió nada. Los números de tarjeta y de fidelidad se quitan de lo que se guarda.",
+      "bodyText": "Tu dispositivo no pudo leer este recibo por sí solo, así que su texto se envía para leerlo, sin los números de tarjeta ni de fidelidad.",
+      "bodyDevice": "Se leyó en tu dispositivo, así que no se envió nada. Los números de tarjeta y de fidelidad se quitan de lo que se guarda.",
       "review_one": "Revisar {{count}} artículo",
       "review_other": "Revisar {{count}} artículos",
       "reading": "Identificando los productos…",
@@ -33,8 +33,8 @@
       "tooLongBody": "Solo se guardó el texto. Escanéalo en dos partes para identificar los productos.",
       "limitedTitle": "Se alcanzó el límite de recibos de hoy",
       "limitedBody": "El texto se guardó. Vuelve a abrir este recibo después de {{time}} para identificar sus productos.",
-      "bodyPhoto": "Tu teléfono no pudo leer este recibo por sí solo, así que su foto se envió tal cual para leerla. La foto se elimina en cuanto se lee.",
-      "bodyPhotoMasked": "Tu teléfono no pudo leer este recibo por sí solo, así que su foto se envió para leerla, con los números de tarjeta, los números de socio y los nombres tapados. La foto se elimina en cuanto se lee.",
+      "bodyPhoto": "Tu dispositivo no pudo leer este recibo por sí solo, así que su foto se envió tal cual para leerla. La foto se elimina en cuanto se lee.",
+      "bodyPhotoMasked": "Tu dispositivo no pudo leer este recibo por sí solo, así que su foto se envió para leerla, con los números de tarjeta, los números de socio y los nombres tapados. La foto se elimina en cuanto se lee.",
       "photoNotReadTitle": "La foto no se leyó",
       "photoNotReadBody": "No se guardó nada. Vuelve a escanear el recibo para intentarlo de nuevo.",
       "unavailableTitle": "Leer recibos no está disponible ahora",
@@ -47,7 +47,7 @@
       "failedTitle_other": "{{count}} líneas no se añadieron",
       "failedBody": "{{names}}. Abre la revisión para ver por qué, corrígelas y vuelve a añadirlas.",
       "queuedTitle": "Se añadirán cuando vuelvas a estar en línea",
-      "queuedBody": "Los artículos ya están en tu despensa y se registran cuando el teléfono se vuelva a conectar."
+      "queuedBody": "Los artículos ya están en tu despensa y se registran cuando el dispositivo se vuelva a conectar."
     },
     "replace": {
       "title": "¿Reemplazar el recibo guardado?",
@@ -56,7 +56,7 @@
     },
     "photo": {
       "title": "Haz una foto en su lugar",
-      "body": "Este teléfono no puede escanear documentos. Fotografía el recibo plano y con buena luz, o elige una foto que ya hayas hecho."
+      "body": "Este dispositivo no puede escanear documentos. Fotografía el recibo plano y con buena luz, o elige una foto que ya hayas hecho."
     },
     "review": {
       "title": "Recibo",
@@ -170,15 +170,15 @@
     },
     "photoSend": {
       "title": "¿Enviar la foto para leerla?",
-      "body": "Este teléfono no pudo leer el texto del recibo. Si aceptas, la foto se envía tal cual a {{appName}} para leerla y luego se elimina.",
+      "body": "Este dispositivo no pudo leer el texto del recibo. Si aceptas, la foto se envía tal cual a {{appName}} para leerla y luego se elimina.",
       "send": "Enviar la foto",
       "dontSend": "No enviar",
       "offline": "Conéctate a internet para enviar la foto.",
       "sending": "Enviando la foto…"
     },
     "photoConsent": {
-      "title": "¿Enviar fotos de los recibos que tu teléfono no puede leer?",
-      "body": "Las fotos se leen con más precisión que el texto. Los números de tarjeta que encuentra tu teléfono se tapan antes, y las fotos se eliminan en cuanto se leen. Tu respuesta vale para todos los dispositivos con tu cuenta iniciada, y puedes cambiarla en Ajustes de la app.",
+      "title": "¿Enviar fotos de los recibos que tu dispositivo no puede leer?",
+      "body": "Las fotos se leen con más precisión que el texto. Los números de tarjeta que se encuentran se tapan antes, y las fotos se eliminan en cuanto se leen. Tu respuesta vale para todos los dispositivos con tu cuenta iniciada, y puedes cambiarla en Ajustes de la app.",
       "bodyUnmasked": "Las fotos se leen con más precisión que el texto. Se envía el recibo completo, y se elimina en cuanto se lee. Tu respuesta vale para todos los dispositivos con tu cuenta iniciada, y puedes cambiarla en Ajustes de la app.",
       "send": "Enviar fotos",
       "textOnly": "Solo texto"

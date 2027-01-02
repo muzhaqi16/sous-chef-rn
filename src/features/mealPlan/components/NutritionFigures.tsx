@@ -1,32 +1,44 @@
 import React from 'react';
 import { View } from 'react-native';
-import { useTranslation } from '#i18n';
+import { useTranslation, type TranslationKey } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { NutritionGoalProgress } from './NutritionGoalProgress';
 import { Divider } from '#components/atoms/Divider';
 import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
-import { setsAnyGoal } from '#entities/mealPlan/domain/planFigures';
-import { formatWeekdayMonthDay } from '#utils/formatters/date';
-import type {
-  DayNutrition,
-  NutritionGoals,
-  NutritionSummary,
-  ServingNutrition,
+import {
+  goalsPassed,
+  NUTRIENTS,
+  type DayNutrition,
+  type GoalProgress,
+  type Nutrient,
+  type NutritionGoals,
+  type NutritionSummary,
+  type ServingNutrition,
 } from '#entities/mealPlan/domain/planFigures';
+import { formatWeekdayMonthDay } from '#utils/formatters/date';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { useFiguresWrap } from '#hooks/ui/useTextEnlarged';
 
 export interface NutritionFiguresProps {
   nutritionSummary: NutritionSummary;
-  nutritionGoalProgress?: NutritionGoals | null;
+  /** The person's daily goals; null where the plan tracks none of theirs. */
+  goals: NutritionGoals | null;
+  /** Null where no goal is set. */
+  goalProgress: GoalProgress | null;
   /** The day in view, which then leads; absent, the plan's average does. */
   day?: { date: Date; nutrition: DayNutrition };
-  /** Opens the goals the plan tracks; absent where they are not the person's to set. */
-  onSetGoals?: () => void;
+  onSetGoals: () => void;
   /** Drawn on a panel, whose fill the figures share, with a rule between parts. */
   onPanel?: boolean;
 }
+
+const NUTRIENT_LABEL_KEYS: Record<Nutrient, TranslationKey<'mealPlan'>> = {
+  calories: 'labels.calories',
+  protein: 'labels.protein',
+  carbs: 'labels.carbs',
+  fat: 'nutritionSummary.macroFat',
+};
 
 function MacroStat({
   label,
@@ -57,38 +69,29 @@ function MacroStat({
   );
 }
 
-interface MacroRowProps extends ServingNutrition {
+function MacroRow({
+  intake,
+  onPanel,
+}: {
+  intake: ServingNutrition;
   onPanel: boolean;
-}
-
-function MacroRow({ calories, protein, carbs, fat, onPanel }: MacroRowProps) {
+}) {
   const { t } = useTranslation('mealPlan');
   return (
     <View style={styles.macroRow}>
-      <MacroStat
-        label={t('labels.calories')}
-        value={calories}
-        unit={t('nutritionSummary.unitKcal')}
-        onPanel={onPanel}
-      />
-      <MacroStat
-        label={t('labels.protein')}
-        value={protein}
-        unit={t('nutritionSummary.unitGrams')}
-        onPanel={onPanel}
-      />
-      <MacroStat
-        label={t('labels.carbs')}
-        value={carbs}
-        unit={t('nutritionSummary.unitGrams')}
-        onPanel={onPanel}
-      />
-      <MacroStat
-        label={t('nutritionSummary.macroFat')}
-        value={fat}
-        unit={t('nutritionSummary.unitGrams')}
-        onPanel={onPanel}
-      />
+      {NUTRIENTS.map(nutrient => (
+        <MacroStat
+          key={nutrient}
+          label={t(NUTRIENT_LABEL_KEYS[nutrient])}
+          value={intake[nutrient]}
+          unit={
+            nutrient === 'calories'
+              ? t('nutritionSummary.unitKcal')
+              : t('nutritionSummary.unitGrams')
+          }
+          onPanel={onPanel}
+        />
+      ))}
     </View>
   );
 }
@@ -96,7 +99,8 @@ function MacroRow({ calories, protein, carbs, fat, onPanel }: MacroRowProps) {
 /** The day's nutrition, then the plan's average, totals and goals. */
 export const NutritionFigures: React.FC<NutritionFiguresProps> = ({
   nutritionSummary,
-  nutritionGoalProgress,
+  goals,
+  goalProgress,
   day,
   onSetGoals,
   onPanel = false,
@@ -108,6 +112,7 @@ export const NutritionFigures: React.FC<NutritionFiguresProps> = ({
     dayCalories === null
       ? t('nutritionSummary.dayUnknown')
       : t('nutritionSummary.dayBasis');
+  const passed = day && goals ? goalsPassed(day.nutrition, goals) : [];
   const dayNote = day?.nutrition.meals === 0 ? t('emptyDay.title') : dayBasis;
 
   return (
@@ -118,7 +123,7 @@ export const NutritionFigures: React.FC<NutritionFiguresProps> = ({
             {formatWeekdayMonthDay(day.date)}
           </SectionHeader>
           {day.nutrition.meals > 0 ? (
-            <MacroRow {...day.nutrition} onPanel={onPanel} />
+            <MacroRow intake={day.nutrition} onPanel={onPanel} />
           ) : null}
           <Text role="caption" tone="secondary">
             {dayNote}
@@ -132,6 +137,15 @@ export const NutritionFigures: React.FC<NutritionFiguresProps> = ({
               })}
             </Text>
           ) : null}
+          {passed.length > 0 ? (
+            <Text role="caption" tone="danger">
+              {t('nutritionSummary.dayOver', {
+                nutrients: passed
+                  .map(nutrient => t(NUTRIENT_LABEL_KEYS[nutrient]))
+                  .join(', '),
+              })}
+            </Text>
+          ) : null}
         </View>
       ) : null}
       {day ? rule : null}
@@ -141,13 +155,10 @@ export const NutritionFigures: React.FC<NutritionFiguresProps> = ({
         <SectionHeader variant="overline">
           {t('nutritionSummary.dailyAverages')}
         </SectionHeader>
-        <MacroRow
-          calories={nutritionSummary.avgDailyCalories}
-          protein={nutritionSummary.avgDailyProtein}
-          carbs={nutritionSummary.avgDailyCarbs}
-          fat={nutritionSummary.avgDailyFat}
-          onPanel={onPanel}
-        />
+        <MacroRow intake={nutritionSummary.dailyAverage} onPanel={onPanel} />
+        <Text role="caption" tone="secondary">
+          {t('nutritionSummary.averageBasis')}
+        </Text>
       </View>
 
       {rule}
@@ -175,36 +186,28 @@ export const NutritionFigures: React.FC<NutritionFiguresProps> = ({
         </View>
       </View>
 
-      {nutritionGoalProgress ? rule : null}
+      {goals ? rule : null}
       {/* Goal progress */}
-      {!!nutritionGoalProgress && (
+      {goals ? (
         <View style={styles.section}>
           <SectionHeader variant="overline">
             {t('nutritionSummary.goalProgress')}
           </SectionHeader>
-          {setsAnyGoal(nutritionGoalProgress) ? (
-            <NutritionGoalProgress
-              overallScore={nutritionGoalProgress.overallScore}
-              caloriesProgress={nutritionGoalProgress.caloriesProgress}
-              proteinProgress={nutritionGoalProgress.proteinProgress}
-              carbsProgress={nutritionGoalProgress.carbsProgress}
-              fatProgress={nutritionGoalProgress.fatProgress}
-            />
+          {goalProgress ? (
+            <NutritionGoalProgress progress={goalProgress} />
           ) : (
             <View style={styles.infoRow}>
               <Text role="caption" tone="secondary">
                 {t('nutritionGoal.noneSet')}
               </Text>
-              {onSetGoals ? (
-                <TextLink
-                  label={t('nutritionGoal.setGoals')}
-                  onPress={onSetGoals}
-                />
-              ) : null}
+              <TextLink
+                label={t('nutritionGoal.setGoals')}
+                onPress={onSetGoals}
+              />
             </View>
           )}
         </View>
-      )}
+      ) : null}
     </View>
   );
 };
@@ -241,12 +244,13 @@ const statStyles = StyleSheet.create(theme => ({
   container: {
     alignItems: 'center',
     flexGrow: 1,
+    // A least width, so a long nutrient name widens its column and stays whole.
     // Never by `flex` or `flexBasis`: Yoga keeps a mounted view's first basis,
     // so a new text size would not move it. (react-native 0.88.2)
     variants: {
       twoByTwo: {
-        true: { width: '40%' },
-        false: { width: '20%' },
+        true: { minWidth: '40%' },
+        false: { minWidth: '20%' },
       },
       onPanel: {
         true: {},
