@@ -5,7 +5,6 @@ import {
   listOwnershipOf,
   getShoppingListRole,
   getHomeOwnerInfo,
-  getInitials,
   formatRoleDisplay,
 } from '#features/shoppingList/utils/ownershipHelpers';
 import {
@@ -250,32 +249,6 @@ describe('ownershipHelpers', () => {
         ],
       };
       expect(getHomeOwnerInfo(home)?.name).toBe('Ana');
-    });
-  });
-
-  describe('getInitials', () => {
-    it('returns first letter uppercased', () => {
-      expect(getInitials('John Doe')).toBe('J');
-    });
-
-    it('handles email addresses', () => {
-      expect(getInitials('jane_smith@example.com')).toBe('J');
-    });
-
-    it('returns ? for null', () => {
-      expect(getInitials(null)).toBe('?');
-    });
-
-    it('returns ? for undefined', () => {
-      expect(getInitials()).toBe('?');
-    });
-
-    it('returns ? for empty string', () => {
-      expect(getInitials('')).toBe('?');
-    });
-
-    it('handles lowercase input', () => {
-      expect(getInitials('test')).toBe('T');
     });
   });
 

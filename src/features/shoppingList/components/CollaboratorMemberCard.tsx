@@ -1,6 +1,7 @@
 import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
+import { Avatar } from '#components/atoms/Avatar';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { RowCard } from '#components/atoms/RowCard';
 import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
@@ -71,11 +72,11 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
           style={[commonStyles.rowContent, styles.member]}
           onPress={canManage ? onPress : undefined}
         >
-          <View style={styles.avatar}>
-            <Text role="bodyStrong" style={styles.avatarText}>
-              {displayName[0]?.toUpperCase() ?? '?'}
-            </Text>
-          </View>
+          <Avatar
+            uri={member.collaborator?.profile?.avatar}
+            name={displayName}
+            size={40}
+          />
           <View style={styles.memberDetails}>
             <Text role={rowType.title}>{displayName}</Text>
             {showEmailRow ? (
@@ -116,16 +117,5 @@ const styles = StyleSheet.create(theme => ({
   memberDetails: {
     flex: 1,
     gap: theme.layout.rowTextGap,
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: theme.radii.full,
-    backgroundColor: theme.colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarText: {
-    color: theme.colors.onPrimary,
   },
 }));

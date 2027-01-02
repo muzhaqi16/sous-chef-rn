@@ -76,13 +76,14 @@ export const WeekStrip: React.FC<WeekStripProps> = ({
             : undefined
         }
         accessibilityState={{ selected: isSelected }}
-        style={styles.daySlot}
+        style={textEnlarged ? styles.daySlotScrolling : styles.daySlot}
         testID={mealPlanTestIDs.weekStripDay(dateKey)}
         onLayout={onLayout}
       >
         <View
           style={[
             styles.dayItem,
+            textEnlarged ? styles.dayItemScrolling : styles.dayItemFitted,
             isSelected && styles.dayItemSelected,
             disabled && styles.dayItemDisabled,
           ]}
@@ -214,10 +215,17 @@ const styles = StyleSheet.create(theme => ({
     flex: 1,
     flexDirection: 'row',
   },
-  // Each day takes the touch across its share of the row, the drawn day
-  // centred in it: as wide as it draws plus an equal part of what is left,
-  // never narrower than its name.
+  // Each day takes the touch across its share of the row: its name's width plus
+  // an equal part of what is left. The drawn day is centred in it and holds no
+  // minimum: in a sheet on a narrow phone seven full days don't fit.
   daySlot: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
+  // Scrolling, a day is never narrower than its name.
+  daySlotScrolling: {
     flexGrow: 1,
     alignItems: 'center',
   },
@@ -228,6 +236,12 @@ const styles = StyleSheet.create(theme => ({
   dayItem: {
     alignItems: 'center',
     paddingVertical: theme.spacing.sm,
+  },
+  dayItemFitted: {
+    flexGrow: 1,
+    maxWidth: 40,
+  },
+  dayItemScrolling: {
     paddingHorizontal: theme.spacing.sm,
     minWidth: 40,
   },

@@ -217,6 +217,7 @@ export const BarcodeScannerScreen: React.FC<
   const barcodeOutput = useBarcodeOutput({
     formats: [
       'ean-13', // most common grocery barcode
+      'ean-8', // small packs and store brands, all of Trader Joe's own
       'upc-a', // US standard
       'upc-e', // UPC compressed
     ],

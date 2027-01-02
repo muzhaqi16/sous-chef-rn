@@ -447,7 +447,10 @@ describe('header', () => {
 
   it("shows the user's photo for Profile, and the glyph without one", async () => {
     const profilePhoto = () =>
-      screen.queryByTestId(kitTestIDs.actionPhoto(kitTestIDs.tab('Profile')));
+      // The button names it, so a screen reader passes the photo by.
+      screen.queryByTestId(kitTestIDs.actionPhoto(kitTestIDs.tab('Profile')), {
+        includeHiddenElements: true,
+      });
     useStore.setState({
       user: {
         id: ME,

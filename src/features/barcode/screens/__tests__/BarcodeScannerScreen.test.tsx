@@ -101,10 +101,10 @@ const showScanner = (
   );
 
 /** What the barcode flow opens for a read of `barcode`. */
-const resultFor = (barcode: string) =>
+const resultFor = (barcode: string, format = 'ean-13') =>
   standInText('Barcode', {
     screen: 'SearchResults',
-    params: { barcode, format: 'ean-13', ...FROM_LIST },
+    params: { barcode, format, ...FROM_LIST },
   });
 
 /**
@@ -230,6 +230,23 @@ describe('the scanner', () => {
     });
     expect(screen.getByText(resultFor('051500255162'))).toBeVisible();
   });
+
+  it.each([
+    { type: 'ean-13', value: '0051500255162', format: 'upc-a' },
+    { type: 'ean-8', value: '00684965', format: 'ean-8' },
+    { type: 'upc-e', value: '01234565', format: 'upc-e' },
+  ] as const)(
+    'opens a $format barcode as what it is',
+    async ({ type, value, format }) => {
+      await openScanner();
+
+      act(() => {
+        mockScanner.onObjectsScanned?.([{ type, value }]);
+      });
+
+      expect(screen.getByText(resultFor(value, format))).toBeVisible();
+    },
+  );
 
   it('scans again once back from what it read', async () => {
     await openScanner();
