@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
-import { CachedImage } from '#components/atoms/CachedImage';
+import { Avatar } from '#components/atoms/Avatar';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import type { RecipeReview } from '#entities/recipe/domain/recipe';
@@ -39,20 +39,13 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
   const displayName = author
     ? author.name ?? t('labels.someone')
     : t('labels.deletedUser');
-  const avatar = author?.avatarUrl;
   const reportedAuthorId = reportableAuthorId(author, viewer?.id);
 
   return (
     <View style={styles.container}>
       {/* Header: avatar, name, date */}
       <View style={styles.header}>
-        {avatar ? (
-          <CachedImage uri={avatar} style={styles.avatar} displaySize={36} />
-        ) : (
-          <View style={styles.avatarPlaceholder}>
-            <Icon name="person" size="xs" tone="textSecondary" />
-          </View>
-        )}
+        <Avatar uri={author?.avatarUrl} name={author?.name} size={36} />
         <View style={styles.headerText}>
           <View style={styles.nameRow}>
             <Text role="label" numberOfLines={1}>
@@ -154,21 +147,6 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: theme.spacing.sm,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: theme.radii.full,
-    borderCurve: 'continuous',
-  },
-  avatarPlaceholder: {
-    width: 36,
-    height: 36,
-    borderRadius: theme.radii.full,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   headerText: {
     flex: 1,

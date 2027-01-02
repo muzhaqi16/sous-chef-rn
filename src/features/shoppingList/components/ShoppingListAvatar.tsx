@@ -1,5 +1,5 @@
 import React from 'react';
-import { Avatar } from '#features/shoppingList/components/Avatar';
+import { Avatar } from '#components/atoms/Avatar';
 import {
   getShoppingListDisplayAvatarInfo,
   type ShoppingListWithHome,
@@ -18,11 +18,6 @@ export const ShoppingListAvatar: React.FC<ShoppingListAvatarProps> = ({
   const avatarInfo = getShoppingListDisplayAvatarInfo(list);
 
   return (
-    <Avatar
-      uri={avatarInfo?.avatar}
-      name={avatarInfo?.name}
-      size={size}
-      fallbackIcon="cart-outline"
-    />
+    <Avatar uri={avatarInfo?.avatar} name={avatarInfo?.name} size={size} />
   );
 };

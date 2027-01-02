@@ -157,7 +157,7 @@ export const TodayMain: React.FC = () => {
     ...(withoutAccount ? [] : [notifications]),
     {
       icon: 'person-circle-outline',
-      photoUri: user?.profilePicture,
+      person: { photoUri: user?.profilePicture },
       // An avatar reads at a larger size than the glyphs beside it.
       size: 'lg',
       onPress: toProfile,

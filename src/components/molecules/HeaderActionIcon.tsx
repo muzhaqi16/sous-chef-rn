@@ -1,7 +1,6 @@
 import React from 'react';
-import { StyleSheet } from 'react-native-unistyles';
 
-import { CachedImage } from '#components/atoms/CachedImage';
+import { Avatar } from '#components/atoms/Avatar';
 import { kitTestIDs } from '#components/testIDs';
 import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import {
@@ -52,8 +51,8 @@ interface HeaderActionLook {
    * "button". Optional here is how four of them shipped unnamed.
    */
   accessibilityLabel: string;
-  /** A photo in place of the glyph, such as the user's own; the glyph shows without one. */
-  photoUri?: string | null;
+  /** A person in place of the glyph, such as the user: their photo, or an avatar without one. */
+  person?: { photoUri: string | null | undefined };
   /** Header bars only. */
   badge?: number;
   /** A state glyph on the button's corner, such as a photo pending review. */
@@ -104,17 +103,14 @@ export const HeaderActionIcon: React.FC<HeaderActionIconProps> = ({
     );
   }
 
-  if (action.photoUri) {
-    const size = action.size ?? defaultSize;
+  if (action.person) {
     return (
-      <CachedImage
-        uri={action.photoUri}
-        style={styles.photo(size)}
-        displaySize={sizes.icon[size]}
-        accessible={false}
-        {...(action.testID
-          ? { testID: kitTestIDs.actionPhoto(action.testID) }
-          : {})}
+      <Avatar
+        uri={action.person.photoUri}
+        size={sizes.icon[action.size ?? defaultSize]}
+        testID={
+          action.testID ? kitTestIDs.actionPhoto(action.testID) : undefined
+        }
       />
     );
   }
@@ -131,11 +127,3 @@ export const HeaderActionIcon: React.FC<HeaderActionIconProps> = ({
     />
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  photo: (size: IconSizeName) => ({
-    width: theme.sizes.icon[size],
-    height: theme.sizes.icon[size],
-    borderRadius: theme.sizes.icon[size] / 2,
-  }),
-}));

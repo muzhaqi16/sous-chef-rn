@@ -211,19 +211,6 @@ export function getHomeOwnerInfo(home: HomeWithMembers): OwnerInfo | null {
   };
 }
 
-/** Avatar fallback: the first letter, capitalized; "?" for nullish. */
-export function getInitials(displayName?: string | null): string {
-  if (!displayName) return '?';
-
-  // Remove email domain if present
-  const name = displayName.split('@')[0] ?? displayName;
-
-  // Get first character and uppercase
-  const initial = name.trim().charAt(0).toUpperCase();
-
-  return initial || '?';
-}
-
 /**
  * A list or home role, in the reader's language. `ADMIN` and `OWNER` exist in
  * both enums with the same value, so each carries one entry covering both.
